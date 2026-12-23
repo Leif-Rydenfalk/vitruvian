@@ -17,6 +17,7 @@ use crate::hall;
 use crate::keep;
 use crate::math::Rng;
 use crate::moves;
+use crate::quarter;
 use crate::space;
 
 /// Word, name, place, type, the two sizes and the moves.
@@ -214,10 +215,17 @@ pub const EXAMPLES: &[Example] = &[
     ("potala", "Potala Palace", "Lhasa", "keep", 7, 230, "hill-palace,rock-crag,white-palace,square-towers,balustraded,timber-gate,white-oxblood,tibetan,bare-ward"),
     ("saint-basil", "Saint Basil's Cathedral", "Moscow", "keep", 5, 80, "chapel-cluster,level-park,tent-spire,belfries,steeples,tower-gate,many-colours,byzantine,bare-ward"),
     ("chenonceau", "Chateau de Chenonceau", "Loire Valley", "keep", 3, 100, "river-gallery,river-bank,chateau-block,round-towers,cone-roofs,tower-gate,pale-tufa,renaissance,court-gardens"),
+    // Quarters of a whole town block.
+    ("utopia-umea", "Utopia", "Umea", "city-quarter", 9, 121, "forsete-block,cross-passage,light-slot,pale-render-grid,roof-townhouses,court-homes,corner-hotel,birch-court,esplanade-front,deep-winter,nordic-pale,bowling-anchor"),
+    ("vaven", "Vaven", "Umea", "city-quarter", 7, 96, "wedge-block,single-passage,canted-void,birch-bands,curved-crown,bare-roof,low-block,glazed-court,quay-front,blue-hour,dark-terrazzo,library-anchor"),
+    ("glitne", "Glitne", "Umea", "city-quarter", 11, 118, "forsete-block,cross-passage,oval-void,black-seam-curve,curved-crown,stepped-homes,stepped-tower,deck-court,esplanade-front,white-night,brass-and-green,gym-anchor"),
+    ("arkitekthogskolan", "Umea School of Architecture", "Umea", "city-quarter", 5, 78, "long-block,diagonal-cut,ravine-void,larch-fins,saw-lights,bare-roof,low-block,paved-court,quay-front,late-thaw,raw-concrete,library-anchor"),
+    ("kungspassagen", "Kungspassagen", "Umea", "city-quarter", 6, 121, "forsete-block,triple-passage,paired-voids,brick-piers,attic-gables,mews-homes,low-block,paved-court,market-square,autumn-gold,warm-oak-mall,market-hall"),
+    ("nordstan", "A northern galleria", "Gothenburg", "city-quarter", 8, 210, "broad-block,ring-walk,stepped-void,limestone-frames,seam-pitch,twin-slab-homes,centre-office,water-court,tram-street,late-thaw,white-gallery,cinema-anchor"),
     ("bran", "Bran Castle", "Bran", "keep", 4, 60, "hill-ward,rock-crag,gabled-palas,round-towers,cone-roofs,twin-gate,white-claytile,romanesque,bare-ward"),
 ];
 
-pub const GRAMMARS: &[&Grammar] = &[&bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR, &estate::GRAMMAR, &fuse::GRAMMAR, &crag::GRAMMAR, &hall::GRAMMAR, &landmark::GRAMMAR, &keep::GRAMMAR, &chamber::GRAMMAR, &dread::MINSTER, &dread::CITADEL, &newcast::NEWCASTLE];
+pub const GRAMMARS: &[&Grammar] = &[&bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR, &estate::GRAMMAR, &fuse::GRAMMAR, &crag::GRAMMAR, &hall::GRAMMAR, &landmark::GRAMMAR, &keep::GRAMMAR, &chamber::GRAMMAR, &dread::MINSTER, &dread::CITADEL, &newcast::NEWCASTLE, &quarter::GRAMMAR];
 
 /// The family of a word in the grammar of a type. Families of different
 /// grammars get different numbers.

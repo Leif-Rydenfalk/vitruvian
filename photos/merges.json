@@ -346,5 +346,39 @@
     "hash": "kind=new-castle&seed=44"
    }
   ]
+ },
+ {
+  "title": "Utopia in Umeå, and what its rules can become",
+  "of": [],
+  "items": [
+   {
+    "note": "Utopia, Umeå, from its rules",
+    "hash": "kind=city-quarter&seed=1&moves=like:utopia-umea"
+   },
+   {
+    "note": "Väven's bands of white and dark glass",
+    "hash": "kind=city-quarter&seed=3&moves=like:vaven"
+   },
+   {
+    "note": "A northern galleria",
+    "hash": "kind=city-quarter&seed=2&moves=like:nordstan"
+   },
+   {
+    "note": "The curved roof houses of Glitne",
+    "hash": "kind=city-quarter&seed=4&moves=like:glitne"
+   },
+   {
+    "note": "The larch front of the architecture school",
+    "hash": "kind=city-quarter&seed=5&moves=like:arkitekthogskolan"
+   },
+   {
+    "note": "The mall merged with a dark castle",
+    "hash": "kind=merged&seed=1&parts=mall,dark"
+   },
+   {
+    "note": "The mall merged with a villa",
+    "hash": "kind=merged&seed=2&parts=mall,villa"
+   }
+  ]
  }
 ]

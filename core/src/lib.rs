@@ -45,6 +45,7 @@ pub mod book;
 pub mod newcast;
 pub mod parcel;
 pub mod planned;
+pub mod quarter;
 pub mod plaza;
 pub mod plants;
 pub mod region;

@@ -278,6 +278,35 @@ pub const BOOKS: &[Book] = &[
         stuff: [[0.4, 0.9, 0.4, 0.2, 0.9], [0.3, 0.9, 0.3, 0.1, 0.9], [0.3, 0.9, 0.2, 0.3, 0.9], [0.3, 0.9, 0.3, 0.3, 0.9]],
     },
     Book {
+        id: "mall", name: "Shopping block",
+        wishes: &[
+            w(CLOSED, 0.7, 1.0, 0.7, "the block is built out to all its streets"),
+            w(GLASS_LOW, 0.55, 0.9, 1.0, "a shop window is the whole ground floor"),
+            w(GLASS_HIGH, 0.2, 0.45, 0.4, "homes and offices over the shops"),
+            w(GLASS_COURT, 0.7, 1.0, 0.9, "a court under glass, lit from above"),
+            w(PANE, 2.4, 5.5, 0.8, "panes as wide as a shopfront"),
+            w(THICK, 0.25, 0.45, 0.4, "a frame, not a wall"),
+            w(STOREY, 4.2, 5.2, 0.8, "a selling floor with the services above its ceiling"),
+            w(FLOORS, 3.0, 6.0, 0.7, "three floors of shops, and homes above them"),
+            w(WAYS, 3.0, 6.0, 1.0, "a way in from every street, so the block is walked through"),
+            w(TOWERS, 0.0, 1.0, 0.3, "one tower, for the hotel"),
+            w(SLOPE, 0.0, 0.2, 0.5, "flat roofs, because people stand on them"),
+            w(ROOFLIFE, 0.5, 0.9, 0.8, "gardens and houses on the roof of the shops"),
+            w(PASSAGE, 3.0, 6.0, 1.0, "two streams of people, and a window on each side"),
+            w(RAISED, 0.0, 0.15, 0.9, "level with the pavement, so that everyone can walk in"),
+            w(OVER, 0.0, 1.4, 0.3, "a canopy over the pavement"),
+            w(ARCH, 0.0, 0.2, 0.3, "straight lintels of steel"),
+        ],
+        rooms: &[
+            r(0, "entrance", 3.0, 18.0, 34.0, 1, 0.0, 0.0, false, 5.57), r(1, "light court", 1.0, 220.0, 340.0, 3, 0.1, 0.0, true, 1.39),
+            r(11, "passage", 2.0, 50.0, 90.0, 1, 0.1, 0.0, false, 5.57), r(7, "shop", 16.0, 45.0, 90.0, 1, 0.3, 0.2, false, 5.57),
+            r(2, "cafe", 2.0, 44.0, 80.0, 1, 0.3, 0.1, true, 1.39), r(3, "kitchen", 1.0, 28.0, 44.0, 1, 0.6, 0.0, false, 18.58),
+            r(9, "cinema", 1.0, 150.0, 220.0, 2, 0.6, 0.5, false, 1.39), r(8, "stock room", 3.0, 26.0, 50.0, 1, 0.7, 0.0, false, 27.9),
+            r(5, "office", 3.0, 56.0, 100.0, 1, 0.8, 0.7, true, 13.94), r(4, "flat", 6.0, 56.0, 86.0, 1, 0.9, 1.0, true, 18.58),
+        ],
+        stuff: [[0.3, 0.95, 0.3, 0.25, 1.0], [0.4, 0.85, 0.5, 0.3, 0.9], [0.3, 0.9, 0.2, 0.4, 1.0], [0.3, 0.95, 0.3, 0.5, 1.0]],
+    },
+    Book {
         // A castle is afraid of people. This one is afraid of the dark, and
         // answers it the same way: higher, steeper, thicker, blacker. Every
         // wish below is one a castle already has, carried past where a castle

@@ -44,6 +44,7 @@ mod book;
 mod newcast;
 mod parcel;
 mod planned;
+mod quarter;
 mod plaza;
 mod plants;
 mod region;

@@ -989,7 +989,10 @@ pub fn corner(m: &mut Model, c: &Coat, at: V3, half: V2, floors: usize, doors: &
                 }
             }
             if !blind {
-                let k = max(2.0, (l.l / 4.2 + 0.4).floor()) as usize;
+                // The lights at the base are narrow, so they stand closer
+                // together and reach lower: even a guard hall is a room where
+                // people stay, and it needs its daylight.
+                let k = max(2.0, (l.l / if f == 0 { 2.1 } else { 4.2 } + 0.4).floor()) as usize;
                 for j in 0..k {
                     let q = Open { u: l.l * (j as f64 + 0.5) / k as f64, w: if f == 0 { 1.4 } else { 1.7 }, sill: if f == 0 { 1.2 } else { 0.7 }, head: 3.8, top: top_of(c.arch), fill: Fill::Window(if f == 0 { 2 } else { 3 }, 3) };
                     glass += q.w * (q.head - q.sill) * 0.82;
