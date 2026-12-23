@@ -13,6 +13,7 @@ mod exchange;
 mod export;
 mod folk;
 mod furnish;
+mod fuse;
 mod grammar;
 mod historic;
 mod home;

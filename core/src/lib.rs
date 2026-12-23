@@ -14,6 +14,7 @@ pub mod exchange;
 pub mod export;
 pub mod folk;
 pub mod furnish;
+pub mod fuse;
 pub mod grammar;
 pub mod historic;
 pub mod home;
