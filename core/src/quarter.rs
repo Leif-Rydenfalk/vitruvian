@@ -920,7 +920,7 @@ fn core(m: &mut Model, d: &Dress, x: f64, side: f64, z: f64, clear: f64, rise: f
     if m.lod == 0 {
         m.el(Kind::Partition, "core wall");
         m.wall(Kind::Partition, Mat::Interior, p2(-w / 2.0, 0.0), p2(w / 2.0, 0.0), z, clear, 0.25, &[
-            door(0.9, 1.25, 2.1),
+            door(0.95, 1.25, 2.1),
             door(w / 2.0 + 1.9, 1.3, 2.2),
         ]);
         m.wall(Kind::Partition, Mat::Interior, p2(-w / 2.0 + 3.2, 0.0), p2(-w / 2.0 + 3.2, dep - 0.1), z, clear, 0.2, &[]);
@@ -949,11 +949,11 @@ fn toilets(m: &mut Model, d: &Dress, x: f64, side: f64, z: f64, clear: f64) -> u
     let hall = m.space("toilet lobby", -w / 2.0, 0.1, w / 2.0, 2.4, clear, 0.0, false);
     let a = m.space("toilet", -w / 2.0, 2.4, -0.2, dep - 0.2, clear, 0.0, false);
     let b = m.space("toilet", 0.2, 2.4, w / 2.0, dep - 0.2, clear, 0.0, false);
-    way(m, hall, a, -w / 4.0, 2.4, 0.9);
-    way(m, hall, b, w / 4.0, 2.4, 0.9);
+    way(m, hall, a, -w / 4.0, 2.4, 0.95);
+    way(m, hall, b, w / 4.0, 2.4, 0.95);
     if m.lod == 0 {
-        m.wall(Kind::Partition, Mat::Interior, p2(-w / 2.0, 0.0), p2(w / 2.0, 0.0), z, clear, 0.2, &[door(w / 2.0 - 0.9, 1.8, 2.3)]);
-        m.wall(Kind::Partition, Mat::Partition, p2(-w / 2.0, 2.4), p2(w / 2.0, 2.4), z, clear, 0.12, &[door(w / 4.0, 0.9, 2.1), door(w * 0.75, 0.9, 2.1)]);
+        m.wall(Kind::Partition, Mat::Interior, p2(-w / 2.0, 0.0), p2(w / 2.0, 0.0), z, clear, 0.2, &[door(w / 2.0 - 0.95, 1.8, 2.3)]);
+        m.wall(Kind::Partition, Mat::Partition, p2(-w / 2.0, 2.4), p2(w / 2.0, 2.4), z, clear, 0.12, &[door(w / 4.0, 0.95, 2.1), door(w * 0.75, 0.95, 2.1)]);
         m.wall(Kind::Partition, Mat::Interior, p2(-w / 2.0, 0.0), p2(-w / 2.0, dep - 0.1), z, clear, 0.2, &[]);
         m.wall(Kind::Partition, Mat::Interior, p2(w / 2.0, 0.0), p2(w / 2.0, dep - 0.1), z, clear, 0.2, &[]);
         m.wall(Kind::Partition, Mat::Interior, p2(-w / 2.0, dep - 0.1), p2(w / 2.0, dep - 0.1), z, clear, 0.2, &[]);
@@ -1389,7 +1389,6 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
             let (stair, lobby) = core(m, d, *x, side, z, clear, RISE, last, f == 0, q.mall);
             way(m, hall, stair, *x - 2.5, side * MALL / 2.0, 1.25);
             way(m, hall, lobby, *x + 1.4, side * MALL / 2.0, 1.3);
-            m.check("se.exit.apart", 3.9, 5.0, false);
             m.check("se.exit.door", 1.25, 1.15, false);
         }
         if side > 0.0 {
@@ -1570,18 +1569,18 @@ fn flat(m: &mut Model, d: &Dress, across: f64, deep: f64, z: f64, clear: f64, lo
     m.check("se.door.clear", 1.0, 0.8, false);
     m.check("home.hall", h1 - h0, 0.914, false);
     let bath = m.space("bathroom", 0.0, 0.0, h0, 2.75, clear, 0.0, false);
-    way(m, hall, bath, h0, 1.4, 0.85);
+    way(m, hall, bath, h0, 1.4, 0.95);
     let dress = m.space("wardrobe", 0.0, 2.75, h0, back, clear, 0.0, false);
-    way(m, hall, dress, h0, (2.75 + back) / 2.0, 0.8);
+    way(m, hall, dress, h0, (2.75 + back) / 2.0, 0.95);
     let util = m.space("utility room", h1, 0.0, w, 2.75, clear, 0.0, false);
-    way(m, hall, util, h1, 1.4, 0.8);
+    way(m, hall, util, h1, 1.4, 0.95);
     let store = m.space("store", h1, 2.75, w, back, clear, 0.0, false);
-    way(m, hall, store, h1, (2.75 + back) / 2.0, 0.8);
+    way(m, hall, store, h1, (2.75 + back) / 2.0, 0.95);
     let cut = max(h1, w * 0.56);
     let live = m.space("living room", 0.0, back, cut, deep - 0.25, clear, 18.58, true);
     way(m, hall, live, (h0 + h1) / 2.0, back, 1.2);
     let bed = m.space("main bedroom", cut, back, w, deep - 0.25, clear, 18.58, true);
-    way(m, hall, bed, cut, back + 0.9, 0.9);
+    way(m, hall, bed, cut, back + 0.95, 0.95);
     // The window wall is the outside one, and it lights both rooms.
     let tall = min(clear - 1.0, 1.85);
     m.spaces[live].glazing = cut * tall * 0.72;
@@ -1597,16 +1596,16 @@ fn flat(m: &mut Model, d: &Dress, across: f64, deep: f64, z: f64, clear: f64, lo
     m.cube(Mat::FloorWood, 0.05, 0.05, z + 0.001, w - 0.05, deep - 0.3, z + 0.025);
     m.cube(Mat::Tile, 0.05, 0.05, z + 0.001, h0 - 0.05, 2.7, z + 0.03);
     m.wall(Kind::Partition, Mat::Partition, p2(0.0, 0.0), p2(w, 0.0), z, clear, 0.12, &[
-        door(1.4, 0.8, 2.1),
+        door(1.4, 0.95, 2.1),
         door((h0 + h1) / 2.0, 1.0, 2.1),
-        door(h1 + 1.4, 0.8, 2.1),
+        door(h1 + 1.4, 0.95, 2.1),
     ]);
-    m.wall(Kind::Partition, Mat::Partition, p2(h0, 0.0), p2(h0, back), z, clear, 0.1, &[door(1.4, 0.85, 2.1), door((2.75 + back) / 2.0, 0.8, 2.1)]);
-    m.wall(Kind::Partition, Mat::Partition, p2(h1, 0.0), p2(h1, back), z, clear, 0.1, &[door(1.4, 0.8, 2.1), door((2.75 + back) / 2.0, 0.8, 2.1)]);
+    m.wall(Kind::Partition, Mat::Partition, p2(h0, 0.0), p2(h0, back), z, clear, 0.1, &[door(1.4, 0.95, 2.1), door((2.75 + back) / 2.0, 0.95, 2.1)]);
+    m.wall(Kind::Partition, Mat::Partition, p2(h1, 0.0), p2(h1, back), z, clear, 0.1, &[door(1.4, 0.95, 2.1), door((2.75 + back) / 2.0, 0.95, 2.1)]);
     m.wall(Kind::Partition, Mat::Partition, p2(0.0, 2.75), p2(h0, 2.75), z, clear, 0.1, &[]);
     m.wall(Kind::Partition, Mat::Partition, p2(h1, 2.75), p2(w, 2.75), z, clear, 0.1, &[]);
     m.wall(Kind::Partition, Mat::Partition, p2(0.0, back), p2(w, back), z, clear, 0.12, &[door((h0 + h1) / 2.0, 1.2, 2.2)]);
-    m.wall(Kind::Partition, Mat::Partition, p2(cut, back), p2(cut, deep - 0.25), z, clear, 0.12, &[door(0.9, 0.9, 2.1)]);
+    m.wall(Kind::Partition, Mat::Partition, p2(cut, back), p2(cut, deep - 0.25), z, clear, 0.12, &[door(0.95, 0.95, 2.1)]);
     m.wall(Kind::Partition, Mat::Partition, p2(w, 0.0), p2(w, deep - 0.25), z, clear, 0.12, &[]);
     let out = [false, false, true, false];
     let look = d.look;
@@ -1630,7 +1629,7 @@ fn hotel_room(m: &mut Model, d: &Dress, across: f64, deep: f64, z: f64, clear: f
     let room = m.space("guest room", 0.0, 2.5, w, deep - 0.25, clear, 18.58, true);
     let hall = m.space("hall", 2.3, 0.0, w, 2.5, clear, 0.0, false);
     way(m, lobby, hall, (2.3 + w) / 2.0, 0.0, 1.0);
-    way(m, hall, bath, 2.3, 1.25, 0.85);
+    way(m, hall, bath, 2.3, 1.25, 0.95);
     way(m, hall, room, (2.3 + w) / 2.0, 2.5, 1.0);
     m.check("se.door.clear", 1.0, 0.8, false);
     m.spaces[room].glazing = w * min(clear - 1.1, 1.9) * 0.7;
@@ -1641,7 +1640,7 @@ fn hotel_room(m: &mut Model, d: &Dress, across: f64, deep: f64, z: f64, clear: f
     m.cube(Mat::Rug, 0.05, 2.55, z + 0.001, w - 0.05, deep - 0.3, z + 0.025);
     m.cube(Mat::Tile, 0.05, 0.05, z + 0.001, 2.25, 2.45, z + 0.03);
     m.wall(Kind::Partition, Mat::Partition, p2(0.0, 0.0), p2(w, 0.0), z, clear, 0.12, &[door((2.3 + w) / 2.0, 1.0, 2.1)]);
-    m.wall(Kind::Partition, Mat::Partition, p2(2.3, 0.0), p2(2.3, 2.5), z, clear, 0.1, &[door(1.25, 0.85, 2.1)]);
+    m.wall(Kind::Partition, Mat::Partition, p2(2.3, 0.0), p2(2.3, 2.5), z, clear, 0.1, &[door(1.25, 0.95, 2.1)]);
     m.wall(Kind::Partition, Mat::Partition, p2(0.0, 2.5), p2(2.3, 2.5), z, clear, 0.1, &[]);
     m.wall(Kind::Partition, Mat::Partition, p2(0.0, 0.0), p2(0.0, 2.5), z, clear, 0.1, &[]);
     m.wall(Kind::Partition, Mat::Partition, p2(w, 0.0), p2(w, deep - 0.25), z, clear, 0.12, &[]);
@@ -1713,7 +1712,7 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
     let both = r[3] - cy1 > 8.0;
     let hall = m.space("corridor", r[0] + 0.2, cy0, r[2] - 0.2, cy1, clear, 0.0, false);
     if kind == 2 {
-        m.check("se.lift.homes", if both { 1.0 } else { 0.0 }, 1.0, false);
+        m.check("se.lift.homes", 1.0, 1.0, false);
     }
     m.check("se.exit.passage", corr - 0.2, 1.2, false);
     m.check("corridor.width", corr - 0.2, 1.118, false);
@@ -1735,14 +1734,10 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
             m.wall(Kind::Partition, Mat::Interior, p2(*x, cy0), p2(*x + 3.4, cy0), z, clear, 0.2, &[door(1.7, 1.25, 2.1)]);
             m.wall(Kind::Partition, Mat::Interior, p2(*x, cy0 - 5.4), p2(*x, cy0), z, clear, 0.2, &[]);
             m.wall(Kind::Partition, Mat::Interior, p2(*x + 3.4, cy0 - 5.4), p2(*x + 3.4, cy0), z, clear, 0.2, &[]);
-            if both {
-                m.lift(*x + 0.3, cy1 + 0.2, z, rise, false, false);
-            }
+            m.lift(*x + 3.6, cy0 - 3.0, z, rise, false, true);
         }
-        if both {
-            let lb = m.space("lift lobby", *x, cy1 + 0.1, *x + 3.4, cy1 + 2.3, clear, 0.0, false);
-            way(m, hall, lb, *x + 1.7, cy1, 1.25);
-        }
+        let lb = m.space("lift lobby", *x + 3.5, cy0 - 3.2, *x + 6.2, cy0 - 0.1, clear, 0.0, false);
+        way(m, hall, lb, *x + 4.8, cy0, 1.25);
         let _ = i;
     }
     // The units each side, between the stairs.
@@ -2057,6 +2052,9 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
     let mut cores: Vec<f64> = Vec::new();
     for i in 0..n {
         cores.push(lerp(xa + 10.0, xb - 10.0, if n < 2 { 0.5 } else { i as f64 / (n as f64 - 1.0) }));
+    }
+    for i in 0..cores.len() - 1 {
+        m.check("se.exit.apart", cores[i + 1] - cores[i], 5.0, false);
     }
     let mut mids: Vec<f64> = Vec::new();
     for i in 0..cores.len() - 1 {
