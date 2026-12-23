@@ -221,17 +221,24 @@ select { padding: 4px 6px; }
 #number { font-variant-numeric: tabular-nums; }
 
 /* A shelf of rule books: how much each one counts, and the chapters behind a flap. */
-#book-rows { display: grid; gap: 10px; }
+#book-rows { display: block; }
 .book {
-  display: grid; grid-template-columns: 1fr auto auto; gap: 2px 8px; align-items: baseline;
-  border-top: 1px solid var(--rule); padding-top: 8px;
+  display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: baseline;
+  border-top: 1px solid var(--rule); padding-top: 9px; margin-top: 9px;
 }
-.book:first-child { border-top: 0; padding-top: 0; }
+.book:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
 .book > b { font-weight: 620; font-size: 13.5px; font-variation-settings: 'wdth' 92; }
 .book > output { font-variant-numeric: tabular-nums; color: var(--ink); font-size: 13px; }
-.book > .x { margin: 0; padding: 1px 7px; }
 .book > input[type='range'] { grid-column: 1 / -1; width: 100%; accent-color: var(--cut); }
-.book > .tune { grid-column: 1 / -1; justify-self: start; font-size: 11.5px; padding: 2px 7px; border-color: var(--rule); }
+.book > .scale { grid-column: 1 / -1; display: flex; justify-content: space-between; font-size: 10.5px; color: var(--graphite); margin: -2px 0 5px; }
+.book > .tune { justify-self: start; font-size: 11.5px; padding: 2px 7px; border-color: var(--rule); }
+.book > .drop { justify-self: end; font-size: 11.5px; padding: 2px 7px; border-color: var(--rule); color: var(--graphite); }
+
+/* How loudly each book argues, as one bar. */
+.balance { display: flex; gap: 2px; margin-bottom: 12px; }
+.balance span { flex: 1; min-width: 0; font-size: 10.5px; color: var(--graphite); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.balance i { display: block; height: 7px; background: var(--graphite); margin-bottom: 3px; }
+.balance span:first-child i { background: var(--cut); }
 .book > .fine { grid-column: 1 / -1; display: grid; gap: 5px; padding: 6px 0 2px 10px; border-left: 2px solid var(--rule); }
 .book > .fine label { font-size: 12px; }
 #book-why { justify-self: start; }

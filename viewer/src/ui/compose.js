@@ -161,12 +161,12 @@ export function initCompose(app) {
     }
     const drop = el('button', {
       type: 'button',
-      className: 'x',
-      title: `Take the ${bookName(b.id).toLowerCase()} off the shelf`,
-      'aria-label': `Remove ${bookName(b.id)}`,
+      className: 'drop',
+      title: list.length < 3 ? 'The engine needs at least two books' : `Take the ${bookName(b.id).toLowerCase()} off the shelf`,
       disabled: list.length < 3,
       onclick: () => keepBooks(list.filter((_, k) => k !== i)),
-    }, '×')
+    }, 'Remove')
+    const scale = el('p', { className: 'scale' }, el('span', {}, 'gives way'), el('span', {}, 'insists'))
     const fine = el('div', { className: 'fine', hidden: true })
     for (const c of chapters) {
       const v = b.chapters[c] ?? 1
@@ -189,7 +189,14 @@ export function initCompose(app) {
         tune.textContent = fine.hidden ? 'Fine tune' : 'Done'
       },
     }, 'Fine tune')
-    return el('div', { className: 'book' }, name, out, drop, slide, tune, fine)
+    return el('div', { className: 'book' }, name, out, slide, scale, tune, drop, fine)
+  }
+
+  /** The shelf drawn as one bar: how loudly each book argues, side by side. */
+  function balance(list) {
+    const all = list.reduce((s, b) => s + b.weight, 0)
+    return el('div', { className: 'balance' }, ...list.map(b =>
+      el('span', { style: `flex: ${b.weight}` }, el('i', {}), `${bookName(b.id)} ${Math.round((b.weight / all) * 100)}%`)))
   }
 
   function drawBooks() {
@@ -197,16 +204,14 @@ export function initCompose(app) {
     $('#books').hidden = !on || !books.length
     if ($('#books').hidden) return
     const list = shelf()
-    $('#book-rows').replaceChildren(...list.map((b, i) => bookRow(b, i, list)))
+    $('#book-rows').replaceChildren(balance(list), ...list.map((b, i) => bookRow(b, i, list)))
     bookAdd.disabled = list.length >= 6
     bookAdd.options[0].text = list.length >= 6 ? 'Six books is the most it reads' : 'Add a book…'
     const verdicts = app.model?.merged ?? []
-    const by = {}
-    for (const v of verdicts) by[v.kind] = (by[v.kind] ?? 0) + 1
-    $('#book-sum').textContent = verdicts.length
-      ? `${count(verdicts.length)} arguments: ${Object.entries(by).map(([k, n]) => `${n} ${k}`).join(', ')}.`
-      : ''
+    const how = app.model?.facts.find(f => f[0] === 'Rules merged')
+    $('#book-sum').textContent = how ? `${sentence(how[1])}.` : ''
     $('#book-why').hidden = !verdicts.length
+    $('#book-why').textContent = `Read all ${count(verdicts.length)} arguments`
   }
 
   // Joined to it.

@@ -207,8 +207,9 @@ async function make(keep, push = true) {
   if (!made) return
   app.inside.stopDay()
   model = made
-  // A merged building names itself after the books it kept.
-  if (made.title && made.title !== entry.name && !after.length) app.sheet.title(made.title, entry.place)
+  // A merged building is named after the books it kept.
+  const from = made.facts.find(f => f[0] === 'Merged from')
+  if (from && !after.length) app.sheet.title(from[1], 'Every rule of both books, in one building')
   if (stage.ghost) stage.setGhost(false)
   stage.show(model, keep && !stage.walk)
   remember(wanted, push)

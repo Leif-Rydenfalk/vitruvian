@@ -75,8 +75,11 @@ export function initSheet(app) {
     press($(TOOLS.find(t => t[0] === name)[1]), true)
     document.body.classList.add('drawered')
     document.body.classList.toggle('wide', $(`#d-${name}`).classList.contains('wide'))
-    const first = $(`#d-${name}`).querySelector('.scroll select, .scroll input, .scroll button')
-    if (first && !matchMedia('(max-width: 760px)').matches) first.focus({ preventScroll: true })
+    // The drawer's own name takes focus, not its first control: a select with
+    // focus would swallow the next letter key as a jump to an option.
+    const head = $(`#d-${name}`).querySelector('h2')
+    head.tabIndex = -1
+    head.focus({ preventScroll: true })
   }
   function shut() {
     if (!open) return
