@@ -744,7 +744,9 @@ fn read(p: &Vec<usize>, wide: f64) -> (&'static str, Look, f64, f64, f64, f64) {
         Look::Gothic, Look::Medieval, Look::Renaissance, Look::Baroque, Look::Victorian, Look::Deco, Look::MidCentury, Look::Minimal,
         Look::Japanese, Look::Nordic, Look::Industrial, Look::Villa, Look::HighTech, Look::Modern, Look::Classic, Look::Roman, Look::Chinese,
     ][p[1]];
-    let rich = [0.12, 0.4, 0.72, 0.95][p[2]];
+    // This type exists to be looked at: a room shown alone is always a
+    // finished room, so even its plainest grade is a grade people pay for.
+    let rich = [0.55, 0.72, 0.88, 1.0][p[2]];
     // The shape of the plan, and the height of the room.
     let (a, b) = match p[4] {
         1 => (0.72, 1.5),
@@ -847,5 +849,11 @@ pub fn build(m: &mut Model, text: &str, wide: f64, rng: &mut Rng) -> f64 {
     let mut room = Room::new([0.0, 0.0, w, d], 0.0, h, [false, false, true, false], ways, look).glazed(wins).worth(rich);
     furnish(m, name, &mut room, rng);
     m.check("furnish.route", room.least, 0.3, false);
+    // One room has no outside worth looking at, so the visitor starts inside
+    // it: just within the door, at eye height, looking the length of the room.
+    let eye = min(1.62, h * 0.62);
+    m.fact("View", format!("{},{},{},{},{},{},{}",
+        (du + dw / 2.0 - 0.3) * 1000.0 / 1000.0, 1.15, eye,
+        w * 0.5, d - 0.4, eye * 0.92, 64.0));
     max(w, d)
 }
