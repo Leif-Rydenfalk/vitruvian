@@ -1285,11 +1285,26 @@ fn cellar(m: &mut Model, d: &Dress, q: &Quarter, rng: &mut Rng) {
     m.el(Kind::Slab, "cellar slab");
     plate(m, Mat::Concrete, &q.out, q.x0, q.x1, z - 0.45, z, &Vec::new(), 0.3);
     let hall = m.space("parking aisle", xa, -MALL / 2.0 - 1.0, xb, MALL / 2.0 + 1.0, clear, 0.0, false);
+    // The stairs of the cores come down to here, and each is a way out.
+    for x in q.cores.iter() {
+        let s = m.space("exit stair", *x - 3.4, MALL / 2.0 + 0.2, *x - 0.3, MALL / 2.0 + 5.5, clear, 0.0, false);
+        m.spaces[s].exit = true;
+        way(m, hall, s, *x - 1.85, MALL / 2.0 + 1.0, 1.25);
+        m.check("se.exit.door", 1.25, 1.15, false);
+        if m.lod == 0 {
+            m.el(Kind::Partition, "stair wall");
+            m.wall(Kind::Partition, Mat::Interior, p2(*x - 3.4, MALL / 2.0 + 0.2), p2(*x - 0.3, MALL / 2.0 + 0.2), z, clear, 0.22, &[door(1.55, 1.25, 2.1)]);
+            m.wall(Kind::Partition, Mat::Interior, p2(*x - 3.4, MALL / 2.0 + 0.2), p2(*x - 3.4, MALL / 2.0 + 5.5), z, clear, 0.22, &[]);
+            m.wall(Kind::Partition, Mat::Interior, p2(*x - 0.3, MALL / 2.0 + 0.2), p2(*x - 0.3, MALL / 2.0 + 5.5), z, clear, 0.22, &[]);
+            m.el(Kind::Ornament, "exit sign");
+            m.cube(Mat::GreenLight, *x - 2.3, MALL / 2.0 + 0.04, z + 2.2, *x - 1.6, MALL / 2.0 + 0.1, z + 2.42);
+        }
+    }
     let mut bays = 0;
     for side in [-1.0, 1.0] {
         let mut x = xa + 1.0;
         while x < xb - 6.0 {
-            let deep = reach(&q.out, x + 3.0, side > 0.0) - MALL / 2.0 - 1.4;
+            let deep = min(reach(&q.out, x + 3.0, side > 0.0) - MALL / 2.0 - 1.4, 18.0);
             if deep < 5.0 {
                 x += 6.0;
                 continue;
@@ -1298,7 +1313,11 @@ fn cellar(m: &mut Model, d: &Dress, q: &Quarter, rng: &mut Rng) {
             let name = if bays == 0 { "loading dock" } else if bays == 1 { "plant room" } else { "parking" };
             let (y0, y1) = if side > 0.0 { (MALL / 2.0 + 1.0, MALL / 2.0 + 1.0 + deep) } else { (-MALL / 2.0 - 1.0 - deep, -MALL / 2.0 - 1.0) };
             let s = m.space(name, x, y0, x + wide, y1, clear, 0.0, false);
-            way(m, hall, s, x + wide / 2.0, if side > 0.0 { y0 } else { y1 }, 3.2);
+            let edge = if side > 0.0 { y0 } else { y1 };
+            way(m, hall, s, x + wide * 0.25, edge, 3.2);
+            if wide > 9.0 {
+                way(m, hall, s, x + wide * 0.75, edge, 3.2);
+            }
             if m.lod == 0 && name == "parking" {
                 m.el(Kind::Road, "bay markings");
                 let n = max(1.0, (wide / 2.6).floor()) as usize;
@@ -1385,11 +1404,34 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
     }
     for side in [1.0, -1.0] {
         // The cores and the toilets, which no shop may take.
+        let mut svc: Vec<(f64, f64, usize)> = Vec::new();
         for x in q.cores.iter() {
             let (stair, lobby) = core(m, d, *x, side, z, clear, RISE, last, f == 0, q.mall);
             way(m, hall, stair, *x - 2.5, side * MALL / 2.0, 1.25);
             way(m, hall, lobby, *x + 1.4, side * MALL / 2.0, 1.3);
             m.check("se.exit.door", 1.25, 1.15, false);
+            // Behind the core, a goods lobby that the service corridors run
+            // into, so that nobody walks the whole length of the block.
+            let (sell, has_back, _) = split(reach(&q.out, *x, side > 0.0) - 0.4);
+            if !has_back {
+                continue;
+            }
+            let (a, b) = (MALL / 2.0 + 6.5, MALL / 2.0 + sell + BACK);
+            if b - a < 2.0 {
+                continue;
+            }
+            let (y0, y1) = if side > 0.0 { (a, b) } else { (-b, -a) };
+            let gl = m.space("goods lobby", *x - 3.4, y0, *x + 3.4, y1, clear, 0.0, false);
+            way(m, lobby, gl, *x + 1.4, side * a, 1.4);
+            m.check("se.exit.passage", 1.4, 1.2, false);
+            svc.push((*x - 3.4, *x + 3.4, gl));
+            if m.lod == 0 {
+                m.el(Kind::Slab, "service floor");
+                m.cube(Mat::Concrete, *x - 3.4, min(y0, y1), z + 0.001, *x + 3.4, max(y0, y1), z + 0.02);
+                m.el(Kind::Partition, "goods lobby wall");
+                m.wall(Kind::Partition, Mat::Interior, p2(*x - 3.4, side * a), p2(*x + 3.4, side * a), z, clear, 0.2, &[door(3.4 + side * 1.4, 1.4, 2.2)]);
+                m.lift(*x - 2.6, min(y0, y1) + 0.3, z, RISE, false, false);
+            }
         }
         if side > 0.0 {
             let loo = toilets(m, d, q.loo, side, z, clear);
@@ -1425,6 +1467,8 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
             }
             let list = band(&q.out, seg.0, seg.1, side > 0.0, &big, used, rng);
             let mut lane = NONE;
+            let mut last_at = seg.0;
+            let mut last_sell = 0.0;
             for u in list.iter() {
                 let (sell, has_back, outer) = split(u.deep);
                 let (y0, y1) = if side > 0.0 {
@@ -1439,6 +1483,10 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
                     3.0
                 };
                 way(m, hall, id, (u.a + u.b) / 2.0, side * MALL / 2.0, gap);
+                if u.b - u.a > 18.0 {
+                    way(m, hall, id, lerp(u.a, u.b, 0.16), side * MALL / 2.0, gap);
+                    way(m, hall, id, lerp(u.a, u.b, 0.84), side * MALL / 2.0, gap);
+                }
                 // How far a shopper is from the first fork in the way out.
                 let shared = min(sell, (u.b - u.a) / 2.0 + 1.0) + if has_back { 1.5 } else { sell * 0.6 };
                 m.check("se.exit.shared.shop", shared, 20.0, true);
@@ -1461,8 +1509,16 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
                     m.check("se.exit.door", 1.2, 1.15, false);
                     if lane < NONE {
                         way(m, lane, ch, u.a, side * (MALL / 2.0 + sell + BACK / 2.0), 2.6);
+                    } else {
+                        for g in svc.iter() {
+                            if g.1 < u.a + 1.2 && g.1 > u.a - 1.2 {
+                                way(m, g.2, ch, u.a, side * (MALL / 2.0 + sell + BACK / 2.0), 2.6);
+                            }
+                        }
                     }
                     lane = ch;
+                    last_at = u.b;
+                    last_sell = sell;
                     if near {
                         m.wall(Kind::Partition, Mat::Interior, p2(u.b, c0), p2(u.b, c1), z, clear, 0.15, &[door(BACK / 2.0, 2.4, 2.4)]);
                         m.el(Kind::Slab, "service floor");
@@ -1495,6 +1551,14 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
                         if near {
                             m.wall(Kind::Partition, Mat::Interior, p2(u.b, min(o0, o1)), p2(u.b, max(o0, o1)), z, clear, 0.15, &[]);
                         }
+                    }
+                }
+            }
+            // The far end of the chain reaches the next goods lobby.
+            if lane < NONE {
+                for g in svc.iter() {
+                    if g.0 < last_at + 1.2 && g.0 > last_at - 1.2 {
+                        way(m, g.2, lane, last_at, side * (MALL / 2.0 + last_sell + BACK / 2.0), 2.6);
                     }
                 }
             }
@@ -1743,7 +1807,7 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
     // The units each side, between the stairs.
     let want = match kind {
         1 => 4.5,
-        2 => 9.2,
+        2 => 9.9,
         _ => 10.6,
     };
     for k in 0..stops {
@@ -2142,7 +2206,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
         5 => up,
         0 => 0,
         _ => {
-            let k = 2 + rng.below(2);
+            let k = 1 + rng.below(2);
             if up > k { up - k } else { 0 }
         }
     };
