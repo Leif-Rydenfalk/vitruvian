@@ -41,7 +41,7 @@ cargo run --release -p vitruvian -- build tower-setback floors=60 seed=4 ifc=tow
 cargo run --release -p vitruvian -- build house style=victorian svg=plan.svg storey=1
 ```
 
-With a Rattle compiler, `rattle-run --release --build-only -o vitruvian core` builds the same program.
+With a Rattle compiler, `rattle-run --release --build-only --name vitruvian -o vitruvian core` builds the same program.
 
 To run the viewer:
 

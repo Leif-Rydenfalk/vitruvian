@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@v5
       # An unofficial package of Anthropic's compiler, pinned by commit.
       - uses: mikamika06/rattleup@42b966a2ca8f69924090d3b66606c5a963564931
-      - run: rattle-run --release --build-only -o vitruvian-rattle core
+      - run: rattle-run --release --build-only --name vitruvian -o vitruvian-rattle core
       - uses: actions/download-artifact@v4
         with:
           name: prints
