@@ -54,7 +54,7 @@ fn read(text: &str, seed: u64) -> Vec<String> {
 /// Whole settlements bring streets of their own, and nothing in space has a lot.
 fn fits(kind: &str) -> bool {
     match catalogue::entry(kind) {
-        Some(e) => e.group != "Settlements" && e.group != "Space" && e.group != "Composed",
+        Some(e) => e.group != "Settlements" && e.group != "Space" && e.group != "Interiors" && e.group != "Composed",
         None => false,
     }
 }

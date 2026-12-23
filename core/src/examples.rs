@@ -7,6 +7,7 @@ use crate::bridge;
 use crate::dwell;
 use crate::estate;
 use crate::grammar::Grammar;
+use crate::hall;
 use crate::math::Rng;
 use crate::moves;
 use crate::space;
@@ -14,7 +15,7 @@ use crate::space;
 /// Word, name, place, type, the two sizes and the moves.
 pub type Example = (&'static str, &'static str, &'static str, &'static str, i32, i32, &'static str);
 
-pub const EXAMPLES: [Example; 100] = [
+pub const EXAMPLES: [Example; 144] = [
     // Towers.
     ("shanghai-tower", "Shanghai Tower", "Shanghai", "tower", 128, 62, "triangle,taper,twist,cleft,single,glass,slant"),
     ("turning-torso", "Turning Torso", "Malmo", "tower", 54, 34, "square,drums,twist,whole,single,cells,pergola"),
@@ -120,9 +121,54 @@ pub const EXAMPLES: [Example; 100] = [
     ("bishop", "Bishop ring", "Forrest Bishop, 1997", "space-station", 0, 2000, "open-ring,needle-hub,wire-arms,lakes,plates,ceramic-hull"),
     ("mars-science", "Domed Mars city", "Proposed", "space-colony", 0, 420, "domes,lattice-hull,forest,white-hull"),
     ("moon-village", "Moon village", "Proposed", "space-colony", 0, 320, "domes,plates,townland,ceramic-hull"),
+    // Interiors.
+    ("room-changi", "Rain vortex garden", "Jewel Changi, Singapore", "interior", 5, 64, "round-room,vortex,living-wall,green-rims,flagstones,daylight,garden-use,waterfall"),
+    ("room-binhai", "Tianjin Binhai Library", "Tianjin", "interior", 7, 44, "eye,plain-ceiling,white-wall,white-rims,marble-floor,cove-lights,bare-use,orb-room"),
+    ("room-guggenheim", "Guggenheim rotunda", "New York", "interior", 6, 32, "rotunda,glass-net,white-wall,white-rims,marble-floor,daylight,bare-use,clear-centre"),
+    ("room-aliyev", "Heydar Aliyev Center", "Baku", "interior", 3, 36, "flowing,lobes,white-wall,white-rims,marble-floor,light-lines,bare-use,grove-trees"),
+    ("room-daxing", "Beijing Daxing Airport", "Beijing", "interior", 4, 72, "nave,funnels,window-wall,white-rims,marble-floor,daylight,terminal-use,clear-centre"),
+    ("room-barajas", "Barajas Terminal 4", "Madrid", "interior", 3, 50, "nave,bamboo-waves,window-wall,white-rims,stone-floor,daylight,terminal-use,clear-centre"),
+    ("room-exeter", "Phillips Exeter Library", "Exeter, New Hampshire", "interior", 4, 18, "atrium,waffle,circle-wall,oak-rims,oak-floor,daylight,bare-use,clear-centre"),
+    ("room-stuttgart", "Stuttgart City Library", "Stuttgart", "interior", 5, 36, "atrium,glass-grid,shelf-wall,white-rims,marble-floor,daylight,bare-use,clear-centre"),
+    ("room-hyatt", "Hyatt Regency atrium", "San Francisco", "interior", 14, 52, "leaning-floors,glass-grid,cast-wall,white-rims,flagstones,daylight,lobby-use,wire-sphere"),
+    ("room-solna", "Solna centrum station", "Stockholm", "interior", 1, 20, "grotto,rock-roof,red-rock,white-rims,dark-floor,daylight,metro-use,clear-centre"),
+    ("room-seattle", "Seattle Central Library", "Seattle", "interior", 5, 40, "nave,glass-net,lattice-wall,glass-rims,smooth-concrete,daylight,library-use,clear-centre"),
+    ("room-johnson-wax", "Johnson Wax workroom", "Racine, Wisconsin", "interior", 3, 38, "column-forest,lilies,tall-brick,white-rims,carpet,daylight,office-use,clear-centre"),
+    ("room-barcelona", "Barcelona Pavilion", "Barcelona", "interior", 1, 16, "salon,plain-ceiling,ashlar,white-rims,stone-floor,daylight,bare-use,clear-centre"),
+    ("room-beinecke", "Beinecke Library", "New Haven", "interior", 4, 30, "nave,waffle,alabaster,glass-rims,marble-floor,daylight,bare-use,book-tower"),
+    ("room-brasilia", "Cathedral of Brasilia", "Brasilia", "interior", 3, 52, "round-room,crown-ribs,coloured-glass,white-rims,marble-floor,daylight,chapel-use,clear-centre"),
+    ("room-grundtvig", "Grundtvig's Church", "Copenhagen", "interior", 5, 18, "aisles,pointed,tall-brick,white-rims,stone-floor,daylight,chapel-use,clear-centre"),
+    ("room-jubilee", "Jubilee Church", "Rome", "interior", 4, 18, "nave,glass-grid,white-wall,white-rims,stone-floor,daylight,chapel-use,clear-centre"),
+    ("room-alexandrina", "Bibliotheca Alexandrina", "Alexandria", "interior", 6, 64, "column-forest,eyelids,slat-wall,white-rims,oak-floor,daylight,library-use,clear-centre"),
+    ("room-oodi", "Oodi library stair", "Helsinki", "interior", 3, 14, "round-room,plain-ceiling,cast-wall,light-rims,smooth-concrete,cove-lights,bare-use,helix-stair"),
+    ("room-rock-church", "Temppeliaukio Church", "Helsinki", "interior", 2, 26, "round-room,copper-disc,rough-rock,white-rims,smooth-concrete,daylight,chapel-use,clear-centre"),
+    ("room-kimbell", "Kimbell Art Museum", "Fort Worth", "interior", 1, 21, "nave,cycloids,ashlar,white-rims,oak-floor,daylight,museum-use,clear-centre"),
+    ("room-reichstag", "Reichstag dome", "Berlin", "interior", 3, 38, "round-room,glass-net,window-wall,glass-rims,smooth-concrete,daylight,bare-use,mirror-cone"),
+    ("room-liege", "Liege-Guillemins station", "Liege", "interior", 2, 60, "nave,spine-light,window-wall,white-rims,stone-floor,daylight,metro-use,clear-centre"),
+    ("room-tama", "Tama Art University Library", "Tokyo", "interior", 3, 38, "arcades,plain-ceiling,arch-wall,white-rims,smooth-concrete,daylight,lounge-use,clear-centre"),
+    ("room-crossrail", "Crossrail Place roof garden", "London", "interior", 1, 28, "nave,glulam,window-wall,glass-rims,flagstones,daylight,garden-use,clear-centre"),
+    ("room-mercedes", "Mercedes-Benz Museum", "Stuttgart", "interior", 4, 46, "rotunda,plain-ceiling,cast-wall,white-rims,smooth-concrete,track-lights,cars-use,clear-centre"),
+    ("room-vennesla", "Vennesla Library", "Vennesla, Norway", "interior", 1, 22, "nave,portals,white-wall,oak-rims,smooth-concrete,daylight,library-use,clear-centre"),
+    ("room-falling-room", "Fallingwater living room", "Mill Run, Pennsylvania", "interior", 1, 15, "salon,plain-ceiling,rough-rock,oak-rims,flagstones,cove-lights,home-use,clear-centre"),
+    ("room-brick-loft", "Warehouse loft", "North America", "interior", 2, 11, "salon,joists,tall-brick,bronze-rims,oak-floor,track-lights,home-use,clear-centre"),
+    ("room-white-loft", "White loft", "North America", "interior", 1, 12, "salon,joists,white-wall,white-rims,oak-floor,daylight,home-use,clear-centre"),
+    ("room-leeza-atrium", "Leeza SOHO atrium", "Beijing", "interior", 14, 46, "canyon-hall,glass-net,window-wall,light-rims,dark-floor,daylight,lobby-use,clear-centre"),
+    ("room-orsay", "Orsay nave", "Paris", "interior", 4, 36, "nave,glulam,arch-wall,white-rims,stone-floor,globes,museum-use,clear-centre"),
+    ("room-oculus", "Oculus, World Trade Center", "New York", "interior", 4, 46, "oval-room,spine-light,light-fins,white-rims,marble-floor,daylight,bare-use,clear-centre"),
+    ("room-sagrada", "Sagrada Familia nave", "Barcelona", "interior", 7, 40, "aisles,star-vaults,coloured-glass,white-rims,stone-floor,daylight,chapel-use,clear-centre"),
+    ("room-church-light", "Church of the Light", "Ibaraki", "interior", 2, 8, "nave,plain-ceiling,cross-wall,white-rims,oak-floor,daylight,chapel-use,clear-centre"),
+    ("room-great-court", "Great Court, British Museum", "London", "interior", 4, 56, "nave,glass-net,ashlar,white-rims,stone-floor,daylight,bare-use,inner-drum"),
+    ("room-twa", "TWA Flight Center", "New York", "interior", 3, 44, "flowing,lobes,window-wall,white-rims,carpet,daylight,lounge-use,sky-bridges"),
+    ("room-eden", "Eden Project biome", "Cornwall", "interior", 1, 70, "round-room,hex-dome,living-wall,green-rims,flagstones,daylight,garden-use,clear-centre"),
+    ("room-kings-cross", "King's Cross concourse", "London", "interior", 2, 56, "round-room,vortex,tall-brick,white-rims,stone-floor,daylight,terminal-use,clear-centre"),
+    ("room-hallgrim", "Hallgrimskirkja nave", "Reykjavik", "interior", 6, 18, "aisles,pointed,white-wall,white-rims,smooth-concrete,daylight,chapel-use,clear-centre"),
+    ("room-arctic", "Arctic Cathedral", "Tromso", "interior", 2, 20, "nave,tents,white-wall,white-rims,smooth-concrete,daylight,chapel-use,clear-centre"),
+    ("room-kanazawa", "Kanazawa station dome", "Kanazawa", "interior", 3, 54, "nave,glass-net,lattice-wall,white-rims,stone-floor,lanterns,terminal-use,clear-centre"),
+    ("room-tokyo-forum", "Tokyo International Forum", "Tokyo", "interior", 9, 32, "oval-room,spine-light,window-wall,glass-rims,stone-floor,daylight,bare-use,sky-bridges"),
+    ("room-sendai", "Sendai Mediatheque", "Sendai", "interior", 2, 40, "column-forest,plain-ceiling,window-wall,white-rims,stone-floor,light-lines,lobby-use,glass-lifts"),
 ];
 
-pub const GRAMMARS: [&Grammar; 4] = [&bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR, &estate::GRAMMAR];
+pub const GRAMMARS: [&Grammar; 5] = [&bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR, &estate::GRAMMAR, &hall::GRAMMAR];
 
 /// The family of a word in the grammar of a type. Families of different
 /// grammars get different numbers.

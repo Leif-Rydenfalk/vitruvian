@@ -14,6 +14,7 @@ mod export;
 mod folk;
 mod furnish;
 mod grammar;
+mod hall;
 mod historic;
 mod home;
 mod kit;

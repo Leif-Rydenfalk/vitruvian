@@ -292,6 +292,14 @@ export class Stage {
     this.controls.maxDistance = fit * 6
     this.controls.update()
     this.moved()
+    // An interior opens from where its visitor stands.
+    const from = this.model.facts.find(f => f[0] === 'View')?.[1].split(',').map(Number)
+    if (from) this.gaze(...from)
+  }
+
+  /** Stands at one point of the model and looks at another. */
+  gaze(x, y, z, tx, ty, tz, wide = 72) {
+    this.stand(x, z, -y, Math.atan2(x - tx, ty - y), Math.atan2(tz - z, Math.hypot(tx - x, ty - y)), wide)
   }
 
   /** The sky of this place, with the sun's true strength if `disc` is set. */
