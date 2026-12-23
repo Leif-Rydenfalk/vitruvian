@@ -1397,16 +1397,18 @@ Each comes in 10 frame materials and 5 metals.
 3. A great stair (`stair-road`)
 4. One long ramp (`ramp-road`)
 
-## Modern castles: 63 moves, 691,200,000 designs
+## Modern castles: 58 moves, 69,120,000 designs
 
-**Keep**
+**Books**
 
-1. One long slab (`slab-keep`)
-2. A keep round a court (`court-keep`)
-3. Two bars with a joint (`bar-keep`)
-4. A cross on plan (`cross-keep`)
-5. Stacked and shifted boxes (`stack-keep`)
-6. A keep with a prow (`prow-keep`)
+1. Rose window and bone (`rose-castle`)
+2. Machine and whiplash (`iron-castle`)
+3. Nautilus and arabesque (`shell-castle`)
+4. Wave and speed (`wave-castle`)
+5. Star and night sky (`star-castle`)
+6. Coral and bone (`coral-castle`)
+7. Circuit and op-waves (`wire-castle`)
+8. The kiss and the whiplash (`kiss-castle`)
 
 **Ward**
 
@@ -1424,13 +1426,22 @@ Each comes in 10 frame materials and 5 metals.
 4. A sheet of water on one side (`reflect-pool`)
 5. No moat (`no-moat`)
 
-**Towers**
+**Stems**
 
-1. Black steel pylons (`black-pylons`)
-2. Towers of glass (`glass-towers`)
-3. Concrete drums (`concrete-drums`)
-4. Masts and stays (`steel-masts`)
-5. No towers (`no-new-towers`)
+1. Stems in an even ring (`ring-stems`)
+2. Stems set in pairs (`pair-stems`)
+3. A crowd of stems (`crowd-stems`)
+4. Few and far apart (`few-stems`)
+5. Tall stems, close in (`tall-stems`)
+
+**Wall**
+
+1. A wall that bulges at each stem (`lobed-wall`)
+2. A wall that waves between them (`wave-wall`)
+3. One long oval (`oval-wall`)
+4. A wall that winds in on itself (`spiral-wall`)
+5. A wall drawn out to a point (`teardrop-wall`)
+6. A wall folded in on one side (`kidney-wall`)
 
 **Skin**
 
@@ -1441,27 +1452,12 @@ Each comes in 10 frame materials and 5 metals.
 5. Stone slabs (`stone-cladding`)
 6. Charred timber (`charred-timber`)
 
-**Openings**
-
-1. Tall narrow slits (`vertical-slits`)
-2. Long low slots (`horizontal-slits`)
-3. Slits scattered (`random-slits`)
-4. A strict grid (`grid-slits`)
-5. Glass turning the corner (`corner-glass`)
-
 **Bridge**
 
 1. A steel plate bridge (`steel-bridge`)
 2. A concrete bridge (`concrete-bridge`)
 3. A bridge of glass (`glass-bridge`)
 4. A bridge on cables (`cable-bridge`)
-
-**Roof**
-
-1. A garden on the roof (`roof-garden`)
-2. A plain roof (`flat-roof`)
-3. A folded roof (`folded-roof`)
-4. A pool on the roof (`pool-roof`)
 
 **Mood**
 
@@ -1479,12 +1475,12 @@ Each comes in 10 frame materials and 5 metals.
 3. A grid of ceiling lights (`grid-lights`)
 4. No lights (`no-lights`)
 
-**Core**
+**Crown**
 
-1. A core open to the sky (`atrium-core`)
-2. A stair in the middle (`stair-core`)
-3. A void through the keep (`void-core`)
-4. A solid core (`solid-core`)
+1. A lantern of light at the top (`lantern-crown`)
+2. Spurs round the spire (`spur-crown`)
+3. A beacon on the point (`beacon-crown`)
+4. Nothing but the point (`bare-crown`)
 
 **Site**
 
@@ -1493,13 +1489,6 @@ Each comes in 10 frame materials and 5 metals.
 3. In open desert (`desert-site`)
 4. At a lake (`lake-site`)
 5. In a city block (`city-site`)
-
-**Frames**
-
-1. Deep reveals (`deep-frames`)
-2. Glass flush with the face (`flush-frames`)
-3. Shadow gaps (`shadow-gaps`)
-4. Framed openings (`reveal-frames`)
 
 ## Examples
 
