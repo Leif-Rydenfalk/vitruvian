@@ -8,7 +8,7 @@ use crate::historic::merlons;
 use crate::kit::*;
 use crate::math::*;
 use crate::model::*;
-use crate::planned::{deck, way};
+use crate::planned::{deck, way, NONE};
 
 /// What a room needs, and how it shows on the outside.
 struct Want {
