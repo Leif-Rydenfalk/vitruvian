@@ -223,6 +223,10 @@ fn rock(m: &mut Model, l: &Land, c: &Cloth, rng: &mut Rng) {
     // meets ground gentle enough to hold it.
     if m.lod == 0 {
         m.el(Kind::Terrain, "talus");
+        // Its own stream of numbers, so that the buildings are laid out the
+        // same whether or not the scree is drawn.
+        let mut scree = Rng::new(l.seed + 601);
+        let rng = &mut scree;
         for _ in 0..1400 {
             let (x, y) = (rng.range(-200.0, 200.0), rng.range(-70.0, 250.0));
             let z = l.high(x, y);

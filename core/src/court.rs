@@ -1008,7 +1008,10 @@ pub fn corner(m: &mut Model, c: &Coat, at: V3, half: V2, floors: usize, doors: &
             if !blind {
                 let k = max(2.0, (l.l / 4.2 + 0.4).floor()) as usize;
                 for j in 0..k {
-                    let q = Open { u: l.l * (j as f64 + 0.5) / k as f64, w: if f == 0 { 0.7 } else { 1.7 }, sill: if f == 0 { 1.6 } else { 0.7 }, head: 3.8, top: top_of(c.arch), fill: Fill::Window(if f == 0 { 1 } else { 3 }, 3) };
+                    // The ground floor sits higher and holds fewer lights,
+                    // but it is a room people use, so it is a window and not
+                    // a slit: a slit left it under a twelfth of its daylight.
+                    let q = Open { u: l.l * (j as f64 + 0.5) / k as f64, w: if f == 0 { 1.5 } else { 1.7 }, sill: if f == 0 { 0.9 } else { 0.7 }, head: 3.8, top: top_of(c.arch), fill: Fill::Window(if f == 0 { 2 } else { 3 }, 3) };
                     glass += q.w * (q.head - q.sill) * 0.82;
                     o.push(q);
                 }

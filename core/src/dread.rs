@@ -152,8 +152,11 @@ pub struct Shape {
 }
 
 pub fn shape(wide: f64, bays: usize, plan: usize) -> Shape {
-    let nw = wide * 0.46;
-    let aw = (wide - nw) / 2.0;
+    // A nave is never as wide as the church: the aisles take the rest, and
+    // the great churches hold the nave itself to between nine and twenty-two
+    // metres however broad they grow.
+    let nw = limit(wide * 0.3, 9.0, 22.0);
+    let aw = limit((wide - nw) / 2.0, nw * 0.42, nw * 0.68);
     let bay = nw * 0.62;
     let h = nw * 3.02;
     let hall = plan == 1;
@@ -316,7 +319,9 @@ fn chapel(m: &mut Model, k: &Kit, s: &Shape, cx: f64, r: f64, a: f64, deep: f64,
 fn crypt(m: &mut Model, k: &Kit, s: &Shape, rooms: bool) -> usize {
     let z = -s.ah * 0.62 - 1.2;
     let high = -z - 0.6;
-    let (x0, x1) = (s.xc1 + 1.0, s.xq1 - 1.0);
+    // Under the three eastern bays of the choir, which is where a crypt is:
+    // under the altar, and no further than one stair can empty it.
+    let (x0, x1) = (max(s.xc1 + 1.0, s.xq1 - 1.0 - s.bay * 3.0), s.xq1 - 1.0);
     let (y0, y1) = (-s.nw / 2.0 + 0.6, s.nw / 2.0 - 0.6);
     m.storey = 0;
     m.el(Kind::Slab, "crypt floor");
@@ -495,6 +500,8 @@ pub fn minster(m: &mut Model, k: &Kit, s: &Shape, p: &Vec<usize>, rooms: bool, r
 
     let mut nave = NONE_SPACE;
     let mut aisle = [NONE_SPACE, NONE_SPACE];
+    let mut choir_aisle = [NONE_SPACE, NONE_SPACE];
+    let mut arms = [NONE_SPACE, NONE_SPACE];
     let mut choir = NONE_SPACE;
     let mut amb = NONE_SPACE;
     let mut cross = NONE_SPACE;
@@ -508,11 +515,35 @@ pub fn minster(m: &mut Model, k: &Kit, s: &Shape, p: &Vec<usize>, rooms: bool, r
         cross = m.space("crossing", s.xn1, -s.nw / 2.0, s.xc1, s.nw / 2.0, s.h, 1.39, false);
         choir = m.space("choir", s.xc1, -s.nw / 2.0, s.xq1, s.nw / 2.0, s.h, 1.39, true);
         amb = m.space("ambulatory", s.xq1, -half, s.xq1 + s.nw * 0.62, half, s.ah, 0.0, false);
+        for (i, side) in [-1.0, 1.0].iter().enumerate() {
+            let side = *side;
+            let y0 = if side < 0.0 { -half } else { s.nw / 2.0 };
+            choir_aisle[i] = m.space(if side < 0.0 { "north choir aisle" } else { "south choir aisle" }, s.xc1, y0, s.xq1, y0 + s.aw, s.ah, 1.39, true);
+            way(m, choir_aisle[i], amb, s.xq1, side * (s.nw / 2.0 + s.aw / 2.0), 2.4);
+        }
+        if s.transept {
+            for (i, side) in [-1.0, 1.0].iter().enumerate() {
+                let side = *side;
+                let end = side * (s.nw / 2.0 + s.arm);
+                let (y0, y1) = if side < 0.0 { (end, -s.nw / 2.0) } else { (s.nw / 2.0, end) };
+                arms[i] = m.space(if side < 0.0 { "north transept" } else { "south transept" }, s.xn1, y0, s.xc1, y1, s.h * 0.78, 1.39, true);
+                way(m, arms[i], cross, (s.xn1 + s.xc1) / 2.0, side * s.nw / 2.0, 6.0);
+                m.link(arms[i], OUTSIDE, (s.xn1 + s.xc1) / 2.0, end, 3.0);
+                // The aisles run into the transept, as they always do.
+                way(m, aisle[i], arms[i], s.xn1, side * (s.nw / 2.0 + s.aw / 2.0), 2.4);
+                way(m, choir_aisle[i], arms[i], s.xc1, side * (s.nw / 2.0 + s.aw / 2.0), 2.4);
+            }
+        } else {
+            for i in 0..2 {
+                let side = if i == 0 { -1.0 } else { 1.0 };
+                way(m, aisle[i], choir_aisle[i], (s.xn1 + s.xc1) / 2.0, side * (s.nw / 2.0 + s.aw / 2.0), 2.4);
+            }
+        }
     }
 
     // ------------------------------------------------------------ the nave
-    let mut nave_glass = 0.0;
-    let mut aisle_glass = [0.0, 0.0];
+    let mut nave_glass = [0.0, 0.0];
+    let mut aisle_glass = [0.0, 0.0, 0.0, 0.0];
     let runs: Vec<(usize, f64, usize)> = vec![(s.bays, s.xn0, 0), (s.choir, s.xc1, 1)];
     for (count, x0, which) in runs.iter() {
         let (count, x0, which) = (*count, *x0, *which);
@@ -521,13 +552,23 @@ pub fn minster(m: &mut Model, k: &Kit, s: &Shape, p: &Vec<usize>, rooms: bool, r
             for (si, side) in [-1.0, 1.0].iter().enumerate() {
                 let side = *side;
                 let inner = if side < 0.0 { (p2(a0, side * s.nw / 2.0), p2(a1, side * s.nw / 2.0)) } else { (p2(a1, side * s.nw / 2.0), p2(a0, side * s.nw / 2.0)) };
-                nave_glass += nave_bay(m, k, s, inner.0, inner.1, p);
+                nave_glass[which] += nave_bay(m, k, s, inner.0, inner.1, p);
                 let oy = side * half;
                 let outer = if side < 0.0 { (p2(a1, oy), p2(a0, oy)) } else { (p2(a0, oy), p2(a1, oy)) };
                 // The outer wall of the aisle faces out, so it is reversed.
                 let outer = (outer.1, outer.0);
                 let g = aisle_bay(m, k, s, outer.0, outer.1, 0.0, s.ah + 1.0, true, p);
-                aisle_glass[si] += g;
+                aisle_glass[which * 2 + si] += g;
+                if rooms {
+                    // Every arch of the arcade is a way through, and every
+                    // fourth bay of the aisle has a door to the close.
+                    let vessel = if which == 0 { nave } else { choir };
+                    let side_space = if which == 0 { aisle[si] } else { choir_aisle[si] };
+                    way(m, vessel, side_space, (a0 + a1) / 2.0, side * s.nw / 2.0, 2.4);
+                    if i % 4 == 2 || (count < 4 && i == 0) {
+                        m.link(side_space, OUTSIDE, (a0 + a1) / 2.0, oy, 2.2);
+                    }
+                }
                 bay_props(m, k, s, (a0 + a1) / 2.0, side, p);
                 // Vaults over nave and aisle.
                 if k.near {
@@ -549,14 +590,11 @@ pub fn minster(m: &mut Model, k: &Kit, s: &Shape, p: &Vec<usize>, rooms: bool, r
         }
     }
     if rooms {
-        m.spaces[nave].glazing = nave_glass * 0.6;
+        m.spaces[nave].glazing = nave_glass[0];
+        m.spaces[choir].glazing = nave_glass[1];
         for i in 0..2 {
             m.spaces[aisle[i]].glazing = aisle_glass[i];
-        }
-        m.spaces[choir].glazing = nave_glass * 0.4;
-        for i in 0..2 {
-            way(m, nave, aisle[i], s.xn0 + s.bay * 0.5, if i == 0 { -s.nw / 2.0 } else { s.nw / 2.0 }, 2.4);
-            way(m, nave, aisle[i], s.xn1 - s.bay * 0.5, if i == 0 { -s.nw / 2.0 } else { s.nw / 2.0 }, 2.4);
+            m.spaces[choir_aisle[i]].glazing = aisle_glass[2 + i];
         }
         way(m, nave, cross, s.xn1, 0.0, 6.0);
         way(m, cross, choir, s.xc1, 0.0, 5.0);
@@ -618,12 +656,7 @@ pub fn minster(m: &mut Model, k: &Kit, s: &Shape, p: &Vec<usize>, rooms: bool, r
             }
             m.tint = wasx;
             if rooms {
-                let (y0, y1) = if side < 0.0 { (end, -s.nw / 2.0) } else { (s.nw / 2.0, end) };
-                let id = m.space(if side < 0.0 { "north transept" } else { "south transept" }, s.xn1, y0, s.xc1, y1, s.h * 0.78, 1.39, true);
-                m.spaces[id].glazing = rr * rr * 2.6 + s.nw * s.h * 0.1;
-                way(m, id, cross, xm, side * s.nw / 2.0, 6.0);
-                m.link(id, OUTSIDE, xm, end, 3.0);
-                let _ = si;
+                m.spaces[arms[si]].glazing = rr * rr * 2.6 + s.nw * s.h * 0.1;
             }
             if k.near {
                 rib_vault(m, k, s.xn1, if side < 0.0 { end } else { s.nw / 2.0 }, s.xc1, if side < 0.0 { -s.nw / 2.0 } else { end }, s.spr * 0.9, (s.h - s.spr) * 0.9, p[VAULT] > 1);
@@ -1447,7 +1480,9 @@ pub fn citadel(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rn
 
     // ------------------------------------------------- the palace of ranges
     let plat = rock.step * tiers as f64;
-    let court = r * 0.3;
+    // A range is served by a stair at each end, so its gallery may not run
+    // further than a person can walk out of; that bounds the court.
+    let court = min(r * 0.3, 50.0);
     let ranges = [2, 3, 4, 4][p[RANGE]];
     let coat = court::Coat {
         stone,
