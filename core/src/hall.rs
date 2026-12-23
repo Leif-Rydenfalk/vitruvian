@@ -2651,16 +2651,16 @@ impl Hall {
                             let c = count(s - 1.2, 0.55);
                             for i in 0..c {
                                 let u = 0.6 + (s - 1.2) * i as f64 / c as f64;
-                                m.tint = rng.range(-60.0, 127.0) as i8;
+                                m.tint = rng.range(-80.0, 80.0) as i8;
                                 m.block([Mat::Books, Mat::Leather, Mat::Oak][rng.below(3)], &line, u + 0.01, u + (s - 1.2) / c as f64 * rng.range(0.8, 0.98), -0.6, -0.34, z, z + g * rng.range(0.66, 0.86));
                             }
                             m.tint = 0;
                         }
                         m.block(Mat::Lamp, &line, 0.3, s - 0.3, -0.24, -0.12, z2 - 0.19, z2 - 0.165);
-                        m.quad(Mat::Glass, line.at(0.0, 0.0, z0), line.at(s, 0.0, z0), line.at(s, 0.0, z2), line.at(0.0, 0.0, z2));
                         for i in 0..count(s, 1.5) + 1 {
                             let u = min(i as f64 * s / count(s, 1.5) as f64, s);
                             m.block(Mat::DarkMetal, &line, u - 0.03, u + 0.03, 0.0, 0.12, z0, z2);
+                            m.block(Mat::Glass, &line, u - 0.012, u + 0.012, 0.12, 0.5, z0, z2);
                         }
                     }
                 }
@@ -3004,6 +3004,15 @@ impl Hall {
             tx = 0.0;
             tz = self.h * 0.72;
             wide = 62.0;
+        }
+        if self.p[6] == 13 && (self.p[2] == 9 || self.p[2] == 15) {
+            // Across the seats to the fire.
+            x = -a * 0.42;
+            y = -b * 0.72;
+            tx = a * 0.5;
+            ty = b * 0.8;
+            tz = 1.5;
+            wide = 66.0;
         }
         if self.p[7] == 8 && self.n == 0 {
             x = -a * 0.8;

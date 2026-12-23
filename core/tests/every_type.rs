@@ -210,3 +210,11 @@ fn any_parts_compose() {
         assert!(m.checks.iter().all(|c| c.failed == 0), "{ask} breaks a rule");
     }
 }
+
+#[test]
+fn free_interiors_are_sound() {
+    let kinds = ["", "-atrium", "-library", "-museum", "-concert", "-station", "-chapel", "-garden", "-metro", "-living"];
+    for i in 0..300usize {
+        sound(&format!("kind=interior{};seed={};width={};floors={}", kinds[i % 10], 100 + i, 8 + i * 7 % 73, 1 + i * 11 % 20));
+    }
+}
