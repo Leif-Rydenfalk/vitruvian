@@ -198,8 +198,11 @@ fn storey(m: &mut Model, k: &Kit, wall: Mat, glass: Mat, w: f64, d: f64, f: usiz
             let need = if hab { area * 0.145 } else { area * 0.04 };
             let wall_line = if side < 0.0 { along(p2(b, y0), p2(a, y0)) } else { along(p2(a, y1), p2(b, y1)) };
             let (a2, b2) = if side < 0.0 { (p2(b, y0), p2(a, y0)) } else { (p2(a, y1), p2(b, y1)) };
-            let gw = limit(need / (clear * 0.6), 0.5, step * 0.86);
-            let gh = min(clear * 0.72, need / gw);
+            // Slits leave stone between them, and that stone is daylight the
+            // room does not get, so the opening is widened by what they take.
+            let keep = if p[SLIT] == 2 { 0.86 * 0.91 } else if p[SLIT] == 0 { 0.86 } else { 1.0 };
+            let gw = limit(need / (clear * 0.6 * keep), 0.5, step * 0.93);
+            let gh = min(clear * 0.72, need / (gw * keep));
             let (sill, head) = match p[SLIT] {
                 1 => (clear * 0.42, clear * 0.42 + gh),
                 _ => (clear * 0.14, clear * 0.14 + gh),
@@ -211,10 +214,10 @@ fn storey(m: &mut Model, k: &Kit, wall: Mat, glass: Mat, w: f64, d: f64, f: usiz
                 for j in 0..n {
                     // Scattered slits vary in width, never in place: an
                     // opening out of order would cut the wall to pieces.
-                    let vary = if p[SLIT] == 2 { 0.5 + 0.5 * noise(a * 0.3, j as f64, 17) } else { 1.0 };
+                    let vary = if p[SLIT] == 2 { 0.82 + 0.18 * noise(a * 0.3, j as f64, 17) } else { 1.0 };
                     v.push(Open {
                         u: wall_line.l / 2.0 - gw / 2.0 + gw * (j as f64 + 0.5) / n as f64,
-                        w: gw / n as f64 * 0.74 * vary, sill: clear * 0.1, head: clear * 0.86, top: Top::Flat,
+                        w: gw / n as f64 * 0.86 * vary, sill: clear * 0.1, head: clear * 0.86, top: Top::Flat,
                         fill: Fill::Window(1, 3),
                     });
                 }
