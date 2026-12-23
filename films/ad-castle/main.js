@@ -431,7 +431,7 @@ function wish(c, who, o) {
   c.translate(jolt, 0)
   c.globalAlpha = clamp(k * 3) * a
   c.fillStyle = who.color
-  c.fillRect(o.align === 'right' ? 974 : 84, o.y - 38, 22, 8)
+  c.fillRect(o.align === 'right' ? 974 : 84, o.y - 62, 22, 8)   // clear of the cap height, not across it
   c.restore()
   say(c, who.name, x + jolt, o.y, { size: 46, weight: 700, color: who.color, align: o.align, k, track: '1px', alpha: a })
   say(c, who.range, x + jolt, o.y + 98, { size: 92, weight: 700, color: who.color, align: o.align, font: GROT, k: clamp((k - 0.1) * 1.6), alpha: a })
