@@ -64,6 +64,7 @@ pub fn audit(m: &mut Model, business: bool) {
             }
         }
     }
+    let mut dark: Vec<String> = Vec::new();
     for s in 0..n {
         if m.spaces[s].exit {
             continue;
@@ -94,10 +95,16 @@ pub fn audit(m: &mut Model, business: bool) {
             m.check("room.side", side, 2.134, false);
             m.check("room.height", high, 2.134, false);
             m.check("room.glazing", glass / area, 0.08, false);
+            if glass < area * 0.08 {
+                dark.push(format!("{} on storey {} ({} of {} m\u{b2})", m.spaces[s].name, m.spaces[s].storey, (glass * 10.0).round() / 10.0, (area * 10.0).round() / 10.0));
+            }
             if m.spaces[s].name.contains("bedroom") {
                 m.check("home.escape", glass, 0.53, false);
             }
         }
+    }
+    if !dark.is_empty() {
+        m.fact("Rooms short of daylight", dark.join(", "));
     }
     let mut total = 0.0;
     for f in 0..m.storeys.len() {

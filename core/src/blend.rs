@@ -255,69 +255,6 @@ fn glaze(l: f64, h: f64, share: f64, pane: f64, arch: f64, ground: bool) -> (Vec
     (out, n * (w * (head - sill) - w * arch_rise(top, w) * 0.24))
 }
 
-/// Tables, beds and seats in rows, for rooms that many people share.
-fn rows(m: &mut Model, sort: &str, r: [f64; 4], z: f64) {
-    let (w, d) = (r[2] - r[0], r[3] - r[1]);
-    match sort {
-        "beds" => {
-            let n = max(1.0, (w / 2.5).floor()) as usize;
-            for i in 0..n {
-                let x = r[0] + w * (i as f64 + 0.5) / n as f64;
-                m.bed(x - 0.48, r[3] - 2.2, z, 0.95);
-                m.el(Kind::Furniture, "bedside table");
-                m.cube(Mat::Whitewash, x + 0.62, r[3] - 0.6, z, x + 1.02, r[3] - 0.15, z + 0.7);
-            }
-        }
-        "desks" => {
-            let (n, k) = (((w - 1.6) / 1.7) as usize, ((d - 2.2) / 1.5) as usize);
-            for i in 0..n {
-                for j in 0..k {
-                    m.table(r[0] + 2.2 + i as f64 * 1.7, r[1] + 1.5 + j as f64 * 1.5, z, 0.65, 1.2, 0);
-                    let x = r[0] + 2.98 + i as f64 * 1.7;
-                    for e in [0.1, 0.7] {
-                        let y = r[1] + 1.5 + j as f64 * 1.5 + e;
-                        m.cube(Mat::Oak, x, y, z + 0.4, x + 0.4, y + 0.4, z + 0.44);
-                        m.cube(Mat::Oak, x + 0.37, y, z, x + 0.41, y + 0.4, z + 0.8);
-                    }
-                }
-            }
-            m.el(Kind::Furniture, "board");
-            m.cube(Mat::Screen, r[0] + 0.02, r[1] + d * 0.25, z + 0.8, r[0] + 0.07, r[3] - d * 0.2, z + 2.1);
-        }
-        "seats" => {
-            let (n, k) = (((w - 4.4) / 0.95) as usize, ((d - 2.4) / 0.58) as usize);
-            m.el(Kind::Furniture, "rows of chairs");
-            for i in 0..n {
-                for j in 0..k {
-                    let (x, y) = (r[0] + 3.8 + i as f64 * 0.95, r[1] + 1.4 + j as f64 * 0.58);
-                    m.cube(Mat::Oak, x, y, z + 0.41, x + 0.42, y + 0.46, z + 0.45);
-                    m.cube(Mat::Oak, x + 0.39, y, z, x + 0.43, y + 0.46, z + 0.84);
-                }
-            }
-            m.el(Kind::Slab, "stage");
-            m.cube(Mat::Oak, r[0], r[1] + 0.9, z, r[0] + 2.4, r[3], z + 0.17);
-        }
-        _ => {
-            let n = max(1.0, ((w - 1.2) / 2.9).floor()) as usize;
-            for i in 0..n {
-                let x = r[0] + w * (i as f64 + 0.5) / n as f64 - 0.42;
-                m.el(Kind::Furniture, "long table");
-                let (a, b) = (r[1] + 1.5, r[3] - 0.9);
-                m.cube(Mat::Oak, x, a, z + 0.71, x + 0.84, b, z + 0.77);
-                for y in [a + 0.3, b - 0.4] {
-                    m.cube(Mat::DarkTimber, x + 0.1, y, z, x + 0.74, y + 0.08, z + 0.71);
-                }
-                for e in [-0.52, 0.98] {
-                    m.cube(Mat::Oak, x + e, a, z + 0.42, x + e + 0.36, b, z + 0.47);
-                    for y in [a + 0.3, (a + b) / 2.0, b - 0.4] {
-                        m.cube(Mat::DarkTimber, x + e + 0.05, y, z, x + e + 0.31, y + 0.06, z + 0.42);
-                    }
-                }
-            }
-        }
-    }
-}
-
 /// Puts into a room what its names ask for, side by side if there are many.
 fn fill(m: &mut Model, coat: &Coat, name: &str, r: [f64; 4], z: f64, h: f64, doors: &[(f64, f64)], look: Look, tall: bool, rng: &mut Rng) {
     let names: Vec<&str> = name.split(" and ").collect();
@@ -341,19 +278,8 @@ fn fill(m: &mut Model, coat: &Coat, name: &str, r: [f64; 4], z: f64, h: f64, doo
                 continue;
             }
         }
-        let sort = match *one {
-            "classroom" | "scriptorium" => "desks",
-            "assembly hall" | "chapter house" | "church" | "quiet room" => "seats",
-            "canteen" | "refectory" | "great hall" => "tables",
-            "ward" | "treatment room" => "beds",
-            _ => "",
-        };
-        if !sort.is_empty() {
-            rows(m, sort, [q[0] + 0.15, q[1] + 0.15, q[2] - 0.15, q[3] - 0.15], z);
-            continue;
-        }
         let as_name = match *one {
-            "salon" | "living room" | "lounge" | "staff room" | "guard room" | "nurses' room" | "throne room" | "winter garden" => "living room",
+            "salon" | "living room" | "lounge" | "staff room" | "nurses' room" | "winter garden" => "living room",
             "suite" | "chamber" | "guest room" => "main bedroom",
             "cell" => "study bedroom",
             "castle kitchen" => if look == Look::Medieval { "medieval kitchen" } else { "kitchen" },
@@ -364,7 +290,8 @@ fn fill(m: &mut Model, coat: &Coat, name: &str, r: [f64; 4], z: f64, h: f64, doo
             other => other,
         };
         let ways = doors.iter().filter(|d| d.0 > q[0] && d.0 < q[2]).map(|d| (false, q[1], d.0, d.1)).collect();
-        let mut room = Room::new(q, z, h, [false, false, true, false], ways, look);
+        // The ceiling is drawn by the building, so the room leaves it alone.
+        let mut room = Room::new(q, z, h, [false, false, true, false], ways, look).open_above();
         furnish(m, as_name, &mut room, rng);
     }
 }

@@ -165,7 +165,27 @@ fn rock(m: &mut Model, l: &Land, c: &Cloth, rng: &mut Rng) {
             let (x, y) = (-half + i as f64 * step, 60.0 - half + j as f64 * step);
             // Off the even grid, so that the rock has no rows.
             let (a, b) = (x + step * 0.7 * (noise(x * 0.31, y * 0.31, l.seed + 40) - 0.5), y + step * 0.7 * (noise(x * 0.31, y * 0.31, l.seed + 41) - 0.5));
-            row.push(p3(a, b, l.high(a, b)));
+            let z = l.high(a, b);
+            // Which way the face looks, and how steeply it falls.
+            let (dx, dy) = (l.high(a + 2.4, b) - z, l.high(a, b + 2.4) - z);
+            let fall = root(dx * dx + dy * dy) + 0.001;
+            let steep = limit(fall / 1.6, 0.0, 1.0);
+            // Strata: beds of harder rock stand out of the face, softer ones
+            // weather back, and the bedding plane itself is not quite level.
+            let tilt = (noise(a * 0.004, b * 0.004, l.seed + 50) - 0.5) * 0.09;
+            let level = z + a * tilt + b * tilt * 0.6;
+            let bed = sin(level * 0.21 + noise(a * 0.007, b * 0.007, l.seed + 51) * 6.0);
+            let hard = noise(a * 0.02, b * 0.02, l.seed + 52) - 0.4;
+            // Joints: the near-vertical cracks that make rock break in blocks.
+            let joint = noise(a * 0.055, b * 0.055, l.seed + 53);
+            let cut = if joint > 0.845 { (joint - 0.845) * 22.0 } else { 0.0 };
+            // Pushed out along the downhill normal: where a bed stands proud
+            // of a steep face, that is an overhang.
+            let out = (bed * 2.4 * (0.4 + hard) + (noise(a * 0.09, b * 0.09, l.seed + 54) - 0.5) * 1.1 - cut) * steep;
+            let (ox, oy) = (-dx / fall, -dy / fall);
+            // A ledge wherever a hard bed meets a soft one above it.
+            let ledge = -steep * 0.9 * max(0.0, bed) * max(0.0, hard) * 2.0;
+            row.push(p3(a + ox * out, b + oy * out, z + ledge));
         }
         g.push(row);
     }
@@ -199,6 +219,45 @@ fn rock(m: &mut Model, l: &Land, c: &Cloth, rng: &mut Rng) {
         }
     }
     m.tint = was;
+    // Talus: the rock that has already come down, heaped where a steep face
+    // meets ground gentle enough to hold it.
+    if m.lod == 0 {
+        m.el(Kind::Terrain, "talus");
+        // Its own stream of numbers, so that the buildings are laid out the
+        // same whether or not the scree is drawn.
+        let mut scree = Rng::new(l.seed + 601);
+        let rng = &mut scree;
+        for _ in 0..1400 {
+            let (x, y) = (rng.range(-200.0, 200.0), rng.range(-70.0, 250.0));
+            let z = l.high(x, y);
+            if z < 1.0 {
+                continue;
+            }
+            let (dx, dy) = (l.high(x + 3.0, y) - z, l.high(x, y + 3.0) - z);
+            if root(dx * dx + dy * dy) > 1.1 {
+                continue;
+            }
+            // Is there a face above this spot for the scree to have come off?
+            let mut over = 0.0;
+            for (ux, uy) in [(9.0, 0.0), (-9.0, 0.0), (0.0, 9.0), (0.0, -9.0), (6.4, 6.4), (-6.4, 6.4), (6.4, -6.4), (-6.4, -6.4)] {
+                over = max(over, l.high(x + ux, y + uy) - z);
+            }
+            if over < 7.0 {
+                continue;
+            }
+            let free = l.pads.iter().all(|p| size_of(x - p.at.x) > p.half.x * 1.2 || size_of(y - p.at.y) > p.half.y * 1.2);
+            if !free {
+                continue;
+            }
+            let r = rng.range(0.6, 1.1 + min(2.6, over * 0.08));
+            m.tint = (-34.0 + 64.0 * (noise(x * 0.3, y * 0.3, l.seed + 61) - 0.5)) as i8;
+            // Angular blocks, not boulders: rock breaks along its joints.
+            let faces = 5 + (rng.next() % 3) as usize;
+            let turn = rng.range(0.0, TAU);
+            m.lathe(Mat::Granite, x, y, &[(0.0, z - r * 0.7), (r, z - r * 0.1), (r * 0.62, z + r * 0.7), (0.0, z + r * 0.95)], faces, turn, turn + TAU, 0);
+        }
+        m.tint = was;
+    }
     m.el(Kind::Terrain, if l.sort == 3 { "ground" } else { "sea" });
     let r = 4600.0;
     if l.sort == 3 {
@@ -754,6 +813,14 @@ fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: 
         }
         if name == "laboratory" {
             laboratory(m, r, clear);
+            // The set pieces stand where they stand; the rest of the room is
+            // furnished and finished by the shared rules.
+            let mut room = Room::new(r, 0.0, clear, [false, false, glazed, false], ways, Look::HighTech);
+            room.bar_off([r[0], r[3] - 2.1, r[2], r[3]]);
+            let (lx, ly) = ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0 - 0.6);
+            let lk = min((r[2] - r[0]) * 0.36, 2.2) + 0.45;
+            room.bar_off([lx - lk, ly - 1.0, lx + lk, ly + 0.9]);
+            furnish(m, "laboratory", &mut room, rng);
         } else {
             let mut room = Room::new(r, 0.0, clear, [false, false, glazed, false], ways, Look::Modern);
             furnish(m, if name == "cloakroom" { "toilet" } else { name }, &mut room, rng);
