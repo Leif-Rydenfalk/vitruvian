@@ -18,6 +18,27 @@ const BRIEF = [
   ['climate', 'Climate', [['', 'Any'], ['cold', 'Cold, with snow'], ['mild', 'Mild'], ['dry', 'Dry']]],
 ]
 const PART = /^([a-z0-9-]+)(?::(\d+))?(?:\*(\d+))?(?:\/([^@]*))?(?:@(roof|sky|ground).*)?$/
+// What a chapter of a book is about, in the words a reader would use.
+const CHAPTER = { plan: 'Rooms and plan', form: 'Shape', light: 'Glass', make: 'Materials' }
+// Weights the engine accepts, as stops a slider can rest on.
+const STOPS = [0.05, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 20]
+const CHAPTER_STOPS = [0, ...STOPS]
+const nearest = (list, v) => list.reduce((best, x, i) => (Math.abs(x - v) < Math.abs(list[best] - v) ? i : best), 0)
+const times = v => `×${v < 1 ? v : Math.round(v * 100) / 100}`
+
+/** `castle*2~make*4~light*3` as something to edit. */
+function readBook(text) {
+  const bits = text.trim().split('~')
+  const [id, k] = bits[0].split('*')
+  const out = { id: id.trim(), weight: Number(k) || 1, chapters: {} }
+  for (const bit of bits.slice(1)) {
+    const [name, n] = bit.split('*')
+    if (name.trim()) out.chapters[name.trim()] = n === undefined ? 1 : Number(n) || 0
+  }
+  return out
+}
+const writeBook = b =>
+  `${b.id}*${b.weight}${Object.entries(b.chapters).filter(([, v]) => v !== 1).map(([c, v]) => `~${c}*${v}`).join('')}`
 
 /** `castle*2@sky` and the like, read back into something to edit. */
 function readPart(text) {
@@ -64,7 +85,8 @@ export function initCompose(app) {
   const hostPick = typeSelect(entries, 'What this is')
   hostPick.onchange = () => {
     const to = entries.find(e => e.id === hostPick.value)
-    app.choose(hostPick.value, { rules: spec.rules, parts: to.group === 'Composed' ? spec.parts : '' })
+    const parts = to.id === 'merged' ? 'castle*1,villa*1~make*4~light*3' : to.group === 'Composed' ? spec.parts : ''
+    app.choose(hostPick.value, { rules: spec.rules, parts })
   }
   const hostKey = el('button', {
     type: 'button',
@@ -100,6 +122,93 @@ export function initCompose(app) {
     $('#sizes').append(box)
   }
 
+  // ---- books of rules, for a merged building ---------------------------
+  const books = catalogue.books ?? []
+  const chapters = catalogue.chapters ?? []
+  const bookName = id => books.find(b => b[0] === id)?.[1] ?? id
+  // With nothing asked for, the engine reads a castle and a villa; so does this.
+  const shelf = () =>
+    (spec.parts || 'castle*1,villa*1')
+      .split(',')
+      .filter(Boolean)
+      .map(readBook)
+      .filter(b => books.some(x => x[0] === b.id))
+      .slice(0, 6)
+  const keepBooks = list => {
+    spec.parts = list.map(writeBook).join(',')
+    app.make(false)
+  }
+  const bookAdd = $('#book-add')
+  for (const [id, name] of books) bookAdd.add(new Option(name, id))
+  bookAdd.onchange = () => {
+    if (!bookAdd.value) return
+    const list = shelf()
+    if (!list.some(b => b.id === bookAdd.value)) list.push({ id: bookAdd.value, weight: 1, chapters: {} })
+    bookAdd.value = ''
+    keepBooks(list)
+  }
+  $('#book-why').onclick = () => app.sheet.show('rules')
+
+  /** One book: how much it counts, and the four chapters behind a flap. */
+  function bookRow(b, i, list) {
+    const name = el('b', {}, bookName(b.id))
+    const slide = el('input', { type: 'range', min: 0, max: STOPS.length - 1, step: 1, value: nearest(STOPS, b.weight), 'aria-label': `How much the ${bookName(b.id).toLowerCase()} counts` })
+    const out = el('output', {}, times(b.weight))
+    slide.oninput = () => (out.textContent = times(STOPS[Number(slide.value)]))
+    slide.onchange = () => {
+      b.weight = STOPS[Number(slide.value)]
+      keepBooks(list)
+    }
+    const drop = el('button', {
+      type: 'button',
+      className: 'x',
+      title: `Take the ${bookName(b.id).toLowerCase()} off the shelf`,
+      'aria-label': `Remove ${bookName(b.id)}`,
+      disabled: list.length < 3,
+      onclick: () => keepBooks(list.filter((_, k) => k !== i)),
+    }, '×')
+    const fine = el('div', { className: 'fine', hidden: true })
+    for (const c of chapters) {
+      const v = b.chapters[c] ?? 1
+      const s = el('input', { type: 'range', min: 0, max: CHAPTER_STOPS.length - 1, step: 1, value: nearest(CHAPTER_STOPS, v) })
+      const o = el('output', {}, times(v))
+      s.oninput = () => (o.textContent = times(CHAPTER_STOPS[Number(s.value)]))
+      s.onchange = () => {
+        b.chapters[c] = CHAPTER_STOPS[Number(s.value)]
+        keepBooks(list)
+      }
+      fine.append(el('label', {}, CHAPTER[c] ?? sentence(c), s, o))
+    }
+    const tune = el('button', {
+      type: 'button',
+      className: 'tune',
+      'aria-expanded': 'false',
+      onclick: () => {
+        fine.hidden = !fine.hidden
+        tune.setAttribute('aria-expanded', String(!fine.hidden))
+        tune.textContent = fine.hidden ? 'Fine tune' : 'Done'
+      },
+    }, 'Fine tune')
+    return el('div', { className: 'book' }, name, out, drop, slide, tune, fine)
+  }
+
+  function drawBooks() {
+    const on = spec.kind === 'merged'
+    $('#books').hidden = !on || !books.length
+    if ($('#books').hidden) return
+    const list = shelf()
+    $('#book-rows').replaceChildren(...list.map((b, i) => bookRow(b, i, list)))
+    bookAdd.disabled = list.length >= 6
+    bookAdd.options[0].text = list.length >= 6 ? 'Six books is the most it reads' : 'Add a book…'
+    const verdicts = app.model?.merged ?? []
+    const by = {}
+    for (const v of verdicts) by[v.kind] = (by[v.kind] ?? 0) + 1
+    $('#book-sum').textContent = verdicts.length
+      ? `${count(verdicts.length)} arguments: ${Object.entries(by).map(([k, n]) => `${n} ${k}`).join(', ')}.`
+      : ''
+    $('#book-why').hidden = !verdicts.length
+  }
+
   // Joined to it.
   const adder = typeSelect(grafts, 'Add something to join')
   adder.id = 'graft-add'
@@ -122,6 +231,8 @@ export function initCompose(app) {
   const recipe = () => (spec.parts ? spec.parts.split(',').filter(Boolean) : written().split(',').filter(Boolean))
 
   function drawGrafts() {
+    $('#graft').hidden = spec.kind === 'merged'
+    if ($('#graft').hidden) return
     const host = entries.find(e => e.id === spec.kind)
     const own = !!spec.parts
     const list = recipe()
@@ -339,6 +450,7 @@ export function initCompose(app) {
   return {
     draw() {
       hostPick.value = spec.kind
+      drawBooks()
       drawGrafts()
       drawAfter()
       drawWords()

@@ -27,9 +27,9 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h6v5H3zM11 4h10v5H11zM3 11h6v5H3zM11 11h6v5h-6zM19 11h2v5h-2zM3 18h10v3H3zM15 18h6v3h-6z"/></svg>
     <span>Browse</span>
   </button>
-  <button id="t-fuse" type="button" aria-pressed="false" aria-keyshortcuts="f" title="Join types and choose words (F)">
+  <button id="t-fuse" type="button" aria-pressed="false" aria-keyshortcuts="f" title="Merge rule books, join types, choose words (F)">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l6-5 6 5v12z" class="o"/><path d="M11 21v-8l5-4 5 4v8z" class="o"/><path d="M11 13h5v8h-5z"/></svg>
-    <span>Fuse</span>
+    <span>Merge</span>
   </button>
   <button id="t-rules" type="button" aria-pressed="false" aria-keyshortcuts="r" title="Rules measured and rules you ask for (R)">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18v-2H5V3z"/><path d="M8 17V9h2v8zM12 17V6h2v11zM16 17v-5h2v5z"/></svg>
@@ -70,13 +70,21 @@
 </div>
 <button id="show" type="button" hidden>Show chrome</button>
 
-<aside id="d-fuse" class="drawer" hidden aria-label="Fuse">
-  <header><h2>Fuse</h2><button type="button" class="x" data-close="d-fuse" aria-label="Close">Close</button></header>
+<aside id="d-fuse" class="drawer" hidden aria-label="Merge">
+  <header><h2>Merge</h2><button type="button" class="x" data-close="d-fuse" aria-label="Close">Close</button></header>
   <div class="scroll">
     <section id="host">
       <h3>What it is</h3>
       <div class="row" id="host-row"></div>
       <div id="sizes"></div>
+    </section>
+    <section id="books" hidden>
+      <h3>Books of rules</h3>
+      <p class="note">Each type is a book: what it wants, how much, and why. The engine reads two to six of them at once and builds the one answer that satisfies them together. A heavier book wins more arguments.</p>
+      <div id="book-rows"></div>
+      <div class="row"><select id="book-add" aria-label="Add a book of rules"><option value="">Add a book…</option></select></div>
+      <p class="note" id="book-sum"></p>
+      <button id="book-why" type="button">Read how the rules merged</button>
     </section>
     <section id="graft">
       <h3>Joined to it</h3>
@@ -104,6 +112,11 @@
 <aside id="d-rules" class="drawer wide" hidden aria-label="Rules">
   <header><h2>Rules</h2><button type="button" class="x" data-close="d-rules" aria-label="Close">Close</button></header>
   <div class="scroll">
+    <section id="merged" hidden>
+      <h3>How the rules merged <span class="count" id="merged-count"></span></h3>
+      <p class="note">Every line is an argument between the books, and how it ended. What was built is measured on the finished building.</p>
+      <div id="merged-body"></div>
+    </section>
     <section id="asks">
       <h3>Rules you ask for</h3>
       <p class="note" id="asks-note"></p>

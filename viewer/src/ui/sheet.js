@@ -14,8 +14,8 @@ const TOOLS = [
 ]
 const KEYS = [
   ['B', 'Browse every type and real work'],
-  ['F', 'Fuse: what it is, what is joined to it, its words'],
-  ['R', 'Rules measured, and rules you ask for'],
+  ['F', 'Merge: the books of rules, and what is joined to it'],
+  ['R', 'Rules: how they merged, what you ask for, what was measured'],
   ['I', 'Look inside: walk, section, plan, light'],
   ['E', 'Export'],
   ['S', 'Surprise me, keeping every lock'],

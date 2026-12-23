@@ -10,8 +10,9 @@ import { initInside } from './ui/inside.js'
 import { initExport } from './ui/exports.js'
 import { initSheet } from './ui/sheet.js'
 
-// The design the page opens on, when a link does not ask for another.
-const HERO = { kind: 'crag', seed: 4 }
+// The design the page opens on, when a link does not ask for another: the
+// rules of a castle and of a modern villa, read at once.
+const HERO = { kind: 'merged', seed: 1, parts: 'castle*1,villa*1~make*4~light*3' }
 
 // The core runs in a worker. Each call answers with a promise.
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
@@ -42,6 +43,7 @@ const planned = e => ['house', 'luxury', 'estate', 'farmhouse', 'student-house']
 const GRAMMAR = new Set(catalogue.grammars.map(g => g.id))
 const kindFor = id =>
   GRAMMAR.has(id) ? id
+  : entries.find(e => e.id === id)?.group === 'Composed' ? id
   : /^bridge/.test(id) ? 'bridge'
   : ['arcology', 'sky-city', 'space-elevator'].includes(id) ? 'arcology'
   : id === 'estate' ? 'estate'
@@ -205,6 +207,8 @@ async function make(keep, push = true) {
   if (!made) return
   app.inside.stopDay()
   model = made
+  // A merged building names itself after the books it kept.
+  if (made.title && made.title !== entry.name && !after.length) app.sheet.title(made.title, entry.place)
   if (stage.ghost) stage.setGhost(false)
   stage.show(model, keep && !stage.walk)
   remember(wanted, push)

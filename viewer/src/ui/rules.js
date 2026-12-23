@@ -24,6 +24,16 @@ const NEAR = {
   Space: ['hull', 'ring', 'arm', 'dock', 'panel'],
 }
 
+// How an argument between two books of rules ended, said plainly.
+const ENDED = [
+  ['agree', 'The books already agreed', 'Every book that cared asked for much the same thing.'],
+  ['meet', 'Met in the middle', 'The books wanted different things, so the engine weighed them and settled between.'],
+  ['move', 'Moved somewhere else', 'One wish could not be had here, so it was taken where it could: the same want, another place.'],
+  ['add', 'Taken whole from one book', 'Only one book cared, so it got what it asked for.'],
+  ['one room', 'One room doing two jobs', 'Two books wanted a room for the same purpose, so they share it.'],
+  ['law', 'The law decided', 'A building rule settles this one, whatever the books wanted.'],
+]
+
 export function initRules(app) {
   const { catalogue, spec } = app
   const measures = catalogue.measures ?? null
@@ -216,8 +226,38 @@ export function initRules(app) {
     $('#rest').replaceChildren(...rest)
   }
 
+  // ---- how the books of rules were merged ------------------------------
+  function verdict(v) {
+    const sides = el('ul', { className: 'sides' }, ...v.sides.map(([who, wish, why]) =>
+      el('li', {}, el('b', {}, who), ` wants ${wish}`, why ? el('i', {}, ` — ${why}`) : '')))
+    const out = el('p', { className: 'num' }, el('b', {}, v.result || '—'), v.built ? `built ${v.built}` : '')
+    return el('div', { className: 'rule verdict' }, el('p', { className: 'what' }, v.rule), sides, out)
+  }
+  function drawMerged() {
+    const list = app.model?.merged ?? []
+    $('#merged').hidden = !list.length
+    $('#merged-count').textContent = list.length ? `${count(list.length)} of them` : ''
+    if (!list.length) return
+    const out = []
+    for (const [kind, title, what] of ENDED) {
+      const here = list.filter(v => v.kind === kind)
+      if (!here.length) continue
+      out.push(el('h4', {}, title, el('span', { className: 'count' }, `${count(here.length)}`)))
+      out.push(el('p', { className: 'note' }, what))
+      for (const v of here) out.push(verdict(v))
+    }
+    // Anything the engine calls something new still gets shown.
+    const rest = list.filter(v => !ENDED.some(e => e[0] === v.kind))
+    for (const kind of new Set(rest.map(v => v.kind))) {
+      out.push(el('h4', {}, sentence(kind)))
+      for (const v of rest.filter(v => v.kind === kind)) out.push(verdict(v))
+    }
+    $('#merged-body').replaceChildren(...out)
+  }
+
   return {
     draw() {
+      drawMerged()
       // A link or a surprise may have written the rules; read them back.
       if (can && (spec.rules || '') !== seen) {
         seen = spec.rules || ''

@@ -78,6 +78,26 @@ export function initGallery(app) {
     }
     shelves.append(shelf)
   }
+  // Every pair of rule books, merged. Not a list of favourites: all of them.
+  const books = catalogue.books ?? []
+  if (books.length > 1) {
+    const pairs = []
+    for (let a = 0; a < books.length; a++) for (let b = a + 1; b < books.length; b++) pairs.push([books[a], books[b]])
+    shelves.append(el('h3', {}, 'Rules merged, two books at a time', el('span', { className: 'count' }, `${pairs.length} pairs`)))
+    const shelf = el('div', { className: 'shelf' })
+    for (const [a, b] of pairs) {
+      shelf.append(
+        card({
+          name: `${a[1]} + ${b[1]}`,
+          under: 'One building that keeps both books',
+          spec: { kind: 'merged', parts: `${a[0]}*1,${b[0]}*1` },
+          words: `merged rules ${a[0]} ${b[0]}`,
+          mark: { id: 'merged', parts: `${a[0]}*1,${b[0]}*1` },
+        }),
+      )
+    }
+    shelves.append(shelf)
+  }
   // Real and proposed works, read as recipes of moves.
   for (const [kind, title] of WORKS) {
     const list = examples.filter(e => app.kindFor(e[3]) === kind)
@@ -134,7 +154,9 @@ export function initGallery(app) {
     draw() {
       const likes = app.words().filter(w => w.startsWith('like:')).map(w => w.slice(5))
       for (const c of cards) {
-        const here = c.mark.like ? likes.includes(c.mark.like) : !likes.length && c.mark.id === app.spec.kind
+        const here = c.mark.like
+          ? likes.includes(c.mark.like)
+          : !likes.length && c.mark.id === app.spec.kind && (c.mark.parts ?? app.spec.parts) === app.spec.parts
         c.node.setAttribute('aria-current', String(here))
       }
     },
