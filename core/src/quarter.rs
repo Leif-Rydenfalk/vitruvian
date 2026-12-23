@@ -1415,11 +1415,9 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
             m.check("se.exit.door", 1.25, 1.15, false);
             // Behind the core, a goods lobby that the service corridors run
             // into, so that nobody walks the whole length of the block.
-            let (sell, has_back, _) = split(reach(&q.out, *x, side > 0.0) - 0.4);
-            if !has_back {
-                continue;
-            }
-            let (a, b) = (MALL / 2.0 + 6.5, MALL / 2.0 + sell + BACK);
+            let far = reach(&q.out, *x, side > 0.0) - 0.4;
+            let (sell, _, _) = split(far);
+            let (a, b) = (MALL / 2.0 + 6.5, MALL / 2.0 + min(sell + BACK, far));
             if b - a < 2.0 {
                 continue;
             }
@@ -1514,7 +1512,7 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
                         way(m, lane, ch, u.a, side * (MALL / 2.0 + sell + BACK / 2.0), 2.6);
                     } else {
                         for g in svc.iter() {
-                            if g.1 < u.a + 1.2 && g.1 > u.a - 1.2 {
+                            if g.1 < u.a + 4.0 && g.1 > u.a - 4.0 {
                                 way(m, g.2, ch, u.a, side * (MALL / 2.0 + sell + BACK / 2.0), 2.6);
                             }
                         }
@@ -1562,7 +1560,7 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
             // The far end of the chain reaches the next goods lobby.
             if lane < NONE {
                 for g in svc.iter() {
-                    if g.0 < last_at + 1.2 && g.0 > last_at - 1.2 {
+                    if g.0 < last_at + 4.0 && g.0 > last_at - 4.0 {
                         way(m, g.2, lane, last_at, side * (MALL / 2.0 + last_sell + BACK / 2.0), 2.6);
                     }
                 }
