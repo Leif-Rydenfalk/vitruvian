@@ -246,6 +246,20 @@ select { padding: 4px 6px; }
 .book > .fine label { font-size: 12px; }
 #book-why, #as-book-go { justify-self: start; }
 
+/* The seven ways of merging, each drawn as the thing it does. */
+#ways { margin-top: 16px; display: grid; gap: 7px; }
+#way-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+.way {
+  display: grid; grid-template-columns: 32px 1fr; grid-template-rows: auto auto; gap: 0 8px;
+  text-align: left; align-items: center; padding: 7px 8px; background: var(--paper);
+}
+.way svg { grid-row: 1 / 3; width: 32px; height: 32px; fill: none; stroke: var(--graphite); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.way b { font-size: 11.5px; font-weight: 600; line-height: 1.22; }
+.way i { font-style: normal; font-size: 10.5px; color: var(--graphite); line-height: 1.22; }
+.way[aria-checked='true'] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.way[aria-checked='true'] svg { stroke: var(--paper); }
+.way[aria-checked='true'] i { color: var(--paper-2); }
+
 /* Each argument between the books, and how it ended. */
 .verdict { grid-template-columns: 1fr 34%; }
 .verdict .what { font-weight: 600; }
@@ -307,6 +321,7 @@ dialog::backdrop { background: var(--over); }
 #find { flex: 1; min-width: 0; max-width: 420px; padding: 5px 8px; border: 1px solid var(--rule); border-radius: 2px; background: var(--paper); }
 #browse footer { display: flex; gap: 12px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--rule); flex: none; }
 #browse footer .note { flex: 1; }
+#pairs-link { color: var(--ink); font-size: 12.5px; text-decoration-color: var(--rule); text-underline-offset: 3px; white-space: nowrap; }
 #redraw { font-size: 12px; }
 #shelves { overflow-y: auto; padding: 4px 14px 22px; flex: 1; min-height: 0; scrollbar-width: thin; }
 #shelves h3 {
