@@ -78,6 +78,20 @@
 | `pyramid.slope` | Ancient | Great Pyramid slope 14 up in 11 across | convention | Commonly given as a seked of 5 1/2 palms |
 | `storey.office` | Towers | Office storeys about 4 m floor to floor | convention | Design habit; no authority found |
 | `space.spin` | Space | A habitat turns at most twice a minute | measured | A comfort limit often given, with no authority found; the 1975 NASA and Stanford study settled on about 1 |
+| `se.exit.count` | Sweden | Exit doors per storey, as a share of the number that the occupant load needs: two up to 600 people, three up to 1,000, four above | measured | Boverkets foreskrifter och allmanna rad om sakerhet i handelse av brand i byggnader, BFS 2024:7, 7 kap. 9 par. |
+| `se.exit.apart` | Sweden | Independent exit doors stand at least 5 m apart | measured | BFS 2024:7, 7 kap. 9 par., last paragraph: Byggnader ska vara utformade sa att avstandet mellan oberoende utrymningsdorrar ar minst 5 meter |
+| `se.exit.travel.shop` | Sweden | Travel to an exit door in a shop or assembly room, 30 m for class 2B, with the third more that a sprinklered compartment allows; measured with right-angled turns | measured | BFS 2024:7, 7 kap. 19 par. and 21 par.; the engine assumes the sprinklers that 21 par. requires |
+| `se.exit.travel.work` | Sweden | Travel to an exit door in offices and homes, 45 m for classes 1 and 3, with the third more that a sprinklered compartment allows | measured | BFS 2024:7, 7 kap. 19 par. and 21 par.; the engine assumes the sprinklers that 21 par. requires |
+| `se.exit.shared.shop` | Sweden | Shared part of the way out of a shop or assembly room, 15 m for class 2B plus a third for sprinklers | measured | BFS 2024:7, 7 kap. 20 par. and 21 par.; measured here from the far corner of the room to its door |
+| `se.exit.door` | Sweden | Clear width of an exit door that more than 150 people use | measured | BFS 2024:7, 7 kap. 27 par.: Fri bredd ska vara minst 1,15 meter om de betjanar fler an 150 personer |
+| `se.exit.passage` | Sweden | Clear width of a way out that more than 150 people use | measured | BFS 2024:7, 7 kap. 28 par.: Fri bredd ska vara minst 1,20 meter om de betjanar fler an 150 personer |
+| `se.door.clear` | Sweden | Clear opening at least 0.80 m | measured | Boverkets foreskrifter om byggnaders tillganglighet och anvandbarhet, BFS 2024:12, 1 kap. 6 par. |
+| `se.home.door` | Sweden | Clear opening inside a dwelling at least 0.76 m | measured | BFS 2024:12, 1 kap. 6 par., second paragraph |
+| `se.turn` | Sweden | A wheelchair turns in a circle 1.50 m across, or 1.30 m inside a dwelling | measured | BFS 2024:12, 1 kap. 6 par. |
+| `se.daylight` | Sweden | Window glass at least 10 percent of the floor area, the rule of thumb that stands for a daylight factor of 1.0 percent over half the room | measured | Boverkets foreskrifter om skydd med hansyn till hygien, halsa och miljo, BFS 2024:8, 4 kap. 1 par.; the 10 percent is Boverket's schablonvarde for that factor, not the regulation itself |
+| `se.stair.tread` | Sweden | Going of a step indoors at least 0.25 m | measured | Boverkets foreskrifter och allmanna rad om sakerhet vid anvandning av byggnader, BFS 2024:9; the 0.25 m indoors and 0.30 m outdoors are Boverket's general advice |
+| `se.lift.homes` | Sweden | Homes above the second storey are reached by a lift | measured | Plan- och byggforordning (2011:338) 3 kap. 18 par.: a dwelling need not be reached by a lift if the building has fewer than three storeys |
+| `load.mercantile` | Occupancy | Shops: 60 sq ft gross per person | built in | IBC 2021 table 1004.5 |
 | `storey.home` | Dwelling | Dwelling storeys about 3 m floor to floor | convention | Design habit; no authority found |
 | `furnish.door` | Interiors | Floor kept clear in front of a door, so it swings and a person passes | built in | Design habit; ADA 2010 404.2.4 gives manoeuvring clearances at accessible doors, which this is not |
 | `furnish.route` | Interiors | A way kept clear round every piece of furniture | convention | Design habit, after the 36 in accessible route of ADA 2010 403.5.1, which this is not |
