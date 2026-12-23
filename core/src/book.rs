@@ -155,7 +155,7 @@ pub const BOOKS: &[Book] = &[
             w(FLOORS, 2.0, 4.0, 0.6, "height is safety"),
             w(WAYS, 1.0, 1.0, 1.0, "one gate, always watched"),
             w(TOWERS, 3.0, 4.0, 1.0, "a view along every wall"),
-            w(RISE, 7.0, 16.0, 0.8, "to see far, and to be seen"),
+            w(RISE, 11.0, 24.0, 0.8, "to see far, and to be seen"),
             w(TIP, 1.4, 2.8, 0.7, "roofs that shed fire and rain"),
             w(SLOPE, 0.8, 1.6, 0.4, "steep roofs over the halls"),
             w(CROWN, 0.42, 0.6, 0.9, "cover to stand behind, gaps to look through"),
@@ -353,6 +353,8 @@ pub fn show(id: usize, lo: f64, hi: f64) -> String {
     let f = |v: f64| {
         if unit == "share" {
             format!("{}%", (v * 100.0 + 0.5) as i64)
+        } else if unit.is_empty() {
+            format!("{}", (v + 0.5) as i64)
         } else {
             let t = (v * 10.0 + 0.5) as i64;
             let s = if t % 10 == 0 { format!("{}", t / 10) } else { format!("{}.{}", t / 10, t % 10) };

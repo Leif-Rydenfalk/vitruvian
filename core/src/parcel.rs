@@ -261,6 +261,32 @@ fn reach_of(m: &mut Model, l: &Lot, at: V2) -> (f64, f64) {
     (out, rear)
 }
 
+/// The seed, width and reach of a tower that stays on the lot and off its yard.
+fn try_towers(l: &Lot, p: &Plan, at: V2, rng: &mut Rng) -> Option<(u64, f64, f64)> {
+    let s = p.seat;
+    let (w, deep) = (s.x1 - s.x0, s.y1 - s.y0);
+    let wide = root(p.stack.area / p.stack.floors as f64);
+    for t in 0..8 {
+        let seed = rng.next();
+        let (k, reach) = (wide * (1.0 - 0.045 * t as f64), min(w, deep) / 2.0 - 2.6 - 0.5 * t as f64);
+        let mut trial = Model::new();
+        trial.lod = 1;
+        trial.base = Frame { x: s.x0 - at.x + w / 2.0, y: s.y0 - at.y + deep / 2.0, z: 0.0, c: 1.0, s: 0.0 };
+        planned::made(&mut trial, &tower_wish(p.stack.floors, k, reach), &mut Rng::new(seed));
+        let (out, rear) = reach_of(&mut trial, l, at);
+        if out <= 0.2 && s.rear - max(0.0, rear - s.y1) >= 10.0 * FT {
+            return Some((seed, k, reach));
+        }
+    }
+    None
+}
+
+fn tower_wish(floors: usize, width: f64, reach: f64) -> tower::Wish {
+    let mut lock = moves::OPEN;
+    lock.pick[moves::JOIN] = Some(0);
+    tower::Wish { floors, width, homes: true, lock, reach, podium: (0, 0.0, 0.0) }
+}
+
 fn seat(l: &Lot, d: &District, front: f64, rear: f64, deep: f64) -> Option<Seat> {
     let mid = l.p[0].x + dist2(l.p[0], l.p[1]) / 2.0;
     let y0 = l.p[0].y + front;
@@ -472,7 +498,7 @@ struct Plan {
     lift: bool,
 }
 
-fn choose(l: &Lot, d: &District, wide: usize, land: f64) -> Result<Plan, &'static str> {
+fn choose(l: &Lot, d: &District, wide: usize, land: f64, tall: bool) -> Result<Plan, &'static str> {
     let front = d.front * FT;
     let long = dist2(l.p[0], l.p[1]);
     let depth = land / max(long, 1.0) / FT;
@@ -559,7 +585,7 @@ fn choose(l: &Lot, d: &District, wide: usize, land: f64) -> Result<Plan, &'stati
             }
         }
     }
-    if d.tower && land >= 1500.0 {
+    if tall && d.tower && land >= 1500.0 {
         let mut q = 54.0;
         while q >= 30.0 {
             if let Some(s) = seat(l, d, 0.0, yard, q) {
@@ -1190,6 +1216,7 @@ pub fn build(m: &mut Model, parts: &str, rng: &mut Rng) -> f64 {
         m.leaves = 420;
     }
     let l = &lots[0];
+    let mut fit: Option<(u64, f64, f64)> = None;
     let plan = if !good {
         Err("No side of the lot faces a street")
     } else {
@@ -1197,7 +1224,18 @@ pub fn build(m: &mut Model, parts: &str, rng: &mut Rng) -> f64 {
             None => Err("Dwellings are not allowed in this district, or its rules are not in the engine"),
             Some(d) => {
                 let wide = if l.w[0] >= 22.8 { 1 } else { 0 };
-                choose(l, d, wide, land).map(|p| (p, d, wide))
+                // A tower that never fits gives way to a lower building.
+                let mut p = choose(l, d, wide, land, true);
+                let is_tower = match &p { Ok(q) => q.way == Way::Tower, Err(_) => false };
+                if is_tower {
+                    if let Ok(q) = &p {
+                        fit = try_towers(l, q, at, rng);
+                    }
+                    if fit.is_none() {
+                        p = choose(l, d, wide, land, false);
+                    }
+                }
+                p.map(|p| (p, d, wide))
             }
         }
     };
@@ -1214,26 +1252,8 @@ pub fn build(m: &mut Model, parts: &str, rng: &mut Rng) -> f64 {
             if p.way == Way::Tower {
                 m.base.x += w / 2.0;
                 m.base.y += deep / 2.0;
-                let mut lock = moves::OPEN;
-                lock.pick[moves::JOIN] = Some(0);
-                // Designs are tried until one stays on the lot and off the yard.
-                let wide = root(p.stack.area / p.stack.floors as f64);
-                let mut seed = rng.next();
-                let mut k = 1.0;
-                for t in 0..7 {
-                    let mut trial = Model::new();
-                    trial.lod = 1;
-                    trial.base = m.base;
-                    let wish = tower::Wish { floors: p.stack.floors, width: wide * k, homes: true, lock, reach: min(w, deep) / 2.0 - 2.6 - t as f64 * 0.5, podium: (0, 0.0, 0.0) };
-                    planned::made(&mut trial, &wish, &mut Rng::new(seed));
-                    let (out, rear) = reach_of(&mut trial, l, at);
-                    if out <= 0.2 && s.rear - max(0.0, rear - s.y1) >= 10.0 * FT || t == 6 {
-                        top = planned::made(m, &wish, &mut Rng::new(seed));
-                        break;
-                    }
-                    seed = rng.next();
-                    k -= 0.05;
-                }
+                let (seed, k, reach) = fit.unwrap_or((1, 30.0, 14.0));
+                top = planned::made(m, &tower_wish(p.stack.floors, k, reach), &mut Rng::new(seed));
             } else if p.way == Way::House {
                 m.base.x += w / 2.0;
                 m.base.y += deep / 2.0;
