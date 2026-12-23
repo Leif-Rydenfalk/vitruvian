@@ -7,7 +7,7 @@ use crate::grammar::{Grammar, Move};
 use crate::kit::along;
 use crate::math::*;
 use crate::model::*;
-use crate::shell::{bush, cable, pipe, skin, Look, Shell};
+use crate::shell::{bush, cable, pipe, Shell};
 
 const SPACES: &[Move] = &[
     ("nave", "Long nave", 0), ("rotunda", "Rotunda with a spiral ramp", 2), ("atrium", "Galleried atrium", 1), ("leaning-floors", "Leaning terraces", 2),
@@ -29,7 +29,7 @@ const WALLS: &[Move] = &[
     ("alabaster", "Thin stone in a deep grid", 1), ("arch-wall", "Arches", 1), ("circle-wall", "Great circles", 2), ("cross-wall", "Concrete with a cross of light", 1),
     ("lattice-wall", "Diagonal steel and glass", 1), ("rough-rock", "Rough rock", 1), ("tall-brick", "Tall brick piers", 1), ("white-wall", "White", 0),
     ("pierced", "Pierced screen", 1), ("coloured-glass", "Coloured glass", 2), ("living-wall", "Living wall", 1), ("ashlar", "Honed stone", 0),
-    ("light-fins", "Fins with light between", 1), ("red-rock", "Painted cavern", 2),
+    ("light-fins", "Fins with light between", 1), ("red-rock", "Painted cavern", 2), ("loft-brick", "Red brick and tall windows", 0),
 ];
 const RIMS: &[Move] = &[
     ("white-rims", "White parapets", 0), ("glass-rims", "Glass edges", 0), ("oak-rims", "Oak parapets", 0), ("bronze-rims", "Bronze balusters", 0),
@@ -52,7 +52,7 @@ const HEARTS: &[Move] = &[
     ("clear-centre", "Nothing", 0), ("helix-stair", "Spiral stair", 1), ("escalators", "Escalators", 0), ("waterfall", "Falling water", 2),
     ("grove-trees", "Tall trees", 1), ("mobile", "Hanging cloud of leaves", 1), ("orb-room", "Great sphere", 2), ("mirror-cone", "Cone of mirrors", 2),
     ("book-tower", "Glass tower of books", 2), ("sky-bridges", "Bridges across", 1), ("fountain", "Pool with a sculpture", 0), ("tribune", "Steps to sit on", 1),
-    ("inner-drum", "Stone drum", 1), ("glass-lifts", "Glass lifts", 0), ("wire-sphere", "Sphere of tubes", 1), ("hearth", "Hanging fire", 0),
+    ("inner-drum", "Stone drum", 1), ("glass-lifts", "Glass lifts", 0), ("wire-sphere", "Sphere of tubes", 1), ("hearth", "Hanging fire", 0), ("onyx-wall", "Free-standing wall of veined stone", 0),
 ];
 
 pub const GRAMMAR: Grammar = Grammar {
@@ -85,6 +85,8 @@ struct Hall {
     /// Radius that the centrepiece keeps clear, and half the way through.
     keep: f64,
     way: f64,
+    /// Where the visitor stands and looks; nothing is put in the way.
+    eye: [f64; 7],
 }
 
 fn block(m: &mut Model, mat: Mat, f: &dyn Fn(f64, f64, f64) -> V3, u0: f64, u1: f64, z0: f64, z1: f64, d0: f64, d1: f64) {
@@ -194,21 +196,34 @@ impl Hall {
             }
             8 => r * (0.5 - 0.5 * cos((x / a + 1.0) * PI * self.crests())) + r * 0.25 * sin(y / b * PI),
             9 => r * (1.0 - saw(y + b, self.fold())),
-            17 => r * (0.35 + 0.65 * sin(limit(u * u, 0.0, 1.0) * PI * 0.5) * (0.5 + 0.5 * y * y / b / b)),
+            17 => {
+                let (p, q) = (if u < 0.0 { -u } else { u }, limit(if y < 0.0 { -y / b } else { y / b }, 0.0, 1.0));
+                r * (0.15 + 0.6 * p * q + 0.45 * sin(p * PI) * sin(q * PI) + 0.35 * p * p)
+            }
             19 => {
-                let l = 2.0 * b / count(2.0 * b, a * 0.9) as f64;
+                let l = 2.0 * b / self.vaults() as f64;
                 let tip = |t: f64| {
                     let q = ((if t < 0.0 { -t } else { t }) + 0.45) / 1.45;
-                    root(1.0 - q * q) / 0.893
+                    root(1.0 - q * q) / 0.951
                 };
                 let v = saw(y + b, l) * 2.0 - 1.0;
-                r * max(tip(u), tip(v))
+                if self.p[0] == 13 {
+                    // The nave stands between lower aisles.
+                    let q = if u < 0.0 { -u } else { u };
+                    if q > 0.52 { r * 0.45 * max(tip((q - 0.76) / 0.24), tip(v)) } else { r * max(tip(u / 0.52), tip(v)) }
+                } else {
+                    r * max(tip(u), tip(v))
+                }
             }
             _ => 0.0,
         }
     }
     fn fold(&self) -> f64 {
         2.0 * self.b / count(2.0 * self.b, if self.p[1] == 9 { 6.0 } else { 3.4 }) as f64
+    }
+    /// Bays of a pointed vault.
+    fn vaults(&self) -> usize {
+        count(2.0 * self.b, if self.p[0] == 13 { limit(self.a * 0.75, 4.0, 9.0) } else { self.a * 0.9 })
     }
     fn crests(&self) -> f64 {
         max(1.0, (self.a / 9.0 + 0.5).floor())
@@ -230,7 +245,7 @@ impl Hall {
     }
     fn paint(&self) -> Mat {
         [Mat::Concrete, Mat::Whitewash, Mat::Oak, Mat::Whitewash, Mat::Granite, Mat::Concrete, Mat::Concrete, Mat::Concrete, Mat::Steel,
-            Mat::Stone, Mat::Mudbrick, Mat::Whitewash, Mat::Whitewash, Mat::Whitewash, Mat::Whitewash, Mat::Limestone, Mat::Whitewash, Mat::RedPaint][self.p[2]]
+            Mat::Stone, Mat::Mudbrick, Mat::Whitewash, Mat::Whitewash, Mat::Whitewash, Mat::Whitewash, Mat::Limestone, Mat::Whitewash, Mat::RedPaint, Mat::Brick][self.p[2]]
     }
     fn ground(&self) -> Mat {
         [Mat::FloorStone, Mat::FloorWood, Mat::Slate, Mat::Marble, Mat::Rug, Mat::FloorStone, Mat::Stone, Mat::Concrete][self.p[4]]
@@ -244,6 +259,14 @@ impl Hall {
             return false;
         }
         if u < self.way + r || root(x * x + y * y) < self.keep + r {
+            return false;
+        }
+        // Clear ground in front of the visitor.
+        let (ex, ey) = (x - self.eye[0], y - self.eye[1]);
+        let (dx, dy) = (self.eye[3] - self.eye[0], self.eye[4] - self.eye[1]);
+        let l = max(dist2(p2(dx, dy), p2(0.0, 0.0)), 0.1);
+        let (on, off) = ((ex * dx + ey * dy) / l, (ex * dy - ey * dx) / l);
+        if on > -1.5 && on < min(6.0, self.b * 0.5) && off * off < (1.2 + r * 0.5) * (1.2 + r * 0.5) || ex * ex + ey * ey < (r + 1.6) * (r + 1.6) {
             return false;
         }
         for q in self.columns.iter() {
@@ -281,11 +304,12 @@ impl Hall {
             3 => 1.1,
             4 => 2.6,
             5 => min(6.4, h * 1.1),
-            6 => limit(h * 0.92, 4.0, 15.0),
+            6 => limit(h * 1.02, 4.0, 24.0),
             9 | 17 => 0.8,
             10 => 3.0,
             12 | 13 => 1.2,
             16 => 1.3,
+            18 => 2.3,
             _ => 2.0,
         };
         let e = self.edge(0.0, if self.round() { min(bay, max(1.2, self.c * 0.2)) } else { bay });
@@ -477,6 +501,28 @@ impl Hall {
                     block(m, Mat::Mudbrick, f, u - 0.04, u + 0.04, a, max(b, a + 0.5), 0.0, 0.12);
                 }
             }
+            18 => {
+                let (a, b) = (z0 + 0.8, z1 - max(0.35, h * 0.1));
+                let (u, v) = (0.22, 0.78);
+                for (p, q, s, t) in [(0.0, u, z0, z1), (v, 1.0, z0, z1), (u, v, z0, a), (u, v, b, z1)] {
+                    block(m, Mat::Brick, f, p, q, s, t, -0.35, 0.0);
+                }
+                if i % 2 == 1 {
+                    block(m, Mat::Brick, f, u, v, a, b, -0.35, -0.05);
+                } else {
+                    pane(m, Mat::Glass, f, u, v, a, b, -0.24);
+                    let n = count(b - a, 0.6);
+                    for k in 0..n + 1 {
+                        let z = a + (b - a) * k as f64 / n as f64;
+                        block(m, Mat::Whitewash, f, u, v, z - 0.02, z + 0.02, -0.26, -0.2);
+                    }
+                    for k in 0..4 {
+                        let g = lerp(u, v, k as f64 / 3.0);
+                        block(m, Mat::Whitewash, f, g - 0.012, g + 0.012, a, b, -0.27, -0.19);
+                    }
+                    block(m, Mat::Limestone, f, u - 0.02, v + 0.02, a - 0.08, a, -0.35, 0.06);
+                }
+            }
             12 => {
                 pane(m, Mat::Glass, f, 0.0, 1.0, z0, z1, -0.05);
                 let rows = count(h, w);
@@ -590,24 +636,31 @@ impl Hall {
             self.band(m, if self.p[4] == 5 { Mat::FloorStone } else { self.ground() }, &outer, &inner);
             self.band(m, if kind == 5 { Mat::DarkMetal } else { Mat::Ceiling }, &raised(&outer, -0.42), &raised(&inner, -0.42));
             m.el(Kind::Railing, "gallery edge");
-            m.check("guard.height", 1.1, 1.067, false);
-            let (solid, low, high) = match kind {
-                0 => (Mat::Whitewash, -0.42, 1.1),
+            if self.p[0] != 5 {
+                m.check("guard.height", 1.1, 1.067, false);
+            }
+            let edge = if self.p[0] == 5 { 0 } else { kind };
+            let (solid, low, high) = match edge {
+                0 => (Mat::Whitewash, -0.42, if self.p[0] == 5 { 0.12 } else { 1.1 }),
                 1 => (Mat::Whitewash, -0.42, 0.06),
                 2 => (Mat::Oak, -0.42, 1.1),
                 3 => (Mat::Bronze, -0.42, 0.06),
                 4 => (Mat::Whitewash, -0.42, 1.1),
-                _ => (Mat::DarkMetal, -0.42, 1.1),
+                _ => (Mat::DarkMetal, -0.42, 0.3),
             };
             self.band(m, solid, &raised(&inner, low), &raised(&inner, high));
             self.band(m, solid, &raised(&back, 0.0), &raised(&back, high));
             self.band(m, solid, &raised(&inner, high), &raised(&back, high));
-            if kind == 1 {
-                self.band(m, Mat::Glass, &raised(&inner, 0.06), &raised(&inner, 1.06));
+            if self.p[0] == 5 {
+                // A glass guard stands back from the edge of each step.
+                m.check("guard.height", 1.1, 1.067, false);
+                self.band(m, Mat::Glass, &raised(&back, 0.0), &raised(&back, 1.1));
+            } else if kind == 1 || kind == 5 {
+                self.band(m, Mat::Glass, &raised(&inner, if kind == 5 { 0.3 } else { 0.06 }), &raised(&inner, 1.06));
                 self.band(m, Mat::Steel, &raised(&inner, 1.06), &raised(&inner, 1.1));
                 self.band(m, Mat::Steel, &raised(&inner, 1.1), &raised(&back, 1.1));
             }
-            if kind == 3 {
+            if kind == 3 && self.p[0] != 5 {
                 self.band(m, Mat::Bronze, &raised(&inner, 1.04), &raised(&inner, 1.1));
                 self.band(m, Mat::Bronze, &raised(&inner, 1.1), &raised(&back, 1.1));
                 for i in 0..inner.len() - 1 {
@@ -621,13 +674,13 @@ impl Hall {
             }
             if kind == 5 || self.p[5] == 5 {
                 m.el(Kind::Ornament, "line of light");
-                let z = if kind == 5 { 0.02 } else { -0.36 };
+                let z = if kind == 5 { -0.12 } else { -0.36 };
                 let mut lo = Vec::new();
                 for i in 0..inner.len() {
                     let d = sub(inner[i], back[i]);
                     lo.push(add(inner[i], mul(d, 0.12)));
                 }
-                self.band(m, Mat::Lamp, &raised(&lo, z), &raised(&lo, z + 0.07));
+                self.band(m, Mat::Lamp, &raised(&lo, z), &raised(&lo, z + if kind == 5 { 0.16 } else { 0.07 }));
             }
             if kind == 4 {
                 m.el(Kind::Tree, "edge planting");
@@ -647,7 +700,11 @@ impl Hall {
                     let out = unit(sub(back[i], inner[i]));
                     let lift = |q: V3, z: f64| add(q, p3(out.x * 0.25, out.y * 0.25, z));
                     m.tint = rng.range(-90.0, 90.0) as i8;
-                    m.quad(Mat::Books, lift(a, -self.fl * 0.9), lift(b, -self.fl * 0.9), lift(b, -0.45), lift(a, -0.45));
+                    let tall = rng.range(0.3, 0.62);
+                    m.quad(Mat::Books, lift(a, -self.fl * 0.86), lift(b, -self.fl * 0.86), lift(b, -self.fl * (0.86 - tall)), lift(a, -self.fl * (0.86 - tall)));
+                    m.tint = 0;
+                    let deep = |q: V3, z: f64| add(q, p3(out.x * 0.5, out.y * 0.5, z));
+                    m.quad(Mat::Whitewash, deep(a, -self.fl), deep(b, -self.fl), deep(b, 0.0), deep(a, 0.0));
                 }
                 m.tint = 0;
             }
@@ -798,6 +855,28 @@ impl Hall {
         }
     }
 
+    /// The floor bends up and becomes the wall, more in some places than others.
+    fn flow(&self, m: &mut Model) {
+        let e = self.edge(0.0, 0.8);
+        let n = e.len();
+        m.el(Kind::Wall, "floor that turns into wall");
+        let mut g = Vec::new();
+        for k in 0..15 {
+            let t = k as f64 / 14.0;
+            let mut row = Vec::new();
+            for i in 0..n + 1 {
+                let q = e[i % n];
+                let s = (i % n) as f64 / n as f64 * TAU;
+                let w = smooth((0.55 - q.n.x) / 0.9) * (0.62 + 0.38 * sin(s * 3.0 + 0.8));
+                let d = 0.02 + w * self.a * 0.5 * (1.0 - sin(t * PI / 2.0));
+                let z = 0.004 + (self.h + self.rise * 0.1) * (1.0 - cos(t * PI / 2.0));
+                row.push(p3(q.p.x - q.n.x * d, q.p.y - q.n.y * d, if w < 0.02 { 0.0 } else { z }));
+            }
+            g.push(row);
+        }
+        m.grid(Mat::Whitewash, &g, true, 1);
+    }
+
     // The roof.
 
     /// Rings from the wall to the middle, at a height for each share of the
@@ -864,29 +943,48 @@ impl Hall {
                 };
                 let rows = count(min(a, b), bay * 0.95);
                 if self.p[1] == 21 {
-                    let e = self.ring(0.0, bay * 0.8, 0.0);
+                    let e = self.ring(0.0, bay * 1.35, 0.0);
                     let k = e.len() - 1;
                     let cols = k - k % 2;
-                    let lines = (rows / 2) * 2 + 2;
+                    let lines = (rows * 3 / 8) * 2 + 2;
                     let shell = Shell::new(lines, cols, true, &|u, v| {
                         let q = e[min((v * k as f64 + 0.5).floor(), k as f64 - 1.0) as usize];
                         let s = 1.0 - u * 0.97;
                         p3(q.x * s, q.y * s, h + r * root(1.0 - s * s))
                     });
-                    let look = Look { frame: Mat::Whitewash, metal: Mat::Steel, glass: Mat::Glass, deep: bay * 0.16, seed: self.seed };
-                    skin(m, &shell, 3, &look, &|_, _| true);
+                    shell.sheet(m, Mat::Glass, 0.0);
+                    m.el(Kind::Beam, "hexagon frame");
+                    let w = 0.05 + bay * 0.035;
+                    for i in 0..lines {
+                        for j in 0..cols {
+                            let odd = (i / 2 + j) % 2 == 0;
+                            if i % 2 == 0 && odd {
+                                m.limb(Mat::Whitewash, shell.off(i, j, -0.1), shell.off(i + 1, j, -0.1), w, w, 6);
+                            }
+                            if i % 2 == 1 {
+                                let (p, q) = if odd { (i, i + 1) } else { (i + 1, i) };
+                                m.limb(Mat::Whitewash, shell.off(p, j, -0.1), shell.off(q, j + 1, -0.1), w, w, 6);
+                            }
+                        }
+                    }
                     return;
+                }
+                if !self.round() && !dip {
+                    return self.net(m, bay);
                 }
                 let g = self.dome(bay, rows, from, &z);
                 m.grid(Mat::Glass, &g, true, 1);
                 m.el(Kind::Beam, "roof net");
                 let (w, mat) = (0.035 + bay * 0.02, if dip || self.seed % 3 != 0 { Mat::Whitewash } else { Mat::DarkMetal });
                 for i in 0..g.len() {
+                    let s = 1.0 - i as f64 / g.len() as f64;
+                    let skip = if s > 0.55 { 1 } else if s > 0.28 { 2 } else { 4 };
                     for j in 0..g[0].len() - 1 {
                         m.limb(mat, g[i][j], g[i][j + 1], w, w, 4);
-                        if i + 1 < g.len() {
+                        if i + 1 < g.len() && j % skip == 0 {
                             m.limb(mat, g[i][j], g[i + 1][j], w, w, 4);
-                            m.limb(mat, g[i][j + 1], g[i + 1][j], w, w, 4);
+                            let to = min((j + skip) as f64, g[0].len() as f64 - 1.0) as usize;
+                            m.limb(mat, g[i][to], g[i + 1][j], w, w, 4);
                         }
                     }
                 }
@@ -1135,7 +1233,7 @@ impl Hall {
             }
             11 | 12 => {
                 let crown = self.p[1] == 12;
-                let e = self.edge(0.0, if crown { max(2.0, a * 0.24) } else { limit(a * 0.09, 1.2, 2.4) });
+                let e = self.edge(0.0, if crown { max(2.0, a * 0.24) } else { limit(a * 0.055, 0.9, 2.0) });
                 let n = e.len();
                 let foot = h * (if crown { 0.02 } else { 0.32 });
                 let at = |i: usize, u: f64, t: f64| -> V3 {
@@ -1159,7 +1257,7 @@ impl Hall {
                     let out = e[i].n;
                     let s = crate::shell::Spine::new(l, &|_| p3(out.x, out.y, 0.3));
                     let w = if crown { a * 0.022 } else { 0.11 };
-                    let d = if crown { a * 0.04 } else { 0.42 };
+                    let d = if crown { a * 0.04 } else { 0.3 + a * 0.014 };
                     crate::shell::sweep(m, Mat::Whitewash, &s, &|t| crate::shell::slab(-w * (1.0 + 0.6 * (1.0 - t)), -d * (1.5 - t * 0.7), w * (1.0 + 0.6 * (1.0 - t)), d * 0.3), 0);
                     m.el(Kind::Window, "glass between ribs");
                     let cols = if crown { 4 } else { 1 };
@@ -1234,17 +1332,18 @@ impl Hall {
                 self.band(m, Mat::Bronze, &self.dome(0.9, 1, 0.73, &|_| z(0.73) - 0.35)[1], &self.dome(0.9, 1, 0.73, &|_| z(0.73) + 0.3)[1]);
             }
             15 => {
-                m.quad(Mat::Timber, p3(-a, -b, h + 0.02), p3(a, -b, h + 0.02), p3(a, b, h + 0.02), p3(-a, b, h + 0.02));
+                let (deck, beam) = if self.p[2] == 11 { (Mat::Whitewash, Mat::Whitewash) } else { (Mat::FloorWood, Mat::Timber) };
+                m.quad(deck, p3(-a, -b, h + 0.02), p3(a, -b, h + 0.02), p3(a, b, h + 0.02), p3(-a, b, h + 0.02));
                 m.el(Kind::Beam, "joist");
                 for i in 0..count(2.0 * a, 0.75) + 1 {
                     let x = lerp(-a + 0.1, a - 0.1, i as f64 / count(2.0 * a, 0.75) as f64);
                     m.tint = rng.range(-40.0, 30.0) as i8;
-                    m.cube(Mat::Timber, x - 0.06, -b, h - 0.3, x + 0.06, b, h + 0.02);
+                    m.cube(beam, x - 0.06, -b, h - 0.3, x + 0.06, b, h + 0.02);
                 }
                 m.tint = 0;
                 for i in 0..count(2.0 * b, 5.0) {
                     let y = -b + (i as f64 + 0.5) * 2.0 * b / count(2.0 * b, 5.0) as f64;
-                    m.cube(Mat::DarkTimber, -a, y - 0.15, h - 0.68, a, y + 0.15, h - 0.3);
+                    m.cube(beam, -a, y - 0.15, h - 0.68, a, y + 0.15, h - 0.3);
                 }
                 m.el(Kind::Ornament, "duct");
                 let mut l = Vec::new();
@@ -1343,15 +1442,22 @@ impl Hall {
                 }
             }
             19 => {
-                let bays = count(2.0 * b, a * 0.9);
+                let bays = self.vaults();
                 let mat = if self.p[2] == 10 { Mat::Mudbrick } else { Mat::Whitewash };
-                self.sheet(m, mat, 32, bays * 18, 0.0);
+                self.sheet(m, mat, if self.p[0] == 13 { 100 } else { 32 }, bays * 18, 0.0);
                 m.el(Kind::Beam, "vault rib");
                 let l = 2.0 * b / bays as f64;
                 let w = 0.1 + a * 0.012;
                 for k in 0..bays {
                     let y = -b + k as f64 * l;
-                    for (x0, y0, x1, y1) in [(-1.0, 0.0, 1.0, 1.0), (1.0, 0.0, -1.0, 1.0), (-1.0, 0.0, 1.0, 0.0)] {
+                    let n = if self.p[0] == 13 { 9 } else { 3 };
+                    let k = if n == 9 { 0.52 } else { 1.0 };
+                    let list = [
+                        (-k, 0.0, k, 1.0), (k, 0.0, -k, 1.0), (-k, 0.0, k, 0.0), (-1.0, 0.0, -k, 1.0), (-k, 0.0, -1.0, 1.0), (-1.0, 0.0, -k, 0.0),
+                        (k, 0.0, 1.0, 1.0), (1.0, 0.0, k, 1.0), (k, 0.0, 1.0, 0.0),
+                    ];
+                    for j in 0..n {
+                        let (x0, y0, x1, y1) = list[j];
                         let mut line = Vec::new();
                         for i in 0..25 {
                             let t = i as f64 / 24.0;
@@ -1421,9 +1527,8 @@ impl Hall {
                         }
                         m.quad(Mat::Oak, c(u, -0.42), c(v, -0.42), c(v, 0.42), c(u, 0.42));
                         m.quad(Mat::Whitewash, c(p, 0.42), c(q, 0.42), c(q, 1.58), c(p, 1.58));
-                        let g = |w: V2, z: V2| p2(lerp(w.x, z.x, 0.3), lerp(w.y, z.y, 0.3));
-                        let (l, r) = (g(p, u), g(q, v));
-                        m.quad(Mat::Lamp, c(l, 0.44), c(r, 0.44), c(r, 0.6), c(l, 0.6));
+                        let low = |g: V2| p2(g.x * 0.997, g.y - 0.02);
+                        m.quad(Mat::Lamp, c(low(u), -0.16), c(low(v), -0.16), c(low(v), 0.1), c(low(u), 0.1));
                     }
                 }
             }
@@ -1464,6 +1569,37 @@ impl Hall {
         }
         m.storey = 0;
     }
+    /// Glass triangles over a rectangle, highest along the middle.
+    fn net(&self, m: &mut Model, bay: f64) {
+        let (a, b) = (self.a, self.b);
+        let (nx, ny) = (count(2.0 * a, bay), count(2.0 * b, bay));
+        let mut g = Vec::new();
+        for j in 0..ny + 1 {
+            let mut row = Vec::new();
+            for i in 0..nx + 1 {
+                let (x, y) = (lerp(-a, a, i as f64 / nx as f64), lerp(-b, b, j as f64 / ny as f64));
+                row.push(p3(x, y, self.over(x, y)));
+            }
+            g.push(row);
+        }
+        m.grid(Mat::Glass, &g, false, 1);
+        m.el(Kind::Beam, "roof net");
+        let (w, mat) = (0.035 + bay * 0.02, if self.seed % 3 != 0 { Mat::Whitewash } else { Mat::DarkMetal });
+        for j in 0..ny + 1 {
+            for i in 0..nx + 1 {
+                if i < nx {
+                    m.limb(mat, g[j][i], g[j][i + 1], w, w, 4);
+                }
+                if j < ny && i < nx {
+                    let (p, q) = if (i + j) % 2 == 0 { (g[j][i], g[j + 1][i + 1]) } else { (g[j][i + 1], g[j + 1][i]) };
+                    m.limb(mat, p, q, w, w, 4);
+                }
+                if j < ny && self.p[2] != 8 {
+                    m.limb(mat, g[j][i], g[j + 1][i], w, w, 4);
+                }
+            }
+        }
+    }
     /// The distance between columns that carry their own roof.
     fn grove(&self) -> f64 {
         if self.p[1] == 5 { limit(self.a * 0.34, 4.0, 7.5) } else { limit(self.a * 0.75, 5.0, 26.0) }
@@ -1488,9 +1624,9 @@ impl Hall {
                 }
             }
         } else if self.p[0] == 13 {
-            let n = count(2.0 * b, limit(a * 0.75, 4.0, 9.0));
-            for i in 0..n {
-                let y = -b + (i as f64 + 0.5) * 2.0 * b / n as f64;
+            let n = self.vaults();
+            for i in 1..n {
+                let y = -b + i as f64 * 2.0 * b / n as f64;
                 for s in [-0.52, 0.52] {
                     if root(s * a * s * a + y * y) > self.keep + 0.4 {
                         v.push(p2(s * a, y));
@@ -1511,10 +1647,10 @@ impl Hall {
             m.el(Kind::Vault, "arch");
             let (_, w, d) = self.cells(limit(self.a * 0.42, 4.2, 8.4));
             for q in self.columns.iter() {
-                m.drum(Mat::Concrete, q.x, q.y, 0.24, 0.0, h * 0.3, 16);
+                m.drum(Mat::Concrete, q.x, q.y, 0.17, 0.0, h * 0.4, 16);
                 for (dx, dy, l) in [(1.0, 0.0, 2.0 * w), (0.0, 1.0, 2.0 * d), (-1.0, 0.0, 2.0 * w), (0.0, -1.0, 2.0 * d)] {
                     let n = 14;
-                    let z = |t: f64| h * 0.12 + h * 0.76 * root(1.0 - (1.0 - t) * (1.0 - t));
+                    let z = |t: f64| h * 0.04 + h * 0.76 * root(1.0 - (1.0 - t) * (1.0 - t));
                     for i in 0..n {
                         let (s, t) = (i as f64 / n as f64, (i + 1) as f64 / n as f64);
                         let c = |u: f64, o: f64, g: f64| p3(q.x + dx * u * l * 0.5 - dy * o, q.y + dy * u * l * 0.5 + dx * o, g);
@@ -1547,9 +1683,30 @@ impl Hall {
                     // A bundle of shafts, square on the plan.
                     let mat = if self.p[2] == 10 { Mat::Mudbrick } else { Mat::Limestone };
                     let w = r * 1.5;
-                    m.cube(mat, q.x - w, q.y - w, 0.0, q.x + w, q.y + w, h + self.rise * 0.8);
-                    m.cube(mat, q.x - w * 1.35, q.y - w * 0.55, 0.0, q.x + w * 1.35, q.y + w * 0.55, h + self.rise * 0.7);
-                    m.cube(mat, q.x - w * 0.55, q.y - w * 1.35, 0.0, q.x + w * 0.55, q.y + w * 1.35, h + self.rise * 0.7);
+                    m.cube(mat, q.x - w, q.y - w, 0.0, q.x + w, q.y + w, h + 0.3);
+                    m.cube(mat, q.x - w * 1.35, q.y - w * 0.55, 0.0, q.x + w * 1.35, q.y + w * 0.55, h + 0.1);
+                    m.cube(mat, q.x - w * 0.55, q.y - w * 1.35, 0.0, q.x + w * 0.55, q.y + w * 1.35, h + 0.1);
+                }
+                20 if self.p[2] == 1 => {
+                    let (w, n) = (limit(h * 0.24, 0.6, 1.9), 14);
+                    let at = |i: usize, z: f64, o: f64| {
+                        let g = i as f64 / n as f64 * TAU + z * o;
+                        let k = w * (1.0 + 0.16 * sin(z * 0.7 + q.x));
+                        p3(q.x + k * cos(g), q.y + k * sin(g), z)
+                    };
+                    for i in 0..n {
+                        for o in [-0.13, 0.13] {
+                            for j in 0..6 {
+                                m.limb(Mat::Whitewash, at(i, h * j as f64 / 6.0, o), at(i, h * (j + 1) as f64 / 6.0, o), 0.06, 0.06, 8);
+                            }
+                        }
+                    }
+                    for j in 1..6 {
+                        let z = h * j as f64 / 6.0;
+                        let k = w * (1.0 + 0.16 * sin(z * 0.7 + q.x));
+                        m.tube(Mat::Whitewash, q.x, q.y, k - 0.04, k + 0.04, z - 0.04, z + 0.04, 28, 0.0, TAU);
+                    }
+                    m.tube(Mat::Lamp, q.x, q.y, w * 0.4, w * 0.5, h - 0.05, h - 0.01, 28, 0.0, TAU);
                 }
                 _ => m.lathe(if self.p[2] == 2 { Mat::Oak } else { Mat::Concrete }, q.x, q.y, &[(r * 1.05, 0.0), (r, h * 0.7), (r * 1.05, max(h * 0.86, h - 2.0)), (r * 1.9, h + self.lift(*q))], 28, 0.0, TAU, 1),
             }
@@ -1707,6 +1864,10 @@ impl Hall {
     fn over(&self, x: f64, y: f64) -> f64 {
         let s = min(1.0, root(x * x / self.a / self.a + y * y / self.b / self.b));
         match self.p[1] {
+            0 if !self.round() => {
+                let (u, v) = (x / self.a, y / self.b);
+                self.h + self.rise * root(max(0.0, (1.0 - u * u) * (1.0 - v * v * v * v)))
+            }
             0 | 10 | 14 => self.h + self.rise * (1.0 - s * s),
             21 => self.h + self.rise * root(1.0 - s * s),
             11 => self.h + self.rise * (1.0 - s),
@@ -2059,17 +2220,17 @@ impl Hall {
                     let r = rng.range(1.4, 2.0);
                     m.tube(Mat::Stone, x, y, r, r + 0.14, 0.0, 0.42, 24, 0.0, TAU);
                     m.drum(Mat::Earth, x, y, r, 0.0, 0.36, 24);
-                    if self.h > 5.0 && n % 2 == 0 {
+                    if self.over(x, y) > 5.0 && n % 2 == 0 {
                         m.leaves = 260;
-                        m.tree(x, y, 0.4, min(self.over(x, y) * 0.62, rng.range(4.0, 11.0)), [0, 0, 1][rng.below(3)], rng);
+                        m.tree(x, y, 0.4, min(self.over(x, y) * 0.62, rng.range(4.0, 11.0)), [0, 2, 2, 1][rng.below(4)], rng);
                     }
-                    for _ in 0..16 {
+                    for _ in 0..34 {
                         let (g, d) = (rng.range(0.0, TAU), r * root(rng.unit()) * 0.92);
-                        if rng.chance(0.5) {
+                        if rng.chance(0.6) {
                             m.tuft(x + d * cos(g), y + d * sin(g), 0.36, rng.range(0.5, 1.5), 16, Mat::Leaf, rng);
                         } else {
                             m.el(Kind::Tree, "low planting");
-                            bush(m, p3(x + d * cos(g), y + d * sin(g), 0.3), rng.range(0.25, 0.6), rng);
+                            bush(m, p3(x + d * cos(g), y + d * sin(g), 0.3), rng.range(0.12, 0.3), rng);
                         }
                     }
                     n += 1;
@@ -2547,6 +2708,45 @@ impl Hall {
                 m.tube(Mat::Slate, 0.0, 0.0, k * 0.86, k, 0.0, 0.4, 48, 0.0, TAU);
                 m.drum(Mat::Water, 0.0, 0.0, k * 0.86, 0.0, 0.33, 48);
             }
+            16 => {
+                m.el(Kind::Wall, "veined wall");
+                let top = min(h - 0.02, 3.4);
+                let w = a * 0.5;
+                for i in 0..4 {
+                    // Slabs that open like a book.
+                    let (x0, x1) = (lerp(-w, w, i as f64 / 4.0), lerp(-w, w, (i + 1) as f64 / 4.0));
+                    for j in 0..2 {
+                        let (z0, z1) = (top * j as f64 / 2.0, top * (j + 1) as f64 / 2.0);
+                        m.tint = if (i + j) % 2 == 0 { -14 } else { 10 };
+                        m.cube(Mat::Marble, x0 + 0.004, -0.09, z0 + 0.003, x1 - 0.004, 0.09, z1 - 0.003);
+                        for k in 0..9 {
+                            // Veins run to the joints and back.
+                            let t = k as f64 / 9.0;
+                            let (u, v) = if i % 2 == 0 { (x0, x1) } else { (x1, x0) };
+                            let (p, q) = if j % 2 == 0 { (z0, z1) } else { (z1, z0) };
+                            for s in [-0.093, 0.093] {
+                                let g = |x: f64| lerp(p, q, limit(t + 0.1 * sin(x * 5.0 + k as f64 * 1.3) + 0.25 * x * x, 0.01, 0.98));
+                                for n in 0..8 {
+                                    let (e, d) = (n as f64 / 8.0, (n + 1) as f64 / 8.0);
+                                    let thick = 0.012 + 0.02 * noise(k as f64 * 3.1, i as f64, self.seed);
+                                    m.quad([Mat::Gold, Mat::GlazedTile, Mat::Bronze][k % 3], p3(lerp(u, v, e), s, g(e)), p3(lerp(u, v, d), s, g(d)), p3(lerp(u, v, d), s, g(d) + thick), p3(lerp(u, v, e), s, g(e) + thick));
+                                }
+                            }
+                        }
+                    }
+                }
+                m.tint = 0;
+                m.el(Kind::Column, "chrome column");
+                for (x, y) in [(-a * 0.62, -b * 0.4), (a * 0.62, -b * 0.4), (-a * 0.62, b * 0.4), (a * 0.62, b * 0.4)] {
+                    m.cube(Mat::Chrome, x - 0.1, y - 0.02, 0.0, x + 0.1, y + 0.02, h);
+                    m.cube(Mat::Chrome, x - 0.02, y - 0.1, 0.0, x + 0.02, y + 0.1, h);
+                }
+                for x in [-0.9, 0.9] {
+                    m.place(x, -1.6, 0.0, PI);
+                    sofa(m, 0.8, Mat::Linen);
+                }
+                m.place(0.0, 0.0, 0.0, 0.0);
+            }
             15 => {
                 m.el(Kind::Furniture, "hanging fire");
                 let z = if self.p[0] == 12 { -0.6 } else { 0.0 };
@@ -2567,7 +2767,7 @@ impl Hall {
     /// A ribbon of steps, one turn for each storey, with a bridge from each
     /// landing.
     fn helix(&self, m: &mut Model, r: f64, far: f64) {
-        let (levels, rise) = if self.n > 0 { (self.n, self.fl) } else { (1, limit(self.h * 0.6, 2.7, 4.4)) };
+        let (levels, rise) = if self.n > 0 { (self.n, self.fl) } else { (count(self.h * 0.62, 3.8), limit(self.h * 0.62 / count(self.h * 0.62, 3.8) as f64, 2.7, 4.6)) };
         let steps = ceil(rise / 0.17) as usize;
         let inner = r * 0.42;
         m.check("stair.riser", rise / steps as f64, 0.178, true);
@@ -2612,7 +2812,7 @@ impl Hall {
     }
 
     /// Where the visitor stands, what they look at, and how wide they see.
-    fn view(&self, m: &mut Model) {
+    fn view(&self) -> [f64; 7] {
         let (a, b) = self.open();
         let (mut x, mut y, mut z) = (-a * 0.12, -b * 0.86, 1.62);
         let (mut tx, mut ty, mut tz) = (0.0, b * 0.4, 1.6 + self.h * 0.22);
@@ -2628,7 +2828,7 @@ impl Hall {
                 wide = 84.0;
             }
             2 | 3 | 4 => {
-                tz = self.h * 0.42;
+                tz = self.h * 0.34;
                 wide = 80.0;
             }
             5 => {
@@ -2664,6 +2864,17 @@ impl Hall {
             x = 0.0;
             tx = 0.0;
         }
+        if self.p[1] == 12 {
+            y = -b * 0.6;
+            ty = b * 0.5;
+        }
+        if self.p[1] == 19 {
+            tz = self.h * 0.62;
+            wide = 78.0;
+        }
+        if self.p[6] == 12 {
+            tz = self.h * 0.2;
+        }
         if [0, 6, 10, 12, 14, 21].contains(&self.p[1]) {
             tz = max(tz, self.h * 0.6);
         }
@@ -2672,7 +2883,7 @@ impl Hall {
                 x = q.x + 2.4;
             }
         }
-        m.fact("View", format!("{},{},{},{},{},{},{}", x, y, z, tx, ty, tz, wide));
+        [x, y, z, tx, ty, tz, wide]
     }
 }
 
@@ -2695,7 +2906,7 @@ fn fit(p: &Vec<usize>) -> f64 {
     if small {
         s += if [2, 3, 15, 20, 17, 7].contains(&p[1]) { 1.0 } else { -5.0 };
         s += if [6, 13].contains(&p[6]) { 1.0 } else { -4.0 };
-        s += if [0, 1, 4, 5, 15].contains(&p[7]) { 0.5 } else { -5.0 };
+        s += if [0, 1, 4, 5, 15, 16].contains(&p[7]) { 0.5 } else { -5.0 };
     } else if p[6] == 13 {
         s -= 5.0;
     }
@@ -2777,8 +2988,8 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
         c = a * 0.98;
     }
     let c = min(c, min(a, b));
-    let n = if galleries { max(1.0, min(floors, if p[0] == 1 { 7.0 } else { 20.0 })) as usize } else { 0 };
-    let slope = if p[0] == 1 { min(fl, TAU * a * 0.85 * 0.075) } else { fl };
+    let n = if galleries { max(1.0, min(if p[0] == 5 { floors * 1.7 } else { floors }, if p[0] == 1 { 7.0 } else { 20.0 })) as usize } else { 0 };
+    let slope = if p[0] == 1 { min(fl, TAU * a * 0.85 * 0.075) } else if p[0] == 5 { 2.45 } else { fl };
     let h = if galleries {
         (n as f64 + 1.0) * slope
     } else if p[0] == 11 || p[0] == 12 {
@@ -2807,14 +3018,14 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
         16 => limit(a * 0.2, 1.0, 3.6),
         17 => a * 0.42,
         18 => a * 0.4,
-        19 => a * 0.85,
+        19 => a * if p[0] == 13 { 0.5 } else { 0.85 },
         21 => a * 0.8,
         22 => max(0.0, a * 1.75 - h),
         23 => a * 0.3,
         _ => 0.0,
     };
     let keep = match p[7] {
-        1 => limit(a * 0.2, 2.35, 4.6),
+        1 => limit(a * if n == 0 { 0.36 } else { 0.2 }, 2.35, 4.6),
         3 => if p[1] == 6 { a * 0.24 } else { a * 0.2 },
         4 => limit(a * 0.26, 1.0, 9.0),
         6 => a * 0.4,
@@ -2825,6 +3036,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
         13 => 3.0,
         14 => limit(a * 0.26, 1.0, 9.0),
         15 => 1.0,
+        16 => 0.4,
         _ => 0.0,
     };
     let mut p = p;
@@ -2837,8 +3049,9 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
     let keep = if p[7] == 0 { 0.0 } else { keep };
     let deep = if n == 0 { 0.0 } else if p[0] == 5 { a * 0.05 } else { limit(a * 0.2, 2.2, 6.0) };
     let way = if p[7] == 2 { 2.7 } else if p[6] == 2 { 0.7 } else { 1.3 };
-    let mut hall = Hall { a, b, c, h, rise, n, fl: slope, deep, p, seed: rng.next() % 100000, columns: Vec::new(), keep, way };
+    let mut hall = Hall { a, b, c, h, rise, n, fl: slope, deep, p, seed: rng.next() % 100000, columns: Vec::new(), keep, way, eye: [0.0; 7] };
     hall.plant_columns();
+    hall.eye = hall.view();
     let name = USES[hall.p[6]].1;
     hall.exits(m, name);
     hall.floor(m, rng);
@@ -2857,12 +3070,16 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
     if n > 0 {
         hall.galleries(m, rng);
     }
+    if hall.p[0] == 9 {
+        hall.flow(m);
+    }
     hall.roof(m, rng);
     hall.columns(m);
     hall.lights(m, rng);
     hall.stock(m, rng);
     hall.heart(m, rng);
-    hall.view(m);
+    let e = hall.eye;
+    m.fact("View", format!("{},{},{},{},{},{},{}", e[0], e[1], e[2], e[3], e[4], e[5], e[6]));
     GRAMMAR.describe(m, &hall.p);
     m.fact("Size", format!("{} by {} m, {} m high", (2.0 * a) as i64, (2.0 * b) as i64, (h + 0.5) as i64));
     h + rise

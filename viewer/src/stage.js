@@ -13,6 +13,21 @@ const OUTSIDE = 0.62
 const rest = 260
 
 /** Draws scenes from the core. Nothing here decides how a building looks. */
+/** Light that has already bounced round a room: warm, and nearly even. */
+function indoors(day) {
+  const [w, h] = [16, 32]
+  const px = new Float32Array(w * h * 4)
+  for (let y = 0; y < h; y++) {
+    const up = Math.sin((y / (h - 1) - 0.5) * Math.PI)
+    const k = (0.62 + 0.3 * up * up + 0.22 * up) * (0.35 + 0.65 * day)
+    for (let x = 0; x < w; x++) px.set([k * 1.05, k * 0.98, k * 0.88, 1], (y * w + x) * 4)
+  }
+  const t = new THREE.DataTexture(px, w, h, THREE.RGBAFormat, THREE.FloatType)
+  t.mapping = THREE.EquirectangularReflectionMapping
+  t.needsUpdate = true
+  return t
+}
+
 export class Stage {
   constructor(canvas, over, materials, say) {
     this.canvas = canvas
@@ -198,6 +213,7 @@ export class Stage {
     const fact = name => model.facts.find(f => f[0] === name)?.[1]
     this.setting = fact('Setting') ?? 'Earth'
     this.sea = fact('Foot') === 'On the open sea'
+    this.indoors = !!fact('View')
     // One designed object, however wide, is framed whole.
     this.designed = !!fact('Design number')
     this.settlement = !this.designed && model.storeys.length === 0 && Math.max(this.size.x, this.size.y) > 140 && this.size.z < Math.max(420, Math.max(this.size.x, this.size.y) * 0.5) && model.elements.length > 90
@@ -320,7 +336,7 @@ export class Stage {
     this.sun.shadow.camera.updateProjectionMatrix()
     this.sun.shadow.normalBias = r / 1400
     this.renderer.shadowMap.needsUpdate = true
-    const lit = `${this.time} ${this.setting ?? 'Earth'}`
+    const lit = `${this.time} ${this.setting ?? 'Earth'} ${this.indoors}`
     if (this.lit !== lit) {
       this.lit = lit
       this.air?.dispose()
@@ -332,7 +348,9 @@ export class Stage {
       this.sun.intensity = SUN * (1 - 0.6 * low)
       this.pmrem ??= new THREE.PMREMGenerator(this.renderer)
       this.env?.dispose()
-      this.env = this.pmrem.fromEquirectangular(this.air)
+      const room = this.indoors && indoors(1 - 0.7 * low)
+      this.env = this.pmrem.fromEquirectangular(room || this.air)
+      room && room.dispose()
       this.scene.environment = this.env.texture
       this.scene.background = this.air
       this.photoScene = null
