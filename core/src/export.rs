@@ -549,6 +549,27 @@ fn along_dir(a: V2, b: V2) -> V2 {
 }
 
 /// The rule book as a Markdown table.
+/// The list of design moves, as a page.
+pub fn moves_md() -> String {
+    let mut o = format!("# Design moves\n\nThe engine designs with these moves. A design takes one from each family, so every combination is a building, and each has a number that you can type into the viewer. The seed then varies the proportions.\n\n## Towers: {} moves, {} designs\n", MOVES.len(), count());
+    for f in 0..7 {
+        o.push_str(&format!("\n**{}**\n\n", FAMILIES[f].0));
+        for i in 0..FAMILIES[f].1 {
+            let v = &MOVES[first(f) + i];
+            o.push_str(&format!("{}. {} (`{}`)\n", first(f) + i + 1, v.name, v.id));
+        }
+    }
+    o.push_str(&format!("\nEach comes in {} frame materials and {} metals.\n\n## Houses: {} moves, {} designs\n", FRAMES.len(), METALS.len(), dwell::MOVES.len(), dwell::count()));
+    for f in 0..10 {
+        o.push_str(&format!("\n**{}**\n\n", dwell::FAMILIES[f].0));
+        for i in 0..dwell::FAMILIES[f].1 {
+            let v = &dwell::MOVES[dwell::first(f) + i];
+            o.push_str(&format!("{}. {} (`{}`)\n", dwell::first(f) + i + 1, v.1, v.0));
+        }
+    }
+    o
+}
+
 pub fn rules_md() -> String {
     let mut o = String::from("| Rule | Topic | Says | Use | Source |\n|---|---|---|---|---|\n");
     for r in RULES.iter() {

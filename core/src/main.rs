@@ -26,6 +26,7 @@ mod tower;
 
 const HELP: &str = "vitruvian list
 vitruvian rules
+vitruvian moves
 vitruvian prints [seed=N]                 a fingerprint of every type
 vitruvian build KIND [style=S] [seed=N] [floors=N] [width=N]
           [obj=FILE] [mtl=FILE] [ifc=FILE] [json=FILE] [svg=FILE] [storey=N]
@@ -40,6 +41,8 @@ fn main() {
         }
     } else if what == "rules" {
         print!("{}", export::rules_md());
+    } else if what == "moves" {
+        print!("{}", export::moves_md());
     } else if what == "prints" {
         let seed = if args.len() > 2 { args[2].clone() } else { "seed=1".to_string() };
         for e in catalogue::ENTRIES.iter() {

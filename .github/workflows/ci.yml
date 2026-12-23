@@ -24,6 +24,7 @@ jobs:
           node scripts/prints.mjs target/wasm32-unknown-unknown/release/vitruvian_wasm.wasm > wasm.txt
           diff rustc.txt wasm.txt && echo "rustc and WebAssembly agree on $(wc -l < wasm.txt) types"
           target/release/vitruvian rules > rules.md && diff rules.md docs/rules.md
+          target/release/vitruvian moves > moves.md && diff moves.md docs/moves.md
       - uses: actions/upload-artifact@v4
         with:
           name: prints

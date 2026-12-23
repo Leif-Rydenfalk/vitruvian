@@ -243,7 +243,7 @@ for (const k of ['shape', 'build', 'climate', 'axis']) $(`#${k}`).onchange = e =
 }
 
 // The panel holds what can be asked for; it starts open where there is room.
-let panel = innerWidth > 900
+let panel = innerWidth > 1500
 function drawPanel() {
   const any = !$('#design').hidden || !$('#brief').hidden
   $('#design-of').hidden = !any
@@ -476,7 +476,7 @@ $('#rules-open').onclick = () => {
   $('#rules-body').innerHTML = html
   $('#rules').showModal()
 }
-for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => (b.dataset.close === 'plan' ? closePlan() : $('#rules').close())
+for (const [name, close] of [['plan', closePlan], ['rules', () => $('#rules').close()]]) $(`[data-close=${name}]`).onclick = close
 $('#rules').onclick = e => e.target === $('#rules') && $('#rules').close()
 
 $('#export').onchange = async e => {

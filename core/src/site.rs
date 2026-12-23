@@ -745,6 +745,10 @@ fn trees(m: &mut Model, s: &Site, rich: f64, sort: u8, room: &dyn Fn(V2) -> f64,
         let r = room(p);
         // Low trees in front of the house keep it in view.
         let front = p.y < s.south + 8.0 || (p.x < (s.west + s.east) / 2.0 && p.y < (s.south + s.north) / 2.0);
+        let (ahead, aside) = (-(0.56 * p.x + 0.82 * p.y), 0.82 * p.x - 0.56 * p.y);
+        if ahead > 2.0 && aside > -11.0 && aside < 13.0 {
+            continue;
+        }
         let h = min(r * 2.4 + 1.2, if front { rng.range(3.2, 5.5) } else { rng.range(4.5, 11.0) });
         let mut free = h > 3.0 && (!front || rng.chance(0.3));
         for (q, k) in set.iter() {
