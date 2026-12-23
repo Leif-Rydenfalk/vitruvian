@@ -8,6 +8,7 @@
 use crate::catalogue;
 use crate::city;
 use crate::compose;
+use crate::dwell;
 use crate::folk;
 use crate::grammar::{Grammar, Move};
 use crate::historic::{merlons, round_tower};
@@ -1400,7 +1401,7 @@ fn read(text: &str, seed: u64) -> Vec<Graft> {
             let kind = catalogue::parse(&one).kind;
             // A host carries only so much detail.
             if let Some(part) = compose::part(&one, 58.0) {
-                if part.model.triangles() > 1_300_000 {
+                if part.model.triangles() > 800_000 {
                     continue;
                 }
                 out.push(Graft { part, kind, place });
@@ -1658,8 +1659,8 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
     // Company on both sides.
     match p[6] {
         1 => {
-            let st = planned::invent(None, 6.0, 0.1, rng);
             let mut hm = home::preset("luxury", 17.0, 4, 3, 2, &Vec::new(), home::fabric(""));
+            let st = dwell::style(&dwell::design(&{ let mut l = dwell::read(""); l[dwell::LINE] = Some(0); l }, 0.1, rng), hm.fabric.span);
             hm.shape = home::Shape::Block;
             let effort = if m.lod == 0 { 4000 } else { 400 };
             let mut plan = home::plan(&hm, effort, rng);
