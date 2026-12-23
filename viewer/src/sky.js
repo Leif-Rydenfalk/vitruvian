@@ -113,6 +113,110 @@ const step = (a, b, x) => {
   return t * t * (3 - 2 * t)
 }
 
+/**
+ * The moods a scene can be shown in. A model may ask for one by a fact, and
+ * a link may ask for one by `mood=`. Each is a rule for the whole picture:
+ * the colour of the sky at the top and at the rim, what rides in it, how
+ * much cloud there is, how strong its light is and how far the exposure has
+ * to open to see by it. `day` is the clear sky and is built elsewhere.
+ */
+export const MOODS = {
+  'red-moon': { moon: [1, 0.17, 0.12], size: 0.125, halo: [0.95, 0.13, 0.1], zenith: [0.013, 0.009, 0.012], rim: [0.105, 0.025, 0.021], stars: 0.6, cloud: 0.8, lift: 2.5, power: 0.17, light: [1, 0.37, 0.3], fog: 0.00055 },
+  moonlight: { moon: [0.96, 0.97, 1], size: 0.055, halo: [0.4, 0.52, 0.78], zenith: [0.008, 0.013, 0.032], rim: [0.05, 0.08, 0.13], stars: 1.5, cloud: 0.45, lift: 2.4, power: 0.21, light: [0.6, 0.73, 1], fog: 0.0004 },
+  mist: { moon: [0.93, 0.95, 0.92], size: 0.07, halo: [0.6, 0.64, 0.66], zenith: [0.022, 0.025, 0.032], rim: [0.18, 0.19, 0.2], stars: 0.45, cloud: 0.95, lift: 2.2, power: 0.24, light: [0.82, 0.86, 0.94], fog: 0.0019 },
+  storm: { moon: [0.52, 0.55, 0.64], size: 0.04, halo: [0.28, 0.32, 0.44], zenith: [0.013, 0.014, 0.02], rim: [0.075, 0.075, 0.09], stars: 0.15, cloud: 1.6, lift: 2.6, power: 0.15, light: [0.64, 0.7, 0.88], fog: 0.0011 },
+  dusk: { moon: [1, 0.52, 0.2], size: 0.085, halo: [1, 0.38, 0.13], zenith: [0.022, 0.026, 0.055], rim: [0.42, 0.18, 0.085], stars: 0.35, cloud: 0.75, lift: 1.45, power: 0.55, light: [1, 0.6, 0.35], fog: 0.0006 },
+}
+
+/**
+ * A night sky: a gradient from the zenith to the rim, stars thickening into
+ * one band across it, cloud lit from the side the moon is on, and the moon
+ * itself as a disc with its seas and a limb that falls away. It is built to
+ * the same layout as `sky`, so everything else can use it unchanged.
+ */
+export function night(name, dir, { width = 1024 } = {}) {
+  const k = MOODS[name] ?? MOODS.moonlight
+  const height = width / 2
+  const data = new Float32Array(width * height * 4)
+  const size = k.size
+  const lit = []
+  for (let j = 0, p = 0; j < height; j++) {
+    const phi = ((j + 0.5) / height - 0.5) * Math.PI
+    const y = Math.sin(phi), r = Math.cos(phi)
+    for (let i = 0; i < width; i++, p += 4) {
+      const a = ((i + 0.5) / width - 0.5) * 2 * Math.PI
+      const x = r * Math.cos(a), z = r * Math.sin(a)
+      const up = Math.max(0, y)
+      const low = Math.exp(-up * 3.4)
+      let R = mix(k.zenith[0], k.rim[0], low)
+      let G = mix(k.zenith[1], k.rim[1], low)
+      let B = mix(k.zenith[2], k.rim[2], low)
+      // Stars, thickest along one band of the sky and thinnest at the rim.
+      if (y > -0.02) {
+        const band = Math.exp(-Math.pow((x * 0.42 + y * 0.66 - z * 0.62) * 3.4, 2))
+        const s = hash(i * 1.37 + 0.5, j * 2.11 + 0.5)
+        const many = 0.0012 * k.stars * r * (1 + 2.2 * band) * Math.min(1, y * 7 + 0.1)
+        if (s > 1 - many) {
+          const b = (0.2 + 4.5 * Math.pow(hash(j + 0.3, i + 0.7), 9)) * k.stars
+          const warm = hash(i + 9.1, j + 3.7)
+          R += b * (0.72 + 0.38 * warm)
+          G += b * 0.88
+          B += b * (1.18 - 0.42 * warm)
+        }
+        const dust = band * Math.pow(cloud(x * 5 + 8, y * 5 + z * 4 + 8), 2) * 0.05 * k.stars
+        R += dust * 0.9
+        G += dust * 0.95
+        B += dust
+      }
+      const cg = Math.min(1, Math.max(-1, x * dir.x + y * dir.y + z * dir.z))
+      const off = Math.acos(cg)
+      // The halo the moon wears, and the cloud it shines through.
+      const halo = Math.exp(-off * 3.2) * 0.34 + Math.exp(-off * 16) * 0.5
+      R += k.halo[0] * halo
+      G += k.halo[1] * halo
+      B += k.halo[2] * halo
+      if (y > 0.005) {
+        const q = 1 / (y + 0.1)
+        const c = cloud(x * q * 1.1 + 3.1, z * q * 2.1 + 1.7)
+        const d = Math.min(1, Math.max(0, (c - 0.52 + 0.14 * (k.cloud - 1)) * 3.2 * k.cloud)) * Math.min(1, y * 6)
+        const edge = 0.1 + 0.95 * Math.pow(Math.max(0, cg), 5)
+        R = mix(R, k.halo[0] * edge * 0.5 + k.zenith[0], d)
+        G = mix(G, k.halo[1] * edge * 0.5 + k.zenith[1], d)
+        B = mix(B, k.halo[2] * edge * 0.5 + k.zenith[2], d)
+      }
+      if (off < size) {
+        // The disc: seas in blotches, and a rim that falls away.
+        const t = off / size
+        const limb = 0.52 + 0.48 * Math.sqrt(Math.max(0, 1 - t * t))
+        const nx = x - dir.x * cg, ny = y - dir.y * cg, nz = z - dir.z * cg
+        const sea = step(0.47, 0.6, cloud3(nx * 26 + 7, ny * 26 + 7, nz * 26 + 7, 4))
+        const face = limb * (1 - 0.42 * sea) * 2.6
+        R = k.moon[0] * face
+        G = k.moon[1] * face
+        B = k.moon[2] * face
+        lit.push([p, r])
+      }
+      if (y < 0) {
+        const t = Math.min(1, Math.max(0, -y - 0.1) * 7)
+        R = mix(R, k.rim[0] * 0.3, t)
+        G = mix(G, k.rim[1] * 0.3, t)
+        B = mix(B, k.rim[2] * 0.3, t)
+      }
+      data[p] = R
+      data[p + 1] = G
+      data[p + 2] = B
+      data[p + 3] = 1
+    }
+  }
+  const t = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.FloatType)
+  t.mapping = THREE.EquirectangularReflectionMapping
+  t.minFilter = t.magFilter = THREE.LinearFilter
+  t.wrapS = THREE.RepeatWrapping
+  t.needsUpdate = true
+  t.userData = { sun: k.light, low: 0, night: k, lift: k.lift }
+  return t
+}
+
 const noise3 = (x, y, z) => {
   const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z)
   let u = x - i, v = y - j, w = z - k

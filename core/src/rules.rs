@@ -129,6 +129,12 @@ rules! {
     "se.lift.homes" "Sweden" "Homes above the second storey are reached by a lift" 1.0 "ratio" false Checked "Plan- och byggforordning (2011:338) 3 kap. 18 par.: a dwelling need not be reached by a lift if the building has fewer than three storeys";
     "load.mercantile" "Occupancy" "Shops: 60 sq ft gross per person" 5.57 "m2" false Built "IBC 2021 table 1004.5";
     "storey.home" "Dwelling" "Dwelling storeys about 3 m floor to floor" 3.0 "m" false Convention "Design habit; no authority found";
+    "furnish.door" "Interiors" "Floor kept clear in front of a door, so it swings and a person passes" 0.9 "m" false Built "Design habit; ADA 2010 404.2.4 gives manoeuvring clearances at accessible doors, which this is not";
+    "furnish.route" "Interiors" "A way kept clear round every piece of furniture" 0.3 "m" false Convention "Design habit, after the 36 in accessible route of ADA 2010 403.5.1, which this is not";
+    "furnish.pitch" "Interiors" "Table for each place at dinner" 0.6 "m" false Convention "Common table setting; no authority found";
+    "furnish.bedside" "Interiors" "Clear floor along one side of a bed" 0.6 "m" false Convention "Design habit; no authority found";
+    "furnish.reach" "Interiors" "Clear floor in front of a drawer or a cupboard door" 0.45 "m" false Convention "Design habit; no authority found";
+    "furnish.talk" "Interiors" "Seats that face one another stand no further apart than this" 2.7 "m" true Convention "Common advice on seating groups; no authority found";
 }
 
 pub fn rule(id: &str) -> &'static Rule {

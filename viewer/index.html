@@ -79,12 +79,21 @@
       <div id="sizes"></div>
     </section>
     <section id="books" hidden>
-      <h3>Books of rules</h3>
-      <p class="note">Each type is a book: what it wants, how much, and why. The engine reads two to six of them at once and builds the one answer that satisfies them together. A heavier book wins more arguments.</p>
+      <h3 id="books-head">Books of rules</h3>
+      <p class="note" id="books-note"></p>
       <div id="book-rows"></div>
       <div class="row"><select id="book-add" aria-label="Add a book of rules"><option value="">Add a book…</option></select></div>
+      <div id="ways" hidden>
+        <h3>How they merge</h3>
+        <div id="way-rows" role="radiogroup" aria-label="How the rules merge"></div>
+      </div>
       <p class="note" id="book-sum"></p>
       <button id="book-why" type="button">Read how the rules merged</button>
+    </section>
+    <section id="as-book" hidden>
+      <h3>Or merge its rules</h3>
+      <p class="note" id="as-book-note"></p>
+      <button id="as-book-go" type="button"></button>
     </section>
     <section id="graft">
       <h3>Joined to it</h3>
@@ -191,7 +200,11 @@
     <button type="button" class="x" data-close="browse">Close</button>
   </header>
   <div id="shelves"></div>
-  <footer><p class="note" id="thumb-note">Every thumbnail is drawn by the engine itself, one at a time, and kept in this browser.</p><button id="redraw" type="button">Draw them again</button></footer>
+  <footer>
+    <p class="note" id="thumb-note">Every thumbnail is drawn by the engine itself, one at a time, and kept in this browser.</p>
+    <a href="pairs/" id="pairs-link">Real photos beside the rules</a>
+    <button id="redraw" type="button">Draw them again</button>
+  </footer>
 </dialog>
 
 <dialog id="help" aria-label="Keys and help">

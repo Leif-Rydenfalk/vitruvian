@@ -5,9 +5,12 @@
 use crate::arcology;
 use crate::landmark;
 use crate::bridge;
+use crate::chamber;
 use crate::dwell;
 use crate::estate;
 use crate::crag;
+use crate::dread;
+use crate::newcast;
 use crate::fuse;
 use crate::grammar::Grammar;
 use crate::hall;
@@ -222,7 +225,7 @@ pub const EXAMPLES: &[Example] = &[
     ("bran", "Bran Castle", "Bran", "keep", 4, 60, "hill-ward,rock-crag,gabled-palas,round-towers,cone-roofs,twin-gate,white-claytile,romanesque,bare-ward"),
 ];
 
-pub const GRAMMARS: &[&Grammar] = &[&bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR, &estate::GRAMMAR, &fuse::GRAMMAR, &crag::GRAMMAR, &hall::GRAMMAR, &landmark::GRAMMAR, &keep::GRAMMAR, &quarter::GRAMMAR];
+pub const GRAMMARS: &[&Grammar] = &[&bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR, &estate::GRAMMAR, &fuse::GRAMMAR, &crag::GRAMMAR, &hall::GRAMMAR, &landmark::GRAMMAR, &keep::GRAMMAR, &chamber::GRAMMAR, &dread::MINSTER, &dread::CITADEL, &newcast::NEWCASTLE, &quarter::GRAMMAR];
 
 /// The family of a word in the grammar of a type. Families of different
 /// grammars get different numbers.

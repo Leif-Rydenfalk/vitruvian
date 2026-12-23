@@ -6,8 +6,10 @@ const LOOK = {
   titanium: { metalness: 0.62, roughness: 0.4 }, chrome: { metalness: 1, roughness: 0.07 }, mirror: { metalness: 1, roughness: 0.015 }, 'dark metal': { metalness: 0.6, roughness: 0.42 },
   screen: { roughness: 0.12 }, rubber: { roughness: 0.85 }, section: { roughness: 1 }, sign: { roughness: 0.45 }, snow: { roughness: 1 },
   'car paint': { roughness: 0.38, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.04 },
-  lamp: { glow: 5 }, 'red light': { glow: 6 }, 'amber light': { glow: 6 }, 'green light': { glow: 6 },
+  lamp: { glow: 9 }, 'red light': { glow: 8 }, 'amber light': { glow: 8 }, 'green light': { glow: 8 },
   water: { roughness: 0.04, metalness: 0 },
+  // Molten rock gives light; wet stone keeps a sheen; moss takes both away.
+  lava: { glow: 4.5, roughness: 0.62 }, 'wet stone': { roughness: 0.34, metalness: 0.04 }, moss: { roughness: 1 },
 }
 const canPaint = new Map()
 const waiting = new Map()
@@ -59,6 +61,9 @@ export function makeMaterials(table) {
     if (glow) (m.emissive = new THREE.Color(rgb)), (m.emissiveIntensity = glow * 0.5)
     if (name === 'glass') Object.assign(m, { color: new THREE.Color(0x9fb4b4), roughness: 0.02, metalness: 0.1, transparent: true, opacity: 0.24, depthWrite: false, envMapIntensity: 1.5 })
     if (name === 'coated glass') Object.assign(m, { roughness: 0.06, metalness: 0.85, transparent: true, opacity: 0.88, envMapIntensity: 1.9 })
+    // Leaded lights are dark from without and alight from within, so they
+    // carry a little of their own colour whichever side you stand on.
+    if (name === 'stained glass') Object.assign(m, { roughness: 0.14, metalness: 0, transparent: true, opacity: 0.78, emissive: new THREE.Color(rgb), emissiveIntensity: 0.55, envMapIntensity: 2.4 })
     return m
   })
   const photo = live.map(m => {
@@ -80,8 +85,12 @@ export function makeMaterials(table) {
     for (const x of [m, photo[i]]) {
       if (x.transmission) (x.normalMap = maps.normalMap), x.normalScale.set(0.25, 0.25), (x.needsUpdate = true)
       if (x.transmission) continue
-      Object.assign(x, maps, { roughness: 1 })
+      // Glass stays smooth however it is painted.
+      Object.assign(x, maps, { roughness: m.name === 'stained glass' ? 0.14 : 1 })
       x.color.set(0xffffff)
+      // What glows, glows by its own picture: the crust of lava stays dark
+      // and only the cracks in it give light.
+      if (maps.map && (m.name === 'stained glass' || LOOK[m.name]?.glow)) x.emissiveMap = maps.map
       x.needsUpdate = true
     }
     each()

@@ -75,8 +75,11 @@ export function initSheet(app) {
     press($(TOOLS.find(t => t[0] === name)[1]), true)
     document.body.classList.add('drawered')
     document.body.classList.toggle('wide', $(`#d-${name}`).classList.contains('wide'))
-    const first = $(`#d-${name}`).querySelector('.scroll select, .scroll input, .scroll button')
-    if (first && !matchMedia('(max-width: 760px)').matches) first.focus({ preventScroll: true })
+    // The drawer's own name takes focus, not its first control: a select with
+    // focus would swallow the next letter key as a jump to an option.
+    const head = $(`#d-${name}`).querySelector('h2')
+    head.tabIndex = -1
+    head.focus({ preventScroll: true })
   }
   function shut() {
     if (!open) return
@@ -201,6 +204,8 @@ export function initSheet(app) {
   // ---- the keys ----------------------------------------------------------
   $('#help-body').append(
     el('p', {}, 'Vitruvian generates buildings and settlements from rules and a seed. Nothing is drawn by hand and no mesh or photograph is shipped with it: every picture here, thumbnails included, is made by the engine in this browser.'),
+    el('h3', {}, 'Merging rules'),
+    el('p', {}, 'A building type is a book: what it wants, how much, and why. A castle wants walls that stop a stone; a modern villa wants thin planes. Open Merge, put two to six books on the shelf, and the engine builds the one building that answers all of them at once — arguing each wish out and writing down how it was settled. Weigh a book higher and it wins more of those arguments.'),
     el('h3', {}, 'Keys'),
     el('dl', {}, ...KEYS.flatMap(([k, what]) => [el('dt', {}, k), el('dd', {}, what)])),
     el('h3', {}, 'Honest wording'),
@@ -210,7 +215,12 @@ export function initSheet(app) {
 
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
-    const typing = e.target.matches?.('input, select, textarea')
+    // A letter typed into a text field belongs to the field. A letter typed at
+    // a select would only jump between its options, which is worth less than a
+    // shortcut that keeps working wherever the hand happens to be; the arrow
+    // keys still belong to the select, since that is how it is operated.
+    const field = e.target.matches?.('input, textarea') || e.target.isContentEditable
+    const picker = e.target.matches?.('select')
     if (e.key === 'Escape') {
       if ($('#browse').open) return $('#browse').close()
       if ($('#help').open) return $('#help').close()
@@ -218,16 +228,21 @@ export function initSheet(app) {
       if (!$('#plan').hidden) return app.inside.closePlan()
       return shut()
     }
-    if (typing || $('#browse').open || $('#help').open) return
+    if (field || $('#browse').open || $('#help').open) return
     const k = e.key.toLowerCase()
-    if (k === '?') return $('#help').showModal()
-    if (k === 'h') return bare(!document.body.classList.contains('bare'))
-    if (k === 'd') return $('#theme').click()
-    if (k === 'p') return $('#photos').click()
-    if (k === 'n') return $('#again').click()
-    if (k === 's') return $('#dice').click()
-    if (k === 'x' && !app.stage.walk) return $('#ghost').click()
-    if (k === 'w' && !app.stage.walk) return $('#walk').click()
+    const act = go => {
+      e.preventDefault()
+      go()
+    }
+    if (k === '?') return act(() => $('#help').showModal())
+    if (k === 'h') return act(() => bare(!document.body.classList.contains('bare')))
+    if (k === 'd') return act(() => $('#theme').click())
+    if (k === 'p') return act(() => $('#photos').click())
+    if (k === 'n') return act(() => $('#again').click())
+    if (k === 's') return act(() => $('#dice').click())
+    if (k === 'x' && !app.stage.walk) return act(() => $('#ghost').click())
+    if (k === 'w' && !app.stage.walk) return act(() => $('#walk').click())
+    if (picker) return
     if (e.key === 'ArrowLeft' && !app.stage.walk) return goBack()
     if (e.key === 'ArrowRight' && !app.stage.walk) return goForward()
     const tool = TOOLS.find(t => t[2] === k)
