@@ -15,6 +15,7 @@ pub mod export;
 pub mod folk;
 pub mod furnish;
 pub mod grammar;
+pub mod landmark;
 pub mod historic;
 pub mod home;
 pub mod kit;

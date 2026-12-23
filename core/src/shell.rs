@@ -215,7 +215,7 @@ impl Shell {
         m.grid(mat, &g, self.closed && from == 0 && to == self.cols(), 1);
     }
     /// A slab edge along a row, from `share` below to the row, `d` proud.
-    fn band(&self, m: &mut Model, mat: Mat, i: usize, share: f64, d: f64, keep: &dyn Fn(usize, usize) -> bool) {
+    pub fn band(&self, m: &mut Model, mat: Mat, i: usize, share: f64, d: f64, keep: &dyn Fn(usize, usize) -> bool) {
         let c = self.cols();
         for j in 0..c {
             if !keep(i - 1, j) {
@@ -230,7 +230,7 @@ impl Shell {
     }
     /// A standing rib along a column, or a slanted one that moves `lean`
     /// columns with each row.
-    fn rib(&self, m: &mut Model, mat: Mat, j: usize, lean: i64, step: usize, w: f64, d: f64, keep: &dyn Fn(usize, usize) -> bool) {
+    pub fn rib(&self, m: &mut Model, mat: Mat, j: usize, lean: i64, step: usize, w: f64, d: f64, keep: &dyn Fn(usize, usize) -> bool) {
         let c = self.cols() as i64;
         let mut at = j as i64;
         let mut i = 0;

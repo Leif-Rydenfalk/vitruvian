@@ -120,6 +120,7 @@ entries! {
     "bridge-foot" "Footbridge" "Bridges" "Curved, coiled, grown" ("Clearance, m", 4, 100, 9), ("Main span, m", 24, 260, 80), "";
     "bridge-city" "Inhabited bridge" "Bridges" "Houses, markets, gardens" ("Clearance, m", 6, 60, 14), ("Main span, m", 60, 420, 140), "";
     "bridge-suspension" "Suspension bridge" "Bridges" "20th century" NO, ("Span", 200, 1280, 480), "";
+    "landmark" "Landmark" "Landmarks" "Museums, operas, stadiums of our time" ("Height, m", 10, 240, 42), ("Width, m", 30, 400, 130), "";
     "arcology" "City in one building" "Megastructures" "Designed by the engine" ("Height, m", 60, 1500, 420), ("Width, m", 120, 1200, 360), "";
     "sky-city" "Linked skyscrapers" "Megastructures" "Streets in the sky" ("Height, m", 100, 1000, 420), ("Width, m", 160, 900, 340), "";
     "space-elevator" "Space elevator" "Space" "Earth end, at sea" ("Port height, m", 120, 900, 380), ("Port width, m", 160, 900, 420), "";
@@ -809,6 +810,7 @@ pub fn build(spec: &Spec) -> Option<Model> {
             };
             bridge::build(m, &format!("{},{}", set, spec.moves), wide, fl as f64, rng)
         }
+        "landmark" => landmark::build(m, &spec.moves, wide, fl as f64, rng),
         "arcology" | "sky-city" | "space-elevator" => {
             let set = match id {
                 "sky-city" => ["linked", "ring-deck", "linked", "loop"][rng.below(4)],

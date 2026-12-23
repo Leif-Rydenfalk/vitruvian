@@ -22,7 +22,7 @@ const GAP: f64 = 3.2;
 
 /// What a seed may put on a lot, and how often.
 const MIX: &[(&str, usize)] = &[("estate", 4), ("luxury", 4), ("house", 7), ("farmhouse", 2), ("student-house", 1), ("apartments", 2), ("office", 1), ("hotel", 1), ("school", 1),
-    ("tower", 2), ("tower-twist", 2), ("tower-organic", 2), ("tower-joined", 2), ("tower-round", 1), ("tower-taper", 1), ("arcology", 1), ("temple-ionic", 1), ("pavilion", 1)];
+    ("tower", 2), ("tower-twist", 2), ("tower-organic", 2), ("tower-joined", 2), ("tower-round", 1), ("tower-taper", 1), ("arcology", 1), ("landmark", 3), ("temple-ionic", 1), ("pavilion", 1)];
 
 /// The requests of a recipe, one for each lot.
 fn read(text: &str, seed: u64) -> Vec<String> {

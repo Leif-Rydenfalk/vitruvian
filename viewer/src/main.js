@@ -69,8 +69,8 @@ for (const group of new Set(entries.map(e => e.group))) {
 }
 // Examples: real and proposed works, read as recipes of moves.
 const like = id => examples.find(e => e[0] === id)
-const kindFor = id => (/^bridge/.test(id) ? 'bridge' : ['arcology', 'sky-city', 'space-elevator'].includes(id) ? 'arcology' : id === 'estate' ? 'estate' : /^space/.test(id) ? 'space' : entries.find(e => e.id === id)?.group === 'Towers' ? 'tower' : 'house')
-for (const [kind, title] of [['tower', 'After real towers'], ['house', 'After real houses'], ['bridge', 'After real bridges'], ['arcology', 'After giants and visions'], ['space', 'After space studies']]) {
+const kindFor = id => (/^bridge/.test(id) ? 'bridge' : ['arcology', 'sky-city', 'space-elevator'].includes(id) ? 'arcology' : id === 'estate' ? 'estate' : id === 'landmark' ? 'landmark' : /^space/.test(id) ? 'space' : entries.find(e => e.id === id)?.group === 'Towers' ? 'tower' : 'house')
+for (const [kind, title] of [['tower', 'After real towers'], ['house', 'After real houses'], ['bridge', 'After real bridges'], ['landmark', 'After real landmarks'], ['arcology', 'After giants and visions'], ['space', 'After space studies']]) {
   const h = document.createElement('h3')
   h.textContent = title
   $('#types').append(h)

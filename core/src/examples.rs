@@ -3,6 +3,7 @@
 //! varies them, and any two can be crossed.
 
 use crate::arcology;
+use crate::landmark;
 use crate::bridge;
 use crate::dwell;
 use crate::estate;
@@ -122,7 +123,7 @@ pub const EXAMPLES: [Example; 100] = [
     ("moon-village", "Moon village", "Proposed", "space-colony", 0, 320, "domes,plates,townland,ceramic-hull"),
 ];
 
-pub const GRAMMARS: [&Grammar; 4] = [&bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR, &estate::GRAMMAR];
+pub const GRAMMARS: [&Grammar; 5] = [&bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR, &estate::GRAMMAR, &landmark::GRAMMAR];
 
 /// The family of a word in the grammar of a type. Families of different
 /// grammars get different numbers.
