@@ -6,6 +6,7 @@ import { N8AOPass } from 'n8ao'
 import { makeMaterials } from './materials.js'
 import { heavens, sky, SUN } from './sky.js'
 import { lawn } from './lawn.js'
+import { People } from './people.js'
 
 const TERRAIN = new Set(['terrain', 'road'])
 const OUTSIDE = 0.62
@@ -96,7 +97,7 @@ export class Stage {
   /** Once the view rests, the path tracer takes the picture. */
   async photograph(now) {
     if (this.shooting) return this.photo?.step()
-    if (!this.photoOn || this.dirty || !this.model || this.ghost || this.cutting || !this.settled || now - this.still < rest) return
+    if (!this.photoOn || this.dirty || !this.model || this.people || this.ghost || this.cutting || !this.settled || now - this.still < rest) return
     if (this.photo === null) return
     this.shooting = true
     const at = this.still
@@ -119,7 +120,32 @@ export class Stage {
     }
   }
 
+  /** Lets people live here, or sends them away. */
+  setPeople(list) {
+    if (this.people) this.root.remove(this.people.root), this.people.dispose()
+    this.people = list ? new People(list) : null
+    if (this.people) this.root.add(this.people.root)
+    this.moved()
+  }
+
+  /** A small picture of a model. The caller shows the old model again. */
+  async snap(model) {
+    this.photoOn = false
+    this.show(model, false)
+    await this.painted
+    this.draw()
+    const c = this.canvas
+    const out = document.createElement('canvas')
+    out.width = 480
+    out.height = 320
+    const k = Math.max(out.width / c.width, out.height / c.height)
+    const [w, h] = [out.width / k, out.height / k]
+    out.getContext('2d').drawImage(c, (c.width - w) / 2, (c.height - h) / 2, w, h, 0, 0, out.width, out.height)
+    return out
+  }
+
   show(model, keepView) {
+    this.setPeople(null)
     for (const m of this.meshes) {
       this.root.remove(m)
       m.geometry.dispose()

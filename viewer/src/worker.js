@@ -75,11 +75,13 @@ const calls = {
   obj: () => core.obj(),
   ifc: () => core.ifc(),
   plan: storey => core.plan(storey),
+  living: () => core.living(),
+  file: kind => core.file(kind),
 }
 onmessage = async ({ data: [id, name, args] }) => {
   try {
     const out = await calls[name](...args)
-    const move = out?.meshes ? out.meshes.flatMap(m => (m ? Object.values(m).map(a => a.buffer) : [])) : []
+    const move = out instanceof Uint8Array ? [out.buffer] : out?.meshes ? out.meshes.flatMap(m => (m ? Object.values(m).map(a => a.buffer) : [])) : []
     postMessage([id, out], move)
   } catch (e) {
     postMessage([id, null, e.message])

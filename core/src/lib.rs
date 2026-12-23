@@ -6,6 +6,7 @@ pub mod audit;
 pub mod bridge;
 pub mod catalogue;
 pub mod city;
+pub mod compose;
 pub mod dwell;
 pub mod estate;
 pub mod examples;

@@ -201,3 +201,12 @@ fn estates_live_and_export() {
         assert!(x::report(&m).contains("Not looked at"));
     }
 }
+
+#[test]
+fn any_parts_compose() {
+    for ask in ["kind=composed", "kind=composed;seed=2;width=20", "kind=composed;parts=estate*2,tower-twist:5,house/twist,nonsense,arcology", "kind=composed;parts=bridge,temple-doric,domus*3"] {
+        let m = build(ask);
+        assert!(m.triangles() > 50_000 && m.triangles() < 9_000_000, "{ask} has {} triangles", m.triangles());
+        assert!(m.checks.iter().all(|c| c.failed == 0), "{ask} breaks a rule");
+    }
+}

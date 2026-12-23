@@ -825,7 +825,7 @@ pub fn lay(m: &mut Model, text: &str, st: &Style, h: &home::Home, wide: f64, sor
     let slip = rng.range(-0.1, 0.1) * wide;
     let mid = (x0 + x1) * 0.5;
     let half = max(wide * 0.5, (x1 - x0) * 0.5 + 14.0);
-    let s = Site { west: mid - half + slip, east: mid + half + slip, south: y0 - ahead, north: y0 - ahead + deep, street: y0 - ahead - 7.4, bend: rng.range(-4.0, 4.0), wave: rng.range(0.0, TAU) };
+    let s = Site { west: mid - half + slip, east: mid + half + slip, south: y0 - ahead, north: y0 - ahead + deep, street: y0 - ahead - 7.4, bend: rng.range(-4.0, 4.0) * if m.lod > 0 { 0.0 } else { 1.0 }, wave: rng.range(0.0, TAU) };
     let mut land = Land { west: s.west, east: s.east, south: s.south, north: s.north, taken: vec![Lot { x: mid, y: (y0 + y1) * 0.5, w: (x1 - x0) * 0.5 + 1.5, d: (y1 - y0) * 0.5 + 1.5 }], ways: Vec::new() };
     let line_y = |x: f64| s.road(x) + 6.35;
 
@@ -975,15 +975,16 @@ pub fn lay(m: &mut Model, text: &str, st: &Style, h: &home::Home, wide: f64, sor
         let beds = [2 - i.min(1), 1, 0][*kind];
         let mut g = home::preset("house", [9.5, 6.8, 9.0][*kind], beds, 1, 1, &extra, h.fabric);
         g.high = 2.95;
-        let mut plans = home::plan(&g, 4000, rng);
-        for turn in 0..4 {
+        let far = m.lod > 0;
+        let mut plans = home::plan(&g, if far { 500 } else { 4000 }, rng);
+        for turn in 0..if far { 0 } else { 4 } {
             if plans.broken == 0 {
                 break;
             }
             g.width += 1.2 - 0.3 * turn as f64;
             plans = home::plan(&g, 5000, rng);
         }
-        if plans.broken > 0 {
+        if plans.broken > 0 && !far {
             continue;
         }
         let like = near(heart, if wide < 70.0 { 15.0 } else { 21.0 });
@@ -1021,7 +1022,7 @@ pub fn lay(m: &mut Model, text: &str, st: &Style, h: &home::Home, wide: f64, sor
     }
     let gw = [7.0, 6.0, 8.5, 7.0, 6.2, 5.0, 7.5][p[5]] * k;
     if let Some(l) = land.find(gw, gw * 0.8, 1.6, true, &|q| 0.12 * quiet(q) - 0.05 * dist2(q, seat), rng) {
-        m.leaves = 520;
+        m.leaves = if m.lod > 0 { 160 } else { 520 };
         garden(m, &l, p[5], rng);
         goals.push(("garden", p2(l.x, l.y - l.d)));
     }
@@ -1142,7 +1143,7 @@ pub fn lay(m: &mut Model, text: &str, st: &Style, h: &home::Home, wide: f64, sor
     m.fact("Clear width of the drive gate", "4.4 m".to_string());
 
     // Trees: an avenue, then a loose belt inside the boundary.
-    m.leaves = 620;
+    m.leaves = if m.lod > 0 { 160 } else { 620 };
     let mut set: Vec<V2> = Vec::new();
     let free = |q: V2, r: f64, land: &Land, set: &Vec<V2>| -> bool {
         let mut ok = wall.get(q) > r + 1.0;

@@ -40,6 +40,16 @@
       <label>Add a room<select id="extra"><option value="">Choose</option></select></label>
       <div id="extras"></div>
     </section>
+    <section id="recipe" hidden>
+      <label id="part-box">Add a part<select id="part"><option value="">Choose</option></select></label>
+      <div id="parts"></div>
+      <button id="clear-parts" type="button">Let the engine choose</button>
+    </section>
+  </aside>
+  <aside id="day" aria-label="A day here" hidden>
+    <header><output id="hour"></output><button id="play" type="button">Pause</button></header>
+    <input id="hours" type="range" min="0" max="86399" step="60" aria-label="Time of day">
+    <ul id="people"></ul>
   </aside>
   <figure id="plan" hidden><div></div><button type="button" data-close="plan">Close plan</button></figure>
 </main>
@@ -59,17 +69,22 @@
     <button id="photos" type="button" aria-pressed="true">Photo</button>
     <button id="walk" type="button" aria-pressed="false">Walk</button>
     <button id="ghost" type="button" aria-pressed="false">X-ray</button>
+    <button id="live" type="button" aria-pressed="false">Living</button>
+    <button id="ideas-of" type="button">Ideas</button>
     <button id="plan-of" type="button" aria-pressed="false">Floor plan</button>
     <button id="reset" type="button">Reset view</button>
   </section>
   <section id="outputs">
     <button id="rules-open" type="button"></button>
     <label>Export<select id="export">
-      <option value="">Choose a format</option><option value="glb">GLB, for engines</option><option value="obj">OBJ, for modelling</option>
-      <option value="ifc">IFC 4, for BIM</option><option value="svg">SVG floor plan</option><option value="png">PNG image</option>
+      <option value="">Choose a format</option><option value="glb">GLB, for engines</option><option value="obj">OBJ, for modelling</option><option value="usda">USD, for film and Omniverse</option><option value="stl">STL, for 3D printing</option>
+      <option value="ifc">IFC 4, for BIM</option><option value="dxf">DXF drawings, for CAD</option><option value="gbxml">gbXML, for energy analysis</option><option value="cityjson">CityJSON, for GIS</option>
+      <option value="rooms">Room schedule, CSV</option><option value="bill">Quantities, CSV</option><option value="report">Report with rules, to print</option>
+      <option value="svg">SVG floor plan</option><option value="png">PNG image</option>
     </select></label>
   </section>
 </footer>
+<dialog id="ideas"><header><h2>Ideas</h2><p id="ideas-note"></p><button id="more-ideas" type="button">More ideas</button><button type="button" data-close="ideas">Close</button></header><div id="wall"></div></dialog>
 <dialog id="rules"><header><h2>Rules</h2><button type="button" data-close="rules">Close</button></header><div id="rules-body"></div></dialog>
 <script type="module" src="/src/main.js"></script>
 </body>

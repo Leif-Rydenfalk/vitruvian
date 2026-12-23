@@ -4,6 +4,7 @@ use crate::arcology;
 use crate::audit::audit;
 use crate::bridge;
 use crate::city;
+use crate::compose;
 use crate::folk;
 use crate::dwell;
 use crate::examples;
@@ -136,6 +137,7 @@ entries! {
     "town" "Walled town" "Settlements" "Europe, 14th century" ("Rings", 3, 7, 4), NO, "";
     "shenzhen" "Shenzhen district" "Settlements" "Pearl River Delta, today" ("Tallest, storeys", 40, 128, 108), ("Half size", 180, 520, 330), "";
     "city" "Modern city" "Settlements" "Today" ("Tallest, storeys", 20, 100, 58), ("Half size", 180, 520, 300), "";
+    "composed" "Composed quarter" "Composed" "Any parts together, each on a lot of its own" NO, ("Lots", 2, 30, 12), "";
     "metropolis" "Metropolis" "Settlements" "A whole city by a river" ("Tallest, m", 160, 800, 420), ("Across, m", 2000, 8000, 4000), "";
 }
 
@@ -159,11 +161,15 @@ pub struct Spec {
     pub axis: String,
     /// Height of a section through the model, or 0.
     pub cut: f64,
+    /// What a composed scene is made of.
+    pub parts: String,
+    /// Only the outside, without a city around it, to stand among others.
+    pub far: bool,
 }
 
 /// Reads `kind=house;style=georgian;seed=3;floors=2;width=11`.
 pub fn parse(text: &str) -> Spec {
-    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: String::new(), build: String::new(), rooms: String::new(), moves: String::new(), climate: String::new(), axis: String::new(), cut: 0.0 };
+    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: String::new(), build: String::new(), rooms: String::new(), moves: String::new(), climate: String::new(), axis: String::new(), cut: 0.0, parts: String::new(), far: false };
     for part in text.split(';') {
         let mut it = part.splitn(2, '=');
         let key = it.next().unwrap_or("").trim();
@@ -182,6 +188,7 @@ pub fn parse(text: &str) -> Spec {
             "moves" => s.moves = value.to_string(),
             "climate" => s.climate = value.to_string(),
             "axis" => s.axis = value.to_string(),
+            "parts" => s.parts = value.to_string(),
             "cut" => s.cut = value.parse::<f64>().unwrap_or(0.0),
             _ => {}
         }
@@ -291,10 +298,10 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
         h.width *= 1.22;
         h.squeeze = 0.74;
     }
-    let mut p = home::plan(&h, if h.shape == home::Shape::Free { 12000 } else { 9000 }, rng);
+    let mut p = home::plan(&h, if m.lod > 0 { 900 } else if h.shape == home::Shape::Free { 12000 } else { 9000 }, rng);
     // If the rooms do not fit an outline of their own, a calmer one is tried,
     // and at last a straight one.
-    if p.broken > 0 && (h.shape == home::Shape::Free || own && spec.shape.is_empty()) {
+    if p.broken > 0 && m.lod == 0 && (h.shape == home::Shape::Free || own && spec.shape.is_empty()) {
         let was = h.shape;
         for turn in 0..7 {
             if p.broken == 0 {
@@ -319,7 +326,7 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
             }
         }
     }
-    m.leaves = 4500;
+    m.leaves = if m.lod > 0 { 260 } else { 4500 };
     m.fact("Unmet needs", format!("{}", p.broken));
     if bent > 0 {
         // Turn no more sharply than the depth of the plan allows.
@@ -402,10 +409,17 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
                 f.1 = format!("{} of {}", (estate::GRAMMAR.number(&p) - 1) * dwell::count() + dwell::number(&picks), estate::GRAMMAR.count() * dwell::count());
             }
         }
-        site::country(m, &s, &Vec::new(), sort, rng);
+        m.lot = Some([s.west - 1.0, s.street + 5.9, s.east + 1.0, s.north + 1.0]);
+        if m.lod == 0 {
+            site::country(m, &s, &Vec::new(), sort, rng);
+        }
         return t;
     }
     let s = site::plot(m, st.ratio > 0.5, rich, sort, rng);
+    m.lot = Some([s.west - 0.6, s.street + 5.9, s.east + 0.6, s.north + 0.6]);
+    if m.lod > 0 {
+        return t;
+    }
     // Neighbours, each designed in its turn, seen from outside.
     let mut taken: Vec<[f64; 4]> = Vec::new();
     let mut left = s.west - 9.0;
@@ -486,6 +500,9 @@ fn civic(m: &mut Model, spec: &Spec, st: &Style, prog: Program, wide: f64, fl: u
     m.axis = Vec::new();
     m.look_at_rooms(t);
     let b = m.focus.unwrap_or([-40.0, -40.0, 0.0, 40.0, 40.0, t]);
+    if m.lod > 0 {
+        return t;
+    }
     let keep = max(max(-b[0], b[3]), max(-b[1], b[4])) + 12.0;
     let _ = city::build(m, &city::Asks { x: 210.0, y: 210.0, high: if fl > 12 { fl * 2 } else { 24 }, old: 0.15, flyover: false, keep }, rng);
     t
@@ -495,12 +512,15 @@ pub fn build(spec: &Spec) -> Option<Model> {
     let e = entry(&spec.kind)?;
     // Examples become the moves that they stand for.
     let words = examples::expand(&spec.kind, &spec.moves, spec.seed);
-    let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), ..*spec };
+    let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), ..*spec };
     let spec = &whole;
     let mut m = Model::new();
     let m = &mut m;
     if spec.cut > 0.0 {
         m.cut = spec.cut;
+    }
+    if spec.far {
+        m.lod = 1;
     }
     let mut rng = Rng::new(spec.seed);
     let rng = &mut rng;
@@ -583,12 +603,16 @@ pub fn build(spec: &Spec) -> Option<Model> {
             m.place(0.0, 0.0, 0.0, 0.0);
             let t = made(m, &w, rng);
             m.look_at_rooms(t);
+            if m.lod > 0 {
+                return finish(m, e, spec, t, business);
+            }
             // The lot is as large as the group needs.
             let b = m.focus.unwrap_or([-40.0, -40.0, 0.0, 40.0, 40.0, t]);
             let keep = max(wide * 0.5 + 24.0, max(max(-b[0], b[3]), max(-b[1], b[4])) + 14.0);
             let (_, _) = city::build(m, &city::Asks { x: 210.0, y: 210.0, high: fl * 2 / 3, old: 0.2, flyover: false, keep }, rng);
             t
         }
+        "composed" => compose::build(m, &spec.parts, wide as usize, spec.seed, rng),
         "metropolis" => metro::build(m, wide, fl as f64, rng),
         "city" => {
             let (t, _) = city::build(m, &city::Asks { x: wide, y: wide * 0.8, high: fl, old: 0.0, flyover: false, keep: 0.0 }, rng);
@@ -807,6 +831,11 @@ pub fn build(spec: &Spec) -> Option<Model> {
         "town" => settle::walled_town(m, fl, rng),
         _ => return None,
     };
+    finish(m, e, spec, height, business)
+}
+
+/// Checks and measures what was built, and hands it over.
+fn finish(m: &mut Model, e: &Entry, spec: &Spec, height: f64, business: bool) -> Option<Model> {
     m.close();
     m.title = e.name.to_string();
     if e.group == "Settlements" {
@@ -815,7 +844,7 @@ pub fn build(spec: &Spec) -> Option<Model> {
         m.storeys.clear();
         m.plan.clear();
         m.checks.clear();
-    } else {
+    } else if !spec.far && e.group != "Composed" {
         audit(m, business);
         if e.group == "Houses" {
             living::note(m);

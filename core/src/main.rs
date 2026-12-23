@@ -5,6 +5,7 @@ mod audit;
 mod bridge;
 mod catalogue;
 mod city;
+mod compose;
 mod dwell;
 mod estate;
 mod examples;
