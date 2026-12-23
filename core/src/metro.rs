@@ -92,7 +92,7 @@ fn split(r: [f64; 4], rank: usize, lots: &mut Vec<[f64; 4]>, roads: &mut Vec<(bo
 /// patterns of glass and wall. `cell` is the height of a row.
 pub fn block(m: &mut Model, w: f64, d: f64, z0: f64, h: f64, cell: f64, rng: &mut Rng) {
     let round = [0.0, 0.0, 0.0, 0.25, 0.6, 1.0][rng.below(6)];
-    let sort = rng.below(7);
+    let sort = if h > 120.0 { rng.below(7) } else { 6 };
     let twist = if round > 0.1 && h > 110.0 && rng.chance(0.45) { rng.range(-1.7, 1.7) } else { 0.0 };
     let lobes = if round > 0.5 && rng.chance(0.4) { 3.0 } else { 0.0 };
     let n = max(2.0, min(48.0, h / cell)) as usize;
@@ -302,7 +302,7 @@ pub fn build(m: &mut Model, wide: f64, high: f64, rng: &mut Rng) -> f64 {
         // Woods and water where the land dips, and a park here and there.
         let park = dice < 0.05 || noise(c.x * 0.0022 + 9.0, c.y * 0.0022 + 9.0, t.seed + 7) > 0.79;
         m.el(Kind::Road, "pavement");
-        m.cap(if park || pull < 0.3 { Mat::Grass } else { Mat::Paving }, &ring(0.0), LOT, true);
+        m.cap(if park || pull < 0.16 { Mat::Grass } else { Mat::Paving }, &ring(0.0), LOT, true);
         m.place(c.x, c.y, 0.0, turn);
         let (w, d) = (w - 5.0, d - 5.0);
         if park {
@@ -326,20 +326,21 @@ pub fn build(m: &mut Model, wide: f64, high: f64, rng: &mut Rng) -> f64 {
             green(m, f * w, -d - 1.0, 3.0, rng);
             green(m, f * w, d + 1.0, 3.0, rng);
         }
-        if pull > 0.58 {
+        if pull > 0.48 {
             count[1] += 1;
             m.el(Kind::Wall, "towers");
             let n = if max(w, d) > 70.0 && rng.chance(0.7) { 2 } else { 1 };
             m.tint = rng.range(-90.0, 90.0) as i8;
             let deck = rng.range(12.0, 26.0);
-            let l = m.frame;
-            let mut inner = Rng::new(rng.next());
-            block(m, w * 0.92, d * 0.92, LOT - 0.5, deck, 6.0, &mut inner);
-            m.frame = l;
+            terrace(m, -w * 0.93, -d * 0.93, w * 0.93, d * 0.93, deck, false, rng);
+            m.cube(Mat::Grass, -w * 0.86, -d * 0.86, LOT + deck - 0.2, w * 0.86, d * 0.86, LOT + deck + 0.4);
+            for _ in 0..12 {
+                bush(m, p3(rng.range(-0.8, 0.8) * w, rng.range(-0.8, 0.8) * d, LOT + deck + 0.4), rng.range(2.2, 4.2), rng);
+            }
             for i in 0..n {
                 let e = if n == 1 { 0.0 } else { i as f64 * 2.0 - 1.0 };
                 let (x, y) = if w > d { (e * w * 0.45, 0.0) } else { (0.0, e * d * 0.45) };
-                let h = max(70.0, t.high * limit(pull * pull, 0.0, 1.05) * rng.range(0.42, 1.0));
+                let h = max(70.0, t.high * limit(pull * pull * 1.15, 0.0, 1.05) * rng.range(0.42, 1.0));
                 let q = min(rng.range(17.0, 27.0) * (1.0 + h / 900.0), min(w, d) * 0.6);
                 let o = p2(c.x + x * cos(turn) - y * sin(turn), c.y + x * sin(turn) + y * cos(turn));
                 m.place(o.x, o.y, 0.0, turn + if rng.chance(0.2) { PI * 0.25 } else { 0.0 });
@@ -347,11 +348,11 @@ pub fn build(m: &mut Model, wide: f64, high: f64, rng: &mut Rng) -> f64 {
                 block(m, q, q * rng.range(0.7, 1.0), LOT + deck * 0.9, h, cell, rng);
                 top = max(top, h + deck);
             }
-        } else if pull > 0.4 {
+        } else if pull > 0.33 {
             count[2] += 1;
             m.el(Kind::Wall, "apartment towers");
             let (a, b) = (max(1.0, w / 36.0) as usize, max(1.0, d / 40.0) as usize);
-            let h = rng.range(34.0, 62.0) + 60.0 * (pull - 0.4);
+            let h = rng.range(34.0, 62.0) + 60.0 * (pull - 0.33);
             let twin = rng.next();
             for i in 0..a {
                 for j in 0..b {
@@ -362,7 +363,7 @@ pub fn build(m: &mut Model, wide: f64, high: f64, rng: &mut Rng) -> f64 {
                 }
             }
             m.place(c.x, c.y, 0.0, turn);
-        } else if pull > 0.24 {
+        } else if pull > 0.16 {
             count[3] += 1;
             m.el(Kind::Wall, "street blocks");
             let pitched = noise(c.x * 0.001, c.y * 0.001, t.seed + 9) > 0.45;
@@ -465,7 +466,7 @@ pub fn build(m: &mut Model, wide: f64, high: f64, rng: &mut Rng) -> f64 {
             let (a, d) = (own.range(0.0, TAU), k.1 * own.range(0.9, 1.08));
             green(m, d * cos(a), d * sin(a), own.range(3.0, 6.0), &mut own);
         }
-        top = max(top, arcology::raise(m, &format!("{},closed,square-foot", form), k.1 * 1.5, h, &mut own, false));
+        top = max(top, arcology::raise(m, &format!("{},closed,square-foot", form), k.1 * 1.25, h, &mut own, false));
         carry(m, &from, own.range(0.0, TAU), p3(k.0.x, k.0.y, 0.0));
     }
     m.checks.truncate(checks);

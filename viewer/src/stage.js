@@ -173,7 +173,7 @@ export class Stage {
     this.settlement = !this.designed && model.storeys.length === 0 && Math.max(this.size.x, this.size.y) > 140 && this.size.z < Math.max(420, Math.max(this.size.x, this.size.y) * 0.5) && model.elements.length > 90
     this.beyond()
     // Air between here and the horizon, only where the view is wide.
-    this.scene.fog = this.setting === 'Earth' && this.model.focus && all.max.x - all.min.x > 2000 ? new THREE.FogExp2(0xa9b6c0, Math.min(0.00045, 1.5 / (all.max.x - all.min.x))) : null
+    this.scene.fog = this.setting === 'Earth' && this.model.focus && all.max.x - all.min.x > 2000 ? new THREE.FogExp2(new THREE.Color().setRGB(0.5, 0.6, 0.66), all.max.x - all.min.x > 3700 ? 0.8 / (all.max.x - all.min.x) : 0.00042) : null
     this.photoScene = null
     this.setCut(null)
     this.light()
@@ -248,7 +248,7 @@ export class Stage {
   home() {
     const s = this.size
     const wide = Math.hypot(s.x, s.y)
-    const r = Math.max(wide * 0.5, s.z * 0.62) * (this.settlement ? (this.size.z > 60 ? 0.6 : 0.5) : 1)
+    const r = Math.max(wide * 0.5, s.z * 0.62) * (this.settlement ? (wide > 2000 ? 0.4 : s.z > 60 ? 0.6 : 0.5) : this.setting === 'Moon' || this.setting === 'Mars' ? 0.6 : 1)
     const fit = r / Math.sin(((this.camera.fov / 2) * Math.PI) / 180) / Math.min(1, this.camera.aspect * 0.95)
     const tall = s.z > wide * 0.8
     const span = this.designed && !this.model.storeys.length && s.z < wide * 0.45

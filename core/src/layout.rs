@@ -526,7 +526,9 @@ fn toll(flow: Flow, z: Zone) -> f64 {
     }
 }
 
-fn draw(b: &Brief, g: &Gene) -> Layout {
+/// Draws a plan and adds up what is wrong with it. Costs only grow, so a plan
+/// that has reached `most` before its doors are found is handed back as it is.
+fn draw(b: &Brief, g: &Gene, most: f64) -> Layout {
     let pins = pin(b, g);
     let mut rooms: Vec<Placed> = Vec::new();
     for w in b.wants.iter() {
@@ -646,6 +648,9 @@ fn draw(b: &Brief, g: &Gene) -> Layout {
         }
     }
 
+    if cost >= most {
+        return Layout { rooms, gates: Vec::new(), pins, broken, cost };
+    }
     // Daylight, from the outline and from holes in it.
     for i in 0..core_at {
         let w = rooms[i].want;
@@ -679,6 +684,9 @@ fn draw(b: &Brief, g: &Gene) -> Layout {
         }
     }
 
+    if cost >= most {
+        return Layout { rooms, gates: Vec::new(), pins, broken, cost };
+    }
     // Which rooms can have a door between them.
     let wide = 0.95;
     let mut wall: Vec<Option<Shared>> = Vec::new();
@@ -749,6 +757,9 @@ fn draw(b: &Brief, g: &Gene) -> Layout {
         start = 0;
     }
 
+    if cost >= most {
+        return Layout { rooms, gates: Vec::new(), pins, broken, cost };
+    }
     // Shortest ways from there, which bedrooms and bathrooms may not carry.
     let mut far: Vec<f64> = vec![1.0e9; count];
     let mut from: Vec<usize> = vec![ANY; count];
@@ -947,7 +958,7 @@ pub fn solve(b: &Brief, effort: usize, rng: &mut Rng) -> Layout {
         for _ in 0..64 {
             g.bits.push(rng.below(256) as u8);
         }
-        let mut now = draw(b, &g);
+        let mut now = draw(b, &g, 1.0e12);
         let tries = effort / turns;
         let mut low = now.cost;
         let mut stale = 0;
@@ -970,7 +981,14 @@ pub fn solve(b: &Brief, effort: usize, rng: &mut Rng) -> Layout {
                     }
                 }
             }
-            let next = draw(b, &h);
+            // The worst cost that would still be taken. Near the end of a stale
+            // search nothing is taken early, so the dice fall as they always did.
+            let last = stale >= 900 && t * 2 > tries;
+            let mut most = 1.0e12;
+            if !last {
+                most = now.cost + heat * rng.unit() * rng.unit();
+            }
+            let next = draw(b, &h, most);
             stale += 1;
             if next.cost < low {
                 low = next.cost;
@@ -980,7 +998,10 @@ pub fn solve(b: &Brief, effort: usize, rng: &mut Rng) -> Layout {
             if stale > 900 && t * 2 > tries {
                 break;
             }
-            if next.cost < now.cost + heat * rng.unit() * rng.unit() {
+            if last {
+                most = now.cost + heat * rng.unit() * rng.unit();
+            }
+            if next.cost < most {
                 g = h;
                 now = next;
                 let better = match &top {

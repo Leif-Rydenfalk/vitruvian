@@ -113,6 +113,32 @@ const step = (a, b, x) => {
   return t * t * (3 - 2 * t)
 }
 
+const noise3 = (x, y, z) => {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z)
+  let u = x - i, v = y - j, w = z - k
+  u = u * u * (3 - 2 * u)
+  v = v * v * (3 - 2 * v)
+  w = w * w * (3 - 2 * w)
+  const h = (a, b, c) => {
+    let n = Math.imul(i + a, 374761393) ^ Math.imul(j + b, 668265263) ^ Math.imul(k + c, 1274126177)
+    n = Math.imul(n ^ (n >>> 13), 1103515245)
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967296
+  }
+  return mix(mix(mix(h(0, 0, 0), h(1, 0, 0), u), mix(h(0, 1, 0), h(1, 1, 0), u), v), mix(mix(h(0, 0, 1), h(1, 0, 1), u), mix(h(0, 1, 1), h(1, 1, 1), u), v), w)
+}
+const cloud3 = (x, y, z, n = 6) => {
+  let s = 0
+  let k = 0.5
+  for (let i = 0; i < n; i++) {
+    s += k * noise3(x, y, z)
+    x = x * 2.03 + 11
+    y = y * 2.03 + 7
+    z = z * 2.03 + 5
+    k *= 0.5
+  }
+  return s
+}
+
 /**
  * The sky away from Earth: `orbit` with the planet below, `Moon` with it far
  * off, or `Mars` with its dust. Same sunlight and same texture layout.
@@ -168,9 +194,9 @@ export function heavens(kind, dir, { disc = false, width = 2048 } = {}) {
           const nx = x * t - c.x * D, ny = y * t - c.y * D, nz = z * t - c.z * D
           const day = step(-0.08, 0.35, nx * dir.x + ny * dir.y + nz * dir.z)
           const f = kind === 'orbit' ? 1 : 0.6
-          const land = step(0.5, 0.56, cloud(nx * 2.6 * f + ny * 1.4 + 20, nz * 2.6 * f - ny * 1.7 + 20))
-          const dry = cloud(nx * 7 + 40, nz * 7 + ny * 5 + 40)
-          const w = cloud(nx * 5 + 2.4 * cloud(nz * 4 + 9, ny * 4 + 9) + 60, nz * 6 + ny * 5 + 60)
+          const land = step(0.5, 0.56, cloud3(nx * 2.6 * f + 20, ny * 2.6 * f + 20, nz * 2.6 * f + 20))
+          const dry = cloud3(nx * 8 + 40, ny * 8 + 40, nz * 8 + 40, 4)
+          const w = cloud3(nx * 5 + 1.6 * cloud3(nx * 3 + 9, ny * 3 + 9, nz * 3 + 9, 3) + 60, ny * 9 + 60, nz * 5 + 60, 7)
           const white = step(0.47, 0.68, w)
           const rim = Math.pow(1 - Math.max(0, -(nx * x + ny * y + nz * z)), 3)
           R = mix(mix(0.012, mix(0.09, 0.32, dry), land), 0.92, white)

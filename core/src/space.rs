@@ -17,8 +17,8 @@ const POWERS: &[Move] = &[("wings-power", "Solar wings", 0), ("sail-power", "Sol
 const DOCKS: &[Move] = &[("port", "One port", 0), ("yard", "Shipyard", 1), ("arms-dock", "Berths on arms", 1), ("fleet", "Ships around", 0)];
 const HULLS: &[Move] = &[("plates", "Plated hull", 0), ("ribs-hull", "Ribbed hull", 1), ("windows-hull", "Rows of windows", 0), ("cells-hull", "Cells", 1), ("lattice-hull", "Lattice", 1), ("glass-hull", "Mostly glass", 1)];
 const LANDS: &[Move] = &[("fields", "Fields", 0), ("townland", "Town", 0), ("forest", "Forest", 0), ("lakes", "Lakes", 0)];
-const MADE: &[Move] = &[("white-hull", "White", 0), ("metal-hull", "Bare metal", 0), ("dark-hull", "Black", 0), ("gold-hull", "Gold foil", 1)];
-const MATS: [Mat; 4] = [Mat::Whitewash, Mat::Steel, Mat::DarkMetal, Mat::Gold];
+const MADE: &[Move] = &[("white-hull", "White", 0), ("ceramic-hull", "Ceramic tiles", 0), ("dark-hull", "Black", 0), ("gold-hull", "Gold foil", 1)];
+const MATS: [Mat; 4] = [Mat::Whitewash, Mat::Ceramic, Mat::DarkMetal, Mat::Gold];
 
 pub const GRAMMAR: Grammar = Grammar {
     id: "space", name: "Space habitat",
@@ -47,7 +47,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, settled: bool, rng: &mut Rng)
     let p = GRAMMAR.design(&lock, &fit, rng);
     let r = wide * 0.5;
     let mat = MATS[p[7]];
-    let k = Look { frame: mat, metal: if mat == Mat::Steel { Mat::DarkMetal } else { Mat::Steel }, glass: Mat::Glazing, deep: max(0.5, r * 0.006), seed: rng.next() };
+    let k = Look { frame: mat, metal: Mat::Steel, glass: Mat::Glazing, deep: max(0.5, r * 0.006), seed: rng.next() };
     let t = if p[0] == 11 { domes(m, r, &p, &k, rng) } else { orbit(m, r, &p, &k, rng) };
     GRAMMAR.describe(m, &p);
     t

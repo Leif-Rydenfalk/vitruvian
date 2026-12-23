@@ -110,15 +110,15 @@ pub const EXAMPLES: [Example; 100] = [
     ("moses", "Tower of Babel", "after Bruegel, 1563", "arcology", 420, 420, "ziggurat,ribbed,bites,alone,mounds,bare,sand"),
     ("sky-mile", "Sky Mile Tower", "Tokyo Bay, proposed", "arcology", 1500, 420, "waisted,giant,breaks,orbit,sea,spire,silver"),
     // Space.
-    ("stanford-torus", "Stanford torus", "NASA and Stanford, 1975", "space-station", 0, 1790, "torus,ball-hub,six-arms,mirror-power,port,plates,townland,metal-hull"),
+    ("stanford-torus", "Stanford torus", "NASA and Stanford, 1975", "space-station", 0, 1790, "torus,ball-hub,six-arms,mirror-power,port,plates,townland,ceramic-hull"),
     ("oneill", "O'Neill cylinder", "Gerard K. O'Neill, 1976", "space-station", 0, 2000, "cylinder,plates,lakes,port,white-hull"),
     ("bernal", "Bernal sphere", "1929 and 1970s", "space-station", 0, 1000, "sphere,plates,townland,sail-power,port,white-hull"),
     ("space-wheel", "Von Braun wheel", "1952", "space-station", 0, 300, "wheel,drum-hub,three-arms,rows-power,windows-hull,white-hull"),
     ("iss", "Space station of modules", "Low orbit, since 1998", "space-station", 0, 220, "modules,plates,fleet,white-hull"),
     ("obayashi", "Space elevator", "Obayashi, proposed for 2050", "space-elevator", 400, 400, "waisted,lattice,closed,piers,sea,tether,pale"),
-    ("bishop", "Bishop ring", "Forrest Bishop, 1997", "space-station", 0, 2000, "open-ring,needle-hub,wire-arms,lakes,plates,metal-hull"),
+    ("bishop", "Bishop ring", "Forrest Bishop, 1997", "space-station", 0, 2000, "open-ring,needle-hub,wire-arms,lakes,plates,ceramic-hull"),
     ("mars-science", "Domed Mars city", "Proposed", "space-colony", 0, 420, "domes,lattice-hull,forest,white-hull"),
-    ("moon-village", "Moon village", "Proposed", "space-colony", 0, 320, "domes,plates,townland,metal-hull"),
+    ("moon-village", "Moon village", "Proposed", "space-colony", 0, 320, "domes,plates,townland,ceramic-hull"),
 ];
 
 pub const GRAMMARS: [&Grammar; 3] = [&bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR];
