@@ -1,0 +1,86 @@
+use vitruvian::{catalogue, export, rules};
+
+fn build(text: &str) -> vitruvian::model::Model {
+    catalogue::build(&catalogue::parse(text)).expect(text)
+}
+
+#[test]
+fn every_type_is_sound_and_meets_its_rules() {
+    for e in catalogue::ENTRIES {
+        for (seed, floors, width) in [(1, 0, 0), (2, 1, 1), (3, 9999, 9999), (4, 0, 0)] {
+            let ask = format!("kind={};seed={seed};floors={floors};width={width}", e.id);
+            let m = build(&ask);
+            assert!(m.triangles() > 100, "{ask} is almost empty");
+            for (i, b) in m.bufs.iter().enumerate() {
+                assert_eq!(b.pos.len() / 3 * 4, b.nrm.len(), "{ask}, material {i}");
+                assert!(b.pos.iter().all(|v| v.is_finite() && v.abs() < 5000.0), "{ask}, material {i}");
+                // Every triangle belongs to exactly one element.
+                let owned: usize = m.elems.iter().flat_map(|e| &e.ranges).filter(|r| r.mat == i).map(|r| r.count).sum();
+                assert_eq!(owned, b.pos.len() / 3, "{ask}, material {i}");
+            }
+            for c in &m.checks {
+                assert_eq!(c.failed, 0, "{ask} breaks {}: {}", c.rule, rules::rule(c.rule).text);
+            }
+        }
+    }
+}
+
+#[test]
+fn every_style_meets_the_rules() {
+    for s in vitruvian::planned::STYLES {
+        for kind in ["house", "terrace", "apartments", "office", "hotel", "school", "hospital"] {
+            for floors in [1, 3, 12] {
+                let ask = format!("kind={kind};style={};floors={floors}", s.name);
+                for c in &build(&ask).checks {
+                    assert_eq!(c.failed, 0, "{ask} breaks {}", c.rule);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_broken_rule_is_reported() {
+    let mut m = vitruvian::model::Model::new();
+    m.check("stair.riser", 0.3, rules::rule("stair.riser").bound, true);
+    m.check("door.clear", 0.5, 0.815, false);
+    assert!(m.checks.iter().all(|c| c.failed == 1));
+}
+
+#[test]
+fn the_same_request_gives_the_same_model() {
+    let a = export::fingerprint(&build("kind=village;seed=7"));
+    assert_eq!(a, export::fingerprint(&build("kind=village;seed=7")));
+    assert_ne!(a, export::fingerprint(&build("kind=village;seed=8")));
+}
+
+#[test]
+fn unknown_types_and_broken_requests_are_refused() {
+    assert!(catalogue::build(&catalogue::parse("kind=nothing")).is_none());
+    assert_eq!(catalogue::parse("seed=x;;=;floors=-").seed, 1);
+}
+
+#[test]
+fn exports_hold_every_triangle() {
+    let m = build("kind=house");
+    let obj = export::obj(&m);
+    assert_eq!(obj.lines().filter(|l| l.starts_with("f ")).count(), m.triangles());
+    let ifc = export::ifc(&m);
+    assert_eq!(ifc.matches("IFCBUILDINGSTOREY(").count(), 2);
+    assert!(ifc.starts_with("ISO-10303-21;") && ifc.ends_with("END-ISO-10303-21;\n"));
+    assert!(export::plan_svg(&m, 0).contains("living room"));
+}
+
+/// The function that Rattle proves in `proofs/stairs`, in millimetres.
+#[test]
+fn stairs_match_the_proved_module() {
+    for rise in 1000..6000u64 {
+        for most in [178, 190, 197] {
+            let mut n = 1;
+            while n * most < rise {
+                n += 1;
+            }
+            assert_eq!(rules::risers(rise as f64 / 1000.0, most as f64 / 1000.0).0 as u64, n, "{rise} by {most}");
+        }
+    }
+}

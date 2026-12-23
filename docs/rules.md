@@ -1,0 +1,57 @@
+| Rule | Topic | Says | Use | Source |
+|---|---|---|---|---|
+| `stair.riser` | Stairs | Riser at most 7 in | measured | IBC 2021 1011.5.2 |
+| `stair.riser.min` | Stairs | Riser at least 4 in | measured | IBC 2021 1011.5.2 |
+| `stair.tread` | Stairs | Tread at least 11 in | measured | IBC 2021 1011.5.2 |
+| `stair.width` | Stairs | Exit stair at least 44 in wide | measured | IBC 2021 1011.2 |
+| `stair.flight` | Stairs | No flight rises more than 12 ft between landings | measured | IBC 2021 1011.8 |
+| `stair.headroom` | Stairs | Headroom at least 80 in | measured | IBC 2021 1011.3 |
+| `home.riser` | Stairs | Riser inside a dwelling at most 7 3/4 in | measured | IBC 2021 1011.5.2 exception 3; IRC |
+| `home.tread` | Stairs | Tread inside a dwelling at least 10 in | measured | IBC 2021 1011.5.2 exception 3; IRC |
+| `guard.height` | Stairs | Guards at least 42 in high | measured | IBC 2021 1015.3 |
+| `exit.count` | Escape | Exits per storey, as a share of the number required by occupant load | measured | IBC 2021 1006.2.1, 1006.3.3 |
+| `exit.travel.business` | Escape | Travel to an exit in a sprinklered office at most 300 ft | measured | IBC 2021 table 1017.2 |
+| `exit.travel` | Escape | Travel to an exit in other sprinklered buildings at most 250 ft | measured | IBC 2021 table 1017.2 |
+| `exit.connected` | Escape | Every room reaches an exit through doors | measured | IBC 2021 1003, 1016 |
+| `exit.deadend` | Escape | Dead-end corridor at most 20 ft | measured | IBC 2021 1020.5 |
+| `corridor.width` | Escape | Corridor at least 44 in wide | measured | IBC 2021 table 1020.3 |
+| `corridor.school` | Escape | School corridor at least 72 in wide | measured | IBC 2021 table 1020.3 |
+| `corridor.hospital` | Escape | Corridor for moving beds at least 96 in wide | measured | IBC 2021 table 1020.3 |
+| `load.business` | Occupancy | Offices: 150 sq ft gross per person | built in | IBC 2021 table 1004.5 |
+| `load.residential` | Occupancy | Dwellings and hotels: 200 sq ft gross per person | built in | IBC 2021 table 1004.5 |
+| `load.classroom` | Occupancy | Classrooms: 20 sq ft net per person | built in | IBC 2021 table 1004.5 |
+| `load.hospital` | Occupancy | Inpatient treatment: 240 sq ft gross per person | built in | IBC 2021 table 1004.5 |
+| `door.clear` | Access | Doors at least 32 in clear | measured | ADA 2010 404.2.3 |
+| `route.width` | Access | Accessible route at least 36 in wide | built in | ADA 2010 403.5.1 |
+| `turn.circle` | Access | Turning space 60 in across | built in | ADA 2010 304.3.1 |
+| `ramp.slope` | Access | Ramp no steeper than 1:12 | measured | ADA 2010 405.2 |
+| `ramp.rise` | Access | One ramp run rises at most 30 in | measured | ADA 2010 405.6 |
+| `lift.car` | Access | Lift car at least 80 in wide with a centred door | measured | ADA 2010 table 407.4.1 |
+| `lift.door` | Access | Centred lift door at least 42 in clear | measured | ADA 2010 table 407.4.1 |
+| `room.area` | Dwelling | Habitable room at least 70 sq ft | measured | IRC R304; IPMC 404 |
+| `room.side` | Dwelling | Habitable room at least 7 ft in each direction | measured | IRC R304 |
+| `room.height` | Dwelling | Habitable ceiling at least 7 ft | measured | IRC R305 |
+| `room.glazing` | Dwelling | Glazing at least 8 percent of floor area | measured | IRC R303.1 |
+| `zoning.plane` | City | 1916 height plane: 1.5 x street width, then 3 ft up per foot of setback | measured | New York 1916 Zoning Resolution s.8(c) |
+| `zoning.tower` | City | 1916 tower: unlimited height on 25 percent of the lot | measured | New York 1916 Zoning Resolution s.9(d) |
+| `lift.area` | Towers | About one lift per 45,000 sq ft of offices | measured | Rule of thumb from teaching slides (Tall Buildings: Core Design); not a code |
+| `lease.span` | Towers | Core to glass about 42 ft for private offices | measured | Urban Land Institute, Pillars of Design; a recommendation |
+| `order.eustyle` | Classical | Eustyle: gaps of 2 1/4 diameters, and 3 at the centre | built in | Vitruvius III.3.6 (tr. Morgan) |
+| `order.pycnostyle` | Classical | Pycnostyle: gaps of 1 1/2 diameters, columns 10 diameters high | built in | Vitruvius III.3.2, 3.10 |
+| `order.systyle` | Classical | Systyle: gaps of 2 diameters, columns 9 1/2 high | built in | Vitruvius III.3.2, 3.10 |
+| `order.diastyle` | Classical | Diastyle: gaps of 3 diameters, columns 8 1/2 high | built in | Vitruvius III.3.4, 3.10 |
+| `order.flank` | Classical | Twice as many gaps along the side as across the front | measured | Vitruvius III.4.3 |
+| `order.steps` | Classical | An odd number of steps in front | measured | Vitruvius III.4.4 |
+| `order.pediment` | Classical | Pediment one ninth as high as it is wide | built in | Vitruvius III.5.12 |
+| `order.ratio` | Classical | Tuscan 7, Doric 7, Ionic 9, Corinthian 10, Composite 10 diameters | built in | Usual later ratios (Wikipedia, Classical order); surviving buildings vary widely |
+| `song.raise` | East Asia | Ridge raised 1/3 or 1/4 of the span between eave purlins | built in | Yingzao fashi (1103), juzhe, as given by A. I-k. Li and others |
+| `song.bend` | East Asia | Purlins lowered 1/10 of the raise, then half as much each time | built in | Yingzao fashi (1103), juzhe, as given by A. I-k. Li and others |
+| `ken.module` | East Asia | Rooms in whole mats of about 0.91 x 1.82 m | built in | Chukyoma tatami size (Wikipedia, Tatami) |
+| `roof.thatch` | Roofs | Grass thatch at 1:1 or steeper, better 1:0.6 | measured | FAO, Farm structures (S1250E) |
+| `roof.tile` | Roofs | Clay tile at 4:12 or steeper on one underlay | measured | IBC minimum as given by roofonline.com |
+| `roof.slate` | Roofs | Slate at 4:12 or steeper | measured | IBC minimum as given by roofonline.com |
+| `gothic.nave` | Medieval | Nave about three times as high as wide, as at Amiens | convention | Commonly said of Amiens; not checked on a survey |
+| `burgage.plot` | Medieval | Town plots narrow on the street and deep behind | convention | Shape from Wikipedia, Burgage; the ratio is ours |
+| `pyramid.slope` | Ancient | Great Pyramid slope 14 up in 11 across | convention | Commonly given as a seked of 5 1/2 palms |
+| `storey.office` | Towers | Office storeys about 4 m floor to floor | convention | Design habit; no authority found |
+| `storey.home` | Dwelling | Dwelling storeys about 3 m floor to floor | convention | Design habit; no authority found |

@@ -1,0 +1,32 @@
+// The only file that touches the WebAssembly core. It knows nothing of three.js.
+
+export async function loadCore(bytes) {
+  const { instance } = await WebAssembly.instantiate(bytes, {})
+  const x = instance.exports
+  const text = n => new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.output(), n))
+  const catalogue = JSON.parse(text(x.catalogue_json()))
+
+  return {
+    catalogue,
+    /** Builds `{kind, style, seed, floors, width}` and returns the scene. */
+    build(spec) {
+      const request = new TextEncoder().encode(Object.entries(spec).map(([k, v]) => `${k}=${v}`).join(';'))
+      new Uint8Array(x.memory.buffer, x.input(request.length), request.length).set(request)
+      const n = x.build()
+      if (!n) throw new Error(`Unknown type: ${spec.kind}`)
+      const scene = JSON.parse(text(n))
+      scene.meshes = catalogue.materials.map((_, m) => {
+        const count = x.vertices(m)
+        return count && {
+          position: new Float32Array(x.memory.buffer, x.positions(m), count * 3).slice(),
+          normal: new Int8Array(x.memory.buffer, x.normals(m), count * 4).slice(),
+        }
+      })
+      return scene
+    },
+    obj: () => text(x.export_as(0, 0)),
+    ifc: () => text(x.export_as(1, 0)),
+    plan: storey => text(x.export_as(2, storey)),
+    mtl: () => text(x.export_as(3, 0)),
+  }
+}

@@ -1,0 +1,7 @@
+target/
+node_modules/
+dist/
+*.ifc
+*.obj
+.DS_Store
+viewer/public/core.wasm

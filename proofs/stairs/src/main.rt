@@ -1,0 +1,38 @@
+//! The stair rule with a contract. `core/tests` compares the generator's own
+//! version with this one.
+
+#![dialect(Rust)]
+
+/// The fewest risers that keep each one within `most`. Both are in
+/// millimetres.
+fn risers(rise: u64, most: u64) -> u64
+    ensures enough { rise ≤ result * most }
+{
+    let mut count = 1;
+    while count * most < rise {
+        count += 1;
+    }
+    count
+}
+
+/// Exits that a storey needs for its people.
+fn exits(people: u64) -> u64
+    ensures one { 1 ≤ result }
+    ensures two { 49 < people → 2 ≤ result }
+{
+    if people <= 49 {
+        1
+    } else if people <= 500 {
+        2
+    } else if people <= 1000 {
+        3
+    } else {
+        4
+    }
+}
+
+fn main() {
+    let count = risers(3050, 178);
+    assert!(count == 18);
+    assert!(exits(600) == 3);
+}

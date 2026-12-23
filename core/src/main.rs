@@ -1,0 +1,93 @@
+//! The headless command line.
+
+mod audit;
+mod catalogue;
+mod export;
+mod folk;
+mod historic;
+mod kit;
+mod math;
+mod model;
+mod modern;
+mod planned;
+mod rules;
+mod settle;
+
+const HELP: &str = "vitruvian list
+vitruvian rules
+vitruvian prints [seed=N]                 a fingerprint of every type
+vitruvian build KIND [style=S] [seed=N] [floors=N] [width=N]
+          [obj=FILE] [mtl=FILE] [ifc=FILE] [json=FILE] [svg=FILE] [storey=N]
+";
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let what = if args.len() > 1 { args[1].clone() } else { String::new() };
+    if what == "list" {
+        for e in catalogue::ENTRIES.iter() {
+            println!("{}\t{}\t{}\t{}", e.id, e.group, e.name, e.place);
+        }
+    } else if what == "rules" {
+        print!("{}", export::rules_md());
+    } else if what == "prints" {
+        let seed = if args.len() > 2 { args[2].clone() } else { "seed=1".to_string() };
+        for e in catalogue::ENTRIES.iter() {
+            let spec = catalogue::parse(&format!("kind={};{}", e.id, seed));
+            if let Some(m) = catalogue::build(&spec) {
+                let mut failed = String::new();
+                let mut tested = 0;
+                for c in m.checks.iter() {
+                    tested += c.tested;
+                    if c.failed > 0 {
+                        failed.push_str(&format!(" {}:{}", c.rule, c.failed));
+                    }
+                }
+                println!("{} {} triangles={} elements={} checks={} failed={}", e.id, export::fingerprint(&m), m.triangles(), m.elems.len(), tested, if failed.is_empty() { " none" } else { &failed });
+            }
+        }
+    } else if what == "build" && args.len() > 2 {
+        let mut text = format!("kind={}", args[2]);
+        for a in args[3..].iter() {
+            text.push(';');
+            text.push_str(a);
+        }
+        let spec = catalogue::parse(&text);
+        let model = match catalogue::build(&spec) {
+            Some(m) => m,
+            None => {
+                println!("no such kind: {}", args[2]);
+                std::process::exit(2);
+            }
+        };
+        let mut storey = 0;
+        for a in args[3..].iter() {
+            if let Some(v) = a.strip_prefix("storey=") {
+                storey = v.parse::<i32>().unwrap_or(0);
+            }
+        }
+        for a in args[3..].iter() {
+            let mut it = a.splitn(2, '=');
+            let key = it.next().unwrap_or("").to_string();
+            let path = it.next().unwrap_or("").to_string();
+            let body = match key.as_str() {
+                "obj" => export::obj(&model),
+                "mtl" => export::mtl(),
+                "ifc" => export::ifc(&model),
+                "json" => export::meta_json(&model),
+                "svg" => export::plan_svg(&model, storey),
+                _ => continue,
+            };
+            if std::fs::write(&path, body.as_bytes()).is_err() {
+                println!("could not write {}", path);
+                std::process::exit(1);
+            }
+        }
+        println!("{}: {} triangles, {} elements, {} rooms, {}", model.title, model.triangles(), model.elems.len(), model.spaces.len(), export::fingerprint(&model));
+        for c in model.checks.iter() {
+            let r = rules::rule(c.rule);
+            println!("{} {}: {} tested, {} failed", if c.failed == 0 { "ok  " } else { "FAIL" }, r.text, c.tested, c.failed);
+        }
+    } else {
+        print!("{}", HELP);
+    }
+}

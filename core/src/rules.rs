@@ -1,0 +1,118 @@
+//! The rule book. Each rule has a source, and says whether the generator
+//! measures finished buildings against it, builds by it, or treats it as a
+//! convention for which no authority is claimed.
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Use {
+    /// Measured on the finished model and reported.
+    Checked,
+    /// Followed by construction.
+    Built,
+    /// A design habit of this generator, with no authority behind it.
+    Convention,
+}
+
+pub struct Rule {
+    pub id: &'static str,
+    pub topic: &'static str,
+    pub text: &'static str,
+    pub bound: f64,
+    pub unit: &'static str,
+    /// True if the measured value may not exceed the bound.
+    pub low: bool,
+    pub usage: Use,
+    pub source: &'static str,
+}
+
+const IBC: &str = "2021 Seattle Building Code ch. 10 (IBC 2021 with local amendments), ";
+const S: &str = "seattle.gov 2021SBCChapter10.pdf";
+
+macro_rules! rules {
+    ($($id:literal $topic:literal $text:literal $bound:literal $unit:literal $low:literal $usage:ident $source:literal;)*) => {
+        pub const RULES: &[Rule] = &[$(Rule {
+            id: $id, topic: $topic, text: $text, bound: $bound, unit: $unit, low: $low,
+            usage: Use::$usage, source: $source,
+        }),*];
+    };
+}
+
+rules! {
+    "stair.riser" "Stairs" "Riser at most 7 in" 0.178 "m" true Checked "IBC 2021 1011.5.2";
+    "stair.riser.min" "Stairs" "Riser at least 4 in" 0.102 "m" false Checked "IBC 2021 1011.5.2";
+    "stair.tread" "Stairs" "Tread at least 11 in" 0.279 "m" false Checked "IBC 2021 1011.5.2";
+    "stair.width" "Stairs" "Exit stair at least 44 in wide" 1.118 "m" false Checked "IBC 2021 1011.2";
+    "stair.flight" "Stairs" "No flight rises more than 12 ft between landings" 3.658 "m" true Checked "IBC 2021 1011.8";
+    "stair.headroom" "Stairs" "Headroom at least 80 in" 2.032 "m" false Checked "IBC 2021 1011.3";
+    "home.riser" "Stairs" "Riser inside a dwelling at most 7 3/4 in" 0.197 "m" true Checked "IBC 2021 1011.5.2 exception 3; IRC";
+    "home.tread" "Stairs" "Tread inside a dwelling at least 10 in" 0.254 "m" false Checked "IBC 2021 1011.5.2 exception 3; IRC";
+    "guard.height" "Stairs" "Guards at least 42 in high" 1.067 "m" false Checked "IBC 2021 1015.3";
+    "exit.count" "Escape" "Exits per storey, as a share of the number required by occupant load" 1.0 "ratio" false Checked "IBC 2021 1006.2.1, 1006.3.3";
+    "exit.travel.business" "Escape" "Travel to an exit in a sprinklered office at most 300 ft" 91.44 "m" true Checked "IBC 2021 table 1017.2";
+    "exit.travel" "Escape" "Travel to an exit in other sprinklered buildings at most 250 ft" 76.2 "m" true Checked "IBC 2021 table 1017.2";
+    "exit.connected" "Escape" "Every room reaches an exit through doors" 1.0 "ratio" false Checked "IBC 2021 1003, 1016";
+    "exit.deadend" "Escape" "Dead-end corridor at most 20 ft" 6.096 "m" true Checked "IBC 2021 1020.5";
+    "corridor.width" "Escape" "Corridor at least 44 in wide" 1.118 "m" false Checked "IBC 2021 table 1020.3";
+    "corridor.school" "Escape" "School corridor at least 72 in wide" 1.829 "m" false Checked "IBC 2021 table 1020.3";
+    "corridor.hospital" "Escape" "Corridor for moving beds at least 96 in wide" 2.438 "m" false Checked "IBC 2021 table 1020.3";
+    "load.business" "Occupancy" "Offices: 150 sq ft gross per person" 13.94 "m2" false Built "IBC 2021 table 1004.5";
+    "load.residential" "Occupancy" "Dwellings and hotels: 200 sq ft gross per person" 18.58 "m2" false Built "IBC 2021 table 1004.5";
+    "load.classroom" "Occupancy" "Classrooms: 20 sq ft net per person" 1.86 "m2" false Built "IBC 2021 table 1004.5";
+    "load.hospital" "Occupancy" "Inpatient treatment: 240 sq ft gross per person" 22.3 "m2" false Built "IBC 2021 table 1004.5";
+    "door.clear" "Access" "Doors at least 32 in clear" 0.815 "m" false Checked "ADA 2010 404.2.3";
+    "route.width" "Access" "Accessible route at least 36 in wide" 0.915 "m" false Built "ADA 2010 403.5.1";
+    "turn.circle" "Access" "Turning space 60 in across" 1.525 "m" false Built "ADA 2010 304.3.1";
+    "ramp.slope" "Access" "Ramp no steeper than 1:12" 0.08334 "ratio" true Checked "ADA 2010 405.2";
+    "ramp.rise" "Access" "One ramp run rises at most 30 in" 0.76 "m" true Checked "ADA 2010 405.6";
+    "lift.car" "Access" "Lift car at least 80 in wide with a centred door" 2.03 "m" false Checked "ADA 2010 table 407.4.1";
+    "lift.door" "Access" "Centred lift door at least 42 in clear" 1.065 "m" false Checked "ADA 2010 table 407.4.1";
+    "room.area" "Dwelling" "Habitable room at least 70 sq ft" 6.5 "m2" false Checked "IRC R304; IPMC 404";
+    "room.side" "Dwelling" "Habitable room at least 7 ft in each direction" 2.134 "m" false Checked "IRC R304";
+    "room.height" "Dwelling" "Habitable ceiling at least 7 ft" 2.134 "m" false Checked "IRC R305";
+    "room.glazing" "Dwelling" "Glazing at least 8 percent of floor area" 0.08 "ratio" false Checked "IRC R303.1";
+    "zoning.plane" "City" "1916 height plane: 1.5 x street width, then 3 ft up per foot of setback" 1.0 "ratio" true Checked "New York 1916 Zoning Resolution s.8(c)";
+    "zoning.tower" "City" "1916 tower: unlimited height on 25 percent of the lot" 0.25 "ratio" true Checked "New York 1916 Zoning Resolution s.9(d)";
+    "lift.area" "Towers" "About one lift per 45,000 sq ft of offices" 4181.0 "m2" true Checked "Rule of thumb from teaching slides (Tall Buildings: Core Design); not a code";
+    "lease.span" "Towers" "Core to glass about 42 ft for private offices" 12.8 "m" true Checked "Urban Land Institute, Pillars of Design; a recommendation";
+    "order.eustyle" "Classical" "Eustyle: gaps of 2 1/4 diameters, and 3 at the centre" 2.25 "diameters" false Built "Vitruvius III.3.6 (tr. Morgan)";
+    "order.pycnostyle" "Classical" "Pycnostyle: gaps of 1 1/2 diameters, columns 10 diameters high" 1.5 "diameters" false Built "Vitruvius III.3.2, 3.10";
+    "order.systyle" "Classical" "Systyle: gaps of 2 diameters, columns 9 1/2 high" 2.0 "diameters" false Built "Vitruvius III.3.2, 3.10";
+    "order.diastyle" "Classical" "Diastyle: gaps of 3 diameters, columns 8 1/2 high" 3.0 "diameters" false Built "Vitruvius III.3.4, 3.10";
+    "order.flank" "Classical" "Twice as many gaps along the side as across the front" 2.0 "ratio" false Checked "Vitruvius III.4.3";
+    "order.steps" "Classical" "An odd number of steps in front" 1.0 "odd" false Checked "Vitruvius III.4.4";
+    "order.pediment" "Classical" "Pediment one ninth as high as it is wide" 0.1111 "ratio" false Built "Vitruvius III.5.12";
+    "order.ratio" "Classical" "Tuscan 7, Doric 7, Ionic 9, Corinthian 10, Composite 10 diameters" 7.0 "diameters" false Built "Usual later ratios (Wikipedia, Classical order); surviving buildings vary widely";
+    "song.raise" "East Asia" "Ridge raised 1/3 or 1/4 of the span between eave purlins" 0.25 "ratio" false Built "Yingzao fashi (1103), juzhe, as given by A. I-k. Li and others";
+    "song.bend" "East Asia" "Purlins lowered 1/10 of the raise, then half as much each time" 0.1 "ratio" true Built "Yingzao fashi (1103), juzhe, as given by A. I-k. Li and others";
+    "ken.module" "East Asia" "Rooms in whole mats of about 0.91 x 1.82 m" 0.91 "m" false Built "Chukyoma tatami size (Wikipedia, Tatami)";
+    "roof.thatch" "Roofs" "Grass thatch at 1:1 or steeper, better 1:0.6" 1.0 "slope" false Checked "FAO, Farm structures (S1250E)";
+    "roof.tile" "Roofs" "Clay tile at 4:12 or steeper on one underlay" 0.3333 "slope" false Checked "IBC minimum as given by roofonline.com";
+    "roof.slate" "Roofs" "Slate at 4:12 or steeper" 0.3333 "slope" false Checked "IBC minimum as given by roofonline.com";
+    "gothic.nave" "Medieval" "Nave about three times as high as wide, as at Amiens" 3.0 "ratio" false Convention "Commonly said of Amiens; not checked on a survey";
+    "burgage.plot" "Medieval" "Town plots narrow on the street and deep behind" 5.0 "ratio" false Convention "Shape from Wikipedia, Burgage; the ratio is ours";
+    "pyramid.slope" "Ancient" "Great Pyramid slope 14 up in 11 across" 1.2727 "slope" false Convention "Commonly given as a seked of 5 1/2 palms";
+    "storey.office" "Towers" "Office storeys about 4 m floor to floor" 4.0 "m" false Convention "Design habit; no authority found";
+    "storey.home" "Dwelling" "Dwelling storeys about 3 m floor to floor" 3.0 "m" false Convention "Design habit; no authority found";
+}
+
+pub fn rule(id: &str) -> &'static Rule {
+    for r in RULES.iter() {
+        if r.id == id {
+            return r;
+        }
+    }
+    &RULES[0]
+}
+
+/// Used by the document that `vitruvian rules` prints.
+pub fn code_edition() -> String {
+    format!("{}{}", IBC, S)
+}
+
+/// Equal risers no higher than `most`: their number and height.
+pub fn risers(rise: f64, most: f64) -> (usize, f64) {
+    let mut n = crate::math::ceil(rise / most - 1e-9) as usize;
+    if n < 1 {
+        n = 1;
+    }
+    (n, rise / n as f64)
+}

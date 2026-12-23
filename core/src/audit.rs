@@ -1,0 +1,131 @@
+//! Measures the finished plan: rooms, glazing, exits and travel distance.
+
+use crate::math::*;
+use crate::model::*;
+
+/// Exits that a storey needs for its occupants.
+pub fn exits_needed(people: f64) -> usize {
+    if people <= 49.0 {
+        1
+    } else if people <= 500.0 {
+        2
+    } else if people <= 1000.0 {
+        3
+    } else {
+        4
+    }
+}
+
+/// Walking distance along the axes, which overstates the straight line.
+fn walk(a: V2, b: V2) -> f64 {
+    let (dx, dy) = (a.x - b.x, a.y - b.y);
+    (if dx < 0.0 { -dx } else { dx }) + (if dy < 0.0 { -dy } else { dy })
+}
+
+pub fn audit(m: &mut Model, business: bool) {
+    let far = 1.0e9;
+    let n = m.spaces.len();
+    if n == 0 {
+        return;
+    }
+    // Distance from each door to an exit. A door to open air, or into an
+    // exit stair, is an exit.
+    let mut door: Vec<f64> = Vec::new();
+    for d in m.doors.iter() {
+        let out = d.b == OUTSIDE || (d.b < n && m.spaces[d.b].exit) || m.spaces[d.a].exit;
+        door.push(if out { 0.0 } else { far });
+    }
+    let mut touch: Vec<Vec<usize>> = Vec::new();
+    for _ in 0..n {
+        touch.push(Vec::new());
+    }
+    for i in 0..m.doors.len() {
+        let (a, b) = (m.doors[i].a, m.doors[i].b);
+        touch[a].push(i);
+        if b < n {
+            touch[b].push(i);
+        }
+    }
+    let mut moved = true;
+    let mut rounds = 0;
+    while moved && rounds < 200 {
+        moved = false;
+        rounds += 1;
+        for s in 0..n {
+            for x in 0..touch[s].len() {
+                for y in 0..touch[s].len() {
+                    let (i, j) = (touch[s][x], touch[s][y]);
+                    let via = door[j] + walk(m.doors[i].at, m.doors[j].at);
+                    if via + 1e-9 < door[i] {
+                        door[i] = via;
+                        moved = true;
+                    }
+                }
+            }
+        }
+    }
+    for s in 0..n {
+        if m.spaces[s].exit {
+            continue;
+        }
+        // The worst corner, each by its own best door.
+        let mut best = 0.0;
+        for c in 0..4 {
+            let mut near = far;
+            for x in 0..touch[s].len() {
+                let i = touch[s][x];
+                near = min(near, door[i] + walk(m.spaces[s].corners[c], m.doors[i].at));
+            }
+            best = max(best, near);
+        }
+        m.check("exit.connected", if best < far / 2.0 { 1.0 } else { 0.0 }, 1.0, false);
+        if best < far / 2.0 {
+            if business {
+                m.check("exit.travel.business", best, 91.44, true);
+            } else {
+                m.check("exit.travel", best, 76.2, true);
+            }
+        }
+        if m.spaces[s].habitable {
+            let (area, high, glass) = (m.spaces[s].area, m.spaces[s].height, m.spaces[s].glazing);
+            let c = m.spaces[s].corners;
+            let side = min(dist2(c[0], c[1]), dist2(c[1], c[2]));
+            m.check("room.area", area, 6.5, false);
+            m.check("room.side", side, 2.134, false);
+            m.check("room.height", high, 2.134, false);
+            m.check("room.glazing", glass / area, 0.08, false);
+        }
+    }
+    let mut total = 0.0;
+    for f in 0..m.storeys.len() {
+        let mut people = 0.0;
+        let mut exits = 0;
+        for s in m.spaces.iter() {
+            if s.storey == f as i32 && s.load > 0.0 {
+                people += ceil(s.area / s.load);
+            }
+            if s.storey == f as i32 && s.exit {
+                exits += 1;
+            }
+        }
+        for d in m.doors.iter() {
+            if d.b == OUTSIDE && m.spaces[d.a].storey == f as i32 && !m.spaces[d.a].exit {
+                exits += 1;
+            }
+        }
+        total += people;
+        // Inside a dwelling the stair itself leads out.
+        if people > 0.0 && (exits > 0 || people > 49.0) {
+            m.check("exit.count", exits as f64 / exits_needed(people) as f64, 1.0, false);
+        }
+    }
+    if total > 0.0 {
+        m.fact("Occupant load", format!("{} people", total as i64));
+    }
+    let mut area = 0.0;
+    for s in m.spaces.iter() {
+        area += s.area;
+    }
+    m.fact("Rooms", format!("{}", n));
+    m.fact("Net floor area", format!("{} m2", area as i64));
+}
