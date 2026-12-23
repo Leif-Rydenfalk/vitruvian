@@ -22,6 +22,7 @@ use crate::model::*;
 const BOOKS: &[Move] = &[
     ("rose-castle", "Rose window and bone", 1), ("iron-castle", "Machine and whiplash", 1), ("shell-castle", "Nautilus and arabesque", 1),
     ("wave-castle", "Wave and speed", 2), ("star-castle", "Star and night sky", 1), ("coral-castle", "Coral and bone", 2),
+    ("wire-castle", "Circuit and op-waves", 2), ("kiss-castle", "The kiss and the whiplash", 2),
 ];
 const WARDS: &[Move] = &[
     ("glass-ward", "A ward under glass", 1), ("lawn-ward", "A mown ward", 0), ("gravel-ward", "Gravel and stone", 0),
@@ -40,6 +41,7 @@ const STEMS: &[Move] = &[
 const WALLS: &[Move] = &[
     ("lobed-wall", "A wall that bulges at each stem", 0), ("wave-wall", "A wall that waves between them", 1),
     ("oval-wall", "One long oval", 0), ("spiral-wall", "A wall that winds in on itself", 2),
+    ("teardrop-wall", "A wall drawn out to a point", 1), ("kidney-wall", "A wall folded in on one side", 1),
 ];
 const SKINS: &[Move] = &[
     ("board-concrete", "Board-marked concrete", 0), ("fair-concrete", "Fair-faced concrete", 0), ("black-steel-skin", "Black steel plate", 1),
@@ -57,6 +59,12 @@ const LAMPS: &[Move] = &[
     ("slot-lights", "Light from slots in the wall", 1), ("under-lights", "Light from under the floors", 1),
     ("grid-lights", "A grid of ceiling lights", 0), ("no-lights", "No lights", 0),
 ];
+/// What crowns the keep. The books make a point of some kind; this says what
+/// the point is made of and what stands at its foot.
+const CROWNS: &[Move] = &[
+    ("lantern-crown", "A lantern of light at the top", 0), ("spur-crown", "Spurs round the spire", 1),
+    ("beacon-crown", "A beacon on the point", 1), ("bare-crown", "Nothing but the point", 0),
+];
 const SITES: &[Move] = &[
     ("fjord-site", "Above a fjord", 1), ("forest-site", "In a forest", 0), ("desert-site", "In open desert", 1),
     ("lake-site", "At a lake", 0), ("city-site", "In a city block", 0),
@@ -67,7 +75,7 @@ pub const NEWCASTLE: Grammar = Grammar {
     name: "Modern castles",
     families: &[
         ("Books", BOOKS), ("Ward", WARDS), ("Moat", MOATS), ("Stems", STEMS), ("Wall", WALLS),
-        ("Skin", SKINS), ("Bridge", BRIDGES), ("Mood", NIGHTS), ("Lights", LAMPS), ("Site", SITES),
+        ("Skin", SKINS), ("Bridge", BRIDGES), ("Mood", NIGHTS), ("Lights", LAMPS), ("Crown", CROWNS), ("Site", SITES),
     ],
 };
 
@@ -80,7 +88,8 @@ const SKIN: usize = 5;
 const BRIDGE: usize = 6;
 const NIGHT: usize = 7;
 const LAMP: usize = 8;
-const SITE: usize = 9;
+const CROWN: usize = 9;
+const SITE: usize = 10;
 
 const RISE: f64 = 3.6;
 
@@ -108,7 +117,9 @@ fn books(i: usize) -> (&'static str, &'static str) {
         2 => ("nautilus*2,arabesque", "rise"),
         3 => ("great-wave,speed*2", "sides"),
         4 => ("arabesque*2,starry-night", "patches"),
-        _ => ("coral,bones*2", "graft"),
+        5 => ("coral,bones*2", "graft"),
+        6 => ("circuit*2,op-waves", "together"),
+        _ => ("kiss,whiplash*2", "sides"),
     }
 }
 
@@ -139,7 +150,11 @@ fn curtain(p: &Vec<usize>, t: f64, n: usize, ring: f64, bulge: f64) -> V2 {
         // One long oval, which gives the castle a front and a flank.
         2 => ring * (1.0 + 0.26 * cos(a * 2.0)),
         // It winds in on itself, so the way in runs along the wall.
-        _ => ring * (0.86 + 0.3 * t + bulge * 0.3 * lobe),
+        3 => ring * (0.86 + 0.3 * t + bulge * 0.3 * lobe),
+        // Drawn out to a point on one side, which is the prow of the castle.
+        4 => ring * (0.84 + 0.42 * smooth(cos(a) * 0.5 + 0.5) + bulge * 0.22 * lobe),
+        // Folded in on one flank, so the ward wraps round a court.
+        _ => ring * (1.06 - 0.34 * smooth(cos(a + PI) * 0.6 + 0.5) + bulge * 0.26 * lobe),
     };
     p2(q * cos(a), q * sin(a))
 }
@@ -370,6 +385,46 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
     let (high, kr) = planned_tower(m, art.clone(), core, storeys, rng);
     m.place(0.0, 0.0, 0.0, 0.0);
     let mut top = high;
+
+    // The crown. The books bring the keep to a point; what stands at that
+    // point is the one thing a castle is recognised by from miles off, so it
+    // is a rule of the castle and not of the art.
+    {
+        let was = m.tint;
+        m.tint = tint;
+        let r = max(2.0, kr * 0.2);
+        match p[CROWN] {
+            0 => {
+                m.el(Kind::Ornament, "lantern");
+                m.lathe(Mat::Glass, kx, 0.0, &[(r * 0.8, high - r * 2.2), (r, high - r * 1.4), (r * 0.9, high - 0.2)], if m.lod == 0 { 16 } else { 8 }, 0.0, TAU, 1);
+                m.el(Kind::Ornament, "light in the lantern");
+                m.lathe(Mat::Lamp, kx, 0.0, &[(r * 0.5, high - r * 1.9), (r * 0.6, high - r * 0.6)], 8, 0.0, TAU, 1);
+                top = max(top, high);
+            }
+            1 => {
+                // Spurs: lesser points leaning off the great one, which is
+                // what makes a spire read as tall from the ground.
+                m.el(Kind::Ornament, "spurs");
+                let n = if m.lod == 0 { 8 } else { 4 };
+                for i in 0..n {
+                    let a = i as f64 / n as f64 * TAU;
+                    let (bx, by) = (kx + kr * 0.62 * cos(a), kr * 0.62 * sin(a));
+                    let foot = high - kr * 1.15;
+                    m.limb(metal, p3(bx, by, foot), p3(kx + r * cos(a), r * sin(a), high + kr * 0.12), r * 0.42, 0.06, 4);
+                }
+                top = max(top, high + kr * 0.12);
+            }
+            2 => {
+                m.el(Kind::Ornament, "beacon");
+                m.lathe(metal, kx, 0.0, &[(r * 0.3, high - 0.4), (r * 0.3, high + r * 1.1), (r * 0.95, high + r * 1.3), (r * 0.95, high + r * 1.5), (0.0, high + r * 2.6)], 7, 0.0, TAU, 1);
+                m.el(Kind::Ornament, "fire");
+                m.lathe(Mat::Lamp, kx, 0.0, &[(r * 0.72, high + r * 1.32), (r * 0.5, high + r * 2.1)], 7, 0.0, TAU, 1);
+                top = max(top, high + r * 2.6);
+            }
+            _ => {}
+        }
+        m.tint = was;
+    }
 
     // The lesser stems, out of the same art, each a different height, and
     // each one tied into the wall it stands on.
