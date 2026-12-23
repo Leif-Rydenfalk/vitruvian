@@ -1490,6 +1490,123 @@ Each comes in 10 frame materials and 5 metals.
 4. At a lake (`lake-site`)
 5. In a city block (`city-site`)
 
+## City quarters: 79 moves, 5,334,336,000 designs
+
+**Block outline**
+
+1. The Forsete block in Umeå, as the map draws it (`forsete-block`)
+2. A long block between two long streets (`long-block`)
+3. A wedge between streets that meet (`wedge-block`)
+4. A block with rounded corners (`rounded-block`)
+5. A lens, bowed on both long sides (`lens-block`)
+6. A block notched at two corners (`notched-block`)
+7. Two blocks with a lane between them (`split-block`)
+8. A broad, almost square block (`broad-block`)
+
+**Passages**
+
+1. Two passages that cross in the middle (`cross-passage`)
+2. One passage from street to street (`single-passage`)
+3. A passage cut across the corners (`diagonal-cut`)
+4. Three arms from a central hall (`triple-passage`)
+5. A ring of mall round a middle (`ring-walk`)
+6. A passage with a dogleg at the hall (`dogleg-passage`)
+7. An arcade along the street as well (`street-arcade`)
+
+**Atria**
+
+1. An oval void through all the floors (`oval-void`)
+2. A long slot of light over the mall (`light-slot`)
+3. Two voids, one at each end (`paired-voids`)
+4. A round well with a stair in it (`round-well`)
+5. A void whose floors lean out (`canted-void`)
+6. Floors that step back as they rise (`stepped-void`)
+7. A narrow ravine the length of the mall (`ravine-void`)
+
+**Facade system**
+
+1. Pale render in a grid of deep reveals (`pale-render-grid`)
+2. Bands of white and dark glass, after the birches (`birch-bands`)
+3. Black standing seam, with gilt window frames (`black-seam-curve`)
+4. Vertical larch fins over square windows (`larch-fins`)
+5. Brick piers and recessed spandrels (`brick-piers`)
+6. Limestone frames round tall windows (`limestone-frames`)
+7. Ribbons of glass between flat bands (`glass-ribbon`)
+8. Copper mesh before the glass (`copper-mesh`)
+9. Folded metal panels that catch the light (`folded-panels`)
+10. Charred boards, close-spaced (`charred-boards`)
+
+**Roof**
+
+1. Town houses in a row on the roof (`roof-townhouses`)
+2. A curved crown that hovers over the block (`curved-crown`)
+3. Gardens and terraces on the roof (`roof-gardens`)
+4. An attic storey with gables (`attic-gables`)
+5. A shallow pitch of standing seam (`seam-pitch`)
+6. North lights in a saw over the mall (`saw-lights`)
+7. A glazed ridge the length of the mall (`glazed-ridge`)
+
+**Homes above**
+
+1. Homes round the whole roof court (`court-homes`)
+2. A point block of homes on one corner (`point-homes`)
+3. Homes that step back from the street (`stepped-homes`)
+4. Two slabs of homes across the roof (`twin-slab-homes`)
+5. A mews of low homes along one side (`mews-homes`)
+6. No homes: the roof is plant and terrace (`bare-roof`)
+
+**Tower**
+
+1. A hotel tower on the sharpest corner (`corner-hotel`)
+2. An office tower over the central hall (`centre-office`)
+3. Two towers at opposite corners (`twin-spires`)
+4. A tower that steps back as it rises (`stepped-tower`)
+5. A slab of offices along one street (`long-slab`)
+6. No tower: the block keeps one height (`low-block`)
+
+**Roof court**
+
+1. Birches in gravel in the roof court (`birch-court`)
+2. A shallow sheet of water (`water-court`)
+3. The court glazed over as a winter garden (`glazed-court`)
+4. Decking, raised beds and benches (`deck-court`)
+5. Plain paving, as a square is paved (`paved-court`)
+
+**Ground**
+
+1. A birch-lined esplanade along one side (`esplanade-front`)
+2. A market square before the main door (`market-square`)
+3. A plaza that opens at one corner (`corner-plaza`)
+4. A quay and water along one side (`quay-front`)
+5. A tram street past the doors (`tram-street`)
+6. A bus plaza, with shelters and a clock (`bus-plaza`)
+
+**Nordic season**
+
+1. Deep winter: snow, bare birches, low light (`deep-winter`)
+2. Late thaw: wet paving and old snow (`late-thaw`)
+3. A light summer night (`white-night`)
+4. The blue hour, with the shops lit (`blue-hour`)
+5. Autumn, with the birches gold (`autumn-gold`)
+
+**Interior look**
+
+1. Pale ash, white walls, grey stone floor (`nordic-pale`)
+2. Oak, brass and a warm stone floor (`warm-oak-mall`)
+3. Dark terrazzo and black steel (`dark-terrazzo`)
+4. Fair-faced concrete and galvanised steel (`raw-concrete`)
+5. Green tile, brass and mirror (`brass-and-green`)
+6. A white gallery with a lit ceiling (`white-gallery`)
+
+**Anchor**
+
+1. A cinema on the top floor (`cinema-anchor`)
+2. A gym over the mall (`gym-anchor`)
+3. A market hall of stalls (`market-hall`)
+4. A bowling alley and a sports bar (`bowling-anchor`)
+5. A branch library over the mall (`library-anchor`)
+6. A food hall round the upper void (`food-hall`)
+
 ## Examples
 
 Each is a recipe of the moves above. They study the idea of a work and are not models of it. Write `moves=like:ID`, or cross two with `moves=like:ID,like:ID`.
@@ -1681,4 +1798,10 @@ Each is a recipe of the moves above. They study the idea of a work and are not m
 | Potala Palace | Lhasa | keep | `potala` |
 | Saint Basil's Cathedral | Moscow | keep | `saint-basil` |
 | Chateau de Chenonceau | Loire Valley | keep | `chenonceau` |
+| Utopia | Umea | city-quarter | `utopia-umea` |
+| Vaven | Umea | city-quarter | `vaven` |
+| Glitne | Umea | city-quarter | `glitne` |
+| Umea School of Architecture | Umea | city-quarter | `arkitekthogskolan` |
+| Kungspassagen | Umea | city-quarter | `kungspassagen` |
+| A northern galleria | Gothenburg | city-quarter | `nordstan` |
 | Bran Castle | Bran | keep | `bran` |
