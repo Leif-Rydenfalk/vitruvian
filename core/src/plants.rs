@@ -34,7 +34,7 @@ impl Model {
     }
 
     /// One leaf, or a spray of them seen from far away.
-    fn leaf(&mut self, m: Mat, at: V3, out: V3, size: f64, rng: &mut Rng) {
+    pub fn leaf(&mut self, m: Mat, at: V3, out: V3, size: f64, rng: &mut Rng) {
         let along = unit(add(away(rng), mul(out, 0.5)));
         let side = unit(cross(along, away(rng)));
         let n = unit(add(out, mul(unit(cross(along, side)), 0.55)));

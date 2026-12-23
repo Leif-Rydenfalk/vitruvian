@@ -700,6 +700,7 @@ fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: 
     m.check("corridor.width", 2.4, 1.118, false);
     let mut ids = Vec::new();
     let mut lit = Vec::new();
+    let mut names: Vec<&str> = Vec::new();
     let mut bright = Vec::new();
     for i in 0..list.len() {
         let (a, b) = (turn[i], turn[i + 1]);
@@ -724,14 +725,20 @@ fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: 
         }
         let load = if live || name == "laboratory" || name == "gym" || name == "home cinema" { 18.58 } else { 0.0 };
         let (ra, rb) = (reach(inner, back, a), reach(inner, back, b));
-        let s = shape(m, name, [at(a, hub), at(a, ra), at(b, rb), at(b, hub)], area(&edge), load, live);
+        let size = area(&edge);
+        // A room where people stay needs daylight. Where the rock leaves the
+        // wall behind a slice solid, the plan puts a store there instead.
+        let (name, live, load) = if live && glass_ < 0.085 * size { ("store", false, 0.0) } else { (name, live, load) };
+        names.push(name);
+        let s = shape(m, name, [at(a, hub), at(a, ra), at(b, rb), at(b, hub)], size, load, live);
         m.spaces[s].glazing = glass_;
         ids.push(s);
         lit.push(glass_);
     }
     for i in 0..list.len() {
         let (a, b) = (turn[i], turn[i + 1]);
-        let (name, _, how) = list[i];
+        let (_, _, how) = list[i];
+        let name = names[i];
         let (p, q) = (at(a, hub), at(b, hub));
         // The wall to the hall is of the castle's stone.
         let l = dist2(p, q);
