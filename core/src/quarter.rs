@@ -1772,10 +1772,15 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
         return;
     }
     let corr = 2.3;
-    let unit = min((deep - corr) / 2.0, 13.0);
+    // A deep wing has rooms on both sides of its corridor. A shallow one has
+    // a gallery along the court, with the rooms behind it.
+    let two = deep > 2.0 * 9.5 + corr;
+    let unit = if two { min((deep - corr) / 2.0, 13.0) } else { 0.0 };
     let cy0 = r[1] + unit;
     let cy1 = cy0 + corr;
     let both = r[3] - cy1 > 8.0;
+    let (edge, sgn) = if two { (cy0, -1.0) } else { (cy1, 1.0) };
+    let (sa, sb) = (min(edge + sgn * 0.1, edge + sgn * 5.4), max(edge + sgn * 0.1, edge + sgn * 5.4));
     let hall = m.space("corridor", r[0] + 0.2, cy0, r[2] - 0.2, cy1, clear, 0.0, false);
     if kind == 2 {
         m.check("se.lift.homes", 1.0, 1.0, false);
@@ -1789,21 +1794,21 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
         ends.push(lerp(r[0] + 0.2, r[2] - 3.6, i as f64 / max(1.0, stops as f64 - 1.0)));
     }
     for (i, x) in ends.iter().enumerate() {
-        let s = m.space("exit stair", *x, cy0 - 5.4, *x + 3.4, cy0 - 0.1, clear, 0.0, false);
+        let s = m.space("exit stair", *x, sa, *x + 3.4, sb, clear, 0.0, false);
         m.spaces[s].exit = true;
-        way(m, hall, s, *x + 1.7, cy0, 1.25);
+        way(m, hall, s, *x + 1.7, edge, 1.25);
         m.check("se.exit.door", 1.25, 1.15, false);
         if m.lod == 0 {
             if !top {
-                m.exit_stair(*x + 0.1, cy0 - 5.2, z, rise, 1.2, down);
+                m.exit_stair(*x + 0.1, sa + 0.2, z, rise, 1.2, down);
             }
-            m.wall(Kind::Partition, Mat::Interior, p2(*x, cy0), p2(*x + 3.4, cy0), z, clear, 0.2, &[door(1.7, 1.25, 2.1)]);
-            m.wall(Kind::Partition, Mat::Interior, p2(*x, cy0 - 5.4), p2(*x, cy0), z, clear, 0.2, &[]);
-            m.wall(Kind::Partition, Mat::Interior, p2(*x + 3.4, cy0 - 5.4), p2(*x + 3.4, cy0), z, clear, 0.2, &[]);
-            m.lift(*x + 3.6, cy0 - 3.0, z, rise, false, true);
+            m.wall(Kind::Partition, Mat::Interior, p2(*x, edge), p2(*x + 3.4, edge), z, clear, 0.2, &[door(1.7, 1.25, 2.1)]);
+            m.wall(Kind::Partition, Mat::Interior, p2(*x, sa), p2(*x, sb), z, clear, 0.2, &[]);
+            m.wall(Kind::Partition, Mat::Interior, p2(*x + 3.4, sa), p2(*x + 3.4, sb), z, clear, 0.2, &[]);
+            m.lift(*x + 3.6, sa + 0.3, z, rise, false, true);
         }
-        let lb = m.space("lift lobby", *x + 3.5, cy0 - 3.2, *x + 6.2, cy0 - 0.1, clear, 0.0, false);
-        way(m, hall, lb, *x + 4.8, cy0, 1.25);
+        let lb = m.space("lift lobby", *x + 3.5, sa + 0.2, *x + 6.2, sb - 2.1, clear, 0.0, false);
+        way(m, hall, lb, *x + 4.8, edge, 1.25);
         let _ = i;
     }
     // The units each side, between the stairs.
@@ -1826,11 +1831,27 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
                 if outer && !both {
                     continue;
                 }
-                let (sy, sq) = if outer { (cy1, 0) } else { (cy0, 2) };
-                let dp = if outer { r[3] - cy1 } else { unit };
+                if !two && !outer {
+                    continue;
+                }
+                // No room is deeper than a window can light: what is left
+                // over behind the corridor becomes storage and services.
+                let whole = if outer { r[3] - cy1 } else { unit };
+                let dp = min(whole, 13.0);
+                let gap = whole - dp;
                 if dp < 8.0 {
                     continue;
                 }
+                if outer && gap > 1.6 {
+                    let st = m.space("store", x, cy1, x + w, cy1 + gap, clear, 0.0, false);
+                    way(m, hall, st, x + w / 2.0, cy1, 1.0);
+                    if m.lod == 0 {
+                        m.el(Kind::Slab, "service floor");
+                        m.cube(Mat::Concrete, x, cy1, z + 0.001, x + w, cy1 + gap, z + 0.02);
+                        m.wall(Kind::Partition, Mat::Interior, p2(x + w, cy1), p2(x + w, cy1 + gap), z, clear, 0.15, &[]);
+                    }
+                }
+                let (sy, sq) = if outer { (cy1 + gap, 0) } else { (cy0, 2) };
                 let was = m.seat(if outer { x } else { x + w }, sy, 0.0, sq);
                 match kind {
                     1 => hotel_room(m, d, w, dp, z, clear, hall, rng),
@@ -2200,7 +2221,10 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
     // The glazed roof over the atrium, and the roof of the bands.
     m.storey = mall as i32;
     atrium_roof(m, &d, &q, ztop - 0.3, rng);
-    let yc = MALL / 2.0 + 6.9;
+    // The wings stand on the street edge, so that the roof of the mall is a
+    // court wide enough for gardens and a row of houses.
+    let deep0 = (least_reach(&q.out, q.xa, q.xb, true) + least_reach(&q.out, q.xa, q.xb, false)) / 2.0;
+    let yc = max(MALL / 2.0 + 6.9, deep0 - 17.5);
     m.el(Kind::Roof, "podium roof");
     plate(m, Mat::Concrete, &q.out, q.x0, q.x1, ztop - SLAB, ztop, &vec![[q.xa - 4.5, -yc, q.xb + 4.5, yc]], 0.3);
     court(m, &d, &q, ztop, yc, p[7], rng);
