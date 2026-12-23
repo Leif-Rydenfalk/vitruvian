@@ -1783,6 +1783,9 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
     let (edge, sgn) = if two { (cy0, -1.0) } else { (cy1, 1.0) };
     let (sa, sb) = (min(edge + sgn * 0.1, edge + sgn * 5.4), max(edge + sgn * 0.1, edge + sgn * 5.4));
     let hall = m.space("corridor", r[0] + 0.2, cy0, r[2] - 0.2, cy1, clear, 0.0, false);
+    if m.storey == 9 && m.lod == 0 {
+        println!("FLOOR r=[{:.1},{:.1},{:.1},{:.1}] long={:.1} deep={:.1} two={} cy0={:.1} cy1={:.1} kind={} hall={}", r[0], r[1], r[2], r[3], long, deep, two, cy0, cy1, kind, hall);
+    }
     if kind == 2 {
         m.check("se.lift.homes", 1.0, 1.0, false);
     }

@@ -99,7 +99,9 @@ pub fn audit(m: &mut Model, business: bool, se: bool) {
                     }
                     let mut told = 0;
                     for i in 0..m.doors.len() {
-                        if door[i] > 25.0 && door[i] < far / 2.0 && told < 40 {
+                        let (ja, jb) = (m.doors[i].a, m.doors[i].b);
+                        let same = m.spaces[ja].storey == m.spaces[s].storey && m.spaces[ja].corners[0].y > 0.0;
+                        if same && told < 60 && (jb == OUTSIDE || m.spaces[jb].name != "lift lobby") {
                             told += 1;
                             let (a, b) = (m.doors[i].a, m.doors[i].b);
                             let na = if a == OUTSIDE { "outside".to_string() } else { format!("{}[{}]", m.spaces[a].name, m.spaces[a].storey) };
