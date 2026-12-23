@@ -8,6 +8,7 @@ use crate::compose;
 use crate::croft::{croft, Bound};
 use crate::folk;
 use crate::crag;
+use crate::quarter;
 use crate::fuse;
 use crate::hall;
 use crate::dwell;

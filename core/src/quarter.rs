@@ -774,7 +774,7 @@ fn fitout(m: &mut Model, d: &Dress, name: &str, across: f64, room: f64, z: f64, 
                         // A rail of hanging clothes.
                         m.cube(d.metal, x - 0.02, y - 0.9, z + 1.55, x + 0.02, y + 0.9, z + 1.6);
                         m.cube(d.metal, x - 0.03, y - 0.03, z + 0.02, x + 0.03, y + 0.03, z + 1.6);
-                        let k = max(2.0, (1.7 / 0.12).floor()) as usize;
+                        let k = 14.0 as usize;
                         for q in 0..k {
                             m.tint = rng.range(-100.0, 60.0) as i8;
                             let v = lerp(y - 0.85, y + 0.85, (q as f64 + 0.5) / k as f64);
