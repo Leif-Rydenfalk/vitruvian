@@ -27,7 +27,7 @@ const COATS: &[Move] = &[
 ];
 const BODIES: &[Move] = &[
     ("pearl", "White", 0), ("titanium", "Titanium", 0), ("polished", "Mirror steel", 1), ("sandstone", "Sandstone", 0), ("bronze-skin", "Bronze", 0), ("fairface", "Fair concrete", 0),
-    ("black-skin", "Black metal", 0), ("fired-clay", "Fired clay", 0), ("cedar-skin", "Cedar", 0), ("gilt", "Gold", 1), ("white-marble", "White marble", 0),
+    ("black-skin", "Black metal", 0), ("fired-clay", "Fired clay", 0), ("cedar-skin", "Cedar", 0), ("gilt", "Gold", 3), ("white-marble", "White marble", 0),
 ];
 const BODY: [Mat; 11] = [Mat::Whitewash, Mat::Titanium, Mat::Chrome, Mat::Limestone, Mat::Bronze, Mat::Concrete, Mat::DarkMetal, Mat::ClayTile, Mat::Timber, Mat::Gold, Mat::Marble];
 const HOLES: &[Move] = &[("no-cuts", "Few", 0), ("long-cuts", "Long cuts", 0), ("round-lights", "Round windows", 0), ("great-window", "Great window", 0), ("tall-slots", "Tall slots", 0), ("scattered", "Scattered windows", 0)];
@@ -53,7 +53,7 @@ fn fit(p: &Vec<usize>) -> f64 {
         1 | 2 => &[2, 0, 9, 1],
         3 => &[1, 0, 2],
         4 => &[5, 7, 10, 8, 2, 9],
-        5 => &[9, 7, 5, 4],
+        5 => &[9, 7, 5],
         6 => &[8, 2],
         7 => &[12, 5, 7],
         8 => &[1, 2, 9, 7],
@@ -2205,7 +2205,7 @@ fn place(m: &mut Model, c: &Cx, kind: usize, l: &Lot, reach: f64, rng: &mut Rng)
         return;
     }
     // Planting in rows on stone, and in clumps on grass.
-    m.leaves = 420;
+    m.leaves = 900;
     let palms = kind == 5;
     if green {
         let mut n_ = 0;
@@ -2241,7 +2241,7 @@ fn place(m: &mut Model, c: &Cx, kind: usize, l: &Lot, reach: f64, rng: &mut Rng)
     }
     // A belt of woods closes the view.
     if kind != 4 {
-        m.leaves = 90;
+        m.leaves = 160;
         for _ in 0..260 {
             let (t, q) = (rng.range(-0.35, PI + 0.35), a * rng.range(1.7, 4.6) + 40.0);
             let (x, y) = (q * cos(t), n * 0.6 + q * 0.8 * sin(t));
@@ -2410,8 +2410,17 @@ pub fn build(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) -> 
     for x in k.iter_mut() {
         *x = rng.unit();
     }
-    let c = Cx { r: wide * 0.5, h: high, mat, metal, hole: p[3], lit: lit == 2, clear: [21, 23].contains(&kind) && [4, 9].contains(&coat), seed, far, cap: if far { 240.0 } else { 3600.0 }, k };
-    // Capsules, coins and balls keep their shape whatever the width says.
+    let c = Cx { r: wide * 0.5, h: high, mat, metal, hole: p[3], lit: lit == 2, clear: [21, 23].contains(&kind) && [4, 9].contains(&coat), seed, far, cap: if far { 240.0 } else { 6000.0 }, k };
+    // Some masses are only themselves when they are tall enough.
+    let slim = match kind {
+        4 => 1.1,
+        10 => 0.85,
+        16 => 0.6,
+        19 => 0.7,
+        25 => 0.6,
+        _ => 9.0,
+    };
+    let c = Cx { r: min(c.r, high * slim), ..c };
     m.place(0.0, 0.0, LIFT[base], 0.0);
     let f = mass(m, &c, kind, coat, rng);
     m.place(0.0, 0.0, 0.0, 0.0);
