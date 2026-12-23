@@ -1788,7 +1788,7 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
     m.check("se.exit.passage", corr - 0.2, 1.2, false);
     m.check("corridor.width", corr - 0.2, 1.118, false);
     // Stairs and lifts, near enough together that nobody walks 30 m one way.
-    let stops = max(2.0, ceil(long / 52.0)) as usize;
+    let stops = max(2.0, ceil(long / 34.0)) as usize;
     let mut ends: Vec<f64> = Vec::new();
     for i in 0..stops {
         ends.push(lerp(r[0] + 0.2, r[2] - 3.6, i as f64 / max(1.0, stops as f64 - 1.0)));
