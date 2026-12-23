@@ -1,13 +1,17 @@
 //! Vitruvian: a headless generator of architecture. It takes a short text
 //! request and returns typed elements, rooms, rule checks and triangles.
 
+pub mod arcology;
 pub mod audit;
+pub mod bridge;
 pub mod catalogue;
 pub mod city;
 pub mod dwell;
+pub mod examples;
 pub mod export;
 pub mod folk;
 pub mod furnish;
+pub mod grammar;
 pub mod historic;
 pub mod home;
 pub mod kit;
@@ -22,5 +26,7 @@ pub mod plants;
 pub mod region;
 pub mod rules;
 pub mod settle;
+pub mod shell;
 pub mod site;
+pub mod space;
 pub mod tower;

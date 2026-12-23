@@ -96,6 +96,7 @@ rules! {
     "burgage.plot" "Medieval" "Town plots narrow on the street and deep behind" 5.0 "ratio" false Convention "Shape from Wikipedia, Burgage; the ratio is ours";
     "pyramid.slope" "Ancient" "Great Pyramid slope 14 up in 11 across" 1.2727 "slope" false Convention "Commonly given as a seked of 5 1/2 palms";
     "storey.office" "Towers" "Office storeys about 4 m floor to floor" 4.0 "m" false Convention "Design habit; no authority found";
+    "space.spin" "Space" "A habitat turns at most twice a minute" 2.0 "rpm" true Checked "A comfort limit often given, with no authority found; the 1975 NASA and Stanford study settled on about 1";
     "storey.home" "Dwelling" "Dwelling storeys about 3 m floor to floor" 3.0 "m" false Convention "Design habit; no authority found";
 }
 

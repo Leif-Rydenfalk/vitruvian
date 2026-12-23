@@ -1,12 +1,16 @@
 //! The headless command line.
 
+mod arcology;
 mod audit;
+mod bridge;
 mod catalogue;
 mod city;
 mod dwell;
+mod examples;
 mod export;
 mod folk;
 mod furnish;
+mod grammar;
 mod historic;
 mod home;
 mod kit;
@@ -21,7 +25,9 @@ mod plants;
 mod region;
 mod rules;
 mod settle;
+mod shell;
 mod site;
+mod space;
 mod tower;
 
 const HELP: &str = "vitruvian list

@@ -1,9 +1,12 @@
 //! Everything that can be asked for, and the way from a request to a model.
 
+use crate::arcology;
 use crate::audit::audit;
+use crate::bridge;
 use crate::city;
 use crate::folk;
 use crate::dwell;
+use crate::examples;
 use crate::home;
 use crate::layout;
 use crate::historic;
@@ -14,6 +17,7 @@ use crate::planned::*;
 use crate::region;
 use crate::settle::{self, Region};
 use crate::site;
+use crate::space;
 use crate::moves;
 use crate::tower;
 
@@ -107,7 +111,15 @@ entries! {
     "freeform" "Free-form gallery" "Shells and spans" "Since the 2000s" NO, NO, "";
     "stadium" "Stadium" "Shells and spans" "Contemporary" NO, NO, "";
     "glasshouse" "Palm house" "Shells and spans" "19th century" NO, NO, "";
-    "bridge" "Suspension bridge" "Shells and spans" "20th century" NO, ("Span", 200, 1280, 480), "";
+    "bridge" "Bridge" "Bridges" "Designed by the engine" ("Clearance, m", 5, 120, 30), ("Main span, m", 60, 1280, 260), "";
+    "bridge-foot" "Footbridge" "Bridges" "Curved, coiled, grown" ("Clearance, m", 4, 100, 9), ("Main span, m", 24, 260, 80), "";
+    "bridge-city" "Inhabited bridge" "Bridges" "Houses, markets, gardens" ("Clearance, m", 6, 60, 14), ("Main span, m", 60, 420, 140), "";
+    "bridge-suspension" "Suspension bridge" "Bridges" "20th century" NO, ("Span", 200, 1280, 480), "";
+    "arcology" "City in one building" "Megastructures" "Designed by the engine" ("Height, m", 60, 1500, 420), ("Width, m", 120, 1200, 360), "";
+    "sky-city" "Linked skyscrapers" "Megastructures" "Streets in the sky" ("Height, m", 100, 1000, 420), ("Width, m", 160, 900, 340), "";
+    "space-elevator" "Space elevator" "Space" "Earth end, at sea" ("Port height, m", 120, 900, 380), ("Port width, m", 160, 900, 420), "";
+    "space-station" "Space habitat" "Space" "Designed by the engine" NO, ("Size, m", 160, 2000, 900), "";
+    "space-colony" "Domed settlement" "Space" "Moon and Mars" NO, ("Size, m", 160, 900, 380), "";
     "village" "English village" "Settlements" "England" ("Dwellings", 8, 70, 38), NO, "";
     "village-nordic" "Nordic village" "Settlements" "Scandinavia" ("Dwellings", 8, 70, 32), NO, "";
     "village-mediterranean" "Mediterranean village" "Settlements" "Southern Europe" ("Dwellings", 8, 70, 42), NO, "";
@@ -457,6 +469,10 @@ fn civic(m: &mut Model, spec: &Spec, st: &Style, prog: Program, wide: f64, fl: u
 
 pub fn build(spec: &Spec) -> Option<Model> {
     let e = entry(&spec.kind)?;
+    // Examples become the moves that they stand for.
+    let words = examples::expand(&spec.kind, &spec.moves, spec.seed);
+    let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), ..*spec };
+    let spec = &whole;
     let mut m = Model::new();
     let m = &mut m;
     if spec.cut > 0.0 {
@@ -735,7 +751,25 @@ pub fn build(spec: &Spec) -> Option<Model> {
             m.ground(46.0, Mat::Grass);
             modern::glasshouse(m)
         }
-        "bridge" => modern::suspension_bridge(m, wide),
+        "bridge-suspension" => modern::suspension_bridge(m, wide),
+        "bridge" | "bridge-foot" | "bridge-city" => {
+            let set = match id {
+                "bridge-foot" => ["foot-deck", "foot-deck", "garden-deck", "tube-deck"][rng.below(4)],
+                "bridge-city" => ["house-deck", "market-deck", "garden-deck"][rng.below(3)],
+                _ => "",
+            };
+            bridge::build(m, &format!("{},{}", set, spec.moves), wide, fl as f64, rng)
+        }
+        "arcology" | "sky-city" | "space-elevator" => {
+            let set = match id {
+                "sky-city" => ["linked", "ring-deck", "linked", "loop"][rng.below(4)],
+                "space-elevator" => ["tether,sea,waisted", "tether,sea,ziggurat", "tether,sea,mountain", "tether,sea,orb"][rng.below(4)],
+                _ => "",
+            };
+            arcology::build(m, &format!("{},{}", set, spec.moves), wide, fl as f64, rng)
+        }
+        "space-station" => space::build(m, &spec.moves, wide, false, rng),
+        "space-colony" => space::build(m, &spec.moves, wide, true, rng),
         "village" => settle::village(m, Region::English, fl, spec.seed, rng),
         "village-nordic" => settle::village(m, Region::Nordic, fl, spec.seed, rng),
         "village-mediterranean" => settle::village(m, Region::Mediterranean, fl, spec.seed, rng),

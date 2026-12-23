@@ -127,3 +127,49 @@ fn neighbours_add_no_storeys() {
         assert!(m.elems.iter().all(|e| e.storey <= floors as i32 + 1), "{kind}");
     }
 }
+
+#[test]
+fn every_grammar_move_builds() {
+    for g in vitruvian::examples::GRAMMARS {
+        for n in [1, 4321, g.count() / 3, g.count()] {
+            assert_eq!(g.number(&g.from_number(n)), n);
+        }
+        let mut seed = 0;
+        for (_, list) in g.families {
+            for v in *list {
+                seed += 1;
+                let kind = match g.id { "space" if v.0 == "domes" => "space-colony", "space" => "space-station", k => k };
+                let ask = format!("kind={kind};seed={seed};moves={}", v.0);
+                sound(&ask);
+            }
+        }
+    }
+}
+
+#[test]
+fn every_example_builds_and_crosses() {
+    let list = vitruvian::examples::EXAMPLES;
+    for (i, e) in list.iter().enumerate() {
+        for w in e.6.split(',') {
+            let known = moves::MOVES.iter().any(|m| m.id == w) || moves::FRAMES.iter().any(|f| vitruvian::model::mat_name(*f) == w)
+                || dwell::MOVES.iter().any(|m| m.0 == w) || vitruvian::examples::GRAMMARS.iter().any(|g| g.find(w).is_some());
+            assert!(known, "{} has the unknown word {w}", e.0);
+        }
+        // Crossed with the next example of its own type.
+        let mate = list.iter().cycle().skip(i + 1).find(|x| x.3 == e.3).unwrap();
+        sound(&format!("kind={};seed=1;floors={};width={};moves=like:{}", e.3, e.4, e.5, e.0));
+        sound(&format!("kind={};seed=2;moves=like:{},like:{}", e.3, e.0, mate.0));
+    }
+}
+
+fn sound(ask: &str) {
+    let m = build(ask);
+    assert!(m.triangles() > 500, "{ask} is almost empty");
+    assert!(m.triangles() < 6_000_000, "{ask} has {} triangles", m.triangles());
+    for b in &m.bufs {
+        assert!(b.pos.iter().all(|v| v.is_finite() && v.abs() < 5000.0), "{ask}");
+    }
+    for c in &m.checks {
+        assert_eq!(c.failed, 0, "{ask} breaks {}: {}", c.rule, c.worst);
+    }
+}

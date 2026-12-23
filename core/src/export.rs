@@ -1,5 +1,6 @@
 //! Writes a model as JSON, Wavefront OBJ, IFC 4 or an SVG floor plan.
 
+use crate::examples;
 use crate::catalogue::ENTRIES;
 use crate::dwell;
 use crate::math::*;
@@ -91,6 +92,34 @@ pub fn catalogue_json() -> String {
             o.push(']');
         }
         o.push(']');
+    }
+    o.push_str("],\"grammars\":[");
+    for (n, g) in examples::GRAMMARS.iter().enumerate() {
+        o.push_str(if n > 0 { ",{" } else { "{" });
+        field(&mut o, "id", g.id);
+        o.push_str(&format!("\"count\":{},\"families\":[", g.count()));
+        for (f, x) in g.families.iter().enumerate() {
+            o.push_str(if f > 0 { ",[" } else { "[" });
+            text(&mut o, x.0);
+            for v in x.1.iter() {
+                o.push_str(",[");
+                text(&mut o, v.0);
+                o.push(',');
+                text(&mut o, v.1);
+                o.push(']');
+            }
+            o.push(']');
+        }
+        o.push_str("]}");
+    }
+    o.push_str("],\"examples\":[");
+    for (i, e) in examples::EXAMPLES.iter().enumerate() {
+        o.push_str(if i > 0 { ",[" } else { "[" });
+        for w in [e.0, e.1, e.2, e.3].iter() {
+            text(&mut o, w);
+            o.push(',');
+        }
+        o.push_str(&format!("{},{}]", e.4, e.5));
     }
     o.push_str("],\"families\":[");
     for f in 0..7 {
@@ -579,6 +608,19 @@ pub fn moves_md() -> String {
             let v = &dwell::MOVES[dwell::first(f) + i];
             o.push_str(&format!("{}. {} (`{}`)\n", dwell::first(f) + i + 1, v.1, v.0));
         }
+    }
+    for g in examples::GRAMMARS.iter() {
+        o.push_str(&format!("\n## {}: {} moves, {} designs\n", g.name, g.moves(), commas(g.count())));
+        for f in g.families.iter() {
+            o.push_str(&format!("\n**{}**\n\n", f.0));
+            for (i, v) in f.1.iter().enumerate() {
+                o.push_str(&format!("{}. {} (`{}`)\n", i + 1, v.1, v.0));
+            }
+        }
+    }
+    o.push_str("\n## A hundred examples\n\nEach is a recipe of the moves above. They study the idea of a work and are not models of it. Write `moves=like:ID`, or cross two with `moves=like:ID,like:ID`.\n\n| Example | Place | Type | Word |\n|---|---|---|---|\n");
+    for e in examples::EXAMPLES.iter() {
+        o.push_str(&format!("| {} | {} | {} | `{}` |\n", e.1, e.2, e.3, e.0));
     }
     o
 }

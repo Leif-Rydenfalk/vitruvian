@@ -1032,7 +1032,7 @@ pub fn build(m: &mut Model, a: &Asks, rng: &mut Rng) -> (f64, Plan) {
 }
 
 /// The rest of the city, which thins out into the haze.
-fn skyline(m: &mut Model, a: &Asks, rng: &mut Rng) {
+pub fn skyline(m: &mut Model, a: &Asks, rng: &mut Rng) {
     m.el(Kind::Wall, "city beyond");
     let seed = rng.next();
     let far = 1700.0;
