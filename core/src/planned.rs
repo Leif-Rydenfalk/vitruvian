@@ -590,6 +590,7 @@ pub fn house(m: &mut Model, st: &Style, w: f64, d: f64, floors: usize, rng: &mut
     let mut below = NONE;
     for f in 0..floors {
         m.storey = f as i32;
+        m.stand_on(z);
         if m.lod == 0 || m.storeys.len() < floors {
             if m.lod == 0 {
                 m.storeys.push(Storey { level: z, height: h });
@@ -774,6 +775,7 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
     let mut z = base;
     for f in 0..floors {
         m.storey = f as i32;
+        m.stand_on(z);
         if m.lod == 0 && m.storeys.len() <= f {
             m.storeys.push(Storey { level: z, height: h });
         }
@@ -971,7 +973,7 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
 
 /// Splits one bay into rooms. Returns the stretches of outside wall with the
 /// room behind each, and where the bay's door is.
-fn unit_plan(m: &mut Model, prog: Program, a: f64, b: f64, up: bool, c0: f64, c1: f64, y0: f64, y1: f64, z: f64, h: f64, load: f64, corridor: usize, rng: &mut Rng) -> (Vec<(f64, f64, usize)>, f64) {
+pub fn unit_plan(m: &mut Model, prog: Program, a: f64, b: f64, up: bool, c0: f64, c1: f64, y0: f64, y1: f64, z: f64, h: f64, load: f64, corridor: usize, rng: &mut Rng) -> (Vec<(f64, f64, usize)>, f64) {
     let bw = b - a;
     // Distance from the corridor to a coordinate.
     let y = |v: f64| if up { c1 + v } else { c0 - v };
@@ -1328,6 +1330,7 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
     let desk_every = if floors > 40 { 2 } else { 1 };
     for f in 0..floors {
         m.storey = f as i32;
+        m.stand_on(z);
         if m.lod == 0 {
             m.storeys.push(Storey { level: z, height: h });
         }

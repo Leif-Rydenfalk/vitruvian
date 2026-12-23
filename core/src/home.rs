@@ -534,6 +534,7 @@ pub fn raise(m: &mut Model, st: &Style, h: &Home, p: &Plans, rng: &mut Rng) -> f
     for f in 0..n {
         let l = &p.floors[f];
         m.storey = f as i32;
+        m.stand_on(z);
         if full {
             m.storeys.push(Storey { level: z, height: hh });
         }

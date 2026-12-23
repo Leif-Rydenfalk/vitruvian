@@ -600,6 +600,20 @@ pub fn panelling(m: &mut Model, room: &Room, s: &Scheme, z0: f64, z1: f64, rng: 
     let mat = if s.panel >= 4 { s.wood } else if s.look == Look::Victorian || s.look == Look::Classic || s.look == Look::Villa { s.trim } else { s.wood };
     for q in 0..4 {
         let l = wall(room, q);
+        // Panelling stops under the windows of an outside wall. Where the room
+        // has not been told where its windows are, it stops at dado height.
+        let z1 = if room.out[q] {
+            let mut sill = 9.0;
+            for (_u, _w, s0, _h0) in windows(room, q).iter() {
+                sill = min(sill, *s0);
+            }
+            min(z1, room.z + if sill < 8.0 { max(0.3, sill - 0.03) } else { limit(room.h * 0.3, 0.8, 1.05) })
+        } else {
+            z1
+        };
+        if z1 - z0 < 0.3 {
+            continue;
+        }
         for (a, b) in spans(room, q, 0.055).iter() {
             let run = b - a;
             if run < 0.3 {

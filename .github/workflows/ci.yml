@@ -10,15 +10,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  tests:
+    name: Tests of ${{ matrix.part.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - { name: every type, run: every_type_is_sound }
+          - { name: design moves, run: every_grammar_move }
+          - { name: fusions, run: random_fusions }
+          - { name: rules to keep, run: stacked_rules }
+          - { name: merged rules, run: merged_books }
+          - { name: everything else, run: '--skip every_type_is_sound --skip every_grammar_move --skip random_fusions --skip stacked_rules --skip merged_books' }
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo test --release -p vitruvian -- ${{ matrix.part.run }}
+
   rust:
-    name: Tests, and the browser build
+    name: The browser build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 24 }
       - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
-      - run: cargo test --release -p vitruvian
       - run: cargo build --release -p vitruvian
       - run: cargo build --release -p vitruvian-wasm --target wasm32-unknown-unknown
       - run: |
@@ -67,7 +84,7 @@ jobs:
   pages:
     name: Publish the viewer
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    needs: rust
+    needs: [rust, tests]
     runs-on: ubuntu-latest
     permissions:
       pages: write

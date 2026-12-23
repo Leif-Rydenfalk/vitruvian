@@ -827,6 +827,7 @@ fn hung(m: &mut Model, g: &Gene, c: &Cloth, p: &Vec<V2>, a: f64, z: f64, h: f64,
         m.sofa(-3.0, 4.6, 0.02, 2.4);
         m.table(0.2, 2.0, 0.02, 1.8, 0.9, 6);
         m.bed(-4.2, 0.8, 0.02, 1.8);
+        m.stand_on(0.0);
         let s = m.space("sky villa", -w / 2.0 + 0.3, 0.3, w / 2.0, d, h - 0.45, 18.58, true);
         m.spaces[s].glazing = 1.6 * d + 2.0 * w;
         if let Some(q) = zone(m, f, way) {
@@ -1403,7 +1404,7 @@ fn read(text: &str, seed: u64) -> Vec<Graft> {
             // A host carries only so much detail.
             if let Some(part) = compose::part(&one, 58.0) {
                 much += part.model.triangles();
-                if much > 800_000 {
+                if much > 620_000 {
                     much -= part.model.triangles();
                     continue;
                 }
@@ -1806,7 +1807,10 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
     }
     m.focus = Some(show);
     if m.lod == 0 {
-        let _ = city::build(m, &city::Asks { x: keep + 130.0, y: keep + 130.0, high: floors * 2 / 3, old: 0.15, flyover: false, keep }, rng);
+        // A model that is already rich gets fewer streets around it.
+        let much = m.triangles();
+        let more = if much > 3_200_000 { 45.0 } else if much > 1_800_000 { 75.0 } else { 130.0 };
+        let _ = city::build(m, &city::Asks { x: keep + more, y: keep + more, high: floors * 2 / 3, old: 0.15, flyover: false, keep }, rng);
         m.focus = Some(show);
     } else {
         m.ground(keep * 1.3, Mat::Grass);

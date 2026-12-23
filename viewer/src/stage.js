@@ -406,13 +406,16 @@ export class Stage {
     return { index: list[lo][2], kind, name, storey: e[1], material: this.materials[hit.object.userData.material].name }
   }
 
+  /** Marks one element, or a list of them, in red. `null` clears the marks. */
   mark(index) {
     this.edge.geometry.dispose()
     this.edge.geometry = new THREE.BufferGeometry()
     if (index !== null) {
-      const e = this.model.elements[index]
       const parts = []
-      for (let k = 2; k < e.length; k += 3) parts.push(this.model.meshes[e[k]].position.subarray(e[k + 1] * 3, (e[k + 1] + e[k + 2]) * 3))
+      for (const one of Array.isArray(index) ? index : [index]) {
+        const e = this.model.elements[one]
+        for (let k = 2; k < e.length; k += 3) parts.push(this.model.meshes[e[k]].position.subarray(e[k + 1] * 3, (e[k + 1] + e[k + 2]) * 3))
+      }
       const all = new Float32Array(parts.reduce((n, p) => n + p.length, 0))
       let at = 0
       for (const p of parts) all.set(p, at), (at += p.length)
@@ -445,7 +448,7 @@ export class Stage {
   enterRoom([, storey, , ...c], turn = 0) {
     const at = [0, 1, 2, 3].map(i => new THREE.Vector2(c[i * 2], c[i * 2 + 1]))
     const mid = at.reduce((a, b) => a.add(b), new THREE.Vector2()).multiplyScalar(0.25)
-    const z = this.model.storeys[storey]?.[0] ?? 0
+    const z = c[8] ?? this.model.storeys[storey]?.[0] ?? 0
     // The corner with the longest clear view along the diagonal.
     const views = at.map(p => {
       const d = p.clone().sub(mid)

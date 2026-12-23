@@ -233,6 +233,14 @@ fn rock(m: &mut Model, l: &Land, c: &Cloth, rng: &mut Rng) {
 }
 
 /// A round tower with lit windows, from the rock to its tip. Returns its top.
+/// A round wall on the plan.
+fn drawn_ring(m: &mut Model, x: f64, y: f64, r: f64, t: f64) {
+    for i in 0..24 {
+        let q = |k: usize| p2(x + r * cos(k as f64 / 24.0 * TAU), y + r * sin(k as f64 / 24.0 * TAU));
+        m.line(0, q(i), q(i + 1), t);
+    }
+}
+
 fn turret(m: &mut Model, c: &Cloth, x: f64, y: f64, z0: f64, z1: f64, r: f64, tip: usize, rng: &mut Rng) -> f64 {
     let was = m.tint;
     m.tint = c.tint;
@@ -244,6 +252,7 @@ fn turret(m: &mut Model, c: &Cloth, x: f64, y: f64, z0: f64, z1: f64, r: f64, ti
         (r * 1.35, z0), (r * 1.08, z0 + min(9.0, h * 0.2)), (r * 1.0, z0 + h * 0.55), (r * 1.06, z0 + h * 0.555), (r * 0.92, z0 + h * 0.57), (r * 0.9, z1 - r * 0.9),
         (r * 1.24, z1), (r * 1.24, z1 + 1.3), (r * 1.1, z1 + 1.3), (r * 1.1, z1 + 0.1), (0.0, z1 + 0.1),
     ], seg, 0.0, TAU, 2);
+    drawn_ring(m, x, y, r * 0.97, r * 0.2);
     let n = 12;
     m.el(Kind::Ornament, "battlement");
     for i in 0..n {
@@ -409,6 +418,7 @@ fn glass(m: &mut Model, c: &Cloth, p: &Vec<V2>, z: f64, h: f64, solid: &dyn Fn(V
         if gone(p[i]) {
             continue;
         }
+        m.line(if solid(p[i]) { 0 } else { 1 }, p[i], p[(i + 1) % n], if solid(p[i]) { 0.3 } else { 0.12 });
         if solid(p[i]) {
             m.block(c.pale, &l, 0.0, l.l, -0.3, 0.0, z, z + h);
             continue;
@@ -531,6 +541,14 @@ fn tower_foot(m: &mut Model, c: &Cloth, t: V2, z0: f64, zc: f64) {
         let z = z0 + 4.0 * f as f64;
         m.tube(c.stone, 0.0, 0.0, 5.9, 6.9, z, z + 4.0, 32, mid + g, mid + TAU - g);
         m.tube(c.stone, 0.0, 0.0, 5.9, 6.9, z + 2.4, z + 4.0, 2, mid - g, mid + g);
+        m.storey = f;
+        for i in 0..24 {
+            let q = |k: usize| {
+                let a = lerp(mid + g, mid + TAU - g, k as f64 / 24.0);
+                p2(6.4 * cos(a), 6.4 * sin(a))
+            };
+            m.line(0, q(i), q(i + 1), 1.0);
+        }
     }
     m.tint = 0;
     if m.lod == 0 {
@@ -559,7 +577,7 @@ fn tower_foot(m: &mut Model, c: &Cloth, t: V2, z0: f64, zc: f64) {
 
 /// Plans a round floor. A hall in the middle opens to the tower; the rooms
 /// fan out from it, each with its own share of the view.
-fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: f64, rooms: &[Slice], tower: V2, ground: bool, solid: &dyn Fn(V2) -> bool, rng: &mut Rng) {
+fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: f64, rooms: &[Slice], tower: V2, ground: bool, solid: &dyn Fn(V2) -> bool, rng: &mut Rng) -> Vec<(f64, f64)> {
     let n = inner.len();
     let mut least = 1.0e9;
     for i in 0..24 {
@@ -606,6 +624,7 @@ fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: 
     let shape = |m: &mut Model, name: &str, q: [V2; 4], size: f64, load: f64, live: bool| {
         let s = m.space(name, 0.0, 0.0, 1.0, 1.0, clear, load, live);
         m.spaces[s].corners = q;
+        m.spaces[s].level = z;
         m.spaces[s].area = size;
         s
     };
@@ -620,61 +639,9 @@ fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: 
         shape(m, "hall", q, size, 18.58, false)
     };
     m.check("corridor.width", 2.4, 1.118, false);
-    // How much daylight each wedge of the ring can have: the rock stands in
-    // front of some of them, and a room behind the rock has no window at all.
-    let needs_light = |name: &str| matches!(name, "living room" | "dining room" | "kitchen" | "bedroom" | "main bedroom" | "study" | "music room" | "family room");
-    let sky = |a: f64, b: f64| {
-        let mut g = 0.0;
-        for k in 0..n {
-            let (q, r) = (inner[k], inner[(k + 1) % n]);
-            let w = arctan((q.y + r.y) / 2.0 - back.y, (q.x + r.x) / 2.0 - back.x);
-            let w = if w < a { w + TAU } else { w };
-            if w < b && !solid(q) {
-                g += dist2(q, r) * (clear - 0.2);
-            }
-        }
-        g
-    };
-    let floor = |a: f64, b: f64| {
-        let mut edge = vec![at(b, hub), at(a, hub)];
-        for k in 0..13 {
-            let t = lerp(a, b, k as f64 / 12.0);
-            edge.push(at(t, reach(inner, back, t)));
-        }
-        area(&edge)
-    };
-    // The rooms that need daylight take the wedges that have it.
-    let mut share_ = Vec::new();
-    for i in 0..list.len() {
-        share_.push(sky(turn[i], turn[i + 1]) / max(floor(turn[i], turn[i + 1]), 0.01));
-    }
-    for i in 0..list.len() {
-        if !needs_light(list[i].0) || share_[i] >= 0.09 {
-            continue;
-        }
-        let mut best = list.len();
-        for j in 0..list.len() {
-            if needs_light(list[j].0) || share_[j] < 0.09 {
-                continue;
-            }
-            if best == list.len() || share_[j] > share_[best] {
-                best = j;
-            }
-        }
-        if best < list.len() {
-            let keep = list[i].0;
-            list[i].0 = list[best].0;
-            list[best].0 = keep;
-            let k2 = share_[i];
-            share_[i] = share_[best];
-            share_[best] = k2;
-        } else {
-            // Nowhere bright is left: a room with no daylight is a store.
-            list[i].0 = "store";
-        }
-    }
     let mut ids = Vec::new();
     let mut lit = Vec::new();
+    let mut bright = Vec::new();
     for i in 0..list.len() {
         let (a, b) = (turn[i], turn[i + 1]);
         let mut edge = vec![at(b, hub), at(a, hub)];
@@ -682,9 +649,20 @@ fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: 
             let t = lerp(a, b, k as f64 / 12.0);
             edge.push(at(t, reach(inner, back, t)));
         }
-        let glass_ = sky(a, b);
         let name = list[i].0;
-        let live = needs_light(name);
+        let live = matches!(name, "living room" | "dining room" | "kitchen" | "bedroom" | "main bedroom" | "study" | "music room" | "family room");
+        if live {
+            bright.push((a, b));
+        }
+        let mut glass_ = 0.0;
+        for k in 0..n {
+            let (q, r) = (inner[k], inner[(k + 1) % n]);
+            let w = arctan((q.y + r.y) / 2.0 - back.y, (q.x + r.x) / 2.0 - back.x);
+            let w = if w < a { w + TAU } else { w };
+            if w < b && (live || !solid(q)) {
+                glass_ += dist2(q, r) * (clear - 0.2);
+            }
+        }
         let load = if live || name == "laboratory" || name == "gym" || name == "home cinema" { 18.58 } else { 0.0 };
         let (ra, rb) = (reach(inner, back, a), reach(inner, back, b));
         let s = shape(m, name, [at(a, hub), at(a, ra), at(b, rb), at(b, hub)], area(&edge), load, live);
@@ -797,6 +775,7 @@ fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: 
             m.wall(Kind::Partition, Mat::Partition, at(a, hub), at(a, far), z, clear, 0.18, &[]);
         }
     }
+    m.stand_on(z);
     let lobby = m.space("tower lobby", tower.x + 1.4, tower.y - 5.6, tower.x + 4.0, tower.y - 2.2, clear, 0.0, false);
     let stair = m.space("exit stair in the tower", tower.x - 1.4, tower.y - 4.7, tower.x + 1.3, tower.y + 1.0, clear, 0.0, false);
     m.spaces[stair].exit = true;
@@ -833,6 +812,7 @@ fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: 
     }
     m.el(Kind::Furniture, "ring lamp");
     m.tube(Mat::Lamp, back.x, back.y, hub * 0.5, hub * 0.5 + 0.09, z + clear - 0.4, z + clear - 0.34, 40, 0.0, TAU);
+    bright
 }
 
 /// The cliff house: decks one above another, each a hall with rooms that fan
@@ -859,6 +839,12 @@ fn cliff_house(m: &mut Model, l: &Land, c: &Cloth, sort: usize, water: usize, to
         ring(m, if f == 0 { Mat::FloorStone } else { Mat::FloorWood }, &moved(&p, back, 0.02), &inner, d.z + 0.03);
         let clear = h - 0.95;
         let shut = |v: V2| v.y > d.at.y + d.r * 0.42;
+        // Rooms to live in have glass even on the side of the rock.
+        let bright = if full { fan_plan(m, c, &inner, back, d.z, clear, plans[f], tower, f == 0, &shut, rng) } else { Vec::new() };
+        let shut = |v: V2| {
+            let a = arctan(v.y - back.y, v.x - back.x);
+            shut(v) && !bright.iter().any(|r| (a > r.0 && a < r.1) || (a + TAU > r.0 && a + TAU < r.1))
+        };
         glass(m, c, &inner, d.z, clear, &shut, &|v| dist2(v, tower) < 6.5 || dist2(v, p2(tower.x + 2.6, tower.y - 6.0)) < 1.5);
         if f < 2 {
             // Its roof reaches past the deck above and is planted.
@@ -891,9 +877,6 @@ fn cliff_house(m: &mut Model, l: &Land, c: &Cloth, sort: usize, water: usize, to
                     m.block(c.pale, &q, -0.02, q.l + 0.02, 0.0, 0.12, d.z, d.z + 0.1);
                 }
             }
-        }
-        if full {
-            fan_plan(m, c, &inner, back, d.z, clear, plans[f], tower, f == 0, &shut, rng);
         }
     }
     // Ribs of concrete lean out of the cliff under the lowest deck.
@@ -980,7 +963,9 @@ fn viaduct(m: &mut Model, l: &Land, c: &Cloth, a: V2, b: V2, z: f64, w: f64) {
     let was = m.tint;
     m.tint = c.tint;
     let o: Vec<Open> = (0..n).map(|i| Open { u: (i as f64 + 0.5) * span, w: span - 2.6, sill: 0.0, head: 10.6, top: Top::Pointed, fill: Fill::Void }).collect();
+    let drawn = m.plan.len();
     m.wall(Kind::Bridge, c.stone, a, b, z - 12.0, 12.0, w, &o);
+    m.plan.truncate(drawn);
     for i in 0..n + 1 {
         let q = line.flat(i as f64 * span, 0.0);
         let low = min(l.high(q.x, q.y), z - 12.0) - 2.0;
@@ -1228,6 +1213,7 @@ pub fn build(m: &mut Model, words: &str, tall: f64, floors: usize, rng: &mut Rng
     cliff_house(m, &land, &c, p[2], p[4], tower, z0, rng);
     m.storey = 0;
     let great = max(z0 + tall, roofs + 38.0);
+    m.storey = 3;
     let t = turret(m, &c, tower.x, tower.y, z0 + 11.5, great, 6.4, tip, rng);
     top = max(top, t);
     tower_foot(m, &c, tower, z0, zc);

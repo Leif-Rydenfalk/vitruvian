@@ -167,6 +167,22 @@ impl Room {
         self.solid.push(r);
     }
 
+    /// True if a piece with this footprint would stand inside the room and
+    /// clear of every other piece and of the way to each door.
+    pub fn open(&self, r: [f64; 4]) -> bool {
+        for s in self.solid.iter() {
+            if hits(s, &r) {
+                return false;
+            }
+        }
+        for s in self.clear.iter() {
+            if hits(s, &r) {
+                return false;
+            }
+        }
+        self.r[0] <= r[0] + 1e-6 && self.r[1] <= r[1] + 1e-6 && r[2] <= self.r[2] + 1e-6 && r[3] <= self.r[3] + 1e-6
+    }
+
     /// Tells the room where its windows are, so that curtains, window seats
     /// and the light of the room can answer to them.
     pub fn glazed(mut self, wins: Vec<(bool, f64, f64, f64, f64, f64)>) -> Room {
@@ -3154,6 +3170,161 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
                     m.cube(f.wood, 0.0, 0.0, 0.3, w, 0.06, 0.42);
                 });
             }
+        }
+        // Rooms that many people share: the same pieces, set out in rows.
+        "classroom" | "scriptorium" | "lecture room" | "study hall" => {
+            let along_x = rw >= rd;
+            let (wide, deep) = if along_x { (rw, rd) } else { (rd, rw) };
+            let bw = min(wide * 0.62, 3.8);
+            by_wall!(m, room, z, bw, 0.12, 1.3, true, Side::Middle, {
+                m.el(Kind::Furniture, "board");
+                m.cube(f.dark, 0.0, 0.0, 0.84, bw, 0.035, min(h - 0.55, 2.15));
+                m.cube(f.wood, -0.05, 0.0, 0.79, bw + 0.05, 0.1, 0.85);
+                m.cube(Mat::Linen, bw * 0.2, 0.035, 1.1, bw * 0.45, 0.038, 1.75);
+            });
+            // A desk for two, with 0.9 m of gangway behind each row.
+            let kind = chair_kind(look, rng);
+            let (pw, pd) = (1.3, 0.56);
+            let cols = max(1.0, ((wide - 1.0) / (pw + 0.22)).floor()) as usize;
+            let rows_ = max(1.0, ((deep - 2.0) / (pd + 1.02)).floor()) as usize;
+            for j in 0..rows_ {
+                for i in 0..cols {
+                    let u = lerp(r[0] + 0.4, r[2] - 0.4 - if along_x { pw } else { pd }, if cols == 1 { 0.5 } else { i as f64 / (cols - 1) as f64 });
+                    let v = lerp(r[1] + 1.4, r[3] - 0.7 - if along_x { pd } else { pw }, if rows_ == 1 { 0.5 } else { j as f64 / (rows_ - 1) as f64 });
+                    let (a, b) = if along_x { (pw, pd) } else { (pd, pw) };
+                    let cell = [u, v, u + a, v + b];
+                    if !room.open(cell) {
+                        continue;
+                    }
+                    room.bar_off(cell);
+                    let fr = m.seat(u, v, z, if along_x { 0 } else { 1 });
+                    m.el(Kind::Furniture, "desk");
+                    slab_top(m, f.wood, f, 0.0, 0.0, pw, pd, 0.74, 0.03);
+                    stand(m, f, if modernish(look) { f.metal } else { f.wood }, pw, pd, 0.71, 0.04, 0.025);
+                    decor::books(m, pw * 0.1, pw * 0.34, 0.1, 0.74, 0.06, rng);
+                    decor::papers(m, pw * 0.64, 0.28, 0.742, rng);
+                    for e in [pw * 0.27, pw * 0.73] {
+                        let g = m.seat(e - 0.23, -0.32, 0.0, 0);
+                        chair(m, f, kind);
+                        m.frame = g;
+                    }
+                    m.frame = fr;
+                }
+            }
+            m.check("furnish.route", 1.02, 0.3, false);
+            by_wall!(m, room, z, 1.5, 0.35, 0.55, true, Side::Corner, shelves(m, 1.5, min(h - 0.4, 2.1), f, look, rng));
+        }
+        "ward" | "dormitory" | "treatment room" | "infirmary" => {
+            // Beds along the wall, a locker beside each and a curtain between.
+            let along_x = rw >= rd;
+            let n = max(1.0, (if along_x { rw } else { rd } / 2.3).floor()) as usize;
+            for i in 0..n {
+                let side = if along_x { rw } else { rd } / n as f64;
+                let u = r[0] + if along_x { side * i as f64 + 0.2 } else { 0.4 };
+                let v = r[1] + if along_x { 0.4 } else { side * i as f64 + 0.2 };
+                let (a, b) = if along_x { (1.1, 2.2) } else { (2.2, 1.1) };
+                let cell = [u, v, u + a + 0.6, v + b];
+                if !room.open(cell) {
+                    continue;
+                }
+                room.bar_off(cell);
+                let fr = m.seat(u, v, z, if along_x { 0 } else { 1 });
+                bed(m, 1.0, f, look, 0.1, h, rng);
+                let g = m.seat(1.12, 0.1, 0.0, 0);
+                m.el(Kind::Furniture, "locker");
+                m.cube(Mat::Whitewash, 0.0, 0.0, 0.0, 0.44, 0.44, 0.74);
+                m.cube(f.metal, 0.08, 0.44, 0.5, 0.36, 0.456, 0.54);
+                decor::vessel(m, 0.22, 0.22, 0.74, 0.14, 2, Mat::Glass);
+                m.frame = g;
+                if h > 2.4 {
+                    m.el(Kind::Furniture, "curtain track");
+                    let z1 = z + min(h - 0.3, 2.1);
+                    m.cube(Mat::Chrome, u + a + 0.55, v, z1, u + a + 0.6, v + b, z1 + 0.04);
+                    drape(m, Mat::Curtain, p3(u + a + 0.575, v + b, z1 - 1.75), p3(u + a + 0.575, v + b * 0.35, z1 - 1.75), 1.75, 5, 0.04);
+                }
+                m.frame = fr;
+            }
+            by_wall!(m, room, z, 0.9, 0.5, 0.5, true, Side::Corner, vanity(m, 0.9, f, rng));
+        }
+        "canteen" | "refectory" | "dining hall" | "mess" | "great hall" => {
+            let along_x = rw >= rd;
+            let run = min(if along_x { rw } else { rd } - 1.8, 7.0);
+            let n = max(1.0, ((if along_x { rd } else { rw } - 1.4) / 2.6).floor()) as usize;
+            for i in 0..n {
+                let step = (if along_x { rd } else { rw }) / n as f64;
+                let (u, v) = if along_x {
+                    (r[0] + ((r[2] - r[0]) - run) / 2.0, r[1] + step * i as f64 + step / 2.0 - 0.44)
+                } else {
+                    (r[0] + step * i as f64 + step / 2.0 - 0.44, r[1] + ((r[3] - r[1]) - run) / 2.0)
+                };
+                let (a, b) = if along_x { (run, 0.88) } else { (0.88, run) };
+                let cell = [u - if along_x { 0.0 } else { 0.5 }, v - if along_x { 0.5 } else { 0.0 }, u + a + if along_x { 0.0 } else { 0.5 }, v + b + if along_x { 0.5 } else { 0.0 }];
+                if !room.open(cell) {
+                    continue;
+                }
+                room.bar_off(cell);
+                let fr = m.seat(u, v, z, if along_x { 0 } else { 1 });
+                dining(m, run, 0.88, f, if olden(look) { Look::Medieval } else { look }, i == 0, rng);
+                m.frame = fr;
+            }
+            by_wall!(m, room, z, 2.4, 0.7, 1.0, true, Side::Corner, {
+                m.el(Kind::Furniture, "serving counter");
+                m.cube(f.accent, 0.0, 0.1, 0.0, 2.4, 0.66, 0.88);
+                m.cube(Mat::Chrome, -0.03, 0.06, 0.88, 2.43, 0.7, 0.93);
+                m.cube(Mat::Chrome, 0.0, 0.02, 0.93, 2.4, 0.06, 1.0);
+                for i in 0..4 {
+                    let x = 2.4 * (i as f64 + 0.5) / 4.0;
+                    m.cube(Mat::Steel, x - 0.24, 0.18, 0.9, x + 0.24, 0.56, 0.94);
+                    decor::food(m, x, 0.37, 0.94, rng);
+                }
+                m.cube(Mat::Lamp, 0.1, 0.1, 1.42, 2.3, 0.6, 1.46);
+            });
+        }
+        "assembly hall" | "chapter house" | "church" | "auditorium" | "quiet room" => {
+            // Rows of seats or stalls facing a platform at the far end.
+            let along_x = rw >= rd;
+            let (wide, deep) = if along_x { (rw, rd) } else { (rd, rw) };
+            let stage = min(deep * 0.22, 2.6);
+            m.el(Kind::Slab, "platform");
+            if along_x {
+                m.cube(f.wood, r[0] + 0.2, r[3] - stage, z, r[2] - 0.2, r[3], z + 0.19);
+                room.bar_off([r[0], r[3] - stage - 0.7, r[2], r[3]]);
+            } else {
+                m.cube(f.wood, r[2] - stage, r[1] + 0.2, z, r[2], r[3] - 0.2, z + 0.19);
+                room.bar_off([r[2] - stage - 0.7, r[1], r[2], r[3]]);
+            }
+            let fr = m.seat(if along_x { cx - 0.35 } else { r[2] - stage * 0.5 }, if along_x { r[3] - stage * 0.5 } else { cy + 0.35 }, z + 0.19, if along_x { 2 } else { 3 });
+            if name == "chapter house" || name == "church" || name == "quiet room" {
+                m.el(Kind::Furniture, "lectern");
+                m.lathe(f.wood, 0.35, 0.3, &[(0.24, 0.0), (0.24, 0.05), (0.07, 0.16), (0.07, 1.0), (0.16, 1.08)], 10, 0.0, TAU, 1);
+                m.bar(f.wood, p3(0.35, 0.3, 1.05), p3(0.35, 0.44, 1.18), 0.46, 0.05);
+                decor::books(m, 0.2, 0.5, 0.26, 1.2, 0.07, rng);
+            } else {
+                m.el(Kind::Furniture, "rostrum");
+                m.cube(f.wood, 0.0, 0.0, 0.0, 0.7, 0.5, 1.1);
+                m.cube(f.wood, -0.04, -0.04, 1.1, 0.74, 0.54, 1.16);
+            }
+            m.frame = fr;
+            let kind = if olden(look) { 1 } else { chair_kind(look, rng) };
+            let cols = max(1.0, ((wide - 1.6) / 0.62).floor()) as usize;
+            let rows_ = max(1.0, ((deep - stage - 2.0) / 0.92).floor()) as usize;
+            m.el(Kind::Furniture, "seating");
+            for j in 0..rows_ {
+                for i in 0..cols {
+                    let u = lerp(r[0] + 0.7, r[2] - 0.7 - if along_x { 0.56 } else { 0.62 }, if cols == 1 { 0.5 } else { i as f64 / (cols - 1) as f64 });
+                    let v = lerp(r[1] + 0.9, r[3] - stage - 1.0 - if along_x { 0.62 } else { 0.56 }, if rows_ == 1 { 0.5 } else { j as f64 / (rows_ - 1) as f64 });
+                    let (u, v) = if along_x { (u, v) } else { (v, u) };
+                    let (a, b) = if along_x { (0.56, 0.62) } else { (0.62, 0.56) };
+                    let cell = [u, v, u + a, v + b];
+                    if !room.open(cell) {
+                        continue;
+                    }
+                    let fr = m.seat(if along_x { u } else { u + a }, if along_x { v } else { v }, z, if along_x { 0 } else { 1 });
+                    chair(m, f, kind);
+                    m.frame = fr;
+                }
+            }
+            m.check("furnish.route", 0.3, 0.3, false);
         }
         _ => {}
     }

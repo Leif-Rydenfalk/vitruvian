@@ -8,6 +8,7 @@ use crate::city;
 use crate::compose;
 use crate::croft::{croft, Bound};
 use crate::folk;
+use crate::asks;
 use crate::crag;
 use crate::fuse;
 use crate::hall;
@@ -21,6 +22,7 @@ use crate::historic;
 use crate::math::*;
 use crate::model::*;
 use crate::modern;
+use crate::parcel;
 use crate::planned::*;
 use crate::region;
 use crate::settle::{self, Region};
@@ -68,6 +70,7 @@ entries! {
     "terrace" "Terraced houses" "Homes" "Any style" ("Storeys", 2, 5, 3), ("Houses", 2, 9, 5), "victorian";
     "apartments" "Apartment block" "Homes" "Any style" ("Storeys", 2, 16, 6), ("Width", 30, 90, 46), "invented";
     "pavilion" "Cantilevered house" "Homes" "1930s America" NO, NO, "";
+    "city-lot" "New building on a real lot" "Homes" "New York City zoning, 2024" NO, NO, "";
     "office" "Office building" "Work and public" "Any style" ("Storeys", 2, 16, 6), ("Width", 30, 90, 52), "invented";
     "hotel" "Hotel" "Work and public" "Any style" ("Storeys", 2, 16, 8), ("Width", 30, 90, 50), "invented";
     "school" "School" "Work and public" "Any style" ("Storeys", 1, 5, 3), ("Width", 40, 100, 62), "invented";
@@ -168,6 +171,7 @@ entries! {
     "town" "Walled town" "Settlements" "Europe, 14th century" ("Rings", 3, 7, 4), NO, "";
     "shenzhen" "Shenzhen district" "Settlements" "Pearl River Delta, today" ("Tallest, storeys", 40, 128, 108), ("Half size", 180, 520, 330), "";
     "city" "Modern city" "Settlements" "Today" ("Tallest, storeys", 20, 100, 58), ("Half size", 180, 520, 300), "";
+    "merged" "Merged rules" "Composed" "The rules of several building types merged into one building" NO, NO, "";
     "crag" "Castle and cliff villa" "Composed" "Castle, mountain villa and cliff house on one rock" ("Castle storeys", 4, 12, 7), ("Great tower, m", 50, 160, 92), "";
     "fusion" "Fusion" "Composed" "Any traditions in one building" ("Storeys", 16, 110, 46), ("Width", 34, 70, 46), "";
     "composed" "Composed quarter" "Composed" "Any parts together, each on a lot of its own" NO, ("Lots", 2, 30, 12), "";
@@ -196,13 +200,15 @@ pub struct Spec {
     pub cut: f64,
     /// What a composed scene is made of.
     pub parts: String,
+    /// Rules to keep, as `height<120,rooms>40`.
+    pub rules: String,
     /// Only the outside, without a city around it, to stand among others.
     pub far: bool,
 }
 
 /// Reads `kind=house;style=georgian;seed=3;floors=2;width=11`.
 pub fn parse(text: &str) -> Spec {
-    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: String::new(), build: String::new(), rooms: String::new(), moves: String::new(), climate: String::new(), axis: String::new(), cut: 0.0, parts: String::new(), far: false };
+    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: String::new(), build: String::new(), rooms: String::new(), moves: String::new(), climate: String::new(), axis: String::new(), cut: 0.0, parts: String::new(), rules: String::new(), far: false };
     for part in text.split(';') {
         let mut it = part.splitn(2, '=');
         let key = it.next().unwrap_or("").trim();
@@ -221,6 +227,7 @@ pub fn parse(text: &str) -> Spec {
             "moves" => s.moves = value.to_string(),
             "climate" => s.climate = value.to_string(),
             "axis" => s.axis = value.to_string(),
+            "rules" => s.rules = value.to_string(),
             "parts" => s.parts = value.to_string(),
             "cut" => s.cut = value.parse::<f64>().unwrap_or(0.0),
             _ => {}
@@ -549,11 +556,29 @@ fn plot_of(m: &mut Model, bound: Bound, house: [f64; 4], plot: [f64; 4], door: f
     croft(m, bound, house, plot, door, &|_, _| -0.02, rng);
 }
 
+/// Builds what is asked for. Rules in the request start a search for a
+/// variation that keeps them.
 pub fn build(spec: &Spec) -> Option<Model> {
+    if spec.rules.trim().is_empty() {
+        return one(spec);
+    }
+    let e = entry(&spec.kind)?;
+    let first = asks::Try { seed: spec.seed, floors: within(spec.floors, e.floors), width: within(spec.width, e.width) };
+    let open = |given: i32, r: (&'static str, i32, i32, i32)| if given == 0 && r.2 > r.1 { Some((r.1, r.2)) } else { None };
+    let make = |t: asks::Try| {
+        one(&Spec {
+            seed: t.seed, floors: t.floors, width: t.width, rules: String::new(), kind: spec.kind.clone(), moves: spec.moves.clone(), style: spec.style.clone(), shape: spec.shape.clone(),
+            build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), ..*spec
+        })
+    };
+    asks::solve(&spec.rules, first, open(spec.floors, e.floors), open(spec.width, e.width), &make)
+}
+
+fn one(spec: &Spec) -> Option<Model> {
     let e = entry(&spec.kind)?;
     // Examples become the moves that they stand for.
     let words = examples::expand(&spec.kind, &spec.moves, spec.seed);
-    let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), ..*spec };
+    let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), rules: String::new(), ..*spec };
     let spec = &whole;
     let mut m = Model::new();
     let m = &mut m;
@@ -573,7 +598,7 @@ pub fn build(spec: &Spec) -> Option<Model> {
     let planned = e.group == "Homes" || e.group == "Work and public" || e.group == "Towers";
     let mut business = false;
     let civic_ = ["apartments", "office", "hotel", "school", "hospital"].contains(&id);
-    if planned && id != "pavilion" && id != "factory" && !civic_ {
+    if planned && id != "pavilion" && id != "factory" && id != "city-lot" && !civic_ {
         let r = if e.group == "Towers" { wide * 1.6 } else if id == "house" { 24.0 } else { wide * 0.9 + 12.0 };
         m.ground(if id == "terrace" { 60.0 } else { r }, Mat::Grass);
     }
@@ -581,6 +606,7 @@ pub fn build(spec: &Spec) -> Option<Model> {
     let half = PI / 2.0;
     let height = match id {
         _ if e.group == "Houses" => dwelling(m, spec, &st, wide, fl, rng),
+        "city-lot" => parcel::build(m, &spec.parts, rng),
         "terrace" => {
             let n = wide as usize;
             let mut t = 0.0;
@@ -653,6 +679,7 @@ pub fn build(spec: &Spec) -> Option<Model> {
             let (_, _) = city::build(m, &city::Asks { x: 210.0, y: 210.0, high: fl * 2 / 3, old: 0.2, flyover: false, keep }, rng);
             t
         }
+        "merged" => crate::blend::build(m, &spec.parts, rng),
         "crag" => crag::build(m, &spec.moves, wide, fl, rng),
         "fusion" => fuse::build(m, &spec.moves, &spec.parts, wide, fl, spec.seed, rng),
         "composed" => compose::build(m, &spec.parts, wide as usize, spec.seed, rng),
@@ -931,18 +958,27 @@ fn finish(m: &mut Model, e: &Entry, spec: &Spec, height: f64, business: bool) ->
         }
     }
     // The highest point that was built, spires and towers included.
-    let mut top = 0.0;
+    let mut top: f64 = 0.0;
     for el in m.elems.iter() {
         if el.kind == Kind::Terrain || el.kind == Kind::Tree || e.group == "Settlements" {
             continue;
         }
         for r in el.ranges.iter() {
             for v in r.start..r.start + r.count {
-                top = max(top, m.bufs[r.mat].pos[v * 3 + 2] as f64);
+                let q = &m.bufs[r.mat].pos;
+                // A city around the building does not count.
+                if let Some(f) = m.focus {
+                    let (x, y) = (q[v * 3] as f64, q[v * 3 + 1] as f64);
+                    if x < f[0] - 1.0 || y < f[1] - 1.0 || x > f[3] + 1.0 || y > f[4] + 1.0 {
+                        continue;
+                    }
+                }
+                top = max(top, q[v * 3 + 2] as f64);
             }
         }
     }
     let height = max(top, if e.group == "Settlements" { height } else { 0.0 });
+    m.top = height;
     m.fact("Height", format!("{} m", (height * 10.0) as i64 as f64 / 10.0));
     m.lod = 0;
     let out = std::mem::replace(m, Model::new());
