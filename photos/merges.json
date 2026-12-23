@@ -321,7 +321,7 @@
    },
    {
     "note": "A throne room of Gothic and Chinese rules",
-    "hash": "kind=room-merge&seed=3&parts=as-gothic*2,as-chinese*1&moves=in-throne,settle"
+    "hash": "kind=room-merge&seed=3&parts=as-gothic*2,as-chinese*1&moves=in-throne,settle,long-room"
    }
   ]
  }

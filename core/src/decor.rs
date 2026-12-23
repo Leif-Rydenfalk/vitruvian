@@ -1290,7 +1290,11 @@ pub fn framed(m: &mut Model, l: &Line, s: &Scheme, u: f64, z0: f64, w: f64, h: f
     m.block(frame, l, a, b, -0.05, 0.014, z0, z0 + h);
     if gilt {
         // A moulded frame with a raised outer edge.
-        m.block(frame, l, a - 0.02, b + 0.02, -0.072, -0.04, z0 - 0.02, z0 + h + 0.02);
+        // Four strips, so that the picture shows between them.
+        m.block(frame, l, a - 0.02, b + 0.02, -0.072, -0.04, z0 - 0.02, z0 + 0.03);
+        m.block(frame, l, a - 0.02, b + 0.02, -0.072, -0.04, z0 + h - 0.03, z0 + h + 0.02);
+        m.block(frame, l, a - 0.02, a + 0.03, -0.072, -0.04, z0 + 0.03, z0 + h - 0.03);
+        m.block(frame, l, b - 0.03, b + 0.02, -0.072, -0.04, z0 + 0.03, z0 + h - 0.03);
     }
     let kinds: [u8; 6] = match s.look {
         Look::Modern | Look::Minimal | Look::MidCentury | Look::HighTech | Look::Deco => [3, 3, 3, 0, 4, 3],

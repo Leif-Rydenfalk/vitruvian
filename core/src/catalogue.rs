@@ -180,7 +180,7 @@ entries! {
     "crag" "Castle and cliff villa" "Composed" "Castle, mountain villa and cliff house on one rock" ("Castle storeys", 4, 12, 7), ("Great tower, m", 50, 160, 92), "";
     "art-tower" "Tower from works of art" "Composed" "Rules of art and of real towers, merged in seven ways" ("Storeys", 12, 80, 38), ("Width", 34, 60, 46), "";
     "art-town" "Gothic future town" "Composed" "Rules of art over a whole town" ("Storeys of the towers", 20, 80, 44), ("Width", 260, 520, 380), "";
-    "room-merge" "Merged interior" "Composed" "The rules of two styles in one room" NO, ("Width, m", 3, 20, 9), "";
+    "room-merge" "Merged interior" "Composed" "The rules of two styles in one room" NO, ("Width, m", 3, 20, 8), "";
     "fusion" "Fusion" "Composed" "Any traditions in one building" ("Storeys", 16, 110, 46), ("Width", 34, 70, 46), "";
     "composed" "Composed quarter" "Composed" "Any parts together, each on a lot of its own" NO, ("Lots", 2, 30, 12), "";
     "metropolis" "Metropolis" "Settlements" "A whole city by a river" ("Tallest, m", 160, 800, 420), ("Across, m", 2000, 8000, 4000), "";

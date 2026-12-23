@@ -779,8 +779,13 @@ pub fn merged(m: &mut Model, parts: &str, text: &str, wide: f64, rng: &mut Rng) 
     let mates = crate::looks::read(parts, rng);
     let i = crate::looks::ORDER.iter().position(|l| *l == mates[0].0).unwrap_or(0);
     let mut words = format!("{},{}", text, LOOKS[i].0);
-    if !text.contains("-room") {
-        words.push_str(",palatial-room");
+    // What was not said is chosen so that both books can be seen at once: a
+    // rich room, about as wide as it is deep, with daylight.
+    for (family, usual) in [(MEANS, "palatial-room"), (SHAPES, "square-room"), (DAYLIGHT, "window-bay")] {
+        if !text.split(',').any(|w| family.iter().any(|f| f.0 == w.trim())) {
+            words.push(',');
+            words.push_str(usual);
+        }
     }
     one(m, &words, mates, wide, rng)
 }
