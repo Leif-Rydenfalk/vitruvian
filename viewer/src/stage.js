@@ -406,13 +406,16 @@ export class Stage {
     return { index: list[lo][2], kind, name, storey: e[1], material: this.materials[hit.object.userData.material].name }
   }
 
+  /** Marks one element, or a list of them, in red. `null` clears the marks. */
   mark(index) {
     this.edge.geometry.dispose()
     this.edge.geometry = new THREE.BufferGeometry()
     if (index !== null) {
-      const e = this.model.elements[index]
       const parts = []
-      for (let k = 2; k < e.length; k += 3) parts.push(this.model.meshes[e[k]].position.subarray(e[k + 1] * 3, (e[k + 1] + e[k + 2]) * 3))
+      for (const one of Array.isArray(index) ? index : [index]) {
+        const e = this.model.elements[one]
+        for (let k = 2; k < e.length; k += 3) parts.push(this.model.meshes[e[k]].position.subarray(e[k + 1] * 3, (e[k + 1] + e[k + 2]) * 3))
+      }
       const all = new Float32Array(parts.reduce((n, p) => n + p.length, 0))
       let at = 0
       for (const p of parts) all.set(p, at), (at += p.length)
