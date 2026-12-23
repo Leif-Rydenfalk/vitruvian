@@ -808,7 +808,10 @@ fn one(m: &mut Model, text: &str, mates: Vec<(Look, f64)>, wide: f64, rng: &mut 
     m.cube(s.stone, -t, -t, -0.3, w + t, d + t, 0.0);
     let dw = min(1.05, w * 0.4);
     let du = w / 2.0 - dw / 2.0;
-    let corners = [p2(0.0, 0.0), p2(w, 0.0), p2(w, d), p2(0.0, d)];
+    // The walls stand outside the room: their inner faces are where `Room`
+    // believes them to be, so what hangs on a wall hangs on its surface.
+    let (side, far) = (t / 2.0 - 0.07, t / 2.0 - 0.19);
+    let corners = [p2(-side, -side), p2(w + side, -side), p2(w + side, d + far), p2(-side, d + far)];
     // Windows: on the far wall, and on the sides when asked for.
     let (sill, head) = (limit(h * 0.22, 0.4, 1.1), limit(h * 0.78, 1.6, 3.2));
     let (sill, head) = if p[3] == 3 { (0.06, limit(h * 0.86, 1.8, 3.6)) } else { (sill, head) };
@@ -827,16 +830,16 @@ fn one(m: &mut Model, text: &str, mates: Vec<(Look, f64)>, wide: f64, rng: &mut 
         let run = if q % 2 == 0 { w } else { d };
         let mut opens: Vec<Open> = Vec::new();
         if q == 0 {
-            opens.push(door(du, dw, limit(h * 0.72, 2.05, 3.2)));
+            opens.push(door(du + side, dw, limit(h * 0.72, 2.05, 3.2)));
         }
         if q == 2 && glass {
             let ww = min(run / (bays as f64 + 0.8), 1.5);
             for i in 0..bays {
                 let u = lerp(run * 0.5 - (bays as f64 - 1.0) * ww * 0.9, run * 0.5 + (bays as f64 - 1.0) * ww * 0.9, if bays == 1 { 0.5 } else { i as f64 / (bays - 1) as f64 });
                 opens.push(if olden(look) {
-                    void(u - ww / 2.0, ww, sill, head, if look == Look::Gothic { Top::Pointed } else { Top::Round })
+                    void(u + side - ww / 2.0, ww, sill, head, if look == Look::Gothic { Top::Pointed } else { Top::Round })
                 } else {
-                    window(u - ww / 2.0, ww, sill, head)
+                    window(u + side - ww / 2.0, ww, sill, head)
                 });
                 wins.push((false, d, run - u, ww, sill, head));
                 m.spaces[sp].glazing += ww * (head - sill);
