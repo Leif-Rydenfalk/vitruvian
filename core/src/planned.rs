@@ -1231,7 +1231,7 @@ fn shaft_for(form: Form, floors: usize, width: f64, homes: bool) -> Shaft {
             // Wide enough for the core and a ring of rooms
             // around it, and no wider than daylight reaches.
             let need = root((cw + 14.0) * (cd + 14.0));
-            w = max(need, min(width, (cd + 25.0) / 0.85));
+            w = max(need, min(width, (cd + 25.0) / 0.97));
             d = w;
         } else if form == Form::Triangle {
             w = max(width, cw * 1.75);

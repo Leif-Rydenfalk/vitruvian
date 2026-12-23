@@ -157,6 +157,7 @@ async function make(keep) {
   drawRuler()
   const facts = model.facts.filter(f => ['Height', 'Rooms', 'Dwellings', 'Houses', 'Buildings'].includes(f[0])).map(f => `${f[0].toLowerCase()} ${f[1]}`)
   drawDesign()
+  drawPanel()
   say(`${model.triangles.toLocaleString('en')} triangles in ${Math.round(took)} ms, ${facts.reverse().join(', ')}.`)
   const tested = model.checks.reduce((n, c) => n + c.tested, 0)
   const failed = model.checks.reduce((n, c) => n + c.failed, 0)
@@ -239,6 +240,23 @@ for (const k of ['beds', 'baths']) $(`#${k}`).onchange = e => {
 for (const k of ['shape', 'build', 'climate', 'axis']) $(`#${k}`).onchange = e => {
   spec[k] = e.target.value
   make(true)
+}
+
+// The panel holds what can be asked for; it starts open where there is room.
+let panel = innerWidth > 900
+function drawPanel() {
+  const any = !$('#design').hidden || !$('#brief').hidden
+  $('#design-of').hidden = !any
+  $('#panel').hidden = !panel || !any
+  press('#design-of', panel)
+}
+$('#design-of').onclick = () => {
+  panel = !panel
+  drawPanel()
+}
+$('[data-close=panel]').onclick = () => {
+  panel = false
+  drawPanel()
 }
 
 // The design: one move from each family, or a number for all of them.
