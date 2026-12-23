@@ -8,7 +8,7 @@
 //! merged into one skin — and the wall and the moat are curves that follow
 //! where the stems stand, not a square drawn round them.
 
-use crate::art::{read as art_read, GLASS, LOBES, POINT};
+use crate::art::{read as art_read, BLOOM, GLASS, LOBES, POINT, RIBS, TAPER};
 use crate::bloom::{body, planned_tower};
 use crate::gothic::{chained_bridge, spiked_parapet, Kit};
 use crate::grammar::{Grammar, Move};
@@ -173,7 +173,20 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
 
     // ------------------------------------------------------------- the art
     let (parts, way) = books(p[BOOK]);
-    let (art, verdicts) = art_read(parts, way, rng);
+    let (mut art, verdicts) = art_read(parts, way, rng);
+    // The books give the form; the castle gives the matter and the two rules
+    // no castle breaks. A castle is cut stone with metal in it and glass set
+    // deep, and it ends in a point, never in a flower: so the skin of every
+    // layer is overruled, BLOOM is put down and POINT is put up, and the
+    // shaft is told to draw in as it rises.
+    for i in 0..art.layers.len() {
+        let l = &mut art.layers[i];
+        l.mats = if i % 2 == 0 { [wall, Mat::DarkMetal, Mat::Glass] } else { [Mat::Granite, metal, Mat::Glass] };
+        l.v[BLOOM] = min(l.v[BLOOM], 0.22);
+        l.v[POINT] = max(l.v[POINT], 0.62 + 0.12 * (i % 3) as f64);
+        l.v[TAPER] = max(l.v[TAPER], 0.3);
+        l.v[RIBS] = max(l.v[RIBS], 4.0);
+    }
     let mut names: Vec<String> = Vec::new();
     for l in art.layers.iter() {
         names.push(l.name.clone());
@@ -239,14 +252,16 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
         _ => 6,
     };
     let ring = max(ward * 0.62, core * 0.92);
-    let srad = limit(ring * 0.3, 5.0, 13.0);
+    // A stem whose own spire can reach the keep’s is not a lesser stem, and
+    // the spire grows with the width, so the width is what has to be held.
+    let srad = limit(ring * 0.2, 4.2, 8.6);
     let mut stems: Vec<(V2, f64, f64)> = Vec::new();
     for i in 0..count {
         let (a, out) = stand(&p, i, count);
         let q = ring * out;
         let at = p2(q * cos(a), q * sin(a));
         // No two the same height: a ring of equals is a fence, not a castle.
-        let tall = 5.0 + 3.6 * ((i * 5) % 7) as f64 / 6.0 + if p[STEM] == 4 { 3.0 } else { 0.0 };
+        let tall = 4.0 + 3.4 * ((i * 5) % 7) as f64 / 6.0 + if p[STEM] == 4 { 2.4 } else { 0.0 };
         let r = srad * (0.8 + 0.3 * ((i * 3) % 5) as f64 / 4.0);
         stems.push((at, r, tall));
     }
@@ -482,7 +497,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
     top = max(top, gh + ward * 0.08);
 
     // The frame holds the castle and the water round it, and nothing else.
-    let hold = (ring + srad * 1.25) * 1.34;
+    let hold = (ring + srad * 1.25) * 1.1;
     m.focus = Some([-hold, -hold, deep, hold, hold, max(top, high)]);
     m.fact("Keep", format!("{} storeys, {} m across, {} stems", storeys, (kr * 2.0) as i64, count));
     max(top, high)
