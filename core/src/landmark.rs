@@ -111,6 +111,8 @@ struct Cx {
     metal: Mat,
     hole: usize,
     lit: bool,
+    /// See-through glass, for shells that are only a net.
+    clear: bool,
     seed: u64,
     far: bool,
     /// The most cells on one surface.
@@ -177,7 +179,7 @@ fn strap(m: &mut Model, mat: Mat, s: &Shell, n: usize, path: &dyn Fn(f64) -> (f6
     }
 }
 
-const CELL: [(f64, f64); 13] = [(2.1, 2.1), (1.5, 2.8), (3.4, 4.6), (4.0, 4.0), (5.0, 5.0), (1.5, 5.0), (3.0, 3.0), (4.2, 1.9), (2.6, 3.4), (3.4, 3.4), (3.0, 3.0), (4.6, 4.6), (4.2, 3.6)];
+const CELL: [(f64, f64); 13] = [(2.1, 2.1), (1.5, 2.8), (3.4, 4.6), (4.0, 4.0), (5.0, 5.0), (1.5, 5.0), (1.9, 3.3), (4.2, 1.9), (2.6, 3.4), (3.4, 3.4), (3.0, 3.0), (4.6, 4.6), (4.2, 3.6)];
 const GLASSY: [usize; 7] = [3, 4, 5, 7, 9, 11, 12];
 
 /// Puts a skin on a surface that is about `lu` by `lv` metres. Rows go up.
@@ -233,7 +235,7 @@ fn clad(m: &mut Model, c: &Cx, s: &Shell, k: usize, lu: f64, lv: f64, keep: Keep
                     }
                     continue;
                 }
-                let mut mat = if glassy { Mat::Glazing } else { c.mat };
+                let mut mat = if glassy && c.clear { Mat::Glass } else if glassy { Mat::Glazing } else { c.mat };
                 if glassy && (holed || k == 11 && i % 5 == 4) {
                     mat = c.mat;
                 }
@@ -296,12 +298,12 @@ fn clad(m: &mut Model, c: &Cx, s: &Shell, k: usize, lu: f64, lv: f64, keep: Keep
         }
         2 | 8 => {
             // Joints are thin lines, a little darker than the panels.
-            let j_ = if k == 2 { c.metal } else { Mat::Granite };
+            let j_ = if [Mat::Whitewash, Mat::Marble, Mat::Limestone, Mat::Concrete].contains(&c.mat) { Mat::Granite } else if c.mat == Mat::Titanium { Mat::Steel } else { c.metal };
             for j in 0..ends {
-                s.rib(m, j_, j, 0, 1, 0.06, 0.16, &ok);
+                s.rib(m, j_, j, 0, 1, 0.045, 0.16, &ok);
             }
             for i in 1..rows {
-                strap_row(m, j_, s, i, 0.06, &ok);
+                strap_row(m, j_, s, i, 0.045, &ok);
             }
             if k == 8 {
                 for i in 0..rows {
@@ -344,7 +346,7 @@ fn clad(m: &mut Model, c: &Cx, s: &Shell, k: usize, lu: f64, lv: f64, keep: Keep
             }
         }
         6 => {
-            let w = min(cu, cv);
+            let w = min(cu, cv * 0.577) * 1.43;
             for i in 0..rows {
                 for j in 0..cols {
                     if !ok(i, j) {
@@ -506,7 +508,7 @@ fn disc(m: &mut Model, mat: Mat, s: &Shell, u: f64, v: f64, r: f64, d: f64, lu: 
 
 /// Pillows of clear film in hexagons of steel.
 fn cushions(m: &mut Model, c: &Cx, s: &Shell, lu: f64, lv: f64, keep: Keep) {
-    let w = max(2.8, root(lu * lv / 1500.0));
+    let w = max(min(4.6, max(1.8, c.r * 0.07)), root(lu * lv / 1300.0));
     let nr = max(2.0, (lu / (1.5 * w)).floor()) as usize;
     let nc = max(if s.closed { 6.0 } else { 2.0 }, (lv / (1.732 * w) + 0.5).floor()) as usize;
     let (du, dv) = (1.0 / nr as f64, 1.0 / nc as f64);
@@ -528,7 +530,7 @@ fn cushions(m: &mut Model, c: &Cx, s: &Shell, lu: f64, lv: f64, keep: Keep) {
             let top = add(o, mul(n, w * 0.2));
             let half = |q: usize| mix(top, pt(s, at(q).0, at(q).1, 0.0), 0.62);
             let clear = noise(i as f64 * 1.7, j as f64 * 2.9, c.seed) > if c.mat == Mat::Whitewash { 2.0 } else { 0.72 };
-            let mat = if c.lit && noise(i as f64 * 3.1, j as f64, c.seed) > 0.6 { Mat::Lamp } else if clear { Mat::Glazing } else { film };
+            let mat = if c.lit && noise(i as f64 * 3.1, j as f64, c.seed) > 0.6 { Mat::Lamp } else if clear { film } else if c.mat == Mat::Whitewash { film } else { Mat::Glazing };
             m.el(Kind::CurtainWall, "air cushion");
             for q in 0..6 {
                 let (a, b) = (pt(s, at(q + 1).0, at(q + 1).1, 0.0), pt(s, at(q).0, at(q).1, 0.0));
@@ -541,7 +543,7 @@ fn cushions(m: &mut Model, c: &Cx, s: &Shell, lu: f64, lv: f64, keep: Keep) {
             m.el(Kind::Beam, "cushion frame");
             for q in 0..3 {
                 let (a, b) = (pt(s, at(q).0, at(q).1, 0.02), pt(s, at(q + 1).0, at(q + 1).1, 0.02));
-                m.limb(if c.mat == Mat::Titanium { Mat::Steel } else { c.mat }, a, b, w * 0.05, w * 0.05, 5);
+                m.limb(if c.mat == Mat::Titanium { Mat::Whitewash } else { c.mat }, a, b, w * 0.034, w * 0.034, 5);
             }
         }
     }
@@ -733,7 +735,7 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
             let turn = 0.10 + 0.08 * c.k[0];
             for (x, s, lean) in [(-0.36, 1.0, -turn), (0.4, 0.84, turn)] {
                 m.place(x * r, 0.0, m.frame.z, lean);
-                let (w, l) = (r * 0.3 * s, r * 0.62 * s);
+                let (w, l) = (r * 0.34 * s, r * 0.72 * s);
                 sail(m, 0.0, -r * 0.5 * s, w * 0.8, l * 0.9, h * 0.62 * s, 1.0);
                 sail(m, 0.0, -r * 0.02 * s, w, l * 1.1, h * s, 1.0);
                 sail(m, 0.0, r * 0.5 * s, w * 0.86, l * 0.8, h * 0.7 * s, 1.0);
@@ -746,7 +748,7 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
             sail(m, 0.0, 0.0, r * 0.12, r * 0.24, h * 0.26, 1.0);
             sail(m, 0.0, r * 0.2, r * 0.1, r * 0.2, h * 0.2, -1.0);
             m.place(0.0, 0.0, z, 0.0);
-            foot(r * 1.12, r * 1.08, false, r * 0.75)
+            foot(r * 1.02, r * 1.06, false, r * 0.75)
         }
         1 => {
             let d = r * 0.62;
@@ -802,7 +804,7 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
                 let at = |u: f64, v: f64| -> V3 {
                     let v = if hand > 0.0 { v } else { 1.0 - v };
                     let a = from + hand * v * TAU;
-                    let long = 0.62 + 0.38 * v + tail * v * v * v * v * v * v;
+                    let long = 0.54 + 0.46 * v + tail * v * v * v * v * v * v;
                     let g = u * PI * 0.5;
                     let q = w * long * (0.35 * (1.0 - u) + 0.65 * cos(g));
                     p3(x + q * cos(a), y + q * sin(a) * 0.86, h * (0.72 + 0.28 * v) * sin(g) * (1.0 - tail * 0.12 * v * (1.0 - u)))
@@ -813,8 +815,8 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
                 m.el(Kind::Roof, "skylight");
                 m.lathe(Mat::Glazing, x, y, &[(w * 0.09, h * 0.99), (0.0, h * 1.09)], 7, 0.0, TAU, 0);
             };
-            curl(m, -r * 0.3, 0.0, r * 0.64, h, -1.9 + 0.5 * c.k[0], 1.0, 0.75);
-            curl(m, r * 0.5, r * 0.06, r * 0.44, h * (0.52 + 0.2 * c.k[1]), -0.9 + 0.5 * c.k[2], -1.0, 0.6);
+            curl(m, -r * 0.3, 0.0, r * 0.64, h, 2.4 + 0.5 * c.k[0], 1.0, 0.75);
+            curl(m, r * 0.5, r * 0.06, r * 0.44, h * (0.52 + 0.2 * c.k[1]), 0.2 + 0.5 * c.k[2], -1.0, 0.6);
             curl(m, r * 0.12, -r * 0.42, r * 0.3, h * 0.3, 2.6, 1.0, 0.9);
             foot(r * 1.12, r * 0.86, true, r * 0.7)
         }
@@ -910,7 +912,7 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
                         let crest = 0.45 + 0.55 * mag(sin(e * PI));
                         let lim = n as f64 * crest * (0.4 + 0.18 * y as f64) * (0.82 + 0.3 * noise(x as f64 * 1.3, y as f64 * 2.1, c.seed));
                         let under = z == 0 || taken.contains(&(x, y, z - 1)) || taken.contains(&(x + 1, y, z - 1)) || taken.contains(&(x, y + 1, z - 1));
-                        if (z as f64) < lim && under && (z < 2 || noise(x as f64 * 5.1 + z as f64 * 3.3, y as f64 * 4.7, c.seed + 9) > 0.3) {
+                        if (z as f64) < lim && under && (z < 2 || noise(x as f64 * 5.1 + z as f64 * 3.3, y as f64 * 4.7, c.seed + 9) > 0.4) {
                             taken.push((x, y, z));
                         }
                     }
@@ -1049,10 +1051,11 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
                     let tall = h * top;
                     let sh = sheet(m, &Cx { cap: 380.0, ..*c }, k, tall * 1.15, r * wide * 1.6, 0.45, &|u, v| {
                         let s = 2.0 * v - 1.0;
-                        let leaf = root(max(0.0, 1.0 - u * u * u)) * (0.72 + 0.5 * sin(min(1.0, u * 1.25) * PI * 0.75));
-                        let q = r * (r0 + 0.12 * sin(u * PI) + lean * u * u) - r * 0.11 * s * s * leaf;
+                        let leaf = lerp(root(1.0 - u), 1.0 - u * u, 0.45) * (0.82 + 0.42 * sin(u * PI * 0.8));
+                        // A keel runs up the middle of each leaf.
+                        let q = r * (r0 + 0.12 * sin(u * PI) + lean * u * u) - r * (0.10 * s * s + 0.05 * mag(s)) * leaf;
                         let t = r * wide * leaf * s;
-                        p3(q * cx - t * cy, q * cy + t * cx, tall * u * (1.0 - 0.05 * s * s))
+                        p3(q * cx - t * cy, q * cy + t * cx, tall * u)
                     });
                     let _ = sh;
                     if ring == 0 {
@@ -1421,7 +1424,7 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
                 for j in 0..i {
                     let d = len(sub(o[i], o[j]));
                     if mag(d - side) < side * 0.04 || i == 8 {
-                        pipe(m, c.metal, &vec![o[i], mix(o[i], o[j], 0.5), o[j]], &|_| q * 0.17, 14);
+                        pipe(m, if c.mat == Mat::Whitewash { Mat::Whitewash } else { Mat::Titanium }, &vec![o[i], mix(o[i], o[j], 0.5), o[j]], &|_| q * 0.17, 14);
                     }
                 }
             }
@@ -1512,10 +1515,10 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
         }
         22 => {
             // Each bar rests on the ends of bars below, at sixty degrees.
-            let long = r * 0.4;
+            let long = r * 0.44;
             let (w, tall) = (min(9.5, long * 0.26), min(h / 4.0, 21.0));
             let levels = max(2.0, (h / tall + 0.3).floor()) as usize;
-            let step = long * 1.72;
+            let step = long * 1.36;
             for f in 0..levels {
                 for i in 0..3i64 {
                     for j in 0..3i64 {
@@ -1547,7 +1550,7 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
                     }
                 }
             }
-            foot(r * 1.5, r * 1.3, false, r * 0.9)
+            foot(r * 1.42, r * 1.22, false, r * 0.8)
         }
         23 => {
             // Ribs run between two tips, and the lid opens over the globe.
@@ -1816,7 +1819,7 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
             let grow = |t: f64| 0.1 + 0.9 * t * t * (0.4 + 0.6 * t);
             let line = |t: f64| {
                 let g = grow(t);
-                let a = -1.9 - (1.0 - t) * turns * TAU;
+                let a = -3.35 - (1.0 - t) * turns * TAU;
                 p3(r * 0.52 * g * cos(a), r * 0.52 * g * sin(a) + r * 0.08, h * (0.36 + 0.40 * (1.0 - t) * (1.0 - t)))
             };
             let mut pts = Vec::new();
@@ -2002,6 +2005,28 @@ fn doors(m: &mut Model, c: &Cx, y: f64, z: f64) {
     }
     m.cube(Mat::Glazing, -w, -y - d, z + 2.7, w, -y - d + 0.05, z + t);
     m.cube(c.metal, -w, -y - d - 0.04, z + 2.58, w, -y - d + 0.1, z + 2.72);
+    let sort = c.seed % 3;
+    if sort == 1 {
+        // A half round hood.
+        m.el(Kind::Vault, "entrance hood");
+        let sp = Spine::path(2, &|e| p3(0.0, lerp(-y - d - 2.4, -y + 4.0, e), z));
+        let arch = |q: f64| { let mut v = Vec::new(); for i in 0..25 { let a = i as f64 / 24.0 * PI; v.push(((w + q) * cos(a), (t + q) * root(max(0.0, sin(a))))); } v };
+        sweep(m, c.mat, &sp, &|_| { let mut v = arch(0.45); let mut b = arch(0.05); b.reverse(); v.append(&mut b); v }, 0);
+        return;
+    }
+    if sort == 2 {
+        // A frame that leans out over the steps.
+        m.el(Kind::Roof, "entrance portal");
+        let (y0, y1) = (-y + 4.0, -y - d - 3.4);
+        for s in [-1.0, 1.0] {
+            let (a, b, e) = (s * w, s * (w + 1.0), 0.5 * s);
+            let q = [p3(a, y1 + 1.6, z), p3(a + e, y1 + 1.6, z), p3(a + e, y0, z), p3(a, y0, z), p3(b, y1, z + t + 0.9), p3(b + e, y1, z + t + 0.9), p3(b + e, y0, z + t + 0.5), p3(b, y0, z + t + 0.5)];
+            if s > 0.0 { m.hexa(c.mat, q); } else { m.hexa(c.mat, [q[1], q[0], q[3], q[2], q[5], q[4], q[7], q[6]]); }
+        }
+        let g = w + 1.5;
+        m.hexa(c.mat, [p3(-g, y1, z + t + 0.4), p3(g, y1, z + t + 0.4), p3(g, y0, z + t), p3(-g, y0, z + t), p3(-g, y1, z + t + 0.95), p3(g, y1, z + t + 0.95), p3(g, y0, z + t + 0.5), p3(-g, y0, z + t + 0.5)]);
+        return;
+    }
     m.el(Kind::Roof, "entrance roof");
     m.cube(c.mat, -w - 1.2, -y - d - 2.6, z + t, w + 1.2, -y + 4.0, z + t + 0.35);
     m.cube(Mat::Lamp, -w, -y - d - 1.4, z + t - 0.04, w, -y - d - 1.2, z + t);
@@ -2347,7 +2372,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) -> 
     for x in k.iter_mut() {
         *x = rng.unit();
     }
-    let c = Cx { r: wide * 0.5, h: high, mat, metal, hole: p[3], lit: lit == 2, seed, far, cap: if far { 240.0 } else { 3600.0 }, k };
+    let c = Cx { r: wide * 0.5, h: high, mat, metal, hole: p[3], lit: lit == 2, clear: [21, 23].contains(&kind) && [4, 9].contains(&coat), seed, far, cap: if far { 240.0 } else { 3600.0 }, k };
     // Capsules, coins and balls keep their shape whatever the width says.
     m.place(0.0, 0.0, LIFT[base], 0.0);
     let f = mass(m, &c, kind, coat, rng);
@@ -2363,7 +2388,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) -> 
     }
     m.close();
     m.lot = Some([-l.x, -l.south, l.x, l.north]);
-    m.focus = Some([-f.a - 4.0, -reach - 2.0, 0.0, f.a + 4.0, f.b, high + LIFT[base]]);
+    m.focus = Some([-f.a * 0.9, -f.b * 0.8, 0.0, f.a * 0.9, f.b * 0.8, high + LIFT[base]]);
     m.fact("Width", format!("{} m", (f.a * 2.0) as i64));
     GRAMMAR.describe(m, &p);
     high + LIFT[base]
