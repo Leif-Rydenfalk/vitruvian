@@ -89,6 +89,9 @@ pub fn audit(m: &mut Model, business: bool, se: bool) {
                 m.check("se.exit.travel.shop", best, 40.0, true);
             } else {
                 m.check("se.exit.travel.work", best, 60.0, true);
+                if best > 60.0 {
+                    println!("FAR {} storey={} level={:.1} load={:.1} c0=({:.1},{:.1}) c2=({:.1},{:.1}) best={:.2} doors={}", m.spaces[s].name, m.spaces[s].storey, m.spaces[s].level, m.spaces[s].load, m.spaces[s].corners[0].x, m.spaces[s].corners[0].y, m.spaces[s].corners[2].x, m.spaces[s].corners[2].y, best, touch[s].len());
+                }
             }
         }
         if best < far / 2.0 {

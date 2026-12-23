@@ -551,7 +551,7 @@ fn fitout(m: &mut Model, d: &Dress, name: &str, across: f64, room: f64, z: f64, 
     // Lines of light across the unit.
     let rows = max(1.0, (deep / 3.2).floor()) as usize;
     for i in 0..rows {
-        let y = (deep * (i as f64 + 0.5) / rows as f64);
+        let y = deep * (i as f64 + 0.5) / rows as f64;
         m.cube(Mat::Lamp, x0 + 0.4, y - 0.08, z + clear - 0.26, x1 - 0.4, y + 0.08, z + clear - 0.22);
     }
     match name {
@@ -577,7 +577,7 @@ fn fitout(m: &mut Model, d: &Dress, name: &str, across: f64, room: f64, z: f64, 
                 let (ya, yb) = ((0.9), (2.9));
                 m.cube(d.frame, x, min(ya, yb), z + 0.02, x + 0.7, max(ya, yb), z + 0.95);
                 m.cube(Mat::Worktop, x - 0.05, min(ya, yb), z + 0.95, x + 0.75, max(ya, yb), z + 1.0);
-                m.cube(Mat::Screen, x + 0.2, (1.0), z + 1.0, x + 0.5, (1.05), z + 1.35);
+                m.cube(Mat::Screen, x + 0.2, 1.0, z + 1.0, x + 0.5, 1.05, z + 1.35);
             }
         }
         "market hall" => {
