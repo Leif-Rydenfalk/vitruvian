@@ -547,6 +547,147 @@ Each comes in 10 frame materials and 5 metals.
 5. Small wind turbine (`wind-mast`)
 6. Well and pump house (`borehole`)
 
+## Interior: 115 moves, 787,968,000 designs
+
+**Space**
+
+1. Long nave (`nave`)
+2. Rotunda with a spiral ramp (`rotunda`)
+3. Galleried atrium (`atrium`)
+4. Leaning terraces (`leaning-floors`)
+5. Canyon of curved floors (`canyon-hall`)
+6. Eye of flowing steps (`eye`)
+7. Concert hall of terraces (`vineyard`)
+8. Forest of columns (`column-forest`)
+9. Round room (`round-room`)
+10. Floor that turns into wall (`flowing`)
+11. Cavern (`grotto`)
+12. Living space (`salon`)
+13. Sunken lounge (`sunken`)
+14. Nave with aisles (`aisles`)
+15. Crossing arches (`arcades`)
+16. Long oval (`oval-room`)
+
+**Roof**
+
+1. Net of glass triangles (`glass-net`)
+2. Vault of timber ribs (`glulam`)
+3. Coffered slab (`waffle`)
+4. Vaults with a slot of light (`cycloids`)
+5. Columns that flare into the roof (`funnels`)
+6. Lily pad columns (`lilies`)
+7. Glass that dips to an eye (`vortex`)
+8. Folded plates (`fold-roof`)
+9. Waves of slats (`bamboo-waves`)
+10. North lights (`north-lights`)
+11. Dome of woven stars (`filigree`)
+12. Ribs up to a line of light (`spine-light`)
+13. Crown of ribs and coloured glass (`crown-ribs`)
+14. Vaults of stars (`star-vaults`)
+15. Copper disc in a ring of light (`copper-disc`)
+16. Timber beams (`joists`)
+17. Slanted eyes of light (`eyelids`)
+18. Four shells and the light between (`lobes`)
+19. Rough rock (`rock-roof`)
+20. Pointed vaults (`pointed`)
+21. Plain ceiling with a cove (`plain-ceiling`)
+22. Dome of hexagons (`hex-dome`)
+23. Steep shells from the ground (`tents`)
+24. Ribs that carry the light (`portals`)
+25. Square glass grid (`glass-grid`)
+
+**Wall**
+
+1. Cast concrete (`cast-wall`)
+2. Glass wall (`window-wall`)
+3. Timber slats (`slat-wall`)
+4. Walls of books (`shelf-wall`)
+5. Thin stone in a deep grid (`alabaster`)
+6. Arches (`arch-wall`)
+7. Great circles (`circle-wall`)
+8. Concrete with a cross of light (`cross-wall`)
+9. Diagonal steel and glass (`lattice-wall`)
+10. Rough rock (`rough-rock`)
+11. Tall brick piers (`tall-brick`)
+12. White (`white-wall`)
+13. Pierced screen (`pierced`)
+14. Coloured glass (`coloured-glass`)
+15. Living wall (`living-wall`)
+16. Honed stone (`ashlar`)
+17. Fins with light between (`light-fins`)
+18. Painted cavern (`red-rock`)
+19. Red brick and tall windows (`loft-brick`)
+
+**Edges**
+
+1. White parapets (`white-rims`)
+2. Glass edges (`glass-rims`)
+3. Oak parapets (`oak-rims`)
+4. Bronze balusters (`bronze-rims`)
+5. Planted edges (`green-rims`)
+6. Dark edges with a line of light (`light-rims`)
+
+**Floor**
+
+1. Pale stone (`stone-floor`)
+2. Oak (`oak-floor`)
+3. Dark stone (`dark-floor`)
+4. Marble (`marble-floor`)
+5. Carpet (`carpet`)
+6. Water at the edge (`water-floor`)
+7. Flagstones (`flagstones`)
+8. Smooth concrete (`smooth-concrete`)
+
+**Light**
+
+1. Daylight and small spots (`daylight`)
+2. Rings of light (`ring-lights`)
+3. Globes (`globes`)
+4. Lines of light (`light-lines`)
+5. A thousand small lights (`star-lights`)
+6. Light behind the edges (`cove-lights`)
+7. Paper lanterns (`lanterns`)
+8. Tracks (`track-lights`)
+
+**Use**
+
+1. Library (`library-use`)
+2. Museum (`museum-use`)
+3. Auditorium (`concert-use`)
+4. Terminal (`terminal-use`)
+5. Lobby (`lobby-use`)
+6. Chapel (`chapel-use`)
+7. Lounge (`lounge-use`)
+8. Restaurant (`dining-use`)
+9. Workroom (`office-use`)
+10. Baths (`spa-use`)
+11. Winter garden (`garden-use`)
+12. Metro platform (`metro-use`)
+13. Car museum (`cars-use`)
+14. Home (`home-use`)
+15. Left open (`bare-use`)
+
+**Centre**
+
+1. Nothing (`clear-centre`)
+2. Spiral stair (`helix-stair`)
+3. Escalators (`escalators`)
+4. Falling water (`waterfall`)
+5. Tall trees (`grove-trees`)
+6. Hanging cloud of leaves (`mobile`)
+7. Great sphere (`orb-room`)
+8. Cone of mirrors (`mirror-cone`)
+9. Glass tower of books (`book-tower`)
+10. Bridges across (`sky-bridges`)
+11. Pool with a sculpture (`fountain`)
+12. Steps to sit on (`tribune`)
+13. Stone drum (`inner-drum`)
+14. Glass lifts (`glass-lifts`)
+15. Sphere of tubes (`wire-sphere`)
+16. Hanging fire (`hearth`)
+17. Free-standing wall of veined stone (`onyx-wall`)
+18. Three curved walls like sails (`sail-walls`)
+
 ## A hundred examples
 
 Each is a recipe of the moves above. They study the idea of a work and are not models of it. Write `moves=like:ID`, or cross two with `moves=like:ID,like:ID`.
@@ -653,3 +794,47 @@ Each is a recipe of the moves above. They study the idea of a work and are not m
 | Bishop ring | Forrest Bishop, 1997 | space-station | `bishop` |
 | Domed Mars city | Proposed | space-colony | `mars-science` |
 | Moon village | Proposed | space-colony | `moon-village` |
+| Rain vortex garden | Jewel Changi, Singapore | interior | `room-changi` |
+| Tianjin Binhai Library | Tianjin | interior | `room-binhai` |
+| Guggenheim rotunda | New York | interior | `room-guggenheim` |
+| Heydar Aliyev Center | Baku | interior | `room-aliyev` |
+| Beijing Daxing Airport | Beijing | interior | `room-daxing` |
+| Barajas Terminal 4 | Madrid | interior | `room-barajas` |
+| Phillips Exeter Library | Exeter, New Hampshire | interior | `room-exeter` |
+| Stuttgart City Library | Stuttgart | interior | `room-stuttgart` |
+| Hyatt Regency atrium | San Francisco | interior | `room-hyatt` |
+| Solna centrum station | Stockholm | interior | `room-solna` |
+| Seattle Central Library | Seattle | interior | `room-seattle` |
+| Johnson Wax workroom | Racine, Wisconsin | interior | `room-johnson-wax` |
+| Barcelona Pavilion | Barcelona | interior | `room-barcelona` |
+| Beinecke Library | New Haven | interior | `room-beinecke` |
+| Cathedral of Brasilia | Brasilia | interior | `room-brasilia` |
+| Grundtvig's Church | Copenhagen | interior | `room-grundtvig` |
+| Jubilee Church | Rome | interior | `room-jubilee` |
+| Bibliotheca Alexandrina | Alexandria | interior | `room-alexandrina` |
+| Oodi library stair | Helsinki | interior | `room-oodi` |
+| Temppeliaukio Church | Helsinki | interior | `room-rock-church` |
+| Kimbell Art Museum | Fort Worth | interior | `room-kimbell` |
+| Reichstag dome | Berlin | interior | `room-reichstag` |
+| Liege-Guillemins station | Liege | interior | `room-liege` |
+| Tama Art University Library | Tokyo | interior | `room-tama` |
+| Crossrail Place roof garden | London | interior | `room-crossrail` |
+| Mercedes-Benz Museum | Stuttgart | interior | `room-mercedes` |
+| Vennesla Library | Vennesla, Norway | interior | `room-vennesla` |
+| Fallingwater living room | Mill Run, Pennsylvania | interior | `room-falling-room` |
+| Warehouse loft | North America | interior | `room-brick-loft` |
+| White loft | North America | interior | `room-white-loft` |
+| Leeza SOHO atrium | Beijing | interior | `room-leeza-atrium` |
+| Orsay nave | Paris | interior | `room-orsay` |
+| Oculus, World Trade Center | New York | interior | `room-oculus` |
+| Sagrada Familia nave | Barcelona | interior | `room-sagrada` |
+| Church of the Light | Ibaraki | interior | `room-church-light` |
+| Great Court, British Museum | London | interior | `room-great-court` |
+| TWA Flight Center | New York | interior | `room-twa` |
+| Eden Project biome | Cornwall | interior | `room-eden` |
+| King's Cross concourse | London | interior | `room-kings-cross` |
+| Hallgrimskirkja nave | Reykjavik | interior | `room-hallgrim` |
+| Arctic Cathedral | Tromso | interior | `room-arctic` |
+| Kanazawa station dome | Kanazawa | interior | `room-kanazawa` |
+| Tokyo International Forum | Tokyo | interior | `room-tokyo-forum` |
+| Sendai Mediatheque | Sendai | interior | `room-sendai` |

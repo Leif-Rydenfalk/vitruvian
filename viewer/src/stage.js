@@ -21,7 +21,7 @@ function indoors(day) {
     const up = Math.sin((y / (h - 1) - 0.5) * Math.PI)
     for (let x = 0; x < w; x++) {
       const side = Math.cos(((x + 0.5) / w) * 2 * Math.PI - 0.7) * Math.sqrt(1 - up * up)
-      const k = (0.56 + 0.34 * up + 0.3 * side) * (0.35 + 0.65 * day)
+      const k = (0.72 + 0.38 * up + 0.36 * side) * (0.35 + 0.65 * day)
       px.set([k * 1.05, k * 0.98, k * 0.88, 1], (y * w + x) * 4)
     }
   }

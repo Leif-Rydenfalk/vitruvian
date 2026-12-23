@@ -163,7 +163,7 @@ pub const EXAMPLES: [Example; 144] = [
     ("room-kings-cross", "King's Cross concourse", "London", "interior", 2, 56, "round-room,vortex,tall-brick,white-rims,stone-floor,daylight,terminal-use,clear-centre"),
     ("room-hallgrim", "Hallgrimskirkja nave", "Reykjavik", "interior", 5, 26, "aisles,pointed,white-wall,white-rims,smooth-concrete,daylight,chapel-use,clear-centre"),
     ("room-arctic", "Arctic Cathedral", "Tromso", "interior", 2, 20, "nave,tents,white-wall,white-rims,smooth-concrete,daylight,chapel-use,clear-centre"),
-    ("room-kanazawa", "Kanazawa station dome", "Kanazawa", "interior", 3, 54, "nave,glass-net,lattice-wall,white-rims,stone-floor,lanterns,terminal-use,clear-centre"),
+    ("room-kanazawa", "Kanazawa station dome", "Kanazawa", "interior", 3, 54, "nave,glass-net,lattice-wall,white-rims,stone-floor,daylight,terminal-use,clear-centre"),
     ("room-tokyo-forum", "Tokyo International Forum", "Tokyo", "interior", 9, 32, "oval-room,spine-light,window-wall,glass-rims,stone-floor,daylight,bare-use,sky-bridges"),
     ("room-sendai", "Sendai Mediatheque", "Sendai", "interior", 3, 44, "column-forest,plain-ceiling,window-wall,light-rims,stone-floor,daylight,lobby-use,clear-centre"),
 ];

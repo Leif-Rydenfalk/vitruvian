@@ -486,9 +486,9 @@ impl Hall {
                 for k in 0..rows {
                     let z = z0 + h * (k as f64 + 0.5) / rows as f64;
                     let q = f(0.5, z, 0.0);
-                    m.tint = rng.range(-34.0, 30.0) as i8;
+                    m.tint = if red { rng.range(30.0, 127.0) } else { rng.range(-34.0, 30.0) } as i8;
                     // A forest stands along the foot of the painted cavern.
-                    let wood = 2.2 + 2.2 * noise((q.x + q.y) * 0.5, 0.0, self.seed + 3);
+                    let wood = 1.0 + 3.4 * noise((q.x + q.y) * 0.8, 0.0, self.seed + 3);
                     let mat = if !red { Mat::Stone } else if z - z0 < wood { Mat::GlazedTile } else { Mat::RedPaint };
                     m.quad(mat, at(1.0, k), at(0.0, k), at(0.0, k + 1), at(1.0, k + 1));
                 }
@@ -638,7 +638,7 @@ impl Hall {
             }
             m.el(Kind::Slab, "gallery floor");
             self.band(m, if self.p[4] == 5 { Mat::FloorStone } else { self.ground() }, &outer, &inner);
-            self.band(m, if kind == 5 { Mat::DarkMetal } else { Mat::Ceiling }, &raised(&outer, -0.42), &raised(&inner, -0.42));
+            self.band(m, if kind == 5 { Mat::DarkMetal } else if ramp { Mat::Concrete } else { Mat::Ceiling }, &raised(&outer, -0.42), &raised(&inner, -0.42));
             m.el(Kind::Railing, "gallery edge");
             if self.p[0] != 5 {
                 m.check("guard.height", 1.1, 1.067, false);
@@ -1426,7 +1426,7 @@ impl Hall {
                 };
                 for j in 0..ny {
                     for i in 0..nx {
-                        m.tint = rng.range(-30.0, 26.0) as i8;
+                        m.tint = if red { rng.range(40.0, 127.0) } else { rng.range(-30.0, 26.0) } as i8;
                         m.quad(if red { Mat::RedPaint } else { Mat::Stone }, at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j));
                     }
                 }
@@ -1687,7 +1687,7 @@ impl Hall {
                 }
                 19 => {
                     // A bundle of shafts, square on the plan.
-                    let mat = if self.p[2] == 10 { Mat::Mudbrick } else { Mat::Limestone };
+                    let mat = if self.p[2] == 10 { Mat::Mudbrick } else if self.p[2] == 11 { Mat::Whitewash } else { Mat::Limestone };
                     let w = r * 1.5;
                     m.cube(mat, q.x - w, q.y - w, 0.0, q.x + w, q.y + w, h + 0.3);
                     m.cube(mat, q.x - w * 1.35, q.y - w * 0.55, 0.0, q.x + w * 1.35, q.y + w * 0.55, h + 0.1);
@@ -2434,9 +2434,12 @@ impl Hall {
             m.place(0.1, y + 0.1, 0.0, 0.0);
             low_table(m, 0.55);
         }
-        m.place(-a * 0.3, b * 0.48, 0.0, 0.0);
+        m.place(if self.p[2] == 9 || self.p[2] == 15 { a * 0.42 } else { -a * 0.42 }, b * if self.p[2] == 9 || self.p[2] == 15 { 0.3 } else { 0.48 }, 0.0, 0.0);
         m.table(-1.3, -0.5, 0.0, 2.6, 1.0, 8);
-        m.place(a * 0.25, b * 0.62, 0.0, 0.0);
+        let stone = self.p[2] == 9 || self.p[2] == 15;
+        let w = min(a - 1.75, 3.4);
+        let mid = (1.45 + w / 2.0) * if stone { -1.0 } else { 1.0 };
+        m.place(if stone { -a * 0.45 } else { a * 0.42 }, b * 0.6, 0.0, 0.0);
         m.el(Kind::Furniture, "kitchen island");
         m.cube(Mat::DarkTimber, -1.4, -0.4, 0.08, 1.4, 0.4, 0.88);
         m.cube(Mat::Marble, -1.5, -0.5, 0.88, 1.5, 0.5, 0.94);
@@ -2447,14 +2450,13 @@ impl Hall {
         }
         m.place(0.0, 0.0, 0.0, 0.0);
         m.el(Kind::Furniture, "kitchen wall");
-        let w = min(a * 0.7, 3.4);
-        m.cube(Mat::DarkTimber, a * 0.25 - w / 2.0, b - 0.7, 0.0, a * 0.25 + w / 2.0, b - 0.06, 0.9);
-        m.cube(Mat::Marble, a * 0.25 - w / 2.0, b - 0.72, 0.9, a * 0.25 + w / 2.0, b - 0.06, 0.94);
-        m.cube(Mat::Oak, a * 0.25 - w / 2.0, b - 0.42, 1.5, a * 0.25 + w / 2.0, b - 0.06, 2.3);
-        m.cube(Mat::Lamp, a * 0.25 - w / 2.0, b - 0.4, 1.485, a * 0.25 + w / 2.0, b - 0.36, 1.5);
-        if self.p[2] == 9 || self.p[2] == 15 {
-            let (x, y) = (-a * 0.55, b - 0.05);
-            let w = min(1.6, a * 0.24);
+        m.cube(Mat::DarkTimber, mid - w / 2.0, b - 0.7, 0.0, mid + w / 2.0, b - 0.06, 0.9);
+        m.cube(Mat::Marble, mid - w / 2.0, b - 0.72, 0.9, mid + w / 2.0, b - 0.06, 0.94);
+        m.cube(Mat::Oak, mid - w / 2.0, b - 0.42, 1.5, mid + w / 2.0, b - 0.06, 2.3);
+        m.cube(Mat::Lamp, mid - w / 2.0, b - 0.4, 1.485, mid + w / 2.0, b - 0.36, 1.5);
+        if stone {
+            let w = min(1.6, (a - 1.6) / 2.5);
+            let (x, y) = (1.35 + w * 1.25, b - 0.05);
             m.el(Kind::Wall, "chimney");
             m.cube(Mat::Stone, x - w, y - 1.1, 0.0, x - w * 0.55, y, self.h);
             m.cube(Mat::Stone, x + w * 0.55, y - 1.1, 0.0, x + w, y, self.h);
@@ -2945,11 +2947,12 @@ impl Hall {
                 wide = 80.0;
             }
             5 => {
-                x = a * 0.6;
-                y = -b * 0.75;
-                tx = -a * 0.4;
-                tz = self.h * 0.36;
-                wide = 84.0;
+                x = -self.a * 0.08;
+                y = -self.b * 0.58;
+                tx = self.a * 0.8;
+                ty = self.b * 0.16;
+                tz = self.h * 0.42;
+                wide = 88.0;
             }
             6 => {
                 x = -a * 0.45;
@@ -2983,8 +2986,8 @@ impl Hall {
             ty = b * 0.5;
         }
         if self.p[1] == 19 {
-            tz = self.h * 0.62;
-            wide = 78.0;
+            tz = self.h * 0.78;
+            wide = 80.0;
         }
         if self.p[6] == 12 {
             tz = self.h * 0.2;
@@ -2992,7 +2995,7 @@ impl Hall {
         if [0, 6, 10, 12, 14, 21].contains(&self.p[1]) {
             tz = max(tz, self.h * 0.6);
         }
-        if self.p[0] == 1 {
+        if self.p[0] == 1 && self.p[6] != 12 {
             tz = self.h * 0.92;
             ty = b * 0.12;
         }
@@ -3028,12 +3031,12 @@ impl Hall {
             // From the bridge, down through the eye of the stair.
             let (k, up) = self.climb();
             x = 0.0;
-            y = self.keep * 0.42 + 0.42;
+            y = self.keep * 0.42 - 0.2;
             z = k as f64 * up + 1.62;
             tx = 0.0;
-            ty = -self.keep * 0.12;
+            ty = -self.keep * 0.1;
             tz = 0.0;
-            wide = 92.0;
+            wide = 104.0;
         }
         for q in self.columns.iter() {
             if dist2(*q, p2(x, y)) < 1.6 {
@@ -3185,7 +3188,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
         _ => 0.0,
     };
     let keep = match p[7] {
-        1 => limit(a * if n == 0 { 0.36 } else { 0.2 }, 2.35, 4.6),
+        1 => limit(a * if n == 0 { 0.4 } else { 0.2 }, 2.35, 4.6),
         3 => if p[1] == 6 { a * 0.24 } else { a * 0.2 },
         4 => limit(a * 0.26, 1.0, 9.0),
         6 => a * 0.4,
