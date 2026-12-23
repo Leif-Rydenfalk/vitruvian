@@ -352,7 +352,10 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
         m.leaves = 0;
         for _ in 0..if p[SITE] == 1 { 150 } else { 30 } {
             let (x, y) = (rng.range(-reach * 0.8, reach * 0.8), rng.range(-reach * 0.8, reach * 0.8));
-            let inside = (if x < 0.0 { -x } else { x }) < moat + 6.0 && (if y < 0.0 { -y } else { y }) < moat + 6.0;
+            // The ground round a castle is cleared: that is half of what a
+            // castle is for, and trees in the moat would hide the whole of it.
+            let open = ward * 1.035;
+            let inside = (if x < 0.0 { -x } else { x }) < open && (if y < 0.0 { -y } else { y }) < open;
             let in_ward = (if x < 0.0 { -x } else { x }) < moat - 4.0 && (if y < 0.0 { -y } else { y }) < moat - 4.0;
             let clear = (if x < 0.0 { -x } else { x }) > w * 0.7 || (if y < 0.0 { -y } else { y }) > d * 0.9;
             if (p[SITE] == 1 && !inside) || (p[WARD] == 4 && in_ward && clear) {
@@ -617,7 +620,9 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
                 (_, 1) => 7,
                 (_, _) => 5,
             };
-            let th = wh * (1.5 + 0.42 * (q % 3) as f64) + ward * 0.07;
+            // A corner tower that the keep looks down on is a buttress, not a
+            // tower: it is held against the keep as well as against the wall.
+            let th = max(wh * (1.5 + 0.42 * (q % 3) as f64) + ward * 0.07, top * (0.72 + 0.17 * (q % 3) as f64));
             let was = m.tint;
             m.tint = tint;
             m.el(Kind::Column, "corner tower");
