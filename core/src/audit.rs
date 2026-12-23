@@ -91,6 +91,22 @@ pub fn audit(m: &mut Model, business: bool, se: bool) {
                 m.check("se.exit.travel.work", best, 60.0, true);
                 if best > 60.0 {
                     println!("FAR {} storey={} level={:.1} load={:.1} c0=({:.1},{:.1}) c2=({:.1},{:.1}) best={:.2} doors={}", m.spaces[s].name, m.spaces[s].storey, m.spaces[s].level, m.spaces[s].load, m.spaces[s].corners[0].x, m.spaces[s].corners[0].y, m.spaces[s].corners[2].x, m.spaces[s].corners[2].y, best, touch[s].len());
+                    for x in 0..touch[s].len() {
+                        let i = touch[s][x];
+                        let other = if m.doors[i].a == s { m.doors[i].b } else { m.doors[i].a };
+                        let who = if other == OUTSIDE { "outside".to_string() } else { format!("{}[{}]", m.spaces[other].name, m.spaces[other].storey) };
+                        println!("  FARDOOR at=({:.1},{:.1}) cost={:.2} to {}", m.doors[i].at.x, m.doors[i].at.y, door[i], who);
+                    }
+                    let mut told = 0;
+                    for i in 0..m.doors.len() {
+                        if door[i] > 25.0 && door[i] < far / 2.0 && told < 40 {
+                            told += 1;
+                            let (a, b) = (m.doors[i].a, m.doors[i].b);
+                            let na = if a == OUTSIDE { "outside".to_string() } else { format!("{}[{}]", m.spaces[a].name, m.spaces[a].storey) };
+                            let nb = if b == OUTSIDE { "outside".to_string() } else { format!("{}[{}]", m.spaces[b].name, m.spaces[b].storey) };
+                            println!("  FARCHAIN at=({:.1},{:.1}) cost={:.2} {} | {}", m.doors[i].at.x, m.doors[i].at.y, door[i], na, nb);
+                        }
+                    }
                 }
             }
         }
