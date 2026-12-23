@@ -4,14 +4,16 @@
 //! mountain villa is a full design of the house engine, and the cliff house
 //! wraps its decks around the foot of the castle's greatest tower.
 
+use crate::court::{self, pinnacle, Coat, Range};
 use crate::dwell;
+use crate::furnish::{furnish, Look, Room};
 use crate::grammar::{Grammar, Move};
 use crate::historic::merlons;
 use crate::home;
 use crate::kit::*;
 use crate::math::*;
 use crate::model::*;
-use crate::planned::{self, Cover, Style};
+use crate::planned::{self, deck};
 use crate::shell::{bush, pipe};
 
 const ROCKS: &[Move] = &[("sea-crag", "Island of rock in the sea", 1), ("needle-crag", "Island under a needle peak", 2), ("gorge-crag", "Rock split by a gorge", 1), ("snow-crag", "Snowy mountain above a forest", 1)];
@@ -23,10 +25,11 @@ const TIPS: &[Move] = &[("witch-spires", "Steep cones", 1), ("horned-tips", "Cro
 const WATERS: &[Move] = &[("edge-pool", "Pool at the edge of the deck", 0), ("great-fall", "Waterfall through the house", 1), ("twin-falls", "Two waterfalls", 1), ("stepped-pools", "Pools down the rock", 1)];
 const EXTRAS: &[Move] = &[("landing-deck", "Landing deck over the sea", 1), ("sky-lounges", "Glass lounges around the towers", 1), ("glass-hall", "Glass hall on the rock", 1), ("beacon-rock", "Beacon on a far rock", 1), ("quiet-rock", "Nothing more", 0)];
 const STONES: &[Move] = &[("black-stone", "Black stone and white concrete", 0), ("grey-crag-stone", "Grey stone and pale concrete", 0), ("honey-stone", "Honey stone and bronze", 0), ("red-stone", "Red stone and white", 0), ("white-stone", "White stone and gold", 0), ("raw-stone", "Rough stone and timber", 0)];
+const MEETS: &[Move] = &[("glass-courts", "Glass galleries around the ward", 1), ("glass-boxes", "Glass boxes through old walls", 1), ("glass-through", "Glass galleries and glass boxes", 1), ("old-courts", "Old stone throughout", 0)];
 
 pub const GRAMMAR: Grammar = Grammar {
     id: "crag", name: "Castle and cliff villa",
-    families: &[("Rock", ROCKS), ("Castle", CASTLES), ("Cliff house", DECKS), ("Tower tops", TIPS), ("Water", WATERS), ("Extra", EXTRAS), ("Stone", STONES)],
+    families: &[("Rock", ROCKS), ("Castle", CASTLES), ("Cliff house", DECKS), ("Tower tops", TIPS), ("Water", WATERS), ("Extra", EXTRAS), ("Stone", STONES), ("Old and new", MEETS)],
 };
 
 fn fit(p: &Vec<usize>) -> f64 {
@@ -345,29 +348,6 @@ fn turret(m: &mut Model, c: &Cloth, x: f64, y: f64, z0: f64, z1: f64, r: f64, ti
     top
 }
 
-fn style(castle: usize, c: &Cloth) -> Style {
-    let base = planned::style("renaissance");
-    let s = Style { name: "invented", wall: c.stone, trim: c.stone, ground: c.stone, balcony: 0, cornice: false, band: true, quoins: false, frame: false, hood: false, shutters: false, piers: true, accent: c.stone, screen: 0, ..base };
-    match castle {
-        0 => Style { bay: 2.1, ratio: 0.42, sill: 0.5, head: 2.65, top: Top::Pointed, across: 2, up: 3, cover: Cover::Gable(c.roof, 1.9), ..s },
-        1 => Style { bay: 2.8, ratio: 0.36, sill: 0.9, head: 2.4, top: Top::Round, across: 1, up: 2, cover: Cover::Flat, ..s },
-        2 => Style { bay: 2.6, ratio: 0.5, sill: 0.5, head: 2.55, top: Top::Segment, across: 2, up: 3, cover: Cover::Hip(c.roof, 1.5), cornice: true, trim: c.pale, ..s },
-        3 => Style { bay: 2.8, ratio: 0.42, sill: 0.5, head: 2.6, top: Top::Ogee, across: 2, up: 2, cover: Cover::Flat, ..s },
-        _ => Style { bay: 3.0, ratio: 0.6, sill: 0.7, head: 2.4, top: Top::Flat, across: 4, up: 4, cover: Cover::Song, ..s },
-    }
-}
-
-/// One wing of the castle: a whole building with rooms, stairs and lifts.
-fn wing(m: &mut Model, st: &Style, c: &Cloth, at: V3, turn: f64, w: f64, floors: usize, rng: &mut Rng) -> f64 {
-    m.place(at.x, at.y, at.z, turn);
-    let was = m.tint;
-    m.tint = c.tint;
-    let top = planned::slab(m, st, planned::Program::Hotel, w, floors, rng);
-    m.tint = was;
-    m.storey = 0;
-    top
-}
-
 /// The outline of a deck of the cliff house.
 fn outline(sort: usize, r: f64, long: f64, turn: f64, n: usize) -> Vec<V2> {
     let mut out = Vec::new();
@@ -421,17 +401,18 @@ fn ring(m: &mut Model, mat: Mat, a: &Vec<V2>, b: &Vec<V2>, z: f64) {
 }
 
 /// Glass around a floor, with fins that carry the deck above.
-fn glass(m: &mut Model, c: &Cloth, p: &Vec<V2>, z: f64, h: f64, solid: &dyn Fn(V2) -> bool) -> f64 {
-    let mut lit = 0.0;
+fn glass(m: &mut Model, c: &Cloth, p: &Vec<V2>, z: f64, h: f64, solid: &dyn Fn(V2) -> bool, gone: &dyn Fn(V2) -> bool) {
     m.el(Kind::CurtainWall, "curved glass");
     let n = p.len();
     for i in 0..n {
         let l = along(p[i], p[(i + 1) % n]);
+        if gone(p[i]) {
+            continue;
+        }
         if solid(p[i]) {
             m.block(c.pale, &l, 0.0, l.l, -0.3, 0.0, z, z + h);
             continue;
         }
-        lit += l.l * h;
         m.block(Mat::Glass, &l, 0.0, l.l, -0.04, 0.0, z, z + h);
         if i % 2 == 0 {
             m.block(c.metal, &l, -0.05, 0.05, -0.12, 0.1, z, z + h);
@@ -439,11 +420,13 @@ fn glass(m: &mut Model, c: &Cloth, p: &Vec<V2>, z: f64, h: f64, solid: &dyn Fn(V
     }
     m.el(Kind::CurtainWall, "glass rail");
     for i in 0..n {
+        if gone(p[i]) {
+            continue;
+        }
         let l = along(p[i], p[(i + 1) % n]);
         m.block(c.metal, &l, 0.0, l.l, -0.1, 0.06, z, z + 0.1);
         m.block(c.metal, &l, 0.0, l.l, -0.1, 0.06, z + h - 0.12, z + h);
     }
-    lit
 }
 
 struct Deck {
@@ -451,32 +434,385 @@ struct Deck {
     r: f64,
     long: f64,
     z: f64,
-    rooms: [&'static str; 4],
 }
 
-/// The cliff house: decks one above another, each with rooms behind curved
-/// glass, joined by a stair and by the tower's lift. Returns the roof.
+/// A room of a round floor: its name, its share of the circle, and its door:
+/// 0 to the hall, 1 to the next room, 2 to the one before, 3 an open side.
+type Slice = (&'static str, f64, usize);
+
+const DAY: [&[Slice]; 3] = [
+    &[("wine cellar", 30.0, 0), ("kitchen", 50.0, 3), ("dining room", 50.0, 3), ("living room", 92.0, 3), ("laboratory", 62.0, 0), ("cloakroom", 28.0, 0)],
+    &[("home cinema", 44.0, 0), ("kitchen", 52.0, 3), ("living room", 94.0, 3), ("dining room", 50.0, 3), ("music room", 44.0, 0), ("cloakroom", 28.0, 0)],
+    &[("cloakroom", 28.0, 0), ("gym", 52.0, 0), ("laboratory", 60.0, 0), ("living room", 92.0, 3), ("dining room", 48.0, 3), ("kitchen", 46.0, 3)],
+];
+const NIGHT: [&[Slice]; 2] = [
+    &[("bathroom", 34.0, 1), ("bedroom", 62.0, 0), ("family room", 70.0, 3), ("bedroom", 62.0, 0), ("bathroom", 34.0, 2), ("utility room", 30.0, 0)],
+    &[("utility room", 30.0, 0), ("study", 46.0, 0), ("bedroom", 60.0, 0), ("bathroom", 34.0, 2), ("family room", 66.0, 3), ("gym", 50.0, 0)],
+];
+const TOP: [&[Slice]; 2] = [
+    &[("wardrobe", 46.0, 1), ("main bedroom", 98.0, 0), ("bathroom", 58.0, 2), ("study", 70.0, 0)],
+    &[("study", 64.0, 0), ("bathroom", 54.0, 1), ("main bedroom", 98.0, 0), ("wardrobe", 48.0, 2)],
+];
+
+/// How far it is from a point inside an outline to its edge.
+fn reach(p: &Vec<V2>, from: V2, a: f64) -> f64 {
+    let (u, v) = (cos(a), sin(a));
+    let mut far = 0.0;
+    for i in 0..p.len() {
+        let (q, r) = (p[i], p[(i + 1) % p.len()]);
+        let (e, f) = (p2(r.x - q.x, r.y - q.y), p2(q.x - from.x, q.y - from.y));
+        let det = u * -e.y + v * e.x;
+        if size_of(det) < 1.0e-9 {
+            continue;
+        }
+        let t = (f.x * -e.y + f.y * e.x) / det;
+        let s = (u * f.y - v * f.x) / det;
+        if s > -1.0e-6 && s < 1.0 + 1.0e-6 && t > far {
+            far = t;
+        }
+    }
+    far
+}
+
+fn arctan(y: f64, x: f64) -> f64 {
+    let a = angle(y, x);
+    if a < 0.0 { a + TAU } else { a }
+}
+
+/// A place to build the suits: benches, tubes of glass and rings of light.
+fn laboratory(m: &mut Model, r: [f64; 4], h: f64) {
+    let (w, cx) = (r[2] - r[0], (r[0] + r[2]) / 2.0);
+    m.el(Kind::Furniture, "suits in glass tubes");
+    let n = max(2.0, (w / 1.7).floor()) as usize;
+    for i in 0..n {
+        let x = lerp(r[0] + 0.7, r[2] - 0.7, i as f64 / (n - 1) as f64);
+        let y = r[3] - 1.2;
+        m.drum(Mat::DarkMetal, x, y, 0.62, 0.0, 0.18, 20);
+        m.tube(Mat::Lamp, x, y, 0.5, 0.56, 0.18, 0.21, 20, 0.0, TAU);
+        m.tube(Mat::Glass, x, y, 0.55, 0.57, 0.18, 2.45, 20, 0.0, TAU);
+        m.drum(Mat::DarkMetal, x, y, 0.62, 2.45, 2.6, 20);
+        let mat = [Mat::RedPaint, Mat::Chrome, Mat::Gold][i % 3];
+        for s in [-1.0, 1.0] {
+            m.lathe(mat, x + s * 0.12, y, &[(0.0, 0.2), (0.1, 0.22), (0.07, 0.6), (0.1, 1.0), (0.0, 1.05)], 10, 0.0, TAU, 1);
+            m.lathe(mat, x + s * 0.29, y, &[(0.0, 0.85), (0.06, 0.9), (0.05, 1.2), (0.1, 1.48), (0.0, 1.58)], 10, 0.0, TAU, 1);
+        }
+        m.lathe(mat, x, y, &[(0.0, 0.95), (0.15, 1.0), (0.14, 1.15), (0.22, 1.42), (0.12, 1.55), (0.0, 1.58)], 12, 0.0, TAU, 1);
+        m.lathe(Mat::Gold, x, y, &[(0.0, 1.55), (0.1, 1.62), (0.11, 1.75), (0.0, 1.87)], 12, 0.0, TAU, 1);
+        m.drum(Mat::Lamp, x, y - 0.2, 0.04, 1.3, 1.36, 8);
+    }
+    m.el(Kind::Furniture, "workbench");
+    let y = (r[1] + r[3]) / 2.0 - 0.6;
+    let k = min(w * 0.36, 2.2);
+    m.cube(Mat::DarkMetal, cx - k, y - 0.45, 0.82, cx + k, y + 0.45, 0.9);
+    for s in [-1.0, 1.0] {
+        m.cube(Mat::DarkMetal, cx + s * k * 0.8 - 0.2, y - 0.35, 0.0, cx + s * k * 0.8 + 0.2, y + 0.35, 0.82);
+        m.cube(Mat::Screen, cx + s * k * 0.5 - 0.42, y + 0.2, 1.05, cx + s * k * 0.5 + 0.42, y + 0.23, 1.6);
+        m.cube(Mat::Lamp, cx + s * k * 0.5 - 0.38, y + 0.18, 1.1, cx + s * k * 0.5 + 0.38, y + 0.2, 1.13);
+    }
+    m.tube(Mat::Gold, cx, y, 0.14, 0.2, 0.9, 1.0, 20, 0.0, TAU);
+    m.tube(Mat::Lamp, cx, y, 0.06, 0.12, 0.9, 1.0, 16, 0.0, TAU);
+    m.el(Kind::Furniture, "rings of light");
+    for q in [0.7, 1.25] {
+        m.tube(Mat::Lamp, cx, y, q, q + 0.05, h - 0.35, h - 0.3, 32, 0.0, TAU);
+    }
+}
+
+/// The foot of the great tower: a lobby with a lift and an exit stair on each
+/// floor of the cliff house, and both of them on up to the ward.
+fn tower_foot(m: &mut Model, c: &Cloth, t: V2, z0: f64, zc: f64) {
+    m.place(t.x, t.y, 0.0, 0.0);
+    m.tint = c.tint;
+    m.el(Kind::Wall, "tower foot");
+    m.tube(c.stone, 0.0, 0.0, 5.9, 6.9, z0 - 5.0, z0, 32, 0.0, TAU);
+    // The door is a gap in the wall, turned to the lobby.
+    let mid = -PI / 2.0 + 0.41;
+    let g = 0.13;
+    for f in 0..3 {
+        let z = z0 + 4.0 * f as f64;
+        m.tube(c.stone, 0.0, 0.0, 5.9, 6.9, z, z + 4.0, 32, mid + g, mid + TAU - g);
+        m.tube(c.stone, 0.0, 0.0, 5.9, 6.9, z + 2.4, z + 4.0, 2, mid - g, mid + g);
+    }
+    m.tint = 0;
+    if m.lod == 0 {
+        let n = ((zc - z0) / 4.0) as usize;
+        for f in 0..n + 1 {
+            let z = z0 + 4.0 * f as f64;
+            m.storey = f as i32;
+            m.el(Kind::Slab, "floor slab");
+            let mut holes = vec![[1.45, -2.2, 3.9, -0.4]];
+            if f > 0 {
+                holes.push([-1.35, -3.4, 1.25, 1.0]);
+            }
+            deck(m, Mat::Concrete, [-4.1, -4.1, 4.1, 4.1], z - 0.3, z, &holes);
+            if f == n {
+                break;
+            }
+            m.exit_stair(-1.35, -4.6, z, 4.0, 1.2, false);
+            m.lift(1.5, -2.2, z - if f > 0 { 0.3 } else { 0.0 }, 4.0, false, f == 0);
+            m.wall(Kind::Partition, Mat::Interior, p2(1.38, -5.7), p2(1.38, 1.1), z, 3.7, 0.15, &[door(1.75, 0.95, 2.1)]);
+            m.wall(Kind::Partition, Mat::Interior, p2(-1.45, -5.6), p2(-1.45, 1.1), z, 3.7, 0.15, &[]);
+        }
+    }
+    m.storey = 0;
+    m.place(0.0, 0.0, 0.0, 0.0);
+}
+
+/// Plans a round floor. A hall in the middle opens to the tower; the rooms
+/// fan out from it, each with its own share of the view.
+fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: f64, rooms: &[Slice], tower: V2, ground: bool, solid: &dyn Fn(V2) -> bool, rng: &mut Rng) {
+    let n = inner.len();
+    let mut least = 1.0e9;
+    for i in 0..24 {
+        least = min(least, reach(inner, back, i as f64 / 24.0 * TAU));
+    }
+    let hub = limit(least * 0.34, 3.0, 5.4);
+    // The side of the tower belongs to the hall.
+    let gate = p2(tower.x + 2.6, tower.y - 6.0);
+    let (dx, dy) = (tower.x - back.x, tower.y - back.y);
+    let far = root(dx * dx + dy * dy);
+    let s = min(7.1 / far, 0.95);
+    let half = angle(s, root(1.0 - s * s));
+    let mid = arctan(dy, dx);
+    let gate_at = arctan(gate.y - back.y, gate.x - back.x);
+    let gate_far = dist2(gate, back);
+    let a0 = min(mid - half, gate_at - 1.5 / gate_far) - 0.02;
+    let a1 = max(mid + half, gate_at + 1.5 / gate_far) + 0.02;
+    let mut list: Vec<Slice> = rooms.to_vec();
+    if rng.chance(0.5) {
+        list.reverse();
+        for r in list.iter_mut() {
+            r.2 = [0, 2, 1, 3][r.2];
+        }
+    }
+    let mut sum = 0.0;
+    for r in list.iter_mut() {
+        r.1 *= rng.range(0.9, 1.1);
+        sum += r.1;
+    }
+    let share = (TAU - (a1 - a0)) / sum;
+    let mut turn = vec![a1];
+    for r in list.iter() {
+        turn.push(turn[turn.len() - 1] + r.1 * share);
+    }
+    let at = |a: f64, q: f64| p2(back.x + q * cos(a), back.y + q * sin(a));
+    let area = |q: &[V2]| {
+        let mut s = 0.0;
+        for i in 0..q.len() {
+            let (a, b) = (q[i], q[(i + 1) % q.len()]);
+            s += (a.x * b.y - b.x * a.y) / 2.0;
+        }
+        size_of(s)
+    };
+    let shape = |m: &mut Model, name: &str, q: [V2; 4], size: f64, load: f64, live: bool| {
+        let s = m.space(name, 0.0, 0.0, 1.0, 1.0, clear, load, live);
+        m.spaces[s].corners = q;
+        m.spaces[s].area = size;
+        s
+    };
+    let gate_in = min(gate_far, reach(inner, back, gate_at));
+    let hall = {
+        let q = [at(a0, hub), at(a1, hub), at(a1 + 2.0, hub), at(a1 + 4.0, hub)];
+        let mut ring_ = Vec::new();
+        for a in turn.iter() {
+            ring_.push(at(*a, hub));
+        }
+        let size = area(&ring_) + max(0.0, gate_in - hub) * 3.0;
+        shape(m, "hall", q, size, 18.58, false)
+    };
+    m.check("corridor.width", 2.4, 1.118, false);
+    let mut ids = Vec::new();
+    let mut lit = Vec::new();
+    for i in 0..list.len() {
+        let (a, b) = (turn[i], turn[i + 1]);
+        let mut edge = vec![at(b, hub), at(a, hub)];
+        for k in 0..13 {
+            let t = lerp(a, b, k as f64 / 12.0);
+            edge.push(at(t, reach(inner, back, t)));
+        }
+        let mut glass_ = 0.0;
+        for k in 0..n {
+            let (q, r) = (inner[k], inner[(k + 1) % n]);
+            let w = arctan((q.y + r.y) / 2.0 - back.y, (q.x + r.x) / 2.0 - back.x);
+            let w = if w < a { w + TAU } else { w };
+            if w < b && !solid(q) {
+                glass_ += dist2(q, r) * (clear - 0.2);
+            }
+        }
+        let name = list[i].0;
+        let live = matches!(name, "living room" | "dining room" | "kitchen" | "bedroom" | "main bedroom" | "study" | "music room" | "family room");
+        let load = if live || name == "laboratory" || name == "gym" || name == "home cinema" { 18.58 } else { 0.0 };
+        let (ra, rb) = (reach(inner, back, a), reach(inner, back, b));
+        let s = shape(m, name, [at(a, hub), at(a, ra), at(b, rb), at(b, hub)], area(&edge), load, live);
+        m.spaces[s].glazing = glass_;
+        ids.push(s);
+        lit.push(glass_);
+    }
+    for i in 0..list.len() {
+        let (a, b) = (turn[i], turn[i + 1]);
+        let (name, _, how) = list[i];
+        let (p, q) = (at(a, hub), at(b, hub));
+        // The wall to the hall is of the castle's stone.
+        let l = dist2(p, q);
+        let c_ = p2((p.x + q.x) / 2.0, (p.y + q.y) / 2.0);
+        let mut o = Vec::new();
+        if how == 0 {
+            o.push(door(l / 2.0, 1.0, 2.2));
+            planned::way(m, hall, ids[i], c_.x, c_.y, 1.0);
+        }
+        if how == 3 {
+            let w = limit(l - 0.9, 1.2, 4.2);
+            o.push(void(l / 2.0, w, 0.0, 2.6, Top::Flat));
+            m.link(hall, ids[i], c_.x, c_.y, w);
+        }
+        m.tint = c.tint / 2;
+        m.wall(Kind::Partition, c.stone, p, q, z, clear, 0.35, &o);
+        m.tint = 0;
+        // The wall towards the next room.
+        if i + 1 < list.len() {
+            let far = reach(inner, back, b) - 0.06;
+            let e = at(b, far);
+            let u = min(hub * 0.0 + (far - hub) * 0.42, 3.4);
+            let open = how == 3 && list[i + 1].2 == 3;
+            let mut o = Vec::new();
+            if how == 1 || list[i + 1].2 == 2 {
+                o.push(door(u, 0.95, 2.1));
+                let d = at(b, hub + u);
+                planned::way(m, ids[i], ids[i + 1], d.x, d.y, 0.95);
+            }
+            if open {
+                // Rooms for the day run into each other behind the glass.
+                let w = max(1.4, (far - hub) * 0.55);
+                o.push(void(far - hub - w / 2.0 - 0.5, w, 0.0, 2.7, Top::Flat));
+                let d = at(b, far - w / 2.0 - 0.5);
+                m.link(ids[i], ids[i + 1], d.x, d.y, w);
+            }
+            m.wall(Kind::Partition, Mat::Partition, at(b, hub), e, z, clear, 0.18, &o);
+        }
+        // The best rectangle in the slice takes the furniture.
+        let (mid, f) = ((a + b) / 2.0, (b - a) / 2.0);
+        let near = hub * cos(f) + 0.25;
+        let slope = sin(f) / cos(f);
+        let mut best = (0.0, [0.0, 0.0, 0.0, 0.0]);
+        for k in 0..24 {
+            let far = reach(inner, back, mid);
+            let y0 = lerp(near, far, k as f64 / 24.0);
+            let w = min(y0 * slope - 0.12, 6.5);
+            if w < 0.6 {
+                continue;
+            }
+            let mut y1 = far;
+            for j in 0..7 {
+                let x = w * (j as f64 / 3.0 - 1.0);
+                for _ in 0..12 {
+                    if reach(inner, back, mid - angle(x, y1)) < root(x * x + y1 * y1) + 0.12 {
+                        y1 -= 0.35;
+                    }
+                }
+            }
+            let size = min(2.0 * w, y1 - y0) * root(max(0.0, 2.0 * w * (y1 - y0)));
+            if y1 > y0 && size > best.0 {
+                best = (size, [-w, y0, w, y1]);
+            }
+        }
+        let r = best.1;
+        if best.0 <= 0.0 {
+            continue;
+        }
+        m.place(back.x, back.y, z + 0.03, mid - PI / 2.0);
+        let glazed = lit[i] > 1.0;
+        let mut ways = vec![(false, near - 0.25, 0.0, if how == 3 { 2.4 } else { 1.0 })];
+        if how == 1 || i > 0 && list[i - 1].2 == 1 || how == 2 || i + 1 < list.len() && list[i + 1].2 == 2 {
+            let at_ = hub + 2.6;
+            for (yes, s) in [(how == 1 || i + 1 < list.len() && list[i + 1].2 == 2, -1.0), (how == 2 || i > 0 && list[i - 1].2 == 1, 1.0)] {
+                if yes {
+                    ways.push((true, s * r[2], limit(at_ * cos(f), r[1] + 0.6, r[3] - 0.6), 1.0));
+                }
+            }
+        }
+        if name == "laboratory" {
+            laboratory(m, r, clear);
+        } else {
+            let mut room = Room::new(r, 0.0, clear, [false, false, glazed, false], ways, Look::Modern);
+            furnish(m, if name == "cloakroom" { "toilet" } else { name }, &mut room, rng);
+        }
+        m.place(0.0, 0.0, 0.0, 0.0);
+    }
+    // The walls of the hall towards the tower.
+    for a in [a0, a1] {
+        let far = reach(inner, back, a) - 0.06;
+        if far > hub + 0.3 {
+            m.wall(Kind::Partition, Mat::Partition, at(a, hub), at(a, far), z, clear, 0.18, &[]);
+        }
+    }
+    let lobby = m.space("tower lobby", tower.x + 1.4, tower.y - 5.6, tower.x + 4.0, tower.y - 2.2, clear, 0.0, false);
+    let stair = m.space("exit stair in the tower", tower.x - 1.4, tower.y - 4.7, tower.x + 1.3, tower.y + 1.0, clear, 0.0, false);
+    m.spaces[stair].exit = true;
+    planned::way(m, hall, lobby, gate.x, gate.y, 1.2);
+    planned::way(m, lobby, stair, tower.x + 1.38, tower.y - 3.95, 0.95);
+    if gate_far > gate_in + 0.2 {
+        // A glass link closes the gap to the tower.
+        let l = along(at(gate_at, gate_in - 0.4), gate);
+        m.el(Kind::CurtainWall, "glass link");
+        m.block(c.pale, &l, 0.0, l.l, -1.5, 1.5, z - 0.4, z + 0.03);
+        m.block(c.pale, &l, 0.0, l.l, -1.5, 1.5, z + clear - 0.1, z + clear + 0.2);
+        for v in [-1.45, 1.41] {
+            m.block(Mat::Glass, &l, 0.0, l.l, v, v + 0.04, z, z + clear);
+        }
+    }
+    if ground {
+        for i in 0..list.len() {
+            if list[i].0 == "living room" {
+                let a = (turn[i] + turn[i + 1]) / 2.0 + 0.2;
+                let q = at(a, reach(inner, back, a));
+                planned::way(m, ids[i], OUTSIDE, q.x, q.y, 1.8);
+            }
+        }
+    }
+    // Something to walk around in the hall.
+    m.el(Kind::Furniture, "sculpture in the hall");
+    m.drum(c.stone, back.x, back.y, 0.75, z + 0.03, z + 0.5, 24);
+    for i in 0..18 {
+        let s = |k: usize| {
+            let t = k as f64 / 18.0 * TAU;
+            p3(back.x + 0.5 * cos(t), back.y + 0.5 * sin(t) * cos(t * 0.5), z + 1.35 + 0.7 * sin(t))
+        };
+        m.bar(Mat::Gold, s(i), s((i + 1) % 18), 0.09, 0.09);
+    }
+    m.el(Kind::Furniture, "ring lamp");
+    m.tube(Mat::Lamp, back.x, back.y, hub * 0.5, hub * 0.5 + 0.09, z + clear - 0.4, z + clear - 0.34, 40, 0.0, TAU);
+}
+
+/// The cliff house: decks one above another, each a hall with rooms that fan
+/// out behind curved glass, joined by the tower's stair and lift. Returns
+/// the roof.
 fn cliff_house(m: &mut Model, l: &Land, c: &Cloth, sort: usize, water: usize, tower: V2, z0: f64, rng: &mut Rng) -> f64 {
     let h = 4.0;
     let decks = [
-        Deck { at: p2(0.0, -15.0), r: 23.0, long: 1.18, z: z0, rooms: ["living room", "kitchen", "dining room", "hall"] },
-        Deck { at: p2(-7.0, -10.0), r: 18.5, long: 1.15, z: z0 + h, rooms: ["bedroom", "bathroom", "study", "gallery"] },
-        Deck { at: p2(6.0, -7.0), r: 15.0, long: 1.12, z: z0 + 2.0 * h, rooms: ["bedroom", "bathroom", "dressing room", "gallery"] },
+        Deck { at: p2(0.0, -15.0), r: 23.0, long: 1.18, z: z0 },
+        Deck { at: p2(-7.0, -10.0), r: 18.5, long: 1.15, z: z0 + h },
+        Deck { at: p2(6.0, -7.0), r: 15.5, long: 1.12, z: z0 + 2.0 * h },
     ];
     let n = if m.lod == 0 { 84 } else { 32 };
     let turn = rng.range(0.0, TAU);
     let full = m.lod == 0;
-    let mut below: Option<usize> = None;
+    let plans: [&[Slice]; 3] = [DAY[rng.below(3)], NIGHT[rng.below(2)], TOP[rng.below(2)]];
     for (f, d) in decks.iter().enumerate() {
         m.storey = f as i32;
         let p = outline(sort, d.r, d.long, turn + f as f64 * 0.6, n);
         slab(m, c.pale, &p, d.at, d.z, if f == 0 { 1.5 } else { 0.95 });
         // The walk outside the glass is wide towards the view.
         let back = p2(d.at.x, d.at.y + d.r * 0.1);
-        let inner = moved(&p, back, 0.74);
+        let inner = moved(&p, back, 0.76);
         ring(m, if f == 0 { Mat::FloorStone } else { Mat::FloorWood }, &moved(&p, back, 0.02), &inner, d.z + 0.03);
         let clear = h - 0.95;
-        let lit = glass(m, c, &inner, d.z, clear, &|v| v.y > d.at.y + d.r * 0.42);
+        let shut = |v: V2| v.y > d.at.y + d.r * 0.42;
+        glass(m, c, &inner, d.z, clear, &shut, &|v| dist2(v, tower) < 6.5 || dist2(v, p2(tower.x + 2.6, tower.y - 6.0)) < 1.5);
+        if f < 2 {
+            // Its roof reaches past the deck above and is planted.
+            slab(m, c.pale, &moved(&p, p2(0.0, 0.0), 0.82), back, d.z + h - 0.02, 0.93);
+            m.el(Kind::Terrain, "planted roof");
+            m.cap(Mat::Grass, &moved(&p, back, 0.75), d.z + h - 0.005, true);
+        }
         let e = moved(&p, d.at, 0.965);
         m.el(Kind::Railing, "guard");
         m.check("guard.height", 1.25, 1.067, false);
@@ -494,9 +830,8 @@ fn cliff_house(m: &mut Model, l: &Land, c: &Cloth, sort: usize, water: usize, to
                 let j = (i + 1) % n;
                 let s = (i as f64 + 0.5) / n as f64;
                 if s > 0.57 && s < 0.9 {
-                    for (g0, g1, z, mat) in [(&a, &b, d.z + 0.1, Mat::Water)] {
-                        m.quad(mat, p3(g0[i].x, g0[i].y, z), p3(g1[i].x, g1[i].y, z), p3(g1[j].x, g1[j].y, z), p3(g0[j].x, g0[j].y, z));
-                    }
+                    let z = d.z + 0.1;
+                    m.quad(Mat::Water, p3(a[i].x, a[i].y, z), p3(b[i].x, b[i].y, z), p3(b[j].x, b[j].y, z), p3(a[j].x, a[j].y, z));
                     let q = along(a[i], a[j]);
                     m.block(c.pale, &q, -0.02, q.l + 0.02, -0.25, 0.0, d.z, d.z + 0.16);
                     let q = along(b[i], b[j]);
@@ -504,54 +839,8 @@ fn cliff_house(m: &mut Model, l: &Land, c: &Cloth, sort: usize, water: usize, to
                 }
             }
         }
-        // Rooms: one wide room to the view and three behind it.
-        let (a, b) = (d.r * d.long * 0.74 * 0.66, d.r * 0.74 * 0.64);
-        let (x0, x1) = (back.x - a, back.x + a);
-        let (y0, ym, yb) = (back.y - b, back.y + b * 0.12, back.y + b * 0.86);
-        let (xa, xb) = (lerp(x0, x1, 0.32), lerp(x0, x1, 0.68));
         if full {
-            let front = m.space(d.rooms[0], x0, y0, x1, ym, clear, 18.58, true);
-            m.spaces[front].glazing = lit * 0.5;
-            let west = m.space(d.rooms[1], x0, ym, xa, yb, clear, 0.0, false);
-            let hall = m.space(d.rooms[3], xa, ym, xb, yb, clear, 0.0, false);
-            let east = m.space(d.rooms[2], xb, ym, x1, yb, clear, 0.0, false);
-            let t = 0.16;
-            let wall = |m: &mut Model, a: V2, b: V2, o: &[Open]| m.wall(Kind::Partition, Mat::Partition, a, b, d.z, clear, t, o);
-            wall(m, p2(x0, ym), p2(xa, ym), &[]);
-            wall(m, p2(xa, ym), p2(xb, ym), &[door((xb - xa) * 0.3, 1.1, 2.3)]);
-            wall(m, p2(xb, ym), p2(x1, ym), &[]);
-            wall(m, p2(xa, ym), p2(xa, yb), &[door((yb - ym) * 0.6, 0.95, 2.1)]);
-            wall(m, p2(xb, ym), p2(xb, yb), &[door((yb - ym) * 0.6, 0.95, 2.1)]);
-            planned::way(m, hall, front, xa + (xb - xa) * 0.3, ym, 1.1);
-            planned::way(m, hall, west, xa, ym + (yb - ym) * 0.6, 0.95);
-            planned::way(m, hall, east, xb, ym + (yb - ym) * 0.6, 0.95);
-            // The tower's exit stair and lift open to the hall on each floor.
-            let s = m.space("exit stair in the tower", tower.x - 2.0, tower.y - 3.0, tower.x + 2.0, tower.y + 3.0, clear, 0.0, false);
-            m.spaces[s].exit = true;
-            planned::way(m, hall, s, xb - 0.8, yb, 1.0);
-            if f == 0 {
-                planned::way(m, front, OUTSIDE, x0 + 3.0, y0, 1.8);
-                planned::way(m, hall, OUTSIDE, xa + 0.8, yb, 1.1);
-            }
-            m.spaces[front].habitable = true;
-            let _ = below.take();
-            below = Some(hall);
-            // Furniture.
-            let z = d.z + 0.03;
-            if f == 0 {
-                m.sofa(x0 + 3.0, y0 + 2.0, z, 3.4);
-                m.sofa(x0 + 9.0, y0 + 2.0, z, 3.4);
-                m.table(x1 - 9.0, y0 + 2.4, z, 3.0, 1.2, 10);
-                m.counter(x0 + 1.0, ym + 1.0, z, 3.6);
-                m.el(Kind::Furniture, "round hearth");
-                m.drum(c.stone, back.x, y0 + 3.4, 1.3, z, z + 0.45, 24);
-                m.drum(Mat::AmberLight, back.x, y0 + 3.4, 0.6, z + 0.45, z + 0.6, 12);
-            } else {
-                m.bed(back.x - 1.0, y0 + 2.2, z, 2.0);
-                m.sofa(x1 - 6.0, y0 + 2.0, z, 2.4);
-                m.bath(x0 + 1.2, ym + 1.0, z);
-                m.table(xb + 1.4, ym + 1.2, z, 1.8, 0.8, 2);
-            }
+            fan_plan(m, c, &inner, back, d.z, clear, plans[f], tower, f == 0, &shut, rng);
         }
     }
     // Ribs of concrete lean out of the cliff under the lowest deck.
@@ -593,9 +882,6 @@ fn cliff_house(m: &mut Model, l: &Land, c: &Cloth, sort: usize, water: usize, to
         let k = d.r * rng.range(0.4, 0.74);
         bush(m, p3(d.at.x + k * cos(a), d.at.y + k * sin(a), z + 0.1), rng.range(0.5, 1.0), rng);
     }
-    // A workshop under the house, open to the drive.
-    m.storey = 0;
-    m.el(Kind::Slab, "workshop floor");
     z
 }
 
@@ -706,7 +992,7 @@ pub fn build(m: &mut Model, words: &str, tall: f64, floors: usize, rng: &mut Rng
         seed: rng.next(), sort: p[0], pads: vec![
             Pad { at: p2(0.0, 2.0), half: p2(27.0, 17.0), z: z0 - 0.3 },
             Pad { at: villa, half: yard, z: zv - 0.05 },
-            Pad { at: p2(0.0, 58.0), half: p2(52.0, 27.0), z: zc - 0.05 },
+            Pad { at: p2(0.0, 57.0), half: p2(52.0, 29.5), z: zc - 0.05 },
         ],
         falls: match p[4] {
             1 => vec![(p2(33.0, 27.0), p2(35.0, -66.0))],
@@ -717,53 +1003,57 @@ pub fn build(m: &mut Model, words: &str, tall: f64, floors: usize, rng: &mut Rng
     rock(m, &land, &c, rng);
     m.place(0.0, 0.0, 0.0, 0.0);
 
-    // The castle.
-    let castle = style(p[1], &c);
-    let wide = 46.0;
-    let castle_top = zc + wing(m, &castle, &c, p3(0.0, 70.0, zc), 0.0, wide, floors, rng);
-    let mut top = castle_top;
+    // The castle: a range at the back, one on each side, and a pavilion at
+    // both corners whose halls join their galleries.
+    let trim = [Mat::Granite, Mat::Limestone, Mat::Marble, Mat::Limestone, Mat::Marble, Mat::Limestone][p[6]];
+    let coat = Coat { stone, trim, metal, roof, tint, arch: p[1], modern: [1, 2, 3, 0][p[7]], flat: p[1] == 1 || p[1] == 3 };
     let low = max(3.0, (floors as f64 * 0.6).floor()) as usize;
-    top = max(top, zc + wing(m, &castle, &c, p3(-39.0, 55.0, zc), -PI / 2.0, 34.0, low, rng));
-    top = max(top, zc + wing(m, &castle, &c, p3(39.0, 55.0, zc), PI / 2.0, 34.0, if low > 3 { low - 1 } else { low }, rng));
+    let side = if low > 3 { low - 1 } else { low };
+    let mut used = Vec::new();
+    let north = Range { at: p3(0.0, 64.7, zc), turn: 0.0, long: 56.0, floors, joined: [true, true], entry: true, coat };
+    let (mut top, back) = court::range(m, &north, &mut used, rng);
+    let west = Range { at: p3(-36.1, 46.0, zc), turn: PI / 2.0, long: 28.0, floors: low, joined: [false, true], entry: true, coat };
+    let (t, left) = court::range(m, &west, &mut used, rng);
+    top = max(top, t);
+    let east = Range { at: p3(36.1, 46.0, zc), turn: -PI / 2.0, long: 28.0, floors: side, joined: [true, false], entry: true, coat };
+    let (t, right) = court::range(m, &east, &mut used, rng);
+    top = max(top, t);
+    let half = p2(8.85, 7.15);
+    let t = court::corner(m, &coat, p3(-36.85, 67.15, zc), half, floors + 1, &[(0, 11.15, &left), (1, 3.15, &back)]);
+    top = max(top, t);
+    let t = court::corner(m, &coat, p3(36.85, 67.15, zc), half, floors + 1, &[(0, 6.55, &right), (3, 11.15, &back)]);
+    top = max(top, t);
     m.place(0.0, 0.0, 0.0, 0.0);
     m.storey = 0;
     let tip = p[3];
-    let roofs = zc + floors as f64 * 3.1;
+    let roofs = zc + floors as f64 * court::RISE;
     let pick = |rng: &mut Rng| if rng.chance(0.72) { tip } else { [0, 2, 3, 0][rng.below(4)] };
-    // Towers at the corners of the wings, the tallest at the back.
+    // Towers outside the corners, the tallest at the back.
     for (x, y, r, up) in [
-        (-25.0, 79.0, 4.6, 26.0), (25.0, 79.0, 4.2, 18.0), (-25.0, 60.5, 3.4, 12.0), (25.0, 60.5, 3.8, 21.0), (-48.5, 73.0, 4.4, 9.0), (48.5, 73.0, 4.0, 13.0),
-        (-48.5, 36.0, 3.6, -4.0), (48.5, 36.0, 3.8, 1.0), (-30.0, 36.0, 3.0, -9.0), (30.0, 36.0, 3.0, -7.0), (8.0, 81.0, 5.6, 38.0),
+        (-47.9, 76.5, 4.4, 21.0), (47.7, 76.3, 4.1, 17.0), (-28.0, 77.6, 3.9, 17.0), (28.0, 77.4, 3.7, 25.0), (8.0, 79.4, 5.6, 32.0),
+        (-47.6, 30.4, 3.6, -5.0), (-39.6, 29.8, 2.8, -11.0), (48.6, 37.0, 3.6, -2.0),
     ] {
         let q = pick(rng);
         let foot_z = min(land.high(x, y), zc) - 3.0;
-        let z1 = max(roofs + up + rng.range(-3.0, 4.0), zc + 13.0);
+        let z1 = max(roofs + up + rng.range(-2.0, 3.0), zc + 15.0);
         let t = turret(m, &c, x, y, foot_z, z1, r, q, rng);
         top = max(top, t);
     }
     // The wall to the ward, with its gate.
     let was = m.tint;
     m.tint = c.tint;
-    let (a, b) = (p2(-30.0, 34.0), p2(30.0, 34.0));
-    m.wall(Kind::Wall, c.stone, a, b, zc - 4.0, 13.0, 2.2, &[Open { u: 30.0, w: 5.0, sill: 4.0, head: 10.4, top: Top::Pointed, fill: Fill::Void }]);
+    let (a, b) = (p2(-33.0, 34.0), p2(33.0, 34.0));
+    m.wall(Kind::Wall, c.stone, a, b, zc - 4.0, 13.0, 2.2, &[Open { u: 33.0, w: 5.0, sill: 4.0, head: 10.4, top: Top::Pointed, fill: Fill::Void }]);
     merlons(m, c.stone, a, b, zc + 9.0, 1.05, 0.5);
     m.el(Kind::Slab, "wall walk");
-    m.cube(c.stone, -30.0, 35.1, zc + 8.5, 30.0, 37.2, zc + 9.0);
+    m.cube(c.stone, -33.0, 35.1, zc + 8.5, 33.0, 37.2, zc + 9.0);
     m.tint = was;
     for s in [-1.0, 1.0] {
         let t = turret(m, &c, s * 6.0, 33.0, zc - 8.0, zc + 15.0, 2.9, tip, rng);
         top = max(top, t);
     }
-    // Spikes along the ridges, and covered bridges high between the towers.
-    m.el(Kind::Ornament, "ridge spikes");
-    if p[1] == 0 || p[1] == 2 {
-        for i in 0..17 {
-            let x = -20.0 + 2.5 * i as f64;
-            let t = if i % 4 == 0 { 3.4 } else { 1.9 };
-            m.lathe(c.metal, x, 70.0, &[(0.16, castle_top - 0.5), (0.12, castle_top + t * 0.4), (0.3, castle_top + t * 0.5), (0.08, castle_top + t * 0.6), (0.0, castle_top + t)], 6, 0.0, TAU, 0);
-        }
-    }
-    for (a, b, up) in [(p2(-25.0, 79.0), p2(8.0, 81.0), 9.0), (p2(8.0, 81.0), p2(25.0, 79.0), 5.0), (p2(-25.0, 60.5), p2(-25.0, 79.0), 4.0), (p2(25.0, 60.5), p2(25.0, 79.0), 7.0)] {
+    // Covered bridges high between the towers.
+    for (a, b, up) in [(p2(-28.0, 77.6), p2(8.0, 79.4), 12.5), (p2(8.0, 79.4), p2(28.0, 77.4), 11.0), (p2(-47.9, 76.5), p2(-28.0, 77.6), 8.0)] {
         let z = roofs + up;
         let l = along(a, b);
         m.tint = c.tint;
@@ -792,75 +1082,115 @@ pub fn build(m: &mut Model, words: &str, tall: f64, floors: usize, rng: &mut Rng
     }
     // The ward: paving, a well, and a rose of light over the main door.
     m.el(Kind::Road, "ward");
-    m.cube(Mat::Paving, -29.0, 36.0, zc - 0.1, 29.0, 61.5, zc + 0.03);
+    m.cube(Mat::Paving, -33.0, 35.1, zc - 0.1, 33.0, 61.4, zc + 0.03);
+    m.cube(Mat::Paving, -3.0, 27.6, zc - 0.1, 51.0, 32.9, zc + 0.03);
     m.el(Kind::Ornament, "well");
     m.tube(c.stone, 13.0, 45.0, 1.1, 1.6, zc, zc + 1.08, 20, 0.0, TAU);
-    m.el(Kind::Wall, "great gable");
-    let (g0, g1) = (zc, roofs + 4.0);
+    // The great front: a deep door, a window as high as the hall, and a rose.
+    m.el(Kind::Wall, "great front");
+    let (g0, g1) = (zc, roofs);
+    let arch = [Top::Pointed, Top::Round, Top::Segment, Top::Ogee, Top::Flat][p[1]];
     m.tint = c.tint;
-    let line = along(p2(-7.0, 61.0), p2(7.0, 61.0));
-    let door_ = Open { u: 7.0, w: 3.0, sill: 0.0, head: 5.2, top: Top::Pointed, fill: Fill::Void };
-    m.wall(Kind::Wall, c.stone, p2(-7.0, 61.0), p2(7.0, 61.0), g0, 8.0, 1.0, &[door_]);
-    let mid = max(g0 + 8.0, g1 - 12.0);
-    m.block(c.stone, &line, 0.0, 14.0, -0.5, 0.5, g0 + 8.0, g1);
-    m.hexa(c.stone, [
-        line.at(0.0, 0.5, g1), line.at(14.0, 0.5, g1), line.at(14.0, -0.5, g1), line.at(0.0, -0.5, g1),
-        line.at(6.7, 0.5, g1 + 13.0), line.at(7.3, 0.5, g1 + 13.0), line.at(7.3, -0.5, g1 + 13.0), line.at(6.7, -0.5, g1 + 13.0),
-    ]);
-    m.tint = 0;
-    m.el(Kind::Window, "rose window");
-    let o = line.at(7.0, 0.62, mid + 5.0);
-    let rose = |q: f64, a: f64, v: f64| p3(o.x + q * cos(a), o.y - v, o.z + q * sin(a));
-    for i in 0..16 {
-        let (a, b) = (i as f64 / 16.0 * TAU, (i + 1) as f64 / 16.0 * TAU);
-        m.quad(if i % 2 == 0 { Mat::Lamp } else { Mat::AmberLight }, rose(0.9, a, 0.0), rose(4.6, a, 0.0), rose(4.6, b, 0.0), rose(0.9, b, 0.0));
-        m.bar(c.stone, rose(0.8, a, 0.05), rose(4.7, a, 0.05), 0.22, 0.3);
-        m.bar(c.stone, rose(4.7, a, 0.05), rose(4.7, b, 0.05), 0.5, 0.5);
-        m.bar(c.stone, rose(2.7, a, 0.05), rose(2.7, b, 0.05), 0.18, 0.25);
-    }
-    for s in [-1.0, 1.0] {
-        // Buttresses that fly from the gable to the towers.
-        m.el(Kind::Beam, "flying buttress");
-        m.tint = c.tint;
-        for k in 0..2 {
-            let z = lerp(g0 + 10.0, g1 - 1.0, k as f64);
-            for i in 0..8 {
-                let e = |t: f64| p3(s * lerp(7.0, 21.8, t), 61.0 - 0.6 * t, z + 5.0 * sin(t * PI / 2.0) - 4.0 * t);
-                m.bar(c.stone, e(i as f64 / 8.0), e((i + 1) as f64 / 8.0), 0.7, 1.0);
-            }
+    let (a, b) = (p2(-7.0, 61.0), p2(7.0, 61.0));
+    let line = along(a, b);
+    let entry = Open { u: 7.0, w: 3.4, sill: 0.0, head: 5.8, top: arch, fill: Fill::Void };
+    m.wall(Kind::Wall, c.stone, a, b, g0, 8.0, 1.2, &[entry]);
+    for i in 0..4 {
+        // The arch steps back, order by order.
+        let o = Open { u: 7.0, w: 3.4 + 0.75 * i as f64, sill: 0.0, head: 5.8 + 0.5 * i as f64, top: arch, fill: Fill::Void };
+        if arch != Top::Flat {
+            m.archivolt(coat.trim, a, b, g0, &o, 0.45, 0.75 + 0.3 * i as f64, 0.38);
         }
-        m.tint = 0;
+        for s in [-1.0, 1.0] {
+            let q = line.flat(7.0 + s * (o.w / 2.0 + 0.19), 0.6 + 0.3 * i as f64);
+            m.drum(coat.trim, q.x, q.y, 0.16, g0, g0 + 5.8 - arch_rise(arch, 3.4), 10);
+        }
     }
+    let high = g1 - g0 - 8.0;
+    let great = Open { u: 7.0, w: 7.6, sill: 0.9, head: high - 0.9, top: arch, fill: Fill::Window(6, 7) };
+    m.wall(Kind::Wall, c.stone, a, b, g0 + 8.0, high, 1.2, &[great]);
+    if arch != Top::Flat {
+        m.archivolt(coat.trim, a, b, g0 + 8.0, &great, 0.5, 1.0, 0.45);
+    }
+    m.block(coat.trim, &line, -0.1, 14.1, 0.5, 0.95, g0 + 7.7, g0 + 8.1);
+    m.block(coat.trim, &line, -0.1, 14.1, 0.5, 0.95, g1 - 0.3, g1 + 0.2);
+    m.hexa(c.stone, [
+        line.at(0.0, 0.6, g1), line.at(14.0, 0.6, g1), line.at(14.0, -0.6, g1), line.at(0.0, -0.6, g1),
+        line.at(6.9, 0.6, g1 + 9.2), line.at(7.1, 0.6, g1 + 9.2), line.at(7.1, -0.6, g1 + 9.2), line.at(6.9, -0.6, g1 + 9.2),
+    ]);
+    // Crockets climb the gable.
+    m.el(Kind::Ornament, "crockets");
+    for s in [-1.0, 1.0] {
+        m.bar(coat.trim, line.at(7.0 + s * 7.1, 0.2, g1), line.at(7.0, 0.2, g1 + 9.4), 1.3, 0.35);
+        for i in 0..9 {
+            let t = (i as f64 + 0.5) / 9.0;
+            let q = line.at(7.0 + s * 7.2 * (1.0 - t), 0.4, g1 + 9.4 * t);
+            m.lathe(coat.trim, q.x, q.y, &[(0.1, q.z), (0.24, q.z + 0.35), (0.0, q.z + 0.8)], 6, 0.0, TAU, 1);
+        }
+    }
+    let q = line.at(7.0, 0.2, g1 + 9.2);
+    pinnacle(m, &coat, q, 0.4, 4.6);
+    for u in [-0.5, 14.5] {
+        m.el(Kind::Wall, "great pier");
+        for (za, zb, v) in [(g0, g0 + 9.0, 2.6), (g0 + 9.0, lerp(g0 + 9.0, g1, 0.55), 2.0), (lerp(g0 + 9.0, g1, 0.55), g1 + 1.4, 1.4)] {
+            m.block(c.stone, &line, u - 0.95, u + 0.95, -0.6, v, za, zb);
+            m.block(coat.trim, &line, u - 1.08, u + 1.08, -0.6, v + 0.13, zb - 0.3, zb);
+            m.block(coat.trim, &line, u - 0.45, u + 0.45, v, v + 0.1, za + 1.0, zb - 1.2);
+        }
+        pinnacle(m, &coat, line.at(u, 0.4, g1 + 2.0), 0.95, 7.0);
+    }
+    if !coat.flat {
+        m.tint = 0;
+        m.el(Kind::Roof, "cross roof");
+        for s in [-1.0, 1.0] {
+            let (a, b, d, e) = (p3(s * 6.9, 61.2, g1), p3(s * 6.9, 62.5, g1), p3(0.0, 68.0, g1 + 9.1), p3(0.0, 61.2, g1 + 9.1));
+            m.quad(c.roof, a, b, d, e);
+            m.quad(c.roof, b, a, e, d);
+        }
+        m.tint = c.tint;
+    }
+    m.el(Kind::Window, "rose window");
+    let o = line.at(7.0, 0.62, g1 + 3.4);
+    let rose = |q: f64, a: f64, v: f64| p3(o.x + q * cos(a), o.y - v, o.z + q * sin(a));
+    let glass_ = [Mat::Lamp, Mat::SignBlue, Mat::AmberLight, Mat::RedPaint];
+    for i in 0..24 {
+        let (a, b) = (i as f64 / 24.0 * TAU, (i + 1) as f64 / 24.0 * TAU);
+        for (k, (r0, r1)) in [(0.0, 0.7), (0.7, 1.7), (1.7, 2.7)].iter().enumerate() {
+            m.quad(glass_[(i / 2 * (k + 1) + k) % 4], rose(*r0, a, 0.0), rose(*r1, a, 0.0), rose(*r1, b, 0.0), rose(*r0, b, 0.0));
+        }
+        for r in [0.7, 2.78] {
+            m.bar(coat.trim, rose(r, a, 0.08), rose(r, b, 0.08), if r > 2.0 { 0.34 } else { 0.12 }, 0.3);
+        }
+        if i % 2 == 0 {
+            // Petals: two bars that lean together over each light.
+            let d = (a + b) / 2.0 + 0.13;
+            m.bar(coat.trim, rose(0.7, a, 0.08), rose(2.0, a, 0.08), 0.1, 0.2);
+            m.bar(coat.trim, rose(2.0, a, 0.08), rose(2.66, d, 0.08), 0.1, 0.2);
+            m.bar(coat.trim, rose(2.0, a + TAU / 12.0, 0.08), rose(2.66, d, 0.08), 0.1, 0.2);
+        }
+    }
+    m.tint = 0;
 
     // The cliff house around the foot of the greatest tower.
-    let deck_top = cliff_house(m, &land, &c, p[2], p[4], tower, z0, rng);
+    cliff_house(m, &land, &c, p[2], p[4], tower, z0, rng);
     m.storey = 0;
-    let great = max(z0 + tall, roofs + 24.0);
-    let t = turret(m, &c, tower.x, tower.y, z0 - 5.0, great, 6.4, tip, rng);
+    let great = max(z0 + tall, roofs + 38.0);
+    let t = turret(m, &c, tower.x, tower.y, z0 + 11.5, great, 6.4, tip, rng);
     top = max(top, t);
-    if m.lod == 0 {
-        // Its stair and its lift run from the lowest deck to the ward.
-        let (n, r) = (((zc - z0) / 4.0) as usize, 4.0);
-        for i in 0..n {
-            m.storey = i as i32;
-            m.exit_stair(tower.x - 1.35, tower.y - 4.6, z0 + i as f64 * r, r, 1.2, false);
-        }
-        m.storey = 0;
-    }
+    tower_foot(m, &c, tower, z0, zc);
     // From the tower a bridge leads into the ward.
     viaduct(m, &land, &c, p2(3.0, 12.0), p2(3.0, 33.0), zc, 4.6);
-    let _ = deck_top;
 
     // Glass lounges hang around the towers, as the decks do below.
     if p[5] == 1 || p[1] == 0 {
-        for (x, y, r, z) in [(tower.x, tower.y, 6.4, great - 22.0), (tower.x, tower.y, 6.4, great - 34.0), (8.0, 81.0, 5.6, roofs + 20.0)] {
+        for (x, y, r, z) in [(tower.x, tower.y, 6.4, great - 22.0), (tower.x, tower.y, 6.4, great - 34.0), (8.0, 79.4, 5.6, roofs + 21.0)] {
             if z < zc + 14.0 {
                 continue;
             }
             let ring_ = outline(p[2], r + 7.0, 1.0, z, if m.lod == 0 { 48 } else { 20 });
             let at = p2(x, y - 2.4);
             slab(m, c.pale, &ring_, at, z, 1.1);
-            glass(m, &c, &moved(&ring_, at, 0.9), z, 3.4, &|v| v.y > y + 4.0);
+            glass(m, &c, &moved(&ring_, at, 0.9), z, 3.4, &|v| v.y > y + 4.0, &|_| false);
             slab(m, c.pale, &ring_, at, z + 4.3, 0.9);
             m.el(Kind::Ornament, "light in the lounge");
             m.tube(Mat::Lamp, x, y - 2.4, r + 2.0, r + 2.4, z + 3.25, z + 3.32, 24, 0.0, TAU);
@@ -924,7 +1254,7 @@ pub fn build(m: &mut Model, words: &str, tall: f64, floors: usize, rng: &mut Rng
 
     // The road comes over a viaduct from a rock of its own.
     let far = p2(122.0, 46.0);
-    viaduct(m, &land, &c, p2(52.0, 46.0), far, zc, 6.4);
+    viaduct(m, &land, &c, p2(50.0, 30.2), far, zc, 6.4);
     m.el(Kind::Wall, "gate rock");
     m.tint = c.tint;
     m.lathe(Mat::Granite, far.x + 7.0, far.y, &[(19.0, -5.0), (15.0, 14.0), (11.5, 40.0), (12.5, 62.0), (11.0, zc - 0.2), (0.0, zc - 0.2)], 15, 0.0, TAU, 0);

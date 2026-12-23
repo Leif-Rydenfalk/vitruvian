@@ -547,6 +547,180 @@ Each comes in 10 frame materials and 5 metals.
 5. Small wind turbine (`wind-mast`)
 6. Well and pump house (`borehole`)
 
+## Fusion: 88 moves, 505,774,080 designs
+
+**Foot**
+
+1. Colosseum around the foot (`colosseum-foot`)
+2. Castle walls, gatehouse and moat (`castle-foot`)
+3. Marble peristyle on steps (`temple-foot`)
+4. Terraces with pools (`villa-foot`)
+5. Planted ziggurat (`ziggurat-foot`)
+6. Arcaded cloister (`cloister-foot`)
+7. Glass podium (`glass-foot`)
+8. Open plaza (`open-foot`)
+
+**Lower walls**
+
+1. Glass below (`low-glass`)
+2. Roman arcades below (`low-roman`)
+3. Marble colonnades below (`low-greek`)
+4. Castle walls below (`low-castle`)
+5. Gothic buttresses below (`low-gothic`)
+6. Moorish lattices below (`low-moorish`)
+7. Palazzo below (`low-palazzo`)
+8. Art deco piers below (`low-deco`)
+9. Timber frame below (`low-timber`)
+10. Pagoda eaves below (`low-pagoda`)
+11. Villa terraces below (`low-villa`)
+12. Concrete frames below (`low-brutal`)
+13. Planted shelves below (`low-planted`)
+14. Waving fins below (`low-wave`)
+
+**Middle walls**
+
+1. Glass in the middle (`mid-glass`)
+2. Roman arcades in the middle (`mid-roman`)
+3. Marble colonnades in the middle (`mid-greek`)
+4. Castle walls in the middle (`mid-castle`)
+5. Gothic buttresses in the middle (`mid-gothic`)
+6. Moorish lattices in the middle (`mid-moorish`)
+7. Palazzo in the middle (`mid-palazzo`)
+8. Art deco piers in the middle (`mid-deco`)
+9. Timber frame in the middle (`mid-timber`)
+10. Pagoda eaves in the middle (`mid-pagoda`)
+11. Villa terraces in the middle (`mid-villa`)
+12. Concrete frames in the middle (`mid-brutal`)
+13. Planted shelves in the middle (`mid-planted`)
+14. Waving fins in the middle (`mid-wave`)
+
+**Upper walls**
+
+1. Glass above (`top-glass`)
+2. Roman arcades above (`top-roman`)
+3. Marble colonnades above (`top-greek`)
+4. Castle walls above (`top-castle`)
+5. Gothic buttresses above (`top-gothic`)
+6. Moorish lattices above (`top-moorish`)
+7. Palazzo above (`top-palazzo`)
+8. Art deco piers above (`top-deco`)
+9. Timber frame above (`top-timber`)
+10. Pagoda eaves above (`top-pagoda`)
+11. Villa terraces above (`top-villa`)
+12. Concrete frames above (`top-brutal`)
+13. Planted shelves above (`top-planted`)
+14. Waving fins above (`top-wave`)
+
+**Where they meet**
+
+1. A cornice where they meet (`plain-joint`)
+2. Stoa in the sky (`sky-stoa`)
+3. Battlements and turrets where they meet (`battlement-joint`)
+4. Pools in the sky (`sky-pools`)
+5. Villas hung from the tower (`sky-villas`)
+6. Arcaded ring in the sky (`arena-joint`)
+7. Three great eaves (`eaves-joint`)
+8. Grove in the sky (`grove-joint`)
+
+**Top**
+
+1. The tower's own top (`own-head`)
+2. Greek temple on top (`temple-head`)
+3. Citadel on top (`citadel-head`)
+4. Colonnade and dome on top (`dome-head`)
+5. Arena and pool on top (`arena-head`)
+6. Villa with a pool on top (`villa-head`)
+7. Pagoda on top (`pagoda-head`)
+8. Gothic spires on top (`gothic-head`)
+9. Planted steps on top (`ziggurat-head`)
+
+**Company**
+
+1. Alone (`no-company`)
+2. Villas with pools around it (`villas-company`)
+3. Castle keeps on a viaduct (`keep-company`)
+4. Temples on both sides (`temples-company`)
+5. A second tower, joined (`twin-company`)
+6. Avenue of columns and an arch (`avenue-company`)
+7. Pagodas on both sides (`pagodas-company`)
+8. Pavilions under domes (`domes-company`)
+
+**Grounds**
+
+1. Long mirror pool (`mirror-pool`)
+2. Cascade of pools (`cascade`)
+3. Parterre with clipped hedges (`clipped-parterre`)
+4. Cypress walk (`cypress-walk`)
+5. Lagoon with a causeway (`lagoon-court`)
+
+**Cloth**
+
+1. White marble and gold (`marble-gold`)
+2. Limestone and bronze (`sand-bronze`)
+3. Granite and steel (`granite-steel`)
+4. White walls and black metal (`chalk-black`)
+5. Brick and bronze (`brick-copper`)
+6. Grey stone and slate (`grey-stone`)
+7. Concrete and gold (`raw-gold`)
+8. Red lacquer and gold (`red-gold`)
+
+## Castle and cliff villa: 34 moves, 60,000 designs
+
+**Rock**
+
+1. Island of rock in the sea (`sea-crag`)
+2. Island under a needle peak (`needle-crag`)
+3. Rock split by a gorge (`gorge-crag`)
+4. Snowy mountain above a forest (`snow-crag`)
+
+**Castle**
+
+1. Dark Gothic castle (`dark-castle`)
+2. Norman castle (`norman-castle`)
+3. Chateau of steep roofs (`river-chateau`)
+4. Red alcazar (`red-alcazar`)
+5. Mountain fortress with swept roofs (`peak-fortress`)
+
+**Cliff house**
+
+1. Cliff house of round decks (`disc-house`)
+2. Cliff house of long rounded decks (`ribbon-house`)
+3. Cliff house with sharp prows (`prow-house`)
+4. Cliff house of petals (`petal-house`)
+5. Cliff house of facets (`facet-house`)
+
+**Tower tops**
+
+1. Steep cones (`witch-spires`)
+2. Crowns of horns (`horned-tips`)
+3. Hooked needles (`needle-tips`)
+4. Battlements (`battle-tips`)
+5. Glass beacons (`beacon-tips`)
+
+**Water**
+
+1. Pool at the edge of the deck (`edge-pool`)
+2. Waterfall through the house (`great-fall`)
+3. Two waterfalls (`twin-falls`)
+4. Pools down the rock (`stepped-pools`)
+
+**Extra**
+
+1. Landing deck over the sea (`landing-deck`)
+2. Glass lounges around the towers (`sky-lounges`)
+3. Glass hall on the rock (`glass-hall`)
+4. Beacon on a far rock (`beacon-rock`)
+5. Nothing more (`quiet-rock`)
+
+**Stone**
+
+1. Black stone and white concrete (`black-stone`)
+2. Grey stone and pale concrete (`grey-crag-stone`)
+3. Honey stone and bronze (`honey-stone`)
+4. Red stone and white (`red-stone`)
+5. White stone and gold (`white-stone`)
+6. Rough stone and timber (`raw-stone`)
+
 ## Interior: 115 moves, 787,968,000 designs
 
 **Space**
