@@ -353,6 +353,7 @@ pub fn tower(m: &mut Model, parts: &str, way: &str, wide: f64, floors: usize, rn
     let (top, r) = planned_tower(m, art, wide, floors, rng);
     grounds(m, r, rng);
     m.place(0.0, 0.0, 0.0, 0.0);
+    m.focus = Some([-r - 9.0, -r - 9.0, 0.0, r + 9.0, r + 9.0, top]);
     top
 }
 

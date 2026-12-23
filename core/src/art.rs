@@ -67,55 +67,55 @@ const fn a(id: usize, lo: f64, hi: f64, need: f64, why: &'static str) -> Ask {
 
 pub const PIECES: &[Piece] = &[
     Piece { id: "rose-window", name: "Gothic rose window", mats: [Mat::Stone, Mat::Slate, Mat::Bronze], asks: &[
-        a(LOBES, 8.0, 12.0, 1.0, "a wheel of equal petals"), a(DEPTH, 0.1, 0.17, 0.8, "stone is cut away until only lines carry"), a(TAPER, 0.22, 0.4, 0.7, "weight goes down, the eye goes up"),
+        a(LOBES, 8.0, 12.0, 1.0, "a wheel of equal petals"), a(DEPTH, 0.18, 0.3, 0.8, "stone is cut away until only lines carry"), a(TAPER, 0.22, 0.4, 0.7, "weight goes down, the eye goes up"),
         a(RIBS, 16.0, 24.0, 1.0, "every load has its own line"), a(RIBDEEP, 0.7, 1.1, 0.8, "shadow makes a line visible"), a(GLASS, 0.5, 0.75, 0.6, "walls of coloured light"),
-        a(POINT, 0.9, 1.0, 1.0, "everything ends in a point"), a(ROOT, 6.0, 10.0, 0.9, "buttresses carry the thrust to the ground"), a(FLARE, 0.05, 0.12, 0.4, "a broad foot"),
+        a(POINT, 0.9, 1.0, 1.0, "everything ends in a point"), a(ROOT, 6.0, 10.0, 0.9, "buttresses carry the thrust to the ground"), a(FLARE, 0.09, 0.22, 0.4, "a broad foot"),
     ] },
     Piece { id: "whiplash", name: "Art Nouveau whiplash line", mats: [Mat::Limestone, Mat::GlazedTile, Mat::Bronze], asks: &[
-        a(LOBES, 3.0, 5.0, 0.6, "a stem has few sides"), a(DEPTH, 0.1, 0.18, 0.6, "folds as soft as cloth"), a(TWIST, 0.2, 0.45, 0.8, "a line that swings back on itself"),
-        a(SWAY, 0.1, 0.18, 0.9, "nothing that grows is straight"), a(WAIST, 0.08, 0.16, 0.6, "thin where it bends"), a(RIBS, 9.0, 14.0, 0.7, "tendrils"), a(RIBDEEP, 0.5, 0.8, 0.5, "round as a branch"),
+        a(LOBES, 3.0, 5.0, 0.6, "a stem has few sides"), a(DEPTH, 0.18, 0.32, 0.6, "folds as soft as cloth"), a(TWIST, 0.23, 0.52, 0.8, "a line that swings back on itself"),
+        a(SWAY, 0.21, 0.38, 0.9, "nothing that grows is straight"), a(WAIST, 0.13, 0.26, 0.6, "thin where it bends"), a(RIBS, 9.0, 14.0, 0.7, "tendrils"), a(RIBDEEP, 0.5, 0.8, 0.5, "round as a branch"),
         a(RIPPLE, 0.8, 1.5, 0.8, "balconies like leaves"), a(WAVES, 3.0, 5.0, 0.6, "one long wave"), a(BLOOM, 0.7, 1.0, 0.8, "a stem ends in a flower"), a(ROOT, 4.0, 7.0, 0.6, "roots"), a(GLASS, 0.55, 0.75, 0.4, "light through leaves"),
     ] },
     Piece { id: "great-wave", name: "Great wave", mats: [Mat::Whitewash, Mat::Titanium, Mat::GlazedTile], asks: &[
-        a(LOBES, 2.0, 3.0, 0.8, "a crest and a trough"), a(DEPTH, 0.16, 0.26, 0.8, "deep water moves deep"), a(TWIST, 0.35, 0.6, 0.7, "it curls over"), a(SWAY, 0.14, 0.22, 1.0, "caught just before it falls"),
-        a(FLARE, 0.12, 0.25, 0.5, "it draws up the sea"), a(RIPPLE, 1.6, 2.6, 1.0, "claws of foam"), a(WAVES, 7.0, 11.0, 0.8, "many small waves on the big one"), a(GLASS, 0.6, 0.85, 0.5, "water is clear"), a(POINT, 0.3, 0.5, 0.4, "a crest"),
+        a(LOBES, 2.0, 3.0, 0.8, "a crest and a trough"), a(DEPTH, 0.28, 0.42, 0.8, "deep water moves deep"), a(TWIST, 0.4, 0.69, 0.7, "it curls over"), a(SWAY, 0.29, 0.42, 1.0, "caught just before it falls"),
+        a(FLARE, 0.22, 0.45, 0.5, "it draws up the sea"), a(RIPPLE, 1.6, 2.6, 1.0, "claws of foam"), a(WAVES, 7.0, 11.0, 0.8, "many small waves on the big one"), a(GLASS, 0.6, 0.85, 0.5, "water is clear"), a(POINT, 0.3, 0.5, 0.4, "a crest"),
     ] },
     Piece { id: "starry-night", name: "Starry night", mats: [Mat::Titanium, Mat::DarkMetal, Mat::Gold], asks: &[
-        a(LOBES, 5.0, 7.0, 0.6, "one stroke beside another"), a(DEPTH, 0.07, 0.13, 0.6, "thick paint"), a(TWIST, 0.8, 1.3, 1.0, "the sky turns"), a(BELLY, 0.1, 0.2, 0.5, "swirls swell"),
+        a(LOBES, 5.0, 7.0, 0.6, "one stroke beside another"), a(DEPTH, 0.12, 0.23, 0.6, "thick paint"), a(TWIST, 0.92, 1.49, 1.0, "the sky turns"), a(BELLY, 0.19, 0.36, 0.5, "swirls swell"),
         a(RIBS, 18.0, 28.0, 0.8, "strokes that follow the swirl"), a(RIBDEEP, 0.4, 0.6, 0.5, "the depth of a brush"), a(RIPPLE, 0.4, 0.9, 0.5, "nothing holds still"), a(WAVES, 6.0, 9.0, 0.4, "strokes"),
         a(SCALE, 0.12, 0.22, 0.7, "yellow lights in the dark"), a(POINT, 0.7, 1.0, 0.6, "a cypress"), a(GLASS, 0.45, 0.65, 0.4, "night"),
     ] },
     Piece { id: "kiss", name: "Golden mosaic", mats: [Mat::Mosaic, Mat::Gold, Mat::Gold], asks: &[
-        a(LOBES, 0.0, 2.0, 0.3, "one cloak around two bodies"), a(BELLY, 0.08, 0.18, 0.7, "a cloak that falls"), a(TAPER, 0.3, 0.45, 0.8, "two heads at the top"), a(SCALE, 0.5, 0.75, 1.0, "small pieces, each with its own light"),
+        a(LOBES, 0.0, 2.0, 0.3, "one cloak around two bodies"), a(BELLY, 0.15, 0.34, 0.7, "a cloak that falls"), a(TAPER, 0.3, 0.45, 0.8, "two heads at the top"), a(SCALE, 0.5, 0.75, 1.0, "small pieces, each with its own light"),
         a(GLASS, 0.3, 0.45, 0.7, "ornament covers most of it"), a(RIPPLE, 0.1, 0.3, 0.3, "a quiet edge"), a(POINT, 0.1, 0.3, 0.4, "a round head"),
     ] },
     Piece { id: "bones", name: "Bones and shells", mats: [Mat::Limestone, Mat::Whitewash, Mat::GlazedTile], asks: &[
-        a(LOBES, 5.0, 7.0, 0.6, "a bone is ridged where muscles hold"), a(DEPTH, 0.09, 0.16, 0.7, "no flat side"), a(WAIST, 0.16, 0.28, 1.0, "thin where little bends it"), a(FLARE, 0.15, 0.3, 0.9, "wide at the joint"),
+        a(LOBES, 5.0, 7.0, 0.6, "a bone is ridged where muscles hold"), a(DEPTH, 0.16, 0.28, 0.7, "no flat side"), a(WAIST, 0.26, 0.42, 1.0, "thin where little bends it"), a(FLARE, 0.27, 0.5, 0.9, "wide at the joint"),
         a(RIBS, 6.0, 9.0, 0.7, "few and strong"), a(RIBDEEP, 0.9, 1.4, 0.8, "thick where the load is"), a(RIPPLE, 0.6, 1.2, 0.6, "openings like eyes"), a(WAVES, 5.0, 8.0, 0.5, "one eye beside another"),
         a(ROOT, 5.0, 9.0, 0.8, "feet"), a(SCALE, 0.1, 0.25, 0.4, "broken tiles"), a(GLASS, 0.45, 0.65, 0.4, "round openings"),
     ] },
     Piece { id: "coral", name: "Coral", mats: [Mat::Whitewash, Mat::ClayTile, Mat::Bronze], asks: &[
-        a(LOBES, 6.0, 9.0, 0.8, "polyps beside polyps"), a(DEPTH, 0.14, 0.24, 1.0, "as much surface as it can get"), a(TWIST, 0.05, 0.15, 0.4, "it turns to the light"), a(FLARE, 0.1, 0.2, 0.5, "it holds on to the rock"),
+        a(LOBES, 6.0, 9.0, 0.8, "polyps beside polyps"), a(DEPTH, 0.25, 0.42, 1.0, "as much surface as it can get"), a(TWIST, 0.06, 0.17, 0.4, "it turns to the light"), a(FLARE, 0.18, 0.36, 0.5, "it holds on to the rock"),
         a(RIPPLE, 1.0, 1.9, 0.8, "frilled edges"), a(WAVES, 9.0, 14.0, 0.8, "many small frills"), a(BLOOM, 0.8, 1.0, 1.0, "it opens to feed"), a(SCALE, 0.08, 0.16, 0.4, "pores"), a(GLASS, 0.55, 0.75, 0.4, "light feeds it"),
     ] },
     Piece { id: "arabesque", name: "Star arabesque", mats: [Mat::GlazedTile, Mat::Marble, Mat::Gold], asks: &[
-        a(LOBES, 8.0, 8.0, 0.9, "the eight-pointed star"), a(DEPTH, 0.08, 0.13, 0.7, "two squares, one turned"), a(TWIST, 0.1, 0.25, 0.5, "the star turns as it rises"), a(RIBS, 16.0, 16.0, 0.8, "lines from star to star"),
+        a(LOBES, 8.0, 8.0, 0.9, "the eight-pointed star"), a(DEPTH, 0.14, 0.23, 0.7, "two squares, one turned"), a(TWIST, 0.11, 0.29, 0.5, "the star turns as it rises"), a(RIBS, 16.0, 16.0, 0.8, "lines from star to star"),
         a(RIBDEEP, 0.3, 0.5, 0.5, "a carved screen"), a(WEAVE, 0.5, 0.8, 1.0, "lines pass over and under without end"), a(SCALE, 0.25, 0.4, 0.7, "tiles"), a(GLASS, 0.4, 0.6, 0.5, "a screen gives shade"), a(POINT, 0.45, 0.65, 0.6, "a pointed dome"),
     ] },
     Piece { id: "circuit", name: "High-tech machine", mats: [Mat::DarkMetal, Mat::Steel, Mat::RedPaint], asks: &[
-        a(LOBES, 3.0, 6.0, 0.4, "parts that plug in"), a(DEPTH, 0.03, 0.08, 0.4, "flush"), a(TAPER, 0.1, 0.3, 0.4, "thin where the wind is strong"), a(RIBS, 12.0, 24.0, 0.9, "the frame stands outside"),
+        a(LOBES, 3.0, 6.0, 0.4, "parts that plug in"), a(DEPTH, 0.05, 0.14, 0.4, "flush"), a(TAPER, 0.1, 0.3, 0.4, "thin where the wind is strong"), a(RIBS, 12.0, 24.0, 0.9, "the frame stands outside"),
         a(RIBDEEP, 0.8, 1.3, 0.8, "pipes you can read"), a(WEAVE, 0.3, 0.6, 0.7, "braces instead of walls"), a(GLASS, 0.85, 0.97, 1.0, "nothing to hide"), a(RIPPLE, 0.2, 0.4, 0.3, "gangways"), a(POINT, 0.5, 0.95, 0.4, "a mast"),
     ] },
     Piece { id: "speed", name: "Futurist speed", mats: [Mat::Bronze, Mat::Titanium, Mat::Gold], asks: &[
-        a(LOBES, 2.0, 4.0, 0.7, "wings that trail behind"), a(DEPTH, 0.18, 0.28, 0.9, "the air cuts into the body"), a(TWIST, 0.15, 0.3, 0.6, "one stride"), a(SWAY, 0.12, 0.2, 0.9, "it leans into its way"),
-        a(WAIST, 0.1, 0.2, 0.6, "between two steps"), a(FLARE, 0.1, 0.2, 0.4, "a foot that pushes off"), a(GLASS, 0.6, 0.8, 0.5, "motion is clear"), a(RIPPLE, 0.3, 0.8, 0.4, "a wake"), a(WAVES, 2.0, 4.0, 0.4, "a wake"),
+        a(LOBES, 2.0, 4.0, 0.7, "wings that trail behind"), a(DEPTH, 0.32, 0.42, 0.9, "the air cuts into the body"), a(TWIST, 0.17, 0.34, 0.6, "one stride"), a(SWAY, 0.25, 0.42, 0.9, "it leans into its way"),
+        a(WAIST, 0.16, 0.32, 0.6, "between two steps"), a(FLARE, 0.18, 0.36, 0.4, "a foot that pushes off"), a(GLASS, 0.6, 0.8, 0.5, "motion is clear"), a(RIPPLE, 0.3, 0.8, 0.4, "a wake"), a(WAVES, 2.0, 4.0, 0.4, "a wake"),
     ] },
     Piece { id: "op-waves", name: "Op art waves", mats: [Mat::Whitewash, Mat::DarkMetal, Mat::DarkMetal], asks: &[
         a(LOBES, 0.0, 0.0, 0.5, "a calm body lets the lines move"), a(RIPPLE, 2.0, 3.0, 1.0, "lines that seem to move"), a(WAVES, 4.0, 7.0, 1.0, "the same wave, a little later on each floor"), a(GLASS, 0.7, 0.9, 0.5, "black behind white"), a(POINT, 0.0, 0.2, 0.3, "no end"), a(TAPER, 0.0, 0.1, 0.4, "no end"),
     ] },
     Piece { id: "nautilus", name: "Nautilus", mats: [Mat::Marble, Mat::Limestone, Mat::Bronze], asks: &[
-        a(LOBES, 1.0, 2.0, 0.6, "one arm that keeps growing"), a(DEPTH, 0.14, 0.22, 0.7, "each room larger than the last"), a(TWIST, 1.2, 1.8, 1.0, "the same turn again and again"), a(TAPER, 0.35, 0.5, 0.9, "each turn smaller by the same share"),
-        a(RIBS, 14.0, 21.0, 0.6, "a wall for each season"), a(RIBDEEP, 0.4, 0.6, 0.4, "thin shell"), a(FLARE, 0.1, 0.2, 0.4, "the open mouth"), a(GLASS, 0.5, 0.7, 0.4, "pearl"), a(POINT, 0.6, 0.8, 0.5, "the first room"),
+        a(LOBES, 1.0, 2.0, 0.6, "one arm that keeps growing"), a(DEPTH, 0.25, 0.39, 0.7, "each room larger than the last"), a(TWIST, 1.38, 2.0, 1.0, "the same turn again and again"), a(TAPER, 0.35, 0.5, 0.9, "each turn smaller by the same share"),
+        a(RIBS, 14.0, 21.0, 0.6, "a wall for each season"), a(RIBDEEP, 0.4, 0.6, 0.4, "thin shell"), a(FLARE, 0.18, 0.36, 0.4, "the open mouth"), a(GLASS, 0.5, 0.7, 0.4, "pearl"), a(POINT, 0.6, 0.8, 0.5, "the first room"),
     ] },
 ];
 
