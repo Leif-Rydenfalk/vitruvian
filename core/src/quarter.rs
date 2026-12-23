@@ -1089,20 +1089,21 @@ fn skin(m: &mut Model, d: &Dress, a: V2, b: V2, z: f64, h: f64, level: usize, sh
     let t = if shops { 0.4 } else { 0.42 };
     m.wall(Kind::Wall, if shops { d.trim } else { d.wall }, a, b, z, h, t, &opens);
     if m.lod == 0 && !shops && level >= d.homes && level < 99 {
-        // Homes stand out from offices: every pier bay carries a balcony.
+        // Homes stand out from offices: a balcony at every third bay, moved
+        // along by one bay from storey to storey, so they never stack into a
+        // column and the wall is read across as well as up.
         m.el(Kind::Slab, "balcony");
+        let off = level % 3;
         for (i, o) in opens.iter().enumerate() {
-            if i % 2 == 1 || o.w < 1.2 {
+            if (i + off) % 3 != 0 || o.w < 1.1 {
                 continue;
             }
-            let (u0, u1) = (o.u - o.w / 2.0 - 0.3, o.u + o.w / 2.0 + 0.3);
-            m.block(d.trim, &l, u0, u1, 0.3, 1.55, z - 0.16, z + 0.06);
-            m.el(Kind::Railing, "balcony rail");
-            let p0 = l.flat(u0, 1.5);
-            let p1 = l.flat(u1, 1.5);
-            m.rail(d.metal, p0, p1, z + 0.06, 1.1, 0.1);
-            m.block(d.metal, &l, u0, u0 + 0.08, 0.3, 1.55, z + 0.06, z + 1.1);
-            m.block(d.metal, &l, u1 - 0.08, u1, 0.3, 1.55, z + 0.06, z + 1.1);
+            let (u0, u1) = (o.u - o.w / 2.0 - 0.45, o.u + o.w / 2.0 + 0.45);
+            m.block(d.trim, &l, u0, u1, 0.3, 1.45, z - 0.18, z + 0.04);
+            m.block(d.glass, &l, u0 + 0.06, u1 - 0.06, 1.37, 1.43, z + 0.04, z + 1.02);
+            m.block(d.metal, &l, u0, u1, 1.35, 1.45, z + 1.02, z + 1.09);
+            m.block(d.metal, &l, u0, u0 + 0.07, 0.3, 1.45, z + 0.04, z + 1.09);
+            m.block(d.metal, &l, u1 - 0.07, u1, 0.3, 1.45, z + 0.04, z + 1.09);
         }
     }
     if m.lod == 0 && !shops && level == d.crest && level > 0 {
@@ -1119,8 +1120,13 @@ fn skin(m: &mut Model, d: &Dress, a: V2, b: V2, z: f64, h: f64, level: usize, sh
                     for s in [-1.0, 1.0] {
                         m.block(d.trim, &l, o.u + s * o.w / 2.0 - 0.1, o.u + s * o.w / 2.0 + 0.1, 0.06, 0.36, z + o.sill, z + o.head);
                     }
-                    m.block(d.trim, &l, o.u - o.w / 2.0 - 0.2, o.u + o.w / 2.0 + 0.2, 0.06, 0.42, z + o.sill - 0.13, z + o.sill);
-                    m.block(d.trim, &l, o.u - o.w / 2.0 - 0.14, o.u + o.w / 2.0 + 0.14, 0.1, 0.26, z + o.head, z + o.head + 0.12);
+                }
+                if !opens.is_empty() {
+                    // One string course under all of them, so the wall is
+                    // banded by storey and not pricked out window by window.
+                    m.el(Kind::Ornament, "string course");
+                    let o = &opens[0];
+                    m.block(d.trim, &l, 0.0, l.l, 0.06, 0.44, z + o.sill - 0.14, z + o.sill);
                 }
             }
             // Bands of white and dark glass, offset storey by storey, after
