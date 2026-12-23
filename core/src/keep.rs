@@ -187,9 +187,20 @@ impl Land {
                 z
             }
             2 | 3 => {
-                let a = smooth((e - 2.0) / 3.0);
-                let b = smooth((e - 2.0 - w) / 4.0);
-                lerp(lerp(top, -3.2, a), 0.05, b)
+                if self.site == 2 {
+                    let a = smooth((e - 2.0) / 3.0);
+                    let b = smooth((e - 2.0 - w) / 4.0);
+                    return lerp(lerp(top, -3.2, a), 0.05, b);
+                }
+                // An island with a ragged shore, and hills behind the lake.
+                let n = noise(x / 13.0, y / 13.0, self.seed) - 0.5;
+                let f = noise(x / 4.0, y / 4.0, self.seed ^ 5) - 0.5;
+                let a = smooth((e + n * 9.0 + f * 3.0) / 13.0);
+                let b = smooth((e - w) / 9.0);
+                let s = limit((e - w - 4.0) / 170.0, 0.0, 1.0);
+                let lift = smooth(s * 1.9) * smooth((1.0 - s) * 2.6) * smooth((y + 10.0) / 120.0);
+                let hill = noise(x / 80.0, y / 80.0, self.seed ^ 9) * 78.0 + noise(x / 27.0, y / 27.0, self.seed ^ 2) * 17.0 + noise(x / 8.0, y / 8.0, self.seed ^ 4) * 3.0;
+                lerp(lerp(top, -3.2, a) + f * 1.6 * sin(PI * a), 0.05, b) + lift * hill
             }
             4 => {
                 let n = 4.0;
@@ -271,7 +282,7 @@ fn land(site: usize, pts: &Vec<V2>, wide: f64, seed: u64, margin: f64) -> Land {
     let (base, deep) = match site {
         1 => (limit(wide * 0.3, 16.0, 46.0), limit(wide * 0.26, 14.0, 40.0)),
         2 => (0.9, limit(wide * 0.14, 11.0, 22.0)),
-        3 => (1.6, limit(wide * 0.7, 45.0, 95.0)),
+        3 => (limit(wide * 0.05, 3.2, 7.0), limit(wide * 0.9, 80.0, 130.0)),
         4 => (limit(wide * 0.12, 8.0, 18.0), limit(wide * 0.3, 24.0, 46.0)),
         5 => (limit(wide * 0.24, 14.0, 38.0), limit(wide * 0.2, 12.0, 30.0)),
         6 => (2.2, 44.0),
@@ -350,10 +361,10 @@ fn ground(m: &mut Model, k: &Look, l: &Land, reach: f64, rng: &mut Rng) {
             rings.push((1.0, i as f64 / steps as f64 * span + 0.1, 0.0));
         }
     }
-    let more = if !k.near { 3 } else if l.site == 7 { 44 } else if l.site == 6 { 26 } else { 9 };
+    let more = if !k.near { 3 } else if l.site == 7 || l.site == 3 { 44 } else if l.site == 6 { 26 } else { 9 };
     for i in 1..more + 1 {
         let t = i as f64 / more as f64;
-        rings.push((1.0, span + 0.1, if l.site == 7 || l.site == 6 { t } else { t * t }));
+        rings.push((1.0, span + 0.1, if l.site == 7 || l.site == 6 || l.site == 3 { t } else { t * t }));
     }
     let mut most = 0.0;
     for v in l.rho.iter() {
@@ -399,7 +410,7 @@ fn ground(m: &mut Model, k: &Look, l: &Land, reach: f64, rng: &mut Rng) {
     };
     m.el(Kind::Terrain, "ground");
     let turf = if l.site == 8 { Mat::Earth } else { Mat::Grass };
-    let rock = if l.site == 4 { k.stone } else if l.site == 8 { Mat::Mudbrick } else { Mat::Granite };
+    let rock = if l.site == 4 { if matches!(k.stone, Mat::Whitewash | Mat::DarkTimber | Mat::Marble) { Mat::Stone } else { k.stone } } else if l.site == 8 { Mat::Mudbrick } else { Mat::Granite };
     let ward = match k.ward {
         1 | 4 => turf,
         5 | 3 => Mat::Paving,
@@ -453,7 +464,7 @@ fn ground(m: &mut Model, k: &Look, l: &Land, reach: f64, rng: &mut Rng) {
             for j in 0..n + 1 {
                 let i = (j * every) % l.rho.len();
                 let a = i as f64 / l.rho.len() as f64 * TAU;
-                for (s, e) in [2.6, l.deep + 7.0].iter().enumerate() {
+                for (s, e) in [if l.site == 3 { -1.0 } else { 2.6 }, l.deep + 8.0].iter().enumerate() {
                     let r = l.rho[i] + e;
                     band[s].push(p3(r * cos(a), r * sin(a), -0.55));
                 }
@@ -492,7 +503,7 @@ fn ground(m: &mut Model, k: &Look, l: &Land, reach: f64, rng: &mut Rng) {
         // A bridge where the road meets water.
         if l.site == 2 || l.site == 3 || l.site == 6 {
             let (a, d) = (at[1], unit(sub(at[last - 1], at[1])));
-            let long = if l.site == 3 { l.deep + 4.0 } else { l.deep + 6.0 };
+            let long = if l.site == 3 { l.deep + 6.0 } else { l.deep + 6.0 };
             let z = l.base;
             let c = p2(a.x - d.x * 3.0, a.y - d.y * 3.0);
             let f = p2(c.x + d.x * long, c.y + d.y * long);
@@ -532,8 +543,8 @@ fn ground(m: &mut Model, k: &Look, l: &Land, reach: f64, rng: &mut Rng) {
     }
     // Trees keep off the road, the water and the walls.
     let tall = matches!(l.site, 1 | 7);
-    let few = if !k.near { 14 } else if l.site == 8 { 30 } else { 150 };
-    let edge = if k.near { min(reach, 210.0) } else { reach - 5.0 };
+    let few = if !k.near { 14 } else if l.site == 8 { 30 } else if tall { 420 } else { 170 };
+    let edge = if k.near { min(reach, if l.site == 3 { 330.0 } else { 210.0 }) } else { reach - 5.0 };
     let was = m.leaves;
     m.leaves = if k.near { 110 } else { 40 };
     for _ in 0..few {
@@ -1628,7 +1639,7 @@ fn enclosure(m: &mut Model, k: &Look, l: &Land, pts: &Vec<V2>, hw: f64, r: f64, 
         };
         let parts = sides[i].len();
         if i == gate && c.l > 14.0 {
-            let half = if k.gate < 3 { 3.6 + r } else { 6.4 };
+            let half = if k.gate < 3 { 3.6 + r } else if k.gate == 4 { 4.6 } else { 6.4 };
             let (p, q) = (c.flat(c.l / 2.0 - half, 0.0), c.flat(c.l / 2.0 + half, 0.0));
             bare(a, p, sides[i][0], m, rng);
             bare(q, b, sides[i][0], m, rng);
@@ -2076,7 +2087,7 @@ fn main(m: &mut Model, k: &Look, sort: usize, s: f64, n: usize, foot: f64, rng: 
             let r = s * 0.56;
             let h = s * 0.95;
             let seg = if k.near { 56 } else { 18 };
-            let cap = if matches!(k.cover, Mat::ClayTile | Mat::GlazedTile) { Mat::Steel } else { k.cover };
+            let cap = if matches!(k.cover, Mat::ClayTile | Mat::GlazedTile) { Mat::Concrete } else { k.cover };
             let plain = Look { period: 7, crown: 0, ..*k };
             let f = m.frame;
             let body = |m: &mut Model, x: f64, y: f64, w: f64, d: f64, h: f64, rng: &mut Rng| {
@@ -2178,6 +2189,17 @@ fn main(m: &mut Model, k: &Look, sort: usize, s: f64, n: usize, foot: f64, rng: 
                 }
                 crown(m, k, 2, &q, h + d * 0.4, rng);
             }
+            for i in 0..14 {
+                let a = (i as f64 + 0.2) / 14.0 * TAU;
+                let (x, y) = (s * 0.8 * cos(a), s * 0.66 * sin(a));
+                let t = h + d * (0.34 + 0.2 * rng.unit());
+                m.el(Kind::Ornament, "tall chimney");
+                m.cube(k.stone, x - 0.75, y - 0.45, h, x + 0.75, y + 0.45, t);
+                m.cube(Mat::Slate, x - 0.55, y - 0.48, t - 2.2, x + 0.55, y + 0.48, t - 0.9);
+                m.cube(k.trim, x - 0.95, y - 0.65, t, x + 0.95, y + 0.65, t + 0.3);
+                m.cube(k.trim, x - 0.6, y - 0.35, t + 0.3, x + 0.6, y + 0.35, t + 1.0);
+                m.lathe(k.trim, x, y, &[(0.55, t + 1.0), (0.0, t + 1.7)], 4, 0.78, 0.78 + TAU, 0);
+            }
             max(best, z + c * 5.0 + 2.0)
         }
         8 => {
@@ -2192,9 +2214,9 @@ fn main(m: &mut Model, k: &Look, sort: usize, s: f64, n: usize, foot: f64, rng: 
             }
             for i in 0..8 {
                 let a = i as f64 / 8.0 * TAU + PI / 8.0;
-                let (big, x, y) = (i % 2 == 0, s * 0.78 * cos(a), s * 0.78 * sin(a));
-                let r = if big { s * 0.27 } else { s * 0.21 };
-                let z = h * if big { 0.62 } else { 0.46 } * rng.range(0.94, 1.08);
+                let (big, x, y) = (i % 2 == 0, s * 0.72 * cos(a), s * 0.72 * sin(a));
+                let r = if big { s * 0.29 } else { s * 0.24 };
+                let z = h * if big { 0.72 } else { 0.5 } * rng.range(0.94, 1.08);
                 let c = ring(if big { 4 } else { 1 }, x, y, r, a);
                 m.el(Kind::Wall, "chapel");
                 c.loft(m, k.stone, &[(0.0, 1.0, 3.9), (0.0, 1.0, z)]);
@@ -2211,22 +2233,22 @@ fn main(m: &mut Model, k: &Look, sort: usize, s: f64, n: usize, foot: f64, rng: 
                     let l = Line { o: p2(x + r * 0.62 * cos(b), y + r * 0.62 * sin(b)), dx: -sin(b), dy: cos(b), l: 1.0 };
                     m.block(Mat::Rubber, &l, -r * 0.07, r * 0.07, -0.05, 0.02, up - r * 0.1, up + r * 0.4);
                 }
-                onion(m, k, x, y, up + r * 0.72, r * 0.72, rng);
+                onion(m, k, x, y, up + r * 0.72, r * 0.86, rng);
                 for j in 0..if k.near { 4 } else { 0 } {
                     let l = c.face(a + (j as f64 - 1.5) * PI / 4.0 + 0.01, 0.0);
                     m.block(k.trim, &l, -0.6, 0.6, -0.05, 0.12, 5.6, z - 1.0);
                     m.block(Mat::Rubber, &l, -0.3, 0.3, 0.1, 0.14, 6.4, min(z - 1.6, 9.0));
                 }
             }
-            let c = ring(4, 0.0, 0.0, s * 0.33, 0.0);
+            let c = ring(4, 0.0, 0.0, s * 0.38, 0.0);
             m.el(Kind::Wall, "tent tower");
             c.loft(m, k.stone, &[(0.0, 1.0, 3.9), (0.0, 1.0, h * 0.82)]);
-            gables(m, k, &c, h * 0.82, s * 0.33);
-            gables(m, k, &ring(4, 0.0, 0.0, s * 0.27, 0.4), h * 0.82 + s * 0.2, s * 0.27);
+            gables(m, k, &c, h * 0.82, s * 0.38);
+            gables(m, k, &ring(4, 0.0, 0.0, s * 0.32, 0.4), h * 0.82 + s * 0.2, s * 0.27);
             let z = h * 0.82 + s * 0.4;
             m.el(Kind::Roof, "tent roof");
-            let t = z + s * 1.15;
-            let e = ring(4, 0.0, 0.0, s * 0.24, 0.0);
+            let t = z + s * 0.95;
+            let e = ring(4, 0.0, 0.0, s * 0.3, 0.0);
             e.loft(m, k.stone, &[(0.0, 1.0, h * 0.8), (0.0, 1.0, z), (0.2, 1.0, z + 0.2), (0.0, 0.94, z + 0.4), (0.0, 0.26, t)]);
             for i in 0..8 {
                 let p = e.p[i];
@@ -2510,10 +2532,10 @@ fn tenshu(m: &mut Model, k: &Look, s: f64, n: usize, foot: f64, share: f64, rng:
             // Boards below, plaster above, and barred windows between.
             storey(m, &deep, c[e], c[(e + 1) % 4], z, h, 0.45, if i == 0 { 1 } else { 2 }, i == 0 && e == 0);
             m.el(Kind::Wall, "boards");
-            m.block(Mat::DarkTimber, &l, 0.0, l.l, 0.2, 0.3, z, z + 0.8);
+            m.block(if k.stone == Mat::DarkTimber { Mat::DarkTimber } else { white }, &l, 0.0, l.l, 0.2, 0.3, z, z + 0.8);
             m.block(white, &l, 0.0, l.l, 0.2, 0.3, z + h - 0.35, z + h);
             for u in [0.12, l.l - 0.12] {
-                m.block(Mat::DarkTimber, &l, u - 0.14, u + 0.14, 0.2, 0.34, z, z + h);
+                m.block(if k.stone == Mat::DarkTimber { Mat::DarkTimber } else { white }, &l, u - 0.14, u + 0.14, 0.2, 0.34, z, z + h);
             }
             if k.near {
                 for j in 0..(l.l / 0.55) as usize {
@@ -2986,7 +3008,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
     for r in l.rho.iter() {
         most = max(most, *r);
     }
-    let reach = if near { max(most + l.deep + if site == 7 { 210.0 } else { 40.0 }, 190.0) } else { most + l.deep + 9.0 };
+    let reach = if near { max(most + l.deep + if site == 7 { 210.0 } else if site == 3 { 185.0 } else { 40.0 }, 190.0) } else { most + l.deep + 9.0 };
     ground(m, &k, &l, reach, rng);
     let r = limit(w * 0.036, 2.6, 5.4);
     let hw = limit(w * 0.07, 6.5, 11.0);
@@ -3338,7 +3360,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                 let d = max(2.0, (q.l / 4.6).floor()) as usize;
                 for j in 0..d {
                     let p = q.flat((j as f64 + 0.5) * q.l / d as f64, 1.9);
-                    m.dome(if k.cover == Mat::ClayTile { Mat::Steel } else { k.cover }, p.x, p.y, z + 5.4, 1.7, 0.0, if near { 20 } else { 8 });
+                    m.dome(if k.cover == Mat::ClayTile { Mat::Concrete } else { k.cover }, p.x, p.y, z + 5.4, 1.7, 0.0, if near { 20 } else { 8 });
                 }
             }
             let g = [c[0] + 4.0, c[1] + 4.0, c[2] - 4.0, c[3] - 2.0];
