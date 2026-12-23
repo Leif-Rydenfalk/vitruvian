@@ -1,11 +1,11 @@
 name: Work in progress
 on:
   push:
-    branches: [work]
+    branches: ["work*"]
 permissions:
   contents: read
 concurrency:
-  group: work
+  group: ${{ github.ref }}
   cancel-in-progress: true
 jobs:
   viewer:
@@ -64,10 +64,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { pattern: part-*, path: all, merge-multiple: true }
-      - run: |
+      - env: { OUT: "${{ github.ref_name == 'work' && 'work-out' || format('out-{0}', github.ref_name) }}" }
+        run: |
           cd all
           echo "viewer ${{ needs.viewer.result }}, plans ${{ needs.plans.result }}, tests ${{ needs.tests.result }}, rattle ${{ needs.rattle.result }}" > jobs.txt
           echo "${{ github.sha }}" > sha.txt
-          git init -q -b work-out && git add -A
+          git init -q -b "$OUT" && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "Results"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" work-out
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$OUT"

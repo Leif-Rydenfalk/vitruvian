@@ -234,3 +234,422 @@ Each comes in 10 frame materials and 5 metals.
 74. Cornice (`cornice`)
 75. Piers (`piers`)
 76. Corner stones (`quoins`)
+
+## Bridge: 54 moves, 430,080 designs
+
+**Line**
+
+1. Straight (`straight-line`)
+2. Curved in plan (`arc-line`)
+3. S-curve in plan (`ess-line`)
+4. Humped (`hump`)
+5. Rising and falling (`waves`)
+6. Through a ring (`ring-line`)
+7. Two decks that cross (`crossing`)
+8. Spiral ends (`spiral-line`)
+
+**Structure**
+
+1. Fan of stays (`fan-stays`)
+2. Harp of stays (`harp-stays`)
+3. Suspension cables (`suspension`)
+4. Arch over the deck (`through-arch`)
+5. Arches that lean together (`basket`)
+6. Arch under the deck (`deck-arch`)
+7. One arch from side to side (`leaf-arch`)
+8. Box truss (`truss`)
+9. Double helix (`helix`)
+10. Beam on sculpted piers (`beam`)
+11. Masonry arches (`viaduct`)
+12. Ribs like wings (`wings`)
+13. Net of rings and cables (`web`)
+14. Living roots (`roots`)
+
+**Mast**
+
+1. A-shaped mast (`mast-a`)
+2. H-shaped mast (`mast-h`)
+3. Single needle (`mast-needle`)
+4. Upturned Y (`mast-wye`)
+5. Diamond (`mast-diamond`)
+6. Standing ring (`mast-ring`)
+7. Leaning mast (`mast-lean`)
+8. Sail (`mast-sail`)
+9. Two horns (`mast-horns`)
+10. Crossed legs (`mast-cross`)
+
+**Deck**
+
+1. Road (`road-deck`)
+2. Footbridge (`foot-deck`)
+3. Garden (`garden-deck`)
+4. Lined with houses (`house-deck`)
+5. Road over rail (`double-deck`)
+6. Glazed tube (`tube-deck`)
+7. Railway (`rail-deck`)
+8. Roofed market (`market-deck`)
+
+**Edge**
+
+1. Rails (`rails`)
+2. Glass (`glass-edge`)
+3. Waving fins (`fins-edge`)
+4. Net (`mesh-edge`)
+5. Planted (`planted-edge`)
+6. Line of light (`lamps-edge`)
+
+**Material**
+
+1. White steel (`white-steel`)
+2. Bare steel (`steel`)
+3. Red steel (`red-steel`)
+4. Concrete (`concrete`)
+5. Pale stone (`stone`)
+6. Timber (`wood`)
+7. Bronze (`bronze`)
+8. Black steel (`black-steel`)
+
+## Megastructure: 65 moves, 3,981,312 designs
+
+**Form**
+
+1. Open pyramid of trusses (`truss-pyramid`)
+2. Mountain (`mountain`)
+3. Folded loop (`loop`)
+4. Standing ring (`hoop`)
+5. Ring in the sky (`ring-deck`)
+6. Sphere (`orb`)
+7. Terraced hills (`hills`)
+8. Great arch (`gate`)
+9. Tree with pods (`tree`)
+10. Waisted lattice tower (`waisted`)
+11. Spiral ramp (`ziggurat`)
+12. Spiral shell (`nautilus`)
+13. Towers linked by sky streets (`linked`)
+14. Cloud of spheres (`cloud`)
+15. Two long walls (`wall-city`)
+16. City on legs (`walker`)
+
+**Skin**
+
+1. Glass between floor edges (`floors`)
+2. Glass grid (`curtain`)
+3. Diagonal lattice (`lattice`)
+4. Honeycomb frame (`hex`)
+5. Irregular cells (`cellular`)
+6. Deep ribs (`ribbed`)
+7. Glass and solid panels (`tiles`)
+8. Planted terraces (`terraced`)
+9. Solid wall with windows (`windows`)
+10. Raised scales (`fish`)
+11. Giant bracing (`giant`)
+12. Sun louvres (`louvres`)
+
+**Openings**
+
+1. Closed (`closed`)
+2. Great round openings (`portholes`)
+3. Tall slot (`slot`)
+4. Eroded (`bites`)
+5. Open garden floors (`breaks`)
+6. Spiral opening (`groove`)
+
+**Links**
+
+1. Alone (`alone`)
+2. Sky streets to side towers (`sky-streets`)
+3. Ring around it (`orbit`)
+4. Plugged-in capsules (`capsules`)
+5. Winding monorail (`monorail`)
+6. Satellite towers on tubes (`satellites`)
+7. Farm discs (`farms`)
+8. Landing decks (`piers`)
+
+**Foot**
+
+1. Paved square (`square-foot`)
+2. Lagoon (`lagoon`)
+3. Raised on columns (`columns`)
+4. Planted mounds (`mounds`)
+5. Stepped plinth (`plinth`)
+6. On the open sea (`sea`)
+
+**Top**
+
+1. Bare (`bare`)
+2. Spire (`spire`)
+3. Floating ring (`crown-ring`)
+4. Glass dome (`cupola`)
+5. Wind turbines (`turbines`)
+6. Roof farm (`roof-farm`)
+7. Cluster of masts (`beacons`)
+8. Open petals (`petal-crown`)
+9. Space elevator (`tether`)
+
+**Material**
+
+1. White (`pale`)
+2. Steel (`silver`)
+3. Pale stone (`sand`)
+4. Bronze (`copper`)
+5. Concrete (`raw`)
+6. Black metal (`dark`)
+7. Terracotta (`clay`)
+8. Timber (`cedar`)
+
+## Space habitat: 46 moves, 691,200 designs
+
+**Body**
+
+1. Torus (`torus`)
+2. Two tori (`twin-torus`)
+3. Cylinder (`cylinder`)
+4. Sphere (`sphere`)
+5. Double wheel (`wheel`)
+6. Truss with modules (`modules`)
+7. Two cities on a line (`dumbbell`)
+8. Ring open to the sky (`open-ring`)
+9. Coil (`coil-habitat`)
+10. Hollowed asteroid (`asteroid`)
+11. Flower of petals (`flower`)
+12. Domed settlement (`domes`)
+
+**Hub**
+
+1. Ball (`ball-hub`)
+2. Drum (`drum-hub`)
+3. Needle (`needle-hub`)
+4. Lattice cage (`cage-hub`)
+5. Stack of rings (`stack-hub`)
+
+**Arms**
+
+1. Three arms (`three-arms`)
+2. Four arms (`four-arms`)
+3. Six arms (`six-arms`)
+4. Wire spokes (`wire-arms`)
+5. Lattice arms (`truss-arms`)
+
+**Power**
+
+1. Solar wings (`wings-power`)
+2. Solar sail (`sail-power`)
+3. Tilted mirror (`mirror-power`)
+4. Petal mirrors (`petals-power`)
+5. Rows of panels (`rows-power`)
+6. Radiator fins (`fins-power`)
+
+**Docks**
+
+1. One port (`port`)
+2. Shipyard (`yard`)
+3. Berths on arms (`arms-dock`)
+4. Ships around (`fleet`)
+
+**Hull**
+
+1. Plated hull (`plates`)
+2. Ribbed hull (`ribs-hull`)
+3. Rows of windows (`windows-hull`)
+4. Cells (`cells-hull`)
+5. Lattice (`lattice-hull`)
+6. Mostly glass (`glass-hull`)
+
+**Land inside**
+
+1. Fields (`fields`)
+2. Town (`townland`)
+3. Forest (`forest`)
+4. Lakes (`lakes`)
+
+**Hull material**
+
+1. White (`white-hull`)
+2. Ceramic tiles (`ceramic-hull`)
+3. Black (`dark-hull`)
+4. Gold foil (`gold-hull`)
+
+## Grounds of an estate: 52 moves, 3,048,192 designs
+
+**Arrival**
+
+1. Avenue of trees (`avenue`)
+2. Turning circle (`round-court`)
+3. Paved forecourt (`forecourt`)
+4. Winding drive (`winding-drive`)
+5. In and out drive (`carriage-loop`)
+6. Drive along the side (`quiet-drive`)
+
+**Boundary**
+
+1. Clipped hedge (`hedge-line`)
+2. Stone wall (`stone-line`)
+3. Timber boards (`board-line`)
+4. Iron railings (`rail-line`)
+5. White wall (`white-line`)
+6. Post and rail (`post-line`)
+
+**Gate**
+
+1. Pair of swing gates (`swing-gate`)
+2. Sliding gate (`sliding-gate`)
+3. Timber gate (`timber-gate`)
+4. Gate with a lodge (`lodge-gate`)
+5. Gate under an arch (`arch-gate`)
+6. Gate under a flying roof (`canopy-gate`)
+
+**Pool**
+
+1. Lap pool (`lap-pool`)
+2. Wide pool (`wide-pool`)
+3. L-shaped pool (`ell-pool`)
+4. Round pool (`round-pool`)
+5. Raised pool with a spill edge (`terrace-pool`)
+6. Natural swimming pond (`natural-pool`)
+7. Pool with a hot tub (`spa-pool`)
+8. No pool (`no-pool`)
+
+**Guests**
+
+1. Guest house (`one-guest`)
+2. Two guest houses (`two-guests`)
+3. Row of three cabins (`guest-row`)
+4. Pool house (`pool-house`)
+5. Guest house and studio (`guest-studio`)
+6. Guest house, studio and pool house (`hamlet`)
+
+**Garden**
+
+1. Parterre (`parterre`)
+2. Open lawn (`open-lawn`)
+3. Orchard (`orchard`)
+4. Flower meadow (`meadow`)
+5. Kitchen garden and greenhouse (`kitchen-garden`)
+6. Gravel and stones (`gravel-garden`)
+7. Grove (`grove`)
+
+**Court**
+
+1. Tennis or padel (`tennis`)
+2. Boules (`boules`)
+3. Sunken fire pit (`fire-pit`)
+4. Ball court (`ball-court`)
+5. Sauna and plunge tub (`sauna`)
+6. Playground (`playground`)
+7. Nothing more (`no-court`)
+
+**Systems**
+
+1. Solar field (`solar-field`)
+2. Solar car port (`solar-port`)
+3. Rainwater tanks (`rain-tanks`)
+4. Reed bed for waste water (`reed-bed`)
+5. Small wind turbine (`wind-mast`)
+6. Well and pump house (`borehole`)
+
+## A hundred examples
+
+Each is a recipe of the moves above. They study the idea of a work and are not models of it. Write `moves=like:ID`, or cross two with `moves=like:ID,like:ID`.
+
+| Example | Place | Type | Word |
+|---|---|---|---|
+| Shanghai Tower | Shanghai | tower | `shanghai-tower` |
+| Turning Torso | Malmo | tower | `turning-torso` |
+| Absolute World | Mississauga | tower | `absolute-world` |
+| Cayan Tower | Dubai | tower | `cayan` |
+| Evolution Tower | Moscow | tower | `evolution` |
+| 30 St Mary Axe | London | tower | `gherkin` |
+| Burj Khalifa | Dubai | tower | `burj-khalifa` |
+| Taipei 101 | Taipei | tower | `taipei` |
+| Petronas Towers | Kuala Lumpur | tower | `petronas` |
+| The Shard | London | tower | `shard` |
+| Aqua Tower | Chicago | tower | `aqua` |
+| Bosco Verticale | Milan | tower | `bosco` |
+| Marina City | Chicago | tower | `marina-city` |
+| Hearst Tower | New York | tower | `hearst` |
+| Torre Glories | Barcelona | tower | `agbar` |
+| Al Bahar Towers | Abu Dhabi | tower | `al-bahar` |
+| Canton Tower | Guangzhou | tower | `canton` |
+| Lotte World Tower | Seoul | tower | `lotte` |
+| 111 West 57th Street | New York | tower | `steinway` |
+| 56 Leonard Street | New York | tower | `vessel-tower` |
+| King Power Mahanakhon | Bangkok | tower | `mahanakhon` |
+| Leeza SOHO | Beijing | tower | `leeza` |
+| One Thousand Museum | Miami | tower | `one-thousand` |
+| Omniturm | Frankfurt | tower | `omniturm` |
+| Vancouver House | Vancouver | tower | `telus` |
+| Nakagin Capsule Tower | Tokyo | arcology | `nakagin` |
+| Bahrain World Trade Center | Manama | tower | `bahrain-wtc` |
+| Grove at Grand Bay | Miami | tower | `grove` |
+| Raffles City Chongqing | Chongqing | tower | `jinling` |
+| Wangjing SOHO | Beijing | tower | `wangjing` |
+| Fallingwater | Pennsylvania | house | `fallingwater` |
+| Farnsworth House | Illinois | house | `farnsworth` |
+| Villa Savoye | Poissy | house | `savoye` |
+| Eames House | California | house | `eames` |
+| Casa Barragan | Mexico City | house | `barragan` |
+| Villa Mairea | Noormarkku | house | `aalto` |
+| Kaufmann Desert House | Palm Springs | house | `kaufmann` |
+| Elrod House | Palm Springs | house | `chemosphere` |
+| Therme Vals idea | Vals | house | `vals` |
+| Sea Ranch | California | house | `sea-ranch` |
+| Vanna Venturi House | Philadelphia | house | `vanna` |
+| Alexander butterfly house | Palm Springs | house | `butterfly-house` |
+| Kimbell Art Museum idea | Fort Worth | house | `kimbell` |
+| Black timber cabin | Norway | house | `black-house` |
+| Glass House | Connecticut | house | `glass-house` |
+| Golden Gate Bridge | San Francisco | bridge | `golden-gate` |
+| Brooklyn Bridge | New York | bridge | `brooklyn` |
+| Millau Viaduct | Aveyron | bridge | `millau` |
+| Helix Bridge | Singapore | bridge | `helix-bridge` |
+| Henderson Waves | Singapore | bridge | `henderson` |
+| Puente de la Mujer | Buenos Aires | bridge | `mujer` |
+| Alamillo Bridge | Seville | bridge | `alamillo` |
+| Sydney Harbour Bridge | Sydney | bridge | `sydney-harbour` |
+| Gateshead Millennium Bridge | Gateshead | bridge | `gateshead` |
+| Octavio Frias de Oliveira Bridge | Sao Paulo | bridge | `octavio` |
+| Living root bridges | Meghalaya | bridge-foot | `root-bridges` |
+| Pont du Gard | Nimes | bridge | `pont-du-gard` |
+| Ponte Vecchio | Florence | bridge-city | `ponte-vecchio` |
+| Covered market bridges | Venice and elsewhere | bridge-city | `rialto` |
+| Langkawi Sky Bridge | Langkawi | bridge | `langkawi` |
+| Zubizuri | Bilbao | bridge | `zubizuri` |
+| Lucky Knot | Changsha | bridge | `lucky-knot` |
+| Garden Bridge proposal | London | bridge-foot | `garden-bridge` |
+| The Infinite Bridge | Aarhus | bridge | `infinite-bridge` |
+| Forth Bridge | Edinburgh | bridge | `forth` |
+| Bixby Creek Bridge | California | bridge | `humen` |
+| Lupu Bridge | Shanghai | bridge | `sunniberg` |
+| Nanpu Bridge | Shanghai | bridge | `nanpu` |
+| CCTV Headquarters | Beijing | arcology | `cctv` |
+| Linked Hybrid | Beijing | sky-city | `linked-hybrid` |
+| Marina Bay Sands | Singapore | tower | `marina-bay` |
+| The Interlace | Singapore | tower | `interlace` |
+| Guangzhou Circle | Guangzhou | arcology | `guangzhou-circle` |
+| Gateway arches | Suzhou and elsewhere | arcology | `grande-arche` |
+| Biosphere | Montreal | arcology | `palace-of-soviets` |
+| Great spheres | Las Vegas and elsewhere | arcology | `sphere-vegas` |
+| Shukhov Tower | Moscow | arcology | `shukhov` |
+| Great Mosque minaret | Samarra | arcology | `samarra` |
+| Shimizu Mega-City Pyramid | Tokyo Bay, proposed | arcology | `shimizu` |
+| X-Seed 4000 | Tokyo Bay, proposed | arcology | `x-seed` |
+| The Line | Neom, proposed | arcology | `the-line` |
+| Walking City | Archigram, 1964 | arcology | `walking-city` |
+| Plug-In City | Archigram, 1964 | arcology | `plug-in-city` |
+| Cloud Nine | Buckminster Fuller | arcology | `cloud-nine` |
+| Floating eco-cities | Proposed | arcology | `lilypad` |
+| Vertical farm towers | Proposed | sky-city | `hyperion` |
+| Tree towers | Proposed | arcology | `dragonfly` |
+| Downtown Circle | Dubai, proposed | sky-city | `downtown-circle` |
+| Nautilus House | Naucalpan | arcology | `nautilus-house` |
+| Tower of Babel | after Bruegel, 1563 | arcology | `moses` |
+| Sky Mile Tower | Tokyo Bay, proposed | arcology | `sky-mile` |
+| Stanford torus | NASA and Stanford, 1975 | space-station | `stanford-torus` |
+| O'Neill cylinder | Gerard K. O'Neill, 1976 | space-station | `oneill` |
+| Bernal sphere | 1929 and 1970s | space-station | `bernal` |
+| Von Braun wheel | 1952 | space-station | `space-wheel` |
+| Space station of modules | Low orbit, since 1998 | space-station | `iss` |
+| Space elevator | Obayashi, proposed for 2050 | space-elevator | `obayashi` |
+| Bishop ring | Forrest Bishop, 1997 | space-station | `bishop` |
+| Domed Mars city | Proposed | space-colony | `mars-science` |
+| Moon village | Proposed | space-colony | `moon-village` |
