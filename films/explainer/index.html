@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A book of rules — Vitruvian</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #0b0b09; overflow: hidden; }
+  #stage { position: relative; width: 1920px; height: 1080px; }
+  #stage canvas { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: block; }
+</style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="bg" width="1920" height="1080"></canvas>
+    <canvas id="gl" width="1920" height="1080"></canvas>
+    <canvas id="fx" width="1920" height="1080"></canvas>
+  </div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

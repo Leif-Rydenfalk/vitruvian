@@ -1,19 +1,21 @@
 // "Merge the rules, not the buildings" — upright, 30 s.
 //
 // One world: a page. The two buildings arrive as printed duotone elevations
-// and crash. Then the rules argue on paper across a single horizontal seam —
-// the castle always above it, the villa always below — and only the merged
-// building ever becomes real, lit matter.
+// and crash. Their rules then fly off the pages as a swarm, sort themselves
+// into two books, and argue across a seam — castle above it, villa below.
+// Under the argument a clay model of the merged building turns the whole time,
+// and every decision that lands changes it: the moat fills, the windows leave
+// the ground and reappear high up, a section opens and the clay becomes real
+// matter. Then the same idea, done nine other ways, and a whole town.
 //
-// Every word and number on screen comes out of the core: the verdicts, the
-// reasons, the ranges, the counts. Nothing is invented here.
+// Every word and number on screen comes out of the core. Nothing is invented.
 
 import * as THREE from 'three'
 import '@fontsource-variable/archivo'
 import '@fontsource-variable/fraunces'
 import '@fontsource-variable/space-grotesk'
 import '@fontsource/unifrakturcook'
-import { building, growTo } from '../lib/engine.js'
+import { building } from '../lib/engine.js'
 
 const W = 1080, H = 1920, FPS = 30, DUR = 30
 
@@ -43,10 +45,11 @@ const FONTS = [
 // ---------------------------------------------------------------- the clock
 // Every cut lands on a 0.6 s beat.
 const S = {
-  impact: 1.2, books: 2.4, claim: 4.2,
-  agree: 5.4, add: 7.2, move: 9.0, meet: 11.4, room: 13.8, law: 15.6,
-  slam: 17.4, wipe: 18.6, grow: 19.2, end: 26.4, out: 30,
+  impact: 1.2, books: 2.4, agree: 4.8, add: 6.6, move: 8.4, meet: 10.8,
+  room: 13.2, law: 15.0, slam: 16.2, ways: 16.8, grow: 19.8, town: 25.2, out: 30,
 }
+const MODEL_TOP = 900          // the clay model lives below this line
+const VIEW_H = H - MODEL_TOP
 
 // ---------------------------------------------------------------- small maths
 const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x)
@@ -56,6 +59,7 @@ const easeOut = k => 1 - Math.pow(1 - k, 3)
 const easeIn = k => k * k * k
 const easeInOut = k => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2)
 const backOut = (k, s = 1.9) => 1 + (s + 1) * Math.pow(k - 1, 3) + s * Math.pow(k - 1, 2)
+/** A spring: overshoots, wobbles, settles. */
 const settle = k => (k >= 1 ? 1 : k <= 0 ? 0 : 1 - Math.exp(-6.5 * k) * Math.cos(9.5 * k))
 const hash = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s) }
 
@@ -98,10 +102,20 @@ function say(c, text, x, y, o = {}) {
   c.restore()
 }
 
-/** Several lines, each a touch behind the one above it. */
 function lines(c, list, x, y, step, o = {}) {
   const k = o.k ?? 1
   list.forEach((l, i) => say(c, l, x, y + i * step, { ...o, k: clamp((k - i * 0.15) * 1.45) }))
+}
+
+/** A name in its own colour, then what it says, measured so it never runs out. */
+function voiceLine(c, name, text, x, y, color, k, size = 46) {
+  if (k <= 0) return
+  c.font = `700 ${size}px ${ARCH}`
+  const nw = c.measureText(name + '  ').width
+  say(c, name, x, y, { size, weight: 700, color, k })
+  const room = 996 - x - nw
+  const fit = wrap(c, text, room, size, ARCH, 500)
+  say(c, fit[0] + (fit.length > 1 ? '\u2026' : ''), x + nw, y, { size, weight: 500, color: INK2, k: clamp((k - 0.12) * 1.5) })
 }
 
 function hair(c, x0, x1, y, k, color = INK, w = 2) {
@@ -129,7 +143,6 @@ function fmt(v, unit) {
   return `${t % 10 === 0 ? t / 10 : (t / 10).toFixed(1)}${unit}`
 }
 
-/** "1 m. They meet in between, by weight" -> ["1 m", "They meet in between, by weight"] */
 function split(result) {
   const s = pretty(result)
   const m = s.match(/^(.*?)\.\s+(.*)$/)
@@ -156,10 +169,9 @@ sun.shadow.bias = -0.0004
 scene.add(sun, sun.target)
 scene.add(new THREE.HemisphereLight(0xb6cfe2, 0x8d8470, 1.15))
 
-const cam = new THREE.PerspectiveCamera(34, W / H, 0.5, 9000)
-const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -4000, 8000)
+const cam = new THREE.PerspectiveCamera(34, W / H, 0.5, 20000)
+const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -6000, 12000)
 
-/** A tiny sky, so that metal, water and glass have something to reflect. */
 function airTexture() {
   const w = 32, h = 16, px = new Float32Array(w * h * 4)
   for (let y = 0; y < h; y++) {
@@ -195,19 +207,61 @@ function asPlate(group, dark, light) {
   }
 }
 
+/** Where a building has to stand to be held whole in a frame of this shape. */
+function fitOf(group, aspect, fov = 34) {
+  const box = group.userData.box
+  const size = box.getSize(new THREE.Vector3())
+  const mid = box.getCenter(new THREE.Vector3())
+  const top = box.max.y
+  const halfV = ((fov * Math.PI) / 180) / 2
+  const halfH = Math.atan(Math.tan(halfV) * aspect)
+  const R = Math.hypot(size.x, size.z) * 0.5
+  return { box, size, mid, top, R, fit: Math.max(R / Math.tan(halfH), (top * 0.62 + R * 0.3) / Math.tan(halfV)) }
+}
+
 // ---------------------------------------------------------------- the build
 let castle, villa, merged, ground, model
+let clay = null
 let grainPat = null
-const V = {}        // the view: boxes, sizes, framing
-const F = {}        // the facts, all from the core
-const B = []        // the beats, each one a real verdict
+const V = {}
+const F = {}
+const B = []
+const CACHE = new Map()
+
+// The seven ways two books can be merged in space, in the core's own words.
+const WAYS = [
+  ['together', 'Every rule becomes one rule'],
+  ['rise', 'One turns into the other on the way up'],
+  ['sides', 'Each has its own side'],
+  ['strands', 'Wound around each other'],
+  ['patches', 'Grown together in patches'],
+  ['around', 'One is the skeleton, the other the body in it'],
+  ['graft', 'One grows out of the other'],
+]
+const VARIANTS = [
+  ...WAYS.map(([w, why]) => ({ key: 'art-' + w, why, name: w, spec: { kind: 'art-tower', seed: 4, parts: 'gherkin,coral', moves: w, floors: 22, width: 42 } })),
+  { key: 'school', why: 'Two books of buildings, merged the same way', name: 'school + castle', spec: { kind: 'merged', seed: 5, parts: 'school,castle' } },
+  { key: 'cloister', why: 'Two books of buildings, merged the same way', name: 'monastery + villa', spec: { kind: 'merged', seed: 2, parts: 'monastery,villa' } },
+]
+
+/** Builds once, the first time a frame needs it, and never again. */
+async function lazy(key, spec, shadow = false) {
+  if (CACHE.has(key)) return CACHE.get(key)
+  let g = null
+  try {
+    g = await building(spec, { shadow })
+    g.visible = false
+    scene.add(g)
+  } catch (e) { g = null }
+  CACHE.set(key, g)
+  return g
+}
 
 function verdict(rule, kind, fallback) {
   const list = model?.merged ?? []
   const found = list.find(d => d.rule === rule && (kind === 'not-law' ? d.kind !== 'law' : d.kind === kind))
   return found ? { ...found, at: list.indexOf(found) + 1 } : { ...fallback, at: 0 }
 }
-
 function side(v, who) {
   return (v.sides || []).find(x => new RegExp(who, 'i').test(x[0])) || ['', '', '']
 }
@@ -242,8 +296,13 @@ async function boot() {
   merged.visible = false
   scene.add(merged)
   model = merged.userData.model
+  CACHE.set('merged', merged)
 
-  // What the core says about this design.
+  // The unfired clay the model starts as, and the real matter it becomes.
+  const makeClay = () => new THREE.MeshStandardMaterial({ color: 0xdbcfb6, roughness: 0.93, metalness: 0, side: THREE.DoubleSide })
+  clay = { body: makeClay(), glass: makeClay(), water: makeClay() }
+  for (const p of merged.userData.parts) p.userData.real = p.material
+
   const fact = n => (model.facts || []).find(f => f[0] === n)?.[1]
   F.title = fact('Merged from') || 'Castle + Modern villa'
   F.rooms = fact('Rooms')
@@ -255,6 +314,7 @@ async function boot() {
     (castle.userData.model.merged || []).filter(d => d.kind === 'add'),
     (villa.userData.model.merged || []).filter(d => d.kind === 'add'),
   ]
+  F.storey = numsIn(verdict('Height of a storey', 'agree', { result: '4.3 m' }).result)[0] || 4.3
 
   const vWater = verdict('Water around or beside it', 'agree', { rule: 'Water around or beside it', kind: 'agree', result: '8 m', built: '', sides: [['Castle', '7 to 12 m', 'water keeps ladders and tunnels away'], ['Modern villa', '5 to 9 m', 'a pool that mirrors the sky']] })
   const vTower = verdict('Corner towers', 'add', { rule: 'Corner towers', kind: 'add', result: '4', built: '', sides: [['Castle', '3 to 4', 'a view along every wall']] })
@@ -265,35 +325,28 @@ async function boot() {
   const vLaw = verdict('Floor above the land', 'law', { rule: 'Floor above the land', kind: 'law', result: '0.7 m instead of 0.9 m', built: '', sides: [['Building code', '0.7 m', 'one ramp rises at most 0.76 m, and everybody has to get in (ADA 405.6)']] })
 
   B.push(
-    { at: S.agree, till: S.add, v: vWater, show: 'range' },
-    { at: S.add, till: S.move, v: vTower, show: 'range', only: 'Only this book asks for it, so it is kept.' },
-    { at: S.move, till: S.meet, v: vGlass, show: 'range', goes: (String(vGlass.result).match(/in [""\u201c]?([^"\u201d]+)["\u201d]?\s*$/) || [])[1] || 'Glass outside, high up' },
-    { at: S.meet, till: S.room, v: vThick, show: 'range' },
-    { at: S.room, till: S.law, v: vRoom, show: 'rooms' },
-    { at: S.law, till: S.grow, v: vRaise, show: 'range', law: vLaw },
+    { at: S.agree, till: S.add, v: vWater, show: 'range', chrome: 'water' },
+    { at: S.add, till: S.move, v: vTower, show: 'range', chrome: 'count', only: 'Only one book asks for it, so it is kept.' },
+    { at: S.move, till: S.meet, v: vGlass, show: 'range', chrome: 'move', goes: (String(vGlass.result).match(/in ["\u201c]?([^"\u201d]+)["\u201d]?\s*$/) || [])[1] || 'Glass outside, high up' },
+    { at: S.meet, till: S.room, v: vThick, show: 'range', chrome: 'meet' },
+    { at: S.room, till: S.law, v: vRoom, show: 'rooms', chrome: 'rooms' },
+    { at: S.law, till: S.ways, v: vRaise, show: 'range', chrome: 'law', law: vLaw },
   )
   for (const b of B) {
     const a = side(b.v, 'castle'), c = side(b.v, 'villa')
-    b.A = { name: a[0] || (b.v.sides || [])[0]?.[0] || '', what: a[1], why: a[2], color: CASTLE }
-    b.C = { name: c[0], what: c[1], why: c[2], color: VILLA }
-    b.A.line = b.show === 'rooms' ? `${b.A.what} \u00b7 ${pretty(b.A.why)}` : b.A.why
-    b.C.line = b.show === 'rooms' ? `${b.C.what} \u00b7 ${pretty(b.C.why)}` : b.C.why
+    b.A = { name: a[0] || (b.v.sides || [])[0]?.[0] || '', what: a[1], why: a[2] }
+    b.C = { name: c[0], what: c[1], why: c[2] }
     b.unit = unitIn(b.A.what || b.C.what || b.v.result)
     b.aR = numsIn(b.A.what)
     b.cR = numsIn(b.C.what)
     b.value = numsIn(split(b.v.result)[0])[0]
   }
 
-  // The ground the merged building stands on.
-  const box = merged.userData.box
-  V.box = box
-  V.size = box.getSize(new THREE.Vector3())
-  V.mid = box.getCenter(new THREE.Vector3())
-  V.top = box.max.y
-  V.r = Math.max(V.size.x, V.size.z) * 0.5
+  Object.assign(V, fitOf(merged, W / VIEW_H))
+  V.wide = fitOf(merged, W / H).fit
 
   ground = new THREE.Mesh(
-    new THREE.CircleGeometry(Math.max(1200, V.r * 30), 72),
+    new THREE.CircleGeometry(Math.max(2400, V.R * 40), 72),
     new THREE.MeshStandardMaterial({ color: 0xc2b9a1, roughness: 0.97, metalness: 0 })
   )
   ground.rotation.x = -Math.PI / 2
@@ -302,7 +355,7 @@ async function boot() {
   ground.visible = false
   scene.add(ground)
 
-  const r = V.r * 1.5 + 10
+  const r = V.R * 1.5 + 10
   sun.position.copy(V.mid).setY(0).addScaledVector(sunDir, r * 3)
   sun.target.position.copy(V.mid).setY(V.top * 0.3)
   sun.target.updateMatrixWorld()
@@ -310,14 +363,22 @@ async function boot() {
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias = r / 900
 
-  // How far the camera must stand to hold the whole thing in an upright frame.
-  const halfV = ((cam.fov * Math.PI) / 180) / 2
-  const halfH = Math.atan(Math.tan(halfV) * (W / H))
-  V.R = Math.hypot(V.size.x, V.size.z) * 0.5
-  V.fit = Math.max(V.R / Math.tan(halfH), (V.top * 0.62 + V.R * 0.3) / Math.tan(halfV))
-
   const cb = castle.userData.box, vb = villa.userData.box
   V.plate = { cW: cb.max.x - cb.min.x, cH: cb.max.y, vW: vb.max.x - vb.min.x, vH: vb.max.y }
+
+  // the swarm of rules: where each one starts, and where it lands
+  F.swarm = []
+  F.books.forEach((list, book) => {
+    list.forEach((d, i) => {
+      const n = list.length
+      F.swarm.push({
+        book, rule: d.rule, i, n,
+        from: [hash(book * 97 + i) * 2200 - 560, hash(book * 53 + i + 7) * 2400 - 240],
+        spin: (hash(book * 31 + i) - 0.5) * 2.4,
+        delay: hash(book * 17 + i + 3) * 0.5,
+      })
+    })
+  })
   return true
 }
 
@@ -325,11 +386,18 @@ async function boot() {
 function drawBack(t) {
   bg.setTransform(1, 0, 0, 1, 0, 0)
   bg.clearRect(0, 0, W, H)
-  if (t < S.wipe) {
+  const sky = t >= S.ways
+  if (!sky) {
     bg.fillStyle = PAPER
     bg.fillRect(0, 0, W, H)
-    bg.fillStyle = PAGE_HI
-    bg.fillRect(0, 964, W, H - 964)
+    if (t >= S.agree) {
+      // the page the clay model stands on
+      bg.fillStyle = PAGE_HI
+      bg.fillRect(0, MODEL_TOP - 8, W, H - MODEL_TOP + 8)
+    } else {
+      bg.fillStyle = PAGE_HI
+      bg.fillRect(0, 964, W, H - 964)
+    }
   } else {
     const g = bg.createLinearGradient(0, 0, 0, H)
     g.addColorStop(0, '#87abc4')
@@ -350,13 +418,65 @@ function drawBack(t) {
   bg.restore()
 }
 
+// ---------------------------------------------------------------- the clay model
+const planeHi = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e6)  // keeps y below it
+const planeLo = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6)   // keeps y above it
+const planeCut = new THREE.Plane(new THREE.Vector3(0, 0, 1), 1e6)  // the section
+const planeWet = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 1e6) // the moat filling
+const planeGrow = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e6)
+
+/**
+ * Dresses and cuts the clay model for time `t`, from nothing but `t`, so that
+ * frames can be drawn in any order. Each group of meshes has its own unfired
+ * clay, so that one group's cut never clips another's.
+ */
+function dressModel(t) {
+  const wet = t >= S.agree + 0.8
+  const glassReal = t >= S.move + 0.85
+  const bodyReal = t >= S.meet + 1.0
+  const growing = t >= S.grow
+
+  // the moat fills from one side
+  planeWet.constant = V.box.min.x + (V.box.max.x - V.box.min.x + 8) * easeInOut(span(t, S.agree + 0.8, S.agree + 1.6))
+  // the windows leave the ground and come back high up
+  const up = easeInOut(span(t, S.move + 0.95, S.move + 1.95))
+  planeLo.constant = -lerp(-2, V.top * 0.40, up)
+  planeHi.constant = lerp(V.top * 0.22, V.top * 1.4, up)
+  // a section opens through it
+  planeCut.constant = -lerp(V.box.max.z + 4, V.mid.z, easeInOut(span(t, S.meet + 0.8, S.meet + 1.8)))
+  // and at the end it grows, one storey at a time
+  const levels = Math.max(4, Math.round(V.top / Math.max(2.4, F.storey)))
+  const gk = span(t, S.grow, S.grow + 4.4) * levels
+  planeGrow.constant = ((Math.floor(gk) + settle(clamp((gk % 1) * 1.6))) / levels) * V.top * 1.05
+
+  const banding = t >= S.move + 0.95 && t < S.meet
+  const sectioning = t >= S.meet + 0.8 && !growing
+  const common = growing ? [planeGrow] : sectioning ? [planeCut] : null
+
+  for (const p of merged.userData.parts) {
+    const n = p.userData.name
+    const isGlass = n === 'glass' || n === 'glazing'
+    const isWater = n === 'water'
+    const real = isWater ? wet : isGlass ? glassReal : bodyReal
+    p.material = real ? p.userData.real : (isWater ? clay.water : isGlass ? clay.glass : clay.body)
+    let planes = common
+    if (isWater) planes = growing ? [planeGrow, planeWet] : [planeWet]
+    else if (isGlass && banding) planes = [planeHi, planeLo]
+    p.material.clippingPlanes = planes
+  }
+}
+
 // ---------------------------------------------------------------- the stage
 function drawStage(t) {
   const plate = t < S.books
-  const real = t >= S.wipe
+  for (const g of CACHE.values()) if (g) g.visible = false
   castle.visible = villa.visible = plate
-  merged.visible = ground.visible = real
-  renderer.shadowMap.enabled = real
+  ground.visible = false
+  renderer.shadowMap.enabled = false
+
+  renderer.setScissorTest(false)
+  renderer.setViewport(0, 0, W, H)
+  renderer.clear()
 
   if (plate) {
     const p = V.plate
@@ -368,8 +488,6 @@ function drawStage(t) {
     ortho.position.set(Math.sin(0.36) * 900, 150, Math.cos(0.36) * 900)
     ortho.lookAt(0, 0, 0)
     ortho.updateProjectionMatrix()
-
-    // They rush at each other and jam together.
     const u = span(t, 0, S.impact)
     const k = u < 0.14 ? -0.1 * Math.sin((u / 0.14) * Math.PI) : Math.pow(span(t, S.impact * 0.14, S.impact), 1.5)
     const gap = lerp(halfH * 0.42, -Math.min(p.cH, p.vH) * 0.18, clamp(k))
@@ -379,23 +497,75 @@ function drawStage(t) {
     renderer.render(scene, ortho)
     return
   }
-  if (!real) { renderer.render(scene, cam); return }
+  if (t < S.agree) return   // the swarm: paper only
 
-  // It grows out of the ground: a quick push, then the tips take their time.
-  const g = span(t, S.grow, S.grow + 5.4)
-  const up = g < 0.82 ? easeOut(g / 0.82) * 0.95 : 0.95 + 0.05 * easeOut((g - 0.82) / 0.18)
-  growTo(merged, lerp(-0.25, V.top * 1.02, up))
+  // ---- one of the nine other ways
+  if (t >= S.ways && t < S.grow) {
+    const i = Math.min(VARIANTS.length - 1, Math.floor(span(t, S.ways, S.grow) * VARIANTS.length))
+    const g = CACHE.get(VARIANTS[i].key)
+    if (!g) return
+    g.visible = true
+    const f = g.userData.fit ??= fitOf(g, W / H, 40)
+    const a = -0.5 + (t - S.ways) * 0.42
+    cam.fov = 40
+    cam.aspect = W / H
+    cam.position.set(f.mid.x + Math.sin(a) * f.fit * 0.92, f.top * 0.56, f.mid.z + Math.cos(a) * f.fit * 0.92)
+    cam.lookAt(f.mid.x, f.top * 0.44, f.mid.z)
+    cam.updateProjectionMatrix()
+    renderer.render(scene, cam)
+    return
+  }
 
-  const k = easeInOut(span(t, S.grow, S.end))
-  const s = easeOut(span(t, S.end, S.out))
-  const az = lerp(-0.66, 0.26, k) + 0.15 * s
-  const dist = V.fit * (lerp(0.56, 1.0, k) + 0.07 * s)
-  const high = lerp(V.top * 0.3, V.top * 0.92, k) + V.top * 0.1 * s
-  const look = V.top * lerp(0.26, 0.82, k)
-  cam.position.set(V.mid.x + Math.sin(az) * dist, high, V.mid.z + Math.cos(az) * dist)
-  cam.lookAt(V.mid.x, look, V.mid.z)
+  // ---- the town, last of all (or the merged building again, if this core has no town)
+  if (t >= S.town) {
+    const g = CACHE.get('town') || merged
+    g.visible = true
+    ground.visible = g === merged
+    renderer.shadowMap.enabled = g === merged
+    const f = g.userData.fit ??= fitOf(g, W / H, 36)
+    const k = easeInOut(span(t, S.town, S.out))
+    const a = lerp(-0.3, 0.26, k)
+    cam.fov = 36
+    cam.aspect = W / H
+    cam.position.set(f.mid.x + Math.sin(a) * f.fit * lerp(0.86, 1.04, k), f.top * lerp(0.5, 0.86, k), f.mid.z + Math.cos(a) * f.fit * lerp(0.86, 1.04, k))
+    cam.lookAt(f.mid.x, f.top * 0.3, f.mid.z)
+    cam.updateProjectionMatrix()
+    renderer.render(scene, cam)
+    return
+  }
+
+  // ---- the clay model, and then the real building growing out of the ground
+  merged.visible = true
+  const real = t >= S.grow
+  ground.visible = real
+  renderer.shadowMap.enabled = real
+  const vh = real ? H : VIEW_H
+  cam.fov = 34
+  cam.aspect = W / vh
+  // the camera never stops turning
+  const spin = (t - S.agree) * 0.1
+  if (real) {
+    const k = easeInOut(span(t, S.grow, S.town))
+    const a = -0.5 + spin + 0.5 * k
+    const d = V.wide * lerp(0.62, 1.0, k)
+    cam.position.set(V.mid.x + Math.sin(a) * d, lerp(V.top * 0.34, V.top * 0.95, k), V.mid.z + Math.cos(a) * d)
+    cam.lookAt(V.mid.x, V.top * lerp(0.3, 0.8, k), V.mid.z)
+  } else {
+    const a = -0.5 + spin
+    const d = V.fit * 0.96
+    cam.position.set(V.mid.x + Math.sin(a) * d, V.top * (0.62 + 0.1 * Math.sin(t * 0.5)), V.mid.z + Math.cos(a) * d)
+    cam.lookAt(V.mid.x, V.top * 0.42, V.mid.z)
+  }
   cam.updateProjectionMatrix()
+  if (!real) {
+    renderer.setScissorTest(true)
+    renderer.setScissor(0, 0, W, VIEW_H)
+    renderer.setViewport(0, 0, W, VIEW_H)
+  }
+  renderer.autoClear = false
   renderer.render(scene, cam)
+  renderer.autoClear = true
+  renderer.setScissorTest(false)
 }
 
 // ---------------------------------------------------------------- shot 1
@@ -439,51 +609,57 @@ function shotPlates(t) {
   }
 }
 
-// ---------------------------------------------------------------- shot 2
-function shotBooks(t) {
+// ---------------------------------------------------------------- shot 2: the swarm
+function shotSwarm(t) {
   const c = fx
-  say(c, 'A building type is a book of rules, with reasons.', 84, 232, { size: 48, weight: 500, color: INK2, k: span(t, S.books + 0.05, S.books + 0.55) })
+  const u = span(t, S.books, S.agree)
+  say(c, 'Their rules can.', 84, 262, { size: 92, font: FRAU, weight: 600, color: INK, k: span(t, S.books + 0.05, S.books + 0.5), rise: 0.7 })
 
-  const pages = [
-    { y: 360, title: 'Castle', font: FRAK, weight: 400, size: 124, color: CASTLE, i: 0, from: S.books + 0.1 },
-    { y: 1196, title: 'Modern villa', font: GROT, weight: 700, size: 88, color: VILLA, i: 1, from: S.books + 0.4 },
-  ]
-  for (const p of pages) {
-    const list = F.books[p.i] || []
-    say(c, p.title, 84, p.y, { size: p.size, font: p.font, weight: p.weight, color: p.color, k: span(t, p.from, p.from + 0.4), rise: 0.7 })
-    say(c, `${list.length} rules`, 996, p.y, { size: 56, weight: 700, color: INK, align: 'right', k: span(t, p.from + 0.15, p.from + 0.5) })
-    hair(c, 84, 996, p.y + 36, span(t, p.from + 0.08, p.from + 0.55), p.color, 2)
-    list.slice(0, 5).forEach((d, i) => {
-      const at = p.from + 0.42 + i * 0.1
-      const kk = span(t, at, at + 0.3)
-      if (kk > 0.15) {
-        c.save()
-        c.globalAlpha = clamp((kk - 0.15) * 3)
-        c.fillStyle = p.color
-        c.fillRect(84, p.y + 98 + i * 64, 22, 7)
-        c.restore()
-      }
-      say(c, d.rule, 124, p.y + 114 + i * 64, { size: 46, weight: 500, color: INK2, k: kk })
-    })
-    if (list.length > 5) say(c, `and ${list.length - 5} more`, 124, p.y + 114 + 5 * 64, { size: 44, weight: 500, color: FAINT, k: span(t, p.from + 1.0, p.from + 1.3) })
-  }
-
-  hair(c, 84, 996, 964, span(t, S.books + 0.1, S.books + 0.6), INK, 1.5)
-
-  const ck = span(t, S.claim, S.claim + 0.42)
-  if (ck > 0) {
-    const e = easeOut(ck)
+  // every rule of both books flies in, crosses, and locks into its column
+  const cols = [{ y: 470, color: CASTLE, name: 'Castle', font: FRAK, size: 76, weight: 400 },
+                { y: 1180, color: VILLA, name: 'Modern villa', font: GROT, size: 60, weight: 700 }]
+  for (const s of F.swarm) {
+    const k = clamp((u - 0.1 - s.delay * 0.4) / 0.55)
+    if (k <= 0) continue
+    const col = cols[s.book]
+    const per = Math.ceil(s.n / 2)
+    const cx = s.i < per ? 92 : 556
+    const cy = col.y + 108 + (s.i % per) * 46
+    const e = settle(k)
+    const x = lerp(s.from[0], cx, e)
+    const y = lerp(s.from[1], cy, e)
+    const rot = s.spin * (1 - easeOut(k))
+    const named = s.i < 5
     c.save()
-    c.fillStyle = INK
-    c.fillRect(W * (1 - e), 860, W * e, 210)
+    c.globalAlpha = clamp(k * 3) * (named ? 1 : 0.55)
+    c.translate(x, y)
+    c.rotate(rot)
+    if (named) {
+      c.font = `500 44px ${ARCH}`
+      const w = Math.min(420, c.measureText(s.rule).width + 26)
+      c.fillStyle = col.color
+      c.fillRect(0, -34, 5, 42)
+      c.fillStyle = INK2
+      c.fillText(s.rule, 16, 0)
+      void w
+    } else {
+      c.fillStyle = col.color
+      c.globalAlpha *= 0.5
+      c.fillRect(0, -16, 60 + hash(s.i + s.book * 11) * 240, 10)
+    }
     c.restore()
-    say(c, 'Their books can.', 996, 1002, { size: 94, font: FRAU, weight: 600, color: PAPER, align: 'right', k: span(t, S.claim + 0.16, S.claim + 0.6) })
+  }
+  for (const [i, col] of cols.entries()) {
+    const k = span(t, S.books + 0.3 + i * 0.2, S.books + 0.9 + i * 0.2)
+    say(c, col.name, 84, col.y, { size: col.size, font: col.font, weight: col.weight, color: col.color, k, rise: 0.7 })
+    say(c, `${F.books[i].length} rules, each with its reason`, 996, col.y, { size: 46, weight: 700, color: INK, align: 'right', k: clamp(k - 0.2) })
+    hair(c, 84, 996, col.y + 30, k, col.color, 2)
   }
 }
 
 // ---------------------------------------------------------------- the argument
-const AX0 = 108, AX1 = 972, AXY = 890
-const BAR_A = 856, BAR_C = 924, BAR_H = 32
+const AX0 = 108, AX1 = 860, AXY = 548
+const BAR_A = 506, BAR_C = 590, BAR_H = 28
 
 function scaleOf(b) {
   const all = [...b.aR, ...b.cR, b.value].filter(Number.isFinite)
@@ -516,75 +692,73 @@ function drawBar(c, sc, range, y, color, k, o = {}) {
     c.restore()
   } else {
     c.fillStyle = 'rgba(255,255,255,0.24)'
-    c.fillRect(a, y - BAR_H / 2, ww, 5)
+    c.fillRect(a, y - BAR_H / 2, ww, 4)
   }
   c.restore()
+  if (!o.label) return
+  // the range reads beside its own bar, on whichever side has room
+  const right = a + ww + 20 + (o.dx ?? 0)
+  c.font = `700 44px ${ARCH}`
+  const lw = c.measureText(pretty(o.label)).width
+  const fits = right + lw < 992
+  say(c, pretty(o.label), fits ? right : a - 20 + (o.dx ?? 0), y + 16 + (o.dy ?? 0),
+    { size: 44, weight: 700, color, k: clamp((k - 0.3) * 2), align: fits ? 'left' : 'right' })
 }
 
-function drawAxis(c, sc, unit, k) {
-  hair(c, AX0, AX1, AXY, k, INK, 2.5)
-  if (k < 0.5) return
-  const kk = clamp((k - 0.5) * 2)
-  c.save()
-  c.globalAlpha = kk
-  c.strokeStyle = INK2
-  c.lineWidth = 2
-  for (let i = 0; i <= 8; i++) {
-    const x = AX0 + ((AX1 - AX0) * i) / 8
-    c.beginPath(); c.moveTo(x, AXY); c.lineTo(x, AXY + (i % 2 ? 8 : 15)); c.stroke()
-  }
-  c.restore()
-  say(c, fmt(0, unit), AX0, AXY + 74, { size: 44, weight: 500, color: INK2, k: kk })
-  say(c, fmt(sc.hi, unit), AX1, AXY + 74, { size: 44, weight: 500, color: INK2, align: 'right', k: kk })
-}
-
-function drawPin(c, sc, v, k, color, label, big) {
+function drawPin(c, sc, v, k, color, label) {
   if (k <= 0 || !Number.isFinite(v)) return
   const x = sc.px(v)
-  const drop = (1 - settle(clamp(k * 1.3))) * 160
+  const drop = (1 - settle(clamp(k * 1.3))) * 130
   c.save()
   c.globalAlpha = clamp(k * 4)
   c.strokeStyle = color
   c.lineWidth = 4
-  c.beginPath(); c.moveTo(x, 800 - drop); c.lineTo(x, 974 - drop); c.stroke()
+  c.beginPath(); c.moveTo(x, 466 - drop); c.lineTo(x, 630 - drop); c.stroke()
   c.fillStyle = color
   c.beginPath()
-  c.moveTo(x, 986 - drop); c.lineTo(x - 15, 960 - drop); c.lineTo(x + 15, 960 - drop)
+  c.moveTo(x, 642 - drop); c.lineTo(x - 14, 618 - drop); c.lineTo(x + 14, 618 - drop)
   c.closePath(); c.fill()
   c.restore()
-  const size = big ? 88 : 62
-  const right = x > W - 340
-  say(c, label, right ? x - 18 : x - 8, 770 - drop * 0.25, { size, weight: 700, color, align: right ? 'right' : 'left', k: clamp((k - 0.22) * 2.4) })
+  say(c, label, 996, 730, { size: 76, weight: 700, color, align: 'right', k: clamp((k - 0.22) * 2.4) })
 }
 
-function head(c, b, t, lawNow) {
+/** Each scene announces itself in its own way. */
+function chrome(c, b, t, lawNow) {
+  const k = span(t, b.at, b.at + 0.3)
   const kind = lawNow ? 'law' : b.v.kind
-  const color = KIND_COLOR[kind] || INK
-  const k = span(t, b.at, b.at + 0.16)
-  if (k > 0) {
-    c.save()
-    c.globalAlpha = clamp(k * 3)
-    c.fillStyle = color
-    c.fillRect(84, 184, 34, 34)
-    c.restore()
+  const col = KIND_COLOR[kind] || INK
+  if (lawNow) return
+  switch (b.chrome) {
+    case 'water': {
+      say(c, 'Both can be true.', 84, 196, { size: 54, font: FRAU, weight: 600, color: col, k })
+      hair(c, 84, 420, 214, clamp(k - 0.2), col, 6)
+      break
+    }
+    case 'count': {
+      say(c, b.v.result, 84, 212, { size: 96, weight: 700, color: col, k, rise: 0.8 })
+      c.font = `700 96px ${ARCH}`
+      say(c, 'only one book asks', 96 + c.measureText(String(b.v.result)).width + 20, 212, { size: 46, weight: 500, color: INK2, k: clamp(k - 0.25) })
+      break
+    }
+    case 'move': {
+      // the word itself moves down the frame
+      const slide = easeInOut(span(t, b.at + 0.9, b.at + 1.9))
+      say(c, 'MOVE', 84, 196 + slide * 44, { size: 54, weight: 700, color: col, k, track: '8px' })
+      break
+    }
+    case 'meet': {
+      const m = easeInOut(span(t, b.at + 0.7, b.at + 1.5))
+      say(c, 'They', 84 + m * 150, 196, { size: 54, font: FRAU, weight: 600, color: CASTLE, k })
+      say(c, 'meet', 996 - m * 150, 196, { size: 54, font: FRAU, weight: 600, color: VILLA, align: 'right', k })
+      break
+    }
+    case 'rooms': {
+      say(c, 'Rooms merge by what they are for.', 84, 196, { size: 50, font: FRAU, weight: 600, color: col, k })
+      break
+    }
+    default: say(c, kind.toUpperCase(), 84, 196, { size: 50, weight: 700, color: col, k, track: '6px' })
   }
-  say(c, kind.toUpperCase(), 136, 215, { size: 46, weight: 700, color, k, track: '5px' })
-  if (b.v.at) say(c, `decision ${b.v.at} of ${F.decisions}`, 996, 215, { size: 44, weight: 500, color: FAINT, align: 'right', k: span(t, b.at + 0.08, b.at + 0.3) })
-  lines(c, wrap(c, pretty(b.v.rule), 912, 70, FRAU, 600), 84, 326, 78, { size: 70, font: FRAU, weight: 600, color: INK, k: span(t, b.at + 0.06, b.at + 0.44) })
-}
-
-function voice(c, who, y, k, fallback) {
-  if (!who.name) {
-    if (fallback) lines(c, wrap(c, fallback, 886, 46, ARCH, 500), 110, y + 60, 56, { size: 46, weight: 500, color: FAINT, k })
-    return
-  }
-  c.save()
-  c.globalAlpha = clamp(k * 3)
-  c.fillStyle = who.color
-  c.fillRect(84, y - 36, 7, 46)
-  c.restore()
-  say(c, who.name, 110, y, { size: 46, weight: 700, color: who.color, k, track: '1px' })
-  lines(c, wrap(c, who.line, 886, 46, ARCH, 500).slice(0, 2), 110, y + 60, 56, { size: 46, weight: 500, color: INK2, k: clamp((k - 0.2) * 1.6) })
+  say(c, `${b.v.at || '\u2014'} of ${F.decisions}`, 996, 196, { size: 44, weight: 500, color: FAINT, align: 'right', k: clamp(k - 0.2) })
 }
 
 function drawBeat(c, b, t) {
@@ -592,21 +766,25 @@ function drawBeat(c, b, t) {
   const s = t - b.at
   const isLaw = !!b.law
   const lawNow = isLaw && t >= S.slam
-  head(c, b, t, lawNow)
-  voice(c, b.A, 540, span(s, 0.22, 0.6))
-  voice(c, b.C, 1148, span(s, 0.42, 0.8), b.only)
+  chrome(c, b, t, lawNow)
+  lines(c, wrap(c, pretty(b.v.rule), 912, 62, FRAU, 600).slice(0, 2), 84, 300, 72,
+    { size: 62, font: FRAU, weight: 600, color: INK, k: span(s, 0.06, 0.44) })
 
   if (b.show === 'rooms') return drawRooms(c, b, s, d)
 
-  const sc = scaleOf(b)
-  drawAxis(c, sc, b.unit, span(s, 0.3, 0.72))
+  voiceLine(c, b.A.name, b.A.why, 84, 440, CASTLE, span(s, 0.2, 0.56))
+  if (b.C.name) voiceLine(c, b.C.name, b.C.why, 84, 690, VILLA, span(s, 0.36, 0.72))
+  else if (b.only) say(c, b.only, 84, 690, { size: 46, weight: 500, color: FAINT, k: span(s, 0.36, 0.72) })
 
-  const m0 = isLaw ? 0.95 : 0.72
-  const m1 = isLaw ? 1.45 : d - 0.76
+  const sc = scaleOf(b)
+  hair(c, AX0, AX1, AXY, span(s, 0.26, 0.62), INK2, 2)
+
+  const m0 = isLaw ? 0.72 : 0.68
+  const m1 = isLaw ? 1.1 : d - 0.72
   const mech = span(s, m0, m1)
 
   let aDx = 0, cDx = 0, cDy = 0, cAlpha = 1
-  let pinK = span(s, m1, m1 + 0.34)
+  let pinK = span(s, m1, m1 + 0.32)
   let pinV = b.value
   let pinColor = KIND_COLOR[b.v.kind] || INK
   let pinLabel = fmt(b.value, b.unit)
@@ -616,20 +794,18 @@ function drawBeat(c, b, t) {
     const lo = Math.max(b.aR[0], b.cR[0]), hi = Math.min(b.aR[1], b.cR[1])
     if (hi > lo) overlap = [lo, hi]
   }
-
   if (b.v.kind === 'move') {
-    const push = Math.sin(clamp(mech * 2.2) * Math.PI) * 16
+    const push = Math.sin(clamp(mech * 2.2) * Math.PI) * 18
     aDx = push
     cDx = -push * 1.4
-    const fly = span(s, m0 + 0.4, m1 + 0.3)
-    cDy = easeIn(fly) * 480
-    cAlpha = 1 - clamp((fly - 0.6) * 2.4) * 0.35
-    say(c, `moves to \u201c${b.goes}\u201d`, 84, 1330, { size: 48, weight: 700, color: VILLA, k: span(s, m0 + 0.5, m1 + 0.1) })
-    hair(c, 84, 996, 1372, span(s, m0 + 0.55, m1 + 0.25), VILLA, 2)
+    const fly = span(s, m0 + 0.35, m1 + 0.3)
+    cDy = easeIn(fly) * 150
+    cAlpha = 1 - clamp((fly - 0.65) * 2.6) * 0.45
+    say(c, `moves to \u201c${b.goes}\u201d`, 84, 790, { size: 48, weight: 700, color: VILLA, k: span(s, m0 + 0.45, m1 + 0.1) })
   }
-
   if (b.v.kind === 'meet') {
-    const m = easeInOut(mech)
+    // the two ends pull each other in, with a spring
+    const m = settle(clamp(mech * 1.1))
     const nearA = Math.min(...b.aR), nearC = Math.max(...b.cR)
     if (Number.isFinite(b.value) && Number.isFinite(nearA) && Number.isFinite(nearC)) {
       aDx = (sc.px(b.value) - sc.px(nearA)) * m
@@ -637,165 +813,150 @@ function drawBeat(c, b, t) {
     }
   }
 
-  drawBar(c, sc, b.aR, BAR_A, CASTLE, span(s, 0.4, 0.8), { hatch: true, dx: aDx })
-  drawBar(c, sc, b.cR, BAR_C, VILLA, span(s, 0.52, 0.92), { dx: cDx, dy: cDy, alpha: cAlpha })
+  drawBar(c, sc, b.aR, BAR_A, CASTLE, span(s, 0.34, 0.74), { hatch: true, dx: aDx, label: b.A.what })
+  drawBar(c, sc, b.cR, BAR_C, VILLA, span(s, 0.46, 0.86), { dx: cDx, dy: cDy, alpha: cAlpha, label: b.C.what })
 
   if (overlap) {
     const k = easeOut(mech)
-    if (k > 0) {
-      c.save()
-      c.globalAlpha = 0.95 * k
-      c.fillStyle = KIND_COLOR.agree
-      const x = sc.px(overlap[0])
-      c.fillRect(x, BAR_A + BAR_H / 2 - 1, (sc.px(overlap[1]) - x) * k, BAR_C - BAR_A - BAR_H + 2)
-      c.restore()
-      say(c, 'both can be true', sc.px((overlap[0] + overlap[1]) / 2), 1046, { size: 44, weight: 700, color: KIND_COLOR.agree, align: 'center', k: span(s, m0 + 0.25, m1) })
-    }
+    c.save()
+    c.globalAlpha = 0.95 * k
+    c.fillStyle = KIND_COLOR.agree
+    const x = sc.px(overlap[0])
+    c.fillRect(x, BAR_A + BAR_H / 2 - 1, (sc.px(overlap[1]) - x) * k, BAR_C - BAR_A - BAR_H + 2)
+    c.restore()
   }
 
-  // The code has the last word: a bar of ink falls and drags the value back.
   if (isLaw) {
     if (lawNow) {
-      const lk = span(t, S.slam, S.slam + 0.3)
+      const lk = span(t, S.slam, S.slam + 0.26)
       c.save()
       c.fillStyle = INK
-      c.fillRect(0, 0, W, 150 + 570 * easeOut(lk))
+      c.fillRect(0, 0, W, 150 + 320 * easeOut(lk))
       c.restore()
-      say(c, 'LAW', 136, 215, { size: 46, weight: 700, color: GOLD, k: lk, track: '5px' })
-      c.save(); c.globalAlpha = clamp(lk * 3); c.fillStyle = GOLD; c.fillRect(84, 184, 34, 34); c.restore()
-      lines(c, wrap(c, 'The code has the last word.', 912, 72, FRAU, 600), 84, 326, 80, { size: 72, font: FRAU, weight: 600, color: PAPER, k: span(t, S.slam + 0.06, S.slam + 0.42) })
-      lines(c, wrap(c, side(b.law, 'code|building')[2], 886, 46, ARCH, 500).slice(0, 2), 84, 474, 56, { size: 46, weight: 500, color: '#cfc5ad', k: span(t, S.slam + 0.18, S.slam + 0.66) })
+      say(c, 'The code has the last word.', 84, 258, { size: 64, font: FRAU, weight: 600, color: PAPER, k: span(t, S.slam + 0.02, S.slam + 0.36) })
+      lines(c, wrap(c, side(b.law, 'code|building')[2], 886, 44, ARCH, 500).slice(0, 2), 84, 338, 52,
+        { size: 44, weight: 500, color: '#cfc5ad', k: span(t, S.slam + 0.14, S.slam + 0.5) })
       const got = numsIn(b.law.result)
       if (Number.isFinite(got[1])) {
         const x = sc.px(got[1])
         c.save()
-        c.globalAlpha = clamp(1 - span(t, S.slam + 0.55, S.slam + 1.0)) * 0.7
-        c.strokeStyle = INK2
+        c.globalAlpha = clamp(1 - span(t, S.slam + 0.4, S.slam + 0.75)) * 0.7
+        c.strokeStyle = FAINT
         c.lineWidth = 3
-        c.beginPath(); c.moveTo(x, 800); c.lineTo(x, 974); c.stroke()
+        c.beginPath(); c.moveTo(x, 466); c.lineTo(x, 630); c.stroke()
         c.restore()
       }
       pinV = Number.isFinite(got[0]) ? got[0] : pinV
       pinLabel = fmt(pinV, b.unit)
       pinColor = GOLD
       pinK = 1
-    } else {
-      pinK = span(s, m1, m1 + 0.3)
-    }
+    } else pinK = span(s, m1, m1 + 0.28)
   }
 
-  drawPin(c, sc, pinV, pinK, pinColor, pinLabel, b.v.kind !== 'move')
+  drawPin(c, sc, pinV, pinK, pinColor, pinLabel)
 
-  // What came out of it.
-  const from = lawNow ? S.slam + 0.72 : b.at + m1 + 0.1
+  const from = lawNow ? S.slam + 0.5 : b.at + m1 + 0.08
   let text = lawNow ? pretty(b.law.result) : split(b.v.result)[1]
   if (b.v.kind === 'move' && text) text = text.split(';')[0]
-  if (isLaw && !lawNow) text = split(b.v.result)[1]
-  if (text) {
-    lines(c, wrap(c, text, 912, 58, FRAU, 600).slice(0, 2), 84,
-      lawNow ? 1548 : b.v.kind === 'move' ? 1500 : 1420, 70,
-      { size: 58, font: FRAU, weight: 600, color: INK, k: span(t, from, from + 0.4) })
-  }
-  if (b.v.built && !isLaw && b.v.kind !== 'move') {
-    say(c, `on the finished building: ${pretty(b.v.built)}`, 84, 1576, { size: 44, weight: 500, color: FAINT, k: span(t, from + 0.25, from + 0.62) })
+  if (text && b.v.kind !== 'move') {
+    lines(c, wrap(c, text, 912, 50, FRAU, 600).slice(0, 2), 84, 790, 60,
+      { size: 50, font: FRAU, weight: 600, color: lawNow ? INK : INK, k: span(t, from, from + 0.34) })
   }
 }
 
 function drawRooms(c, b, s, d) {
-  // Rooms merge by purpose: two become one, drawn to scale.
-  const PX = 23
+  const PX = 15
   const areaOf = str => { const n = numsIn(str); return n.length > 1 ? (n[0] + n[1]) / 2 : n[0] || 100 }
   const a = areaOf(b.A.why), cc = areaOf(b.C.why)
   const got = numsIn(b.v.result)[0] || Math.max(a, cc)
   const sa = Math.sqrt(a) * PX, sv = Math.sqrt(cc) * PX, sg = Math.sqrt(got) * PX
-  const cy = 886
-  const m = easeInOut(span(s, 0.66, d - 0.78))
-  const fuse = span(s, d - 0.86, d - 0.52)
+  const cy = 560
+  const m = settle(clamp(span(s, 0.6, d - 0.72) * 1.1))
+  const fuse = span(s, d - 0.8, d - 0.5)
 
   if (fuse < 1) {
     c.save()
     c.globalAlpha = 1 - fuse
+    const ax = lerp(540 - sa - 58, 540 - sa / 2, m)
+    const vx = lerp(540 + 58, 540 - sv / 2, m)
     c.strokeStyle = CASTLE; c.lineWidth = 5
-    const ax = lerp(540 - sa - 46, 540 - sa / 2, m)
-    const vx = lerp(540 + 46, 540 - sv / 2, m)
     c.strokeRect(ax, cy - sa / 2, sa, sa)
     c.strokeStyle = VILLA; c.lineWidth = 5
     c.strokeRect(vx, cy - sv / 2, sv, sv)
     c.restore()
     if (fuse < 0.5) {
-      say(c, b.A.what, ax + 16, cy - sa / 2 + 56, { size: 44, weight: 700, color: CASTLE, k: span(s, 0.5, 0.85), alpha: 1 - fuse * 2 })
-      say(c, b.C.what, vx + sv - 16, cy + sv / 2 - 22, { size: 44, weight: 700, color: VILLA, align: 'right', k: span(s, 0.6, 0.95), alpha: 1 - fuse * 2 })
+      say(c, b.A.what, ax + 14, cy - sa / 2 + 52, { size: 44, weight: 700, color: CASTLE, k: span(s, 0.4, 0.8), alpha: 1 - fuse * 2 })
+      say(c, b.C.what, vx + sv - 14, cy + sv / 2 - 20, { size: 44, weight: 700, color: VILLA, align: 'right', k: span(s, 0.5, 0.9), alpha: 1 - fuse * 2 })
     }
   }
   if (fuse > 0) {
-    const e = easeOut(fuse)
     c.save()
-    c.globalAlpha = e
+    c.globalAlpha = easeOut(fuse)
     c.fillStyle = 'rgba(107,106,38,0.15)'
     c.fillRect(540 - sg / 2, cy - sg / 2, sg, sg)
     c.strokeStyle = KIND_COLOR['one room']; c.lineWidth = 6
     c.strokeRect(540 - sg / 2, cy - sg / 2, sg, sg)
     c.restore()
-    say(c, `${Math.round(got)} m\u00b2`, 540, cy + 20, { size: 78, weight: 700, color: KIND_COLOR['one room'], align: 'center', k: fuse })
+    say(c, `${Math.round(got)} m\u00b2`, 540, cy + 18, { size: 70, weight: 700, color: KIND_COLOR['one room'], align: 'center', k: fuse })
   }
-  lines(c, wrap(c, pretty(b.v.result), 912, 56, FRAU, 600).slice(0, 2), 84, 1420, 68,
-    { size: 56, font: FRAU, weight: 600, color: INK, k: span(s, d - 0.6, d - 0.18) })
+  lines(c, wrap(c, pretty(b.v.result), 912, 50, FRAU, 600).slice(0, 2), 84, 790, 60,
+    { size: 50, font: FRAU, weight: 600, color: INK, k: span(s, d - 0.56, d - 0.16) })
+}
+
+// ---------------------------------------------------------------- nine other ways
+function shotWays(t) {
+  const c = fx
+  const u = span(t, S.ways, S.grow)
+  const i = Math.min(VARIANTS.length - 1, Math.floor(u * VARIANTS.length))
+  const v = VARIANTS[i]
+  const each = (S.grow - S.ways) / VARIANTS.length
+  const s = t - (S.ways + i * each)
+  const g = CACHE.get(v.key)
+
+  c.save()
+  c.globalAlpha = 0.9
+  c.fillStyle = INK
+  c.fillRect(0, 150, W, 210)
+  c.fillRect(0, 1560, W, 210)
+  c.restore()
+  say(c, 'The same two books, nine other ways.', 84, 236, { size: 50, font: FRAU, weight: 600, color: PAPER, k: span(t, S.ways, S.ways + 0.4) })
+  say(c, `${i + 1} / ${VARIANTS.length}`, 996, 236, { size: 44, weight: 500, color: GOLD, align: 'right', k: 1 })
+  say(c, v.name, 84, 1646, { size: 58, weight: 700, color: g ? GOLD : FAINT, k: clamp(s * 9) })
+  say(c, g ? v.why : 'not in this core', 84, 1708, { size: 44, weight: 500, color: '#cfc5ad', k: clamp((s - 0.04) * 8) })
 }
 
 // ---------------------------------------------------------------- the building
 function shotBuilt(t) {
   const c = fx
-
-  // The bar of ink slides off, and the real thing is underneath it.
-  if (t < S.grow + 0.25) {
-    const e = easeInOut(span(t, S.wipe, S.grow))
+  // a clean page under the facts, so they always read
+  const sk = span(t, S.grow + 0.4, S.grow + 0.9)
+  if (sk > 0 && t < S.town) {
     c.save()
-    c.fillStyle = INK
-    c.fillRect(0, H * e, W, H)
-    c.restore()
-    if (e < 0.75) lines(c, ['The code has the last word.'], 84, 326 + H * e, 80, { size: 72, font: FRAU, weight: 600, color: PAPER })
-  }
-
-  // The page comes back under the facts, so they stay readable over the building.
-  const sk = span(t, S.grow + 0.5, S.grow + 1.1)
-  if (sk > 0) {
-    c.save()
-    c.globalAlpha = 0.93 * sk
-    const g = c.createLinearGradient(0, 1392, 0, 1476)
+    c.globalAlpha = 0.95 * sk
+    const g = c.createLinearGradient(0, 1400, 0, 1486)
     g.addColorStop(0, 'rgba(239,231,214,0)')
     g.addColorStop(1, 'rgba(239,231,214,1)')
     c.fillStyle = g
-    c.fillRect(0, 1392, W, 86)
+    c.fillRect(0, 1400, W, 88)
     c.fillStyle = PAPER
-    c.fillRect(0, 1476, W, H - 1476)
+    c.fillRect(0, 1486, W, H - 1486)
     c.restore()
   }
-  if (t >= S.end) {
-    c.save()
-    c.globalAlpha = 0.93 * span(t, S.end, S.end + 0.35)
-    const g = c.createLinearGradient(0, 452, 0, 548)
-    g.addColorStop(0, 'rgba(239,231,214,1)')
-    g.addColorStop(1, 'rgba(239,231,214,0)')
-    c.fillStyle = PAPER
-    c.fillRect(0, 0, W, 452)
-    c.fillStyle = g
-    c.fillRect(0, 452, W, 96)
-    c.restore()
-  }
+  if (t >= S.town) return
 
   const stat = (x, big, small, k, align) => {
-    say(c, big, x, 1600, { size: 72, weight: 700, color: INK, align, k })
-    say(c, small, x, 1662, { size: 44, weight: 500, color: '#48422f', align, k: clamp(k - 0.15) })
+    say(c, big, x, 1606, { size: 70, weight: 700, color: INK, align, k })
+    say(c, small, x, 1668, { size: 44, weight: 500, color: '#48422f', align, k: clamp(k - 0.15) })
   }
-
-  say(c, pretty(F.title), 84, 1498, { size: 56, font: FRAU, weight: 600, color: INK, k: span(t, S.grow + 0.8, S.grow + 1.3) })
-  hair(c, 84, 996, 1532, span(t, S.grow + 0.95, S.grow + 1.55), INK, 2)
+  lines(c, wrap(c, 'It is built from the merged rules, and from nothing else.', 912, 50, FRAU, 600).slice(0, 2),
+    84, 1300, 60, { size: 50, font: FRAU, weight: 600, color: INK, k: span(t, S.grow + 0.3, S.grow + 0.8) })
+  say(c, pretty(F.title), 84, 1508, { size: 52, font: FRAU, weight: 600, color: INK, k: span(t, S.grow + 0.8, S.grow + 1.3) })
+  hair(c, 84, 996, 1540, span(t, S.grow + 0.95, S.grow + 1.5), INK, 2)
   if (F.rooms) stat(84, F.rooms, 'rooms', span(t, S.grow + 1.4, S.grow + 1.8), 'left')
   stat(540, String(F.decisions), 'decisions', span(t, S.grow + 1.7, S.grow + 2.1), 'center')
   stat(996, String(F.tested), F.failed === 0 ? 'checks, all pass' : `checks, ${F.failed} fail`, span(t, S.grow + 2.0, S.grow + 2.4), 'right')
 
-  // The decisions, by the way each one was settled.
-  const bk = span(t, S.grow + 2.7, S.grow + 3.5)
+  const bk = span(t, S.grow + 2.6, S.grow + 3.3)
   if (bk > 0) {
     const total = F.byKind.reduce((a, x) => a + x[1], 0) || 1
     let x = 84
@@ -804,24 +965,44 @@ function shotBuilt(t) {
     for (const [kind, n] of F.byKind) {
       const w = (912 * n) / total
       c.fillStyle = KIND_COLOR[kind] || INK
-      c.fillRect(x, 1704, Math.max(0, w * easeOut(clamp((bk - 0.1) * 1.4)) - 3), 16)
+      c.fillRect(x, 1712, Math.max(0, w * easeOut(clamp((bk - 0.1) * 1.4)) - 3), 14)
       x += w
     }
     c.restore()
   }
+}
 
-  if (t >= S.end) {
-    lines(c, wrap(c, 'Merge the rules, not the buildings.', 912, 96, FRAU, 600), 84, 300, 106,
-      { size: 96, font: FRAU, weight: 600, color: INK, k: span(t, S.end, S.end + 0.6) })
+// ---------------------------------------------------------------- the town, and the end
+function shotTown(t) {
+  const c = fx
+  const k = span(t, S.town, S.town + 0.5)
+  c.save()
+  c.globalAlpha = 0.95 * k
+  c.fillStyle = PAPER
+  c.fillRect(0, 0, W, 470)
+  const g = c.createLinearGradient(0, 470, 0, 560)
+  g.addColorStop(0, 'rgba(239,231,214,1)')
+  g.addColorStop(1, 'rgba(239,231,214,0)')
+  c.fillStyle = g
+  c.fillRect(0, 470, W, 90)
+  c.restore()
+
+  if (t < S.town + 2.4) {
+    say(c, 'A whole town, from rules.', 84, 268, { size: 72, font: FRAU, weight: 600, color: INK, k: span(t, S.town + 0.1, S.town + 0.6) })
+    say(c, 'Same idea. More books.', 84, 346, { size: 48, weight: 500, color: INK2, k: span(t, S.town + 0.35, S.town + 0.85) })
+  } else {
+    lines(c, wrap(c, 'Merge the rules, not the buildings.', 912, 88, FRAU, 600), 84, 258, 98,
+      { size: 88, font: FRAU, weight: 600, color: INK, k: span(t, S.town + 2.4, S.town + 2.9) })
   }
-  if (t >= S.end + 1.8) {
+
+  if (t >= S.out - 2.4) {
     c.save()
-    c.globalAlpha = clamp(span(t, S.end + 1.8, S.end + 2.1))
-    c.fillStyle = 'rgba(21,21,15,0.84)'
-    c.fillRect(0, 1494, W, 296)
+    c.globalAlpha = clamp(span(t, S.out - 2.4, S.out - 2.1))
+    c.fillStyle = 'rgba(21,21,15,0.9)'
+    c.fillRect(0, 1498, W, 292)
     c.restore()
-    say(c, 'Vitruvian. Free and open source.', 84, 1600, { size: 58, weight: 700, color: PAPER, k: span(t, S.end + 1.9, S.end + 2.3) })
-    say(c, 'leif-rydenfalk.github.io/vitruvian', 84, 1678, { size: 48, font: GROT, weight: 500, color: '#dccfa0', k: span(t, S.end + 2.05, S.end + 2.45) })
+    say(c, 'Vitruvian. Free and open source.', 84, 1604, { size: 56, weight: 700, color: PAPER, k: span(t, S.out - 2.3, S.out - 1.9) })
+    say(c, 'leif-rydenfalk.github.io/vitruvian', 84, 1682, { size: 48, font: GROT, weight: 500, color: '#dccfa0', k: span(t, S.out - 2.1, S.out - 1.7) })
   }
 }
 
@@ -831,10 +1012,13 @@ function drawFx(t) {
   c.setTransform(1, 0, 0, 1, 0, 0)
   c.clearRect(0, 0, W, H)
   c.letterSpacing = '0px'
+  c.textBaseline = 'alphabetic'
   if (t < S.books) shotPlates(t)
-  else if (t < S.agree) shotBooks(t)
-  else if (t < S.wipe) drawBeat(c, B.find(x => t >= x.at && t < x.till) || B[B.length - 1], t)
-  else shotBuilt(t)
+  else if (t < S.agree) shotSwarm(t)
+  else if (t < S.ways) drawBeat(c, B.find(x => t >= x.at && t < x.till) || B[B.length - 1], t)
+  else if (t < S.grow) shotWays(t)
+  else if (t < S.town) shotBuilt(t)
+  else shotTown(t)
   c.save()
   const g = c.createRadialGradient(540, 960, 700, 540, 960, 1240)
   g.addColorStop(0, 'rgba(0,0,0,0)')
@@ -846,7 +1030,14 @@ function drawFx(t) {
 
 async function seek(t) {
   t = clamp(t, 0, DUR - 1e-4)
+  // whatever this frame needs is built the first time a frame needs it
+  if (t >= S.ways && t < S.grow) {
+    const i = Math.min(VARIANTS.length - 1, Math.floor(span(t, S.ways, S.grow) * VARIANTS.length))
+    await lazy(VARIANTS[i].key, VARIANTS[i].spec)
+  }
+  if (t >= S.town) await lazy('town', { kind: 'art-town', seed: 1 })
   drawBack(t)
+  if (t >= S.agree) dressModel(t)
   drawStage(t)
   drawFx(t)
 }

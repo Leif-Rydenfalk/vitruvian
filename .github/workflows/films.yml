@@ -24,7 +24,11 @@ jobs:
           echo "plan=$(jq -nc --argjson f "$list" '[$f[] as $x | range(8) | {film:$x,part:.}]')" >> $GITHUB_OUTPUT
       - run: |
           cd films && npm i --no-audit --no-fund && npx playwright install --with-deps chromium
-          mkdir -p public && curl -sfL https://ce-net.com/vitruvian/core.wasm -o public/core.wasm
+          mkdir -p public
+          (cd .. && rustup target add wasm32-unknown-unknown && cargo build -q --release --target wasm32-unknown-unknown -p vitruvian-wasm) \
+            && cp ../target/wasm32-unknown-unknown/release/vitruvian_wasm.wasm public/core.wasm \
+            || curl -sfL https://ce-net.com/vitruvian/core.wasm -o public/core.wasm
+          ls -l public/core.wasm
           cat > vite.config.js <<X
           import fs from 'node:fs'
           const input = Object.fromEntries(fs.readdirSync('.').filter(f => fs.existsSync(f + '/index.html')).map(f => [f, f + '/index.html']))
