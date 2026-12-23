@@ -132,7 +132,7 @@ const ANCHORS: &[Move] = &[
 ];
 
 pub const GRAMMAR: Grammar = Grammar {
-    id: "quarter",
+    id: "city-quarter",
     name: "City quarters",
     families: &[
         ("Block outline", OUTLINES),
@@ -1483,9 +1483,9 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
                     3.0
                 };
                 way(m, hall, id, (u.a + u.b) / 2.0, side * MALL / 2.0, gap);
-                if u.b - u.a > 18.0 {
-                    way(m, hall, id, lerp(u.a, u.b, 0.16), side * MALL / 2.0, gap);
-                    way(m, hall, id, lerp(u.a, u.b, 0.84), side * MALL / 2.0, gap);
+                if u.b - u.a > 9.0 {
+                    way(m, hall, id, lerp(u.a, u.b, 0.2), side * MALL / 2.0, gap);
+                    way(m, hall, id, lerp(u.a, u.b, 0.8), side * MALL / 2.0, gap);
                 }
                 // How far a shopper is from the first fork in the way out.
                 let shared = min(sell, (u.b - u.a) / 2.0 + 1.0) + if has_back { 1.5 } else { sell * 0.6 };
@@ -2112,7 +2112,9 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
     let mall = if floors >= 5 { 3 } else { 2 };
     let (xa, xb) = (x0 + 5.5, x1 - 5.5);
     // Cores far enough apart to be useful and near enough to be reached.
-    let n = max(2.0, ((xb - xa) / 36.0).floor()) as usize;
+    // A core at least every thirty metres, so that nobody in a shop walks
+    // further than BFS 2024:7 allows.
+    let n = max(2.0, ceil((xb - xa - 20.0) / 30.0) + 1.0) as usize;
     let mut cores: Vec<f64> = Vec::new();
     for i in 0..n {
         cores.push(lerp(xa + 10.0, xb - 10.0, if n < 2 { 0.5 } else { i as f64 / (n as f64 - 1.0) }));
@@ -2202,14 +2204,15 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
     court(m, &d, &q, ztop, yc, p[7], rng);
     // What stands above: wings along the two long sides, and perhaps a tower.
     let up = if floors > mall { floors - mall } else { 0 };
-    let homes_from = match p[5] {
-        5 => up,
-        0 => 0,
-        _ => {
-            let k = 1 + rng.below(2);
-            if up > k { up - k } else { 0 }
-        }
+    // How many of the levels above the mall are homes: the rest are offices,
+    // and the hotel is in the tower.
+    let keep = match p[5] {
+        5 => 0,
+        0 => 3,
+        2 => 3,
+        _ => 2,
     };
+    let homes_from = if up > keep { up - keep } else { 0 };
     let mut z = ztop;
     let mut levels: Vec<(f64, f64, usize)> = Vec::new();
     for u in 0..up {
@@ -2367,7 +2370,6 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
         }
     }
     // A tower, where the design asks for one.
-    let tall = floors + 5;
     let spots: Vec<(f64, f64)> = match p[6] {
         0 => vec![(q.xb - 13.0, 1.0)],
         1 => vec![(0.0, 0.0)],
@@ -2388,7 +2390,8 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
             (-yc + 1.0, yc - 1.0)
         };
         let mut zz = z;
-        for f in 0..tall - floors + 4 {
+        let high = max(2.0, floors as f64 / 3.0) as usize;
+        for f in 0..high {
             let rise = OFFICE;
             m.storey = m.storeys.len() as i32 - 1;
             let shrink = if p[6] == 3 { (f / 4) as f64 * 1.6 } else { 0.0 };
@@ -2401,7 +2404,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                 m.cube(Mat::Concrete, r[0], r[1], zz - SLAB, r[2], r[3], zz - 0.02);
                 m.cube(d.floor, r[0], r[1], zz - 0.02, r[2], r[3], zz);
             }
-            block_floor(m, &d, r, zz, rise - 0.34, rise, if hotel { 1 } else { 0 }, f + 5 == tall - floors + 4, f > 0, rng);
+            block_floor(m, &d, r, zz, rise - 0.34, rise, if hotel { 1 } else { 0 }, f + 1 == high, f > 0, rng);
             let e = [p2(r[0], r[1]), p2(r[2], r[1]), p2(r[2], r[3]), p2(r[0], r[3])];
             for i in 0..4 {
                 for run in perimeter(&vec![e[i], e[(i + 1) % 4]], 6.5).iter() {
@@ -2427,7 +2430,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
         m.el(Kind::Roof, "snow");
         for s in [-1.0, 1.0] {
             let far = least_reach(&q.out, q.xa, q.xb, s > 0.0) - 0.5;
-            m.cube(Mat::Snow, q.xa, min(s * yc, s * far), top - 0.02, q.xb, max(s * yc, s * far), top - 0.02 + d.snow);
+            m.cube(Mat::Snow, q.xa, min(s * yc, s * far), z - 0.02, q.xb, max(s * yc, s * far), z - 0.02 + d.snow);
         }
     }
     m.look_at_rooms(top);
