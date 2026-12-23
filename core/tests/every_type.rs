@@ -210,3 +210,29 @@ fn any_parts_compose() {
         assert!(m.checks.iter().all(|c| c.failed == 0), "{ask} breaks a rule");
     }
 }
+
+/// Random numbers name random mixes, and each must hold every rule.
+#[test]
+fn random_fusions_hold() {
+    let ids: Vec<&str> = vitruvian::catalogue::ENTRIES.iter().map(|e| e.id).filter(|k| vitruvian::fuse::grafts(k)).collect();
+    std::thread::scope(|s| {
+        for t in 0..4u64 {
+            let ids = &ids;
+            s.spawn(move || {
+                let mut r = 77 + t * 1_000_003;
+                let mut next = |n: u64| {
+                    r = r.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                    (r >> 33) % n
+                };
+                for i in 0..36 {
+                    let crag = vitruvian::crag::GRAMMAR.count() * vitruvian::dwell::count();
+                    let n = next(1 << 31) * next(1 << 12) % crag + 1;
+                    sound(&format!("kind=crag;seed={};floors={};width={};moves={n}", i + 1, 4 + next(9), 50 + next(111)));
+                    let (a, b) = (ids[next(ids.len() as u64) as usize], ids[next(ids.len() as u64) as usize]);
+                    let n = next(1 << 31) * next(1 << 31) + 1;
+                    sound(&format!("kind=fusion;seed={};floors={};width={};moves={n};parts={a},{b}@sky", i + 1, 16 + next(80), 34 + next(37)));
+                }
+            });
+        }
+    });
+}
