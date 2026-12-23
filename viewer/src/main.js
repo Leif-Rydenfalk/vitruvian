@@ -76,6 +76,8 @@ const fromLink = link => ({
 const start = readHash()
 const spec = fromLink(Object.keys(start).length ? start : HERO)
 if (Number(start.sun)) $('#sun').value = start.sun
+// ... and for a mood: red-moon, moonlight, mist, storm, dusk or day.
+if (start.mood) stage.setMood(start.mood === 'day' ? '' : start.mood)
 
 let entry = entries.find(e => e.id === spec.kind)
 let model = null
