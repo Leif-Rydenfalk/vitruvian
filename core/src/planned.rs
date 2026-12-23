@@ -590,6 +590,7 @@ pub fn house(m: &mut Model, st: &Style, w: f64, d: f64, floors: usize, rng: &mut
     let mut below = NONE;
     for f in 0..floors {
         m.storey = f as i32;
+        m.stand_on(z);
         if m.lod == 0 || m.storeys.len() < floors {
             if m.lod == 0 {
                 m.storeys.push(Storey { level: z, height: h });
@@ -774,6 +775,7 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
     let mut z = base;
     for f in 0..floors {
         m.storey = f as i32;
+        m.stand_on(z);
         if m.lod == 0 && m.storeys.len() <= f {
             m.storeys.push(Storey { level: z, height: h });
         }
@@ -1328,6 +1330,7 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
     let desk_every = if floors > 40 { 2 } else { 1 };
     for f in 0..floors {
         m.storey = f as i32;
+        m.stand_on(z);
         if m.lod == 0 {
             m.storeys.push(Storey { level: z, height: h });
         }

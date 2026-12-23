@@ -249,7 +249,7 @@ fn free_interiors_are_sound() {
 #[test]
 fn stacked_rules_are_kept() {
     let asks = [
-        ("kind=tower", "height<180,height>140,area>20000,daylight>0.1"),
+        ("kind=tower", "height<180,height>140,area>20000,exits>=2"),
         ("kind=tower-twist", "storeys=30..45,travel<60,slender<6"),
         ("kind=house", "area=140..220,room.bedroom>=3,share.glass<0.3"),
         ("kind=crag", "height<240,room.great-hall>=1,room.bedroom>=6,share.glass>0.02"),

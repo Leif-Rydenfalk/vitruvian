@@ -150,6 +150,7 @@ impl Model {
             self.line(0, l.flat(u, 0.0), l.flat(u0, 0.0), t);
             let code = match o.fill {
                 Fill::Window(_, _) | Fill::Lattice => 1,
+                Fill::Void => 4,
                 _ => 2,
             };
             self.line(code, l.flat(u0, 0.0), l.flat(u1, 0.0), t);

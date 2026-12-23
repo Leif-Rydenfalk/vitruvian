@@ -233,6 +233,14 @@ fn rock(m: &mut Model, l: &Land, c: &Cloth, rng: &mut Rng) {
 }
 
 /// A round tower with lit windows, from the rock to its tip. Returns its top.
+/// A round wall on the plan.
+fn drawn_ring(m: &mut Model, x: f64, y: f64, r: f64, t: f64) {
+    for i in 0..24 {
+        let q = |k: usize| p2(x + r * cos(k as f64 / 24.0 * TAU), y + r * sin(k as f64 / 24.0 * TAU));
+        m.line(0, q(i), q(i + 1), t);
+    }
+}
+
 fn turret(m: &mut Model, c: &Cloth, x: f64, y: f64, z0: f64, z1: f64, r: f64, tip: usize, rng: &mut Rng) -> f64 {
     let was = m.tint;
     m.tint = c.tint;
@@ -244,6 +252,7 @@ fn turret(m: &mut Model, c: &Cloth, x: f64, y: f64, z0: f64, z1: f64, r: f64, ti
         (r * 1.35, z0), (r * 1.08, z0 + min(9.0, h * 0.2)), (r * 1.0, z0 + h * 0.55), (r * 1.06, z0 + h * 0.555), (r * 0.92, z0 + h * 0.57), (r * 0.9, z1 - r * 0.9),
         (r * 1.24, z1), (r * 1.24, z1 + 1.3), (r * 1.1, z1 + 1.3), (r * 1.1, z1 + 0.1), (0.0, z1 + 0.1),
     ], seg, 0.0, TAU, 2);
+    drawn_ring(m, x, y, r * 0.97, r * 0.2);
     let n = 12;
     m.el(Kind::Ornament, "battlement");
     for i in 0..n {
@@ -409,6 +418,7 @@ fn glass(m: &mut Model, c: &Cloth, p: &Vec<V2>, z: f64, h: f64, solid: &dyn Fn(V
         if gone(p[i]) {
             continue;
         }
+        m.line(if solid(p[i]) { 0 } else { 1 }, p[i], p[(i + 1) % n], if solid(p[i]) { 0.3 } else { 0.12 });
         if solid(p[i]) {
             m.block(c.pale, &l, 0.0, l.l, -0.3, 0.0, z, z + h);
             continue;
@@ -531,6 +541,14 @@ fn tower_foot(m: &mut Model, c: &Cloth, t: V2, z0: f64, zc: f64) {
         let z = z0 + 4.0 * f as f64;
         m.tube(c.stone, 0.0, 0.0, 5.9, 6.9, z, z + 4.0, 32, mid + g, mid + TAU - g);
         m.tube(c.stone, 0.0, 0.0, 5.9, 6.9, z + 2.4, z + 4.0, 2, mid - g, mid + g);
+        m.storey = f;
+        for i in 0..24 {
+            let q = |k: usize| {
+                let a = lerp(mid + g, mid + TAU - g, k as f64 / 24.0);
+                p2(6.4 * cos(a), 6.4 * sin(a))
+            };
+            m.line(0, q(i), q(i + 1), 1.0);
+        }
     }
     m.tint = 0;
     if m.lod == 0 {
@@ -606,6 +624,7 @@ fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: 
     let shape = |m: &mut Model, name: &str, q: [V2; 4], size: f64, load: f64, live: bool| {
         let s = m.space(name, 0.0, 0.0, 1.0, 1.0, clear, load, live);
         m.spaces[s].corners = q;
+        m.spaces[s].level = z;
         m.spaces[s].area = size;
         s
     };
@@ -748,6 +767,7 @@ fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: 
             m.wall(Kind::Partition, Mat::Partition, at(a, hub), at(a, far), z, clear, 0.18, &[]);
         }
     }
+    m.stand_on(z0);
     let lobby = m.space("tower lobby", tower.x + 1.4, tower.y - 5.6, tower.x + 4.0, tower.y - 2.2, clear, 0.0, false);
     let stair = m.space("exit stair in the tower", tower.x - 1.4, tower.y - 4.7, tower.x + 1.3, tower.y + 1.0, clear, 0.0, false);
     m.spaces[stair].exit = true;
@@ -935,7 +955,9 @@ fn viaduct(m: &mut Model, l: &Land, c: &Cloth, a: V2, b: V2, z: f64, w: f64) {
     let was = m.tint;
     m.tint = c.tint;
     let o: Vec<Open> = (0..n).map(|i| Open { u: (i as f64 + 0.5) * span, w: span - 2.6, sill: 0.0, head: 10.6, top: Top::Pointed, fill: Fill::Void }).collect();
+    let drawn = m.plan.len();
     m.wall(Kind::Bridge, c.stone, a, b, z - 12.0, 12.0, w, &o);
+    m.plan.truncate(drawn);
     for i in 0..n + 1 {
         let q = line.flat(i as f64 * span, 0.0);
         let low = min(l.high(q.x, q.y), z - 12.0) - 2.0;
@@ -1183,6 +1205,7 @@ pub fn build(m: &mut Model, words: &str, tall: f64, floors: usize, rng: &mut Rng
     cliff_house(m, &land, &c, p[2], p[4], tower, z0, rng);
     m.storey = 0;
     let great = max(z0 + tall, roofs + 38.0);
+    m.storey = 3;
     let t = turret(m, &c, tower.x, tower.y, z0 + 11.5, great, 6.4, tip, rng);
     top = max(top, t);
     tower_foot(m, &c, tower, z0, zc);

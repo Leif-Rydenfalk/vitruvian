@@ -827,6 +827,7 @@ fn hung(m: &mut Model, g: &Gene, c: &Cloth, p: &Vec<V2>, a: f64, z: f64, h: f64,
         m.sofa(-3.0, 4.6, 0.02, 2.4);
         m.table(0.2, 2.0, 0.02, 1.8, 0.9, 6);
         m.bed(-4.2, 0.8, 0.02, 1.8);
+        m.stand_on(0.0);
         let s = m.space("sky villa", -w / 2.0 + 0.3, 0.3, w / 2.0, d, h - 0.45, 18.58, true);
         m.spaces[s].glazing = 1.6 * d + 2.0 * w;
         if let Some(q) = zone(m, f, way) {

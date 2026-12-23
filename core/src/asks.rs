@@ -300,7 +300,7 @@ pub fn solve(text: &str, first: Try, floors: Option<(i32, i32)>, width: Option<(
     let mut spent = best.triangles();
     let mut tries = 1;
     let fit = |v: f64, r: (i32, i32)| limit(v + 0.5, r.0 as f64, r.1 as f64) as i32;
-    while miss > 0.0 && tries < 48 && spent < 9_000_000 {
+    while miss > 0.0 && tries < 48 && spent < 24_000_000 {
         // The miss that counts most says what to change.
         let mut pull = 1.0;
         let mut tall = false;

@@ -307,6 +307,8 @@ pub fn meta_json(m: &Model) -> String {
             o.push(',');
             num(&mut o, c.y);
         }
+        o.push(',');
+        num(&mut o, s.level);
         o.push(']');
     }
     o.push_str("]}");
@@ -449,7 +451,7 @@ pub fn ifc(m: &Model) -> String {
         if f >= held.len() {
             continue;
         }
-        let z = if f < m.storeys.len() { m.storeys[f].level } else { 0.0 };
+        let z = s.level;
         for (k, c) in s.corners.iter().enumerate() {
             o.push_str(&format!("#{}=IFCCARTESIANPOINT((", id + k as i32));
             real(&mut o, c.x);
@@ -579,6 +581,16 @@ pub fn plan_svg(m: &Model, storey: i32) -> String {
         match l.kind {
             0 => seg(&mut o, a, b, l.t * k, "#1b2730"),
             3 => seg(&mut o, a, b, 0.7, "#7c8a92"),
+            4 => {
+                // An open arch is dashed, for it is overhead.
+                for s in [-0.5, 0.5] {
+                    let d = along_dir(l.a, l.b);
+                    let q = |t: f64| p2(lerp(l.a.x, l.b.x, t) - d.y * l.t * s, lerp(l.a.y, l.b.y, t) + d.x * l.t * s);
+                    for i in 0..5 {
+                        seg(&mut o, at(q(i as f64 / 5.0)), at(q((i as f64 + 0.55) / 5.0)), 0.7, "#7c8a92");
+                    }
+                }
+            }
             _ => {
                 // The two faces of the opening, and the leaf of a door.
                 let d = along_dir(l.a, l.b);
