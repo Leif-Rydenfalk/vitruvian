@@ -340,7 +340,7 @@ pub fn village(m: &mut Model, region: Region, size: usize, seed: u64, rng: &mut 
             sites.push(Site { x, y, r: 12.0 });
         }
     }
-    let trees = if region == Region::Steppe { 16 } else if region == Region::African { 70 } else if wet { 60 } else { 230 };
+    let trees = if region == Region::Steppe { 16 } else if region == Region::African { 70 } else if wet { 60 } else { 430 };
     let mut done = 0;
     let mut tries = 0;
     while done < trees && tries < trees * 6 {
