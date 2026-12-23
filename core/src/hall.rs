@@ -53,6 +53,7 @@ const HEARTS: &[Move] = &[
     ("grove-trees", "Tall trees", 1), ("mobile", "Hanging cloud of leaves", 1), ("orb-room", "Great sphere", 2), ("mirror-cone", "Cone of mirrors", 2),
     ("book-tower", "Glass tower of books", 2), ("sky-bridges", "Bridges across", 1), ("fountain", "Pool with a sculpture", 0), ("tribune", "Steps to sit on", 1),
     ("inner-drum", "Stone drum", 1), ("glass-lifts", "Glass lifts", 0), ("wire-sphere", "Sphere of tubes", 1), ("hearth", "Hanging fire", 0), ("onyx-wall", "Free-standing wall of veined stone", 0),
+    ("sail-walls", "Three curved walls like sails", 1),
 ];
 
 pub const GRAMMAR: Grammar = Grammar {
@@ -256,6 +257,9 @@ impl Hall {
         let c = max(self.c - 1.2, 0.0);
         let (dx, dy) = (max(u - (self.a - 1.2 - c), 0.0), max(v - (self.b - 1.2 - c), 0.0));
         if root(dx * dx + dy * dy) + r > c + 1e-6 && (dx > 0.0 || dy > 0.0) || u + r > self.a - 1.2 || v + r > self.b - 1.2 {
+            return false;
+        }
+        if self.p[7] == 17 && x - r < -self.a * 0.4 {
             return false;
         }
         if u < self.way + r || root(x * x + y * y) < self.keep + r {
@@ -923,7 +927,8 @@ impl Hall {
     fn within(&self, x: f64, y: f64, r: f64) -> bool {
         let (u, v) = (if x < 0.0 { -x } else { x }, if y < 0.0 { -y } else { y });
         let (dx, dy) = (max(u - (self.a - self.c), 0.0), max(v - (self.b - self.c), 0.0));
-        root(dx * dx + dy * dy) < self.c + r
+        let inner = min(max(u - (self.a - self.c), v - (self.b - self.c)), 0.0);
+        root(dx * dx + dy * dy) + inner < self.c + r
     }
 
     fn roof(&self, m: &mut Model, rng: &mut Rng) {
@@ -1545,7 +1550,8 @@ impl Hall {
                         m.cube(Mat::Lamp, p, q, h + 0.12, s, t, h + 0.17);
                     }
                 }
-                m.quad(Mat::Ceiling, p3(-a, -b, z), p3(a, -b, z), p3(a, b, z), p3(-a, b, z));
+                let mat = if self.p[3] == 5 && self.p[4] != 2 { Mat::DarkMetal } else if self.p[0] == 14 { Mat::Concrete } else { Mat::Ceiling };
+                m.quad(mat, p3(-a, -b, z), p3(a, -b, z), p3(a, b, z), p3(-a, b, z));
                 for q in self.cells(2.6).0.iter() {
                     m.drum(Mat::Lamp, q.x, q.y, 0.06, z - 0.012, z - 0.004, 8);
                 }
@@ -1959,6 +1965,19 @@ impl Hall {
                 }
             }
             5 => {
+                if (self.p[0] == 11 || self.p[0] == 12) && self.p[1] == 20 {
+                    for k in 0..3 {
+                        let (x, y) = (a * (0.3 + 0.16 * k as f64), b * (0.3 + 0.14 * k as f64));
+                        let z = self.h - 0.06 - 0.05 * k as f64;
+                        for (p, q, s, t) in [(-x, -y, x, 0.14 - y), (-x, y - 0.14, x, y), (-x, -y, 0.14 - x, y), (x - 0.14, -y, x, y)] {
+                            m.cube(Mat::Oak, p, q, z - 0.1, s, t, z);
+                            if k < 2 {
+                                let g = 0.05;
+                                m.cube(Mat::Lamp, p + g, q + g, z, s - g, t - g, z + 0.03);
+                            }
+                        }
+                    }
+                }
                 if self.n == 0 && ![11, 12, 22].contains(&self.p[1]) {
                     self.band(m, Mat::Whitewash, &self.ring(0.02, 1.5, self.h - 0.5), &self.ring(0.32, 1.5, self.h - 0.5));
                     self.band(m, Mat::Whitewash, &self.ring(0.32, 1.5, self.h - 0.5), &self.ring(0.32, 1.5, self.h - 0.3));
@@ -2111,7 +2130,7 @@ impl Hall {
                 for k in 0..count((to + self.b * 0.8 - 2.0) * if self.round() { 0.8 } else { 1.0 }, 1.0) {
                     let y = to - 2.4 - k as f64;
                     let s = if self.round() { root(max(0.0, 1.0 - y * y / self.b / self.b)) } else { 1.0 };
-                    let w = min(wide, self.a * 0.86 * s);
+                    let w = min(if self.p[7] == 17 { min(wide, self.a * 0.4) } else { wide }, self.a * 0.86 * s);
                     if w < 2.0 {
                         continue;
                     }
@@ -2221,8 +2240,11 @@ impl Hall {
                     m.tube(Mat::Stone, x, y, r, r + 0.14, 0.0, 0.42, 24, 0.0, TAU);
                     m.drum(Mat::Earth, x, y, r, 0.0, 0.36, 24);
                     if self.over(x, y) > 5.0 && n % 2 == 0 {
-                        m.leaves = 260;
-                        m.tree(x, y, 0.4, min(self.over(x, y) * 0.62, rng.range(4.0, 11.0)), [0, 2, 2, 1][rng.below(4)], rng);
+                        let near = dist2(p2(x, y), p2(self.eye[0], self.eye[1])) < 30.0;
+                        let sort = [0, 2, 2, 2][rng.below(4)];
+                        m.leaves = if sort == 2 && near { 1100 } else { 260 };
+                        m.tree(x, y, 0.4, min(self.over(x, y) * 0.62, rng.range(4.0, 11.0)), sort, rng);
+                        m.leaves = 0;
                     }
                     for _ in 0..34 {
                         let (g, d) = (rng.range(0.0, TAU), r * root(rng.unit()) * 0.92);
@@ -2430,6 +2452,38 @@ impl Hall {
         m.cube(Mat::Marble, a * 0.25 - w / 2.0, b - 0.72, 0.9, a * 0.25 + w / 2.0, b - 0.06, 0.94);
         m.cube(Mat::Oak, a * 0.25 - w / 2.0, b - 0.42, 1.5, a * 0.25 + w / 2.0, b - 0.06, 2.3);
         m.cube(Mat::Lamp, a * 0.25 - w / 2.0, b - 0.4, 1.485, a * 0.25 + w / 2.0, b - 0.36, 1.5);
+        if self.p[2] == 9 || self.p[2] == 15 {
+            let (x, y) = (-a * 0.55, b - 0.05);
+            let w = min(1.6, a * 0.24);
+            m.el(Kind::Wall, "chimney");
+            m.cube(Mat::Stone, x - w, y - 1.1, 0.0, x - w * 0.55, y, self.h);
+            m.cube(Mat::Stone, x + w * 0.55, y - 1.1, 0.0, x + w, y, self.h);
+            m.cube(Mat::Stone, x - w * 0.55, y - 1.1, 1.25, x + w * 0.55, y, self.h);
+            m.cube(Mat::DarkMetal, x - w * 0.55, y - 0.25, 0.0, x + w * 0.55, y, 1.25);
+            m.cube(Mat::Stone, x - w * 1.25, y - 1.9, 0.0, x + w * 1.25, y - 0.2, 0.22);
+            m.cube(Mat::Oak, x - w * 1.1, y - 1.25, 1.4, x + w * 1.1, y - 1.05, 1.5);
+            m.el(Kind::Furniture, "fire");
+            for i in 0..7 {
+                let g = (i as f64 / 6.0 - 0.5) * w * 0.7;
+                m.lathe(Mat::AmberLight, x + g, y - 0.6 + 0.05 * (i % 3) as f64, &[(0.0, 0.26), (0.06, 0.36), (0.0, 0.45 + rng.unit() * 0.35)], 6, 0.0, TAU, 1);
+            }
+            for i in 0..3 {
+                m.limb(Mat::DarkTimber, p3(x - w * 0.35, y - 0.75 + 0.14 * i as f64, 0.28), p3(x + w * 0.35, y - 0.7 + 0.12 * i as f64, 0.3), 0.06, 0.05, 8);
+            }
+            globe(m, Mat::RedPaint, p3(x + w * 0.85, y - 1.35, 1.05), 0.26, 1.0);
+            m.limb(Mat::DarkMetal, p3(x + w * 0.85, y - 1.0, 1.75), p3(x + w * 0.85, y - 1.35, 1.3), 0.02, 0.02, 6);
+            m.el(Kind::Furniture, "window seat");
+            let (y0, y1) = (-b * 0.44, b * 0.42);
+            m.cube(Mat::Oak, a - 1.05, y0, 0.08, a - 0.28, y1, 0.34);
+            let n = count(y1 - y0, 1.0);
+            for i in 0..n {
+                let (p, q) = (lerp(y0, y1, i as f64 / n as f64), lerp(y0, y1, (i + 1) as f64 / n as f64));
+                soft(m, Mat::Linen, p3(a - 1.05, p + 0.01, 0.34), p3(a - 0.28, q - 0.01, 0.48), 0.05, 0.02);
+                if i % 2 == 0 {
+                    soft(m, [Mat::RedPaint, Mat::Gold][i / 2 % 2], p3(a - 0.62, p + 0.2, 0.48), p3(a - 0.4, q - 0.2, 0.9), 0.07, 0.03);
+                }
+            }
+        }
         // Books, pictures and plants along the closed side.
         m.place(-a + 0.05, 0.0, 0.0, -PI / 2.0);
         let l = min(b * 0.8, 4.2);
@@ -2511,7 +2565,7 @@ impl Hall {
                     let g = i as f64 / n as f64 * TAU + 0.4;
                     let d = if n == 1 { 0.0 } else { k * 0.55 };
                     m.leaves = 900;
-                    m.tree(d * cos(g), d * sin(g), 0.4, limit(h * rng.range(0.5, 0.8), 2.4, 14.0), [0, 1][rng.below(2)], rng);
+                    m.tree(d * cos(g), d * sin(g), 0.4, limit(h * rng.range(0.5, 0.8), 2.4, 14.0), [0, 0, 2][rng.below(3)], rng);
                 }
                 for _ in 0..(k * k * 5.0) as usize {
                     let (g, d) = (rng.range(0.0, TAU), k * 0.8 * root(rng.unit()));
@@ -2747,6 +2801,43 @@ impl Hall {
                 }
                 m.place(0.0, 0.0, 0.0, 0.0);
             }
+            17 => {
+                m.el(Kind::Wall, "sail wall");
+                for i in 0..3 {
+                    let e = i as f64;
+                    let (x0, l) = (-a * (0.46 + 0.17 * e), b * (0.8 - 0.17 * e));
+                    let tall = min(h * (0.97 - 0.2 * e), self.over(x0, 0.0) - 0.3);
+                    for d in [0.0, 0.3] {
+                        let mut g = Vec::new();
+                        for j in 0..17 {
+                            let v = j as f64 / 16.0;
+                            let mut row = Vec::new();
+                            for k in 0..41 {
+                                let u = k as f64 / 20.0 - 1.0;
+                                // Part of a ball: it bows away from the room and leans back over it.
+                                let z = tall * root(max(0.0, 1.0 - u * u * 0.86)) * v;
+                                let bow = a * 0.13 * (1.0 - u * u);
+                                row.push(p3(x0 - bow - d + a * 0.2 * (z / tall) * (z / tall), u * l, z));
+                            }
+                            g.push(row);
+                        }
+                        m.grid(Mat::Whitewash, &g, false, 1);
+                        // Joints between the cast panels.
+                        if d < 0.1 {
+                            for j in 1..5 {
+                                pipe(m, Mat::Concrete, &g[j * 3], &|_| 0.012, 4);
+                            }
+                        }
+                        if d > 0.1 {
+                            let mut rim = g[16].clone();
+                            for q in rim.iter_mut() {
+                                q.x += 0.15;
+                            }
+                            pipe(m, Mat::Whitewash, &rim, &|_| 0.16, 8);
+                        }
+                    }
+                }
+            }
             15 => {
                 m.el(Kind::Furniture, "hanging fire");
                 let z = if self.p[0] == 12 { -0.6 } else { 0.0 };
@@ -2766,8 +2857,16 @@ impl Hall {
 
     /// A ribbon of steps, one turn for each storey, with a bridge from each
     /// landing.
+    /// Turns of the spiral stair, and the height of one.
+    fn climb(&self) -> (usize, f64) {
+        if self.n > 0 {
+            return (self.n, self.fl);
+        }
+        let k = count(self.h * 0.62, 3.8);
+        (k, limit(self.h * 0.62 / k as f64, 2.7, 4.6))
+    }
     fn helix(&self, m: &mut Model, r: f64, far: f64) {
-        let (levels, rise) = if self.n > 0 { (self.n, self.fl) } else { (count(self.h * 0.62, 3.8), limit(self.h * 0.62 / count(self.h * 0.62, 3.8) as f64, 2.7, 4.6)) };
+        let (levels, rise) = self.climb();
         let steps = ceil(rise / 0.17) as usize;
         let inner = r * 0.42;
         m.check("stair.riser", rise / steps as f64, 0.178, true);
@@ -2846,8 +2945,9 @@ impl Hall {
                 tz = 4.0;
             }
             7 | 14 => {
-                x = 0.4;
-                tx = 0.0;
+                x = -a * 0.16;
+                y = -b * 0.7;
+                tx = a * 0.2;
                 tz = self.h * 0.5;
             }
             11 | 12 => {
@@ -2877,6 +2977,33 @@ impl Hall {
         }
         if [0, 6, 10, 12, 14, 21].contains(&self.p[1]) {
             tz = max(tz, self.h * 0.6);
+        }
+        if self.p[0] == 1 {
+            tz = self.h * 0.92;
+            ty = b * 0.12;
+        }
+        if self.p[1] == 3 {
+            x = 0.0;
+            tx = 0.0;
+            tz = self.h * 0.72;
+            wide = 62.0;
+        }
+        if self.p[7] == 17 {
+            x = a * 0.12;
+            tx = -a * 0.16;
+            tz = self.h * 0.5;
+            wide = 84.0;
+        }
+        if self.p[7] == 1 && self.n == 0 && self.round() && self.p[6] == 14 {
+            // From the bridge, down through the eye of the stair.
+            let (k, up) = self.climb();
+            x = 0.0;
+            y = self.keep * 0.42 + 0.42;
+            z = k as f64 * up + 1.62;
+            tx = 0.0;
+            ty = -self.keep * 0.12;
+            tz = 0.0;
+            wide = 92.0;
         }
         for q in self.columns.iter() {
             if dist2(*q, p2(x, y)) < 1.6 {
@@ -2941,8 +3068,11 @@ fn fit(p: &Vec<usize>) -> f64 {
     if p[6] == 11 && (round || small || p[7] != 0) || p[6] == 11 && [4, 5].contains(&p[1]) {
         s -= 6.0;
     }
-    if p[6] == 5 && ![0, 5, 14].contains(&p[7]) || p[6] == 9 && p[7] != 0 {
+    if p[6] == 5 && ![0, 5, 14, 17].contains(&p[7]) || p[6] == 9 && p[7] != 0 {
         s -= 2.5;
+    }
+    if p[7] == 17 && ![0, 9].contains(&p[0]) {
+        s -= 5.0;
     }
     if p[1] == 6 && p[7] != 3 {
         s -= 1.5;
@@ -3005,7 +3135,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
     let rise = match p[1] {
         0 => a * 0.3,
         1 => a * 0.62,
-        3 => 2.0 * a / count(2.0 * a, 7.0) as f64 * 0.34,
+        3 => 2.0 * a / count(2.0 * a, 7.0) as f64 * 0.4,
         6 => a * 0.42,
         7 => limit(a * 0.14, 0.7, 2.0),
         8 => limit(a * 0.26, 0.8, 4.2),
@@ -3048,7 +3178,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
     }
     let keep = if p[7] == 0 { 0.0 } else { keep };
     let deep = if n == 0 { 0.0 } else if p[0] == 5 { a * 0.05 } else { limit(a * 0.2, 2.2, 6.0) };
-    let way = if p[7] == 2 { 2.7 } else if p[6] == 2 { 0.7 } else { 1.3 };
+    let way = if p[7] == 2 { 2.7 } else if p[6] == 2 { 0.7 } else if p[6] == 1 && p[1] == 3 { 2.8 } else { 1.3 };
     let mut hall = Hall { a, b, c, h, rise, n, fl: slope, deep, p, seed: rng.next() % 100000, columns: Vec::new(), keep, way, eye: [0.0; 7] };
     hall.plant_columns();
     hall.eye = hall.view();

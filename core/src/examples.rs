@@ -123,7 +123,7 @@ pub const EXAMPLES: [Example; 144] = [
     ("moon-village", "Moon village", "Proposed", "space-colony", 0, 320, "domes,plates,townland,ceramic-hull"),
     // Interiors.
     ("room-changi", "Rain vortex garden", "Jewel Changi, Singapore", "interior", 5, 64, "round-room,vortex,living-wall,green-rims,flagstones,daylight,garden-use,waterfall"),
-    ("room-binhai", "Tianjin Binhai Library", "Tianjin", "interior", 7, 44, "eye,plain-ceiling,white-wall,white-rims,marble-floor,daylight,bare-use,orb-room"),
+    ("room-binhai", "Tianjin Binhai Library", "Tianjin", "interior", 7, 44, "eye,plain-ceiling,white-wall,white-rims,marble-floor,cove-lights,bare-use,orb-room"),
     ("room-guggenheim", "Guggenheim rotunda", "New York", "interior", 6, 32, "rotunda,glass-net,white-wall,white-rims,marble-floor,daylight,bare-use,clear-centre"),
     ("room-aliyev", "Heydar Aliyev Center", "Baku", "interior", 3, 36, "flowing,lobes,white-wall,white-rims,marble-floor,light-lines,bare-use,grove-trees"),
     ("room-daxing", "Beijing Daxing Airport", "Beijing", "interior", 4, 72, "nave,funnels,window-wall,white-rims,marble-floor,daylight,terminal-use,clear-centre"),
@@ -138,14 +138,14 @@ pub const EXAMPLES: [Example; 144] = [
     ("room-beinecke", "Beinecke Library", "New Haven", "interior", 4, 30, "nave,waffle,alabaster,glass-rims,marble-floor,daylight,bare-use,book-tower"),
     ("room-brasilia", "Cathedral of Brasilia", "Brasilia", "interior", 3, 52, "round-room,crown-ribs,coloured-glass,white-rims,marble-floor,daylight,chapel-use,clear-centre"),
     ("room-grundtvig", "Grundtvig's Church", "Copenhagen", "interior", 5, 26, "aisles,pointed,tall-brick,white-rims,stone-floor,daylight,chapel-use,clear-centre"),
-    ("room-jubilee", "Jubilee Church", "Rome", "interior", 4, 18, "nave,glass-grid,white-wall,white-rims,stone-floor,daylight,chapel-use,clear-centre"),
+    ("room-jubilee", "Jubilee Church", "Rome", "interior", 4, 20, "nave,glass-grid,window-wall,white-rims,stone-floor,daylight,chapel-use,sail-walls"),
     ("room-alexandrina", "Bibliotheca Alexandrina", "Alexandria", "interior", 6, 64, "column-forest,eyelids,slat-wall,white-rims,oak-floor,daylight,library-use,clear-centre"),
     ("room-oodi", "Oodi library stair", "Helsinki", "interior", 3, 20, "round-room,plain-ceiling,cast-wall,light-rims,smooth-concrete,cove-lights,bare-use,helix-stair"),
     ("room-rock-church", "Temppeliaukio Church", "Helsinki", "interior", 2, 26, "round-room,copper-disc,rough-rock,white-rims,smooth-concrete,daylight,chapel-use,clear-centre"),
     ("room-kimbell", "Kimbell Art Museum", "Fort Worth", "interior", 1, 21, "nave,cycloids,ashlar,white-rims,oak-floor,daylight,museum-use,clear-centre"),
     ("room-reichstag", "Reichstag dome", "Berlin", "interior", 3, 38, "round-room,glass-net,window-wall,glass-rims,smooth-concrete,daylight,bare-use,mirror-cone"),
     ("room-liege", "Liege-Guillemins station", "Liege", "interior", 2, 60, "nave,spine-light,window-wall,white-rims,stone-floor,daylight,metro-use,clear-centre"),
-    ("room-tama", "Tama Art University Library", "Tokyo", "interior", 2, 38, "arcades,plain-ceiling,arch-wall,white-rims,smooth-concrete,daylight,lounge-use,clear-centre"),
+    ("room-tama", "Tama Art University Library", "Tokyo", "interior", 2, 30, "arcades,plain-ceiling,arch-wall,white-rims,smooth-concrete,daylight,bare-use,clear-centre"),
     ("room-crossrail", "Crossrail Place roof garden", "London", "interior", 1, 28, "nave,glulam,window-wall,glass-rims,flagstones,daylight,garden-use,clear-centre"),
     ("room-mercedes", "Mercedes-Benz Museum", "Stuttgart", "interior", 4, 46, "rotunda,plain-ceiling,cast-wall,white-rims,smooth-concrete,track-lights,cars-use,clear-centre"),
     ("room-vennesla", "Vennesla Library", "Vennesla, Norway", "interior", 1, 22, "nave,portals,white-wall,oak-rims,smooth-concrete,daylight,library-use,clear-centre"),
@@ -165,7 +165,7 @@ pub const EXAMPLES: [Example; 144] = [
     ("room-arctic", "Arctic Cathedral", "Tromso", "interior", 2, 20, "nave,tents,white-wall,white-rims,smooth-concrete,daylight,chapel-use,clear-centre"),
     ("room-kanazawa", "Kanazawa station dome", "Kanazawa", "interior", 3, 54, "nave,glass-net,lattice-wall,white-rims,stone-floor,lanterns,terminal-use,clear-centre"),
     ("room-tokyo-forum", "Tokyo International Forum", "Tokyo", "interior", 9, 32, "oval-room,spine-light,window-wall,glass-rims,stone-floor,daylight,bare-use,sky-bridges"),
-    ("room-sendai", "Sendai Mediatheque", "Sendai", "interior", 2, 44, "column-forest,plain-ceiling,window-wall,white-rims,stone-floor,daylight,lobby-use,clear-centre"),
+    ("room-sendai", "Sendai Mediatheque", "Sendai", "interior", 3, 44, "column-forest,plain-ceiling,window-wall,light-rims,stone-floor,daylight,lobby-use,clear-centre"),
 ];
 
 pub const GRAMMARS: [&Grammar; 5] = [&bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR, &estate::GRAMMAR, &hall::GRAMMAR];

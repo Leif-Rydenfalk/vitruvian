@@ -13,14 +13,17 @@ const OUTSIDE = 0.62
 const rest = 260
 
 /** Draws scenes from the core. Nothing here decides how a building looks. */
-/** Light that has already bounced round a room: warm, and nearly even. */
+/** Light that has already bounced round a room: warm, strongest from above and from one side. */
 function indoors(day) {
   const [w, h] = [16, 32]
   const px = new Float32Array(w * h * 4)
   for (let y = 0; y < h; y++) {
     const up = Math.sin((y / (h - 1) - 0.5) * Math.PI)
-    const k = (0.62 + 0.3 * up * up + 0.22 * up) * (0.35 + 0.65 * day)
-    for (let x = 0; x < w; x++) px.set([k * 1.05, k * 0.98, k * 0.88, 1], (y * w + x) * 4)
+    for (let x = 0; x < w; x++) {
+      const side = Math.cos(((x + 0.5) / w) * 2 * Math.PI - 0.7) * Math.sqrt(1 - up * up)
+      const k = (0.56 + 0.34 * up + 0.3 * side) * (0.35 + 0.65 * day)
+      px.set([k * 1.05, k * 0.98, k * 0.88, 1], (y * w + x) * 4)
+    }
   }
   const t = new THREE.DataTexture(px, w, h, THREE.RGBAFormat, THREE.FloatType)
   t.mapping = THREE.EquirectangularReflectionMapping
