@@ -242,8 +242,11 @@ fn clad(m: &mut Model, c: &Cx, s: &Shell, k: usize, lu: f64, lv: f64, keep: Keep
                 if glassy && c.lit && noise(i as f64 * 2.3, j as f64 * 3.1, c.seed + 5) > 0.63 {
                     mat = Mat::Lamp;
                 }
+                if k == 3 && noise(i as f64 * 0.9, j as f64 * 0.7, c.seed) > 0.4 {
+                    mat = Mat::RedPaint;
+                }
                 if k == 6 {
-                    mat = c.metal;
+                    mat = if c.mat == Mat::Titanium { Mat::Slate } else { c.metal };
                 }
                 let v = noise(i as f64 * 3.7, j as f64 * 5.3, c.seed) - 0.5;
                 m.tint = match k { 0 => v * 46.0, 1 => v * 90.0, 2 => v * 16.0, 8 => v * 40.0, _ => 0.0 } as i8;
@@ -252,7 +255,7 @@ fn clad(m: &mut Model, c: &Cx, s: &Shell, k: usize, lu: f64, lv: f64, keep: Keep
                     let (a, b) = (s.off(i, j, 0.09), s.off(i, j + 1, 0.09));
                     m.tri_n(mat, a, b, e[2], n[0], n[1], n[2]);
                     m.tri_n(mat, a, e[2], e[3], n[0], n[2], n[3]);
-                    m.quad(c.metal, e[0], e[1], b, a);
+                    m.quad(if c.mat == Mat::Titanium { Mat::Granite } else { c.metal }, e[0], e[1], b, a);
                 } else {
                     m.tri_n(mat, e[0], e[1], e[2], n[0], n[1], n[2]);
                     m.tri_n(mat, e[0], e[2], e[3], n[0], n[2], n[3]);
@@ -298,12 +301,14 @@ fn clad(m: &mut Model, c: &Cx, s: &Shell, k: usize, lu: f64, lv: f64, keep: Keep
         }
         2 | 8 => {
             // Joints are thin lines, a little darker than the panels.
-            let j_ = if [Mat::Whitewash, Mat::Marble, Mat::Limestone, Mat::Concrete].contains(&c.mat) { Mat::Granite } else if c.mat == Mat::Titanium { Mat::Steel } else { c.metal };
+            let j_ = if [Mat::Whitewash, Mat::Marble, Mat::Limestone, Mat::Concrete, Mat::Titanium].contains(&c.mat) { Mat::Granite } else if [Mat::Chrome, Mat::Gold].contains(&c.mat) { Mat::Steel } else { c.metal };
+            // Joints grow with the building, or they would flicker from afar.
+            let thin = 0.03 + c.r * 0.0009;
             for j in 0..ends {
-                s.rib(m, j_, j, 0, 1, 0.045, 0.16, &ok);
+                s.rib(m, j_, j, 0, 1, thin, 0.16, &ok);
             }
             for i in 1..rows {
-                strap_row(m, j_, s, i, 0.045, &ok);
+                strap_row(m, j_, s, i, thin, &ok);
             }
             if k == 8 {
                 for i in 0..rows {
@@ -346,14 +351,16 @@ fn clad(m: &mut Model, c: &Cx, s: &Shell, k: usize, lu: f64, lv: f64, keep: Keep
             }
         }
         6 => {
-            let w = min(cu, cv * 0.577) * 1.43;
             for i in 0..rows {
                 for j in 0..cols {
                     if !ok(i, j) {
                         continue;
                     }
+                    // Discs swell where the net is stretched.
+                    let (x, y) = (len(sub(s.p[i + 1][j], s.p[i][j])), len(sub(s.p[i][j + 1], s.p[i][j])) * 0.577);
+                    let w = min(0.5 * (x + y), min(x, y) * 1.16) * 0.485;
                     for (a, b) in [(0.25, 0.25), (0.75, 0.75)] {
-                        disc(m, c.mat, s, (i as f64 + a) / rows as f64, (j as f64 + b) / cols as f64, w * 0.33, 0.26, lu, lv, 10);
+                        disc(m, c.mat, s, (i as f64 + a) / rows as f64, (j as f64 + b) / cols as f64, w, 0.26, lu, lv, 10);
                     }
                 }
             }
@@ -529,14 +536,15 @@ fn cushions(m: &mut Model, c: &Cx, s: &Shell, lu: f64, lv: f64, keep: Keep) {
             let n = out(s, uu, vv);
             let top = add(o, mul(n, w * 0.2));
             let half = |q: usize| mix(top, pt(s, at(q).0, at(q).1, 0.0), 0.62);
-            let clear = noise(i as f64 * 1.7, j as f64 * 2.9, c.seed) > if c.mat == Mat::Whitewash { 2.0 } else { 0.72 };
+            let clear = noise(i as f64 * 1.7, j as f64 * 2.9, c.seed) > if c.mat == Mat::Whitewash { 2.0 } else { 0.9 };
             let mat = if c.lit && noise(i as f64 * 3.1, j as f64, c.seed) > 0.6 { Mat::Lamp } else if clear { film } else if c.mat == Mat::Whitewash { film } else { Mat::Glazing };
             m.el(Kind::CurtainWall, "air cushion");
             for q in 0..6 {
                 let (a, b) = (pt(s, at(q + 1).0, at(q + 1).1, 0.0), pt(s, at(q).0, at(q).1, 0.0));
                 let (x, y) = (add(half(q + 1), mul(n, w * 0.06)), add(half(q), mul(n, w * 0.06)));
+                let core = if !s.closed && mat == Mat::Glazing { film } else { mat };
                 let lean = |p: V3, k: f64| unit(add(n, mul(unit(sub(p, o)), k)));
-                m.tri_n(mat, top, x, y, n, lean(x, 0.35), lean(y, 0.35));
+                m.tri_n(core, top, x, y, n, lean(x, 0.35), lean(y, 0.35));
                 m.tri_n(mat, x, a, b, lean(x, 0.35), lean(a, 1.0), lean(b, 1.0));
                 m.tri_n(mat, x, b, y, lean(x, 0.35), lean(b, 1.0), lean(y, 0.35));
             }
@@ -799,25 +807,54 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
             foot(r * 1.12, d * 1.22, false, -front(a * 0.5) - 3.0)
         }
         2 => {
-            // A radius that grows once around leaves a crest where it ends.
-            let curl = |m: &mut Model, x: f64, y: f64, w: f64, h: f64, from: f64, hand: f64, tail: f64| {
-                let at = |u: f64, v: f64| -> V3 {
-                    let v = if hand > 0.0 { v } else { 1.0 - v };
-                    let a = from + hand * v * TAU;
-                    let long = 0.54 + 0.46 * v + tail * v * v * v * v * v * v;
-                    let g = u * PI * 0.5;
-                    let q = w * long * (0.35 * (1.0 - u) + 0.65 * cos(g));
-                    p3(x + q * cos(a), y + q * sin(a) * 0.86, h * (0.72 + 0.28 * v) * sin(g) * (1.0 - tail * 0.12 * v * (1.0 - u)))
+            // Tent-like hills of glass. Broad white bands rise from the ground,
+            // wind around each hill and lift off it, so that light falls in.
+            let hill = |m: &mut Model, x: f64, y: f64, w: f64, h: f64, bands: &[(f64, f64, f64, f64)]| {
+                let at = |u: f64, g: f64| {
+                    let e = 1.0 - u;
+                    let q = w * (0.34 * e + 0.66 * e * e) * (1.0 + 0.2 * cos(g - 0.4) + 0.08 * cos(3.0 * g));
+                    p3(x + q * cos(g) + w * 0.12 * u, y + q * 0.78 * sin(g), h * u)
                 };
-                sheet(m, c, k, w * 1.5, w * 5.4, 0.5, &at);
-                let (e0, e1) = if hand > 0.0 { (0.0, 1.0) } else { (1.0, 0.0) };
-                glass(m, c, 18, &|t| at(t * 0.985, e0), &|t| add(at(t * 0.985, e1), p3(0.0, 0.0, -0.3)));
-                m.el(Kind::Roof, "skylight");
-                m.lathe(Mat::Glazing, x, y, &[(w * 0.09, h * 0.99), (0.0, h * 1.09)], 7, 0.0, TAU, 0);
+                m.el(Kind::CurtainWall, "glass hill");
+                let mut g = Vec::new();
+                for i in 0..19 {
+                    let mut row = Vec::new();
+                    for j in 0..61 {
+                        row.push(at(i as f64 / 18.0 * 0.985, j as f64 / 60.0 * TAU));
+                    }
+                    g.push(row);
+                }
+                m.grid(if c.lit { Mat::Lamp } else { Mat::Glazing }, &g, true, 1);
+                if !c.far {
+                    for i in 0..18 {
+                        for j in 0..60 {
+                            m.bar(c.metal, g[i][j], g[i + 1][j], 0.12, 0.22);
+                            if i % 2 == 1 {
+                                m.bar(c.metal, g[i][j], g[i][j + 1], 0.1, 0.16);
+                            }
+                        }
+                    }
+                }
+                for &(from, turn, top, fat) in bands {
+                    let on = |u: f64, v: f64| {
+                        let v = if turn > 0.0 { v } else { 1.0 - v };
+                        let mid = -0.12 + (top + 0.12) * smooth(v) ;
+                        let wide = fat * (0.45 + 0.9 * sin(limit(v * 1.05, 0.0, 1.0) * PI)) + 0.05;
+                        let t = mid + (u - 0.5) * wide;
+                        let g = from + turn * v;
+                        let k = limit(t, 0.0, 0.985);
+                        let p = at(k, g);
+                        // The band runs out over the plaza where it meets the ground.
+                        let over = max(0.0, -t) * w * 0.9;
+                        let off = w * 0.03 + w * 0.09 * (1.0 - u) * sin(v * PI) + over;
+                        p3(p.x + off * cos(g), p.y + off * sin(g), p.z + w * 0.012 + w * 0.02 * u * sin(v * PI))
+                    };
+                    sheet(m, c, k, w * fat * 1.1, w * mag(turn) * 0.75, 0.45, &on);
+                }
             };
-            curl(m, -r * 0.3, 0.0, r * 0.64, h, 2.4 + 0.5 * c.k[0], 1.0, 0.75);
-            curl(m, r * 0.5, r * 0.06, r * 0.44, h * (0.52 + 0.2 * c.k[1]), 0.2 + 0.5 * c.k[2], -1.0, 0.6);
-            curl(m, r * 0.12, -r * 0.42, r * 0.3, h * 0.3, 2.6, 1.0, 0.9);
+            let j = 0.5 * c.k[0];
+            hill(m, -r * 0.26, 0.0, r * 0.66, h, &[(2.5 + j, 3.7, 0.86, 0.42), (5.6 + j, 3.4, 0.92, 0.36), (4.4 + j, -2.6, 0.5, 0.26)]);
+            hill(m, r * 0.52, r * 0.04, r * 0.5, h * (0.55 + 0.2 * c.k[1]), &[(0.4 + j, -3.5, 0.84, 0.44), (3.4 + j, -3.2, 0.9, 0.4)]);
             foot(r * 1.12, r * 0.86, true, r * 0.7)
         }
         3 => {
@@ -866,7 +903,7 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
                 let tall = h / n as f64 * (0.8 + 0.4 * ((c.k[(i % 5) + 1] + 0.37 * i as f64) % 1.0));
                 let tall = if i + 1 == n { h - z } else { min(tall, h - z - 4.0 * (n - 1 - i) as f64) };
                 let (w, d) = (r * (0.66 - 0.2 * t) * (0.85 + 0.35 * c.k[(i + 2) % 6]), r * (0.5 - 0.12 * t) * (0.85 + 0.3 * c.k[(i + 4) % 6]));
-                let (x, y) = if i == 0 { (0.0, 0.0) } else { (r * 0.24 * (c.k[(i + 1) % 6] - 0.5) * 1.6, r * 0.2 * (c.k[(i + 3) % 6] - 0.5) * 1.6) };
+                let (x, y) = if i == 0 { (0.0, 0.0) } else { (r * 0.52 * (c.k[(i + 1) % 6] - 0.5), r * 0.46 * (c.k[(i + 3) % 6] - 0.5)) };
                 boxed(m, c, k, x, y, z, w, d, tall - 0.5, 0.0);
                 if i > 0 {
                     m.el(Kind::CurtainWall, "shadow gap");
@@ -884,7 +921,7 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
             let mut z = 0.0;
             for i in 0..n {
                 let e = |q: usize| c.k[(q + i) % 6] - 0.5;
-                let (x, y) = (r * 0.42 * e(0), r * 0.34 * e(1));
+                let (x, y) = (r * 0.62 * e(0), r * 0.56 * e(1));
                 let s = 0.72 + 0.36 * c.k[(i * 2 + 1) % 6];
                 let gap = h * 0.11;
                 let deck = h / n as f64 - gap;
@@ -1017,7 +1054,7 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
                 let mut hi = corners(x + go.x, y + go.y, 0.0, w * rng.range(0.8, 1.2), d * rng.range(0.7, 1.4), turn + rng.range(-0.25, 0.25));
                 let tall = h * rng.range(0.62, 0.9);
                 for q in 0..4 {
-                    hi[q].z = tall * if q == i % 4 { 1.12 } else { rng.range(0.6, 0.98) };
+                    hi[q].z = tall * if q == i % 4 { 1.12 } else if q == (i + 2) % 4 { rng.range(0.34, 0.6) } else { rng.range(0.6, 0.98) };
                 }
                 block(m, c, k, lo, hi, &whole);
                 // Slashes of glass cross each face of the crystal.
@@ -1445,11 +1482,11 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
             let s = r * 0.27;
             let t = r * 0.62;
             let lean = r * 0.16;
-            let at = |x: f64, y: f64, z: f64, w: f64, d: f64| corners(x, y, z, w, d, 0.0);
+            let at = |x: f64, y: f64, z: f64, w: f64, d: f64| corners(-x, y, z, w, d, 0.0);
             let top = h * 0.77;
             let slope = |mut p: [V3; 4], z0: f64| {
                 for q in 0..4 {
-                    p[q].z = z0 + (p[q].x + p[q].y) * 0.05 * h / r;
+                    p[q].z = z0 + (p[q].y - p[q].x) * 0.05 * h / r;
                 }
                 p
             };
@@ -1515,17 +1552,17 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
         }
         22 => {
             // Each bar rests on the ends of bars below, at sixty degrees.
-            let long = r * 0.44;
+            let long = r * 0.33;
             let (w, tall) = (min(9.5, long * 0.26), min(h / 4.0, 21.0));
             let levels = max(2.0, (h / tall + 0.3).floor()) as usize;
-            let step = long * 1.36;
+            let step = long * 1.42;
             for f in 0..levels {
-                for i in 0..3i64 {
-                    for j in 0..3i64 {
+                for i in 0..4i64 {
+                    for j in 0..4i64 {
                         if f >= 2 && noise(i as f64 * 3.0 + f as f64, j as f64 * 5.0, c.seed) > 0.64 {
                             continue;
                         }
-                        let (x, y) = ((i as f64 - 1.0) * step + (j as f64 - 1.0) * step * 0.5, (j as f64 - 1.0) * step * 0.866);
+                        let (x, y) = ((i as f64 - 1.5) * step + (j as f64 - 1.5) * step * 0.5, (j as f64 - 1.5) * step * 0.866);
                         let a = ((f + (i + 2 * j) as usize) % 3) as f64 * PI / 3.0;
                         let e = long * 0.5;
                         let (x, y) = (x + e * cos(a), y + e * sin(a));
@@ -1550,7 +1587,7 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
                     }
                 }
             }
-            foot(r * 1.42, r * 1.22, false, r * 0.8)
+            foot(r * 1.4, r * 1.0, false, r * 0.7)
         }
         23 => {
             // Ribs run between two tips, and the lid opens over the globe.
@@ -1589,7 +1626,7 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
                 g.push(row);
             }
             m.grid(Mat::Glass, &g, false, 1);
-            let q = min(z * 0.74, b * 0.8);
+            let q = min(z * 0.56, b * 0.7);
             m.el(Kind::Roof, "hall in the eye");
             m.dome(Mat::Whitewash, 0.0, 0.0, 0.0, q, 1.0, 48);
             foot(a * 1.04, b * 1.1, true, b * 0.98)
@@ -1679,6 +1716,7 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
                             let (cx, cy) = (x + dx * q + mag(dy) * t * half, y + dy * q * 0.8 + mag(dx) * t * half);
                             let z = f as f64 * 3.4 + 0.75;
                             let paint = [Mat::RedPaint, Mat::Gold, Mat::SignBlue, Mat::Glazing, Mat::Glazing, Mat::Glazing][(noise(f as f64 * 3.0, s as f64 * 2.0 + i as f64, c.seed) * 5.99) as usize];
+                            let paint = if (f * 7 + s * 5 + i) % 4 == 0 { paint } else { c.metal };
                             let (ax, ay) = (mag(dy) * 0.95 + mag(dx) * 0.05, mag(dx) * 0.95 + mag(dy) * 0.05);
                             m.cube(paint, cx - ax, cy - ay, z, cx + ax, cy + ay, z + 2.0);
                             let (gx, gy) = (cx + dx * 0.04, cy + dy * 0.04);
@@ -2381,15 +2419,16 @@ pub fn build(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) -> 
     if !far {
         doors(m, &c, if base > 2 && base < 5 { f.b * 0.86 } else { f.front }, if base > 2 && base < 5 { 0.12 } else { LIFT[base] });
     }
-    let l = Lot { x: f.a + max(18.0, f.a * 0.24), south: reach + max(22.0, f.b * 0.34), north: f.b + 20.0 };
+    let (wide_, deep_) = (max(f.a, c.r * 0.92), max(f.b, c.r * 0.4));
+    let l = Lot { x: wide_ + max(18.0, f.a * 0.24), south: reach + max(22.0, f.b * 0.34), north: f.b + 20.0 };
     place(m, &c, set, &l, reach, rng);
     if !far {
         extra(m, &c, more, &f, &l, reach, rng);
     }
     m.close();
     m.lot = Some([-l.x, -l.south, l.x, l.north]);
-    m.focus = Some([-f.a * 0.9, -f.b * 0.8, 0.0, f.a * 0.9, f.b * 0.8, high + LIFT[base]]);
-    m.fact("Width", format!("{} m", (f.a * 2.0) as i64));
+    m.focus = Some([-wide_ * 0.9, -deep_ * 0.8, 0.0, wide_ * 0.9, deep_ * 0.8, high + LIFT[base]]);
+    m.fact("Width", format!("{} m", (wide_ * 2.0) as i64));
     GRAMMAR.describe(m, &p);
     high + LIFT[base]
 }
