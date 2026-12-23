@@ -46,7 +46,7 @@ const STONES: &[Move] = &[
     ("grey-ashlar", "Grey stone and slate", 0), ("honey-ashlar", "Honey limestone and clay tile", 0), ("white-render", "White walls and slate", 0),
     ("red-masonry", "Red masonry", 0), ("white-marble", "White marble", 1), ("dark-granite", "Granite and slate", 0), ("ochre-earth", "Ochre walls and clay tile", 0),
     ("white-plaster", "White plaster and grey tile", 0), ("many-colours", "Red brick and coloured domes", 1), ("white-oxblood", "White and oxblood with gold", 1),
-    ("black-boards", "Black boards and grey tile", 0), ("white-claytile", "White walls and clay tile", 0),
+    ("black-boards", "Black boards and grey tile", 0), ("white-claytile", "White walls and clay tile", 0), ("pale-tufa", "Pale limestone and slate", 0),
 ];
 const PERIODS: &[Move] = &[
     ("romanesque", "Romanesque", 0), ("gothic", "Gothic", 0), ("renaissance", "Renaissance", 0), ("baroque", "Baroque", 0), ("mughal", "Mughal", 0),
@@ -74,8 +74,8 @@ const TASTE: [[&[usize]; 8]; 16] = [
     [&[2, 3, 0], &[2, 0, 3, 7, 11], &[0, 4, 1], &[1, 0, 2], &[2, 0], &[0, 1, 5], &[1, 0], &[0, 1]],
     [&[2, 0], &[2, 7, 10, 0], &[1, 7, 0], &[8, 6, 0, 2], &[4, 2], &[3, 0, 1], &[2, 3], &[2, 4]],
     [&[4, 0, 8, 6], &[0, 2, 10, 3], &[0, 2, 1], &[2, 0, 1, 3], &[0, 1], &[0, 1, 6], &[0, 1], &[2, 2, 0]],
-    [&[0, 2, 6], &[7, 3], &[0, 4], &[2, 8], &[4], &[1, 2, 1], &[2, 3], &[1, 3]],
-    [&[6], &[7, 3], &[0, 4], &[2], &[4, 2], &[1, 2], &[2], &[1]],
+    [&[0, 2, 6], &[7, 3], &[0, 4], &[2, 8], &[4], &[12, 2, 1], &[2, 3], &[1, 3]],
+    [&[6], &[7, 3], &[0, 4], &[2], &[4, 2], &[12, 2], &[2], &[1]],
     [&[1, 4, 8, 0], &[0, 4, 2, 7], &[1, 4], &[0, 8, 7], &[3, 4], &[6, 1, 3], &[5, 4], &[3, 1]],
     [&[0, 6, 4], &[4, 4, 5], &[6, 4], &[7, 4], &[3], &[4, 3, 4], &[4], &[3, 1]],
     [&[8, 0, 4], &[4, 5, 2], &[1, 6, 4], &[7, 0, 4], &[3, 4], &[6, 1, 3], &[5, 4, 7], &[4, 3]],
@@ -114,6 +114,7 @@ fn look(p: &Vec<usize>, near: bool) -> Look {
         8 => (Mat::Brick, Mat::Whitewash, Mat::GlazedTile, Mat::Gold),
         9 => (Mat::Whitewash, Mat::RedPaint, Mat::Gold, Mat::Gold),
         10 => (Mat::DarkTimber, Mat::Whitewash, Mat::Slate, Mat::Gold),
+        12 => (Mat::Limestone, Mat::Limestone, Mat::Slate, Mat::Bronze),
         _ => (Mat::Whitewash, Mat::Limestone, Mat::ClayTile, Mat::Bronze),
     };
     Look { stone, trim, cover, metal, period: p[7], tower: p[3], crown: p[4], gate: p[5], ward: p[8], near, colours: p[6] == 8 }
@@ -200,7 +201,7 @@ impl Land {
                 let s = limit((e - w - 4.0) / 170.0, 0.0, 1.0);
                 let lift = smooth(s * 1.9) * smooth((1.0 - s) * 2.6) * smooth((y + 10.0) / 120.0);
                 let hill = noise(x / 80.0, y / 80.0, self.seed ^ 9) * 78.0 + noise(x / 27.0, y / 27.0, self.seed ^ 2) * 17.0 + noise(x / 8.0, y / 8.0, self.seed ^ 4) * 3.0;
-                lerp(lerp(top, -3.2, a) + f * 1.6 * sin(PI * a), 0.05, b) + lift * hill
+                lerp(lerp(top, -3.2, a) + f * 1.6 * sin(PI * a), 0.4, b) + lift * hill
             }
             4 => {
                 let n = 4.0;
@@ -466,7 +467,7 @@ fn ground(m: &mut Model, k: &Look, l: &Land, reach: f64, rng: &mut Rng) {
                 let a = i as f64 / l.rho.len() as f64 * TAU;
                 for (s, e) in [if l.site == 3 { -1.0 } else { 2.6 }, l.deep + 8.0].iter().enumerate() {
                     let r = l.rho[i] + e;
-                    band[s].push(p3(r * cos(a), r * sin(a), -0.55));
+                    band[s].push(p3(r * cos(a), r * sin(a), if l.site == 3 { 0.03 } else { -0.55 }));
                 }
             }
             for j in 0..n {
@@ -543,10 +544,10 @@ fn ground(m: &mut Model, k: &Look, l: &Land, reach: f64, rng: &mut Rng) {
     }
     // Trees keep off the road, the water and the walls.
     let tall = matches!(l.site, 1 | 7);
-    let few = if !k.near { 14 } else if l.site == 8 { 30 } else if tall { 850 } else { 170 };
+    let few = if !k.near { 14 } else if l.site == 8 { 30 } else if tall { 640 } else { 170 };
     let edge = if k.near { min(reach, if l.site == 3 { 330.0 } else { 210.0 }) } else { reach - 5.0 };
     let was = m.leaves;
-    m.leaves = if k.near { 110 } else { 40 };
+    m.leaves = if !k.near { 40 } else if tall { 210 } else { 240 };
     for _ in 0..few {
         let a = rng.range(0.0, TAU);
         let r = lerp(l.rim(cos(a), sin(a)) + 9.0, edge, if tall { rng.unit() } else { root(rng.unit()) });
@@ -2222,7 +2223,7 @@ fn main(m: &mut Model, k: &Look, sort: usize, s: f64, n: usize, foot: f64, rng: 
                 m.drum(k.trim, c * 1.25 * cos(a), c * 1.25 * sin(a), 0.24, z + 0.6, z + c * 2.0, 10);
                 m.bar(k.trim, p3(c * 1.5 * cos(a), c * 1.5 * sin(a), z + c * 2.1), p3(c * 0.6 * cos(a), c * 0.6 * sin(a), z + c * 3.4), 0.24, 0.3);
             }
-            m.lathe(k.trim, 0.0, 0.0, &[(c * 1.2, z + c * 1.95), (c * 1.6, z + c * 2.05), (c * 1.6, z + c * 2.2), (c * 0.7, z + c * 2.3), (c * 0.62, z + c * 3.4), (c * 0.85, z + c * 3.5), (c * 0.5, z + c * 4.0), (0.0, z + c * 5.0)], 16, 0.0, TAU, 2);
+            m.lathe(k.trim, 0.0, 0.0, &[(c * 1.1, z + c * 1.95), (c * 1.42, z + c * 2.05), (c * 1.42, z + c * 2.18), (c * 0.95, z + c * 2.25), (c * 0.7, z + c * 2.5), (c * 0.62, z + c * 3.4), (c * 0.85, z + c * 3.5), (c * 0.5, z + c * 4.0), (0.0, z + c * 5.0)], 16, 0.0, TAU, 2);
             finial(m, k, 0.0, 0.0, z + c * 4.95, 1.2);
             for i in 0..6 {
                 let a = (i as f64 + 0.5) / 6.0 * TAU;
@@ -3035,7 +3036,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
     }
     if plan == 12 {
         l.base = min(l.base, 9.0);
-        l.deep = if site == 3 { l.deep } else { min(l.deep, 26.0) };
+        l.deep = if site == 3 { l.deep * 1.7 } else { min(l.deep, 26.0) };
     }
     // The gate stands in the middle of the first side, but for the ridge.
     let side = if plan == 2 { 4 } else { 0 };

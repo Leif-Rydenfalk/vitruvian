@@ -547,7 +547,123 @@ Each comes in 10 frame materials and 5 metals.
 5. Small wind turbine (`wind-mast`)
 6. Well and pump house (`borehole`)
 
-## A hundred examples
+## Castles and palaces: 87 moves, 483,729,408 designs
+
+**Layout**
+
+1. Two rings of walls (`concentric`)
+2. Ward that follows the hill (`hill-ward`)
+3. Castle strung along a ridge (`ridge-castle`)
+4. Four-square castle (`four-square`)
+5. Star fort with bastions (`star-fort`)
+6. Walled town with its castle (`walled-town`)
+7. Symmetrical chateau (`grand-chateau`)
+8. Palace with a gallery over the river (`river-gallery`)
+9. Palace round courts (`court-palace`)
+10. Tomb in a four-part garden (`garden-tomb`)
+11. Hall of columns with a court (`hypostyle`)
+12. Domed precinct (`domed-precinct`)
+13. Abbey on a mount (`mount-abbey`)
+14. Castle on stepped stone bases (`stone-bases`)
+15. Palace that covers a hillside (`hill-palace`)
+16. Cluster of chapels (`chapel-cluster`)
+
+**Ground**
+
+1. Level park (`level-park`)
+2. Rock crag (`rock-crag`)
+3. Wet moat (`wet-moat`)
+4. Island in a lake (`lake-isle`)
+5. Hill in stepped terraces (`stepped-hill`)
+6. Sea cliff (`sea-cliff`)
+7. River bank (`river-bank`)
+8. Spur below snow peaks (`snow-peaks`)
+9. Mound on a dry plain (`dry-plain`)
+
+**Main building**
+
+1. Great square keep (`great-keep`)
+2. Drum keep (`drum-keep`)
+3. Great hall and chapel (`hall-chapel`)
+4. Tall gabled palace (`gabled-palas`)
+5. Domed hall with great iwans (`iwan-tomb`)
+6. Great dome on half domes (`half-domes`)
+7. Tiered timber keep (`tenshu`)
+8. Chateau with a lantern (`chateau-block`)
+9. Tent spire among chapels (`tent-spire`)
+10. White and red palace (`white-palace`)
+11. Minster with a spire (`minster`)
+12. Low hall in an open ward (`open-ward`)
+
+**Towers**
+
+1. Round towers (`round-towers`)
+2. Square towers (`square-towers`)
+3. D-shaped towers (`d-towers`)
+4. Beaked towers (`beaked-towers`)
+5. Eight-sided towers (`eight-sided`)
+6. Square towers with bartizans (`bartizans`)
+7. Minarets (`minarets`)
+8. Belfry towers (`belfries`)
+
+**Crowns**
+
+1. Battlements with arrow slits (`crenels`)
+2. Machicolations on corbels (`machicolated`)
+3. Tall cone roofs (`cone-roofs`)
+4. Timber hoardings (`hoardings`)
+5. Onion domes (`onion-tops`)
+6. Swept tile roofs (`swept-tiles`)
+7. Steeples with pinnacles (`steeples`)
+8. Pillared kiosks (`chhatris`)
+9. Balustraded terraces (`balustraded`)
+
+**Gate**
+
+1. Twin-tower gatehouse (`twin-gate`)
+2. Gatehouse with a barbican (`barbican`)
+3. Drawbridge (`drawbridge`)
+4. Iwan portal (`iwan-gate`)
+5. Gate tower (`tower-gate`)
+6. Timber hall over the gate (`timber-gate`)
+
+**Stone and colour**
+
+1. Grey stone and slate (`grey-ashlar`)
+2. Honey limestone and clay tile (`honey-ashlar`)
+3. White walls and slate (`white-render`)
+4. Red masonry (`red-masonry`)
+5. White marble (`white-marble`)
+6. Granite and slate (`dark-granite`)
+7. Ochre walls and clay tile (`ochre-earth`)
+8. White plaster and grey tile (`white-plaster`)
+9. Red brick and coloured domes (`many-colours`)
+10. White and oxblood with gold (`white-oxblood`)
+11. Black boards and grey tile (`black-boards`)
+12. White walls and clay tile (`white-claytile`)
+
+**Period**
+
+1. Romanesque (`romanesque`)
+2. Gothic (`gothic`)
+3. Renaissance (`renaissance`)
+4. Baroque (`baroque`)
+5. Mughal (`mughal`)
+6. Moorish (`moorish`)
+7. Sengoku (`sengoku`)
+8. Byzantine (`byzantine`)
+9. Tibetan (`tibetan`)
+
+**Ward**
+
+1. Well and stables (`well-stables`)
+2. Clipped gardens (`court-gardens`)
+3. Village in the ward (`ward-village`)
+4. Water channels (`water-channels`)
+5. Orchard (`ward-orchard`)
+6. Paved ward (`bare-ward`)
+
+## Examples
 
 Each is a recipe of the moves above. They study the idea of a work and are not models of it. Write `moves=like:ID`, or cross two with `moves=like:ID,like:ID`.
 
@@ -653,3 +769,18 @@ Each is a recipe of the moves above. They study the idea of a work and are not m
 | Bishop ring | Forrest Bishop, 1997 | space-station | `bishop` |
 | Domed Mars city | Proposed | space-colony | `mars-science` |
 | Moon village | Proposed | space-colony | `moon-village` |
+| Neuschwanstein Castle | Schwangau | keep | `neuschwanstein` |
+| Chateau de Chambord | Loir-et-Cher | keep | `chambord` |
+| Himeji Castle | Himeji | keep | `himeji` |
+| Cite de Carcassonne | Carcassonne | keep | `carcassonne` |
+| Alhambra | Granada | keep | `alhambra` |
+| Taj Mahal | Agra | keep | `taj-mahal` |
+| Eilean Donan Castle | Dornie | keep | `eilean-donan` |
+| Bodiam Castle | East Sussex | keep | `bodiam` |
+| Krak des Chevaliers | Homs | keep | `krak` |
+| Mont Saint-Michel | Normandy | keep | `mont-saint-michel` |
+| Hagia Sophia | Istanbul | keep | `hagia-sophia` |
+| Potala Palace | Lhasa | keep | `potala` |
+| Saint Basil's Cathedral | Moscow | keep | `saint-basil` |
+| Chateau de Chenonceau | Loire Valley | keep | `chenonceau` |
+| Bran Castle | Bran | keep | `bran` |
