@@ -282,8 +282,12 @@ fn seat(l: &Lot, d: &District, front: f64, rear: f64, deep: f64) -> Option<Seat>
     // The rear yard holds behind the whole width.
     let mut least = 1.0e9;
     for i in 0..13 {
-        let x = lerp(x0 + 0.05, x1 - 0.05, i as f64 / 12.0);
-        let (y, w) = back(l, x, y0 + 0.05);
+        // Behind the back wall, wherever the lot lines have led it.
+        let c = cut(l, mid, y0 + deep - 0.03)?;
+        let from = if lean[0] { c[0] + a } else { x0 };
+        let to = if lean[1] { c[1] - b } else { from + x1 - x0 };
+        let x = lerp(from + 0.05, to - 0.05, i as f64 / 12.0);
+        let (y, w) = back(l, x, y0 + deep - 0.03);
         // A lot that runs through to a second street needs no rear yard there.
         least = min(least, if w > 12.0 { y - 0.05 - y0 - deep + rear } else { y - y0 - deep });
     }

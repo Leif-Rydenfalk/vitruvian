@@ -269,7 +269,7 @@ fn pew(m: &mut Model, x: f64, y: f64, z: f64, w: f64) {
 
 /// Furnishes the great rooms, which the furniture engine does not know.
 /// `r` is the free floor, with doors on its south side.
-fn dress(m: &mut Model, c: &Coat, name: &str, r: [f64; 4], n: usize, z: f64, h: f64, doors: &Vec<f64>, rng: &mut Rng) -> bool {
+pub fn dress(m: &mut Model, c: &Coat, name: &str, r: [f64; 4], n: usize, z: f64, h: f64, doors: &Vec<f64>, rng: &mut Rng) -> bool {
     let (cx, cy) = ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
     match name {
         "great hall" => {

@@ -44,7 +44,8 @@ jobs:
           - { name: moves, run: every_grammar_move }
           - { name: fusions, run: random_fusions }
           - { name: rules, run: stacked_rules }
-          - { name: rest, run: '--skip every_type_is_sound --skip every_grammar_move --skip random_fusions --skip stacked_rules' }
+          - { name: books, run: merged_books }
+          - { name: rest, run: '--skip every_type_is_sound --skip every_grammar_move --skip random_fusions --skip stacked_rules --skip merged_books' }
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal && rustup default stable

@@ -32,6 +32,8 @@ mod metro;
 mod model;
 mod moves;
 mod modern;
+mod blend;
+mod book;
 mod parcel;
 mod planned;
 mod plaza;

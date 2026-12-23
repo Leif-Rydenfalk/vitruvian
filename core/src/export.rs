@@ -245,6 +245,25 @@ pub fn meta_json(m: &Model) -> String {
         }
         o.push_str(if a.ok { "\"ok\":true}" } else { "\"ok\":false}" });
     }
+    o.push_str("],\"merged\":[");
+    for (i, d) in m.merged.iter().enumerate() {
+        o.push_str(if i > 0 { ",{" } else { "{" });
+        field(&mut o, "rule", &d.rule);
+        field(&mut o, "kind", d.kind);
+        field(&mut o, "result", &d.result);
+        field(&mut o, "built", &d.built);
+        o.push_str("\"sides\":[");
+        for (k, s) in d.sides.iter().enumerate() {
+            o.push_str(if k > 0 { ",[" } else { "[" });
+            text(&mut o, &s.0);
+            o.push(',');
+            text(&mut o, &s.1);
+            o.push(',');
+            text(&mut o, &s.2);
+            o.push(']');
+        }
+        o.push_str("]}");
+    }
     o.push_str("],\"storeys\":[");
     for (i, s) in m.storeys.iter().enumerate() {
         if i > 0 {
