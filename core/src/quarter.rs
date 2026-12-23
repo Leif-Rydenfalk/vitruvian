@@ -1287,17 +1287,20 @@ fn cellar(m: &mut Model, d: &Dress, q: &Quarter, rng: &mut Rng) {
     let hall = m.space("parking aisle", xa, -MALL / 2.0 - 1.0, xb, MALL / 2.0 + 1.0, clear, 0.0, false);
     // The stairs of the cores come down to here, and each is a way out.
     for x in q.cores.iter() {
-        let s = m.space("exit stair", *x - 3.4, MALL / 2.0 + 0.2, *x - 0.3, MALL / 2.0 + 5.5, clear, 0.0, false);
-        m.spaces[s].exit = true;
-        way(m, hall, s, *x - 1.85, MALL / 2.0 + 1.0, 1.25);
-        m.check("se.exit.door", 1.25, 1.15, false);
-        if m.lod == 0 {
-            m.el(Kind::Partition, "stair wall");
-            m.wall(Kind::Partition, Mat::Interior, p2(*x - 3.4, MALL / 2.0 + 0.2), p2(*x - 0.3, MALL / 2.0 + 0.2), z, clear, 0.22, &[door(1.55, 1.25, 2.1)]);
-            m.wall(Kind::Partition, Mat::Interior, p2(*x - 3.4, MALL / 2.0 + 0.2), p2(*x - 3.4, MALL / 2.0 + 5.5), z, clear, 0.22, &[]);
-            m.wall(Kind::Partition, Mat::Interior, p2(*x - 0.3, MALL / 2.0 + 0.2), p2(*x - 0.3, MALL / 2.0 + 5.5), z, clear, 0.22, &[]);
-            m.el(Kind::Ornament, "exit sign");
-            m.cube(Mat::GreenLight, *x - 2.3, MALL / 2.0 + 0.04, z + 2.2, *x - 1.6, MALL / 2.0 + 0.1, z + 2.42);
+        for t in [1.0, -1.0] {
+            let (a, b) = (t * (MALL / 2.0 + 0.2), t * (MALL / 2.0 + 5.5));
+            let s = m.space("exit stair", *x - 3.4, min(a, b), *x - 0.3, max(a, b), clear, 0.0, false);
+            m.spaces[s].exit = true;
+            way(m, hall, s, *x - 1.85, t * (MALL / 2.0 + 1.0), 1.25);
+            m.check("se.exit.door", 1.25, 1.15, false);
+            if m.lod == 0 {
+                m.el(Kind::Partition, "stair wall");
+                m.wall(Kind::Partition, Mat::Interior, p2(*x - 3.4, a), p2(*x - 0.3, a), z, clear, 0.22, &[door(1.55, 1.25, 2.1)]);
+                m.wall(Kind::Partition, Mat::Interior, p2(*x - 3.4, a), p2(*x - 3.4, b), z, clear, 0.22, &[]);
+                m.wall(Kind::Partition, Mat::Interior, p2(*x - 0.3, a), p2(*x - 0.3, b), z, clear, 0.22, &[]);
+                m.el(Kind::Ornament, "exit sign");
+                m.cube(Mat::GreenLight, *x - 2.3, a - t * 0.1, z + 2.2, *x - 1.6, a - t * 0.04, z + 2.42);
+            }
         }
     }
     let mut bays = 0;
