@@ -553,6 +553,11 @@ pub fn cafe(m: &mut Model, art: &Field, at: V2, r: f64, turn: f64, rng: &mut Rng
     m.frame = was;
 }
 
+/// A point beside a line, at a share of its length.
+fn spot(s: &Spine, u: f64, x: f64, z: f64) -> V3 {
+    s.point(u * s.long(), x, z)
+}
+
 /// A piece of a building that was placed in the town, and its reach.
 struct Plot {
     at: V2,
@@ -644,7 +649,7 @@ pub fn town(m: &mut Model, parts: &str, way: &str, wide: f64, floors: usize, rng
             for q in 0..11 {
                 let u = q as f64 / 10.0;
                 let v = size_of(2.0 * u - 1.0);
-                pts.push(line.point(lerp(s0, s1, u), x, -9.0 + 7.8 * root(max(0.0, 1.0 - v * v * 0.98)) * (1.0 - 0.08 * v)));
+                pts.push(spot(&line, lerp(s0, s1, u), x, -9.0 + 7.8 * root(max(0.0, 1.0 - v * v * 0.98)) * (1.0 - 0.08 * v)));
             }
             pipe(m, dark[1], &pts, &|u| 0.38 + 0.4 * (2.0 * u - 1.0) * (2.0 * u - 1.0), 6);
         }
@@ -654,22 +659,22 @@ pub fn town(m: &mut Model, parts: &str, way: &str, wide: f64, floors: usize, rng
         for car in 0..4 {
             let s0 = c + car as f64 * 20.6 / line.long();
             let s1 = s0 + 19.8 / line.long();
-            let part = Spine::path(6, &|u| line.point(lerp(s0, s1, u), x, 0.0));
+            let part = Spine::path(6, &|u| spot(&line, lerp(s0, s1, u), x, 0.0));
             m.el(Kind::Furniture, "train");
             let body = |k: f64, lo: f64, hi: f64| -> Vec<(f64, f64)> { vec![(-1.35 * k, lo), (1.35 * k, lo), (1.42 * k, (lo + hi) / 2.0), (1.1 * k, hi), (-1.1 * k, hi), (-1.42 * k, (lo + hi) / 2.0)] };
             sweep(m, Mat::Whitewash, &part, &|_| body(1.0, 0.5, 3.8), 0);
             sweep(m, Mat::Glazing, &part, &|_| body(1.035, 1.75, 2.85), 0);
             for e in [0.0, 1.0] {
-                let (a, b) = (part.point(e, -1.3, 0.6), part.point(e, 1.3, 0.6));
-                m.quad(dark[2], a, b, part.point(e, 1.05, 3.7), part.point(e, -1.05, 3.7));
-                m.quad(dark[2], b, a, part.point(e, -1.05, 3.7), part.point(e, 1.05, 3.7));
+                let (a, b) = (spot(&part, e, -1.3, 0.6), spot(&part, e, 1.3, 0.6));
+                m.quad(dark[2], a, b, spot(&part, e, 1.05, 3.7), spot(&part, e, -1.05, 3.7));
+                m.quad(dark[2], b, a, spot(&part, e, -1.05, 3.7), spot(&part, e, 1.05, 3.7));
             }
         }
     }
     // The station: platforms beside the tracks under a pointed glass shell.
     let half = 38.0 / line.long();
     let (s0, s1) = (0.5 - half, 0.5 + half);
-    let stop = Spine::path(24, &|u| line.point(lerp(s0, s1, u), 0.0, 0.0));
+    let stop = Spine::path(24, &|u| spot(&line, lerp(s0, s1, u), 0.0, 0.0));
     m.el(Kind::Slab, "platform");
     for x in [-9.4, 4.7] {
         sweep(m, dark[0], &stop, &|_| slab(x, -0.8, x + 4.7, 1.0), 0);
@@ -681,7 +686,7 @@ pub fn town(m: &mut Model, parts: &str, way: &str, wide: f64, floors: usize, rng
         let high = 13.5 * k * (1.0 + 0.1 * cos(u * TAU * 5.0));
         // Two arcs that meet in a point.
         let up = root(max(0.0, 1.0 - size_of(x) * size_of(x))) * 0.72 + (1.0 - size_of(x)) * 0.28;
-        stop.point(u, -x * 10.4 * k, 1.0 + high * up)
+        spot(&stop, u, -x * 10.4 * k, 1.0 + high * up)
     });
     skin(m, &hall, 2, &Look { frame: dark[1], metal: dark[2], glass: Mat::Glass, deep: 0.5, seed: whole.seed }, &all);
     for u in [0.0, 1.0] {
@@ -693,14 +698,14 @@ pub fn town(m: &mut Model, parts: &str, way: &str, wide: f64, floors: usize, rng
     for i in 0..7 {
         let u = i as f64 / 6.0;
         for x in [-9.0, 9.0] {
-            let (a, b) = (stop.point(u, x, -0.8), stop.point(u, x * 0.92, -9.0));
+            let (a, b) = (spot(&stop, u, x, -0.8), spot(&stop, u, x * 0.92, -9.0));
             m.limb(dark[1], b, a, 0.75, 0.4, 6);
         }
     }
     // Stairs in three flights and a lift, down from each platform.
     for (e, side) in [(0.2, -1.0), (0.8, 1.0)] {
-        let p = stop.point(e, side * 9.4, 0.0);
-        let q = stop.point(e, side * 10.4, 0.0);
+        let p = spot(&stop, e, side * 9.4, 0.0);
+        let q = spot(&stop, e, side * 10.4, 0.0);
         let was = m.frame;
         m.place(p.x, p.y, 0.0, angle(q.y - p.y, q.x - p.x) - PI / 2.0);
         m.el(Kind::Stair, "station stair");
@@ -739,7 +744,7 @@ pub fn town(m: &mut Model, parts: &str, way: &str, wide: f64, floors: usize, rng
     // The stairs and the lifts of the station keep their ground.
     for (e, side) in [(0.2, -1.0), (0.8, 1.0)] {
         for d in [14.0, 24.0] {
-            let p = stop.point(e, side * d, 0.0);
+            let p = spot(&stop, e, side * d, 0.0);
             plots.push(Plot { at: p2(p.x, p.y), r: 6.0, high: 0.0 });
         }
     }
@@ -848,7 +853,7 @@ pub fn town(m: &mut Model, parts: &str, way: &str, wide: f64, floors: usize, rng
             let floor = Spine::new(pts.clone(), &|_| p3(0.0, 0.0, 1.0));
             sweep(m, dark[1], &floor, &|_| slab(-1.6, -1.5, 1.6, -1.25), 0);
             for k in 0..29 {
-                let (o, side, up, _) = floor.frame(k as f64 / 28.0);
+                let (o, side, up, _) = floor.frame(k as f64 / 28.0 * floor.long());
                 let mut hoop = Vec::new();
                 for a in 0..13 {
                     let a = a as f64 / 12.0 * TAU;
@@ -928,10 +933,10 @@ pub fn town(m: &mut Model, parts: &str, way: &str, wide: f64, floors: usize, rng
         m.el(Kind::Bridge, "foot bridge");
         sweep(m, dark[0], &path, &|_| slab(-3.2, -0.06, 3.2, 0.0), 0);
         for x in [-3.1, 3.1] {
-            let pts: Vec<V3> = (0..17).map(|i| path.point(i as f64 / 16.0, x, 1.0)).collect();
+            let pts: Vec<V3> = (0..17).map(|i| spot(&path, i as f64 / 16.0, x, 1.0)).collect();
             pipe(m, dark[2], &pts, &|_| 0.05, 5);
             for i in 0..17 {
-                cable(m, dark[1], path.point(i as f64 / 16.0, x, 0.0), path.point(i as f64 / 16.0, x, 1.0), 0.03);
+                cable(m, dark[1], spot(&path, i as f64 / 16.0, x, 0.0), spot(&path, i as f64 / 16.0, x, 1.0), 0.03);
             }
         }
     }
