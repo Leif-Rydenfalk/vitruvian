@@ -11,6 +11,7 @@ use crate::crag;
 use crate::fuse;
 use crate::grammar::Grammar;
 use crate::hall;
+use crate::keep;
 use crate::math::Rng;
 use crate::moves;
 use crate::space;
@@ -196,9 +197,24 @@ pub const EXAMPLES: &[Example] = &[
     ("nautilus-house", "Nautilus House", "Naucalpan", "landmark", 10, 30, "snail,seamless,pearl,no-cuts,flush,landscape,quiet,by-day"),
     ("nakagin", "Nakagin Capsule Tower", "Tokyo", "landmark", 54, 45, "capsule-towers,seamless,pearl,no-cuts,flush,city-corner,quiet,by-day"),
     ("wangjing", "Wangjing SOHO", "Beijing", "landmark", 200, 250, "pebbles,bands,titanium,no-cuts,flush,city-corner,quiet,by-day"),
+    ("neuschwanstein", "Neuschwanstein Castle", "Schwangau", "keep", 5, 130, "ridge-castle,rock-crag,gabled-palas,round-towers,cone-roofs,twin-gate,white-render,romanesque,bare-ward"),
+    ("chambord", "Chateau de Chambord", "Loir-et-Cher", "keep", 3, 160, "grand-chateau,wet-moat,chateau-block,round-towers,cone-roofs,tower-gate,pale-tufa,renaissance,court-gardens"),
+    ("himeji", "Himeji Castle", "Himeji", "keep", 5, 130, "stone-bases,level-park,tenshu,square-towers,swept-tiles,timber-gate,white-plaster,sengoku,ward-orchard"),
+    ("carcassonne", "Cite de Carcassonne", "Carcassonne", "keep", 4, 200, "walled-town,level-park,great-keep,round-towers,cone-roofs,twin-gate,grey-ashlar,gothic,ward-village"),
+    ("alhambra", "Alhambra", "Granada", "keep", 3, 120, "court-palace,rock-crag,great-keep,square-towers,crenels,iwan-gate,ochre-earth,moorish,water-channels"),
+    ("taj-mahal", "Taj Mahal", "Agra", "keep", 3, 170, "garden-tomb,level-park,iwan-tomb,minarets,chhatris,iwan-gate,white-marble,mughal,water-channels"),
+    ("eilean-donan", "Eilean Donan Castle", "Dornie", "keep", 4, 70, "hill-ward,lake-isle,great-keep,square-towers,crenels,tower-gate,grey-ashlar,romanesque,bare-ward"),
+    ("bodiam", "Bodiam Castle", "East Sussex", "keep", 2, 60, "four-square,wet-moat,open-ward,round-towers,machicolated,twin-gate,grey-ashlar,gothic,bare-ward"),
+    ("krak", "Krak des Chevaliers", "Homs", "keep", 4, 140, "concentric,rock-crag,drum-keep,round-towers,crenels,tower-gate,honey-ashlar,romanesque,bare-ward"),
+    ("mont-saint-michel", "Mont Saint-Michel", "Normandy", "keep", 5, 190, "mount-abbey,lake-isle,minster,round-towers,crenels,tower-gate,grey-ashlar,gothic,ward-village"),
+    ("hagia-sophia", "Hagia Sophia", "Istanbul", "keep", 3, 130, "domed-precinct,level-park,half-domes,minarets,cone-roofs,tower-gate,honey-ashlar,byzantine,ward-orchard"),
+    ("potala", "Potala Palace", "Lhasa", "keep", 7, 230, "hill-palace,rock-crag,white-palace,square-towers,balustraded,timber-gate,white-oxblood,tibetan,bare-ward"),
+    ("saint-basil", "Saint Basil's Cathedral", "Moscow", "keep", 5, 80, "chapel-cluster,level-park,tent-spire,belfries,steeples,tower-gate,many-colours,byzantine,bare-ward"),
+    ("chenonceau", "Chateau de Chenonceau", "Loire Valley", "keep", 3, 100, "river-gallery,river-bank,chateau-block,round-towers,cone-roofs,tower-gate,pale-tufa,renaissance,court-gardens"),
+    ("bran", "Bran Castle", "Bran", "keep", 4, 60, "hill-ward,rock-crag,gabled-palas,round-towers,cone-roofs,twin-gate,white-claytile,romanesque,bare-ward"),
 ];
 
-pub const GRAMMARS: &[&Grammar] = &[&bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR, &estate::GRAMMAR, &fuse::GRAMMAR, &crag::GRAMMAR, &hall::GRAMMAR, &landmark::GRAMMAR];
+pub const GRAMMARS: &[&Grammar] = &[&bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR, &estate::GRAMMAR, &fuse::GRAMMAR, &crag::GRAMMAR, &hall::GRAMMAR, &landmark::GRAMMAR, &keep::GRAMMAR];
 
 /// The family of a word in the grammar of a type. Families of different
 /// grammars get different numbers.
