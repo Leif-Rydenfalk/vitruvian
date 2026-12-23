@@ -2,6 +2,7 @@
 
 mod arcology;
 mod audit;
+mod asks;
 mod bridge;
 mod catalogue;
 mod city;
@@ -33,7 +34,10 @@ mod metro;
 mod model;
 mod moves;
 mod modern;
+mod blend;
+mod book;
 mod newcast;
+mod parcel;
 mod planned;
 mod plaza;
 mod plants;

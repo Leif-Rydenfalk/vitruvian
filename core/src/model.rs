@@ -114,6 +114,8 @@ pub struct Elem {
 pub struct Space {
     pub name: String,
     pub storey: i32,
+    /// Height of its floor in the model's coordinates.
+    pub level: f64,
     /// Corners in the model's coordinates.
     pub corners: [V2; 4],
     pub area: f64,
@@ -146,9 +148,32 @@ pub struct Check {
     pub worst: f64,
 }
 
+/// A rule that the person asked for, and how the building answers it.
+pub struct Asked {
+    pub text: String,
+    pub measure: String,
+    pub sign: &'static str,
+    pub value: Option<f64>,
+    pub bound: Option<f64>,
+    pub ok: bool,
+}
+
+/// How one wish came out when books of rules were merged.
+#[derive(Clone)]
+pub struct Verdict {
+    pub rule: String,
+    /// agree, add, move, meet, one room or law.
+    pub kind: &'static str,
+    /// Who wished what, and why.
+    pub sides: Vec<(String, String, String)>,
+    pub result: String,
+    /// The same thing measured on the finished building.
+    pub built: String,
+}
+
 pub struct PlanLine {
     pub storey: i32,
-    /// 0 solid wall, 1 window, 2 door, 3 stair or lift line.
+    /// 0 solid wall, 1 window, 2 door, 3 stair or lift line, 4 open arch.
     pub kind: u8,
     pub a: V2,
     pub b: V2,
@@ -172,6 +197,10 @@ pub struct Model {
     pub doors: Vec<DoorLink>,
     pub storeys: Vec<Storey>,
     pub checks: Vec<Check>,
+    pub asked: Vec<Asked>,
+    pub merged: Vec<Verdict>,
+    /// The highest point that was built.
+    pub top: f64,
     pub plan: Vec<PlanLine>,
     pub facts: Vec<(String, String)>,
     pub frame: Frame,
@@ -191,6 +220,8 @@ pub struct Model {
     pub axis: Vec<Arc>,
     /// Where the whole of it stands, after the axis.
     pub base: Frame,
+    /// The storey being built and the height of its floor.
+    pub deck: Option<(i32, f64)>,
     /// Places the surroundings answer to: a name, a point and the way out.
     pub spots: Vec<(&'static str, V2, V2)>,
     /// The part that a picture should show: two corners, or nothing.
@@ -212,9 +243,9 @@ impl Model {
         }
         Model {
             title: String::new(), bufs, elems: Vec::new(), spaces: Vec::new(), doors: Vec::new(),
-            storeys: Vec::new(), checks: Vec::new(), plan: Vec::new(), facts: Vec::new(),
+            storeys: Vec::new(), checks: Vec::new(), asked: Vec::new(), merged: Vec::new(), top: 0.0, plan: Vec::new(), facts: Vec::new(),
             frame: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 },
-            storey: 0, tint: 0, lod: 0, leaves: 0, sash: Mat::Timber, lining: None, cut: 1.0e9, axis: Vec::new(), base: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 }, spots: Vec::new(), focus: None, walks: Vec::new(), lot: None, marks,
+            storey: 0, tint: 0, lod: 0, leaves: 0, sash: Mat::Timber, lining: None, cut: 1.0e9, axis: Vec::new(), base: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 }, deck: None, spots: Vec::new(), focus: None, walks: Vec::new(), lot: None, marks,
         }
     }
 
@@ -683,6 +714,10 @@ impl Model {
     }
 
     /// Adds a rectangular space and returns its index.
+    /// Rooms made from now on stand on this floor, given in the present frame.
+    pub fn stand_on(&mut self, z: f64) {
+        self.deck = Some((self.storey, self.base.z + self.frame.z + z));
+    }
     pub fn space(&mut self, name: &str, x0: f64, y0: f64, x1: f64, y1: f64, height: f64, load: f64, habitable: bool) -> usize {
         let c = [self.world(p2(x0, y0)), self.world(p2(x1, y0)), self.world(p2(x1, y1)), self.world(p2(x0, y1))];
         let mut area = 0.0;
@@ -691,8 +726,13 @@ impl Model {
             area += (a.x * b.y - b.x * a.y) / 2.0;
         }
         let area = if self.axis.is_empty() { (x1 - x0) * (y1 - y0) } else { area };
+        let listed = if self.storey >= 0 && (self.storey as usize) < self.storeys.len() { self.storeys[self.storey as usize].level } else { 0.0 };
+        let level = match self.deck {
+            Some((s, z)) if s == self.storey => z,
+            _ => listed,
+        };
         self.spaces.push(Space {
-            name: name.to_string(), storey: self.storey, corners: c, area,
+            name: name.to_string(), storey: self.storey, level, corners: c, area,
             height, glazing: 0.0, habitable, load, exit: false,
         });
         self.spaces.len() - 1

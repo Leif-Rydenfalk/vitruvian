@@ -41,6 +41,19 @@
 | `pool.barrier` | Grounds | Pool barrier at least 48 in high | measured | ISPSC 305.2.1, as quoted by Douglas County, Colorado |
 | `pool.gate` | Grounds | Pool gate closes and latches by itself, and opens away from the water | built in | ISPSC 305.3, as quoted by Chelan County, Washington |
 | `lot.wall` | Grounds | Buildings at least 5 ft from the plot line | measured | Commonly given for walls without a fire rating (IRC table R302.1); not checked on the table |
+| `exit.apart` | Escape | Two exits at least a third of the diagonal apart, with sprinklers | measured | NYC Building Code 2022 1007.1.1 |
+| `exit.one` | Escape | One exit only up to 2,000 sq ft of flats on a storey | measured | NYC Building Code 2022 1006.3.2 item 7 |
+| `exit.one.storeys` | Escape | One exit only in flats of at most six storeys | measured | NYC Building Code 2022 1006.3.2 item 7 |
+| `zone.lot` | Zoning | Nothing stands outside the lot, trims apart | measured | New York City Zoning Resolution 23-311; trims up to 0.2 m are assumed to be allowed |
+| `zone.far` | Zoning | Floor area by land, as the district allows | measured | New York City Zoning Resolution 23-21, 23-22 |
+| `zone.height` | Zoning | Roof below the greatest height of the district | measured | New York City Zoning Resolution 23-421, 23-422, 23-432 |
+| `zone.setback` | Zoning | Above the front wall, 10 ft back on a wide street and 15 ft on a narrow one | measured | New York City Zoning Resolution 23-423, 23-433 |
+| `zone.wall` | Zoning | Front wall within 8 ft of a wide street, 10 ft of a narrow one | measured | New York City Zoning Resolution 23-431 |
+| `zone.front` | Zoning | Front yard as the district asks | measured | New York City Zoning Resolution 23-321 |
+| `zone.rear` | Zoning | Rear yard of 20 or 30 ft, less on shallow lots, never below 10 ft | measured | New York City Zoning Resolution 23-342 |
+| `zone.side` | Zoning | An open strip at a side is at least 5 ft wide | measured | New York City Zoning Resolution 23-332, 23-333 |
+| `zone.cover` | Zoning | Share of the lot that is covered | measured | New York City Zoning Resolution 23-361, 23-362 |
+| `zone.homes` | Zoning | One home for each 680 sq ft of floor area allowed | measured | New York City Zoning Resolution 23-52 |
 | `zoning.plane` | City | 1916 height plane: 1.5 x street width, then 3 ft up per foot of setback | measured | New York 1916 Zoning Resolution s.8(c) |
 | `zoning.tower` | City | 1916 tower: unlimited height on 25 percent of the lot | measured | New York 1916 Zoning Resolution s.9(d) |
 | `lift.area` | Towers | About one lift per 45,000 sq ft of offices | measured | Rule of thumb from teaching slides (Tall Buildings: Core Design); not a code |
