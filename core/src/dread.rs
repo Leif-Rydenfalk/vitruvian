@@ -52,9 +52,11 @@ const VAULTS: &[Move] = &[
     ("quadripartite", "Four-part rib vaults", 0), ("sexpartite", "Six-part vaults", 1), ("tierceron-vault", "Tierceron ribs", 1),
     ("fan-vault", "Fan vaults", 2), ("star-net-vault", "Star and net vaults", 1), ("skeleton-vault", "Ribs with the web cut away", 2),
 ];
+// A minster of the dark north is black with soot and weather; the pale
+// limestone of the south is the one that has to be asked for by name.
 const STONES: &[Move] = &[
-    ("soot-ashlar", "Ashlar black with soot", 1), ("grey-minster-stone", "Grey stone and lead", 0), ("blood-sandstone", "Dark red sandstone", 1),
-    ("bone-ashlar", "Pale limestone gone grey", 0), ("moss-ashlar", "Stone under moss", 1), ("basalt-ashlar", "Basalt and iron", 1),
+    ("soot-ashlar", "Ashlar black with soot", 0), ("grey-minster-stone", "Grey stone and lead", 0), ("blood-sandstone", "Dark red sandstone", 1),
+    ("bone-ashlar", "Pale limestone gone grey", 2), ("moss-ashlar", "Stone under moss", 1), ("basalt-ashlar", "Basalt and iron", 0),
 ];
 const MOODS: &[Move] = &[
     ("red-moon", "Under a red moon", 2), ("moonlight", "By moonlight", 1), ("chasm-mist", "Mist out of the chasm", 1),
@@ -107,11 +109,11 @@ const FITTING: usize = 12;
 
 fn stones(i: usize) -> (Mat, Mat, Mat, Mat) {
     match i {
-        0 => (Mat::Granite, Mat::Stone, Mat::Slate, Mat::DarkMetal),
-        1 => (Mat::Stone, Mat::Limestone, Mat::Slate, Mat::Bronze),
-        2 => (Mat::Brick, Mat::Stone, Mat::Slate, Mat::DarkMetal),
+        0 => (Mat::Granite, Mat::Granite, Mat::Slate, Mat::DarkMetal),
+        1 => (Mat::Granite, Mat::Stone, Mat::Slate, Mat::DarkMetal),
+        2 => (Mat::Brick, Mat::Granite, Mat::Slate, Mat::DarkMetal),
         3 => (Mat::Limestone, Mat::Limestone, Mat::Slate, Mat::Bronze),
-        4 => (Mat::WetStone, Mat::Stone, Mat::Moss, Mat::Bronze),
+        4 => (Mat::WetStone, Mat::Granite, Mat::Moss, Mat::Bronze),
         _ => (Mat::WetStone, Mat::Granite, Mat::DarkMetal, Mat::DarkMetal),
     }
 }
@@ -1075,7 +1077,7 @@ pub fn cathedral(m: &mut Model, text: &str, wide: f64, bays: usize, rng: &mut Rn
     MINSTER.describe(m, &p);
     m.fact("Mood", ["red-moon", "moonlight", "mist", "storm", "dusk", "day"][p[MOOD]].to_string());
     let (stone, trim, dark, metal) = stones(p[STONE]);
-    let tint = [-72, -14, -30, -22, -40, -58][p[STONE]];
+    let tint = [-88, -56, -44, -18, -52, -76][p[STONE]];
     let k = kit(stone, trim, dark, metal, Mat::Stained, tint, m.lod == 0);
     m.sash = trim;
     let s = shape(wide, bays, p[PLAN]);
@@ -1117,8 +1119,9 @@ const DREAD_GATES: &[Move] = &[
     ("dread-barbican", "A barbican before the gate", 1), ("twin-dread-gate", "Twin gate towers", 0), ("tunnel-gate", "A tunnel through the rock", 1),
     ("portcullis-gate", "A portcullis of iron", 0), ("bridge-gate", "The gate at the end of a bridge", 1),
 ];
+// The same rule on the rock: black is the ordinary stone of this place.
 const DREAD_STONES: &[Move] = &[
-    ("black-basalt", "Black basalt", 1), ("iron-granite", "Granite and iron", 0), ("bone-limestone", "Pale limestone gone grey", 0),
+    ("black-basalt", "Black basalt", 0), ("iron-granite", "Granite and iron", 0), ("bone-limestone", "Pale limestone gone grey", 2),
     ("red-tuff", "Red tuff", 1), ("drowned-stone", "Stone that never dries", 1), ("ash-stone", "Stone under ash", 0),
 ];
 const SKIES: &[Move] = &[
@@ -1168,12 +1171,12 @@ const ROAD: usize = 12;
 
 fn dread_stones(i: usize) -> (Mat, Mat, Mat, Mat) {
     match i {
-        0 => (Mat::Granite, Mat::Stone, Mat::Slate, Mat::DarkMetal),
+        0 => (Mat::Granite, Mat::Granite, Mat::Slate, Mat::DarkMetal),
         1 => (Mat::Granite, Mat::Granite, Mat::DarkMetal, Mat::DarkMetal),
         2 => (Mat::Limestone, Mat::Limestone, Mat::Slate, Mat::Bronze),
-        3 => (Mat::Brick, Mat::Stone, Mat::Slate, Mat::Bronze),
-        4 => (Mat::WetStone, Mat::Stone, Mat::Moss, Mat::DarkMetal),
-        _ => (Mat::Stone, Mat::Limestone, Mat::Slate, Mat::Bronze),
+        3 => (Mat::Brick, Mat::Granite, Mat::Slate, Mat::Bronze),
+        4 => (Mat::WetStone, Mat::Granite, Mat::Moss, Mat::DarkMetal),
+        _ => (Mat::Granite, Mat::Stone, Mat::Slate, Mat::DarkMetal),
     }
 }
 
@@ -1373,7 +1376,7 @@ pub fn citadel(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rn
     CITADEL.describe(m, &p);
     m.fact("Mood", ["red-moon", "moonlight", "mist", "storm", "dusk", "day"][p[SKY]].to_string());
     let (stone, trim, dark, metal) = dread_stones(p[DSTONE]);
-    let tint = [-76, -54, -16, -30, -60, -34][p[DSTONE]];
+    let tint = [-92, -74, -16, -40, -66, -58][p[DSTONE]];
     let k = kit(stone, trim, dark, metal, Mat::Stained, tint, m.lod == 0);
     m.sash = trim;
     let seed = rng.next();

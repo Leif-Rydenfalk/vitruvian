@@ -236,7 +236,9 @@ fn storey(m: &mut Model, k: &Kit, wall: Mat, glass: Mat, w: f64, d: f64, f: usiz
             if m.lod == 0 && p[FRAME] != 1 {
                 m.el(Kind::Ornament, "reveal");
                 for o in cuts.iter() {
-                    m.block(k.metal, &wall_line, o.u - o.w / 2.0 - 0.07, o.u + o.w / 2.0 + 0.07, 0.16, 0.24, z + o.sill - 0.07, z + o.head + 0.07);
+                    m.block(k.metal, &wall_line, o.u - o.w / 2.0 - 0.09, o.u + o.w / 2.0 + 0.09, 0.30, 0.40, z + o.sill - 0.09, z + o.head + 0.09);
+                    m.block(k.stone, &wall_line, o.u - o.w / 2.0 - 0.30, o.u - o.w / 2.0 - 0.09, 0.0, 0.42, z + o.sill - 0.09, z + o.head + 0.09);
+                    m.block(k.stone, &wall_line, o.u + o.w / 2.0 + 0.09, o.u + o.w / 2.0 + 0.30, 0.0, 0.42, z + o.sill - 0.09, z + o.head + 0.09);
                 }
             }
             if m.lod == 0 && p[LAMP] == 0 {
@@ -285,8 +287,9 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
     let tint: i8 = [-10, 0, -40, -18, -24, -30][p[SKIN]];
     let k = Kit { stone: wall, trim: wall, dark: Mat::DarkMetal, metal, glass: Mat::Glass, light: Mat::Lamp, tint, near: m.lod == 0 };
     let floors = limit(floors as f64, 1.0, 8.0) as usize;
-    // The ward is the plot; the keep stands in it, set back from the moat.
-    let ward = wide;
+    // The ward is the enclosure, not the plot: a castle's ward is tight
+    // round its keep, or the keep stops reading as the thing that holds it.
+    let ward = limit(wide * 0.56, 34.0, 112.0);
     // The plan decides the keep's proportion: a long thin slab, a deep block
     // round a court, a stack, or the wedge of a prow.
     let (long, fat) = match p[PLAN] {
@@ -297,8 +300,9 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
         4 => (0.54, 0.44),
         _ => (0.6, 0.38),
     };
-    let w = limit(ward * long, 20.0, 76.0);
-    let d = limit(w * fat, 12.0, 26.0);
+    // The keep fills most of its ward: that is what makes it a keep.
+    let w = limit(ward * (long + 0.42), 24.0, 86.0);
+    let d = limit(w * fat, 13.0, 26.0);
     let moat = ward * 0.5;
     let water = p[MOAT] != 2 && p[MOAT] != 4;
 
@@ -360,37 +364,52 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
 
     // ------------------------------------------------------- moat and ward
     let lip = moat;
-    let cut = ward * 0.09;
+    let cut = ward * 0.115;
+    let inner = lip - cut;
+    // The ward is not a square. Its corners are cut away, so the wall turns
+    // eight times and the towers stand on the turns, where they can see
+    // along two faces at once.
+    let chamfer = inner * 0.3;
+    let edge = |r: f64, ch: f64| -> Vec<V2> {
+        vec![
+            p2(r, -r + ch), p2(r, r - ch), p2(r - ch, r), p2(-r + ch, r),
+            p2(-r, r - ch), p2(-r, -r + ch), p2(-r + ch, -r), p2(r - ch, -r),
+        ]
+    };
+    let face = edge(inner, chamfer);
+    let brink = edge(lip, chamfer + cut);
+    let bed = edge(lip - cut * 2.0, chamfer);
+    let deep = -ward * 0.085 - 2.6;
     if p[MOAT] != 4 {
+        // A cut with sides that fall away, not a channel dropped on the lawn.
         m.el(Kind::Terrain, "moat");
         let was = m.tint;
         m.tint = -36;
-        let sides: Vec<usize> = if p[MOAT] == 3 { vec![0] } else { vec![0, 1, 2, 3] };
-        for s in sides.iter() {
-            let a = *s as f64 / 4.0 * TAU;
-            let (c, sn) = (cos(a), sin(a));
-            // A straight cut along one side of the ward.
-            let o = p2(lip * c, lip * sn);
-            let t = p2(-sn, c);
-            let l = along(p2(o.x - t.x * lip, o.y - t.y * lip), p2(o.x + t.x * lip, o.y + t.y * lip));
-            // The cut: walls on both sides and a bed between them.
-            for v in [cut, -cut] {
-                m.hexa(Mat::Concrete, [
-                    l.at(0.0, v, -4.5), l.at(l.l, v, -4.5), l.at(l.l, v - 0.5 * (if v > 0.0 { 1.0 } else { -1.0 }), -4.5), l.at(0.0, v - 0.5 * (if v > 0.0 { 1.0 } else { -1.0 }), -4.5),
-                    l.at(0.0, v, 0.06), l.at(l.l, v, 0.06), l.at(l.l, v - 0.5 * (if v > 0.0 { 1.0 } else { -1.0 }), 0.06), l.at(0.0, v - 0.5 * (if v > 0.0 { 1.0 } else { -1.0 }), 0.06),
-                ]);
+        let n = face.len();
+        for i in 0..n {
+            let j = (i + 1) % n;
+            // Only one side of the ward holds water when the word asks it.
+            let only = p[MOAT] == 3 && !(i == 6 || i == 7);
+            if only {
+                continue;
             }
-            m.quad(Mat::Granite, l.at(0.0, cut, -4.5), l.at(l.l, cut, -4.5), l.at(l.l, -cut, -4.5), l.at(0.0, -cut, -4.5));
+            // The outer bank, falling from the land to the bed.
+            m.quad(Mat::Earth, p3(brink[i].x, brink[i].y, -0.04), p3(brink[j].x, brink[j].y, -0.04), p3(bed[j].x, bed[j].y, deep), p3(bed[i].x, bed[i].y, deep));
+            // The inner face, which is the foot of the wall and is built.
+            m.quad(Mat::Concrete, p3(bed[i].x, bed[i].y, deep), p3(bed[j].x, bed[j].y, deep), p3(face[j].x, face[j].y, 0.06), p3(face[i].x, face[i].y, 0.06));
             if water {
                 m.el(Kind::Terrain, "moat water");
-                m.quad(Mat::Water, l.at(0.0, cut, -1.0), l.at(l.l, cut, -1.0), l.at(l.l, -cut, -1.0), l.at(0.0, -cut, -1.0));
+                let wl = deep * 0.26;
+                let g = lerp(1.0, 0.0, 0.0);
+                let _ = g;
+                m.quad(Mat::Water, p3(bed[i].x * 1.12, bed[i].y * 1.12, wl), p3(bed[j].x * 1.12, bed[j].y * 1.12, wl), p3(bed[j].x, bed[j].y, wl), p3(bed[i].x, bed[i].y, wl));
+                m.quad(Mat::Water, p3(bed[i].x, bed[i].y, wl), p3(bed[j].x, bed[j].y, wl), p3(face[j].x * 0.995, face[j].y * 0.995, wl), p3(face[i].x * 0.995, face[i].y * 0.995, wl));
                 m.el(Kind::Terrain, "moat");
             }
         }
         m.tint = was;
     }
     m.el(Kind::Road, "ward");
-    let inner = lip - cut;
     let was = m.tint;
     m.tint = if p[WARD] == 2 { -18 } else { 0 };
     let surface = match p[WARD] {
@@ -399,14 +418,82 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
         4 => Mat::Grass,
         _ => Mat::Paving,
     };
-    m.cube(surface, -inner, -inner, -0.1, inner, inner, 0.06);
+    m.cap(surface, &face, 0.06, true);
     if p[WARD] == 3 {
         for i in 1..4 {
-            let q = inner * (1.0 - i as f64 * 0.2);
-            m.cube(Mat::Concrete, -q, -q, 0.06, q, q, 0.06 + i as f64 * 0.35);
+            let q = 1.0 - i as f64 * 0.19;
+            let mut step: Vec<V2> = Vec::new();
+            for v in face.iter() {
+                step.push(p2(v.x * q, v.y * q));
+            }
+            m.cap(Mat::Concrete, &step, 0.06 + i as f64 * 0.35, true);
+            for t in 0..step.len() {
+                let (a, b) = (step[t], step[(t + 1) % step.len()]);
+                let l = along(a, b);
+                m.block(Mat::Concrete, &l, 0.0, l.l, -0.1, 0.1, 0.06, 0.06 + i as f64 * 0.35);
+            }
         }
     }
     m.tint = was;
+
+    // ------------------------------------------------------ the curtain wall
+    // It is thick, it leans back on its own foot, and a walk runs along the
+    // top of it behind a parapet: the three things that make a wall a wall.
+    let wh = limit(ward * 0.11, 6.4, 11.5);
+    let wt = limit(ward * 0.016, 0.9, 1.7);
+    let batter = wh * 0.22;
+    let gate_face = 6;
+    {
+        let was = m.tint;
+        m.tint = tint;
+        let n = face.len();
+        for i in 0..n {
+            let j = (i + 1) % n;
+            let l = along(face[i], face[j]);
+            if l.l < 2.0 {
+                continue;
+            }
+            // The gate takes the middle out of the face it stands on.
+            let hole = if i == gate_face { 3.1 } else { 0.0 };
+            for (u0, u1) in [(0.0, l.l / 2.0 - hole), (l.l / 2.0 + hole, l.l)] {
+                if u1 - u0 < 0.3 {
+                    continue;
+                }
+                m.el(Kind::Wall, "curtain wall");
+                // The battered foot: wider at the ground, leaning in.
+                m.hexa(wall, [
+                    l.at(u0, -wt / 2.0 - batter, -0.3), l.at(u1, -wt / 2.0 - batter, -0.3), l.at(u1, wt / 2.0, -0.3), l.at(u0, wt / 2.0, -0.3),
+                    l.at(u0, -wt / 2.0, wh * 0.42), l.at(u1, -wt / 2.0, wh * 0.42), l.at(u1, wt / 2.0, wh * 0.42), l.at(u0, wt / 2.0, wh * 0.42),
+                ]);
+                m.block(wall, &l, u0, u1, -wt / 2.0, wt / 2.0, wh * 0.42, wh);
+                if m.lod == 0 {
+                    // A shadow gap under the walk, and a slot of light in it.
+                    m.el(Kind::Ornament, "wall slot");
+                    m.block(Mat::DarkMetal, &l, u0 + 0.1, u1 - 0.1, -wt / 2.0 - 0.06, -wt / 2.0 + 0.02, wh - 1.05, wh - 0.78);
+                    let slots = max(1.0, ((u1 - u0) / 5.4).floor()) as usize;
+                    for s in 0..slots {
+                        let u = lerp(u0, u1, (s as f64 + 0.5) / slots as f64);
+                        m.block(Mat::Glass, &l, u - 0.11, u + 0.11, -wt / 2.0 - 0.04, wt / 2.0 + 0.04, wh * 0.5, wh - 1.5);
+                    }
+                }
+                // The walk itself, and what a person on it holds on to.
+                m.el(Kind::Slab, "wall walk");
+                m.block(Mat::Concrete, &l, u0, u1, -wt / 2.0 - 0.18, wt * 1.5, wh, wh + 0.22);
+            }
+        }
+        m.el(Kind::Railing, "parapet");
+        m.check("guard.height", 1.25, 1.067, false);
+        for i in 0..n {
+            let j = (i + 1) % n;
+            let l = along(face[i], face[j]);
+            if l.l < 2.0 {
+                continue;
+            }
+            m.block(wall, &l, 0.0, l.l, -wt / 2.0 - 0.18, -wt / 2.0 + 0.1, wh + 0.22, wh + 1.3);
+            m.rail(Mat::DarkMetal, p2(face[j].x * 0.93, face[j].y * 0.93), p2(face[i].x * 0.93, face[i].y * 0.93), wh + 0.22, 1.25, 1.6);
+        }
+        m.tint = was;
+    }
 
     // ------------------------------------------------------------ the keep
     let lift = if p[WARD] == 3 { 1.11 } else { 0.06 };
@@ -510,62 +597,56 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
     // ---------------------------------------------------------- the towers
     let mut high = top + 2.0;
     if p[PYLON] != 4 {
-        for sx in [-1.0, 1.0] {
-            for sy in [-1.0, 1.0] {
-                let x = sx * (inner - ward * 0.07);
-                let y = sy * (inner - ward * 0.07);
-                let th = top * (0.9 + 0.5 * ((sx + sy + 2.0) / 4.0)) + ward * 0.12;
-                let r = ward * 0.022;
-                m.el(Kind::Column, "tower");
-                let was = m.tint;
-                m.tint = tint;
-                match p[PYLON] {
-                    0 => {
-                        for ox in [-1.0, 1.0] {
-                            for oy in [-1.0, 1.0] {
-                                m.bar(Mat::DarkMetal, p3(x + ox * r, y + oy * r, 0.0), p3(x + ox * r * 0.5, y + oy * r * 0.5, th), r * 0.24, r * 0.24);
-                            }
-                        }
-                        for i in 0..7 {
-                            let z = th * (i as f64 + 1.0) / 8.0;
-                            let q = r * lerp(1.0, 0.5, (i as f64 + 1.0) / 8.0);
-                            m.bar(Mat::DarkMetal, p3(x - q, y - q, z), p3(x + q, y + q, z), r * 0.14, r * 0.14);
-                            m.bar(Mat::DarkMetal, p3(x - q, y + q, z), p3(x + q, y - q, z), r * 0.14, r * 0.14);
-                        }
-                    }
-                    1 => {
-                        m.cube(Mat::Glass, x - r, y - r, 0.0, x + r, y + r, th);
-                        for i in 0..max(2.0, (th / RISE).floor()) as usize {
-                            m.cube(Mat::DarkMetal, x - r - 0.08, y - r - 0.08, i as f64 * RISE, x + r + 0.08, y + r + 0.08, i as f64 * RISE + 0.3);
-                        }
-                    }
-                    2 => {
-                        m.lathe(Mat::Concrete, x, y, &[(r, 0.0), (r, th), (r * 1.1, th), (r * 1.1, th + 0.5), (r * 0.9, th + 0.5), (r * 0.9, 0.0)], if m.lod == 0 { 20 } else { 9 }, 0.0, TAU, 2);
-                        if m.lod == 0 {
-                            // Slits up the drum, one turn of a sixth each floor.
-                            for i in 1..max(2.0, (th / RISE).floor()) as usize {
-                                let a = i as f64 * TAU / 6.0;
-                                let (c, sn) = (cos(a), sin(a));
-                                let l = along(p2(x + r * c + 0.25 * sn, y + r * sn - 0.25 * c), p2(x + r * c - 0.25 * sn, y + r * sn + 0.25 * c));
-                                m.block(Mat::Glass, &l, 0.04, l.l - 0.04, -0.06, 0.08, i as f64 * RISE + 0.6, i as f64 * RISE + 2.5);
-                            }
-                        }
-                    }
-                    _ => {
-                        m.lathe(Mat::DarkMetal, x, y, &[(r * 0.3, 0.0), (r * 0.22, th), (0.0, th + ward * 0.05)], 9, 0.0, TAU, 2);
-                        for i in 0..4 {
-                            let a = i as f64 / 4.0 * TAU;
-                            m.bar(Mat::Steel, p3(x, y, th), p3(x + r * 3.4 * cos(a), y + r * 3.4 * sin(a), 0.1), 0.07, 0.07);
-                        }
-                    }
+        // One tower on each cut corner of the ward, standing in the wall and
+        // not beside it. They are thick enough to hold a stair and a room,
+        // they lean in as they rise, and no two are the same height.
+        for q in 0..4 {
+            let (va, vb) = (face[1 + q * 2], face[(2 + q * 2) % 8]);
+            let mid = p2((va.x + vb.x) / 2.0, (va.y + vb.y) / 2.0);
+            let far = root(mid.x * mid.x + mid.y * mid.y) + 0.001;
+            let r = limit(ward * 0.075, 3.4, 9.0);
+            let x = mid.x * (1.0 + r * 0.34 / far);
+            let y = mid.y * (1.0 + r * 0.34 / far);
+            // Round, five-sided, six-sided: the corner decides, so one castle
+            // never has four of the same.
+            let faces = match (p[PYLON], q % 3) {
+                (2, 0) => if m.lod == 0 { 22 } else { 9 },
+                (2, 1) => 6,
+                (2, _) => 5,
+                (_, 0) => if m.lod == 0 { 20 } else { 9 },
+                (_, 1) => 7,
+                (_, _) => 5,
+            };
+            let th = wh * (1.5 + 0.42 * (q % 3) as f64) + ward * 0.07;
+            let was = m.tint;
+            m.tint = tint;
+            m.el(Kind::Column, "corner tower");
+            // The batter: wide at the water, drawn in at the top.
+            let rb = r * 1.22;
+            m.lathe(wall, x, y, &[
+                (rb, max(deep, -9.0)), (rb, wh * 0.3), (r, wh * 0.82), (r * 0.94, th),
+                (r * 1.1, th), (r * 1.1, th + 0.5), (r * 0.9, th + 0.5), (r * 0.9, 0.0),
+            ], faces, 0.0, TAU, 2);
+            if m.lod == 0 {
+                // Deep slots up the tower, one to each storey, set in reveals.
+                m.el(Kind::Window, "tower slot");
+                let steps = max(2.0, (th / RISE).floor()) as usize;
+                for i in 1..steps {
+                    let a = (q as f64 * 0.7 + i as f64) * TAU / min(faces as f64, 8.0);
+                    let z = i as f64 * RISE;
+                    let rr = lerp(rb, r * 0.94, limit(z / th, 0.0, 1.0));
+                    let (c, sn) = (cos(a), sin(a));
+                    let l = along(p2(x + rr * c + 0.36 * sn, y + rr * sn - 0.36 * c), p2(x + rr * c - 0.36 * sn, y + rr * sn + 0.36 * c));
+                    m.block(Mat::Glass, &l, 0.02, l.l - 0.02, -0.5, -0.34, z + 0.7, z + RISE - 1.1);
+                    m.block(Mat::DarkMetal, &l, -0.12, l.l + 0.12, -0.56, 0.1, z + 0.5, z + 0.62);
                 }
-                m.tint = was;
-                if p[LAMP] == 1 {
-                    m.el(Kind::Ornament, "tower light");
-                    m.lathe(Mat::Lamp, x, y, &[(r * 1.2, th + 0.6), (r * 1.2, th + 0.8)], 8, 0.0, TAU, 0);
-                }
-                high = max(high, th + ward * 0.06);
             }
+            m.tint = was;
+            if p[LAMP] == 1 {
+                m.el(Kind::Ornament, "tower light");
+                m.lathe(Mat::Lamp, x, y, &[(r * 1.12, th + 0.56), (r * 1.12, th + 0.8)], 8, 0.0, TAU, 0);
+            }
+            high = max(high, th + ward * 0.04);
         }
     }
 
@@ -591,16 +672,92 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
             spiked_parapet(m, &k, p2(2.2, -inner), p2(2.2, gy), 0.95, 1.1, 0.16, false);
         }
     }
-    // The gate: a slot through a blade of wall.
-    m.el(Kind::Wall, "gate");
-    m.cube(wall, -ward * 0.16, gy - 0.8, -0.3, -1.9, gy + 0.8, ward * 0.1);
-    m.cube(wall, 1.9, gy - 0.8, -0.3, ward * 0.16, gy + 0.8, ward * 0.1);
-    m.cube(wall, -ward * 0.16, gy - 0.8, ward * 0.1 - 0.9, ward * 0.16, gy + 0.8, ward * 0.1);
+    // The gatehouse sits in the wall, not in front of it: two masses with
+    // the way between them and the wall walk carried over the top.
+    m.el(Kind::Wall, "gatehouse");
+    let gh = wh + ward * 0.055;
+    for sx in [-1.0, 1.0] {
+        let x = sx * 5.4;
+        m.lathe(wall, x, -inner, &[
+            (4.3, -2.0), (4.3, wh * 0.34), (3.5, wh * 0.9), (3.4, gh),
+            (3.9, gh), (3.9, gh + 0.6), (3.2, gh + 0.6), (3.2, 0.0),
+        ], if m.lod == 0 { 7 } else { 5 }, 0.0, TAU, 2);
+        if m.lod == 0 {
+            m.el(Kind::Window, "gate slot");
+            for i in 1..3 {
+                let z = wh * 0.3 + i as f64 * RISE;
+                m.cube(Mat::Glass, x - 0.22, -inner - 3.6, z, x + 0.22, -inner - 3.3, z + 2.2);
+            }
+            m.el(Kind::Wall, "gatehouse");
+        }
+    }
+    // The lintel over the way, and the walk across it.
+    m.block(wall, &along(p2(-5.4, -inner), p2(5.4, -inner)), -3.9, 14.7, -wt / 2.0 - 0.8, wt / 2.0 + 0.8, wh * 0.72, wh + 0.22);
+    m.block(Mat::Concrete, &along(p2(-5.4, -inner), p2(5.4, -inner)), -3.9, 14.7, -wt / 2.0 - 0.8, wt * 1.5, wh + 0.22, wh + 0.46);
+    // The slot through, with its jambs: the one narrow way in.
+    m.el(Kind::Road, "gate way");
+    m.cube(Mat::Granite, -3.1, -inner - 1.4, 0.0, 3.1, -inner + 1.4, 0.08);
+    // The outer blade, which is all the castle shows to the road.
+    m.el(Kind::Wall, "barbican");
+    m.cube(wall, -ward * 0.15, gy - 0.9, -0.3, -3.3, gy + 0.9, ward * 0.085);
+    m.cube(wall, 3.3, gy - 0.9, -0.3, ward * 0.15, gy + 0.9, ward * 0.085);
+    m.cube(wall, -ward * 0.15, gy - 0.9, ward * 0.085 - 0.9, ward * 0.15, gy + 0.9, ward * 0.085);
     m.tint = was;
+    high = max(high, gh + 1.0);
     if m.lod == 0 {
         m.el(Kind::Door, "gate leaf");
         for sx in [-1.0, 1.0] {
             m.cube(Mat::DarkMetal, sx * 0.08, gy - 0.1, 0.95, sx * 1.9, gy + 0.1, 3.4);
+        }
+    }
+    // ------------------------------------------------- the glass great hall
+    // A castle's hall was the one room it showed off. Here it is all glass
+    // between stone piers, leaning out of the keep's long side into the ward.
+    {
+        let hy0 = d / 2.0 + 0.45;
+        let hy1 = min(inner - 3.0, hy0 + limit(d * 0.72, 9.0, 17.0));
+        if hy1 > hy0 + 6.0 {
+            let hw = w * 0.52;
+            let hh = RISE * 1.86;
+            m.storey = 0;
+            let hall = m.space("great hall", -hw / 2.0 + 0.3, hy0 + 0.3, hw / 2.0 - 0.3, hy1 - 0.3, hh - 0.4, 4.65, true);
+            let was = m.tint;
+            m.tint = tint;
+            m.el(Kind::Column, "hall pier");
+            // Stone piers, and a long light between every two of them.
+            let bays = max(3.0, (hw / 5.6).floor()) as usize;
+            let mut glass = 0.0;
+            for side in [-1.0, 1.0] {
+                for i in 0..bays + 1 {
+                    let x = lerp(-hw / 2.0, hw / 2.0, i as f64 / bays as f64);
+                    m.cube(wall, x - 0.42, side * (hy1 - hy0) / 2.0 + (hy0 + hy1) / 2.0 - 0.42, 0.06, x + 0.42, side * (hy1 - hy0) / 2.0 + (hy0 + hy1) / 2.0 + 0.42, hh);
+                }
+            }
+            for i in 0..bays {
+                let (a, b) = (lerp(-hw / 2.0, hw / 2.0, i as f64 / bays as f64) + 0.42, lerp(-hw / 2.0, hw / 2.0, (i + 1) as f64 / bays as f64) - 0.42);
+                for y in [hy0, hy1] {
+                    m.el(Kind::CurtainWall, "hall glass");
+                    m.cube(Mat::Glass, a, y - 0.04, 0.3, b, y + 0.04, hh - 0.25);
+                    glass += (b - a) * (hh - 0.55);
+                }
+            }
+            // The end wall towards the ward, glass from floor to beam.
+            m.el(Kind::CurtainWall, "hall glass");
+            m.cube(Mat::Glass, hw / 2.0 - 0.04, hy0, 0.3, hw / 2.0 + 0.04, hy1, hh - 0.25);
+            m.cube(Mat::Glass, -hw / 2.0 - 0.04, hy0, 0.3, -hw / 2.0 + 0.04, hy1, hh - 0.25);
+            glass += 2.0 * (hy1 - hy0) * (hh - 0.55);
+            m.el(Kind::Roof, "hall roof");
+            m.cube(Mat::Concrete, -hw / 2.0 - 0.7, hy0 - 0.7, hh, hw / 2.0 + 0.7, hy1 + 0.7, hh + 0.42);
+            m.el(Kind::Slab, "hall floor");
+            m.cube(Mat::Granite, -hw / 2.0, hy0, -0.1, hw / 2.0, hy1, 0.06);
+            m.tint = was;
+            m.spaces[hall].glazing = glass * 0.8;
+            m.link(hall, OUTSIDE, 0.0, hy1, 2.4);
+            for i in 0..m.spaces.len() {
+                if m.spaces[i].name == "corridor" && m.spaces[i].storey == 0 {
+                    m.link(i, hall, 0.0, hy0, 2.2);
+                }
+            }
         }
     }
     m.focus = Some([-reach * 0.42, -reach * 0.42, -6.0, reach * 0.42, reach * 0.42, max(high, top + 4.0)]);
