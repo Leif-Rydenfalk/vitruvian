@@ -98,6 +98,9 @@ export class Photo {
     const { clientWidth: w, clientHeight: h } = stage.canvas.parentElement
     this.renderer.setPixelRatio(Math.min(1.5, devicePixelRatio))
     this.renderer.setSize(w, h, false)
+    // The picture is taken at the exposure the live view is set to, so that
+    // a dark mood stays dark instead of washing out to white.
+    if (this.exposure) this.renderer.toneMappingExposure = this.exposure
     this.begin(0)
     const camera = stage.camera
     camera.updateMatrixWorld()
