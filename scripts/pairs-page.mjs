@@ -6,8 +6,8 @@ const works = JSON.parse(fs.readFileSync('photos/photos.json')).filter(w => fs.e
 const merges = JSON.parse(fs.readFileSync('photos/merges.json'))
 const by = Object.fromEntries(works.map(w => [w.id, w]))
 const WAYS = { together: 'Every rule becomes one', rise: 'One turns into the other on the way up', sides: 'Each has its own side', strands: 'Wound around each other', patches: 'Grown together in patches', around: 'One is the skeleton around the other', graft: 'One grows out of the other' }
-const photo = w => `<figure><a href="${esc(w.page)}"><img loading="lazy" width="720" height="540" src="${esc(w.thumb)}" alt="Photo of ${esc(w.name)}"></a><figcaption>Photo: ${esc(w.by)}, ${esc(w.lic)}</figcaption></figure>`
-const made = (file, hash, note) => `<figure><a href="../#${esc(hash)}"><img loading="lazy" width="720" height="540" src="${file}.jpg" alt="${esc(note)}"></a><figcaption>${esc(note)}</figcaption></figure>`
+const photo = w => `<figure><a href="${esc(w.page)}"><img loading="lazy" width="800" height="600" src="${esc(w.thumb)}" alt="Photo of ${esc(w.name)}"></a><figcaption>Photo: ${esc(w.by)}, ${esc(w.lic)}</figcaption></figure>`
+const made = (file, hash, note) => `<figure><a href="../#${esc(hash)}"><img loading="lazy" width="800" height="600" src="${file}.jpg" alt="${esc(note)}"></a><figcaption>${esc(note)}</figcaption></figure>`
 const groups = [['Towers and houses', w => /tower|house/.test(w.kind)], ['Bridges', w => /bridge/.test(w.kind)], ['Landmarks', w => w.kind === 'landmark'], ['Interiors', w => w.kind === 'interior']]
 const rest = w => !groups.some(g => g[1](w))
 groups.splice(2, 0, ['Castles and old monuments', rest])

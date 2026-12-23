@@ -1049,6 +1049,6 @@ pub fn town(m: &mut Model, parts: &str, way: &str, wide: f64, floors: usize, rng
     }
     m.fact("Town", format!("{} towers, {} houses, {} cafes, {} sky bridges, a railway station", towers + 1, houses, cafes + 1, bridges));
     m.fact("Room plans", format!("The tallest planned tower and {} cafes have every room; the other {} buildings have skins and floors", cafes + 1, towers + houses));
-    m.focus = Some([-land, -land, 0.0, land, land, high]);
+    m.focus = Some([-land * 0.7, -land * 0.7, 0.0, land * 0.7, land * 0.7, high]);
     high
 }
