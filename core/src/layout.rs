@@ -731,7 +731,7 @@ fn draw(b: &Brief, g: &Gene) -> Layout {
             if t < best {
                 best = t;
                 start = i;
-                let mid = if i == core_at && s.hi - s.lo < 2.4 { (s.lo + s.hi) / 2.0 } else { (s.lo + s.hi) / 2.0 };
+                let mid = if i == core_at && s.hi - s.lo < 2.4 { (s.lo + s.hi) / 2.0 } else if z == Zone::Public && s.hi - s.lo > 2.8 { s.lo + 1.05 } else { (s.lo + s.hi) / 2.0 };
                 gates.truncate(0);
                 gates.push(Gate { a: i, b: ANY, up: false, pos: r[1], mid, w: 1.05, open: false });
             }

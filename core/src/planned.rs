@@ -15,6 +15,8 @@ pub enum Cover {
     Song,
     /// A thin flat roof that reaches out over the walls.
     Eaves,
+    /// A field of heights over any outline, and what covers it.
+    Shell(u8, Mat),
 }
 
 #[derive(Clone, Copy)]
@@ -89,18 +91,18 @@ pub fn style(name: &str) -> Style {
 }
 
 /// What walls of each kind can do, which bounds what a style may ask.
-struct Build {
-    wall: Mat,
+pub struct Build {
+    pub wall: Mat,
     /// Widest opening before the wall needs a frame.
-    span: f64,
+    pub span: f64,
     /// Window share of a bay that the wall can lose.
-    open: f64,
-    arch: bool,
+    pub open: f64,
+    pub arch: bool,
     /// Lowest and highest slope that its usual roofs take.
-    modern: f64,
-    mates: [Mat; 3],
+    pub modern: f64,
+    pub mates: [Mat; 3],
 }
-const BUILDS: [Build; 9] = [
+pub const BUILDS: [Build; 9] = [
     Build { wall: Mat::Timber, span: 3.0, open: 0.9, arch: false, modern: 0.7, mates: [Mat::Whitewash, Mat::Stone, Mat::DarkTimber] },
     Build { wall: Mat::DarkTimber, span: 3.0, open: 0.9, arch: false, modern: 0.7, mates: [Mat::Plaster, Mat::Timber, Mat::Granite] },
     Build { wall: Mat::Brick, span: 2.2, open: 0.6, arch: true, modern: 0.4, mates: [Mat::Limestone, Mat::DarkTimber, Mat::Whitewash] },
@@ -177,6 +179,18 @@ pub fn screen(m: &mut Model, mat: Mat, sort: u8, a: V2, b: V2, z: f64, h: f64) {
             let u = limit(l.l * i as f64 / n, 0.02, l.l - 0.02);
             m.block(mat, &l, u - 0.02, u + 0.02, v - 0.06, v + 0.06, z + 0.1, z + h - 0.1);
         }
+    } else if sort == 3 {
+        // Slats both ways, with squares of air between them.
+        let n = max(1.0, (l.l / 0.3).floor()) as usize;
+        for i in 0..n + 1 {
+            let u = limit(l.l * i as f64 / n as f64, 0.02, l.l - 0.02);
+            m.block(mat, &l, u - 0.018, u + 0.018, v - 0.03, v + 0.03, z + 0.1, z + h - 0.1);
+        }
+        let k = max(1.0, ((h - 0.2) / 0.3).floor()) as usize;
+        for i in 0..k + 1 {
+            let zz = z + 0.12 + (h - 0.24) * i as f64 / k as f64;
+            m.block(mat, &l, 0.0, l.l, v - 0.028, v + 0.028, zz - 0.018, zz + 0.018);
+        }
     } else {
         let n = max(1.0, ((h - 0.2) / 0.14).floor());
         for i in 0..n as usize {
@@ -249,6 +263,17 @@ pub fn facade(m: &mut Model, st: &Style, a: V2, b: V2, z: f64, h: f64, segs: &[(
                     }
                     if room < NONE {
                         m.spaces[room].glazing += w * (head - sill) - w * arch_rise(st.top, w) * 0.22;
+                    }
+                }
+            }
+            // Still short of light: the door is glass as well.
+            if room < NONE && m.spaces[room].habitable && m.spaces[room].glazing < m.spaces[room].area * 0.082 {
+                for o in opens.iter_mut() {
+                    if o.fill == Fill::Door {
+                        o.fill = Fill::Window(1, 1);
+                        o.sill = 0.02;
+                        o.head = max(2.25, head);
+                        m.spaces[room].glazing += o.w * (o.head - 0.1) * 0.92;
                     }
                 }
             }
@@ -531,6 +556,7 @@ pub fn put_roof(m: &mut Model, st: &Style, x0: f64, y0: f64, x1: f64, y1: f64, z
         }
         Cover::Hip(mat, slope) => m.hip(mat, x0 - e, y0 - e, x1 + e, y1 + e, z, slope, 0.5),
         Cover::Mansard => m.mansard(st.wall, x0 - e, y0 - e, x1 + e, y1 + e, z, 3.0, 2.6),
+        Cover::Shell(sort, mat) => crate::dwell::shell(m, st, sort, mat, &vec![[x0, y0, x1, y1]], z),
         Cover::Song => m.song_roof(Mat::Slate, x0 - 1.1, y0 - 1.1, x1 + 1.1, y1 + 1.1, z + 0.15, 0.28, 0.7, 0.0),
     }
 }

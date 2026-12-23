@@ -699,7 +699,7 @@ pub fn raise(m: &mut Model, st: &Style, h: &Home, p: &Plans, rng: &mut Rng) -> f
                     if u1 - u0 > 2.0 && l.rooms[i].want.zone == Zone::Private && rng.chance(0.55) {
                         let cover = rng.range(0.4, 0.75) * (u1 - u0);
                         let u = if rng.chance(0.5) { u0 } else { u1 - cover };
-                        screen(m, if st.screen == 1 { Mat::Timber } else { Mat::DarkMetal }, st.screen, line.flat(u, 0.0), line.flat(u + cover, 0.0), z, hh);
+                        screen(m, if st.screen != 2 { Mat::Timber } else { Mat::DarkMetal }, st.screen, line.flat(u, 0.0), line.flat(u + cover, 0.0), z, hh);
                     }
                 }
             }
@@ -1182,6 +1182,9 @@ fn roofs(m: &mut Model, st: &Style, o: [f64; 4], voids: &Vec<[f64; 4]>, h: &Home
             m.block(st.trim, &along(a, b), -0.16, dist2(a, b) + 0.16, -0.16, 0.16, z + 1.03, z + 1.09);
         }
         return z + 1.09;
+    }
+    if let Cover::Shell(sort, mat) = st.cover {
+        return crate::dwell::shell(m, st, sort, mat, &map.tiles(2), z);
     }
     let mut top = z;
     let g = 0.18;

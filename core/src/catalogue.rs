@@ -3,6 +3,7 @@
 use crate::audit::audit;
 use crate::city;
 use crate::folk;
+use crate::dwell;
 use crate::home;
 use crate::layout;
 use crate::historic;
@@ -209,6 +210,8 @@ fn extra_rooms(text: &str) -> Vec<layout::Want> {
     out
 }
 
+const SHAPES: [home::Shape; 5] = [home::Shape::Free, home::Shape::Block, home::Shape::Ell, home::Shape::Yoo, home::Shape::Court];
+
 /// A house on its plot, from the constraints in the request.
 fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &mut Rng) -> f64 {
     let id = spec.kind.as_str();
@@ -233,20 +236,36 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
         "dry" => 0.05,
         _ => rng.range(0.0, 0.85),
     };
+    let free = h.today && !h.row && id != "shotgun";
     let made;
-    let st = if st.name == "invented" {
+    let own = st.name == "invented" && free;
+    let mut picks = [0; 10];
+    let st = if own {
+        let mut lock = dwell::read(&spec.moves);
+        for i in 0..dwell::FAMILIES[dwell::WALL].1 {
+            let w = BUILDS[i].wall;
+            if h.fabric.wall == Some(w) || (w == Mat::Timber && h.fabric.wall == Some(Mat::Oak)) {
+                lock[dwell::WALL] = Some(i);
+            }
+        }
+        picks = dwell::design(&lock, snow, rng);
+        if spec.shape.is_empty() {
+            h.shape = SHAPES[picks[dwell::OUTLINE]];
+        }
+        made = dwell::style(&picks, h.fabric.span);
+        &made
+    } else if st.name == "invented" {
         made = invent(h.fabric.wall, h.fabric.span, snow, rng);
         &made
     } else {
         st
     };
-    let free = h.today && !h.row && id != "shotgun";
     let mut bent = if !free { 0 } else {
         match spec.axis.as_str() {
             "straight" => 0,
             "angled" => 1,
             "curved" => 2,
-            _ => [0, 0, 1, 2, 1][rng.below(5)],
+            _ => if own { picks[dwell::LINE] } else { [0, 0, 1, 2, 1][rng.below(5)] },
         }
     };
     if bent > 0 {
@@ -291,13 +310,22 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
             region::axis(at, &[(l, hand * min(rng.range(0.3, 0.8), tight * l))])
         } else {
             let k = tight * rng.range(0.45, 0.95);
-            if rng.chance(0.65) {
+            if if own { bent == 2 } else { rng.chance(0.65) } {
                 region::axis(-half, &[(p.w, hand * k * p.w)])
             } else {
                 region::axis(-half, &[(half, hand * k * half), (half, -hand * k * half)])
             }
         };
-        m.fact("Axis", ["straight", "angled", "curved"][bent].to_string());
+        m.fact("Axis", ["straight", "angled", "curved", "S-curved"][bent].to_string());
+    }
+    if own {
+        for i in 0..5 {
+            if SHAPES[i] == h.shape {
+                picks[dwell::OUTLINE] = i;
+            }
+        }
+        picks[dwell::LINE] = bent;
+        dwell::describe(m, &picks);
     }
     if !free {
         let r = max(p.w, p.d) * 0.5;

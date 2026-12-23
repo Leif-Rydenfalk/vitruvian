@@ -22,7 +22,7 @@ const catalogue = await ask('load', new URL('core.wasm', document.baseURI).href)
   $('#tag').textContent = `The generator did not load (${e.message}). Reload the page to try again.`
   throw e
 })
-const { entries, styles, rules, families, frames, metals, designs } = catalogue
+const { entries, styles, rules, house, families, frames, metals, designs } = catalogue
 const stage = new Stage($('#view'), $('#photo'), catalogue.materials, exposure)
 const isHouse = e => e.group === 'Houses'
 const styled = e => ['Homes', 'Houses', 'Work and public'].includes(e.group) && e.style
@@ -241,54 +241,65 @@ for (const k of ['shape', 'build', 'climate', 'axis']) $(`#${k}`).onchange = e =
   make(true)
 }
 
-// The design of a tower: one move from each family, a material, a number.
+// The design: one move from each family, or a number for all of them.
 const words = () => (spec.moves || '').split(',').filter(Boolean)
-const boxes = [...families.map(([name, ...list]) => [name, list]), ['Frame', frames.map(f => [f, f[0].toUpperCase() + f.slice(1)])]].map(([name, list]) => {
-  const label = document.createElement('label')
-  const select = document.createElement('select')
-  label.append(name, select)
-  select.add(new Option('Free', ''))
-  for (const [id, text] of list) select.add(new Option(text, id))
-  select.onchange = () => {
-    const ids = list.map(l => l[0])
-    spec.moves = [...words().filter(w => !ids.includes(w)), select.value].filter(Boolean).join(',')
-    make(true)
+const sentence = t => t[0].toUpperCase() + t.slice(1)
+const kinds = {
+  tower: [...families.map(([name, ...list]) => ({ name, list })), { name: 'Frame', list: frames.map(f => [f, sentence(f)]) }],
+  // The outline and plan line have controls of their own.
+  house: house.map(([name, ...list], i) => ({ name, list, quiet: i < 2 })),
+}
+const totals = { tower: designs, house: house.reduce((n, f) => n * (f.length - 1), 1) }
+const kindOf = () => (isHouse(entry) ? 'house' : 'tower')
+for (const kind in kinds) {
+  for (const f of kinds[kind]) {
+    if (f.quiet) continue
+    f.label = document.createElement('label')
+    f.select = document.createElement('select')
+    f.label.append(f.name, f.select)
+    f.select.add(new Option('Free', ''))
+    for (const [id, text] of f.list) f.select.add(new Option(text, id))
+    f.select.onchange = () => {
+      const ids = f.list.map(l => l[0])
+      spec.moves = [...words().filter(w => !ids.includes(w)), f.select.value].filter(Boolean).join(',')
+      make(true)
+    }
+    $('#moves').append(f.label)
   }
-  $('#moves').append(label)
-  return { select, list }
-})
+}
 function drawDesign() {
   const fact = model.facts.find(f => f[0] === 'Design number')
-  $('#design').hidden = !fact || !entry.id.startsWith('tower')
+  $('#design').hidden = !fact || !(isHouse(entry) || entry.id.startsWith('tower'))
   if ($('#design').hidden) return
+  const kind = kindOf()
   const number = Number(fact[1].split(' ')[0])
   $('#number').value = number.toLocaleString('en')
-  // Take the number apart, last family first.
+  for (const k in kinds) for (const f of kinds[k]) if (f.label) f.label.hidden = k !== kind
+  // Take the number apart, last family first. A tower's frame and trim lead.
   let n = number - 1
+  const sized = kind === 'tower' ? kinds.tower.slice(0, 7) : kinds.house
   const pick = []
-  for (let f = 6; f >= 0; f--) {
-    const size = boxes[f].list.length
-    pick[f] = n % size
-    n = Math.floor(n / size)
+  for (let f = sized.length - 1; f >= 0; f--) {
+    pick[f] = n % sized[f].list.length
+    n = Math.floor(n / sized[f].list.length)
   }
-  pick[7] = Math.floor(n / metals)
+  if (kind === 'tower') pick[7] = Math.floor(n / metals)
   const fixed = words()
   const whole = fixed.some(w => /^\d+$/.test(w))
-  boxes.forEach(({ select, list }, f) => {
+  kinds[kind].forEach(({ select, list }, f) => {
+    if (!select) return
     select.options[0].text = whole ? list[pick[f]][1] : `Free: ${list[pick[f]][1].toLowerCase()}`
     select.value = list.map(l => l[0]).find(id => fixed.includes(id)) || ''
     select.classList.toggle('set', !!select.value)
   })
 }
-$('#number').onchange = e => {
-  const n = Number(e.target.value.replace(/[^0-9]/g, ''))
-  spec.moves = n ? String(Math.min(n, designs)) : ''
+const numbered = n => {
+  spec.moves = n ? String(n) : ''
+  if (isHouse(entry)) Object.assign(spec, { style: 'invented', shape: '', axis: '', build: '' })
   make(true)
 }
-$('#dice').onclick = () => {
-  spec.moves = String(1 + Math.floor(Math.random() * designs))
-  make(true)
-}
+$('#number').onchange = e => numbered(Math.min(Number(e.target.value.replace(/[^0-9]/g, '')), totals[kindOf()]))
+$('#dice').onclick = () => numbered(1 + Math.floor(Math.random() * totals[kindOf()]))
 const EXTRA = ['library', 'study', 'gym', 'home cinema', 'music room', 'playroom', 'nursery', 'studio', 'spa', 'wine cellar', 'garage', 'breakfast room', 'family room', 'drawing room', 'pantry', 'laundry', 'chapel', 'tatami room', 'workshop', 'shop']
 for (const r of EXTRA) $('#extra').add(new Option(r[0].toUpperCase() + r.slice(1), r))
 const extras = () => spec.rooms.split(',').filter(Boolean)

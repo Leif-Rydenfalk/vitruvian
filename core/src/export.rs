@@ -1,6 +1,7 @@
 //! Writes a model as JSON, Wavefront OBJ, IFC 4 or an SVG floor plan.
 
 use crate::catalogue::ENTRIES;
+use crate::dwell;
 use crate::math::*;
 use crate::model::*;
 use crate::moves::{count, first, FAMILIES, FRAMES, METALS, MOVES};
@@ -76,6 +77,20 @@ pub fn catalogue_json() -> String {
             o.push(',');
         }
         text(&mut o, s.name);
+    }
+    o.push_str("],\"house\":[");
+    for f in 0..10 {
+        o.push_str(if f > 0 { ",[" } else { "[" });
+        text(&mut o, dwell::FAMILIES[f].0);
+        for i in 0..dwell::FAMILIES[f].1 {
+            let v = &dwell::MOVES[dwell::first(f) + i];
+            o.push_str(",[");
+            text(&mut o, v.0);
+            o.push(',');
+            text(&mut o, v.1);
+            o.push(']');
+        }
+        o.push(']');
     }
     o.push_str("],\"families\":[");
     for f in 0..7 {

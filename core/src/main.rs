@@ -3,6 +3,7 @@
 mod audit;
 mod catalogue;
 mod city;
+mod dwell;
 mod export;
 mod folk;
 mod furnish;
