@@ -5,6 +5,7 @@ use crate::audit::audit;
 use crate::bridge;
 use crate::city;
 use crate::compose;
+use crate::croft::{croft, Bound};
 use crate::folk;
 use crate::dwell;
 use crate::examples;
@@ -521,6 +522,14 @@ fn civic(m: &mut Model, spec: &Spec, st: &Style, prog: Program, wide: f64, fl: u
     t
 }
 
+/// The plot of an old house that stands alone, on level ground.
+fn plot_of(m: &mut Model, bound: Bound, house: [f64; 4], plot: [f64; 4], door: f64, rng: &mut Rng) {
+    if m.leaves == 0 {
+        m.leaves = if m.lod > 0 { 60 } else { 700 };
+    }
+    croft(m, bound, house, plot, door, &|_, _| -0.02, rng);
+}
+
 pub fn build(spec: &Spec) -> Option<Model> {
     let e = entry(&spec.kind)?;
     // Examples become the moves that they stand for.
@@ -769,6 +778,7 @@ pub fn build(spec: &Spec) -> Option<Model> {
         }
         "longhouse" => {
             m.ground(28.0, Mat::Grass);
+            plot_of(m, Bound::Wattle, [-14.6, -4.6, 14.6, 4.6], [-19.0, -13.0, 19.0, 15.0], -7.0, rng);
             folk::longhouse(m)
         }
         "stilt-house" => {
@@ -781,10 +791,12 @@ pub fn build(spec: &Spec) -> Option<Model> {
         }
         "minka" => {
             m.ground(18.0, Mat::Grass);
+            plot_of(m, Bound::Bamboo, [-6.6, -5.4, 6.6, 5.4], [-11.0, -11.0, 11.0, 13.0], 3.0, rng);
             folk::japanese_house(m)
         }
         "windmill" => {
             m.ground(26.0, Mat::Grass);
+            plot_of(m, Bound::Stone, [-7.0, -7.0, 7.0, 7.0], [-14.0, -14.0, 14.0, 15.0], 0.0, rng);
             folk::windmill(m)
         }
         "lighthouse" => folk::lighthouse(m),
