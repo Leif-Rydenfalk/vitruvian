@@ -40,6 +40,8 @@ Rules can meet in more than one way, and each gives another building.
 | Sides, strands, patches | They share the skin: half each, wound together, or grown in patches | [Strands](https://leif-rydenfalk.github.io/vitruvian/#kind=art-tower&seed=4&parts=great-wave,arabesque&moves=strands) |
 | Around | One becomes a skeleton around the other | [Around](https://leif-rydenfalk.github.io/vitruvian/#kind=art-tower&seed=4&parts=absolute-world,rose-window&moves=around) |
 | Graft | One grows out of the other | [Graft](https://leif-rydenfalk.github.io/vitruvian/#kind=art-tower&seed=4&parts=starry-night,bones&moves=graft) |
+| Inside, settled | Two styles argue over the walls, the ceiling, the timber and the carving of one room | [Gothic and high tech](https://leif-rydenfalk.github.io/vitruvian/#kind=room-merge&seed=3&parts=as-gothic*1,as-hightech*1&moves=in-library,settle) |
+| Inside, filled | The room of one style, the furniture of another | [A Gothic hall lived in today](https://leif-rydenfalk.github.io/vitruvian/#kind=room-merge&seed=3&parts=as-gothic*1,as-minimal*1&moves=in-living,fill) |
 | Fusion | Whole buildings are set into and onto each other, and share stairs and exits | [Fusion](https://leif-rydenfalk.github.io/vitruvian/#kind=fusion&seed=7) |
 
 [Books of art](core/src/art.rs) hold the rules of twelve works and movements as wishes about form: how deep a wave is, how much it turns, how pointed an arch, how the ribs cross. No picture is copied. A [whole town](https://leif-rydenfalk.github.io/vitruvian/#kind=art-town&seed=1) can be grown from them, with towers, cafés, a railway and a glass dome. In the town, the cafés and the tallest tower have every room planned; the other buildings have skins and floors.

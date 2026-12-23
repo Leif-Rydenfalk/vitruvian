@@ -121,11 +121,11 @@ const step = (a, b, x) => {
  * to open to see by it. `day` is the clear sky and is built elsewhere.
  */
 export const MOODS = {
-  'red-moon': { moon: [1, 0.17, 0.12], size: 0.125, halo: [0.95, 0.13, 0.1], zenith: [0.013, 0.009, 0.012], rim: [0.105, 0.025, 0.021], stars: 0.6, cloud: 0.8, lift: 2.5, power: 0.17, light: [1, 0.37, 0.3], fog: 0.00055 },
-  moonlight: { moon: [0.96, 0.97, 1], size: 0.055, halo: [0.4, 0.52, 0.78], zenith: [0.008, 0.013, 0.032], rim: [0.05, 0.08, 0.13], stars: 1.5, cloud: 0.45, lift: 2.4, power: 0.21, light: [0.6, 0.73, 1], fog: 0.0004 },
-  mist: { moon: [0.93, 0.95, 0.92], size: 0.07, halo: [0.6, 0.64, 0.66], zenith: [0.022, 0.025, 0.032], rim: [0.18, 0.19, 0.2], stars: 0.45, cloud: 0.95, lift: 2.2, power: 0.24, light: [0.82, 0.86, 0.94], fog: 0.0019 },
-  storm: { moon: [0.52, 0.55, 0.64], size: 0.04, halo: [0.28, 0.32, 0.44], zenith: [0.013, 0.014, 0.02], rim: [0.075, 0.075, 0.09], stars: 0.15, cloud: 1.6, lift: 2.6, power: 0.15, light: [0.64, 0.7, 0.88], fog: 0.0011 },
-  dusk: { moon: [1, 0.52, 0.2], size: 0.085, halo: [1, 0.38, 0.13], zenith: [0.02, 0.022, 0.048], rim: [0.2, 0.082, 0.04], stars: 0.35, cloud: 0.75, lift: 1.5, power: 0.3, light: [1, 0.56, 0.32], fog: 0.00075 },
+  'red-moon': { moon: [1, 0.17, 0.12], size: 0.125, halo: [0.95, 0.13, 0.1], zenith: [0.013, 0.009, 0.012], rim: [0.105, 0.025, 0.021], stars: 0.6, cloud: 0.8, lift: 2.5, power: 0.32, light: [1, 0.46, 0.38], fog: 0.00055 },
+  moonlight: { moon: [0.96, 0.97, 1], size: 0.055, halo: [0.4, 0.52, 0.78], zenith: [0.008, 0.013, 0.032], rim: [0.05, 0.08, 0.13], stars: 1.5, cloud: 0.45, lift: 2.4, power: 0.38, light: [0.66, 0.77, 1], fog: 0.0004 },
+  mist: { moon: [0.93, 0.95, 0.92], size: 0.07, halo: [0.6, 0.64, 0.66], zenith: [0.022, 0.025, 0.032], rim: [0.18, 0.19, 0.2], stars: 0.45, cloud: 0.95, lift: 2.2, power: 0.4, light: [0.82, 0.86, 0.94], fog: 0.0019 },
+  storm: { moon: [0.52, 0.55, 0.64], size: 0.04, halo: [0.28, 0.32, 0.44], zenith: [0.013, 0.014, 0.02], rim: [0.075, 0.075, 0.09], stars: 0.15, cloud: 1.6, lift: 2.6, power: 0.32, light: [0.7, 0.75, 0.9], fog: 0.0011 },
+  dusk: { moon: [1, 0.52, 0.2], size: 0.085, halo: [1, 0.38, 0.13], zenith: [0.02, 0.022, 0.048], rim: [0.34, 0.15, 0.085], stars: 0.35, cloud: 0.75, lift: 1.5, power: 0.62, light: [1, 0.68, 0.46], fog: 0.00075 },
 }
 
 /**
