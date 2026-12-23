@@ -943,7 +943,11 @@ pub fn build(m: &mut Model, a: &Asks, rng: &mut Rng) -> (f64, Plan) {
         let dice = rng.unit();
         let (w, d) = (r[2] - r[0], r[3] - r[1]);
         let small = min(w, d) < 52.0;
-        let u = if near > 0.62 {
+        // Nothing tall between the camera and the building in the middle.
+        let (ahead, aside) = (-(0.56 * cx + 0.82 * cy), 0.82 * cx - 0.56 * cy);
+        let u = if a.keep > 0.0 && ahead > 0.0 && size(aside) < 95.0 {
+            if dice < 0.45 { Use::Park } else if dice < 0.6 || small { Use::Middle } else if dice < 0.8 { Use::Mall } else { Use::Village }
+        } else if near > 0.62 {
             if dice < 0.1 { Use::Park } else if dice < 0.2 { Use::Mall } else if small { Use::Offices } else { Use::Tower }
         } else if dice < a.old * 0.55 {
             Use::Village
@@ -990,6 +994,7 @@ pub fn build(m: &mut Model, a: &Asks, rng: &mut Rng) -> (f64, Plan) {
             }
         }
     }
+    skyline(m, a, rng);
     m.spots.truncate(0);
     m.lod = was.0;
     m.leaves = was.1;
@@ -1001,6 +1006,56 @@ pub fn build(m: &mut Model, a: &Asks, rng: &mut Rng) -> (f64, Plan) {
     }
     m.fact("Roads", format!("{}", p.roads.len()));
     (top, p)
+}
+
+/// The rest of the city, which thins out into the haze.
+fn skyline(m: &mut Model, a: &Asks, rng: &mut Rng) {
+    m.el(Kind::Wall, "city beyond");
+    let seed = rng.next();
+    let far = 1700.0;
+    let step = 58.0;
+    let n = (far / step) as i64;
+    for i in -n..n + 1 {
+        for j in -n..n + 1 {
+            let (x, y) = (i as f64 * step + rng.range(-14.0, 14.0), j as f64 * step + rng.range(-14.0, 14.0));
+            let r = root(x * x + y * y);
+            if size(x) < a.x + 40.0 && size(y) < a.y + 40.0 || r > far || rng.chance(0.12 + 0.35 * r / far) {
+                continue;
+            }
+            // Centres of height, with low quarters between them.
+            let k = noise(x * 0.0028, y * 0.0028, seed);
+            let tall = max(0.0, k - 0.52) * 5.2;
+            let ahead = -(0.56 * x + 0.82 * y) > 0.0;
+            let h = if rng.chance(min(tall, 0.8)) && !ahead { rng.range(60.0, 110.0 + 130.0 * tall) } else { rng.range(9.0, 34.0) };
+            let (w, d) = if h > 50.0 { (rng.range(11.0, 18.0), rng.range(11.0, 18.0)) } else { (rng.range(12.0, 24.0), rng.range(9.0, 20.0)) };
+            let q = Frame { x, y, z: 0.0, c: 1.0, s: 0.0 };
+            m.frame = q;
+            m.tint = rng.range(-90.0, 90.0) as i8;
+            let wall = [Mat::Whitewash, Mat::Concrete, Mat::Limestone, Mat::Plaster, Mat::Steel][rng.below(5)];
+            if h > 50.0 {
+                // Bands of glass and floor, enough to give a scale.
+                let bands = (h / 8.0) as usize;
+                let g = if rng.chance(0.5) { 0.6 } else { 0.25 };
+                m.cube(Mat::Glazing, -w, -d, 0.0, w, d, h);
+                if r < 900.0 {
+                    for b in 0..bands {
+                        let z = h * (b + 1) as f64 / bands as f64;
+                        m.cube(wall, -w - g, -d - g, z - 2.4, w + g, d + g, z);
+                    }
+                } else {
+                    m.cube(wall, -w - 0.4, -d - 0.4, h * 0.94, w + 0.4, d + 0.4, h);
+                }
+            } else {
+                m.cube(wall, -w, -d, 0.0, w, d, h);
+                if r < 700.0 {
+                    m.cube(Mat::DarkMetal, -w - 0.05, -d - 0.05, h * 0.32, w + 0.05, d + 0.05, h * 0.46);
+                    m.cube(Mat::DarkMetal, -w - 0.05, -d - 0.05, h * 0.66, w + 0.05, d + 0.05, h * 0.8);
+                }
+            }
+        }
+    }
+    m.tint = 0;
+    m.place(0.0, 0.0, 0.0, 0.0);
 }
 
 /// One viaduct along each main road at its own height, ramps to the ground,

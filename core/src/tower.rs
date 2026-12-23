@@ -299,7 +299,10 @@ fn gather(d: &Design, w: &Wish, sizes: &dyn Fn(f64, usize) -> (f64, V2), fine: u
             1 | 2 | 11 => g.home = p2(s * (e + 4.0 + 5.0 * k[11]), 0.0),
             3 => {
                 g.home = p2(s * e * 1.4, 0.0);
-                g.pull[0] = p2(-s * e * 0.44, 0.0);
+                // Far enough that the middles meet.
+                let half = w.floors as f64 / 2.0;
+                let near = max(g.reach(half, p2(1.0, 0.0)), g.reach(half, p2(-1.0, 0.0)));
+                g.pull[0] = p2(-s * (e * 1.4 - near * 0.97), 0.0);
             }
             4 => {
                 g.home = p2(s * e * 1.75, 0.0);
@@ -585,7 +588,7 @@ fn tube(m: &mut Model, path: &Vec<V3>, side: &Vec<V3>, span: &dyn Fn(f64) -> V2,
         for q in 0..seg {
             let p = (q + 1) % seg;
             let under = q > 8 && q < 15;
-            let mat = if solid || under { frame } else { Mat::Glass };
+            let mat = if solid || under { frame } else { Mat::Glazing };
             m.quad(mat, rows[i][q], rows[i][p], rows[j][p], rows[j][q]);
             m.quad(mat, rows[i][q], rows[j][q], rows[j][p], rows[i][p]);
             if !solid && (q % 4 == 2 || m.lod == 0 && q % 2 == 0) {
@@ -866,7 +869,7 @@ pub fn crown(m: &mut Model, g: &Gene, z: f64, rng: &mut Rng) -> f64 {
             if steep {
                 continue;
             }
-            m.quad(Mat::Glass, a, b, d, e);
+            m.quad(Mat::Glazing, a, b, d, e);
             m.bar(s.fin_mat, a, e, 0.16, 0.24);
         }
         m.bar(if s.line || sort == 2 { Mat::Lamp } else { s.fin_mat }, tip(i, 1.0), tip(j, 1.0), 0.2, 0.24);
@@ -906,7 +909,7 @@ pub fn crown(m: &mut Model, g: &Gene, z: f64, rng: &mut Rng) -> f64 {
             let mut y = z;
             for q in 0..4 {
                 let (a, high) = (ring(0.78 - 0.19 * q as f64), tall * (0.5 - 0.06 * q as f64));
-                m.prism(Mat::Glass, &a, y, y + high);
+                m.prism(Mat::Glazing, &a, y, y + high);
                 for i in 0..n {
                     m.bar(s.fin_mat, p3(a[i].x, a[i].y, y), p3(a[i].x, a[i].y, y + high), 0.18, 0.18);
                 }
@@ -932,7 +935,7 @@ pub fn crown(m: &mut Model, g: &Gene, z: f64, rng: &mut Rng) -> f64 {
             for r in 0..rows {
                 for i in 0..n {
                     let j = (i + 1) % n;
-                    m.quad(if sort == 11 && i % 2 == 0 { s.mat } else { Mat::Glass }, net[r][i], net[r][j], net[r + 1][j], net[r + 1][i]);
+                    m.quad(if sort == 11 && i % 2 == 0 { s.mat } else { Mat::Glazing }, net[r][i], net[r][j], net[r + 1][j], net[r + 1][i]);
                     if i % 2 == 0 {
                         m.bar(s.fin_mat, net[r][i], net[r + 1][i], 0.2, 0.2);
                     }
@@ -1035,15 +1038,15 @@ pub fn skin(m: &mut Model, g: &Gene, lo: &Vec<V2>, hi: &Vec<V2>, z: f64, h: f64,
                 if s.sort == 16 && f > 0 {
                     // Folded: every panel comes to an edge in its middle.
                     let mid = (t0 + t1) / 2.0;
-                    m.quad(Mat::Glass, at(t0, foot, 0.0), at(mid, foot, 0.7), at(mid, 1.0, 0.7), at(t0, 1.0, 0.0));
-                    m.quad(Mat::Glass, at(mid, foot, 0.7), at(t1, foot, 0.0), at(t1, 1.0, 0.0), at(mid, 1.0, 0.7));
+                    m.quad(Mat::Glazing, at(t0, foot, 0.0), at(mid, foot, 0.7), at(mid, 1.0, 0.7), at(t0, 1.0, 0.0));
+                    m.quad(Mat::Glazing, at(mid, foot, 0.7), at(t1, foot, 0.0), at(t1, 1.0, 0.0), at(mid, 1.0, 0.7));
                     m.bar(s.fin_mat, at(mid, 0.0, 0.7), at(mid, 1.0, 0.7), 0.07, 0.07);
                 } else if s.sort == 17 && f > 0 {
                     // Tilted, so that each floor hangs over the one below.
-                    m.quad(Mat::Glass, at(t0, foot, 0.02), at(t1, foot, 0.02), at(t1, 1.0, 0.5), at(t0, 1.0, 0.5));
+                    m.quad(Mat::Glazing, at(t0, foot, 0.02), at(t1, foot, 0.02), at(t1, 1.0, 0.5), at(t0, 1.0, 0.5));
                     m.quad(s.fin_mat, at(t0, 1.0, 0.5), at(t1, 1.0, 0.5), at(t1, 1.0, 0.0), at(t0, 1.0, 0.0));
                 } else {
-                    m.quad(Mat::Glass, at(t0, foot, 0.0), at(t1, foot, 0.0), at(t1, 1.0, 0.0), at(t0, 1.0, 0.0));
+                    m.quad(Mat::Glazing, at(t0, foot, 0.0), at(t1, foot, 0.0), at(t1, 1.0, 0.0), at(t0, 1.0, 0.0));
                 }
             }
             if full && f > 0 {
@@ -1215,7 +1218,7 @@ pub fn podium(m: &mut Model, x: f64, y: f64, floors: usize, hall: bool, rng: &mu
         rows.push(row);
     }
     m.el(Kind::CurtainWall, "hall roof");
-    m.grid(Mat::Glass, &rows, true, 0);
+    m.grid(Mat::Glazing, &rows, true, 0);
     for j in 0..6 {
         for i in 0..28 {
             m.bar(Mat::Whitewash, rows[j][i], rows[j + 1][i], 0.14, 0.14);

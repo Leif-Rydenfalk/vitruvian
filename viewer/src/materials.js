@@ -58,6 +58,7 @@ export function makeMaterials(table) {
     m.userData.rgb = rgb
     if (glow) (m.emissive = new THREE.Color(rgb)), (m.emissiveIntensity = glow * 0.5)
     if (name === 'glass') Object.assign(m, { color: new THREE.Color(0x9fb4b4), roughness: 0.02, metalness: 0.1, transparent: true, opacity: 0.24, depthWrite: false, envMapIntensity: 1.5 })
+    if (name === 'coated glass') Object.assign(m, { roughness: 0.06, metalness: 0.92, transparent: true, opacity: 0.86, envMapIntensity: 1.6 })
     return m
   })
   const photo = live.map(m => {
@@ -70,7 +71,7 @@ export function makeMaterials(table) {
   /** Dresses the materials with these numbers. Resolves when they are done. */
   const dress = (ids, each) => Promise.all(ids.map(async i => {
     const m = live[i]
-    if (m.userData.done || m.name === 'glass') return
+    if (m.userData.done || m.name === 'glass' || m.name === 'coated glass') return
     const p = await painted(m.name, m.userData.rgb)
     if (m.userData.done) return
     m.userData.done = true
