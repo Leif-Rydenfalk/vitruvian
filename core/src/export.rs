@@ -69,7 +69,7 @@ pub fn catalogue_json() -> String {
         }
         o.push('}');
     }
-    o.push_str("],\"styles\":[");
+    o.push_str("],\"styles\":[\"invented\",");
     for (i, s) in STYLES.iter().enumerate() {
         if i > 0 {
             o.push(',');
@@ -114,7 +114,21 @@ pub fn meta_json(m: &Model) -> String {
     let mut o = String::from("{");
     field(&mut o, "title", &m.title);
     field(&mut o, "fingerprint", &fingerprint(m));
-    o.push_str(&format!("\"triangles\":{},\"facts\":[", m.triangles()));
+    o.push_str(&format!("\"triangles\":{},\"focus\":", m.triangles()));
+    match &m.focus {
+        Some(b) => {
+            o.push('[');
+            for (i, v) in b.iter().enumerate() {
+                if i > 0 {
+                    o.push(',');
+                }
+                num(&mut o, *v);
+            }
+            o.push(']');
+        }
+        None => o.push_str("null"),
+    }
+    o.push_str(",\"facts\":[");
     for (i, f) in m.facts.iter().enumerate() {
         if i > 0 {
             o.push(',');

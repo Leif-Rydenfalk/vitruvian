@@ -1,25 +1,45 @@
 import './style.css'
-import { loadCore } from './core.js'
 import { Stage } from './stage.js'
 
 const $ = s => document.querySelector(s)
 const metres = v => `${v.toFixed(1)} m`
 
-const core = await fetch(new URL('core.wasm', document.baseURI)).then(r => r.arrayBuffer()).then(loadCore).catch(e => {
+// The core runs in a worker. Each call answers with a promise.
+const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
+const asked = new Map()
+let calls = 0
+worker.onmessage = ({ data: [id, out, bad] }) => {
+  const [done, fail] = asked.get(id)
+  asked.delete(id)
+  bad ? fail(new Error(bad)) : done(out)
+}
+const ask = (name, ...args) => new Promise((...a) => {
+  asked.set(++calls, a)
+  worker.postMessage([calls, name, args])
+})
+
+const catalogue = await ask('load', new URL('core.wasm', document.baseURI).href).catch(e => {
   $('#tag').textContent = `The generator did not load (${e.message}). Reload the page to try again.`
   throw e
 })
-const { entries, styles, rules } = core.catalogue
-const stage = new Stage($('#view'), core.catalogue.materials)
-const styled = e => ['Homes', 'Work and public'].includes(e.group) && e.style
+const { entries, styles, rules } = catalogue
+const stage = new Stage($('#view'), $('#photo'), catalogue.materials, exposure)
+const isHouse = e => e.group === 'Houses'
+const styled = e => ['Homes', 'Houses', 'Work and public'].includes(e.group) && e.style
+const planned = e => ['house', 'luxury', 'farmhouse', 'student-house'].includes(e.id)
 
 const start = Object.fromEntries(new URLSearchParams(location.hash.slice(1)))
 const spec = {
-  kind: entries.some(e => e.id === start.kind) ? start.kind : 'tower-setback',
+  kind: entries.some(e => e.id === start.kind) ? start.kind : 'luxury',
   style: styles.includes(start.style) ? start.style : '',
   seed: Number.parseInt(start.seed) || 1,
   floors: Number.parseInt(start.floors) || 0,
   width: Number.parseInt(start.width) || 0,
+  beds: Number.parseInt(start.beds) || 0,
+  baths: Number.parseInt(start.baths) || 0,
+  shape: start.shape ?? '',
+  build: start.build ?? '',
+  rooms: start.rooms ?? '',
 }
 let entry
 let model
@@ -63,7 +83,7 @@ $('#find').oninput = ev => {
 for (const s of styles) $('#style').add(new Option(s[0].toUpperCase() + s.slice(1).replace('-', ' '), s))
 
 function choose(id) {
-  Object.assign(spec, { kind: id, style: '', seed: 1, floors: 0, width: 0 })
+  Object.assign(spec, { kind: id, style: '', seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: '', build: '', rooms: '' })
   make(false)
 }
 
@@ -80,30 +100,54 @@ function dial(key) {
   box.querySelector('output').textContent = spec[key]
 }
 
-function make(keep) {
+const request = () => Object.fromEntries(Object.entries(spec).filter(([k, v]) => {
+  if (!v) return false
+  if (k === 'style') return styled(entry)
+  if (k === 'floors' || k === 'width') return entry[k][0]
+  if (k === 'beds' || k === 'baths') return planned(entry)
+  if (['shape', 'build', 'rooms'].includes(k)) return isHouse(entry)
+  return true
+}))
+
+let turn = 0
+async function make(keep) {
   entry = entries.find(e => e.id === spec.kind)
   dial('floors')
   dial('width')
   $('#style-box').hidden = !styled(entry)
   if (styled(entry)) spec.style ||= entry.style
   $('#style').value = spec.style
-  const ask = Object.fromEntries(Object.entries(spec).filter(([k, v]) => v && (k !== 'style' || styled(entry)) && (!['floors', 'width'].includes(k) || entry[k][0])))
-  const t = performance.now()
-  model = core.build(ask)
-  const took = performance.now() - t
-  stage.show(model, keep)
-  history.replaceState(null, '', `#${new URLSearchParams(ask)}`)
-  for (const b of $('#types').querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.id === spec.kind)
+  $('#brief').hidden = !isHouse(entry)
+  for (const k of ['beds', 'baths']) {
+    $(`#${k}`).value = spec[k] || ''
+    $(`#${k}-box`).hidden = !planned(entry)
+  }
+  for (const k of ['shape', 'build']) $(`#${k}`).value = spec[k]
+  drawExtras()
+  const now = ++turn
+  const wanted = request()
   $('#name h2').textContent = entry.name
   $('#name p').textContent = entry.place
+  for (const b of $('#types').querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.id === spec.kind)
+  document.body.classList.add('busy')
+  const made = await ask('build', wanted).catch(e => say(`This one could not be built (${e.message}). Try another variation.`))
+  if (now !== turn) return
+  document.body.classList.remove('busy')
+  if (!made) return
+  model = made
+  const took = model.took
+  const back = keep && !stage.walk
+  press('#ghost', false)
+  if (stage.ghost) stage.setGhost(false)
+  stage.show(model, back)
+  history.replaceState(null, '', `#${new URLSearchParams(wanted)}`)
   document.title = `${entry.name}, Vitruvian`
   cut = null
   $('#ruler').hidden = stage.settlement
   $('#cut').max = stage.box.max.z.toFixed(2)
   $('#cut').value = $('#cut').max
-  press('#ghost', false)
   press('#walk', false)
-  $('#ghost').onclick.off?.()
+  drawRooms()
   closePlan()
   $('#plan-of').disabled = !model.spaces.length
   $('#export [value=svg]').disabled = !model.spaces.length
@@ -148,6 +192,18 @@ $('#cut').oninput = e => {
   drawRuler()
   if (pressed('#plan-of')) drawPlan()
 }
+// Once the ruler is let go, the core cuts the model itself, so that walls and
+// floors show their solid section.
+$('#cut').onchange = async () => {
+  const now = ++turn
+  const box = stage.box
+  const at = cut
+  const made = await ask('build', at === null ? request() : { ...request(), cut: at.toFixed(2) })
+  if (now !== turn) return
+  stage.show(made, true)
+  stage.box = box
+  drawRuler()
+}
 addEventListener('resize', drawRuler)
 
 const storeyAt = z => {
@@ -155,9 +211,9 @@ const storeyAt = z => {
   model.storeys.forEach((s, i) => s[0] <= z && (f = i))
   return f
 }
-function drawPlan() {
+async function drawPlan() {
   const f = cut === null ? 0 : storeyAt(cut)
-  $('#plan div').innerHTML = core.plan(f)
+  $('#plan div').innerHTML = await ask('plan', f)
   say(`Floor ${f}. Move the red line to see another storey.`)
 }
 function closePlan() {
@@ -169,6 +225,77 @@ $('#plan-of').onclick = () => {
   $('#plan').hidden = false
   press('#plan-of', true)
   drawPlan()
+}
+
+// The brief of a house: rooms, outline and structure.
+for (const k of ['beds', 'baths']) $(`#${k}`).onchange = e => {
+  spec[k] = Number(e.target.value) || 0
+  make(true)
+}
+for (const k of ['shape', 'build']) $(`#${k}`).onchange = e => {
+  spec[k] = e.target.value
+  make(true)
+}
+const EXTRA = ['library', 'study', 'gym', 'home cinema', 'music room', 'playroom', 'nursery', 'studio', 'spa', 'wine cellar', 'garage', 'breakfast room', 'family room', 'drawing room', 'pantry', 'laundry', 'chapel', 'tatami room', 'workshop', 'shop']
+for (const r of EXTRA) $('#extra').add(new Option(r[0].toUpperCase() + r.slice(1), r))
+const extras = () => spec.rooms.split(',').filter(Boolean)
+$('#extra').onchange = e => {
+  spec.rooms = [...extras(), e.target.value].join(',')
+  e.target.value = ''
+  make(true)
+}
+function drawExtras() {
+  $('#extras').replaceChildren(...extras().map((r, i) => {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.textContent = `${r.split(':')[0]} ×`
+    b.title = `Remove the ${r.split(':')[0]}`
+    b.onclick = () => {
+      spec.rooms = extras().filter((_, k) => k !== i).join(',')
+      make(true)
+    }
+    return b
+  }))
+}
+
+// Rooms to stand in.
+function drawRooms() {
+  const s = $('#room')
+  s.replaceChildren(new Option('Choose a room', ''))
+  const byFloor = new Map()
+  model.spaces.forEach((r, i) => byFloor.set(r[1], [...(byFloor.get(r[1]) ?? []), [r, i]]))
+  for (const [f, list] of [...byFloor].slice(0, 12)) {
+    const g = document.createElement('optgroup')
+    g.label = f === 0 ? 'Ground floor' : `Floor ${f}`
+    for (const [r, i] of list.slice(0, 60)) g.append(new Option(`${r[0][0].toUpperCase()}${r[0].slice(1)}, ${Math.round(r[2])} m²`, i))
+    s.append(g)
+  }
+  $('#room-box').hidden = !model.spaces.length
+}
+let corner = 0
+function visit(i, next) {
+  corner = next ? corner + 1 : 0
+  closePlan()
+  stage.enterRoom(model.spaces[i], corner)
+  press('#walk', true)
+  $('#corner').hidden = false
+  say('Drag to look, W A S D to walk.')
+}
+$('#room').onchange = e => e.target.value && visit(Number(e.target.value))
+$('#corner').onclick = () => visit(Number($('#room').value), true)
+
+// The path tracer reports how far along the picture is.
+function exposure(stage, part) {
+  const bar = $('#exposure')
+  bar.hidden = stage === 'none' || stage === 'done'
+  bar.value = stage === 'rendering' ? part : 0
+  bar.title = { building: 'Preparing the picture', compiling: 'Preparing the picture', rendering: 'Tracing light', denoising: 'Removing noise' }[stage] ?? ''
+}
+$('#photos').onclick = () => {
+  stage.photoOn = !pressed('#photos')
+  press('#photos', stage.photoOn)
+  stage.moved()
+  if (!stage.photoOn) $('#exposure').hidden = true
 }
 
 // Controls.
@@ -206,10 +333,11 @@ $('#ghost').onclick = () => {
   press('#ghost', on)
   stage.setGhost(on)
 }
-$('#ghost').onclick.off = () => stage.setGhost(false)
 $('#walk').onclick = () => {
   if (stage.walk) {
     stage.leave()
+    $('#room').value = ''
+    $('#corner').hidden = true
     press('#walk', false)
     return say('')
   }
@@ -222,9 +350,13 @@ $('#walk').onclick = () => {
 $('#reset').onclick = () => {
   if (stage.walk) $('#walk').click()
   closePlan()
-  cut = null
-  $('#cut').value = $('#cut').max
-  stage.setCut(null)
+  $('#room').value = ''
+  if (cut !== null) {
+    cut = null
+    $('#cut').value = $('#cut').max
+    stage.setCut(null)
+    $('#cut').onchange()
+  }
   drawRuler()
   stage.home()
 }
@@ -269,9 +401,9 @@ $('#export').onchange = async e => {
   const type = e.target.value
   e.target.value = ''
   const data = {
-    glb: () => stage.glb(), obj: () => core.obj(), ifc: () => core.ifc(),
-    svg: () => core.plan(cut === null ? 0 : storeyAt(cut)),
-    png: () => new Promise(done => stage.canvas.toBlob(done)),
+    glb: () => stage.glb(), obj: () => ask('obj'), ifc: () => ask('ifc'),
+    svg: () => ask('plan', cut === null ? 0 : storeyAt(cut)),
+    png: () => stage.picture(),
   }[type]
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([await data()]))
@@ -284,4 +416,4 @@ $('#export').onchange = async e => {
 clock()
 make(false)
 // For tests and screenshots.
-window.vitruvian = { core, stage, choose, spec, make }
+window.vitruvian = { ask, stage, choose, spec, make }

@@ -14,6 +14,8 @@
 </nav>
 <main>
   <canvas id="view" tabindex="0" aria-label="3D view of the building"></canvas>
+  <canvas id="photo" aria-hidden="true"></canvas>
+  <progress id="exposure" max="1" value="0" hidden></progress>
   <button id="open-index" type="button">Types</button>
   <p id="tag" role="status"></p>
   <div id="ruler" hidden>
@@ -31,7 +33,18 @@
     <label>Sun<input id="sun" type="range" min="6.5" max="17.5" step="0.25" value="10"><output></output></label>
     <button id="again" type="button">New variation</button>
   </section>
+  <section id="brief" hidden>
+    <label id="beds-box">Bedrooms<select id="beds"><option value="">Usual</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+    <label id="baths-box">Bathrooms<select id="baths"><option value="">Usual</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+    <label>Outline<select id="shape"><option value="">Usual</option><option value="block">Block</option><option value="L">L shape</option><option value="U">U shape</option><option value="court">Courtyard</option></select></label>
+    <label>Structure<select id="build"><option value="">Usual</option><option value="timber frame">Timber frame</option><option value="brick">Brick</option><option value="stone">Stone</option><option value="earth">Earth</option><option value="solid timber panels">Solid timber panels</option><option value="concrete">Concrete</option><option value="steel frame">Steel frame</option></select></label>
+    <label>Add a room<select id="extra"><option value="">Choose</option></select></label>
+    <div id="extras"></div>
+  </section>
   <section id="views">
+    <label id="room-box">Look inside<select id="room"></select></label>
+    <button id="corner" type="button" hidden>Next corner</button>
+    <button id="photos" type="button" aria-pressed="true">Photo</button>
     <button id="walk" type="button" aria-pressed="false">Walk</button>
     <button id="ghost" type="button" aria-pressed="false">X-ray</button>
     <button id="plan-of" type="button" aria-pressed="false">Floor plan</button>

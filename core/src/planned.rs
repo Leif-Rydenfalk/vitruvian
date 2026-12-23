@@ -4,6 +4,7 @@ use crate::kit::*;
 use crate::math::*;
 use crate::model::*;
 use crate::rules;
+use crate::tower;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Cover {
@@ -12,6 +13,8 @@ pub enum Cover {
     Hip(Mat, f64),
     Mansard,
     Song,
+    /// A thin flat roof that reaches out over the walls.
+    Eaves,
 }
 
 #[derive(Clone, Copy)]
@@ -38,19 +41,23 @@ pub struct Style {
     pub frame: bool,
     pub hood: bool,
     pub shutters: bool,
+    /// A second cladding, for some of the volumes.
+    pub accent: Mat,
+    /// Sun screens before some windows: 0 none, 1 upright fins, 2 louvres.
+    pub screen: u8,
 }
 
 const PLAIN: Style = Style {
     name: "international", wall: Mat::Whitewash, trim: Mat::Whitewash, ground: Mat::Concrete, bay: 3.0, ratio: 0.8,
     sill: 0.85, head: 2.4, top: Top::Flat, across: 3, up: 1, cover: Cover::Flat, balcony: 0, cornice: false,
-    piers: false, band: false, quoins: false, frame: false, hood: false, shutters: false,
+    piers: false, band: false, quoins: false, frame: false, hood: false, shutters: false, accent: Mat::Whitewash, screen: 0,
 };
 
 pub const STYLES: [Style; 20] = [
     PLAIN,
     Style { name: "bauhaus", wall: Mat::Plaster, trim: Mat::Steel, ratio: 0.88, across: 4, up: 2, balcony: 2, ..PLAIN },
     Style { name: "brutalist", wall: Mat::Concrete, trim: Mat::Concrete, ratio: 0.6, across: 1, bay: 3.6, piers: true, band: true, balcony: 2, ..PLAIN },
-    Style { name: "contemporary", wall: Mat::Timber, trim: Mat::DarkTimber, ground: Mat::Concrete, ratio: 0.62, sill: 0.3, across: 2, balcony: 2, ..PLAIN },
+    Style { name: "contemporary", wall: Mat::Timber, trim: Mat::DarkMetal, ground: Mat::Limestone, bay: 3.4, ratio: 0.9, sill: 0.05, head: 2.62, across: 2, balcony: 2, cover: Cover::Eaves, ..PLAIN },
     Style { name: "art-deco", wall: Mat::Limestone, trim: Mat::Limestone, ground: Mat::Granite, bay: 2.4, ratio: 0.52, up: 2, across: 2, piers: true, cornice: true, ..PLAIN },
     Style { name: "haussmann", wall: Mat::Limestone, trim: Mat::Limestone, ground: Mat::Limestone, bay: 2.6, ratio: 0.46, sill: 0.12, head: 2.5, across: 2, up: 3, cover: Cover::Mansard, balcony: 1, cornice: true, band: true, hood: true, ..PLAIN },
     Style { name: "georgian", wall: Mat::Brick, trim: Mat::Limestone, ground: Mat::Limestone, bay: 2.6, ratio: 0.42, sill: 0.75, head: 2.45, across: 3, up: 4, cover: Cover::Hip(Mat::Slate, 0.55), cornice: true, band: true, quoins: true, hood: true, ..PLAIN },
@@ -70,6 +77,9 @@ pub const STYLES: [Style; 20] = [
 ];
 
 pub fn style(name: &str) -> Style {
+    if name == "invented" {
+        return Style { name: "invented", ..PLAIN };
+    }
     for s in STYLES.iter() {
         if s.name == name {
             return *s;
@@ -78,10 +88,131 @@ pub fn style(name: &str) -> Style {
     PLAIN
 }
 
+/// What walls of each kind can do, which bounds what a style may ask.
+struct Build {
+    wall: Mat,
+    /// Widest opening before the wall needs a frame.
+    span: f64,
+    /// Window share of a bay that the wall can lose.
+    open: f64,
+    arch: bool,
+    /// Lowest and highest slope that its usual roofs take.
+    modern: f64,
+    mates: [Mat; 3],
+}
+const BUILDS: [Build; 9] = [
+    Build { wall: Mat::Timber, span: 3.0, open: 0.9, arch: false, modern: 0.7, mates: [Mat::Whitewash, Mat::Stone, Mat::DarkTimber] },
+    Build { wall: Mat::DarkTimber, span: 3.0, open: 0.9, arch: false, modern: 0.7, mates: [Mat::Plaster, Mat::Timber, Mat::Granite] },
+    Build { wall: Mat::Brick, span: 2.2, open: 0.6, arch: true, modern: 0.4, mates: [Mat::Limestone, Mat::DarkTimber, Mat::Whitewash] },
+    Build { wall: Mat::Stone, span: 1.6, open: 0.42, arch: true, modern: 0.3, mates: [Mat::Timber, Mat::Whitewash, Mat::Limestone] },
+    Build { wall: Mat::Limestone, span: 2.4, open: 0.6, arch: true, modern: 0.5, mates: [Mat::Timber, Mat::DarkMetal, Mat::Bronze] },
+    Build { wall: Mat::Whitewash, span: 3.4, open: 0.9, arch: true, modern: 0.7, mates: [Mat::Timber, Mat::Stone, Mat::Concrete] },
+    Build { wall: Mat::Plaster, span: 3.0, open: 0.8, arch: true, modern: 0.6, mates: [Mat::Brick, Mat::Timber, Mat::Stone] },
+    Build { wall: Mat::Concrete, span: 3.4, open: 0.94, arch: false, modern: 1.0, mates: [Mat::Timber, Mat::DarkMetal, Mat::Limestone] },
+    Build { wall: Mat::Mudbrick, span: 1.2, open: 0.3, arch: true, modern: 0.1, mates: [Mat::Timber, Mat::Plaster, Mat::Stone] },
+];
+
+/// Designs a style within what its material allows. `wall` fixes the
+/// material, `span` is how far beams reach and `snow` how much the roof has
+/// to shed, both from the request or drawn from the seed.
+pub fn invent(wall: Option<Mat>, span: f64, snow: f64, rng: &mut Rng) -> Style {
+    let mut i = rng.below(BUILDS.len() - 1);
+    if let Some(w) = wall {
+        for k in 0..BUILDS.len() {
+            if BUILDS[k].wall == w || (w == Mat::Oak && BUILDS[k].wall == Mat::Timber) {
+                i = k;
+            }
+        }
+    }
+    let b = &BUILDS[i];
+    let modern = rng.chance(b.modern);
+    // How open and how ornate: the two choices that the rest follow.
+    let open = if modern { rng.range(0.62, 1.0) } else { rng.range(0.3, 0.62) } * b.open;
+    let rich = if modern { rng.range(0.0, 0.25) } else { rng.range(0.1, 1.0) };
+    let mate = b.mates[rng.below(3)];
+    let other = b.mates[rng.below(3)];
+    let bay = limit(min(b.span / max(open, 0.3), span * 0.72), 2.1, 4.2);
+    let tall = open > 0.55;
+    let sill = if tall { if rng.chance(0.75) { 0.05 } else { 0.45 } } else { rng.range(0.55, 0.95) };
+    let slope = 0.3 + 0.95 * snow + rng.range(-0.08, 0.12);
+    let tile = match rng.below(4) {
+        0 => Mat::ClayTile,
+        1 | 2 => Mat::Slate,
+        _ => if snow > 0.3 && !modern { Mat::Thatch } else { Mat::DarkMetal },
+    };
+    let cover = if modern && snow < 0.55 {
+        if rng.chance(0.62) { Cover::Eaves } else { Cover::Flat }
+    } else if snow < 0.12 && !modern {
+        Cover::Flat
+    } else if rng.chance(0.7) {
+        Cover::Gable(if modern { Mat::DarkMetal } else { tile }, slope)
+    } else {
+        Cover::Hip(tile, min(slope, 0.7))
+    };
+    let metal = [Mat::DarkMetal, Mat::DarkMetal, Mat::Bronze, Mat::Oak][rng.below(4)];
+    let top = if b.arch && !modern && rng.chance(0.5) { [Top::Segment, Top::Round, Top::Pointed][rng.below(3)] } else { Top::Flat };
+    Style {
+        name: "invented", wall: b.wall, trim: if modern { metal } else { mate },
+        ground: if rng.chance(0.55) { b.wall } else { other }, accent: mate,
+        bay, ratio: open, sill, head: if modern { rng.range(2.45, 2.75) } else { rng.range(2.15, 2.5) }, top,
+        across: if modern { 1 + rng.below(3) as u8 } else { 2 + rng.below(2) as u8 }, up: if modern { 1 } else { 1 + rng.below(4) as u8 },
+        cover, balcony: if modern && rng.chance(0.5) { 2 } else { 0 },
+        cornice: rich > 0.62, piers: rng.chance(rich * 0.4), band: rng.chance(rich * 0.8), quoins: rich > 0.5 && rng.chance(0.4),
+        frame: false, hood: rich > 0.55 && top == Top::Flat, shutters: !modern && rng.chance(0.35),
+        screen: if modern && rng.chance(0.65) { 1 + rng.below(2) as u8 } else { 0 },
+    }
+}
+
+/// Fins or louvres that stand before a stretch of wall.
+pub fn screen(m: &mut Model, mat: Mat, sort: u8, a: V2, b: V2, z: f64, h: f64) {
+    let l = along(a, b);
+    m.el(Kind::Ornament, "sun screen");
+    let v = 0.42;
+    for zz in [z + 0.02, z + h - 0.1] {
+        m.block(Mat::DarkMetal, &l, 0.0, l.l, v - 0.03, v + 0.03, zz, zz + 0.08);
+    }
+    if sort == 1 {
+        let n = max(1.0, (l.l / 0.17).floor());
+        for i in 0..n as usize + 1 {
+            let u = limit(l.l * i as f64 / n, 0.02, l.l - 0.02);
+            m.block(mat, &l, u - 0.02, u + 0.02, v - 0.06, v + 0.06, z + 0.1, z + h - 0.1);
+        }
+    } else {
+        let n = max(1.0, ((h - 0.2) / 0.14).floor());
+        for i in 0..n as usize {
+            let zz = z + 0.12 + (h - 0.24) * (i as f64 + 0.5) / n;
+            m.block(mat, &l, 0.0, l.l, v - 0.05, v + 0.05, zz - 0.015, zz + 0.015);
+        }
+    }
+}
+
 pub const NONE: usize = 888_888_888;
 
 /// One storey of outside wall. Each segment is a stretch that belongs to one
 /// room, and gets windows of its own that never cross a partition.
+/// Curtains drawn back at both sides of the larger windows.
+fn curtains(m: &mut Model, l: &Line, segs: &[(f64, f64, usize)], opens: &[Open], z: f64) {
+    m.el(Kind::Furniture, "curtains");
+    for s in segs.iter() {
+        if s.2 >= NONE || !m.spaces[s.2].habitable || m.spaces[s.2].name.contains("kitchen") || m.spaces[s.2].name == "gym" {
+            continue;
+        }
+        for o in opens.iter() {
+            if o.u < s.0 || o.u > s.1 || o.w < 1.1 || o.fill == Fill::Door {
+                continue;
+            }
+            let (u0, u1) = (max(o.u - o.w / 2.0 - 0.22, s.0 + 0.1), min(o.u + o.w / 2.0 + 0.22, s.1 - 0.1));
+            let top = z + o.head + 0.09;
+            let foot = if o.sill > 0.4 { z + o.sill - 0.12 } else { z + 0.02 };
+            m.block(m.sash, l, u0 - 0.05, u1 + 0.05, -0.285, -0.26, top, top + 0.025);
+            let w = min(0.42, o.w * 0.17);
+            for (a, b) in [(u0, u0 + w), (u1 - w, u1)] {
+                crate::furnish::drape(m, Mat::Curtain, l.at(a, -0.27, foot), l.at(b, -0.27, foot), top - foot, 5, 0.032);
+            }
+        }
+    }
+}
+
 pub fn facade(m: &mut Model, st: &Style, a: V2, b: V2, z: f64, h: f64, segs: &[(f64, f64, usize)], entry: f64, level: usize, last: bool, light: bool) {
     let l = along(a, b);
     let mut opens: Vec<Open> = Vec::new();
@@ -98,6 +229,23 @@ pub fn facade(m: &mut Model, st: &Style, a: V2, b: V2, z: f64, h: f64, segs: &[(
                 opens.push(Open { u: (u1 + entry + 0.75) / 2.0, ..k });
                 if room < NONE {
                     m.spaces[room].glazing += 2.0 * w * (head - st.sill);
+                }
+            } else {
+                // A window in the longer stretch beside the door.
+                let half = if wide > 3.0 { 0.75 } else { 0.53 };
+                let (l, r) = (entry - half - u0, u1 - entry - half);
+                let w = min(max(l, r) - 0.55, 3.2);
+                if w > 0.55 {
+                    let u = if l > r { u0 + l / 2.0 } else { u1 - r / 2.0 };
+                    let k = Open { u, w, sill: st.sill, head, top: st.top, fill: Fill::Window(if w < 1.0 { 1 } else { st.across }, st.up) };
+                    if l > r {
+                        opens.insert(opens.len() - 1, k);
+                    } else {
+                        opens.push(k);
+                    }
+                    if room < NONE {
+                        m.spaces[room].glazing += w * (head - st.sill) - w * arch_rise(st.top, w) * 0.22;
+                    }
                 }
             }
             continue;
@@ -126,6 +274,9 @@ pub fn facade(m: &mut Model, st: &Style, a: V2, b: V2, z: f64, h: f64, segs: &[(
     }
     let mat = if level == 0 { st.ground } else { st.wall };
     m.wall(Kind::Wall, mat, a, b, z, h, 0.36, &opens);
+    if m.leaves > 0 && m.lod == 0 && m.lining == Some(Mat::Partition) {
+        curtains(m, &l, segs, &opens, z);
+    }
     let v = 0.18;
     m.el(Kind::Ornament, "facade trim");
     if m.lod > 0 {
@@ -332,7 +483,17 @@ fn way(m: &mut Model, a: usize, b: usize, x: f64, y: f64, w: f64) {
     m.link(a, b, x, y, w);
 }
 
-fn put_roof(m: &mut Model, st: &Style, x0: f64, y0: f64, x1: f64, y1: f64, z: f64) -> f64 {
+/// The flat roof of a modern house: timber below, metal at the edge, gravel
+/// on top.
+pub fn eaves(m: &mut Model, r: [f64; 4], z: f64, holes: &Vec<[f64; 4]>) {
+    m.el(Kind::Roof, "roof slab");
+    deck(m, Mat::Timber, r, z, z + 0.04, holes);
+    deck(m, Mat::DarkMetal, r, z + 0.04, z + 0.32, holes);
+    let i = [r[0] + 0.15, r[1] + 0.15, r[2] - 0.15, r[3] - 0.15];
+    deck(m, Mat::Granite, i, z + 0.32, z + 0.36, holes);
+}
+
+pub fn put_roof(m: &mut Model, st: &Style, x0: f64, y0: f64, x1: f64, y1: f64, z: f64) -> f64 {
     let e = 0.18;
     match st.cover {
         Cover::Flat => {
@@ -343,6 +504,10 @@ fn put_roof(m: &mut Model, st: &Style, x0: f64, y0: f64, x1: f64, y1: f64, z: f6
                 m.wall(Kind::Wall, st.wall, c[i], c[(i + 1) % 4], z + 0.3, 1.07, 0.25, &[]);
             }
             z + 1.37
+        }
+        Cover::Eaves => {
+            eaves(m, [x0 - 1.15, y0 - 1.15, x1 + 1.15, y1 + 1.15], z, &Vec::new());
+            z + 0.36
         }
         Cover::Gable(mat, slope) => {
             if x1 - x0 >= y1 - y0 {
@@ -498,7 +663,7 @@ pub fn house(m: &mut Model, st: &Style, w: f64, d: f64, floors: usize, rng: &mut
     m.storey = floors as i32 - 1;
     let yf = y0 - jetty * (floors as f64 - 1.0);
     let top = put_roof(m, st, x0, yf, x1, y1, z);
-    if st.cover != Cover::Flat && st.cover != Cover::Song {
+    if st.cover != Cover::Flat && st.cover != Cover::Song && st.cover != Cover::Eaves {
         chimney(m, x0 + 0.45, -d / 4.0, z, top + 0.9);
         if w > 11.0 || rng.chance(0.4) {
             chimney(m, x1 - 0.45, d / 4.0, z, top + 0.7);
@@ -760,7 +925,7 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
         z += h;
     }
     let top = put_roof(m, st, x0, y0, x1, y1, z);
-    if st.cover == Cover::Flat {
+    if st.cover == Cover::Flat || st.cover == Cover::Eaves {
         m.el(Kind::Roof, "plant room");
         let mat = if st.wall == Mat::Concrete { Mat::Concrete } else { Mat::Steel };
         m.cube(mat, -bank / 2.0 - 1.5, c0 - 1.0, z + 0.3, bank / 2.0 + 1.5, c1 + 3.0, z + 3.2);
@@ -870,6 +1035,8 @@ pub enum Form {
     Triangle,
     Organic,
     Diagrid,
+    /// Found by search.
+    Made,
 }
 
 /// The outline of a tower at a share `t` of its height.
@@ -943,7 +1110,15 @@ fn self_quad(m: &mut Model, a: V3, b: V3, c: V3, d: V3) {
 }
 
 /// A tower around a core of lifts and two exit stairs.
+/// A tower that the engine designs within a wish. Only the size of the core
+/// is worked out here first, since the lifts follow from the floor area.
+pub fn made(m: &mut Model, wish: &tower::Wish, rng: &mut Rng) -> f64 {
+    tall(m, &style("international"), Form::Made, wish.floors, wish.width, wish.homes, Some(wish), rng)
+}
 pub fn tower(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes: bool, rng: &mut Rng) -> f64 {
+    tall(m, st, form, floors, width, homes, None, rng)
+}
+fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes: bool, wish: Option<&tower::Wish>, rng: &mut Rng) -> f64 {
     let floors = if floors < 8 { 8 } else { floors };
     let h = if homes { 3.3 } else { 4.0 };
     let clear = h - 0.45;
@@ -977,6 +1152,10 @@ pub fn tower(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, h
             w = max(width, root(cw * cw + cd * cd) + 8.0);
             // A wide floor grows long, so that daylight still reaches in.
             d = min(w, (cd + 25.0) / 0.72);
+        } else if form == Form::Made {
+            // Wide enough for the core and a ring of rooms around it.
+            w = max(width, root((cw + 14.0) * (cd + 14.0)));
+            d = w;
         } else if form == Form::Triangle {
             w = max(width, cw * 1.75);
             d = w;
@@ -988,6 +1167,7 @@ pub fn tower(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, h
             Form::Round | Form::Diagrid | Form::Organic => 0.785,
             Form::Triangle => 0.72,
             Form::Setback => 0.42,
+            Form::Made => 0.92,
             Form::Taper => 0.67,
             _ => 1.0,
         };
@@ -1006,6 +1186,13 @@ pub fn tower(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, h
         lifts = gx * gy * 8;
     }
     let gross = w * d * fill * floors as f64;
+    let gene = match wish {
+        Some(q) => {
+            let q = tower::Wish { floors, width: w, core: p2(cw / 2.0, cd / 2.0), ..*q };
+            Some(tower::design(&q, if m.lod == 0 { 56 } else { 26 }, if m.lod == 0 { 260 } else { 90 }, rng))
+        }
+        None => None,
+    };
     let (kx0, kx1) = (-cw / 2.0, cw / 2.0);
     let (ky0, ky1) = (-cd / 2.0, cd / 2.0);
     let street = 30.48;
@@ -1023,8 +1210,14 @@ pub fn tower(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, h
     let mut z = 0.3;
     m.storey = 0;
     m.el(Kind::Footing, "plinth");
-    m.drum(Mat::Paving, 0.0, 0.0, w * 0.95, -0.1, 0.0, 64);
-    m.cube(Mat::Granite, -w / 2.0 - 0.3, -d / 2.0 - 0.3, -0.4, w / 2.0 + 0.3, d / 2.0 + 0.3, if form == Form::Box || masonry { 0.28 } else { 0.05 });
+    if gene.is_none() {
+        m.drum(Mat::Paving, 0.0, 0.0, w * 0.95, -0.1, 0.0, 64);
+    }
+    if let Some(g) = &gene {
+        m.prism(Mat::Granite, &g.plate(0.0), -0.4, 0.05);
+    } else {
+        m.cube(Mat::Granite, -w / 2.0 - 0.3, -d / 2.0 - 0.3, -0.4, w / 2.0 + 0.3, d / 2.0 + 0.3, if form == Form::Box || masonry { 0.28 } else { 0.05 });
+    }
     let seed = rng.range(0.0, 6.0);
     let mut inset = 0.0;
     let mut prior = (-w / 2.0, -d / 2.0, w / 2.0, d / 2.0);
@@ -1078,8 +1271,34 @@ pub fn tower(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, h
             }
             prior = r;
         } else {
-            lo = outline(form, w, d, t0, seed);
-            hi = outline(form, w, d, t1, seed);
+            if let Some(g) = &gene {
+                lo = g.plate(f as f64);
+                let next = g.plate(min((f + 1) as f64, floors as f64 - 0.01));
+                // A jump is a step in the building, and a small change a lean.
+                let mut jump = 0.0;
+                for i in 0..lo.len() {
+                    jump = max(jump, dist2(lo[i], next[i]));
+                }
+                if jump > 1.0 && f + 1 < floors {
+                    tower::step_back(m, &lo, &next, z + h, rng);
+                    hi = lo.clone();
+                } else {
+                    hi = next;
+                }
+                let q = wish.map(|w| w.podium).unwrap_or((0, 0.0, 0.0));
+                if f < q.0 {
+                    let base = tower::foot(g, q.1, q.2);
+                    m.el(Kind::Slab, "podium slab");
+                    m.prism(Mat::Partition, &base, z - 0.3, z - 0.02);
+                    tower::skin(m, g, &base, &base, z, h, f);
+                    if f + 1 == q.0 {
+                        tower::step_back(m, &base, &g.plate(q.0 as f64), z + h, rng);
+                    }
+                }
+            } else {
+                lo = outline(form, w, d, t0, seed);
+                hi = outline(form, w, d, t1, seed);
+            }
         }
         // The wide floors at the foot hold more than 500 people, and need more
         // than the two stairs of the core.
@@ -1129,6 +1348,11 @@ pub fn tower(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, h
             };
             ex = max(w / 2.0 * k, kx1 + 1.0);
             ey = max(d / 2.0 * k, ky1 + 1.0);
+            if form == Form::Made {
+                let q = tower::within(&lo, p2(kx1, ky1));
+                ex = q.x;
+                ey = q.y;
+            }
         }
         if m.lod == 0 {
             let load = if homes { 18.58 } else { 13.94 };
@@ -1309,7 +1533,12 @@ pub fn tower(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, h
                 }
             }
         } else {
-            curtain(m, &lo, &hi, z, h, form == Form::Diagrid, f);
+            match &gene {
+                Some(g) => if f >= wish.map(|w| w.podium.0).unwrap_or(0) {
+                    tower::skin(m, g, &lo, &hi, z, h, f)
+                },
+                None => curtain(m, &lo, &hi, z, h, form == Form::Diagrid, f),
+            }
         }
         z += h;
     }
@@ -1337,6 +1566,10 @@ pub fn tower(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, h
         }
     }
     m.storey = floors as i32 - 1;
+    if let Some(g) = &gene {
+        tower::braces(m, g, 0.3, h);
+        return tower::crown(m, g, z);
+    }
     m.el(Kind::Roof, "roof");
     let last = if masonry { vec![p2(prior.0, prior.1), p2(prior.2, prior.1), p2(prior.2, prior.3), p2(prior.0, prior.3)] } else { outline(form, w, d, 1.0, seed) };
     m.prism(Mat::Concrete, &last, z - 0.05, z + 0.35);

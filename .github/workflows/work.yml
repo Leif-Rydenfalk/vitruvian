@@ -1,0 +1,43 @@
+name: Work in progress
+on:
+  push:
+    branches: [work]
+permissions:
+  contents: read
+concurrency:
+  group: work
+  cancel-in-progress: true
+jobs:
+  viewer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+      - run: cargo build --release -p vitruvian-wasm --target wasm32-unknown-unknown
+      - working-directory: viewer
+        run: |
+          mkdir -p public && cp ../target/wasm32-unknown-unknown/release/vitruvian_wasm.wasm public/core.wasm
+          npm install --no-audit --no-fund && npm run build && cp package-lock.json dist/lock.json
+      - uses: actions/upload-artifact@v4
+        with: { name: site, path: viewer/dist }
+  plans:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo run --release -p vitruvian --example check
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: plans, path: out }
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo test --release -p vitruvian
+  rattle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: mikamika06/rattleup@42b966a2ca8f69924090d3b66606c5a963564931
+      - run: rattle-run --release --build-only --name vitruvian -o vitruvian-rattle core

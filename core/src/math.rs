@@ -109,7 +109,11 @@ pub struct Rng {
 
 impl Rng {
     pub fn new(seed: u64) -> Rng {
-        Rng { state: seed.wrapping_mul(0x9E37_79B9_7F4A_7C15).wrapping_add(0x1234_5678_9ABC_DEF1) }
+        // Stirred first, or seed 4 would walk one step behind seed 3.
+        let mut r = Rng { state: seed.wrapping_add(0x1234_5678_9ABC_DEF1) };
+        let a = r.next();
+        let b = Rng { state: a ^ seed.wrapping_mul(0xD6E8_FEB8_6659_FD93) }.next();
+        Rng { state: b }
     }
     pub fn next(&mut self) -> u64 {
         self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);

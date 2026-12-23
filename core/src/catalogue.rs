@@ -1,13 +1,19 @@
 //! Everything that can be asked for, and the way from a request to a model.
 
 use crate::audit::audit;
+use crate::city;
 use crate::folk;
+use crate::home;
+use crate::layout;
 use crate::historic;
 use crate::math::*;
 use crate::model::*;
 use crate::modern;
 use crate::planned::*;
+use crate::region;
 use crate::settle::{self, Region};
+use crate::site;
+use crate::tower;
 
 pub struct Entry {
     pub id: &'static str,
@@ -31,7 +37,16 @@ macro_rules! entries {
 }
 
 entries! {
-    "house" "House" "Homes" "Any style" ("Storeys", 1, 4, 2), ("Width", 8, 18, 11), "georgian";
+    "house" "House" "Houses" "Any style" ("Storeys", 1, 4, 2), ("Width", 7, 24, 13), "invented";
+    "luxury" "Luxury villa" "Houses" "Any style" ("Storeys", 1, 3, 2), ("Width", 16, 34, 23), "invented";
+    "farmhouse" "Farmhouse" "Houses" "Any style" ("Storeys", 1, 3, 2), ("Width", 9, 24, 14), "invented";
+    "student-house" "Luxury student residence" "Houses" "Any style" ("Storeys", 2, 5, 4), ("Width", 14, 26, 19), "invented";
+    "hall-house" "Medieval hall house" "Houses" "England, 15th century" ("Storeys", 1, 2, 2), ("Width", 13, 24, 17), "half-timbered";
+    "burgess-house" "Medieval town house" "Houses" "Germany, 15th century" ("Storeys", 2, 5, 4), ("Width", 6, 10, 7), "half-timbered";
+    "byre-house" "Byre house" "Houses" "Europe, before 1700" NO, ("Width", 14, 26, 18), "cottage";
+    "domus" "Roman town house" "Houses" "Pompeii, 1st century" NO, ("Width", 14, 26, 18), "mediterranean";
+    "siheyuan" "Courtyard residence" "Houses" "Beijing, Ming and Qing" NO, ("Width", 14, 26, 16), "chinese";
+    "shotgun" "Shotgun house" "Houses" "New Orleans, 19th century" NO, NO, "colonial";
     "terrace" "Terraced houses" "Homes" "Any style" ("Storeys", 2, 5, 3), ("Houses", 2, 9, 5), "victorian";
     "apartments" "Apartment block" "Homes" "Any style" ("Storeys", 2, 16, 6), ("Width", 30, 90, 46), "haussmann";
     "pavilion" "Cantilevered house" "Homes" "1930s America" NO, NO, "";
@@ -40,6 +55,7 @@ entries! {
     "school" "School" "Work and public" "Any style" ("Storeys", 1, 5, 3), ("Width", 40, 100, 62), "brutalist";
     "hospital" "Hospital" "Work and public" "Any style" ("Storeys", 2, 12, 5), ("Width", 40, 100, 70), "bauhaus";
     "factory" "Sawtooth factory" "Work and public" "19th century" ("Bays", 3, 12, 7), NO, "";
+    "tower" "Skyscraper" "Towers" "Designed by the engine" ("Storeys", 12, 128, 66), ("Width", 30, 70, 54), "";
     "tower-box" "Glass office tower" "Towers" "Since the 1950s" ("Storeys", 10, 90, 38), ("Width", 30, 70, 40), "";
     "tower-setback" "Setback skyscraper" "Towers" "New York, 1916 to 1961" ("Storeys", 24, 90, 48), ("Lot", 60, 84, 64), "art-deco";
     "tower-twist" "Twisted tower" "Towers" "Since 2005" ("Storeys", 10, 90, 54), ("Width", 34, 60, 38), "";
@@ -99,6 +115,7 @@ entries! {
     "camp-steppe" "Steppe camp" "Settlements" "Mongolia" ("Yurts", 8, 40, 16), NO, "";
     "village-water" "Water village" "Settlements" "South-East Asia" ("Houses", 8, 50, 28), NO, "";
     "town" "Walled town" "Settlements" "Europe, 14th century" ("Rings", 3, 7, 4), NO, "";
+    "shenzhen" "Shenzhen district" "Settlements" "Pearl River Delta, today" ("Tallest, storeys", 40, 128, 108), ("Half size", 180, 520, 330), "";
     "city" "Modern city" "Settlements" "After 1916" ("Blocks a side", 3, 9, 6), NO, "";
 }
 
@@ -108,11 +125,23 @@ pub struct Spec {
     pub seed: u64,
     pub floors: i32,
     pub width: i32,
+    pub beds: i32,
+    pub baths: i32,
+    pub shape: String,
+    pub build: String,
+    /// Rooms to add, as `library:16,gym`.
+    pub rooms: String,
+    /// Climate: cold, mild or dry, or empty to let the seed choose.
+    pub climate: String,
+    /// Axis of the plan: straight, angled or curved, or empty.
+    pub axis: String,
+    /// Height of a section through the model, or 0.
+    pub cut: f64,
 }
 
 /// Reads `kind=house;style=georgian;seed=3;floors=2;width=11`.
 pub fn parse(text: &str) -> Spec {
-    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0 };
+    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: String::new(), build: String::new(), rooms: String::new(), climate: String::new(), axis: String::new(), cut: 0.0 };
     for part in text.split(';') {
         let mut it = part.splitn(2, '=');
         let key = it.next().unwrap_or("").trim();
@@ -123,6 +152,14 @@ pub fn parse(text: &str) -> Spec {
             "seed" => s.seed = value.parse::<u64>().unwrap_or(1),
             "floors" => s.floors = value.parse::<i32>().unwrap_or(0),
             "width" => s.width = value.parse::<i32>().unwrap_or(0),
+            "beds" => s.beds = value.parse::<i32>().unwrap_or(0),
+            "baths" => s.baths = value.parse::<i32>().unwrap_or(0),
+            "shape" => s.shape = value.to_string(),
+            "build" => s.build = value.to_string(),
+            "rooms" => s.rooms = value.to_string(),
+            "climate" => s.climate = value.to_string(),
+            "axis" => s.axis = value.to_string(),
+            "cut" => s.cut = value.parse::<f64>().unwrap_or(0.0),
             _ => {}
         }
     }
@@ -150,10 +187,179 @@ fn within(v: i32, r: (&'static str, i32, i32, i32)) -> i32 {
     }
 }
 
+/// The rooms named in a request. Unknown names are left out.
+fn extra_rooms(text: &str) -> Vec<layout::Want> {
+    let mut out = Vec::new();
+    for part in text.split(',') {
+        let mut it = part.splitn(2, ':');
+        let name = it.next().unwrap_or("").trim();
+        let area = it.next().unwrap_or("").trim().parse::<f64>().unwrap_or(0.0);
+        for r in layout::ROOMS.iter() {
+            if r.name == name && r.zone != layout::Zone::Void && out.len() < 12 {
+                let a = if area > 0.0 { limit(area, r.least, 80.0) } else { r.area };
+                out.push(layout::Want { area: a, ..*r });
+            }
+        }
+    }
+    out
+}
+
+/// A house on its plot, from the constraints in the request.
+fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &mut Rng) -> f64 {
+    let id = spec.kind.as_str();
+    let some = |v: i32, usual: i32, most: i32| (if v <= 0 { usual } else if v > most { most } else { v }) as usize;
+    let beds = some(spec.beds, if id == "luxury" { 5 } else if id == "farmhouse" { 4 } else { 3 }, 9);
+    let baths = some(spec.baths, if id == "luxury" { 4 } else { 2 }, 9);
+    let fab = home::fabric(&spec.build);
+    let fl = if fl < 1 { 1 } else if fl > fab.storeys { fab.storeys } else { fl };
+    let mut h = home::preset(id, wide, beds, baths, fl, &extra_rooms(&spec.rooms), fab);
+    match spec.shape.as_str() {
+        "block" => h.shape = home::Shape::Block,
+        "L" => h.shape = home::Shape::Ell,
+        "U" => h.shape = home::Shape::Yoo,
+        "court" => h.shape = home::Shape::Court,
+        _ => {}
+    }
+    // Cold places shed snow from steep roofs; dry ones build flat.
+    let snow = match spec.climate.as_str() {
+        "cold" => 0.95,
+        "mild" => 0.4,
+        "dry" => 0.05,
+        _ => rng.range(0.0, 0.85),
+    };
+    let made;
+    let st = if st.name == "invented" {
+        made = invent(h.fabric.wall, h.fabric.span, snow, rng);
+        &made
+    } else {
+        st
+    };
+    let free = h.today && !h.row && id != "shotgun";
+    let bent = if !free { 0 } else {
+        match spec.axis.as_str() {
+            "straight" => 0,
+            "angled" => 1,
+            "curved" => 2,
+            _ => [0, 0, 1, 2, 1][rng.below(5)],
+        }
+    };
+    if bent > 0 {
+        h.width *= 1.22;
+        h.squeeze = 0.8;
+    }
+    let p = home::plan(&h, if h.shape == home::Shape::Free { 12000 } else { 9000 }, rng);
+    m.leaves = 6500;
+    m.fact("Unmet needs", format!("{}", p.broken));
+    if bent > 0 {
+        // Turn no more sharply than the depth of the plan allows.
+        let tight = 0.25 / (p.d / 2.0);
+        let hand = if rng.chance(0.5) { 1.0 } else { -1.0 };
+        let half = p.w / 2.0;
+        m.axis = if bent == 1 {
+            // Two straight wings with a knee between them.
+            let l = min(p.w * 0.5, rng.range(4.5, 8.0));
+            let at = rng.range(-0.18, 0.18) * p.w - l / 2.0;
+            region::axis(at, &[(l, hand * min(rng.range(0.3, 0.8), tight * l))])
+        } else {
+            let k = tight * rng.range(0.45, 0.95);
+            if rng.chance(0.65) {
+                region::axis(-half, &[(p.w, hand * k * p.w)])
+            } else {
+                region::axis(-half, &[(half, hand * k * half), (half, -hand * k * half)])
+            }
+        };
+        m.fact("Axis", ["straight", "angled", "curved"][bent].to_string());
+    }
+    if !free {
+        let r = max(p.w, p.d) * 0.5;
+        m.ground(r + 34.0, Mat::Grass);
+        m.el(Kind::Road, "path");
+        let mut door = 0.0;
+        for g in p.floors[0].gates.iter() {
+            if g.b == layout::ANY {
+                door = g.mid;
+            }
+        }
+        let y = -p.d / 2.0;
+        m.cube(if h.today { Mat::Paving } else { Mat::Earth }, door - 0.9, y - 12.0, -0.05, door + 0.9, y - 0.2, 0.02);
+        if h.row {
+            // The street, and the neighbours' walls.
+            m.cube(Mat::Stone, -r - 16.0, y - 7.0, -0.1, r + 16.0, y - 0.25, 0.03);
+            for s in [-1.0, 1.0] {
+                let mut nb = home::preset(id, wide, beds, baths, fl, &Vec::new(), fab);
+                nb.row = true;
+                let q = home::plan(&nb, 1500, rng);
+                m.place(s * (p.w + q.w) / 2.0, 0.0, 0.0, 0.0);
+                far_house(m, st, &nb, &q, rng);
+                m.place(0.0, 0.0, 0.0, 0.0);
+            }
+        } else {
+            for (sx, sy) in [(-1.35, -0.55), (1.15, 0.65), (-0.85, 1.05), (1.2, -0.75), (0.1, 1.2)] {
+                let k = rng.range(6.0, 11.0);
+                m.tree(sx * (r + 6.0) + rng.range(-1.5, 1.5), sy * (r + 6.0), 0.0, k, if st.name == "nordic" { 1 } else { 0 }, rng);
+            }
+        }
+        let t = home::raise(m, st, &h, &p, rng);
+        m.look_at_rooms(t);
+        return t;
+    }
+    let t = home::raise(m, st, &h, &p, rng);
+    m.axis = Vec::new();
+    m.look_at_rooms(t);
+    let sort = if st.name == "nordic" || snow > 0.6 { 1 } else if snow < 0.15 { 2 } else { 0 };
+    let rich = if id == "luxury" { 0.75 + 0.25 * rng.unit() } else if id == "student-house" { 0.4 } else { rng.unit() * 0.5 };
+    let s = site::plot(m, st.ratio > 0.5, rich, sort, rng);
+    // Neighbours, each designed in its turn, seen from outside.
+    let mut taken: Vec<[f64; 4]> = Vec::new();
+    let mut left = s.west - 9.0;
+    let mut right = s.east + 9.0;
+    for i in 0..5 {
+        let mut nb = home::preset("house", rng.range(9.0, 14.0), 2 + rng.below(3), 1, 1 + rng.below(2), &Vec::new(), fab);
+        nb.high = rng.range(2.75, 3.05);
+        let look = invent(None, fab.span, snow, rng);
+        let q = home::plan(&nb, 700, rng);
+        let (x, up) = match i {
+            0 => (left - q.w / 2.0, true),
+            1 => (right + q.w / 2.0, true),
+            _ => ((i as f64 - 3.0) * 30.0 + rng.range(-5.0, 5.0), false),
+        };
+        if i == 0 {
+            left -= q.w;
+        } else if i == 1 {
+            right += q.w;
+        }
+        let set = rng.range(6.0, 10.0) + q.d / 2.0 + 6.2;
+        let y = if up { s.road(x) + set } else { s.road(x) - set };
+        m.place(x, y, 0.0, if up { rng.range(-0.05, 0.05) } else { PI + rng.range(-0.05, 0.05) });
+        m.tint = rng.range(-60.0, 60.0) as i8;
+        far_house(m, &look, &nb, &q, rng);
+        m.tint = 0;
+        m.place(0.0, 0.0, 0.0, 0.0);
+        taken.push([x - q.w / 2.0, y - q.d / 2.0, x + q.w / 2.0, y + q.d / 2.0]);
+    }
+    site::country(m, &s, &taken, sort, rng);
+    t
+}
+
+/// A house seen from outside only, which leaves the rooms and checks alone.
+fn far_house(m: &mut Model, st: &Style, h: &home::Home, p: &home::Plans, rng: &mut Rng) {
+    m.lod = 1;
+    let (a, b, c, d) = (m.spaces.len(), m.doors.len(), m.checks.len(), m.spots.len());
+    home::raise(m, st, h, p, rng);
+    m.spaces.truncate(a);
+    m.doors.truncate(b);
+    m.checks.truncate(c);
+    m.spots.truncate(d);
+    m.lod = 0;
+}
+
 pub fn build(spec: &Spec) -> Option<Model> {
     let e = entry(&spec.kind)?;
     let mut m = Model::new();
     let m = &mut m;
+    if spec.cut > 0.0 {
+        m.cut = spec.cut;
+    }
     let mut rng = Rng::new(spec.seed);
     let rng = &mut rng;
     let fl = within(spec.floors, e.floors) as usize;
@@ -170,17 +376,7 @@ pub fn build(spec: &Spec) -> Option<Model> {
     let marble = Mat::Marble;
     let half = PI / 2.0;
     let height = match id {
-        "house" => {
-            let d = rng.range(7.8, 9.6);
-            m.el(Kind::Road, "path");
-            m.cube(Mat::Paving, -0.7, -20.0, -0.05, 0.7, -d / 2.0 - 0.2, 0.03);
-            let t = house(m, &st, wide, d, fl, rng);
-            for (x, y) in [(-15.0, -9.0), (14.0, 8.0), (-12.0, 12.0), (15.5, -11.0)] {
-                let h = rng.range(5.0, 9.0);
-                m.tree(x + rng.range(-1.0, 1.0), y, 0.0, h, if st.name == "nordic" { 1 } else { 0 }, rng);
-            }
-            t
-        }
+        _ if e.group == "Houses" => dwelling(m, spec, &st, wide, fl, rng),
         "terrace" => {
             let n = wide as usize;
             let mut t = 0.0;
@@ -225,7 +421,30 @@ pub fn build(spec: &Spec) -> Option<Model> {
             m.ground(60.0, Mat::Paving);
             modern::factory(m, fl)
         }
-        "tower-homes" => tower(m, &st, Form::Box, fl, wide, true, rng),
+        "tower" | "tower-box" | "tower-twist" | "tower-taper" | "tower-round" | "tower-diagrid" | "tower-triangle" | "tower-organic" | "tower-homes" => {
+            let free = tower::Wish { floors: fl, width: wide, core: p2(0.0, 0.0), homes: id == "tower-homes", sides: None, twist: None, taper: None, wave: None, grid: false, reach: 1.0e9, podium: if id == "tower" { (3 + rng.below(3), wide * 0.5 + 15.0, wide * 0.5 + 13.0) } else { (0, 0.0, 0.0) } };
+            let hand = if rng.chance(0.5) { 1.0 } else { -1.0 };
+            let w = match id {
+                "tower-box" => tower::Wish { sides: Some(4), twist: Some(0.0), taper: Some(0.0), wave: Some(0.0), ..free },
+                "tower-twist" => tower::Wish { sides: Some(3 + rng.below(4)), twist: Some(hand * rng.range(1.2, 2.6)), wave: Some(0.0), ..free },
+                "tower-taper" => tower::Wish { twist: Some(0.0), taper: Some(rng.range(0.3, 0.5)), ..free },
+                "tower-round" => tower::Wish { sides: Some(0), twist: Some(0.0), wave: Some(0.0), ..free },
+                "tower-diagrid" => tower::Wish { sides: Some([0, 4, 6][rng.below(3)]), grid: true, ..free },
+                "tower-triangle" => tower::Wish { sides: Some(3), ..free },
+                "tower-organic" => tower::Wish { sides: Some(0), wave: Some(rng.range(0.08, 0.17)), ..free },
+                _ => free,
+            };
+            let keep = wide * 0.5 + 24.0;
+            m.place(0.0, 0.0, 0.0, 0.0);
+            let t = made(m, &w, rng);
+            m.look_at_rooms(t);
+            let (_, _) = city::build(m, &city::Asks { x: 210.0, y: 210.0, high: fl * 2 / 3, old: 0.2, flyover: false, keep }, rng);
+            t
+        }
+        "shenzhen" => {
+            let (t, _) = city::build(m, &city::Asks { x: wide, y: wide * 0.8, high: fl, old: 0.42, flyover: true, keep: 0.0 }, rng);
+            t
+        }
         _ if e.group == "Towers" => {
             business = true;
             let form = match id {

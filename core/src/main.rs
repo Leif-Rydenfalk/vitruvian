@@ -2,16 +2,24 @@
 
 mod audit;
 mod catalogue;
+mod city;
 mod export;
 mod folk;
+mod furnish;
 mod historic;
+mod home;
 mod kit;
+mod layout;
 mod math;
 mod model;
 mod modern;
 mod planned;
+mod plants;
+mod region;
 mod rules;
 mod settle;
+mod site;
+mod tower;
 
 const HELP: &str = "vitruvian list
 vitruvian rules
@@ -83,6 +91,23 @@ fn main() {
             }
         }
         println!("{}: {} triangles, {} elements, {} rooms, {}", model.title, model.triangles(), model.elems.len(), model.spaces.len(), export::fingerprint(&model));
+        if args[3..].iter().any(|a| a == "weigh") {
+            let mut list: Vec<(usize, String)> = Vec::new();
+            for e in model.elems.iter() {
+                let mut n = 0;
+                for r in e.ranges.iter() {
+                    n += r.count / 3;
+                }
+                match list.iter().position(|l| l.1 == e.name) {
+                    Some(i) => list[i].0 += n,
+                    None => list.push((n, e.name.clone())),
+                }
+            }
+            list.sort_by(|a, b| b.0.cmp(&a.0));
+            for l in list.iter().take(14) {
+                println!("{:>9} {}", l.0, l.1);
+            }
+        }
         for c in model.checks.iter() {
             let r = rules::rule(c.rule);
             println!("{} {}: {} tested, {} failed", if c.failed == 0 { "ok  " } else { "FAIL" }, r.text, c.tested, c.failed);
