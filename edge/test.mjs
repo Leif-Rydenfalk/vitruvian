@@ -43,4 +43,9 @@ for (const f of ['obj', 'ifc', 'svg', 'dxf', 'stl', 'usda', 'gbxml', 'cityjson',
 }
 assert.equal((await go('/vitruvian/api/file?kind=house&format=toString')).status, 400)
 assert.equal((await go('/vitruvian/api/constructor')).status, 404)
+const merged = read(await tool('design', { kind: 'merged', parts: 'castle*1,villa*1~make*4~light*3', seed: 3 }))
+assert.ok(merged.merged.length > 15 && merged.checks.failed.length === 0)
+const ruled = performance.now()
+assert.equal(read(await tool('design', { kind: 'tower', rules: 'height<180,height>140,exits>=2' })).asked.length, 3)
+console.log('rules', Math.round(performance.now() - ruled), 'ms')
 console.log('worker ok')

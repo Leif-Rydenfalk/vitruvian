@@ -196,7 +196,7 @@ fn lay(g: &Shape, b: &Merged, rng: &mut Rng) -> (Vec<Vec<Vec<Cell>>>, f64) {
         let mut sum: f64 = list.iter().map(|q| q.2).sum();
         // What is left over becomes roof terrace or common rooms.
         let top = f + 1 == g.floors && f > 0;
-        while free - sum > 0.3 * sum + 0.5 && free - sum > 3.4 {
+        while free - sum > 0.16 * sum + 0.3 && free - sum > 3.4 {
             let spare = free - sum;
             let last = spare < 15.0;
             let l = if last { spare } else { 11.0 };
@@ -482,6 +482,43 @@ pub fn build(m: &mut Model, text: &str, rng: &mut Rng) -> f64 {
                 deck(m, floor_mat, [0.0, 0.0, q.long, body], z - 0.03, z, &holes);
             }
             let (ra, rb) = (if q.ends[0] { TOWER } else { 0.0 }, q.long - if q.ends[1] { TOWER } else { 0.0 });
+            if m.lod == 0 {
+                // A white ceiling, open where a hall goes up or a stair passes.
+                let mut gaps: Vec<[f64; 4]> = Vec::new();
+                for e in 0..2 {
+                    if q.ends[e] {
+                        let x = if e == 0 { 0.0 } else { q.long - TOWER };
+                        gaps.push([x, pass, x + TOWER, body]);
+                    }
+                }
+                for c in list.iter() {
+                    let tall = c.room.map(|r| b.rooms[r].tall > 1 && floors > 1).unwrap_or(false);
+                    if c.open || (tall && !c.upper) {
+                        gaps.push([c.x0, pass, c.x1, body + out]);
+                    }
+                }
+                m.el(Kind::Slab, "ceiling");
+                if let Some((x, y)) = g.gate {
+                    if q.front && f == 0 {
+                        gaps.push([x, 0.0, y, body]);
+                    }
+                }
+                deck(m, Mat::Ceiling, [0.0, 0.0, q.long, body], z + h - 0.03, z + h - 0.005, &gaps);
+                if out > 0.0 {
+                    let open: Vec<[f64; 4]> = gaps.iter().filter(|x| x[3] > body + 0.01).copied().collect();
+                    deck(m, Mat::Ceiling, [ra, body, rb, body + out - 0.1], z + h - 0.03, z + h - 0.005, &open);
+                }
+                // Lamps along the gallery.
+                m.el(Kind::Furniture, "gallery lights");
+                let k = max(1.0, (q.long / 4.5).floor()) as usize;
+                for j in 0..k {
+                    let x = q.long * (j as f64 + 0.5) / k as f64;
+                    if gaps.iter().any(|o| x > o[0] && x < o[2] && o[1] < 0.1) {
+                        continue;
+                    }
+                    m.cube(Mat::Lamp, x - 0.5, pass / 2.0 - 0.04, z + h - 0.09, x + 0.5, pass / 2.0 + 0.04, z + h - 0.03);
+                }
+            }
             if out > 0.0 {
                 m.el(Kind::Slab, "cantilevered floor");
                 m.cube(Mat::Concrete, ra, body, z - SLAB, rb, body + out, z - 0.03);
@@ -532,12 +569,13 @@ pub fn build(m: &mut Model, text: &str, rng: &mut Rng) -> f64 {
                     m.exit_stair(x, pass + 0.12, z, rise, 1.12, false);
                 }
                 if f == 0 {
-                    let u = pass + 0.7;
-                    let _ = u;
-                    m.link(sid, OUTSIDE, if e == 0 { 0.0 } else { q.long }, u, 1.1);
+                    m.link(sid, OUTSIDE, if e == 0 { 0.0 } else { q.long }, pass + 0.7, 1.1);
                 }
                 let side = if e == 0 { 2.6 } else { q.long - 2.6 };
                 m.wall(Kind::Partition, Mat::Partition, p2(side, pass), p2(side, body), z, h, 0.16, &[]);
+                // The wall to the first room beside it.
+                let x = if e == 0 { TOWER } else { q.long - TOWER };
+                m.wall(Kind::Partition, Mat::Partition, p2(x, pass), p2(x, body), z, h, 0.18, &[]);
                 let (a, b) = if e == 0 { (2.6, TOWER) } else { (q.long - TOWER, q.long - 2.6) };
                 if i == 0 && e == 0 {
                     m.lift(a + 0.1, pass + 0.03, z - if f > 0 { SLAB } else { 0.0 }, rise, false, f == 0);
@@ -922,7 +960,7 @@ fn crown(m: &mut Model, g: &Shape, b: &Merged, cells: &[Vec<Vec<Cell>>], z: f64,
         let q = g.wings[*i];
         m.place(0.0, 0.0, 0.0, 0.0);
         m.seat(q.at.x, q.at.y, 0.0, q.quarter);
-        let up = if k < towers { v[RISE] * [1.0, 0.72, 0.6, 0.86][k % 4] } else if used { 3.0 } else { 0.0 };
+        let up = if k < towers { v[RISE] * [1.0, 0.5, 0.42, 0.68][k % 4] } else if used { 3.0 } else { 0.0 };
         let j = if towers > 0 || v[THICK] > 0.8 { 0.85 } else { 0.0 };
         let (x0, x1) = if *e == 0 { (-j, TOWER) } else { (q.long - TOWER, q.long + j) };
         let (y0, y1) = (g.pass, body + j);

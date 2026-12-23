@@ -171,6 +171,8 @@ entries! {
     "city" "Modern city" "Settlements" "Today" ("Tallest, storeys", 20, 100, 58), ("Half size", 180, 520, 300), "";
     "merged" "Merged rules" "Composed" "The rules of several building types merged into one building" NO, NO, "";
     "crag" "Castle and cliff villa" "Composed" "Castle, mountain villa and cliff house on one rock" ("Castle storeys", 4, 12, 7), ("Great tower, m", 50, 160, 92), "";
+    "art-tower" "Tower from works of art" "Composed" "Rules of art and of real towers, merged in seven ways" ("Storeys", 12, 80, 34), ("Width", 34, 60, 40), "";
+    "art-town" "Gothic future town" "Composed" "Rules of art over a whole town" ("Storeys of the towers", 20, 80, 44), ("Width", 260, 520, 380), "";
     "fusion" "Fusion" "Composed" "Any traditions in one building" ("Storeys", 16, 110, 46), ("Width", 34, 70, 46), "";
     "composed" "Composed quarter" "Composed" "Any parts together, each on a lot of its own" NO, ("Lots", 2, 30, 12), "";
     "metropolis" "Metropolis" "Settlements" "A whole city by a river" ("Tallest, m", 160, 800, 420), ("Across, m", 2000, 8000, 4000), "";
@@ -679,6 +681,8 @@ fn one(spec: &Spec) -> Option<Model> {
         }
         "merged" => crate::blend::build(m, &spec.parts, rng),
         "crag" => crag::build(m, &spec.moves, wide, fl, rng),
+        "art-tower" => crate::bloom::tower(m, &spec.parts, &spec.moves, wide, fl, rng),
+        "art-town" => crate::bloom::town(m, &spec.parts, &spec.moves, wide, fl, rng),
         "fusion" => fuse::build(m, &spec.moves, &spec.parts, wide, fl, spec.seed, rng),
         "composed" => compose::build(m, &spec.parts, wide as usize, spec.seed, rng),
         "metropolis" => metro::build(m, wide, fl as f64, rng),

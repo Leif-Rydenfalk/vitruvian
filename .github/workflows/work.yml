@@ -88,9 +88,23 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'part-land-${{ matrix.part }}', path: out }
+  edge:
+    runs-on: ubuntu-latest
+    needs: [viewer]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: part-viewer, path: got }
+      - run: mkdir -p out && set -o pipefail && node edge/test.mjs got/site/core.wasm 2>&1 | tee out/log-edge.txt
+        shell: bash
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: part-edge, path: out }
   # Results go to a branch of their own, which plain git can read.
   collect:
-    needs: [viewer, plans, tests, rattle, land]
+    needs: [viewer, plans, tests, rattle, land, edge]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -101,7 +115,7 @@ jobs:
       - env: { OUT: "${{ github.ref_name == 'work' && 'work-out' || format('out-{0}', github.ref_name) }}" }
         run: |
           cd all
-          echo "viewer ${{ needs.viewer.result }}, plans ${{ needs.plans.result }}, tests ${{ needs.tests.result }}, rattle ${{ needs.rattle.result }}, land ${{ needs.land.result }}" > jobs.txt
+          echo "viewer ${{ needs.viewer.result }}, plans ${{ needs.plans.result }}, tests ${{ needs.tests.result }}, rattle ${{ needs.rattle.result }}, land ${{ needs.land.result }}, edge ${{ needs.edge.result }}" > jobs.txt
           echo "${{ github.sha }}" > sha.txt
           git init -q -b "$OUT" && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "Results"

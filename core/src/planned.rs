@@ -1382,7 +1382,7 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
                 // Everything on the floor moves with its core.
                 m.frame = nudge(home, g.shift(f));
                 lo = fuse::plate(g, f as f64, f);
-                let next = if f + 1 < floors || g.wear.is_none() { fuse::plate(g, (f + 1) as f64, f) } else { lo.clone() };
+                let next = if f + 1 < floors || g.wear.is_none() && g.art.is_none() { fuse::plate(g, (f + 1) as f64, f) } else { lo.clone() };
                 // A jump is a step in the building, and a small change a lean.
                 let mut jump = 0.0;
                 for i in 0..lo.len() {
@@ -1669,7 +1669,7 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
             }
         } else {
             match gene {
-                Some(g) => if f >= g.podium.0 && !fuse::wear(m, g, &lo, &hi, z, h, f) {
+                Some(g) => if f >= g.podium.0 && !crate::bloom::wall(m, g, z, h, f) && !fuse::wear(m, g, &lo, &hi, z, h, f) {
                     tower::skin(m, g, &lo, &hi, z, h, f)
                 },
                 None => curtain(m, &lo, &hi, z, h, form == Form::Diagrid, f),
@@ -1703,6 +1703,9 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
     m.storey = floors as i32 - 1;
     if let Some(g) = gene {
         m.frame = home;
+        if g.art.is_some() {
+            return crate::bloom::finish(m, g, z, h);
+        }
         if g.wear.is_some() {
             return fuse::roof(m, g, z, rng);
         }
