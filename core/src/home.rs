@@ -969,9 +969,9 @@ fn inside(m: &mut Model, h: &Home, l: &Layout, f: usize, z: f64, clear: f64, o: 
             let a = if c.up { if c.high { e[2] - STAIR_WIDE - 0.09 } else { e[0] + 0.09 } } else if c.high { e[3] - STAIR_WIDE - 0.09 } else { e[1] + 0.09 };
             room.bar_off(if c.up { [a, e[1] + LANDING - 0.3, a + STAIR_WIDE, e[1] + LANDING + c.run + 0.3] } else { [e[0] + LANDING - 0.3, a, e[0] + LANDING + c.run + 0.3, a + STAIR_WIDE] });
         }
-        if !old {
-            skirting(m, &room, if h.look == Look::Chinese || h.look == Look::Japanese { Mat::DarkTimber } else { Mat::Ceiling }, 0.11);
-        }
+        // The shell of the room — skirting, cornice, panelling, ceiling and
+        // floor pattern — is drawn by furnish, which knows the whole room.
+        let _ = old;
         furnish(m, r.want.name, &mut room, rng);
     }
     let _ = f;

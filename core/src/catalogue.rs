@@ -3,6 +3,7 @@
 use crate::arcology;
 use crate::audit::audit;
 use crate::bridge;
+use crate::chamber;
 use crate::city;
 use crate::compose;
 use crate::croft::{croft, Bound};
@@ -154,6 +155,7 @@ entries! {
     "interior-garden" "Winter garden" "Interiors" "Planting under glass" ("Storeys high", 1, 20, 4), ("Width, m", 8, 80, 50), "";
     "interior-metro" "Metro station" "Interiors" "Platforms under ground" ("Storeys high", 1, 20, 2), ("Width, m", 8, 80, 20), "";
     "interior-living" "Living space" "Interiors" "Lofts and lounges" ("Storeys high", 1, 20, 2), ("Width, m", 8, 80, 11), "";
+    "room" "Furnished room" "Interiors" "One room, furnished by rule" NO, ("Width, m", 3, 20, 7), "";
     "village" "English village" "Settlements" "England" ("Dwellings", 8, 70, 38), NO, "";
     "village-nordic" "Nordic village" "Settlements" "Scandinavia" ("Dwellings", 8, 70, 32), NO, "";
     "village-mediterranean" "Mediterranean village" "Settlements" "Southern Europe" ("Dwellings", 8, 70, 42), NO, "";
@@ -896,6 +898,7 @@ pub fn build(spec: &Spec) -> Option<Model> {
             };
             hall::build(m, &format!("{},{}", set, spec.moves), wide, fl as f64, rng)
         }
+        "room" => chamber::build(m, &spec.moves, wide, rng),
         "village" => settle::village(m, Region::English, fl, spec.seed, rng),
         "village-nordic" => settle::village(m, Region::Nordic, fl, spec.seed, rng),
         "village-mediterranean" => settle::village(m, Region::Mediterranean, fl, spec.seed, rng),
