@@ -218,11 +218,12 @@ fn nave_bay(m: &mut Model, k: &Kit, s: &Shape, a: V2, b: V2, p: &Vec<usize>) -> 
     // Triforium and clerestory.
     bay_elevation(m, k, &l, 0.0, l.l, 0.0, s.arc + 0.2, s.tri, 0.0, s.wall / 2.0, false);
     let z = s.arc + 0.2 + s.tri;
-    let top = s.spr + (s.h - s.spr) * 0.5;
+    // The clerestory wall carries the eaves, so it stands clear above the
+    // crown of the vault; the window itself stops under the springing.
+    let top = s.h + 1.6;
     let cw = min(l.l * 0.66, s.nw * 0.52);
-    let ch = top - z - 0.6;
-    let csill = z + ch * 0.1;
-    let chead = z + ch * 0.95;
+    let csill = z + 0.9;
+    let chead = s.spr + (s.h - s.spr) * 0.36;
     m.wall(Kind::Wall, k.stone, a, b, z, top - z, s.wall, &[void(l.l / 2.0, cw, csill - z, chead - z, Top::Pointed)]);
     tracery_window(m, k, &l, l.l / 2.0, cw, csill, chead - lancet_rise(cw, cw * ratio), ratio, s.wall / 2.0 - 0.06, 2 + p[TRACERY] % 3, depth, foils);
     // The vaulting shaft, which is what makes a bay read as one.
@@ -332,6 +333,17 @@ fn crypt(m: &mut Model, k: &Kit, s: &Shape, rooms: bool) -> usize {
     }
     let was = m.tint;
     m.tint = k.tint - 30;
+    // The walls that hold the ground out, with the blind arcading a crypt
+    // has in place of windows.
+    let wall = [p2(x0 - 0.9, y0 - 0.9), p2(x1 + 0.9, y0 - 0.9), p2(x1 + 0.9, y1 + 0.9), p2(x0 - 0.9, y1 + 0.9)];
+    for i in 0..4 {
+        let (a, b) = (wall[i], wall[(i + 1) % 4]);
+        m.wall(Kind::Wall, k.stone, b, a, z, high, 1.6, &[]);
+        if k.near {
+            let l = along(b, a);
+            blind_arcade(m, k, &l, 0.6, l.l - 0.6, z + 0.4, high * 0.6, min(3.0, s.nw * 0.22), 1.0, -0.86);
+        }
+    }
     let cols = max(2.0, ((x1 - x0) / (s.bay * 0.9)).floor()) as usize;
     let rows = 2;
     for i in 0..cols {
@@ -565,7 +577,7 @@ pub fn minster(m: &mut Model, k: &Kit, s: &Shape, p: &Vec<usize>, rooms: bool, r
                     let vessel = if which == 0 { nave } else { choir };
                     let side_space = if which == 0 { aisle[si] } else { choir_aisle[si] };
                     way(m, vessel, side_space, (a0 + a1) / 2.0, side * s.nw / 2.0, 2.4);
-                    if i % 4 == 2 || (count < 4 && i == 0) {
+                    if i % 4 == 2 || i == 0 || i + 1 == count {
                         m.link(side_space, OUTSIDE, (a0 + a1) / 2.0, oy, 2.2);
                     }
                 }
@@ -612,19 +624,19 @@ pub fn minster(m: &mut Model, k: &Kit, s: &Shape, p: &Vec<usize>, rooms: bool, r
                 let (a, b) = if (e < s.xc1) == (side < 0.0) { (p2(e, side * s.nw / 2.0), p2(e, end)) } else { (p2(e, end), p2(e, side * s.nw / 2.0)) };
                 let l = along(a, b);
                 let w = min(l.l * 0.4, s.nw * 0.4);
-                m.wall(Kind::Wall, k.stone, a, b, 0.0, s.h * 0.8, s.wall, &[void(l.l * 0.5, w, s.h * 0.2, s.h * 0.62, Top::Pointed)]);
+                m.wall(Kind::Wall, k.stone, a, b, 0.0, s.h * 0.95, s.wall, &[void(l.l * 0.5, w, s.h * 0.2, s.h * 0.62, Top::Pointed)]);
                 tracery_window(m, k, &l, l.l * 0.5, w, s.h * 0.2, s.h * 0.62 - lancet_rise(w, w * ratio), ratio, s.wall / 2.0 - 0.06, 3, depth, foils);
                 for u in [l.l * 0.22, l.l * 0.78] {
-                    buttress(m, k, &l, u, min(2.4, s.nw * 0.14), limit(s.aw * 0.36, 1.2, 3.0), 0.0, s.h * 0.72, 3, true);
+                    buttress(m, k, &l, u, min(2.4, s.nw * 0.14), limit(s.aw * 0.36, 1.2, 3.0), 0.0, s.h * 0.86, 3, true);
                 }
                 if k.near {
-                    gargoyle(m, k, &l, l.l * 0.5, s.wall / 2.0, s.h * 0.78, min(2.4, s.nw * 0.13));
+                    gargoyle(m, k, &l, l.l * 0.5, s.wall / 2.0, s.h * 0.92, min(2.4, s.nw * 0.13));
                 }
             }
             // The gable end, with a rose and a portal under it.
             let (a, b) = if side < 0.0 { (p2(s.xc1, end), p2(s.xn1, end)) } else { (p2(s.xn1, end), p2(s.xc1, end)) };
             let l = along(a, b);
-            let eh = s.h * 0.8;
+            let eh = s.h * 0.95;
             m.wall(Kind::Wall, k.stone, a, b, 0.0, eh, s.wall, &[]);
             portal(m, k, &l, l.l / 2.0, min(l.l * 0.36, s.nw * 0.4), 0.0, s.arc * 0.7, 4, ratio);
             m.el(Kind::Wall, "portal reveal");
@@ -659,7 +671,7 @@ pub fn minster(m: &mut Model, k: &Kit, s: &Shape, p: &Vec<usize>, rooms: bool, r
                 m.spaces[arms[si]].glazing = rr * rr * 2.6 + s.nw * s.h * 0.1;
             }
             if k.near {
-                rib_vault(m, k, s.xn1, if side < 0.0 { end } else { s.nw / 2.0 }, s.xc1, if side < 0.0 { -s.nw / 2.0 } else { end }, s.spr * 0.9, (s.h - s.spr) * 0.9, p[VAULT] > 1);
+                rib_vault(m, k, s.xn1, if side < 0.0 { end } else { s.nw / 2.0 }, s.xc1, if side < 0.0 { -s.nw / 2.0 } else { end }, s.spr * 0.82, (s.h - s.spr) * 0.72, p[VAULT] > 1);
             }
             top = max(top, peak);
         }
@@ -747,9 +759,10 @@ pub fn minster(m: &mut Model, k: &Kit, s: &Shape, p: &Vec<usize>, rooms: bool, r
         m.wall(Kind::Wall, k.stone, a, b, 0.0, s.arc + 0.2, s.wall, &[void(l.l / 2.0, w, 0.0, s.arc, Top::Pointed)]);
         let z = s.arc + 0.2 + s.tri;
         m.wall(Kind::Wall, k.stone, a, b, s.arc + 0.2, s.tri, s.wall, &[]);
-        let topz = s.spr + (s.h - s.spr) * 0.5;
-        m.wall(Kind::Wall, k.stone, a, b, z, topz - z, s.wall, &[void(l.l / 2.0, w * 0.86, (topz - z) * 0.12, (topz - z) * 0.92, Top::Pointed)]);
-        tracery_window(m, k, &l, l.l / 2.0, w * 0.86, z + (topz - z) * 0.12, z + (topz - z) * 0.92 - lancet_rise(w * 0.86, w * 0.86 * ratio), ratio, s.wall / 2.0 - 0.06, 2, depth, foils);
+        let topz = s.h + 1.6;
+        let (hsill, hhead) = (z + 0.9, s.spr + (s.h - s.spr) * 0.36);
+        m.wall(Kind::Wall, k.stone, a, b, z, topz - z, s.wall, &[void(l.l / 2.0, w * 0.86, hsill - z, hhead - z, Top::Pointed)]);
+        tracery_window(m, k, &l, l.l / 2.0, w * 0.86, hsill, hhead - lancet_rise(w * 0.86, w * 0.86 * ratio), ratio, s.wall / 2.0 - 0.06, 2, depth, foils);
         cluster(m, k, a.x, a.y, 0.0, s.arc * 0.86, min(0.9, s.bay * 0.1), 4);
     }
     cluster(m, k, ring[rings].x, ring[rings].y, 0.0, s.arc * 0.86, min(0.9, s.bay * 0.1), 4);
@@ -812,8 +825,8 @@ pub fn minster(m: &mut Model, k: &Kit, s: &Shape, p: &Vec<usize>, rooms: bool, r
     m.el(Kind::Roof, "high roof");
     let was = m.tint;
     m.tint = k.tint;
-    let eave = s.spr + (s.h - s.spr) * 0.5;
-    let ridge = eave + s.nw * 0.52;
+    let eave = s.h + 1.6;
+    let ridge = eave + s.nw * 0.55;
     let xm = s.xq1 + r * 0.4;
     for (x0, x1) in [(-s.wall, s.xn1), (s.xc1, xm)] {
         for side in [-1.0, 1.0] {
