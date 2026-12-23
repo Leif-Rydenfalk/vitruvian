@@ -239,6 +239,45 @@ const RECIPES = {
     return [0.006 * Math.sin(u * Math.PI), blend(tone(hue, (0.5 + 0.5 * Math.sqrt(Math.sin(u * Math.PI))) * (0.8 + 0.3 * two)), [205, 176, 110], 0.6 * Math.min(1, band)), 0.7]
   }],
   ceramic: [1, 1, 64, (x, y, c) => [0, c, 0.12]],
+  // A crust of cooled plates, drawn out along the flow, with the fire still
+  // showing in the cracks between them and at the thinnest places.
+  lava: [3.2, 3.2, 1024, (x, y, c) => {
+    const flow = fbm(x, y, 3, 9, 1, 5)
+    const [a, b, id] = cells(x + 0.06 * flow, y, 9, 7, 2, 0.9)
+    const crack = 1 - step(0, 0.1, b - a)
+    const thin = step(0.62, 0.9, fbm(x, y, 6, 14, 3, 4))
+    const hot = Math.min(1, crack + thin * 0.7)
+    const crust = tone([26, 21, 20], 0.5 + 1.1 * id + 0.5 * flow)
+    return [-0.02 * crack + 0.012 * flow + 0.004 * id, blend(crust, [c[0], mix(60, 230, hot), mix(10, 110, hot * hot)], hot), 0.95 - 0.55 * hot]
+  }],
+  // Ashlar that the weather never dries: dark, streaked downward, with moss
+  // in the joints and a sheen where the water still runs.
+  'wet stone': [2.4, 1.8, 1024, (x, y, c) => {
+    const wx = x + 0.012 * (fbm(x, y, 9, 9, 5) - 0.5), wy = y + 0.012 * (fbm(x, y, 9, 9, 6) - 0.5)
+    const [a, b, id] = cells(wx, wy, 7, 11, 1, 0.72)
+    const n = fbm(x, y, 20, 15, 2, 5), run = fbm(x, y, 22, 2, 7, 4)
+    const e = step(0.03, 0.2, b - a)
+    const damp = step(0.42, 0.95, run * (0.6 + 0.6 * n))
+    const weed = step(0.6, 0.95, (1 - e) * (0.5 + noise(x, y, 11, 9, 12)))
+    const dry = blend([58, 58, 62], tone(c, 0.55 + 0.6 * id + 0.4 * n), e)
+    return [e * 0.026 * (0.75 + 0.5 * id) + 0.011 * n, blend(blend(dry, tone(dry, 0.52), damp), [48, 66, 40], weed * 0.7), mix(0.92, 0.17, damp) - 0.3 * weed]
+  }],
+  moss: [1.2, 1.2, 512, (x, y, c) => {
+    const [a, , id] = cells(x, y, 26, 26, 1, 0.9), n = fbm(x, y, 8, 8, 2, 5)
+    return [0.02 * (1 - a) + 0.006 * n, tone(blend(c, [104, 120, 62], id * 0.6), 0.5 + 0.7 * (1 - a) * (0.5 + 0.8 * n)), 1]
+  }],
+  // Leaded lights: small quarries of blown glass, each its own colour, held
+  // in cames of lead with iron saddle bars across them.
+  'stained glass': [1.6, 1.6, 1024, (x, y, c) => {
+    const [d, id, , v] = bond(x, y, 1.6, 1.6, 11, 13, 0.5, 0.004)
+    const n = fbm(x, y, 40, 40, 3, 3)
+    const glass = [c, [152, 28, 30], [30, 72, 140], [196, 150, 40], [36, 104, 74], [120, 44, 128], [206, 196, 170], [148, 60, 24]][Math.floor(id * 8)]
+    const lead = step(0.004, 0.012, d)
+    const bar = step(0.012, 0.004, Math.abs(wrap(y * 4, 1) - 0.5) * 0.4)
+    const hue = tone(glass, 0.6 + 0.85 * n)
+    const _ = v
+    return [-0.0012 * (1 - lead), blend([24, 22, 26], hue, lead * (1 - bar * 0.85)), 0.12]
+  }],
 }
 for (const [a, b] of [['bronze', 'steel'], ['red paint', 'plaster']]) RECIPES[a] = RECIPES[b]
 RECIPES['red paint'] = [2.4, 0.6, 512, (x, y, c) => {

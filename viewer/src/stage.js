@@ -4,12 +4,15 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { N8AOPass } from 'n8ao'
 import { makeMaterials } from './materials.js'
-import { heavens, sky, SUN } from './sky.js'
+import { heavens, night, sky, MOODS, SUN } from './sky.js'
 import { lawn } from './lawn.js'
 import { People } from './people.js'
 
 const TERRAIN = new Set(['terrain', 'road'])
 const OUTSIDE = 0.62
+// Under a roof the eye opens up, and the lamps, candles and lit windows that
+// the model carries become the light there is.
+const INSIDE = 1.5
 const rest = 260
 
 /** Draws scenes from the core. Nothing here decides how a building looks. */
@@ -27,6 +30,45 @@ function indoors(day) {
   }
   const t = new THREE.DataTexture(px, w, h, THREE.RGBAFormat, THREE.FloatType)
   t.mapping = THREE.EquirectangularReflectionMapping
+  t.needsUpdate = true
+  return t
+}
+
+/** One sheet of mist: soft cloud that repeats, thin at its holes. */
+function mistTile() {
+  const n = 256
+  const px = new Uint8Array(n * n * 4)
+  const h = (x, y) => {
+    let v = Math.imul(((x % n) + n) % n, 374761393) ^ Math.imul(((y % n) + n) % n, 668265263)
+    v = Math.imul(v ^ (v >>> 13), 1274126177)
+    return ((v ^ (v >>> 16)) >>> 0) / 4294967296
+  }
+  const at = (x, y, s) => {
+    const i = Math.floor(x * s), j = Math.floor(y * s)
+    let u = x * s - i, v = y * s - j
+    u = u * u * (3 - 2 * u)
+    v = v * v * (3 - 2 * v)
+    const a = h(i, j), b = h(i + 1, j), c = h(i, j + 1), d = h(i + 1, j + 1)
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
+  }
+  for (let j = 0, k = 0; j < n; j++) {
+    for (let i = 0; i < n; i++, k++) {
+      const x = i / n, y = j / n
+      let s = 0, w = 0.5
+      for (let o = 0; o < 5; o++) {
+        s += w * at(x, y, 3 << o)
+        w *= 0.5
+      }
+      const t = Math.max(0, Math.min(1, (s / 0.97 - 0.34) * 1.9))
+      px[k * 4] = px[k * 4 + 1] = px[k * 4 + 2] = 255
+      px[k * 4 + 3] = Math.round(255 * t * t * (3 - 2 * t))
+    }
+  }
+  const t = new THREE.DataTexture(px, n, n, THREE.RGBAFormat, THREE.UnsignedByteType)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.minFilter = THREE.LinearMipmapLinearFilter
+  t.magFilter = THREE.LinearFilter
+  t.generateMipmaps = true
   t.needsUpdate = true
   return t
 }
@@ -56,6 +98,16 @@ export class Stage {
     this.sun.shadow.mapSize.set(4096, 4096)
     this.sun.shadow.bias = -0.0002
     this.scene.add(this.sun, this.sun.target)
+    // Indoors: what the walls, the fires and the lamps of a room give back.
+    // Both stay dark until the camera is under a roof.
+    this.scene.add(this.camera)
+    this.lantern = new THREE.PointLight(0xffd0a0, 0, 34, 1.7)
+    this.lantern.position.set(0, 0.7, 0.4)
+    this.camera.add(this.lantern)
+    this.fill = new THREE.HemisphereLight(0xffddb0, 0x2a1f18, 0)
+    this.scene.add(this.fill)
+    this.insideness = 0
+    this.sampled = 0
     this.look = makeMaterials(materials)
     this.materials = this.look.live
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }))
@@ -88,6 +140,8 @@ export class Stage {
       last = now
       if (this.walk) this.step(dt)
       else this.controls.update()
+      this.enclose(now)
+      this.drift(now)
       if (this.dirty) {
         this.dirty = this.keys.size > 0
         if (this.dirty) this.moved()
@@ -99,6 +153,55 @@ export class Stage {
 
   draw() {
     if (this.model) this.composer.render()
+  }
+
+  /**
+   * How far the camera stands under a roof. Five rays go straight up; the
+   * share of them that meet anything but leaves is how enclosed the view is.
+   * The sky is the only light this renderer has, so a room without it goes
+   * black: indoors the exposure opens, a warm bounce comes off the walls,
+   * and a lantern at the eye stands in for the candles and lamps nearby.
+   */
+  enclose(now) {
+    if (!this.model || !this.meshes.length) return
+    if (now - this.sampled > 200) {
+      this.sampled = now
+      const p = this.camera.position
+      const leafy = new Set(['leaf', 'blossom', 'grass', 'crop'])
+      this.ray ??= new THREE.Raycaster()
+      let over = 0
+      for (const [dx, dz] of [[0, 0], [0.9, 0], [0, 0.9], [-0.9, 0], [0, -0.9]]) {
+        this.ray.set(new THREE.Vector3(p.x + dx, p.y, p.z + dz), new THREE.Vector3(0, 1, 0))
+        this.ray.near = 0.25
+        this.ray.far = 160
+        if (this.ray.intersectObjects(this.meshes, false).some(h => !leafy.has(h.object.material.name))) over++
+      }
+      // An interior type already lights itself, so it needs less help.
+      this.want = (over / 5) * (this.indoors ? 0.45 : 1)
+    }
+    const want = this.want ?? 0
+    const gap = want - this.insideness
+    if (gap < 0.003 && gap > -0.003) {
+      if (this.insideness !== want) {
+        this.insideness = want
+        this.ownLight()
+        this.dirty = true
+      }
+      return
+    }
+    this.insideness += gap * 0.16
+    this.ownLight()
+    this.dirty = true
+  }
+
+  /** Sets the exposure and the indoor lights from how enclosed the view is. */
+  ownLight() {
+    const k = Math.max(0, Math.min(1, this.insideness))
+    const lift = this.air?.userData?.lift ?? 1
+    this.renderer.toneMappingExposure = (OUTSIDE + (INSIDE - OUTSIDE) * k) * lift
+    this.lantern.intensity = 26 * k
+    this.fill.intensity = 0.5 * k
+    if (this.fillColour) this.fill.color.copy(this.fillColour)
   }
 
   /** The picture changed, so the photograph has to start again. */
@@ -220,9 +323,12 @@ export class Stage {
     // One designed object, however wide, is framed whole.
     this.designed = !!fact('Design number')
     this.settlement = !this.designed && model.storeys.length === 0 && Math.max(this.size.x, this.size.y) > 140 && this.size.z < Math.max(420, Math.max(this.size.x, this.size.y) * 0.5) && model.elements.length > 90
+    // The model may ask to be seen in a mood; a link overrules it.
+    const want = this.asked ?? fact('Mood')
+    this.mood = MOODS[want] ? want : null
     this.beyond()
-    // Air between here and the horizon, only where the view is wide.
-    this.scene.fog = this.setting === 'Earth' && this.model.focus && all.max.x - all.min.x > 2000 ? new THREE.FogExp2(new THREE.Color().setRGB(0.5, 0.6, 0.66), all.max.x - all.min.x > 3700 ? 0.8 / (all.max.x - all.min.x) : 0.00042) : null
+    // Air between here and the horizon, and the mist of a dark night.
+    this.weather()
     this.photoScene = null
     this.setCut(null)
     this.light()
@@ -323,12 +429,30 @@ export class Stage {
 
   /** The sky of this place, with the sun's true strength if `disc` is set. */
   above(disc) {
+    if (this.mood && MOODS[this.mood]) return night(this.mood, this.dir, { width: disc ? 2048 : 1024 })
     return this.setting && this.setting !== 'Earth' ? heavens(this.setting, this.dir, { disc }) : sky(this.dir, { disc })
   }
 
+  /**
+   * Shows the scene in a mood. `null` goes back to whatever the model asks
+   * for, and an unknown name is the clear day the engine has always had.
+   */
+  setMood(name) {
+    this.asked = name
+    this.mood = MOODS[name] ? name : null
+    this.lit = null
+    this.sunlit?.dispose()
+    this.sunlit = null
+    this.photoScene = null
+    this.light()
+    this.weather()
+  }
+
   light() {
+    const dark = this.mood && MOODS[this.mood]
     const day = ((this.time - 6) / 12) * Math.PI
-    const alt = Math.max(0.05, Math.sin(day) * 0.95)
+    // At night the moon rides high, so that it casts a shadow worth seeing.
+    const alt = dark ? 0.46 + 0.2 * Math.sin(day) : Math.max(0.05, Math.sin(day) * 0.95)
     const dir = (this.dir = new THREE.Vector3(-Math.cos(day), alt, 0.62).normalize())
     const r = Math.hypot(this.size?.x ?? 50, this.size?.y ?? 50, this.size?.z ?? 20) * 0.62 + 4
     const at = this.mid ? new THREE.Vector3(this.mid.x, this.mid.z, -this.mid.y) : new THREE.Vector3()
@@ -339,7 +463,7 @@ export class Stage {
     this.sun.shadow.camera.updateProjectionMatrix()
     this.sun.shadow.normalBias = r / 1400
     this.renderer.shadowMap.needsUpdate = true
-    const lit = `${this.time} ${this.setting ?? 'Earth'} ${this.indoors}`
+    const lit = `${this.time} ${this.setting ?? 'Earth'} ${this.indoors} ${this.mood ?? ''}`
     if (this.lit !== lit) {
       this.lit = lit
       this.air?.dispose()
@@ -348,17 +472,72 @@ export class Stage {
       this.air = this.above(false)
       const { sun, low } = this.air.userData
       this.sun.color.setRGB(...sun)
-      this.sun.intensity = SUN * (1 - 0.6 * low)
+      this.sun.intensity = SUN * (dark ? MOODS[this.mood].power : 1 - 0.6 * low)
+      this.fillColour = new THREE.Color(dark ? 0xffc48a : 0xffddb0)
       this.pmrem ??= new THREE.PMREMGenerator(this.renderer)
       this.env?.dispose()
-      const room = this.indoors && indoors(1 - 0.7 * low)
+      const room = this.indoors && !dark && indoors(1 - 0.7 * low)
       this.env = this.pmrem.fromEquirectangular(room || this.air)
       room && room.dispose()
       this.scene.environment = this.env.texture
       this.scene.background = this.air
       this.photoScene = null
+      this.ownLight()
     }
     this.moved()
+  }
+
+  /** Fog and drifting mist, as the mood asks for them. */
+  weather() {
+    if (this.mist) {
+      for (const p of this.mist.children) p.geometry.dispose()
+      this.scene.remove(this.mist)
+      this.mist = null
+    }
+    const k = this.mood && MOODS[this.mood]
+    if (!k || !this.all) {
+      this.scene.fog = this.setting === 'Earth' && this.model?.focus && this.all && this.all.max.x - this.all.min.x > 2000 ? new THREE.FogExp2(new THREE.Color().setRGB(0.5, 0.6, 0.66), this.all.max.x - this.all.min.x > 3700 ? 0.8 / (this.all.max.x - this.all.min.x) : 0.00042) : null
+      return
+    }
+    // Air that thickens with distance, in the colour of the sky's rim.
+    const air = new THREE.Color().setRGB(k.rim[0] * 2.4, k.rim[1] * 2.4, k.rim[2] * 2.4)
+    const span = Math.max(this.all.max.x - this.all.min.x, this.all.max.y - this.all.min.y, 60)
+    this.scene.fog = new THREE.FogExp2(air, Math.min(k.fog, 90 / (span * span)) * 1.6 + k.fog * 0.25)
+    // Low mist: sheets that lie in the hollows and drift across each other.
+    const n = k.fog > 0.0015 ? 9 : 6
+    const foot = Math.min(this.all.min.z, 0)
+    const reach = Math.max(span * 1.8, 400)
+    const g = new THREE.Group()
+    this.fogTile ??= mistTile()
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1)
+      const map = this.fogTile.clone()
+      map.needsUpdate = true
+      map.repeat.set(1.4 + i * 0.35, 1.4 + i * 0.35)
+      const sheet = new THREE.Mesh(new THREE.PlaneGeometry(reach, reach), new THREE.MeshBasicMaterial({
+        map, transparent: true, opacity: 0.1 + 0.2 * (1 - t) * (k.fog > 0.0015 ? 1.5 : 1), depthWrite: false,
+        color: air, side: THREE.DoubleSide, fog: false, blending: THREE.NormalBlending,
+      }))
+      sheet.rotation.x = -Math.PI / 2
+      sheet.position.set(this.mid.x, foot + 1 + t * Math.max(14, this.size.z * 0.34), -this.mid.y)
+      sheet.userData.drift = [(0.3 + 0.7 * ((i * 7) % 5) / 5) * 0.0045, (((i * 3) % 4) / 4 - 0.4) * 0.004]
+      sheet.renderOrder = 3
+      g.add(sheet)
+    }
+    this.mist = g
+    this.scene.add(g)
+  }
+
+  /** Moves the mist on, until the view has been still long enough to be a
+   *  photograph. Then it rests, so that the picture can be taken. */
+  drift(now) {
+    if (!this.mist || now - this.still > 9000) return
+    for (const p of this.mist.children) {
+      const [dx, dy] = p.userData.drift
+      p.material.map.offset.x += dx
+      p.material.map.offset.y += dy
+    }
+    this.dirty = true
   }
 
   /** Hides everything above a height in metres. `null` shows it all. */

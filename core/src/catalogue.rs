@@ -8,6 +8,8 @@ use crate::compose;
 use crate::croft::{croft, Bound};
 use crate::folk;
 use crate::crag;
+use crate::dread;
+use crate::newcast;
 use crate::fuse;
 use crate::hall;
 use crate::dwell;
@@ -166,6 +168,9 @@ entries! {
     "town" "Walled town" "Settlements" "Europe, 14th century" ("Rings", 3, 7, 4), NO, "";
     "shenzhen" "Shenzhen district" "Settlements" "Pearl River Delta, today" ("Tallest, storeys", 40, 128, 108), ("Half size", 180, 520, 330), "";
     "city" "Modern city" "Settlements" "Today" ("Tallest, storeys", 20, 100, 58), ("Half size", 180, 520, 300), "";
+    "dark-cathedral" "Dark cathedral" "Castles and palaces" "Designed by the engine, after the Gothic north" ("Nave bays", 4, 14, 8), ("Width, m", 26, 70, 40), "";
+    "dark-citadel" "Dark citadel" "Castles and palaces" "A city-castle of spires on a cliff" ("Palace storeys", 3, 7, 5), ("Rock, m", 180, 560, 340), "";
+    "new-castle" "Modern castle" "Castles and palaces" "Concrete, glass and black steel" ("Storeys", 1, 8, 3), ("Ward, m", 60, 200, 110), "";
     "crag" "Castle and cliff villa" "Composed" "Castle, mountain villa and cliff house on one rock" ("Castle storeys", 4, 12, 7), ("Great tower, m", 50, 160, 92), "";
     "fusion" "Fusion" "Composed" "Any traditions in one building" ("Storeys", 16, 110, 46), ("Width", 34, 70, 46), "";
     "composed" "Composed quarter" "Composed" "Any parts together, each on a lot of its own" NO, ("Lots", 2, 30, 12), "";
@@ -651,6 +656,9 @@ pub fn build(spec: &Spec) -> Option<Model> {
             let (_, _) = city::build(m, &city::Asks { x: 210.0, y: 210.0, high: fl * 2 / 3, old: 0.2, flyover: false, keep }, rng);
             t
         }
+        "dark-cathedral" => dread::cathedral(m, &spec.moves, wide, fl, rng),
+        "dark-citadel" => dread::citadel(m, &spec.moves, wide, fl, rng),
+        "new-castle" => newcast::build(m, &spec.moves, wide, fl, rng),
         "crag" => crag::build(m, &spec.moves, wide, fl, rng),
         "fusion" => fuse::build(m, &spec.moves, &spec.parts, wide, fl, spec.seed, rng),
         "composed" => compose::build(m, &spec.parts, wide as usize, spec.seed, rng),

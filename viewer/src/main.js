@@ -47,6 +47,8 @@ const spec = {
 }
 // A link may ask for an hour of the day.
 if (Number(start.sun)) $('#sun').value = start.sun
+// ... and for a mood: red-moon, moonlight, mist, storm, dusk or day.
+if (start.mood) stage.setMood(start.mood === 'day' ? '' : start.mood)
 let entry
 let model
 let cut = null
