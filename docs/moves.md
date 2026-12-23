@@ -664,7 +664,7 @@ Each comes in 10 frame materials and 5 metals.
 7. Concrete and gold (`raw-gold`)
 8. Red lacquer and gold (`red-gold`)
 
-## Castle and cliff villa: 34 moves, 60,000 designs
+## Castle and cliff villa: 38 moves, 240,000 designs
 
 **Rock**
 
@@ -720,6 +720,13 @@ Each comes in 10 frame materials and 5 metals.
 4. Red stone and white (`red-stone`)
 5. White stone and gold (`white-stone`)
 6. Rough stone and timber (`raw-stone`)
+
+**Old and new**
+
+1. Glass galleries around the ward (`glass-courts`)
+2. Glass boxes through old walls (`glass-boxes`)
+3. Glass galleries and glass boxes (`glass-through`)
+4. Old stone throughout (`old-courts`)
 
 ## Interior: 115 moves, 787,968,000 designs
 
@@ -862,7 +869,238 @@ Each comes in 10 frame materials and 5 metals.
 17. Free-standing wall of veined stone (`onyx-wall`)
 18. Three curved walls like sails (`sail-walls`)
 
-## A hundred examples
+## Landmark: 88 moves, 41,513,472 designs
+
+**Mass**
+
+1. Vaulted sails (`sails`)
+2. Roof that rises from the ground (`swoosh`)
+3. Curling dunes (`dune`)
+4. Billowing metal (`crumple`)
+5. Boxes that slide past each other (`shifted-boxes`)
+6. Shifted platforms in one net (`platforms`)
+7. Hill of homes (`module-hill`)
+8. Pebbles joined by bridges (`pebbles`)
+9. Leaning crystals (`crystal`)
+10. Lotus of shells (`lotus`)
+11. Standing torus (`great-eye`)
+12. Saucer on a stem (`saucer`)
+13. Hall with its works outside (`open-works`)
+14. Clustered biomes (`biomes`)
+15. Desert rose of discs (`rose-discs`)
+16. Stadium bowl (`bowl`)
+17. Dancing towers (`dancers`)
+18. Crown of curved ribs (`rib-crown`)
+19. Spheres joined by tubes (`atom`)
+20. Loop of leaning towers (`bent-loop`)
+21. Standing disc with a hole (`coin`)
+22. Globe (`globe`)
+23. Long houses stacked in hexagons (`stacked-bars`)
+24. Eye under a ribbed lid (`eyelid`)
+25. Soft block (`soft-block`)
+26. Towers of capsules (`capsule-towers`)
+27. Towers with bridges between (`bridged-towers`)
+28. Snail shell (`snail`)
+29. One clear box (`clear-box`)
+30. Block with a twisted waist (`waist`)
+31. Breaking wave (`great-wave`)
+32. Ribs that open like wings (`wings`)
+
+**Skin**
+
+1. Ribs of glazed tiles (`chevron-tiles`)
+2. Shingles of thin metal (`shingles`)
+3. Smooth panels with fine joints (`seamless`)
+4. Nest of crossing beams (`nest`)
+5. Hexagons of air cushions (`cushions`)
+6. Horizontal blades (`blades`)
+7. Thousands of discs (`sequins`)
+8. Glass with tall fins (`glass-ribs`)
+9. Cast concrete with joints (`board-marks`)
+10. Diamond net on glass (`diamonds`)
+11. Windows like handwriting (`script`)
+12. Pipes, stairs and braces (`pipework`)
+13. Bands of glass and white (`bands`)
+
+**Material**
+
+1. White (`pearl`)
+2. Titanium (`titanium`)
+3. Mirror steel (`polished`)
+4. Sandstone (`sandstone`)
+5. Bronze (`bronze-skin`)
+6. Fair concrete (`fairface`)
+7. Black metal (`black-skin`)
+8. Fired clay (`fired-clay`)
+9. Cedar (`cedar-skin`)
+10. Gold (`gilt`)
+11. White marble (`white-marble`)
+
+**Openings**
+
+1. Few (`no-cuts`)
+2. Long cuts (`long-cuts`)
+3. Round windows (`round-lights`)
+4. Great window (`great-window`)
+5. Tall slots (`tall-slots`)
+6. Scattered windows (`scattered`)
+
+**Base**
+
+1. Level with the ground (`flush`)
+2. Podium with a grand stair (`grand-steps`)
+3. Grass bank (`grass-bank`)
+4. Raised on a glass lobby (`glass-lobby`)
+5. Raised on slanted columns (`stilts`)
+6. Low stone table (`stone-table`)
+
+**Place**
+
+1. Harbour point (`harbour`)
+2. Reflecting pool (`mirror-pool`)
+3. Paved plaza (`great-plaza`)
+4. Park (`landscape`)
+5. City corner (`city-corner`)
+6. Desert (`desert-edge`)
+7. River bank (`riverside`)
+
+**Extras**
+
+1. None (`quiet`)
+2. Sculpture (`sculpture`)
+3. Coiled red ramp (`coil-ramp`)
+4. Glass passage to a pavilion (`glass-passage`)
+5. Great canopy (`great-canopy`)
+6. Row of flags (`flags`)
+7. Fountains (`water-jets`)
+8. Leaning mast (`leaning-mast`)
+9. Cafe terrace (`cafe`)
+
+**Light**
+
+1. Daylight (`by-day`)
+2. Lines of light (`glow-lines`)
+3. Lit from inside (`lantern-glow`)
+4. Lamps in the ground (`uplights`)
+
+## Castles and palaces: 88 moves, 524,040,192 designs
+
+**Layout**
+
+1. Two rings of walls (`concentric`)
+2. Ward that follows the hill (`hill-ward`)
+3. Castle strung along a ridge (`ridge-castle`)
+4. Four-square castle (`four-square`)
+5. Star fort with bastions (`star-fort`)
+6. Walled town with its castle (`walled-town`)
+7. Symmetrical chateau (`grand-chateau`)
+8. Palace with a gallery over the river (`river-gallery`)
+9. Palace round courts (`court-palace`)
+10. Tomb in a four-part garden (`garden-tomb`)
+11. Hall of columns with a court (`hypostyle`)
+12. Domed precinct (`domed-precinct`)
+13. Abbey on a mount (`mount-abbey`)
+14. Castle on stepped stone bases (`stone-bases`)
+15. Palace that covers a hillside (`hill-palace`)
+16. Cluster of chapels (`chapel-cluster`)
+
+**Ground**
+
+1. Level park (`level-park`)
+2. Rock crag (`rock-crag`)
+3. Wet moat (`wet-moat`)
+4. Island in a lake (`lake-isle`)
+5. Hill in stepped terraces (`stepped-hill`)
+6. Sea cliff (`sea-cliff`)
+7. River bank (`river-bank`)
+8. Spur below snow peaks (`snow-peaks`)
+9. Mound on a dry plain (`dry-plain`)
+
+**Main building**
+
+1. Great square keep (`great-keep`)
+2. Drum keep (`drum-keep`)
+3. Great hall and chapel (`hall-chapel`)
+4. Tall gabled palace (`gabled-palas`)
+5. Domed hall with great iwans (`iwan-tomb`)
+6. Great dome on half domes (`half-domes`)
+7. Tiered timber keep (`tenshu`)
+8. Chateau with a lantern (`chateau-block`)
+9. Tent spire among chapels (`tent-spire`)
+10. White and red palace (`white-palace`)
+11. Minster with a spire (`minster`)
+12. Low hall in an open ward (`open-ward`)
+
+**Towers**
+
+1. Round towers (`round-towers`)
+2. Square towers (`square-towers`)
+3. D-shaped towers (`d-towers`)
+4. Beaked towers (`beaked-towers`)
+5. Eight-sided towers (`eight-sided`)
+6. Square towers with bartizans (`bartizans`)
+7. Minarets (`minarets`)
+8. Belfry towers (`belfries`)
+
+**Crowns**
+
+1. Battlements with arrow slits (`crenels`)
+2. Machicolations on corbels (`machicolated`)
+3. Tall cone roofs (`cone-roofs`)
+4. Timber hoardings (`hoardings`)
+5. Onion domes (`onion-tops`)
+6. Swept tile roofs (`swept-tiles`)
+7. Steeples with pinnacles (`steeples`)
+8. Pillared kiosks (`chhatris`)
+9. Balustraded terraces (`balustraded`)
+
+**Gate**
+
+1. Twin-tower gatehouse (`twin-gate`)
+2. Gatehouse with a barbican (`barbican`)
+3. Drawbridge (`drawbridge`)
+4. Iwan portal (`iwan-gate`)
+5. Gate tower (`tower-gate`)
+6. Timber hall over the gate (`timber-gate`)
+
+**Stone and colour**
+
+1. Grey stone and slate (`grey-ashlar`)
+2. Honey limestone and clay tile (`honey-ashlar`)
+3. White walls and slate (`white-render`)
+4. Red masonry (`red-masonry`)
+5. White marble (`white-marble`)
+6. Granite and slate (`dark-granite`)
+7. Ochre walls and clay tile (`ochre-earth`)
+8. White plaster and grey tile (`white-plaster`)
+9. Red brick and coloured domes (`many-colours`)
+10. White and oxblood with gold (`white-oxblood`)
+11. Black boards and grey tile (`black-boards`)
+12. White walls and clay tile (`white-claytile`)
+13. Pale limestone and slate (`pale-tufa`)
+
+**Period**
+
+1. Romanesque (`romanesque`)
+2. Gothic (`gothic`)
+3. Renaissance (`renaissance`)
+4. Baroque (`baroque`)
+5. Mughal (`mughal`)
+6. Moorish (`moorish`)
+7. Sengoku (`sengoku`)
+8. Byzantine (`byzantine`)
+9. Tibetan (`tibetan`)
+
+**Ward**
+
+1. Well and stables (`well-stables`)
+2. Clipped gardens (`court-gardens`)
+3. Village in the ward (`ward-village`)
+4. Water channels (`water-channels`)
+5. Orchard (`ward-orchard`)
+6. Paved ward (`bare-ward`)
+
+## Examples
 
 Each is a recipe of the moves above. They study the idea of a work and are not models of it. Write `moves=like:ID`, or cross two with `moves=like:ID,like:ID`.
 
@@ -893,11 +1131,9 @@ Each is a recipe of the moves above. They study the idea of a work and are not m
 | One Thousand Museum | Miami | tower | `one-thousand` |
 | Omniturm | Frankfurt | tower | `omniturm` |
 | Vancouver House | Vancouver | tower | `telus` |
-| Nakagin Capsule Tower | Tokyo | arcology | `nakagin` |
 | Bahrain World Trade Center | Manama | tower | `bahrain-wtc` |
 | Grove at Grand Bay | Miami | tower | `grove` |
 | Raffles City Chongqing | Chongqing | tower | `jinling` |
-| Wangjing SOHO | Beijing | tower | `wangjing` |
 | Fallingwater | Pennsylvania | house | `fallingwater` |
 | Farnsworth House | Illinois | house | `farnsworth` |
 | Villa Savoye | Poissy | house | `savoye` |
@@ -936,14 +1172,8 @@ Each is a recipe of the moves above. They study the idea of a work and are not m
 | Bixby Creek Bridge | California | bridge | `humen` |
 | Lupu Bridge | Shanghai | bridge | `sunniberg` |
 | Nanpu Bridge | Shanghai | bridge | `nanpu` |
-| CCTV Headquarters | Beijing | arcology | `cctv` |
-| Linked Hybrid | Beijing | sky-city | `linked-hybrid` |
 | Marina Bay Sands | Singapore | tower | `marina-bay` |
-| The Interlace | Singapore | tower | `interlace` |
-| Guangzhou Circle | Guangzhou | arcology | `guangzhou-circle` |
 | Gateway arches | Suzhou and elsewhere | arcology | `grande-arche` |
-| Biosphere | Montreal | arcology | `palace-of-soviets` |
-| Great spheres | Las Vegas and elsewhere | arcology | `sphere-vegas` |
 | Shukhov Tower | Moscow | arcology | `shukhov` |
 | Great Mosque minaret | Samarra | arcology | `samarra` |
 | Shimizu Mega-City Pyramid | Tokyo Bay, proposed | arcology | `shimizu` |
@@ -956,7 +1186,6 @@ Each is a recipe of the moves above. They study the idea of a work and are not m
 | Vertical farm towers | Proposed | sky-city | `hyperion` |
 | Tree towers | Proposed | arcology | `dragonfly` |
 | Downtown Circle | Dubai, proposed | sky-city | `downtown-circle` |
-| Nautilus House | Naucalpan | arcology | `nautilus-house` |
 | Tower of Babel | after Bruegel, 1563 | arcology | `moses` |
 | Sky Mile Tower | Tokyo Bay, proposed | arcology | `sky-mile` |
 | Stanford torus | NASA and Stanford, 1975 | space-station | `stanford-torus` |
@@ -1012,3 +1241,54 @@ Each is a recipe of the moves above. They study the idea of a work and are not m
 | Kanazawa station dome | Kanazawa | interior | `room-kanazawa` |
 | Tokyo International Forum | Tokyo | interior | `room-tokyo-forum` |
 | Sendai Mediatheque | Sendai | interior | `room-sendai` |
+| Sydney Opera House | Sydney | landmark | `sydney` |
+| Guggenheim Museum | Bilbao | landmark | `bilbao` |
+| Heydar Aliyev Center | Baku | landmark | `aliyev` |
+| Harbin Opera House | Harbin | landmark | `harbin` |
+| Galaxy SOHO | Beijing | landmark | `galaxy` |
+| Habitat 67 | Montreal | landmark | `habitat` |
+| Lotus Temple | Delhi | landmark | `lotus-temple` |
+| National Stadium | Beijing | landmark | `birds-nest` |
+| Eden Project | Cornwall | landmark | `eden` |
+| Centre Pompidou | Paris | landmark | `pompidou` |
+| Museum of the Future | Dubai | landmark | `future` |
+| Contemporary Art Museum | Niterói | landmark | `niteroi` |
+| Walt Disney Concert Hall | Los Angeles | landmark | `disney` |
+| Hemisfèric | Valencia | landmark | `hemisferic` |
+| Royal Ontario Museum Crystal | Toronto | landmark | `rom` |
+| Selfridges | Birmingham | landmark | `selfridges` |
+| National Museum of Qatar | Doha | landmark | `qatar` |
+| Cathedral of Brasília | Brasília | landmark | `brasilia` |
+| Atomium | Brussels | landmark | `atomium` |
+| Central Library | Seattle | landmark | `seattle` |
+| New Museum | New York | landmark | `new-museum` |
+| Allianz Arena | Munich | landmark | `allianz` |
+| Dancing House | Prague | landmark | `dancing-house` |
+| CCTV Headquarters | Beijing | landmark | `cctv` |
+| Guangzhou Circle | Guangzhou | landmark | `guangzhou-circle` |
+| Biosphere | Montreal | landmark | `biosphere` |
+| Sphere | Las Vegas | landmark | `sphere-vegas` |
+| The Interlace | Singapore | landmark | `interlace` |
+| Linked Hybrid | Beijing | landmark | `linked-hybrid` |
+| National Aquatics Centre | Beijing | landmark | `water-cube` |
+| Museo Soumaya | Mexico City | landmark | `soumaya` |
+| Auditorio de Tenerife | Santa Cruz de Tenerife | landmark | `tenerife` |
+| World Trade Center Oculus | New York | landmark | `oculus` |
+| Nautilus House | Naucalpan | landmark | `nautilus-house` |
+| Nakagin Capsule Tower | Tokyo | landmark | `nakagin` |
+| Wangjing SOHO | Beijing | landmark | `wangjing` |
+| Neuschwanstein Castle | Schwangau | keep | `neuschwanstein` |
+| Chateau de Chambord | Loir-et-Cher | keep | `chambord` |
+| Himeji Castle | Himeji | keep | `himeji` |
+| Cite de Carcassonne | Carcassonne | keep | `carcassonne` |
+| Alhambra | Granada | keep | `alhambra` |
+| Taj Mahal | Agra | keep | `taj-mahal` |
+| Eilean Donan Castle | Dornie | keep | `eilean-donan` |
+| Bodiam Castle | East Sussex | keep | `bodiam` |
+| Krak des Chevaliers | Homs | keep | `krak` |
+| Mont Saint-Michel | Normandy | keep | `mont-saint-michel` |
+| Hagia Sophia | Istanbul | keep | `hagia-sophia` |
+| Potala Palace | Lhasa | keep | `potala` |
+| Saint Basil's Cathedral | Moscow | keep | `saint-basil` |
+| Chateau de Chenonceau | Loire Valley | keep | `chenonceau` |
+| Bran Castle | Bran | keep | `bran` |

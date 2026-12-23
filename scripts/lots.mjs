@@ -38,13 +38,25 @@ const inside = (p, x, y) => {
 }
 
 fs.mkdirSync('data', { recursive: true })
-await Promise.all(Object.entries(AREAS).map(async ([id, [name, lat, lon]]) => {
+const ask = async q => {
+  for (let n = 0; ; n++) {
+    try {
+      const j = await (await fetch(SOURCE, { method: 'POST', body: q, signal: AbortSignal.timeout(60000) })).json()
+      if (j.features) return j
+      throw new Error(JSON.stringify(j).slice(0, 200))
+    } catch (e) {
+      if (n > 5) throw e
+      await new Promise(r => setTimeout(r, 1500 * (n + 1)))
+    }
+  }
+}
+const queue = Object.entries(AREAS)
+const area_ = async ([id, [name, lat, lon]]) => {
   const box = [lon - 0.0036, lat - 0.0027, lon + 0.0036, lat + 0.0027]
   const got = []
   for (let from = 0; ; from += 2000) {
     const q = new URLSearchParams({ f: 'json', where: '1=1', outFields: fields, geometry: box.join(), geometryType: 'esriGeometryEnvelope', inSR: '4326', outSR: '2263', spatialRel: 'esriSpatialRelIntersects', resultOffset: String(from), resultRecordCount: '2000', orderByFields: 'BBL' })
-    const j = await (await fetch(SOURCE, { method: 'POST', body: q, signal: AbortSignal.timeout(50000) })).json()
-    if (!j.features) throw new Error(`${id}: ${JSON.stringify(j).slice(0, 200)}`)
+    const j = await ask(q)
     got.push(...j.features)
     if (!j.exceededTransferLimit) break
   }
@@ -81,4 +93,8 @@ await Promise.all(Object.entries(AREAS).map(async ([id, [name, lat, lon]]) => {
   })
   fs.writeFileSync(`data/${id}.json`, JSON.stringify({ name, lat, lon, source: 'NYC Department of City Planning, MapPLUTO', lots: out }).replaceAll('],[', '],\n['))
   console.log(id, out.length, 'lots, vacant', out.filter(l => l[3] === 11).length, 'districts', new Set(out.map(l => l[1])).size)
+}
+// Three at a time, which the city's server answers well.
+await Promise.all([0, 1, 2].map(async () => {
+  while (queue.length) await area_(queue.shift())
 }))

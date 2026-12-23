@@ -448,7 +448,7 @@ export class Stage {
   enterRoom([, storey, , ...c], turn = 0) {
     const at = [0, 1, 2, 3].map(i => new THREE.Vector2(c[i * 2], c[i * 2 + 1]))
     const mid = at.reduce((a, b) => a.add(b), new THREE.Vector2()).multiplyScalar(0.25)
-    const z = this.model.storeys[storey]?.[0] ?? 0
+    const z = c[8] ?? this.model.storeys[storey]?.[0] ?? 0
     // The corner with the longest clear view along the diagonal.
     const views = at.map(p => {
       const d = p.clone().sub(mid)

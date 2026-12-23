@@ -99,8 +99,8 @@ fn over(m: &Model, on: &Vec<Vec<usize>>, s: usize) -> Option<usize> {
     None
 }
 
-fn level(m: &Model, s: &Space) -> f64 {
-    if s.storey >= 0 && (s.storey as usize) < m.storeys.len() { m.storeys[s.storey as usize].level } else { 0.0 }
+fn level(_: &Model, s: &Space) -> f64 {
+    s.level
 }
 
 /// Outside areas: walls without windows, windows, roof and ground floor.

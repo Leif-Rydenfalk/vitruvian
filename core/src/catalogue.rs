@@ -21,6 +21,7 @@ use crate::historic;
 use crate::math::*;
 use crate::model::*;
 use crate::modern;
+use crate::parcel;
 use crate::planned::*;
 use crate::region;
 use crate::settle::{self, Region};
@@ -68,6 +69,7 @@ entries! {
     "terrace" "Terraced houses" "Homes" "Any style" ("Storeys", 2, 5, 3), ("Houses", 2, 9, 5), "victorian";
     "apartments" "Apartment block" "Homes" "Any style" ("Storeys", 2, 16, 6), ("Width", 30, 90, 46), "invented";
     "pavilion" "Cantilevered house" "Homes" "1930s America" NO, NO, "";
+    "city-lot" "New building on a real lot" "Homes" "New York City zoning, 2024" NO, NO, "";
     "office" "Office building" "Work and public" "Any style" ("Storeys", 2, 16, 6), ("Width", 30, 90, 52), "invented";
     "hotel" "Hotel" "Work and public" "Any style" ("Storeys", 2, 16, 8), ("Width", 30, 90, 50), "invented";
     "school" "School" "Work and public" "Any style" ("Storeys", 1, 5, 3), ("Width", 40, 100, 62), "invented";
@@ -167,6 +169,7 @@ entries! {
     "town" "Walled town" "Settlements" "Europe, 14th century" ("Rings", 3, 7, 4), NO, "";
     "shenzhen" "Shenzhen district" "Settlements" "Pearl River Delta, today" ("Tallest, storeys", 40, 128, 108), ("Half size", 180, 520, 330), "";
     "city" "Modern city" "Settlements" "Today" ("Tallest, storeys", 20, 100, 58), ("Half size", 180, 520, 300), "";
+    "merged" "Merged rules" "Composed" "The rules of several building types merged into one building" NO, NO, "";
     "crag" "Castle and cliff villa" "Composed" "Castle, mountain villa and cliff house on one rock" ("Castle storeys", 4, 12, 7), ("Great tower, m", 50, 160, 92), "";
     "fusion" "Fusion" "Composed" "Any traditions in one building" ("Storeys", 16, 110, 46), ("Width", 34, 70, 46), "";
     "composed" "Composed quarter" "Composed" "Any parts together, each on a lot of its own" NO, ("Lots", 2, 30, 12), "";
@@ -593,7 +596,7 @@ fn one(spec: &Spec) -> Option<Model> {
     let planned = e.group == "Homes" || e.group == "Work and public" || e.group == "Towers";
     let mut business = false;
     let civic_ = ["apartments", "office", "hotel", "school", "hospital"].contains(&id);
-    if planned && id != "pavilion" && id != "factory" && !civic_ {
+    if planned && id != "pavilion" && id != "factory" && id != "city-lot" && !civic_ {
         let r = if e.group == "Towers" { wide * 1.6 } else if id == "house" { 24.0 } else { wide * 0.9 + 12.0 };
         m.ground(if id == "terrace" { 60.0 } else { r }, Mat::Grass);
     }
@@ -601,6 +604,7 @@ fn one(spec: &Spec) -> Option<Model> {
     let half = PI / 2.0;
     let height = match id {
         _ if e.group == "Houses" => dwelling(m, spec, &st, wide, fl, rng),
+        "city-lot" => parcel::build(m, &spec.parts, rng),
         "terrace" => {
             let n = wide as usize;
             let mut t = 0.0;
@@ -673,6 +677,7 @@ fn one(spec: &Spec) -> Option<Model> {
             let (_, _) = city::build(m, &city::Asks { x: 210.0, y: 210.0, high: fl * 2 / 3, old: 0.2, flyover: false, keep }, rng);
             t
         }
+        "merged" => crate::blend::build(m, &spec.parts, rng),
         "crag" => crag::build(m, &spec.moves, wide, fl, rng),
         "fusion" => fuse::build(m, &spec.moves, &spec.parts, wide, fl, spec.seed, rng),
         "composed" => compose::build(m, &spec.parts, wide as usize, spec.seed, rng),
@@ -950,14 +955,22 @@ fn finish(m: &mut Model, e: &Entry, spec: &Spec, height: f64, business: bool) ->
         }
     }
     // The highest point that was built, spires and towers included.
-    let mut top = 0.0;
+    let mut top: f64 = 0.0;
     for el in m.elems.iter() {
         if el.kind == Kind::Terrain || el.kind == Kind::Tree || e.group == "Settlements" {
             continue;
         }
         for r in el.ranges.iter() {
             for v in r.start..r.start + r.count {
-                top = max(top, m.bufs[r.mat].pos[v * 3 + 2] as f64);
+                let q = &m.bufs[r.mat].pos;
+                // A city around the building does not count.
+                if let Some(f) = m.focus {
+                    let (x, y) = (q[v * 3] as f64, q[v * 3 + 1] as f64);
+                    if x < f[0] - 1.0 || y < f[1] - 1.0 || x > f[3] + 1.0 || y > f[4] + 1.0 {
+                        continue;
+                    }
+                }
+                top = max(top, q[v * 3 + 2] as f64);
             }
         }
     }

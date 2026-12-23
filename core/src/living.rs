@@ -123,7 +123,6 @@ pub fn day(m: &Model) -> Vec<Person> {
             }
         }
     }
-    let level = |s: i32| -> f64 { if s >= 0 && (s as usize) < m.storeys.len() { m.storeys[s as usize].level } else { 0.0 } };
     // Who sleeps where: two in the main bedroom, and one in each other.
     let mut beds: Vec<(usize, usize)> = Vec::new();
     for word in ["main bedroom", "solar", "bedroom", "chamber", "cubiculum", "wing room", "zashiki", "tatami"] {
@@ -166,7 +165,7 @@ pub fn day(m: &Model) -> Vec<Person> {
         };
         let mut at = *own;
         let mut here = spot(at, &mut rng);
-        let mut z = level(m.spaces[at].storey);
+        let mut z = m.spaces[at].level;
         let mut p = Person { name, line: vec![[0.0, here.x, here.y, z]], acts: vec![(0.0, "Sleeps", m.spaces[at].name.clone())], far: 0.0 };
         // The way back in from the grounds.
         let mut track: Vec<V2> = Vec::new();
@@ -224,7 +223,7 @@ pub fn day(m: &Model) -> Vec<Person> {
                     turns.push([q.x, q.y, 0.0]);
                 }
                 let d = &m.doors[gate];
-                turns.push([d.at.x, d.at.y, level(m.spaces[d.a].storey)]);
+                turns.push([d.at.x, d.at.y, m.spaces[d.a].level]);
                 here = d.at;
                 at = d.a;
                 gate = OUTSIDE;
@@ -236,10 +235,10 @@ pub fn day(m: &Model) -> Vec<Person> {
                 if let (Some(a), Some(b)) = (out_, in_) {
                     for d in a.iter().chain(b.iter().rev()) {
                         let q = m.doors[*d].at;
-                        turns.push([q.x, q.y, level(m.spaces[m.doors[*d].a].storey)]);
+                        turns.push([q.x, q.y, m.spaces[m.doors[*d].a].level]);
                     }
                     let q = spot(goal, &mut rng);
-                    turns.push([q.x, q.y, level(m.spaces[goal].storey)]);
+                    turns.push([q.x, q.y, m.spaces[goal].level]);
                     here = q;
                     at = goal;
                 } else {
@@ -247,7 +246,7 @@ pub fn day(m: &Model) -> Vec<Person> {
                 }
             } else if goal == at {
                 let q = spot(goal, &mut rng);
-                turns.push([q.x, q.y, level(m.spaces[at].storey)]);
+                turns.push([q.x, q.y, m.spaces[at].level]);
                 here = q;
             } else {
                 let end = match (goal, walk) {
@@ -264,14 +263,14 @@ pub fn day(m: &Model) -> Vec<Person> {
                     let door = &m.doors[*d];
                     let next = if door.a == in_ { door.b } else { door.a };
                     // On a stair the climb runs from the middle of the hall.
-                    turns.push([door.at.x, door.at.y, level(m.spaces[in_].storey)]);
+                    turns.push([door.at.x, door.at.y, m.spaces[in_].level]);
                     if next < n {
                         in_ = next;
                     }
                 }
                 if goal != OUTSIDE {
                     let q = spot(goal, &mut rng);
-                    turns.push([q.x, q.y, level(m.spaces[goal].storey)]);
+                    turns.push([q.x, q.y, m.spaces[goal].level]);
                     here = q;
                     at = goal;
                 } else {

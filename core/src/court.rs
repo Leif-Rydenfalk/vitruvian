@@ -269,7 +269,7 @@ fn pew(m: &mut Model, x: f64, y: f64, z: f64, w: f64) {
 
 /// Furnishes the great rooms, which the furniture engine does not know.
 /// `r` is the free floor, with doors on its south side.
-fn dress(m: &mut Model, c: &Coat, name: &str, r: [f64; 4], n: usize, z: f64, h: f64, doors: &Vec<f64>, rng: &mut Rng) -> bool {
+pub fn dress(m: &mut Model, c: &Coat, name: &str, r: [f64; 4], n: usize, z: f64, h: f64, doors: &Vec<f64>, rng: &mut Rng) -> bool {
     let (cx, cy) = ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
     match name {
         "great hall" => {
@@ -662,6 +662,7 @@ pub fn range(m: &mut Model, g: &Range, used: &mut Vec<usize>, rng: &mut Rng) -> 
         if near && m.storeys.len() <= f {
             m.storeys.push(Storey { level: g.at.z + z, height: RISE });
         }
+        m.deck = Some((f as i32, m.base.z + g.at.z + z));
         let clear = RISE - SLAB;
         let last = f + 1 == g.floors;
         let mut holes: Vec<[f64; 4]> = Vec::new();
@@ -988,6 +989,7 @@ pub fn corner(m: &mut Model, c: &Coat, at: V3, half: V2, floors: usize, doors: &
         if near && m.storeys.len() <= f && joined {
             m.storeys.push(Storey { level: at.z + z, height: RISE });
         }
+        m.deck = Some((f as i32, m.base.z + at.z + z));
         let id = if joined { Some(m.space(names[(f + (at.x > 0.0) as usize * 3) % 8], -half.x + 0.4, -half.y + 0.4, half.x - 0.4, half.y - 0.4, RISE - SLAB, 4.65, true)) } else { None };
         let mut glass = 0.0;
         for i in 0..4 {
@@ -1008,7 +1010,7 @@ pub fn corner(m: &mut Model, c: &Coat, at: V3, half: V2, floors: usize, doors: &
             if !blind {
                 let k = max(2.0, (l.l / 4.2 + 0.4).floor()) as usize;
                 for j in 0..k {
-                    let q = Open { u: l.l * (j as f64 + 0.5) / k as f64, w: if f == 0 { 0.7 } else { 1.7 }, sill: if f == 0 { 1.6 } else { 0.7 }, head: 3.8, top: top_of(c.arch), fill: Fill::Window(if f == 0 { 1 } else { 3 }, 3) };
+                    let q = Open { u: l.l * (j as f64 + 0.5) / k as f64, w: if f == 0 { 1.4 } else { 1.7 }, sill: if f == 0 { 1.2 } else { 0.7 }, head: 3.8, top: top_of(c.arch), fill: Fill::Window(if f == 0 { 2 } else { 3 }, 3) };
                     glass += q.w * (q.head - q.sill) * 0.82;
                     o.push(q);
                 }

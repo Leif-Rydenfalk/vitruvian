@@ -34,16 +34,35 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'part-plans-${{ matrix.share }}', path: out }
-  tests:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - run: mkdir -p out && set -o pipefail && cargo run --release -p vitruvian -- moves > out/moves.md && target/release/vitruvian rules > out/rules.md && cargo test --release --no-fail-fast -p vitruvian 2>&1 | tee out/log-tests.txt
+      - run: cargo check -p vitruvian --all-targets --message-format short 2>&1 | grep -v warning
+        shell: bash
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - { name: types, run: every_type_is_sound }
+          - { name: moves, run: every_grammar_move }
+          - { name: fusions, run: random_fusions }
+          - { name: rules, run: stacked_rules }
+          - { name: books, run: merged_books }
+          - { name: rest, run: '--skip every_type_is_sound --skip every_grammar_move --skip random_fusions --skip stacked_rules --skip merged_books' }
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - if: matrix.part.name == 'rest'
+        run: mkdir -p out && cargo run --release -p vitruvian -- moves > out/moves.md && target/release/vitruvian rules > out/rules.md
+      - run: mkdir -p out && set -o pipefail && cargo test --release --no-fail-fast -p vitruvian -- ${{ matrix.part.run }} 2>&1 | tee out/log-tests-${{ matrix.part.name }}.txt
         shell: bash
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: part-tests, path: out }
+        with: { name: 'part-tests-${{ matrix.part.name }}', path: out }
   rattle:
     runs-on: ubuntu-latest
     steps:
@@ -54,9 +73,24 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: part-rattle, path: out }
+  # Thousands of real lots go through the engine, in eight parts.
+  land:
+    runs-on: ubuntu-latest
+    needs: [viewer]
+    strategy:
+      fail-fast: false
+      matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7] }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: part-viewer, path: got }
+      - run: mkdir -p out && node scripts/land.mjs got/site/core.wasm out/land-${{ matrix.part }}.json ${{ matrix.part }} 8 | tee out/log-land-${{ matrix.part }}.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'part-land-${{ matrix.part }}', path: out }
   # Results go to a branch of their own, which plain git can read.
   collect:
-    needs: [viewer, plans, tests, rattle]
+    needs: [viewer, plans, tests, rattle, land]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -67,7 +101,7 @@ jobs:
       - env: { OUT: "${{ github.ref_name == 'work' && 'work-out' || format('out-{0}', github.ref_name) }}" }
         run: |
           cd all
-          echo "viewer ${{ needs.viewer.result }}, plans ${{ needs.plans.result }}, tests ${{ needs.tests.result }}, rattle ${{ needs.rattle.result }}" > jobs.txt
+          echo "viewer ${{ needs.viewer.result }}, plans ${{ needs.plans.result }}, tests ${{ needs.tests.result }}, rattle ${{ needs.rattle.result }}, land ${{ needs.land.result }}" > jobs.txt
           echo "${{ github.sha }}" > sha.txt
           git init -q -b "$OUT" && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "Results"

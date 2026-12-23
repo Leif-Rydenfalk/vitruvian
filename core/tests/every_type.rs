@@ -249,7 +249,7 @@ fn free_interiors_are_sound() {
 #[test]
 fn stacked_rules_are_kept() {
     let asks = [
-        ("kind=tower", "height<180,height>140,area>20000,daylight>0.1"),
+        ("kind=tower", "height<180,height>140,area>20000,exits>=2"),
         ("kind=tower-twist", "storeys=30..45,travel<60,slender<6"),
         ("kind=house", "area=140..220,room.bedroom>=3,share.glass<0.3"),
         ("kind=crag", "height<240,room.great-hall>=1,room.bedroom>=6,share.glass>0.02"),
@@ -272,4 +272,32 @@ fn stacked_rules_are_kept() {
     let m = build("kind=house;rules=height>50,height<4,nonsense");
     assert_eq!(m.asked.len(), 3);
     assert!(m.asked.iter().filter(|a| !a.ok).count() >= 2);
+}
+
+/// The rules of any two types, or all of them, merge into one sound building.
+#[test]
+fn merged_books_build() {
+    let books: Vec<&str> = vitruvian::book::BOOKS.iter().map(|b| b.id).collect();
+    let mut asks = vec!["castle*1,villa*1~make*3".to_string(), books.join(",")];
+    for (i, a) in books.iter().enumerate() {
+        asks.push(a.to_string());
+        for b in &books[i + 1..] {
+            asks.push(format!("{a},{b}"));
+            asks.push(format!("{a}*2,{b}*1~light*3"));
+        }
+    }
+    let mut bad = Vec::new();
+    for (i, a) in asks.iter().enumerate() {
+        for seed in [1, 2 + i] {
+            let ask = format!("kind=merged;seed={seed};parts={a}");
+            let m = build(&ask);
+            assert!(!m.merged.is_empty() || !a.contains(','), "{ask} has no merged rules");
+            for c in &m.checks {
+                if c.failed > 0 {
+                    bad.push(format!("{ask} breaks {} at {}", c.rule, c.worst));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} of {} fail: {:#?}", bad.len(), asks.len() * 2, &bad[..bad.len().min(40)]);
 }
