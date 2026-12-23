@@ -489,7 +489,11 @@ pub fn harmony(d: &Design) -> f64 {
 pub fn draw(l: &Lock, homes: bool, rng: &mut Rng) -> Design {
     let mut pick = [0; 7];
     for f in 0..7 {
-        let any = rng.below(FAMILIES[f].1);
+        let mut any = rng.below(FAMILIES[f].1);
+        // Half of all towers stand alone, and few wear a pointed hat.
+        if f == JOIN && rng.chance(0.5) || f == CROWN && any == 11 && rng.chance(0.6) {
+            any = 0;
+        }
         pick[f] = l.pick[f].unwrap_or(any);
         // Homes want somewhere to sit outside.
         if f == SKIN && homes && l.pick[f].is_none() && rng.chance(0.6) {

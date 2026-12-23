@@ -420,9 +420,56 @@ fn carve(r: [f64; 4], pins: &Vec<[f64; 4]>, bits: &Vec<u8>, n: &mut usize, out: 
     }
 }
 
+/// The area of a room with the rooms that open only from it.
+fn weight(b: &Brief, i: usize) -> f64 {
+    let mut s = b.wants[i].area;
+    for w in b.wants.iter() {
+        if w.only == i {
+            s += w.area;
+        }
+    }
+    s
+}
+
+/// A room and the rooms that belong to it: those stand in a strip along one
+/// of its sides, so that each has a wall in common with it.
+fn suite(b: &Brief, i: usize, r: [f64; 4], bit: usize, out: &mut Vec<Placed>) {
+    let mut own: Vec<usize> = Vec::new();
+    for j in 0..b.wants.len() {
+        if b.wants[j].only == i {
+            own.push(j);
+        }
+    }
+    if own.is_empty() {
+        out[i].r = r;
+        return;
+    }
+    let all = weight(b, i);
+    let part = 1.0 - b.wants[i].area / all;
+    let (w, d) = (r[2] - r[0], r[3] - r[1]);
+    let (main, strip) = match bit % 4 {
+        0 => ([r[0], r[1], r[2] - w * part, r[3]], [r[2] - w * part, r[1], r[2], r[3]]),
+        1 => ([r[0] + w * part, r[1], r[2], r[3]], [r[0], r[1], r[0] + w * part, r[3]]),
+        2 => ([r[0], r[1], r[2], r[3] - d * part], [r[0], r[3] - d * part, r[2], r[3]]),
+        _ => ([r[0], r[1] + d * part, r[2], r[3]], [r[0], r[1], r[2], r[1] + d * part]),
+    };
+    out[i].r = main;
+    let mut from = 0.0;
+    for j in own.iter() {
+        let to = from + b.wants[*j].area / (all * part);
+        out[*j].r = if bit % 4 < 2 {
+            [strip[0], lerp(strip[1], strip[3], from), strip[2], lerp(strip[1], strip[3], to)]
+        } else {
+            [lerp(strip[0], strip[2], from), strip[1], lerp(strip[0], strip[2], to), strip[3]]
+        };
+        from = to;
+    }
+}
+
 fn split(b: &Brief, list: &[usize], r: [f64; 4], bits: &Vec<u8>, n: &mut usize, out: &mut Vec<Placed>) {
     if list.len() == 1 {
-        out[list[0]].r = r;
+        let bit = bits[(*n + list[0]) % 40] as usize;
+        suite(b, list[0], r, bit >> 4, out);
         return;
     }
     let bit = bits[*n % 40] as usize;
@@ -437,7 +484,7 @@ fn split(b: &Brief, list: &[usize], r: [f64; 4], bits: &Vec<u8>, n: &mut usize, 
     let sum = |l: &[usize]| -> f64 {
         let mut s = 0.0;
         for i in l.iter() {
-            s += b.wants[*i].area;
+            s += weight(b, *i);
         }
         s
     };
@@ -505,7 +552,14 @@ fn draw(b: &Brief, g: &Gene) -> Layout {
         asked += w.area;
     }
     let scale = total / max(asked, 1.0);
-    if regions.len() > g.order.len() {
+    // Rooms that open only from another go where that one goes.
+    let mut order: Vec<usize> = Vec::new();
+    for i in g.order.iter() {
+        if b.wants[*i].only == ANY {
+            order.push(*i);
+        }
+    }
+    if regions.len() > order.len() {
         return Layout { rooms, gates: Vec::new(), pins, broken: 99, cost: 1.0e6 };
     }
     // Hand the rooms to the regions in order.
@@ -515,10 +569,10 @@ fn draw(b: &Brief, g: &Gene) -> Layout {
         let room_for = size(&regions[j]);
         let from = at;
         let mut sum = 0.0;
-        while at < g.order.len() {
-            let left = g.order.len() - at;
+        while at < order.len() {
+            let left = order.len() - at;
             if j + 1 < regions.len() {
-                let t = b.wants[g.order[at]].area * scale;
+                let t = weight(b, order[at]) * scale;
                 if at > from && (sum + t * 0.5 > room_for || left <= regions.len() - 1 - j) {
                     break;
                 }
@@ -526,7 +580,7 @@ fn draw(b: &Brief, g: &Gene) -> Layout {
             }
             at += 1;
         }
-        split(b, &g.order[from..at], regions[j], &g.bits, &mut bit, &mut rooms);
+        split(b, &order[from..at], regions[j], &g.bits, &mut bit, &mut rooms);
     }
     if let Some(c) = &pins.core {
         rooms.push(Placed { want: want(b.stair_room), r: c.r });

@@ -977,6 +977,9 @@ pub fn build(m: &mut Model, a: &Asks, rng: &mut Rng) -> (f64, Plan) {
     if a.flyover {
         flyovers(m, &p, a, rng);
     }
+    if a.keep == 0.0 {
+        m.focus = Some([-a.x * 0.8, -a.y * 0.8, 0.0, a.x * 0.8, a.y * 0.8, top]);
+    }
     for (i, r) in p.roads.iter().enumerate() {
         if r.w > 28.0 && r.hi - r.lo > 150.0 && !(a.flyover && i < 3) || i == 1 && r.hi - r.lo > 190.0 {
             // Halfway along the longest stretch without a junction.

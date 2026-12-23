@@ -332,7 +332,7 @@ fn gather(d: &Design, w: &Wish, sizes: &dyn Fn(f64, usize) -> (f64, V2), fine: u
     }
     let _ = top;
     if w.podium.0 > 0 && !low {
-        group.podium = (3, min(w.podium.1 * 1.25, wide + 9.0), min(w.podium.2, if join == 8 || join == 6 { wide + 9.0 } else { e + 11.0 }));
+        group.podium = (3, min(w.reach + 3.0, wide + 9.0), min(w.reach + 3.0, if join == 8 || join == 6 { wide + 9.0 } else { e + 11.0 }));
     }
     group
 }

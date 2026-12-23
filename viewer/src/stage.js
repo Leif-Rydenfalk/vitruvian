@@ -240,11 +240,11 @@ export class Stage {
   home() {
     const s = this.size
     const wide = Math.hypot(s.x, s.y)
-    const r = Math.max(wide * 0.5, s.z * 0.62) * (this.settlement ? 0.5 : 1)
+    const r = Math.max(wide * 0.5, s.z * 0.62) * (this.settlement ? (this.size.z > 60 ? 0.62 : 0.5) : 1)
     const fit = r / Math.sin(((this.camera.fov / 2) * Math.PI) / 180) / Math.min(1, this.camera.aspect * 0.95)
     const tall = s.z > wide * 0.8
     const small = !tall && !this.settlement && s.z < 16 && wide < 60
-    const dir = new THREE.Vector3(-0.56, this.settlement ? 0.5 : tall ? 0.1 : small ? 0.13 : 0.26, 0.82).normalize()
+    const dir = new THREE.Vector3(-0.56, this.settlement ? (this.size.z > 60 ? 0.34 : 0.5) : tall ? 0.1 : small ? 0.13 : 0.26, 0.82).normalize()
     this.controls.target.set(this.mid.x, this.mid.z * (this.settlement ? 0.3 : 0.9), -this.mid.y)
     this.camera.position.copy(this.controls.target).addScaledVector(dir, fit * 0.98)
     this.camera.near = Math.max(0.1, fit / 400)

@@ -58,7 +58,7 @@ export function makeMaterials(table) {
     m.userData.rgb = rgb
     if (glow) (m.emissive = new THREE.Color(rgb)), (m.emissiveIntensity = glow * 0.5)
     if (name === 'glass') Object.assign(m, { color: new THREE.Color(0x9fb4b4), roughness: 0.02, metalness: 0.1, transparent: true, opacity: 0.24, depthWrite: false, envMapIntensity: 1.5 })
-    if (name === 'coated glass') Object.assign(m, { roughness: 0.06, metalness: 0.92, transparent: true, opacity: 0.86, envMapIntensity: 1.6 })
+    if (name === 'coated glass') Object.assign(m, { roughness: 0.06, metalness: 0.85, transparent: true, opacity: 0.88, envMapIntensity: 1.9 })
     return m
   })
   const photo = live.map(m => {

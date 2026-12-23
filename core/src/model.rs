@@ -39,7 +39,7 @@ pub const MATS: [(Mat, &str, u32); 61] = [
     (Mat::CarPaint, "car paint", 0x6f8fa3), (Mat::Rubber, "rubber", 0x1d1d1e), (Mat::Ceiling, "ceiling", 0xf4f2ec),
     (Mat::Curtain, "curtain", 0xd8d0c0), (Mat::Oak, "oak", 0xb08a5b),
     (Mat::Section, "section", 0x33302d), (Mat::Tatami, "tatami", 0xb9b07a), (Mat::Blossom, "blossom", 0xc8417e),
-    (Mat::Mosaic, "mosaic", 0xc9bca2), (Mat::SignBlue, "sign", 0x1c4f9c), (Mat::Glazing, "coated glass", 0x5d8296),
+    (Mat::Mosaic, "mosaic", 0xc9bca2), (Mat::SignBlue, "sign", 0x1c4f9c), (Mat::Glazing, "coated glass", 0x9db9c6),
 ];
 
 pub fn mat_name(m: Mat) -> &'static str {
