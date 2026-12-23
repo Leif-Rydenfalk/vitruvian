@@ -54,7 +54,7 @@ const kindFor = id =>
   : entries.find(e => e.id === id)?.group === 'Towers' ? 'tower'
   : 'house'
 
-const BLANK = { style: '', seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: '', build: '', climate: '', axis: '', rooms: '', moves: '', parts: '', rules: '' }
+const BLANK = { style: '', seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: '', build: '', climate: '', axis: '', rooms: '', moves: '', parts: '', rules: '', mood: '' }
 const fromLink = link => ({
   kind: entries.some(e => e.id === link.kind) ? link.kind : HERO.kind,
   style: styles.includes(link.style) ? link.style : '',
@@ -71,13 +71,13 @@ const fromLink = link => ({
   moves: link.moves ?? '',
   parts: link.parts ?? '',
   rules: link.rules ?? '',
+  // red-moon, moonlight, mist, storm, dusk or day: how it is shown, not what is built
+  mood: link.mood ?? '',
 })
 
 const start = readHash()
 const spec = fromLink(Object.keys(start).length ? start : HERO)
 if (Number(start.sun)) $('#sun').value = start.sun
-// ... and for a mood: red-moon, moonlight, mist, storm, dusk or day.
-if (start.mood) stage.setMood(start.mood === 'day' ? '' : start.mood)
 
 let entry = entries.find(e => e.id === spec.kind)
 let model = null
@@ -90,7 +90,7 @@ const like = id => catalogue.examples.find(e => e[0] === id)
 
 /** Only what this type can answer for. Anything else would be noise in a link. */
 const request = () => Object.fromEntries(Object.entries(spec).filter(([k, v]) => {
-  if (!v) return false
+  if (!v || k === 'mood') return false
   if (k === 'style') return styled(entry)
   if (k === 'parts') return entry.group === 'Composed'
   if (k === 'floors' || k === 'width') return entry[k][0]
@@ -122,7 +122,7 @@ const app = {
   choose,
   build,
   soon,
-  remember: push => remember(request(), push),
+  remember: push => remember({ ...request(), ...(spec.mood && { mood: spec.mood }) }, push),
   reshow: () => {
     stage.photoOn = pressed($('#photos'))
     if (!model) return
@@ -212,8 +212,9 @@ async function make(keep, push = true) {
   // A merged building names itself after the books it kept.
   if (made.title && made.title !== entry.name && !after.length) app.sheet.title(made.title, entry.place)
   if (stage.ghost) stage.setGhost(false)
+  stage.asked = spec.mood || undefined
   stage.show(model, keep && !stage.walk)
-  remember(wanted, push)
+  remember({ ...wanted, ...(spec.mood && { mood: spec.mood }) }, push)
   app.inside.draw()
   app.compose.draw()
   app.rules.draw()
