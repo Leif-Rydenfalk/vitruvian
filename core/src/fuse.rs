@@ -77,6 +77,8 @@ pub struct Wear {
     head: usize,
     cloth: usize,
     turn: f64,
+    /// Bays are wider on groups of many floors, which are seen from afar.
+    step: f64,
     seed: u64,
 }
 
@@ -304,7 +306,7 @@ pub fn wear(m: &mut Model, g: &Gene, lo: &Vec<V2>, hi: &Vec<V2>, z: f64, h: f64,
     let q = (f - start[band]) % span;
     let first = f - q;
     let tall = min(span as f64, (end - first) as f64) as usize;
-    let p = bays(edge, [4.0, 4.2, 4.6, 4.4, 4.0, 3.6, 3.8, 3.6, 3.6, 4.4, 5.6, 5.2, 4.4, 4.2][tongue]);
+    let p = bays(edge, [4.0, 4.2, 4.6, 4.4, 4.0, 3.6, 3.8, 3.6, 3.6, 4.4, 5.6, 5.2, 4.4, 4.2][tongue] * if f < 7 { 1.0 } else { w.step });
     let near = m.lod == 0 && f < 7;
     for i in 0..p.len() {
         let l = along(p[i], p[(i + 1) % p.len()]);
@@ -596,7 +598,9 @@ fn terrace(m: &mut Model, g: &Gene, f: usize, name: &str, p: &Vec<V2>, out: f64)
     if m.lod > 0 {
         return;
     }
+    // Planting closes the corners, which lie too far from the exits.
     let q = tower::within(p, g.core);
+    let q = p2(min(q.x, 17.0), min(q.y, 17.0));
     let (mut x, mut y) = (0.0, 0.0);
     for v in p.iter() {
         x = max(x, size_of(v.x));
@@ -1394,7 +1398,11 @@ fn read(text: &str, seed: u64) -> Vec<Graft> {
                 break;
             }
             let kind = catalogue::parse(&one).kind;
+            // A host carries only so much detail.
             if let Some(part) = compose::part(&one, 58.0) {
+                if part.model.triangles() > 1_300_000 {
+                    continue;
+                }
                 out.push(Graft { part, kind, place });
             }
         }
@@ -1515,6 +1523,11 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
     let mixed = rng.next();
     m.place(0.0, 0.0, 0.0, 0.0);
     let mut top = planned::dressed(m, &wish, rng, &mut |genes: &mut Vec<Gene>| {
+        let mut much = 0.0;
+        for g in genes.iter() {
+            much += g.floors as f64 * g.width;
+        }
+        let step = limit(root(much / 4200.0), 1.0, 1.9);
         for (i, g) in genes.iter_mut().enumerate() {
             let n = g.floors as f64;
             let head = if on_roof > 0 && i == 0 { 0 } else { p[5] };
@@ -1526,7 +1539,7 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
             let t = [p[1], p[2], p[3]];
             g.wear = Some(Wear {
                 tongue: [t[i % 3], t[(i + 1) % 3], t[(i + 2) % 3]], ends: [e0, min(e1 as f64, e2 as f64 - 1.0) as usize, e2],
-                joint: p[4], head, cloth: p[8], turn, seed: mixed ^ i as u64 * 991,
+                joint: p[4], head, cloth: p[8], turn, step, seed: mixed ^ i as u64 * 991,
             });
         }
     });

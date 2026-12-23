@@ -240,7 +240,7 @@ pub fn part(ask: &str, most: f64) -> Option<Part> {
         if w <= 0.0 || d <= 0.0 {
             return None;
         }
-        if max(w, d) <= 2.0 * most || turn == 1 {
+        if max(w, d) <= 2.0 * most && (model.triangles() < 700_000 || most > 1.0e5) || turn == 1 {
             return if max(w, d) < 600.0 || most > 1.0e5 { Some(Part { model, lot }) } else { None };
         }
     }
