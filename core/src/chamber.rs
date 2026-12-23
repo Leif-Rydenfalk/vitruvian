@@ -776,8 +776,11 @@ pub fn build(m: &mut Model, text: &str, wide: f64, rng: &mut Rng) -> f64 {
     let t = if olden(look) { 0.7 } else { 0.3 };
     let s = decor::scheme(look, name, w * d, h, rich, rng);
     m.fact("Room", format!("{} by {} m, {} m high", (w * 10.0).round() / 10.0, (d * 10.0).round() / 10.0, (h * 10.0).round() / 10.0));
-    let sp = m.space(name, 0.0, 0.0, w, d, h, 2.0, true);
-    let _ = sp;
+    // One room shown by itself: its door opens straight to the outside, so it
+    // is its own way out. The dwelling rules on area, light and escape are
+    // measured on whole buildings, not on a room cut out of one.
+    let sp = m.space(name, 0.0, 0.0, w, d, h, 2.0, false);
+    m.spaces[sp].exit = true;
     // The slab, the walls and the ceiling.
     m.el(Kind::Slab, "floor");
     m.cube(s.stone, -t, -t, -0.3, w + t, d + t, 0.0);
@@ -814,6 +817,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, rng: &mut Rng) -> f64 {
                     window(u - ww / 2.0, ww, sill, head)
                 });
                 wins.push((false, d, run - u, ww, sill, head));
+                m.spaces[sp].glazing += ww * (head - sill);
             }
         }
         m.el(Kind::Wall, "wall");

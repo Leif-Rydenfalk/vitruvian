@@ -620,6 +620,59 @@ fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: 
         shape(m, "hall", q, size, 18.58, false)
     };
     m.check("corridor.width", 2.4, 1.118, false);
+    // How much daylight each wedge of the ring can have: the rock stands in
+    // front of some of them, and a room behind the rock has no window at all.
+    let needs_light = |name: &str| matches!(name, "living room" | "dining room" | "kitchen" | "bedroom" | "main bedroom" | "study" | "music room" | "family room");
+    let sky = |a: f64, b: f64| {
+        let mut g = 0.0;
+        for k in 0..n {
+            let (q, r) = (inner[k], inner[(k + 1) % n]);
+            let w = arctan((q.y + r.y) / 2.0 - back.y, (q.x + r.x) / 2.0 - back.x);
+            let w = if w < a { w + TAU } else { w };
+            if w < b && !solid(q) {
+                g += dist2(q, r) * (clear - 0.2);
+            }
+        }
+        g
+    };
+    let floor = |a: f64, b: f64| {
+        let mut edge = vec![at(b, hub), at(a, hub)];
+        for k in 0..13 {
+            let t = lerp(a, b, k as f64 / 12.0);
+            edge.push(at(t, reach(inner, back, t)));
+        }
+        area(&edge)
+    };
+    // The rooms that need daylight take the wedges that have it.
+    let mut share_ = Vec::new();
+    for i in 0..list.len() {
+        share_.push(sky(turn[i], turn[i + 1]) / max(floor(turn[i], turn[i + 1]), 0.01));
+    }
+    for i in 0..list.len() {
+        if !needs_light(list[i].0) || share_[i] >= 0.09 {
+            continue;
+        }
+        let mut best = list.len();
+        for j in 0..list.len() {
+            if needs_light(list[j].0) || share_[j] < 0.09 {
+                continue;
+            }
+            if best == list.len() || share_[j] > share_[best] {
+                best = j;
+            }
+        }
+        if best < list.len() {
+            let keep = list[i].0;
+            list[i].0 = list[best].0;
+            list[best].0 = keep;
+            let k2 = share_[i];
+            share_[i] = share_[best];
+            share_[best] = k2;
+        } else {
+            // Nowhere bright is left: a room with no daylight is a store.
+            list[i].0 = "store";
+        }
+    }
     let mut ids = Vec::new();
     let mut lit = Vec::new();
     for i in 0..list.len() {
@@ -629,17 +682,9 @@ fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: 
             let t = lerp(a, b, k as f64 / 12.0);
             edge.push(at(t, reach(inner, back, t)));
         }
-        let mut glass_ = 0.0;
-        for k in 0..n {
-            let (q, r) = (inner[k], inner[(k + 1) % n]);
-            let w = arctan((q.y + r.y) / 2.0 - back.y, (q.x + r.x) / 2.0 - back.x);
-            let w = if w < a { w + TAU } else { w };
-            if w < b && !solid(q) {
-                glass_ += dist2(q, r) * (clear - 0.2);
-            }
-        }
+        let glass_ = sky(a, b);
         let name = list[i].0;
-        let live = matches!(name, "living room" | "dining room" | "kitchen" | "bedroom" | "main bedroom" | "study" | "music room" | "family room");
+        let live = needs_light(name);
         let load = if live || name == "laboratory" || name == "gym" || name == "home cinema" { 18.58 } else { 0.0 };
         let (ra, rb) = (reach(inner, back, a), reach(inner, back, b));
         let s = shape(m, name, [at(a, hub), at(a, ra), at(b, rb), at(b, hub)], area(&edge), load, live);
@@ -731,6 +776,14 @@ fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: 
         }
         if name == "laboratory" {
             laboratory(m, r, clear);
+            // The set pieces stand where they stand; the rest of the room is
+            // furnished and finished by the shared rules.
+            let mut room = Room::new(r, 0.0, clear, [false, false, glazed, false], ways, Look::HighTech);
+            room.bar_off([r[0], r[3] - 2.1, r[2], r[3]]);
+            let (lx, ly) = ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0 - 0.6);
+            let lk = min((r[2] - r[0]) * 0.36, 2.2) + 0.45;
+            room.bar_off([lx - lk, ly - 1.0, lx + lk, ly + 0.9]);
+            furnish(m, "laboratory", &mut room, rng);
         } else {
             let mut room = Room::new(r, 0.0, clear, [false, false, glazed, false], ways, Look::Modern);
             furnish(m, if name == "cloakroom" { "toilet" } else { name }, &mut room, rng);

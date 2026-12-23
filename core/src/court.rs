@@ -186,7 +186,12 @@ fn vault(m: &mut Model, c: &Coat, x0: f64, x1: f64, y0: f64, y1: f64, n: usize, 
     for i in 0..n + 1 {
         let x = x0 + step * i as f64;
         for y in [y0, y1] {
-            m.drum(c.trim, limit(x, x0 + 0.15, x1 - 0.15), y, 0.17, spring - 2.6, spring + 0.1, 8);
+            let cxx = limit(x, x0 + 0.15, x1 - 0.15);
+            m.drum(c.trim, cxx, y, 0.17, spring - 2.6, spring - 0.22, 8);
+            // A moulded cap, so that the shafts meet the ribs properly.
+            m.lathe(c.trim, cxx, y, &[(0.17, spring - 0.22), (0.26, spring - 0.14), (0.24, spring - 0.05), (0.3, spring + 0.04), (0.3, spring + 0.12)], 10, 0.0, TAU, 1);
+            // A shaft ring halfway down.
+            m.lathe(c.trim, cxx, y, &[(0.21, spring - 1.5), (0.21, spring - 1.38)], 8, 0.0, TAU, 1);
         }
         let ribs: Vec<(V2, V2)> = if i < n { vec![(p2(x, y0), p2(x, y1)), (p2(x, y0), p2(x + step, y1)), (p2(x + step, y0), p2(x, y1))] } else { vec![(p2(x, y0), p2(x, y1))] };
         for (a, b) in ribs.iter() {
@@ -208,6 +213,15 @@ fn vault(m: &mut Model, c: &Coat, x0: f64, x1: f64, y0: f64, y1: f64, n: usize, 
                 net.push(row);
             }
             m.grid(c.stone, &net, false, 1);
+            // A carved boss where the diagonal ribs cross.
+            let (bx, by) = (x + step * 0.5, (y0 + y1) / 2.0);
+            m.lathe(c.trim, bx, by, &[(0.0, lift(0.5) + 0.2), (0.17, lift(0.5) + 0.12), (0.26, lift(0.5) - 0.02), (0.2, lift(0.5) - 0.2), (0.0, lift(0.5) - 0.32)], 12, 0.0, TAU, 1);
+            for k in 0..6 {
+                let a = k as f64 / 6.0 * TAU;
+                m.bar(c.trim, p3(bx + 0.14 * cos(a), by + 0.14 * sin(a), lift(0.5) - 0.06), p3(bx + 0.3 * cos(a), by + 0.3 * sin(a), lift(0.5) - 0.22), 0.1, 0.07);
+            }
+            // The ridge rib, along the crown of the vault.
+            m.bar(c.trim, p3(x, by, lift(0.5)), p3(x + step, by, lift(0.5)), 0.17, 0.2);
         }
     }
 }
@@ -229,6 +243,27 @@ fn hammerbeams(m: &mut Model, x0: f64, x1: f64, y0: f64, y1: f64, n: usize, z: f
                 let q = |t: f64| p3(x, lerp(e, mid, sin(t * PI / 2.0)), z + (top - 0.4 - z) * (1.0 - cos(t * PI / 2.0)));
                 m.bar(Mat::DarkTimber, q(k as f64 / 6.0), q((k + 1) as f64 / 6.0), 0.18, 0.2);
             }
+            // A turned pendant under the end of the hammerbeam, as a carved
+            // angel would hang in an English roof.
+            m.lathe(Mat::DarkTimber, x, e, &[(0.17, z - 0.14), (0.21, z - 0.3), (0.13, z - 0.5), (0.17, z - 0.62), (0.0, z - 0.9)], 8, 0.0, TAU, 1);
+            for k in 0..3 {
+                let a = PI / 2.0 + s * (k as f64 - 1.0) * 0.5;
+                m.tri(Mat::DarkTimber, p3(x, e, z - 0.28), p3(x + 0.3 * cos(a), e + 0.3 * sin(a) * s, z - 0.1), p3(x + 0.22 * cos(a), e + 0.5 * sin(a) * s, z - 0.52));
+            }
+            // Wind braces, curving from the principal to the purlin.
+            if i > 0 {
+                let back = lerp(x0 + 0.2, x1 - 0.2, (i as f64 - 1.0) / n as f64);
+                for k in 0..5 {
+                    let q = |t: f64| {
+                        let a = t * PI / 2.0;
+                        p3(lerp(x, back, sin(a)), lerp(mid + s * (y1 - y0) / 2.0 * 0.62, mid + s * (y1 - y0) / 2.0 * 0.32, 1.0 - cos(a)), lerp(z + (top - 0.4 - z) * 0.4, z + (top - 0.4 - z) * 0.78, 1.0 - cos(a)))
+                    };
+                    m.bar(Mat::DarkTimber, q(k as f64 / 5.0), q((k + 1) as f64 / 5.0), 0.1, 0.16);
+                }
+            }
+            // The collar across, and a king post up to the ridge.
+            m.cube(Mat::DarkTimber, x - 0.11, mid - (y1 - y0) * 0.19, z + (top - 0.4 - z) * 0.62, x + 0.11, mid + (y1 - y0) * 0.19, z + (top - 0.4 - z) * 0.62 + 0.22);
+            m.cube(Mat::DarkTimber, x - 0.1, mid - 0.1, z + (top - 0.4 - z) * 0.62, x + 0.1, mid + 0.1, top - 0.06);
         }
     }
     for t in [0.2, 0.36, 0.5, 0.64, 0.8] {
@@ -245,12 +280,26 @@ fn chandelier(m: &mut Model, x: f64, y: f64, z: f64, top: f64, r: f64) {
     for i in 0..n {
         let a = i as f64 / n as f64 * TAU;
         let (u, v) = (x + r * cos(a), y + r * sin(a));
-        m.drum(Mat::Linen, u, v, 0.03, z + 0.1, z + 0.3, 6);
+        m.lathe(Mat::DarkMetal, u, v, &[(0.0, z + 0.1), (0.09, z + 0.16), (0.085, z + 0.19), (0.03, z + 0.14)], 8, 0.0, TAU, 1);
+        m.drum(Mat::Linen, u, v, 0.03, z + 0.14, z + 0.3, 6);
         m.lathe(Mat::Lamp, u, v, &[(0.0, z + 0.3), (0.045, z + 0.38), (0.0, z + 0.52)], 6, 0.0, TAU, 1);
         if i % 2 == 0 {
             m.bar(Mat::DarkMetal, p3(u, v, z + 0.1), p3(x, y, z + 1.5), 0.02, 0.02);
         }
     }
+    // A smaller ring above, and the shaft between them.
+    let r2 = r * 0.56;
+    m.tube(Mat::DarkMetal, x, y, r2 - 0.05, r2, z + 0.62, z + 0.7, 16, 0.0, TAU);
+    for i in 0..6 {
+        let a = i as f64 / 6.0 * TAU + PI / 6.0;
+        let (u, v) = (x + r2 * cos(a), y + r2 * sin(a));
+        m.lathe(Mat::DarkMetal, u, v, &[(0.0, z + 0.7), (0.075, z + 0.75), (0.025, z + 0.73)], 8, 0.0, TAU, 1);
+        m.drum(Mat::Linen, u, v, 0.028, z + 0.73, z + 0.88, 6);
+        m.lathe(Mat::Lamp, u, v, &[(0.0, z + 0.88), (0.04, z + 0.95), (0.0, z + 1.06)], 6, 0.0, TAU, 1);
+        m.bar(Mat::DarkMetal, p3(u, v, z + 0.66), p3(x, y, z + 1.5), 0.016, 0.016);
+    }
+    m.lathe(Mat::DarkMetal, x, y, &[(0.07, z + 0.2), (0.1, z + 0.4), (0.06, z + 0.6), (0.09, z + 0.9), (0.03, z + 1.1), (0.03, z + 1.45)], 8, 0.0, TAU, 1);
+    m.lathe(Mat::DarkMetal, x, y, &[(0.0, z - 0.2), (0.11, z + 0.02), (0.07, z + 0.2)], 8, 0.0, TAU, 1);
 }
 
 fn banner(m: &mut Model, x: f64, y: f64, z: f64, w: f64, h: f64, s: f64, mat: Mat) {
