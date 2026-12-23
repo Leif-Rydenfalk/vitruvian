@@ -32,6 +32,11 @@
 | `room.side` | Dwelling | Habitable room at least 7 ft in each direction | measured | IRC R304 |
 | `room.height` | Dwelling | Habitable ceiling at least 7 ft | measured | IRC R305 |
 | `room.glazing` | Dwelling | Glazing at least 8 percent of floor area | measured | IRC R303.1 |
+| `home.through` | Dwelling | No bedroom or bathroom is the only way to another room | measured | IPMC 2024 404.4.2 |
+| `home.wc` | Dwelling | Toilet and basin on the storey of each bedroom, or the next one | measured | IPMC 2024 404.4.3 |
+| `home.hall` | Dwelling | Hallway at least 3 ft wide | measured | IRC R311.6 |
+| `home.living` | Dwelling | Living room at least 120 sq ft | measured | IPMC 2024 table 404.5 |
+| `home.span` | Dwelling | Floor beams reach 3.8 m in earth, 4.9 in timber and brick, 7.5 in concrete, 9 in steel; wider rooms get a girder | convention | Design habit; real spans depend on section, grade and load |
 | `zoning.plane` | City | 1916 height plane: 1.5 x street width, then 3 ft up per foot of setback | measured | New York 1916 Zoning Resolution s.8(c) |
 | `zoning.tower` | City | 1916 tower: unlimited height on 25 percent of the lot | measured | New York 1916 Zoning Resolution s.9(d) |
 | `lift.area` | Towers | About one lift per 45,000 sq ft of offices | measured | Rule of thumb from teaching slides (Tall Buildings: Core Design); not a code |

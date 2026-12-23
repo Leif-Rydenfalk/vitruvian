@@ -907,6 +907,7 @@ pub fn build(m: &mut Model, a: &Asks, rng: &mut Rng) -> (f64, Plan) {
     m.lod = 1;
     m.leaves = 44;
     let (rooms, links, checks) = (m.spaces.len(), m.doors.len(), m.checks.len());
+    let (elems, storeys) = (m.elems.len(), m.storeys.len());
     m.storey = 0;
     m.el(Kind::Road, "streets");
     patch(m, &p, Mat::Asphalt, [-a.x, -a.y, a.x, a.y], 0.0);
@@ -1016,6 +1017,11 @@ pub fn build(m: &mut Model, a: &Asks, rng: &mut Rng) -> (f64, Plan) {
     m.lod = was.0;
     m.leaves = was.1;
     m.storey = 0;
+    // The neighbours stand on the site. Their floors are not ours.
+    m.storeys.truncate(storeys);
+    for i in elems..m.elems.len() {
+        m.elems[i].storey = 0;
+    }
     for (n, name) in [(count[0], "Tower blocks"), (count[1], "Housing estates"), (count[2], "Old village blocks"), (count[4], "Parks")] {
         if n > 0 {
             m.fact(name, format!("{}", n));

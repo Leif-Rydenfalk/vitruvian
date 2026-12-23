@@ -117,3 +117,13 @@ fn every_move_builds() {
         }
     }
 }
+
+/// Taller buildings around a school leave its own list of storeys alone.
+#[test]
+fn neighbours_add_no_storeys() {
+    for (kind, floors) in [("school", 3), ("office", 6), ("tower", 60)] {
+        let m = build(&format!("kind={kind};floors={floors}"));
+        assert!(m.storeys.len() >= floors && m.storeys.len() <= floors + 1, "{kind} has {} storeys", m.storeys.len());
+        assert!(m.elems.iter().all(|e| e.storey <= floors as i32 + 1), "{kind}");
+    }
+}
