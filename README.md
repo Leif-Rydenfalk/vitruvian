@@ -27,6 +27,25 @@ A type is written as a [book of rules](core/src/book.rs): a list of wishes, each
 
 The books are my own reading of these types, not a standard. Hybrid shape grammars are [earlier work on the same idea](https://vbn.aau.dk/en/publications/shape-grammars-for-innovative-hybrid-typological-design).
 
+## What merging can mean
+
+Rules can meet in more than one way, and each gives another building.
+
+| Way | What happens | Try |
+|---|---|---|
+| Rules | Every wish of every book is argued out, then one building is made | [Castle and villa](https://leif-rydenfalk.github.io/vitruvian/#kind=merged&seed=3&parts=castle*1,villa*1~make*4~light*3) |
+| Outside and inside | One book decides the form, another the rooms | [A castle outside, a school inside](https://leif-rydenfalk.github.io/vitruvian/#kind=merged&seed=4&parts=castle*4~plan*0.02,school*0.2~plan*60) |
+| Together | The numbers of two forms are blended everywhere | [Two real towers](https://leif-rydenfalk.github.io/vitruvian/#kind=art-tower&seed=4&parts=gherkin,turning-torso&moves=together) |
+| Rise | One turns into the other on the way up | [The same two](https://leif-rydenfalk.github.io/vitruvian/#kind=art-tower&seed=4&parts=gherkin,turning-torso&moves=rise) |
+| Sides, strands, patches | They share the skin: half each, wound together, or grown in patches | [Strands](https://leif-rydenfalk.github.io/vitruvian/#kind=art-tower&seed=4&parts=great-wave,arabesque&moves=strands) |
+| Around | One becomes a skeleton around the other | [Around](https://leif-rydenfalk.github.io/vitruvian/#kind=art-tower&seed=4&parts=absolute-world,rose-window&moves=around) |
+| Graft | One grows out of the other | [Graft](https://leif-rydenfalk.github.io/vitruvian/#kind=art-tower&seed=4&parts=starry-night,bones&moves=graft) |
+| Fusion | Whole buildings are set into and onto each other, and share stairs and exits | [Fusion](https://leif-rydenfalk.github.io/vitruvian/#kind=fusion&seed=7) |
+
+[Books of art](core/src/art.rs) hold the rules of twelve works and movements as wishes about form: how deep a wave is, how much it turns, how pointed an arch, how the ribs cross. No picture is copied. A [whole town](https://leif-rydenfalk.github.io/vitruvian/#kind=art-town&seed=1) can be grown from them, with towers, cafés, a railway and a glass dome. In the town, the cafés and the tallest tower have every room planned; the other buildings have skins and floors.
+
+[Real buildings beside the rules](https://leif-rydenfalk.github.io/vitruvian/pairs/) compares over a hundred photos with what the engine makes, and shows the merges.
+
 ## Tested on real land
 
 [`data/`](data) holds the outlines, zoning districts and street widths of 9,654 real lots in 18 parts of New York City, from the city's public MapPLUTO data, without owners. The engine designs a new residential building for each lot and measures the finished geometry against the lot lines, yards, height, setback, coverage, floor area and number of homes in the zoning text, and against the exit and room rules.

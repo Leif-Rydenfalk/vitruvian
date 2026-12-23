@@ -49,6 +49,10 @@ jobs:
         with:
           name: prints
           path: rustc.txt
+      - run: |
+          mkdir -p viewer/public/pairs
+          curl -sfL https://github.com/${{ github.repository }}/releases/download/pictures/pictures.tar | tar -x -C viewer/public/pairs
+          node scripts/pairs-page.mjs
       - working-directory: viewer
         run: |
           mkdir -p public && cp ../target/wasm32-unknown-unknown/release/vitruvian_wasm.wasm public/core.wasm

@@ -186,7 +186,12 @@ fn vault(m: &mut Model, c: &Coat, x0: f64, x1: f64, y0: f64, y1: f64, n: usize, 
     for i in 0..n + 1 {
         let x = x0 + step * i as f64;
         for y in [y0, y1] {
-            m.drum(c.trim, limit(x, x0 + 0.15, x1 - 0.15), y, 0.17, spring - 2.6, spring + 0.1, 8);
+            let cxx = limit(x, x0 + 0.15, x1 - 0.15);
+            m.drum(c.trim, cxx, y, 0.17, spring - 2.6, spring - 0.22, 8);
+            // A moulded cap, so that the shafts meet the ribs properly.
+            m.lathe(c.trim, cxx, y, &[(0.17, spring - 0.22), (0.26, spring - 0.14), (0.24, spring - 0.05), (0.3, spring + 0.04), (0.3, spring + 0.12)], 10, 0.0, TAU, 1);
+            // A shaft ring halfway down.
+            m.lathe(c.trim, cxx, y, &[(0.21, spring - 1.5), (0.21, spring - 1.38)], 8, 0.0, TAU, 1);
         }
         let ribs: Vec<(V2, V2)> = if i < n { vec![(p2(x, y0), p2(x, y1)), (p2(x, y0), p2(x + step, y1)), (p2(x + step, y0), p2(x, y1))] } else { vec![(p2(x, y0), p2(x, y1))] };
         for (a, b) in ribs.iter() {
@@ -208,6 +213,15 @@ fn vault(m: &mut Model, c: &Coat, x0: f64, x1: f64, y0: f64, y1: f64, n: usize, 
                 net.push(row);
             }
             m.grid(c.stone, &net, false, 1);
+            // A carved boss where the diagonal ribs cross.
+            let (bx, by) = (x + step * 0.5, (y0 + y1) / 2.0);
+            m.lathe(c.trim, bx, by, &[(0.0, lift(0.5) + 0.2), (0.17, lift(0.5) + 0.12), (0.26, lift(0.5) - 0.02), (0.2, lift(0.5) - 0.2), (0.0, lift(0.5) - 0.32)], 12, 0.0, TAU, 1);
+            for k in 0..6 {
+                let a = k as f64 / 6.0 * TAU;
+                m.bar(c.trim, p3(bx + 0.14 * cos(a), by + 0.14 * sin(a), lift(0.5) - 0.06), p3(bx + 0.3 * cos(a), by + 0.3 * sin(a), lift(0.5) - 0.22), 0.1, 0.07);
+            }
+            // The ridge rib, along the crown of the vault.
+            m.bar(c.trim, p3(x, by, lift(0.5)), p3(x + step, by, lift(0.5)), 0.17, 0.2);
         }
     }
 }
@@ -229,6 +243,27 @@ fn hammerbeams(m: &mut Model, x0: f64, x1: f64, y0: f64, y1: f64, n: usize, z: f
                 let q = |t: f64| p3(x, lerp(e, mid, sin(t * PI / 2.0)), z + (top - 0.4 - z) * (1.0 - cos(t * PI / 2.0)));
                 m.bar(Mat::DarkTimber, q(k as f64 / 6.0), q((k + 1) as f64 / 6.0), 0.18, 0.2);
             }
+            // A turned pendant under the end of the hammerbeam, as a carved
+            // angel would hang in an English roof.
+            m.lathe(Mat::DarkTimber, x, e, &[(0.17, z - 0.14), (0.21, z - 0.3), (0.13, z - 0.5), (0.17, z - 0.62), (0.0, z - 0.9)], 8, 0.0, TAU, 1);
+            for k in 0..3 {
+                let a = PI / 2.0 + s * (k as f64 - 1.0) * 0.5;
+                m.tri(Mat::DarkTimber, p3(x, e, z - 0.28), p3(x + 0.3 * cos(a), e + 0.3 * sin(a) * s, z - 0.1), p3(x + 0.22 * cos(a), e + 0.5 * sin(a) * s, z - 0.52));
+            }
+            // Wind braces, curving from the principal to the purlin.
+            if i > 0 {
+                let back = lerp(x0 + 0.2, x1 - 0.2, (i as f64 - 1.0) / n as f64);
+                for k in 0..5 {
+                    let q = |t: f64| {
+                        let a = t * PI / 2.0;
+                        p3(lerp(x, back, sin(a)), lerp(mid + s * (y1 - y0) / 2.0 * 0.62, mid + s * (y1 - y0) / 2.0 * 0.32, 1.0 - cos(a)), lerp(z + (top - 0.4 - z) * 0.4, z + (top - 0.4 - z) * 0.78, 1.0 - cos(a)))
+                    };
+                    m.bar(Mat::DarkTimber, q(k as f64 / 5.0), q((k + 1) as f64 / 5.0), 0.1, 0.16);
+                }
+            }
+            // The collar across, and a king post up to the ridge.
+            m.cube(Mat::DarkTimber, x - 0.11, mid - (y1 - y0) * 0.19, z + (top - 0.4 - z) * 0.62, x + 0.11, mid + (y1 - y0) * 0.19, z + (top - 0.4 - z) * 0.62 + 0.22);
+            m.cube(Mat::DarkTimber, x - 0.1, mid - 0.1, z + (top - 0.4 - z) * 0.62, x + 0.1, mid + 0.1, top - 0.06);
         }
     }
     for t in [0.2, 0.36, 0.5, 0.64, 0.8] {
@@ -245,12 +280,26 @@ fn chandelier(m: &mut Model, x: f64, y: f64, z: f64, top: f64, r: f64) {
     for i in 0..n {
         let a = i as f64 / n as f64 * TAU;
         let (u, v) = (x + r * cos(a), y + r * sin(a));
-        m.drum(Mat::Linen, u, v, 0.03, z + 0.1, z + 0.3, 6);
+        m.lathe(Mat::DarkMetal, u, v, &[(0.0, z + 0.1), (0.09, z + 0.16), (0.085, z + 0.19), (0.03, z + 0.14)], 8, 0.0, TAU, 1);
+        m.drum(Mat::Linen, u, v, 0.03, z + 0.14, z + 0.3, 6);
         m.lathe(Mat::Lamp, u, v, &[(0.0, z + 0.3), (0.045, z + 0.38), (0.0, z + 0.52)], 6, 0.0, TAU, 1);
         if i % 2 == 0 {
             m.bar(Mat::DarkMetal, p3(u, v, z + 0.1), p3(x, y, z + 1.5), 0.02, 0.02);
         }
     }
+    // A smaller ring above, and the shaft between them.
+    let r2 = r * 0.56;
+    m.tube(Mat::DarkMetal, x, y, r2 - 0.05, r2, z + 0.62, z + 0.7, 16, 0.0, TAU);
+    for i in 0..6 {
+        let a = i as f64 / 6.0 * TAU + PI / 6.0;
+        let (u, v) = (x + r2 * cos(a), y + r2 * sin(a));
+        m.lathe(Mat::DarkMetal, u, v, &[(0.0, z + 0.7), (0.075, z + 0.75), (0.025, z + 0.73)], 8, 0.0, TAU, 1);
+        m.drum(Mat::Linen, u, v, 0.028, z + 0.73, z + 0.88, 6);
+        m.lathe(Mat::Lamp, u, v, &[(0.0, z + 0.88), (0.04, z + 0.95), (0.0, z + 1.06)], 6, 0.0, TAU, 1);
+        m.bar(Mat::DarkMetal, p3(u, v, z + 0.66), p3(x, y, z + 1.5), 0.016, 0.016);
+    }
+    m.lathe(Mat::DarkMetal, x, y, &[(0.07, z + 0.2), (0.1, z + 0.4), (0.06, z + 0.6), (0.09, z + 0.9), (0.03, z + 1.1), (0.03, z + 1.45)], 8, 0.0, TAU, 1);
+    m.lathe(Mat::DarkMetal, x, y, &[(0.0, z - 0.2), (0.11, z + 0.02), (0.07, z + 0.2)], 8, 0.0, TAU, 1);
 }
 
 fn banner(m: &mut Model, x: f64, y: f64, z: f64, w: f64, h: f64, s: f64, mat: Mat) {
@@ -267,42 +316,17 @@ fn pew(m: &mut Model, x: f64, y: f64, z: f64, w: f64) {
     m.cube(Mat::DarkTimber, x, y - w / 2.0, z, x + 0.05, y + w / 2.0, z + 0.92);
 }
 
-/// Furnishes the great rooms, which the furniture engine does not know.
+/// Draws what a great room needs that no furnishing rule can know: its
+/// roof or vault, its hanging lights, its banners and its chimney. It returns
+/// true only when it has also filled the room, which is left to the shared
+/// rules wherever they do it better.
 /// `r` is the free floor, with doors on its south side.
 pub fn dress(m: &mut Model, c: &Coat, name: &str, r: [f64; 4], n: usize, z: f64, h: f64, doors: &Vec<f64>, rng: &mut Rng) -> bool {
     let (cx, cy) = ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
+    let _ = cx;
     match name {
         "great hall" => {
             hammerbeams(m, r[0], r[2], r[1], r[3], n, z + h * 0.62, z + h);
-            m.el(Kind::Slab, "dais");
-            m.cube(Mat::Oak, r[2] - 4.0, r[1] + 1.4, z, r[2], r[3], z + 0.17);
-            m.el(Kind::Furniture, "high table");
-            m.cube(Mat::Oak, r[2] - 2.6, r[1] + 2.4, z + 0.88, r[2] - 1.7, r[3] - 1.2, z + 0.95);
-            for i in 0..4 {
-                let y = lerp(r[1] + 2.8, r[3] - 1.6, i as f64 / 3.0);
-                m.cube(Mat::DarkTimber, r[2] - 2.3, y - 0.05, z + 0.17, r[2] - 2.0, y + 0.05, z + 0.88);
-                m.cube(Mat::DarkTimber, r[2] - 1.2, y - 0.32, z + 0.17, r[2] - 0.65, y + 0.32, z + 0.64);
-                m.cube(Mat::DarkTimber, r[2] - 0.7, y - 0.32, z + 0.17, r[2] - 0.6, y + 0.32, z + if i == 1 || i == 2 { 1.9 } else { 1.5 });
-                m.cube(Mat::RedPaint, r[2] - 1.18, y - 0.28, z + 0.64, r[2] - 0.72, y + 0.28, z + 0.7);
-            }
-            m.el(Kind::Furniture, "long tables");
-            let (a, b) = (r[0] + 2.0, r[2] - 5.8);
-            for y in [r[1] + 2.7, r[3] - 2.7] {
-                m.cube(Mat::Oak, a, y - 0.45, z + 0.72, b, y + 0.45, z + 0.79);
-                let k = ((b - a) / 2.4) as usize;
-                for i in 0..k + 1 {
-                    let x = lerp(a + 0.4, b - 0.4, i as f64 / k as f64);
-                    m.cube(Mat::DarkTimber, x - 0.05, y - 0.35, z, x + 0.05, y + 0.35, z + 0.72);
-                    for s in [-1.0, 1.0] {
-                        m.cube(Mat::DarkTimber, x - 0.04, y + s * 0.85 - 0.12, z, x + 0.04, y + s * 0.85 + 0.12, z + 0.42);
-                    }
-                    m.lathe(Mat::Bronze, x, y, &[(0.0, z + 0.79), (0.1, z + 0.8), (0.03, z + 0.86), (0.03, z + 1.05), (0.08, z + 1.08)], 10, 0.0, TAU, 1);
-                    m.lathe(Mat::Lamp, x, y, &[(0.0, z + 1.1), (0.03, z + 1.16), (0.0, z + 1.26)], 6, 0.0, TAU, 1);
-                }
-                for s in [-1.0, 1.0] {
-                    m.cube(Mat::Oak, a, y + s * 0.85 - 0.16, z + 0.42, b, y + s * 0.85 + 0.16, z + 0.47);
-                }
-            }
             for i in 0..n {
                 let x = lerp(r[0], r[2], (i as f64 + 0.5) / n as f64);
                 if i % 2 == 0 {
@@ -326,47 +350,23 @@ pub fn dress(m: &mut Model, c: &Coat, name: &str, r: [f64; 4], n: usize, z: f64,
                 m.bar(Mat::DarkTimber, p3(x + 0.25, y - 0.2, z + 0.12), p3(x + 0.6, y + 0.2, z + 0.2), 0.12, 0.12);
                 m.lathe(Mat::AmberLight, x + 0.45, y, &[(0.0, z + 0.2), (0.12, z + 0.35), (0.06, z + 0.65), (0.0, z + 0.9 + 0.15 * (i % 2) as f64)], 8, 0.0, TAU, 1);
             }
+            return false;
         }
         "chapel" => {
             vault(m, c, r[0], r[2], r[1], r[3], n, z + h * 0.5, z + h - 0.35);
-            m.el(Kind::Furniture, "altar");
-            m.cube(c.trim, r[2] - 3.4, cy - 2.4, z, r[2], cy + 2.4, z + 0.16);
-            m.cube(Mat::Marble, r[2] - 1.9, cy - 1.1, z + 0.16, r[2] - 1.1, cy + 1.1, z + 1.1);
-            m.cube(Mat::Gold, r[2] - 0.5, cy - 0.06, z + 1.1, r[2] - 0.42, cy + 0.06, z + 3.4);
-            m.cube(Mat::Gold, r[2] - 0.5, cy - 0.7, z + 2.5, r[2] - 0.42, cy + 0.7, z + 2.62);
-            m.el(Kind::Furniture, "pews");
-            let k = ((r[2] - r[0] - 6.0) / 1.0) as usize;
-            for i in 0..k {
-                let x = r[0] + 1.6 + i as f64;
-                for y in [cy - 2.2, cy + 2.2] {
-                    pew(m, x, y, z, 2.8);
-                }
-            }
             for i in 0..n {
                 chandelier(m, lerp(r[0], r[2], (i as f64 + 0.5) / n as f64), cy, z + h * 0.42, z + h - 0.5, 0.7);
             }
+            return false;
         }
         "throne room" => {
             vault(m, c, r[0], r[2], r[1], r[3], n, z + h * 0.52, z + h - 0.35);
-            m.el(Kind::Slab, "throne steps");
-            for i in 0..3 {
-                let o = 3.0 - i as f64 * 0.7;
-                m.cube(c.trim, r[2] - o - 0.8, cy - o, z, r[2], cy + o, z + 0.16 * (i + 1) as f64);
-            }
-            m.el(Kind::Furniture, "throne");
-            m.cube(Mat::DarkTimber, r[2] - 1.4, cy - 0.5, z + 0.48, r[2] - 0.6, cy + 0.5, z + 0.95);
-            m.cube(Mat::Gold, r[2] - 0.7, cy - 0.6, z + 0.48, r[2] - 0.55, cy + 0.6, z + 2.7);
-            for s in [-1.0, 1.0] {
-                m.lathe(Mat::Gold, r[2] - 0.62, cy + s * 0.6, &[(0.12, z + 0.48), (0.08, z + 2.7), (0.18, z + 2.9), (0.0, z + 3.7)], 8, 0.0, TAU, 1);
-                m.cube(Mat::DarkTimber, r[2] - 1.4, cy + s * 0.5 - 0.06, z + 0.95, r[2] - 0.7, cy + s * 0.5 + 0.06, z + 1.25);
-            }
-            m.el(Kind::Furniture, "carpet");
-            m.cube(Mat::RedPaint, r[0] + 0.6, cy - 0.9, z, r[2] - 3.8, cy + 0.9, z + 0.012);
             for i in 0..n {
                 let x = lerp(r[0], r[2], (i as f64 + 0.5) / n as f64);
                 chandelier(m, x, cy, z + h * 0.44, z + h - 0.5, 1.0);
                 banner(m, x, r[1] + 0.06, z + h * 0.42, 1.0, 3.0, -1.0, Mat::RedPaint);
             }
+            return false;
         }
         "library" => {
             hammerbeams(m, r[0], r[2], r[1], r[3], n, z + h * 0.7, z + h);
@@ -408,30 +408,10 @@ pub fn dress(m: &mut Model, c: &Coat, name: &str, r: [f64; 4], n: usize, z: f64,
         }
         "vaulted pool" => {
             vault(m, c, r[0], r[2], r[1], r[3], n, z + h * 0.45, z + h - 0.12);
-            m.el(Kind::Slab, "indoor pool");
-            let (a, b) = ([r[0] + 2.0, r[1] + 2.6, r[2] - 2.0, r[3] - 1.0], 0.35);
-            m.cube(Mat::Marble, a[0], a[1], z, a[2], a[3], z + 0.45);
-            m.quad(Mat::Water, p3(a[0] + b, a[1] + b, z + 0.46), p3(a[2] - b, a[1] + b, z + 0.46), p3(a[2] - b, a[3] - b, z + 0.46), p3(a[0] + b, a[3] - b, z + 0.46));
-            for i in 0..3 {
-                m.cube(Mat::Marble, a[0] - 0.3 * (3 - i) as f64, cy - 1.0, z, a[0], cy + 1.0, z + 0.15 * (i + 1) as f64);
-            }
-            m.el(Kind::Furniture, "pool lights");
-            for i in 0..n * 2 {
-                let x = lerp(a[0] + 0.6, a[2] - 0.6, i as f64 / (n * 2 - 1) as f64);
-                m.cube(Mat::Lamp, x - 0.12, a[1] - 0.012, z + 0.12, x + 0.12, a[1], z + 0.2);
-            }
+            return false;
         }
         "armoury" => {
             vault(m, c, r[0], r[2], r[1], r[3], n, z + h * 0.45, z + h - 0.12);
-            m.el(Kind::Furniture, "suits of armour");
-            for i in 0..n * 2 {
-                let x = lerp(r[0] + 0.9, r[2] - 0.9, i as f64 / (n * 2 - 1) as f64);
-                let y = r[3] - 0.9;
-                m.cube(Mat::DarkTimber, x - 0.35, y - 0.35, z, x + 0.35, y + 0.35, z + 0.15);
-                m.lathe(Mat::Chrome, x, y, &[(0.16, z + 0.15), (0.11, z + 0.65), (0.17, z + 1.0), (0.15, z + 1.15), (0.25, z + 1.45), (0.2, z + 1.62), (0.07, z + 1.68), (0.12, z + 1.78), (0.1, z + 1.95), (0.0, z + 2.02)], 12, 0.0, TAU, 1);
-                m.bar(Mat::DarkTimber, p3(x + 0.34, y, z + 0.15), p3(x + 0.34, y, z + 2.3), 0.03, 0.03);
-                m.lathe(Mat::Chrome, x + 0.34, y, &[(0.05, z + 2.25), (0.0, z + 2.6)], 4, 0.0, TAU, 0);
-            }
             m.el(Kind::Furniture, "shields");
             for i in 0..n * 2 {
                 let x = lerp(r[0] + 1.0, r[2] - 1.0, i as f64 / (n * 2 - 1) as f64);
@@ -439,6 +419,7 @@ pub fn dress(m: &mut Model, c: &Coat, name: &str, r: [f64; 4], n: usize, z: f64,
                     m.lathe(if i % 2 == 0 { Mat::Bronze } else { Mat::RedPaint }, x, r[1] + 0.02, &[(0.0, z + 1.4), (0.3, z + 1.7), (0.3, z + 2.0), (0.0, z + 2.3)], 10, 0.0, PI, 1);
                 }
             }
+            return false;
         }
         _ => return false,
     }

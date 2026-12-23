@@ -1,0 +1,290 @@
+[
+ {
+  "title": "30 St Mary Axe and Turning Torso",
+  "of": [
+   "gherkin",
+   "turning-torso"
+  ],
+  "items": [
+   {
+    "note": "together",
+    "hash": "kind=art-tower&seed=4&parts=gherkin,turning-torso&moves=together"
+   },
+   {
+    "note": "rise",
+    "hash": "kind=art-tower&seed=4&parts=gherkin,turning-torso&moves=rise"
+   },
+   {
+    "note": "sides",
+    "hash": "kind=art-tower&seed=4&parts=gherkin,turning-torso&moves=sides"
+   },
+   {
+    "note": "strands",
+    "hash": "kind=art-tower&seed=4&parts=gherkin,turning-torso&moves=strands"
+   },
+   {
+    "note": "patches",
+    "hash": "kind=art-tower&seed=4&parts=gherkin,turning-torso&moves=patches"
+   },
+   {
+    "note": "around",
+    "hash": "kind=art-tower&seed=4&parts=gherkin,turning-torso&moves=around"
+   },
+   {
+    "note": "graft",
+    "hash": "kind=art-tower&seed=4&parts=gherkin,turning-torso&moves=graft"
+   }
+  ]
+ },
+ {
+  "title": "Shanghai Tower and Marina City",
+  "of": [
+   "shanghai-tower",
+   "marina-city"
+  ],
+  "items": [
+   {
+    "note": "together",
+    "hash": "kind=art-tower&seed=4&parts=shanghai-tower,marina-city&moves=together"
+   },
+   {
+    "note": "rise",
+    "hash": "kind=art-tower&seed=4&parts=shanghai-tower,marina-city&moves=rise"
+   },
+   {
+    "note": "sides",
+    "hash": "kind=art-tower&seed=4&parts=shanghai-tower,marina-city&moves=sides"
+   },
+   {
+    "note": "strands",
+    "hash": "kind=art-tower&seed=4&parts=shanghai-tower,marina-city&moves=strands"
+   },
+   {
+    "note": "patches",
+    "hash": "kind=art-tower&seed=4&parts=shanghai-tower,marina-city&moves=patches"
+   },
+   {
+    "note": "around",
+    "hash": "kind=art-tower&seed=4&parts=shanghai-tower,marina-city&moves=around"
+   },
+   {
+    "note": "graft",
+    "hash": "kind=art-tower&seed=4&parts=shanghai-tower,marina-city&moves=graft"
+   }
+  ]
+ },
+ {
+  "title": "Absolute World and a Gothic rose window",
+  "of": [
+   "absolute-world",
+   "rose-window"
+  ],
+  "items": [
+   {
+    "note": "together",
+    "hash": "kind=art-tower&seed=4&parts=absolute-world,rose-window&moves=together"
+   },
+   {
+    "note": "rise",
+    "hash": "kind=art-tower&seed=4&parts=absolute-world,rose-window&moves=rise"
+   },
+   {
+    "note": "sides",
+    "hash": "kind=art-tower&seed=4&parts=absolute-world,rose-window&moves=sides"
+   },
+   {
+    "note": "strands",
+    "hash": "kind=art-tower&seed=4&parts=absolute-world,rose-window&moves=strands"
+   },
+   {
+    "note": "patches",
+    "hash": "kind=art-tower&seed=4&parts=absolute-world,rose-window&moves=patches"
+   },
+   {
+    "note": "around",
+    "hash": "kind=art-tower&seed=4&parts=absolute-world,rose-window&moves=around"
+   },
+   {
+    "note": "graft",
+    "hash": "kind=art-tower&seed=4&parts=absolute-world,rose-window&moves=graft"
+   }
+  ]
+ },
+ {
+  "title": "Leeza SOHO and coral",
+  "of": [
+   "leeza",
+   "coral"
+  ],
+  "items": [
+   {
+    "note": "together",
+    "hash": "kind=art-tower&seed=4&parts=leeza,coral&moves=together"
+   },
+   {
+    "note": "rise",
+    "hash": "kind=art-tower&seed=4&parts=leeza,coral&moves=rise"
+   },
+   {
+    "note": "sides",
+    "hash": "kind=art-tower&seed=4&parts=leeza,coral&moves=sides"
+   },
+   {
+    "note": "strands",
+    "hash": "kind=art-tower&seed=4&parts=leeza,coral&moves=strands"
+   },
+   {
+    "note": "patches",
+    "hash": "kind=art-tower&seed=4&parts=leeza,coral&moves=patches"
+   },
+   {
+    "note": "around",
+    "hash": "kind=art-tower&seed=4&parts=leeza,coral&moves=around"
+   },
+   {
+    "note": "graft",
+    "hash": "kind=art-tower&seed=4&parts=leeza,coral&moves=graft"
+   }
+  ]
+ },
+ {
+  "title": "A great wave and a star arabesque",
+  "of": [
+   "great-wave",
+   "arabesque"
+  ],
+  "items": [
+   {
+    "note": "together",
+    "hash": "kind=art-tower&seed=4&parts=great-wave,arabesque&moves=together"
+   },
+   {
+    "note": "rise",
+    "hash": "kind=art-tower&seed=4&parts=great-wave,arabesque&moves=rise"
+   },
+   {
+    "note": "sides",
+    "hash": "kind=art-tower&seed=4&parts=great-wave,arabesque&moves=sides"
+   },
+   {
+    "note": "strands",
+    "hash": "kind=art-tower&seed=4&parts=great-wave,arabesque&moves=strands"
+   },
+   {
+    "note": "patches",
+    "hash": "kind=art-tower&seed=4&parts=great-wave,arabesque&moves=patches"
+   },
+   {
+    "note": "around",
+    "hash": "kind=art-tower&seed=4&parts=great-wave,arabesque&moves=around"
+   },
+   {
+    "note": "graft",
+    "hash": "kind=art-tower&seed=4&parts=great-wave,arabesque&moves=graft"
+   }
+  ]
+ },
+ {
+  "title": "Starry night and bones",
+  "of": [
+   "starry-night",
+   "bones"
+  ],
+  "items": [
+   {
+    "note": "together",
+    "hash": "kind=art-tower&seed=4&parts=starry-night,bones&moves=together"
+   },
+   {
+    "note": "rise",
+    "hash": "kind=art-tower&seed=4&parts=starry-night,bones&moves=rise"
+   },
+   {
+    "note": "sides",
+    "hash": "kind=art-tower&seed=4&parts=starry-night,bones&moves=sides"
+   },
+   {
+    "note": "strands",
+    "hash": "kind=art-tower&seed=4&parts=starry-night,bones&moves=strands"
+   },
+   {
+    "note": "patches",
+    "hash": "kind=art-tower&seed=4&parts=starry-night,bones&moves=patches"
+   },
+   {
+    "note": "around",
+    "hash": "kind=art-tower&seed=4&parts=starry-night,bones&moves=around"
+   },
+   {
+    "note": "graft",
+    "hash": "kind=art-tower&seed=4&parts=starry-night,bones&moves=graft"
+   }
+  ]
+ },
+ {
+  "title": "Building types: the rules merge, then one building is made",
+  "of": [],
+  "items": [
+   {
+    "note": "Castle and villa, with the villa's light and materials",
+    "hash": "kind=merged&seed=3&parts=castle*1,villa*1~make*4~light*3"
+   },
+   {
+    "note": "School and castle",
+    "hash": "kind=merged&seed=5&parts=school,castle"
+   },
+   {
+    "note": "Monastery and villa",
+    "hash": "kind=merged&seed=2&parts=monastery,villa"
+   },
+   {
+    "note": "Outside a castle, inside a school",
+    "hash": "kind=merged&seed=4&parts=castle*4~plan*0.02,school*0.2~plan*60"
+   },
+   {
+    "note": "Outside a villa, inside a hospital",
+    "hash": "kind=merged&seed=4&parts=villa*4~plan*0.02,hospital*0.2~plan*60"
+   },
+   {
+    "note": "All six types",
+    "hash": "kind=merged&seed=6&parts=house,castle,villa,school,monastery,hospital"
+   }
+  ]
+ },
+ {
+  "title": "Whole buildings set into and onto each other",
+  "of": [],
+  "items": [
+   {
+    "note": "Glass tower, castle in the sky, temple on the roof",
+    "hash": "kind=fusion&seed=7&parts=castle@sky,temple-ionic@roof&moves=colosseum-foot,low-roman,mid-glass,top-villa,sky-pools,villas-company,marble-gold"
+   },
+   {
+    "note": "Dark castle, mountain villa and a landing deck",
+    "hash": "kind=crag&seed=5&floors=9&width=112&moves=needle-crag,dark-castle,needle-tips,disc-house,black-stone,great-fall,landing-deck,glass-through"
+   }
+  ]
+ },
+ {
+  "title": "A whole town from rules of art",
+  "of": [],
+  "items": [
+   {
+    "note": "Gothic, high-tech, Art Nouveau and coral",
+    "hash": "kind=art-town&seed=1"
+   },
+   {
+    "note": "Another seed",
+    "hash": "kind=art-town&seed=6"
+   },
+   {
+    "note": "Great wave and starry night",
+    "hash": "kind=art-town&seed=3&parts=great-wave,starry-night,nautilus"
+   },
+   {
+    "note": "Bones, mosaic and arabesque",
+    "hash": "kind=art-town&seed=4&parts=bones,kiss,arabesque"
+   }
+  ]
+ }
+]

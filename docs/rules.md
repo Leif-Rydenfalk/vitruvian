@@ -78,3 +78,9 @@
 | `storey.office` | Towers | Office storeys about 4 m floor to floor | convention | Design habit; no authority found |
 | `space.spin` | Space | A habitat turns at most twice a minute | measured | A comfort limit often given, with no authority found; the 1975 NASA and Stanford study settled on about 1 |
 | `storey.home` | Dwelling | Dwelling storeys about 3 m floor to floor | convention | Design habit; no authority found |
+| `furnish.door` | Interiors | Floor kept clear in front of a door, so it swings and a person passes | built in | Design habit; ADA 2010 404.2.4 gives manoeuvring clearances at accessible doors, which this is not |
+| `furnish.route` | Interiors | A way kept clear round every piece of furniture | convention | Design habit, after the 36 in accessible route of ADA 2010 403.5.1, which this is not |
+| `furnish.pitch` | Interiors | Table for each place at dinner | convention | Common table setting; no authority found |
+| `furnish.bedside` | Interiors | Clear floor along one side of a bed | convention | Design habit; no authority found |
+| `furnish.reach` | Interiors | Clear floor in front of a drawer or a cupboard door | convention | Design habit; no authority found |
+| `furnish.talk` | Interiors | Seats that face one another stand no further apart than this | convention | Common advice on seating groups; no authority found |

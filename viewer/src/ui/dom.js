@@ -21,6 +21,8 @@ export function el(tag, props = {}, ...kids) {
 export const metres = v => `${(Math.round(v * 10) / 10).toFixed(1)} m`
 export const sentence = t => (t ? t[0].toUpperCase() + t.slice(1) : '')
 export const count = n => n.toLocaleString('en')
+/** `3 types`, but `1 type`. */
+export const many = (n, one, more = `${one}s`) => `${count(n)} ${n === 1 ? one : more}`
 /** 0.1234 reads as 0.12; 128.4 as 128. */
 export const trim = v => (Math.abs(v) >= 100 ? String(Math.round(v)) : String(Math.round(v * 100) / 100))
 export const press = (node, on) => node.setAttribute('aria-pressed', String(!!on))
