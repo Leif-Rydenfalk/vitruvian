@@ -1843,8 +1843,13 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
                     continue;
                 }
                 if outer && gap > 1.6 {
-                    let st = m.space("store", x, cy1, x + w, cy1 + gap, clear, 0.0, false);
+                    let near = min(gap, 8.0);
+                    let st = m.space("store", x, cy1, x + w, cy1 + near, clear, 0.0, false);
                     way(m, hall, st, x + w / 2.0, cy1, 1.0);
+                    if gap > near + 1.6 {
+                        let back = m.space("plant room", x, cy1 + near, x + w, cy1 + gap, clear, 0.0, false);
+                        way(m, st, back, x + w / 2.0, cy1 + near, 1.0);
+                    }
                     if m.lod == 0 {
                         m.el(Kind::Slab, "service floor");
                         m.cube(Mat::Concrete, x, cy1, z + 0.001, x + w, cy1 + gap, z + 0.02);
