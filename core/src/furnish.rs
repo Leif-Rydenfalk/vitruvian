@@ -573,7 +573,7 @@ fn handle(m: &mut Model, f: &Feel, x: f64, y: f64, z: f64, wide: bool) {
 }
 
 /// A bed `w` wide. A great house gives it four posts, a tester and curtains.
-fn bed(m: &mut Model, w: f64, f: &Feel, look: Look, rich: f64, head: f64, rng: &mut Rng) {
+pub fn bed(m: &mut Model, w: f64, f: &Feel, look: Look, rich: f64, head: f64, rng: &mut Rng) {
     m.el(Kind::Furniture, "bed");
     let l = 2.08;
     let wood = f.wood;
@@ -648,7 +648,7 @@ fn bed(m: &mut Model, w: f64, f: &Feel, look: Look, rich: f64, head: f64, rng: &
         m.cube(f.cloth, 0.0, 0.0, top - 0.02, w, l, top);
         // The valance, pleated.
         for (a, b) in [(p3(0.0, -0.01, top - 0.24), p3(w, -0.01, top - 0.24)), (p3(w, l + 0.01, top - 0.24), p3(0.0, l + 0.01, top - 0.24))] {
-            drape(m, f.cloth, a, b, 0.24, max(3, (w / 0.4) as usize), 0.022);
+            drape(m, f.cloth, a, b, 0.24, max(3.0, w / 0.4) as usize, 0.022);
         }
         for (a, b) in [(p3(-0.01, l, top - 0.24), p3(-0.01, 0.0, top - 0.24)), (p3(w + 0.01, 0.0, top - 0.24), p3(w + 0.01, l, top - 0.24))] {
             drape(m, f.cloth, a, b, 0.24, 5, 0.022);
@@ -712,7 +712,7 @@ fn lamp(m: &mut Model, x: f64, y: f64, z: f64, tall: bool) {
 
 /// A lamp in the manner of its look: a shade on a turned stem, a globe, a
 /// cone on a tripod, or a bare bulb on a flex.
-fn table_lamp(m: &mut Model, f: &Feel, look: Look, x: f64, y: f64, z: f64, h: f64) {
+pub fn table_lamp(m: &mut Model, f: &Feel, look: Look, x: f64, y: f64, z: f64, h: f64) {
     m.el(Kind::Furniture, "lamp");
     match look {
         Look::Industrial | Look::HighTech => {
@@ -756,7 +756,7 @@ fn table_lamp(m: &mut Model, f: &Feel, look: Look, x: f64, y: f64, z: f64, h: f6
     }
 }
 
-fn nightstand(m: &mut Model, f: &Feel, look: Look, rng: &mut Rng) {
+pub fn nightstand(m: &mut Model, f: &Feel, look: Look, rng: &mut Rng) {
     m.el(Kind::Furniture, "bedside table");
     let wood = f.wood;
     let (w, d) = (0.46, 0.4);
@@ -779,7 +779,7 @@ fn nightstand(m: &mut Model, f: &Feel, look: Look, rng: &mut Rng) {
 
 /// A cupboard for clothes: a plinth, doors with panels or tracery, and a
 /// cornice. Modern looks get flush sliding fronts.
-fn wardrobe(m: &mut Model, w: f64, h: f64, f: &Feel, look: Look) {
+pub fn wardrobe(m: &mut Model, w: f64, h: f64, f: &Feel, look: Look) {
     m.el(Kind::Furniture, "wardrobe");
     let mat = if modernish(look) { f.accent } else { f.wood };
     let plinth = if modernish(look) { 0.04 } else { 0.1 };
@@ -974,7 +974,7 @@ pub fn chair(m: &mut Model, f: &Feel, kind: u8) {
 }
 
 /// Which chairs a look sits on.
-fn chair_kind(look: Look, rng: &mut Rng) -> u8 {
+pub fn chair_kind(look: Look, rng: &mut Rng) -> u8 {
     let list: [u8; 4] = match look {
         Look::Modern | Look::Minimal | Look::HighTech => [3, 3, 0, 3],
         Look::MidCentury => [3, 4, 3, 6],
@@ -1175,7 +1175,7 @@ fn rng_free(i: usize) -> f64 {
 }
 
 /// A sofa `w` wide: a frame, a deep seat, back cushions and arms.
-fn sofa(m: &mut Model, w: f64, f: &Feel, look: Look) {
+pub fn sofa(m: &mut Model, w: f64, f: &Feel, look: Look) {
     m.el(Kind::Furniture, "sofa");
     let mat = f.seat;
     let d = lerp(0.86, 1.0, f.plump);
@@ -1227,7 +1227,7 @@ fn sofa(m: &mut Model, w: f64, f: &Feel, look: Look) {
     }
 }
 
-fn armchair(m: &mut Model, f: &Feel, wing: bool) {
+pub fn armchair(m: &mut Model, f: &Feel, wing: bool) {
     m.el(Kind::Furniture, "armchair");
     let mat = f.seat;
     let (w, d) = (0.84, 0.86);
@@ -1250,7 +1250,7 @@ fn armchair(m: &mut Model, f: &Feel, wing: bool) {
 }
 
 /// A low stool or footstool.
-fn ottoman(m: &mut Model, f: &Feel, w: f64, d: f64) {
+pub fn ottoman(m: &mut Model, f: &Feel, w: f64, d: f64) {
     m.el(Kind::Furniture, "footstool");
     stand(m, f, f.dark, w, d, 0.12, 0.045, 0.04);
     soft(m, f.seat, p3(0.0, 0.0, 0.1), p3(w, d, 0.42), 0.05, 0.03);
@@ -1264,7 +1264,7 @@ fn ottoman(m: &mut Model, f: &Feel, w: f64, d: f64) {
 }
 
 /// A chaise: a long seat with one raised end.
-fn chaise(m: &mut Model, f: &Feel) {
+pub fn chaise(m: &mut Model, f: &Feel) {
     m.el(Kind::Furniture, "chaise");
     let (w, l) = (0.72, 1.72);
     stand(m, f, f.dark, w, l, 0.16, 0.05, 0.05);
@@ -1331,7 +1331,7 @@ pub fn shelves(m: &mut Model, w: f64, h: f64, f: &Feel, look: Look, rng: &mut Rn
 }
 
 /// A dresser: a cupboard below and open shelves of plates above.
-fn dresser(m: &mut Model, w: f64, h: f64, f: &Feel, rng: &mut Rng) {
+pub fn dresser(m: &mut Model, w: f64, h: f64, f: &Feel, rng: &mut Rng) {
     m.el(Kind::Furniture, "dresser");
     let wood = f.wood;
     m.cube(f.dark, 0.03, 0.03, 0.0, w - 0.03, 0.5, 0.1);
@@ -1368,7 +1368,7 @@ fn dresser(m: &mut Model, w: f64, h: f64, f: &Feel, rng: &mut Rng) {
 }
 
 /// A sideboard or credenza under a wall.
-fn sideboard(m: &mut Model, w: f64, f: &Feel, look: Look, rng: &mut Rng) {
+pub fn sideboard(m: &mut Model, w: f64, f: &Feel, look: Look, rng: &mut Rng) {
     m.el(Kind::Furniture, "sideboard");
     let wood = f.wood;
     let foot = if f.leg == 4 { 0.08 } else { 0.21 };
@@ -1403,7 +1403,7 @@ fn sideboard(m: &mut Model, w: f64, f: &Feel, look: Look, rng: &mut Rng) {
 }
 
 /// A chest of drawers.
-fn drawers(m: &mut Model, w: f64, h: f64, f: &Feel) {
+pub fn drawers(m: &mut Model, w: f64, h: f64, f: &Feel) {
     m.el(Kind::Furniture, "chest of drawers");
     let wood = f.wood;
     let foot = if f.leg == 4 { 0.06 } else { 0.17 };
@@ -1423,7 +1423,7 @@ fn drawers(m: &mut Model, w: f64, h: f64, f: &Feel) {
     slab_top(m, wood, f, -0.018, -0.018, w + 0.018, 0.55, h, 0.03);
 }
 
-fn television(m: &mut Model, w: f64, f: &Feel) {
+pub fn television(m: &mut Model, w: f64, f: &Feel) {
     m.el(Kind::Furniture, "media unit");
     m.cube(f.wood, 0.0, 0.0, 0.14, w, 0.42, 0.46);
     stand(m, f, f.wood, w, 0.42, 0.14, 0.05, 0.03);
@@ -1439,7 +1439,7 @@ fn television(m: &mut Model, w: f64, f: &Feel) {
     m.cube(Mat::DarkMetal, w / 2.0 - 0.12, 0.1, 0.46, w / 2.0 + 0.12, 0.3, 0.72);
 }
 
-fn coffee_table(m: &mut Model, w: f64, d: f64, f: &Feel, rng: &mut Rng) {
+pub fn coffee_table(m: &mut Model, w: f64, d: f64, f: &Feel, rng: &mut Rng) {
     m.el(Kind::Furniture, "coffee table");
     let top = if f.stone == Mat::Marble && f.carved < 0.4 { f.stone } else { f.wood };
     slab_top(m, top, f, 0.0, 0.0, w, d, 0.4, 0.035);
@@ -1461,7 +1461,7 @@ fn coffee_table(m: &mut Model, w: f64, d: f64, f: &Feel, rng: &mut Rng) {
 }
 
 /// A desk: a top, drawers and a chair, with a screen or papers on it.
-fn desk(m: &mut Model, w: f64, f: &Feel, look: Look, rng: &mut Rng) {
+pub fn desk(m: &mut Model, w: f64, f: &Feel, look: Look, rng: &mut Rng) {
     m.el(Kind::Furniture, "desk");
     let wood = f.wood;
     let d = 0.7;
@@ -1510,7 +1510,7 @@ fn desk(m: &mut Model, w: f64, f: &Feel, look: Look, rng: &mut Rng) {
 }
 
 /// Base units with a sink and hob, a worktop, and wall units with a hood.
-fn kitchen_run(m: &mut Model, w: f64, f: &Feel, look: Look, tall: bool) {
+pub fn kitchen_run(m: &mut Model, w: f64, f: &Feel, look: Look, tall: bool) {
     m.el(Kind::Furniture, "kitchen units");
     let front = if modernish(look) { f.accent } else if olden(look) { f.wood } else { Mat::GlazedTile };
     m.cube(Mat::DarkMetal, 0.0, 0.0, 0.0, w, 0.52, 0.1);
@@ -1605,7 +1605,7 @@ fn fridge(m: &mut Model) {
 }
 
 /// A cast-iron range with an oven and a hood, for an old kitchen.
-fn range_cooker(m: &mut Model, w: f64, f: &Feel) {
+pub fn range_cooker(m: &mut Model, w: f64, f: &Feel) {
     m.el(Kind::Furniture, "range");
     m.cube(Mat::DarkMetal, 0.0, 0.0, 0.08, w, 0.66, 0.9);
     m.cube(f.metal, 0.0, 0.0, 0.0, w, 0.66, 0.08);
@@ -1624,7 +1624,7 @@ fn range_cooker(m: &mut Model, w: f64, f: &Feel) {
 }
 
 /// A heavy table for chopping, with knives and a board.
-fn block_table(m: &mut Model, w: f64, f: &Feel, rng: &mut Rng) {
+pub fn block_table(m: &mut Model, w: f64, f: &Feel, rng: &mut Rng) {
     m.el(Kind::Furniture, "chopping block");
     let d = 0.72;
     m.cube(f.wood, 0.0, 0.0, 0.84, w, d, 0.92);
@@ -1642,7 +1642,7 @@ fn block_table(m: &mut Model, w: f64, f: &Feel, rng: &mut Rng) {
 }
 
 /// A rack of pots and herbs hung from the ceiling.
-fn pot_rack(m: &mut Model, x: f64, y: f64, top: f64, w: f64, f: &Feel, rng: &mut Rng) {
+pub fn pot_rack(m: &mut Model, x: f64, y: f64, top: f64, w: f64, f: &Feel, rng: &mut Rng) {
     m.el(Kind::Furniture, "pot rack");
     let z = top - 0.75;
     for s in [-1.0, 1.0] {
@@ -1670,7 +1670,7 @@ fn pot_rack(m: &mut Model, x: f64, y: f64, top: f64, w: f64, f: &Feel, rng: &mut
     }
 }
 
-fn island(m: &mut Model, w: f64, f: &Feel) {
+pub fn island(m: &mut Model, w: f64, f: &Feel) {
     m.el(Kind::Furniture, "kitchen island");
     m.cube(f.accent, 0.04, 0.04, 0.08, w - 0.04, 0.62, 0.87);
     m.cube(if f.stone == Mat::Concrete { f.stone } else { Mat::Marble }, 0.0, 0.0, 0.87, w, 0.95, 0.92);
@@ -1732,7 +1732,7 @@ fn vanity(m: &mut Model, w: f64, f: &Feel, rng: &mut Rng) {
     decor::cloth_over(m, Mat::Linen, p3(w - 0.06, 0.1, 0.78), p3(w - 0.06, 0.4, 0.78), 0.3, 3);
 }
 
-fn tub(m: &mut Model, l: f64, f: &Feel, claw: bool) {
+pub fn tub(m: &mut Model, l: f64, f: &Feel, claw: bool) {
     m.el(Kind::Furniture, "bath");
     let mut g = Vec::new();
     for (k, z) in [(0.86, 0.0), (0.97, 0.25), (1.0, 0.56), (0.97, 0.575), (0.93, 0.56), (0.84, 0.2), (0.0, 0.17)] {
@@ -1784,7 +1784,7 @@ fn washer(m: &mut Model) {
 }
 
 /// A fireplace with its chimney breast, a fire and what stands beside it.
-fn fireplace(m: &mut Model, f: &Feel, look: Look, h: f64, rich: f64, rng: &mut Rng) {
+pub fn fireplace(m: &mut Model, f: &Feel, look: Look, h: f64, rich: f64, rng: &mut Rng) {
     m.el(Kind::Furniture, "fireplace");
     let (stone, w) = match look {
         Look::Medieval | Look::Gothic => (f.stone, 2.1),
@@ -1896,7 +1896,7 @@ fn fireplace(m: &mut Model, f: &Feel, look: Look, h: f64, rich: f64, rng: &mut R
 }
 
 /// A closed stove on a plinth, with a flue.
-fn stove(m: &mut Model, f: &Feel, h: f64) {
+pub fn stove(m: &mut Model, f: &Feel, h: f64) {
     m.el(Kind::Furniture, "stove");
     m.cube(f.stone, 0.0, 0.0, 0.0, 0.62, 0.52, 0.18);
     m.cube(Mat::DarkMetal, 0.06, 0.04, 0.18, 0.56, 0.48, 0.95);
@@ -1906,7 +1906,7 @@ fn stove(m: &mut Model, f: &Feel, h: f64) {
     m.drum(Mat::DarkMetal, 0.31, 0.26, 0.07, 1.0, h, 10);
 }
 
-fn piano(m: &mut Model, grand: bool, f: &Feel) {
+pub fn piano(m: &mut Model, grand: bool, f: &Feel) {
     m.el(Kind::Furniture, "piano");
     let k = Mat::Screen;
     if grand {
@@ -1949,7 +1949,7 @@ fn piano(m: &mut Model, grand: bool, f: &Feel) {
     m.cube(k, sx - 0.25, sy - 0.12, 0.0, sx + 0.25, sy + 0.12, 0.42);
 }
 
-fn chest(m: &mut Model, w: f64, f: &Feel) {
+pub fn chest(m: &mut Model, w: f64, f: &Feel) {
     m.el(Kind::Furniture, "chest");
     m.cube(f.wood, 0.0, 0.0, 0.06, w, 0.52, 0.48);
     m.cube(f.wood, -0.02, 0.0, 0.48, w + 0.02, 0.54, 0.57);
@@ -1965,7 +1965,7 @@ fn chest(m: &mut Model, w: f64, f: &Feel) {
     }
 }
 
-fn barrel(m: &mut Model, x: f64, y: f64, r: f64, h: f64) {
+pub fn barrel(m: &mut Model, x: f64, y: f64, r: f64, h: f64) {
     m.el(Kind::Furniture, "barrel");
     m.lathe(Mat::Timber, x, y, &[(r * 0.8, 0.0), (r * 0.97, h * 0.3), (r, h * 0.5), (r * 0.97, h * 0.7), (r * 0.8, h)], 18, 0.0, TAU, 1);
     m.cap(Mat::Timber, &ring(x, y, r * 0.8, 18), h - 0.03, true);
@@ -1984,7 +1984,7 @@ fn ring(x: f64, y: f64, r: f64, n: usize) -> Vec<V2> {
     v
 }
 
-fn hearth(m: &mut Model, x: f64, y: f64) {
+pub fn hearth(m: &mut Model, x: f64, y: f64) {
     m.el(Kind::Furniture, "open hearth");
     m.cube(Mat::Stone, x - 0.7, y - 0.55, 0.0, x + 0.7, y + 0.55, 0.12);
     for i in 0..6 {
@@ -2001,7 +2001,7 @@ fn hearth(m: &mut Model, x: f64, y: f64) {
 
 /// A hanging light, by its look: a shade, a globe, a lantern, a ring of
 /// candles, a cluster of bulbs, or a chandelier of arms.
-fn pendant(m: &mut Model, x: f64, y: f64, z: f64, h: f64, f: &Feel, look: Look, rich: f64) {
+pub fn pendant(m: &mut Model, x: f64, y: f64, z: f64, h: f64, f: &Feel, look: Look, rich: f64) {
     if h < 2.0 {
         return;
     }
@@ -2946,12 +2946,10 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
                 }
             });
         }
-        "great hall" | "hearth room" | "living room" | "great room" if olden(look) => {
+        "hearth room" | "living room" | "great room" if olden(look) => {
             let l = limit(max(rw, rd) * 0.45, 1.6, 4.4);
             let turn = rd > rw;
-            if name == "great hall" {
-                by_wall!(m, room, z, 2.2, 0.85, 1.15, true, Side::Middle, fireplace(m, f, look, h, rich, rng));
-            } else if let Some((x, y)) = room.middle(1.4, 1.1, 0.72) {
+            if let Some((x, y)) = room.middle(1.4, 1.1, 0.72) {
                 let fr = m.seat(x + 0.7, y + 0.55, z, 0);
                 hearth(m, 0.0, 0.0);
                 m.frame = fr;

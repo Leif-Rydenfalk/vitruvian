@@ -107,6 +107,88 @@ pub fn special(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::
     let area = rw * rd;
     let look = room.look;
     match name {
+        "great hall" if area > 34.0 => {
+            // A dais across the far end, the high table on it, two long tables
+            // down the hall with benches, and a screens passage by the door.
+            let along_x = rw > rd;
+            let deep = min(if along_x { rw } else { rd } * 0.22, 3.6);
+            let wide = if along_x { rd } else { rw };
+            m.el(Kind::Slab, "dais");
+            for k in 0..2 {
+                let t = k as f64 * 0.17;
+                let o = k as f64 * 0.34;
+                if along_x {
+                    m.cube(f.wood, r[2] - deep + o, r[1] + o, z + t, r[2], r[3] - o, z + t + 0.17);
+                } else {
+                    m.cube(f.wood, r[0] + o, r[3] - deep + o, z + t, r[2] - o, r[3], z + t + 0.17);
+                }
+            }
+            if along_x {
+                room.bar_off([r[2] - deep - 0.8, r[1], r[2], r[3]]);
+            } else {
+                room.bar_off([r[0], r[3] - deep - 0.8, r[2], r[3]]);
+            }
+            // The high table, facing down the hall.
+            let hw = min(wide * 0.6, 3.6);
+            let (hx, hy, hq) = if along_x { (r[2] - 0.7, cy - hw / 2.0, 1u8) } else { (cx + hw / 2.0, r[3] - 0.7, 2) };
+            let fr = m.seat(hx, hy, z + 0.34, hq);
+            m.el(Kind::Furniture, "high table");
+            slab_top(m, f.wood, f, 0.0, 0.0, hw, 0.8, 0.8, 0.06);
+            for x in [hw * 0.14, hw * 0.86] {
+                m.cube(f.wood, x - 0.07, 0.3, 0.0, x + 0.07, 0.5, 0.74);
+                m.cube(f.wood, x - 0.14, 0.06, 0.0, x + 0.14, 0.74, 0.11);
+                m.cube(f.wood, x - 0.1, 0.1, 0.65, x + 0.1, 0.7, 0.74);
+            }
+            m.cube(f.wood, hw * 0.14, 0.37, 0.3, hw * 0.86, 0.43, 0.42);
+            // A cloth, plate and lights along it.
+            let old = m.tint;
+            m.tint = 26;
+            m.cube(Mat::Linen, -0.06, -0.06, 0.8, hw + 0.06, 0.86, 0.806);
+            m.tint = old;
+            let seats = max(2.0, (hw / 0.75).floor()) as usize;
+            for i in 0..seats {
+                let u = hw * (i as f64 + 0.5) / seats as f64;
+                m.lathe(Mat::ClayTile, u, 0.4, &[(0.0, 0.808), (0.09, 0.812), (0.105, 0.838)], 12, 0.0, TAU, 1);
+                decor::vessel(m, u + 0.2, 0.4, 0.808, 0.14, (i % 6) as u8, Mat::Chrome);
+                let g = m.seat(u - 0.23, -0.4, 0.0, 0);
+                chair(m, f, if i == seats / 2 { 2 } else { 1 });
+                m.frame = g;
+            }
+            decor::candelabra(m, hw * 0.3, 0.4, 0.808, 3, f.metal);
+            decor::candelabra(m, hw * 0.7, 0.4, 0.808, 3, f.metal);
+            decor::food(m, hw * 0.5, 0.4, 0.808, rng);
+            m.frame = fr;
+            // Two long tables with benches, down the length of the hall.
+            let run = min(if along_x { rw - deep - 2.4 } else { rd - deep - 2.4 }, 9.0);
+            if run > 2.0 {
+                for sx in [-1.0, 1.0] {
+                    let off = min(wide * 0.26, 1.9);
+                    let (tx, ty, tq) = if along_x { (r[0] + 1.3, cy + sx * off - 0.44, 0u8) } else { (cx + sx * off + 0.44, r[1] + 1.3, 1) };
+                    let fr = m.seat(tx, ty, z, tq);
+                    m.el(Kind::Furniture, "long table");
+                    dining(m, run, 0.88, f, Look::Medieval, true, rng);
+                    m.frame = fr;
+                    if along_x {
+                        room.bar_off([r[0] + 1.0, cy + sx * off - 1.3, r[0] + 1.0 + run, cy + sx * off + 1.3]);
+                    } else {
+                        room.bar_off([cx + sx * off - 1.3, r[1] + 1.0, cx + sx * off + 1.3, r[1] + 1.0 + run]);
+                    }
+                }
+            }
+            // Rushes on the floor between the tables, and a dog by the fire.
+            if p.can(m, 2) {
+                m.el(Kind::Furniture, "rushes");
+                for _ in 0..40 {
+                    let (x, y) = (rng.range(r[0] + 0.4, r[2] - 0.4), rng.range(r[1] + 0.4, r[3] - 0.4));
+                    let a = rng.range(0.0, TAU);
+                    m.bar(Mat::Crop, p3(x, y, z + 0.008), p3(x + 0.26 * cos(a), y + 0.26 * sin(a), z + 0.016), 0.08, 0.01);
+                }
+            }
+            at_wall!(m, room, z, 1.6, 0.56, 0.5, true, Side::Corner, dresser(m, 1.6, min(h - 0.4, 2.4), f, rng));
+            at_wall!(m, room, z, 1.2, 0.56, 0.4, false, Side::Corner, chest(m, 1.2, f));
+            at_wall!(m, room, z, 0.78, 0.78, 0.35, false, Side::Corner, barrel(m, 0.39, 0.39, 0.34, 0.95));
+            true
+        }
         "throne room" | "throne hall" => {
             // A dais of three steps at the far end, the throne on it, a long
             // carpet down the middle and standards along the walls.
