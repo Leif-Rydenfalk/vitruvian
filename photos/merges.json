@@ -286,5 +286,43 @@
     "hash": "kind=art-town&seed=4&parts=bones,kiss,arabesque"
    }
   ]
+ },
+ {
+  "title": "Two styles inside one room",
+  "of": [],
+  "items": [
+   {
+    "note": "A Gothic library with high tech, every finish settled once",
+    "hash": "kind=room-merge&seed=3&parts=as-gothic*1,as-hightech*1&moves=in-library,settle"
+   },
+   {
+    "note": "A Gothic hall furnished as a minimal home",
+    "hash": "kind=room-merge&seed=3&parts=as-gothic*1,as-minimal*1&moves=in-living,fill"
+   },
+   {
+    "note": "A Japanese room with art deco furniture",
+    "hash": "kind=room-merge&seed=2&parts=as-japanese*1,as-deco*1&moves=in-bar,fill"
+   },
+   {
+    "note": "Art deco and Japanese, settled",
+    "hash": "kind=room-merge&seed=5&parts=as-deco*1,as-japanese*1&moves=in-bar,settle"
+   },
+   {
+    "note": "Baroque and industrial, settled",
+    "hash": "kind=room-merge&seed=4&parts=as-baroque*1,as-industrial*1&moves=in-dining,settle"
+   },
+   {
+    "note": "A Roman pool room with high tech fittings",
+    "hash": "kind=room-merge&seed=2&parts=as-roman*1,as-hightech*1&moves=in-pool,fill"
+   },
+   {
+    "note": "Medieval, Nordic and villa, three at once",
+    "hash": "kind=room-merge&seed=6&parts=as-medieval*1,as-nordic*1,as-villa*2&moves=in-bedchamber,settle"
+   },
+   {
+    "note": "A throne room of Gothic and Chinese rules",
+    "hash": "kind=room-merge&seed=3&parts=as-gothic*2,as-chinese*1&moves=in-throne,settle"
+   }
+  ]
  }
 ]
