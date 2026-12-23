@@ -2,7 +2,7 @@
 // behind it, and the words of its grammar. A lock holds a word through every
 // surprise; everything unlocked follows the seed.
 
-import { $, el, sentence, count, padlock, press, pressed } from './dom.js'
+import { $, el, sentence, count, many, padlock, press, pressed } from './dom.js'
 
 const PLACES = [
   ['', "Engine's choice"],
@@ -218,7 +218,7 @@ export function initCompose(app) {
     const how = app.model?.facts.find(f => f[0] === 'Rules merged')
     $('#book-sum').textContent = how ? `${sentence(how[1])}.` : ''
     $('#book-why').hidden = !verdicts.length
-    $('#book-why').textContent = `Read all ${count(verdicts.length)} arguments`
+    $('#book-why').textContent = `Read all ${many(verdicts.length, 'argument')}`
   }
 
   // Joined to it.

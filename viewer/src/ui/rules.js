@@ -2,7 +2,7 @@
 // source, failures first; and the rules you ask for yourself, which send the
 // engine looking for a variation that keeps them.
 
-import { $, el, sentence, trim, count } from './dom.js'
+import { $, el, sentence, trim, count, many } from './dom.js'
 
 const HOW = { checked: 'Measured on every model', built: 'Built into the generator', convention: 'Convention, without a primary source' }
 const SIGNS = [['<', 'at most'], ['>', 'at least'], ['=', 'about']]
@@ -189,9 +189,9 @@ export function initRules(app) {
           className: 'where',
           onclick: () => {
             app.stage.mark(hits)
-            app.say(`${count(hits.length)} parts this rule was measured on are marked in red.`)
+            app.say(`${many(hits.length, 'part')} this rule was measured on ${hits.length === 1 ? 'is' : 'are'} marked in red.`)
           },
-        }, `Show the ${count(hits.length)} parts`))
+        }, `Show the ${many(hits.length, 'part')}`))
       }
     }
     return node
@@ -242,7 +242,7 @@ export function initRules(app) {
   function drawMerged() {
     const list = app.model?.merged ?? []
     $('#merged').hidden = !list.length
-    $('#merged-count').textContent = list.length ? `${count(list.length)} of them` : ''
+    $('#merged-count').textContent = list.length ? many(list.length, 'argument') : ''
     if (!list.length) return
     const out = []
     for (const [kind, title, what] of ENDED) {
