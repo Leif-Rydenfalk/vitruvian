@@ -304,7 +304,7 @@ pub fn plan(h: &Home, effort: usize, rng: &mut Rng) -> Plans {
     // Plans tried so far, which caps the time a hard brief may take.
     let mut count = 0;
     for turn in 0..9 {
-        if h.shape == Shape::Free && best.is_some() && count > 7 {
+        if best.is_some() && (h.shape == Shape::Free && count > 7 || (h.shape == Shape::Ell || h.shape == Shape::Yoo) && count > 9) {
             break;
         }
         let grow = 1.0 + 0.045 * turn as f64;

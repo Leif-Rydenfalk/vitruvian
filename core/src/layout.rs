@@ -929,7 +929,8 @@ pub fn solve(b: &Brief, effort: usize, rng: &mut Rng) -> Layout {
     let turns = 3;
     for turn in 0..turns * 3 {
         if let (Some(l), true) = (&top, turn >= turns) {
-            if l.broken == 0 {
+            // A brief that is far from fitting needs another outline, not more tries.
+            if l.broken == 0 || l.broken > 2 {
                 break;
             }
         }
@@ -948,6 +949,8 @@ pub fn solve(b: &Brief, effort: usize, rng: &mut Rng) -> Layout {
         }
         let mut now = draw(b, &g);
         let tries = effort / turns;
+        let mut low = now.cost;
+        let mut stale = 0;
         for t in 0..tries {
             let heat = 26.0 * (1.0 - t as f64 / tries as f64);
             let mut h = g.clone();
@@ -968,6 +971,15 @@ pub fn solve(b: &Brief, effort: usize, rng: &mut Rng) -> Layout {
                 }
             }
             let next = draw(b, &h);
+            stale += 1;
+            if next.cost < low {
+                low = next.cost;
+                stale = 0;
+            }
+            // Once cool, a search that finds nothing new is done.
+            if stale > 900 && t * 2 > tries {
+                break;
+            }
             if next.cost < now.cost + heat * rng.unit() * rng.unit() {
                 g = h;
                 now = next;
