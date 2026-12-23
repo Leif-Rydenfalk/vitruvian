@@ -1004,6 +1004,16 @@ fn plate(m: &mut Model, mat: Mat, out: &Vec<V2>, x0: f64, x1: f64, z0: f64, z1: 
     }
 }
 
+/// A block of a thousand rooms cannot carry furniture in every one of them and
+/// still be drawn in a browser. The flats are fitted out in the order they are
+/// built, from the lowest storey up, until the model has spent its share; the
+/// repeats above that keep their walls, doors and fittings and stand empty.
+/// The houses on the roof are furnished whatever is left, because they are
+/// what the block is looked at for.
+fn fit_more(m: &Model) -> bool {
+    m.lod == 0 && m.triangles() < 1_100_000
+}
+
 /// A floor or a roof over one wing, following the outline of the block rather
 /// than a rectangle, so that the slab reaches as far as the wall does and no
 /// room is left open to the sky. Returns the area it covered.
@@ -1757,14 +1767,16 @@ fn flat(m: &mut Model, d: &Dress, across: f64, deep: f64, z: f64, clear: f64, lo
     m.wall(Kind::Partition, Mat::Partition, p2(w, 0.0), p2(w, deep - 0.25), z, clear, 0.12, &[]);
     let out = [false, false, true, false];
     let look = d.look;
-    let mut room = Room::new([cut, back, w, deep - 0.25], z, clear, out, vec![(true, cut, back + 0.9, 0.9)], look);
-    furnish(m, "main bedroom", &mut room, rng);
-    let mut sit = Room::new([0.0, back, cut, deep - 0.25], z, clear, out, vec![(false, back, (h0 + h1) / 2.0, 1.2)], look);
-    furnish(m, "living room", &mut sit, rng);
-    let mut kit = Room::new([0.0, deep - 3.5, min(cut, 3.4), deep - 0.25], z, clear, out, vec![], look);
-    furnish(m, "kitchen", &mut kit, rng);
-    let mut wet = Room::new([0.0, 0.0, h0, 2.75], z, clear, [false, false, false, false], vec![(true, h0, 1.4, 0.85)], look);
-    furnish(m, "bathroom", &mut wet, rng);
+    if fit_more(m) {
+        let mut room = Room::new([cut, back, w, deep - 0.25], z, clear, out, vec![(true, cut, back + 0.9, 0.9)], look);
+        furnish(m, "main bedroom", &mut room, rng);
+        let mut sit = Room::new([0.0, back, cut, deep - 0.25], z, clear, out, vec![(false, back, (h0 + h1) / 2.0, 1.2)], look);
+        furnish(m, "living room", &mut sit, rng);
+        let mut kit = Room::new([0.0, deep - 3.5, min(cut, 3.4), deep - 0.25], z, clear, out, vec![], look);
+        furnish(m, "kitchen", &mut kit, rng);
+        let mut wet = Room::new([0.0, 0.0, h0, 2.75], z, clear, [false, false, false, false], vec![(true, h0, 1.4, 0.85)], look);
+        furnish(m, "bathroom", &mut wet, rng);
+    }
     let _ = util;
     let _ = store;
     let _ = dress;
