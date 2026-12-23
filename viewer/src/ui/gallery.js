@@ -83,8 +83,18 @@ export function initGallery(app) {
   if (books.length > 1) {
     const pairs = []
     for (let a = 0; a < books.length; a++) for (let b = a + 1; b < books.length; b++) pairs.push([books[a], books[b]])
-    shelves.append(el('h3', {}, 'Rules merged, two books at a time', el('span', { className: 'count' }, `${pairs.length} pairs`)))
+    shelves.append(el('h3', {}, 'Rules merged', el('span', { className: 'count' }, `every pair of the ${books.length} books`)))
     const shelf = el('div', { className: 'shelf' })
+    const all = books.map(b => `${b[0]}*1`).join(',')
+    shelf.append(
+      card({
+        name: 'Every book at once',
+        under: `All ${books.length} types, weighed equally`,
+        spec: { kind: 'merged', parts: all },
+        words: `merged rules every all ${books.map(b => b[0]).join(' ')}`,
+        mark: { id: 'merged', parts: all },
+      }),
+    )
     for (const [a, b] of pairs) {
       shelf.append(
         card({
