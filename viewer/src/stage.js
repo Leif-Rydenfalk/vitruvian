@@ -302,9 +302,15 @@ export class Stage {
     const tall = s.z > wide * 0.8
     const span = this.designed && !this.model.storeys.length && s.z < wide * 0.45
     const small = !tall && !this.settlement && s.z < 16 && wide < 60
-    const dir = new THREE.Vector3(-0.56, this.settlement ? (this.size.z > 60 ? 0.3 : 0.5) : tall ? 0.1 : span ? 0.2 : small ? 0.13 : 0.26, 0.82).normalize()
+    let up = this.settlement ? (this.size.z > 60 ? 0.3 : 0.5) : tall ? 0.1 : span ? 0.2 : small ? 0.13 : 0.26
+    // A phone held upright gives a narrow, tall picture. A view from the side
+    // fills it with empty sky, so the eye climbs until the ground itself fills
+    // the frame and the plan of the building can be read.
+    const upright = this.camera.aspect < 0.95 && !tall
+    if (upright) up = Math.max(up, 0.62)
+    const dir = new THREE.Vector3(-0.56, up, 0.82).normalize()
     this.controls.target.set(this.mid.x, this.mid.z * (this.settlement ? 0.3 : 0.9), -this.mid.y)
-    this.camera.position.copy(this.controls.target).addScaledVector(dir, fit * 0.98)
+    this.camera.position.copy(this.controls.target).addScaledVector(dir, fit * (upright ? 0.92 : 0.98))
     this.camera.near = Math.max(0.1, fit / 400)
     this.camera.updateProjectionMatrix()
     this.controls.maxPolarAngle = Math.PI * (this.setting === 'orbit' ? 1 : 0.497)
