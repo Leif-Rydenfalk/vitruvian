@@ -149,6 +149,13 @@ export function initCompose(app) {
   }
   $('#book-why').onclick = () => app.sheet.show('rules')
 
+  /** Two to four books, weighed at random: a shelf nobody would have chosen. */
+  function newShelf() {
+    const pool = books.map(b => b[0]).sort(() => Math.random() - 0.5)
+    const n = 2 + Math.floor(Math.random() * Math.min(3, pool.length - 1))
+    return pool.slice(0, n).map(id => `${id}*${STOPS[3 + Math.floor(Math.random() * 8)]}`).join(',')
+  }
+
   /** One book: how much it counts, and the four chapters behind a flap. */
   function bookRow(b, i, list) {
     const name = el('b', {}, bookName(b.id))
@@ -475,14 +482,17 @@ export function initCompose(app) {
     /** A new design that keeps every lock. */
     surprise() {
       const locked = app.words().filter(w => !/^\d+$/.test(w))
+      const seed = 1 + Math.floor(Math.random() * 99999)
       if (!hostLock) {
         const pool = Math.random() < 0.4 ? entries.filter(e => e.group === 'Composed') : entries
         const to = pool[Math.floor(Math.random() * pool.length)]
-        app.choose(to.id, { seed: 1 + Math.floor(Math.random() * 99999), rules: spec.rules })
+        app.choose(to.id, { seed, rules: spec.rules, parts: to.id === 'merged' ? newShelf() : '' })
         return
       }
+      // A held merge still gets a new shelf: that is where its variety lives.
+      if (spec.kind === 'merged' && books.length > 1) spec.parts = newShelf()
       spec.moves = locked.join(',')
-      spec.seed = 1 + Math.floor(Math.random() * 99999)
+      spec.seed = seed
       app.make(false)
     },
     totals,

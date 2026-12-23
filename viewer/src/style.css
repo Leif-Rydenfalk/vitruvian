@@ -244,11 +244,15 @@ select { padding: 4px 6px; }
 #book-why { justify-self: start; }
 
 /* Each argument between the books, and how it ended. */
+.verdict { grid-template-columns: 1fr 34%; }
+.verdict .what { font-weight: 600; }
 .verdict .sides { list-style: none; padding: 0; margin: 2px 0 0; grid-column: 1; }
 .verdict .sides li { font-size: 12.5px; color: var(--graphite); }
 .verdict .sides b { color: var(--ink); font-weight: 600; }
 .verdict .sides i { font-style: normal; }
-.verdict .num b { font-size: 14px; }
+.verdict .num { white-space: normal; color: var(--graphite); }
+.verdict .num b { font-size: 13px; color: var(--ink); margin-bottom: 2px; }
+.verdict .built { display: block; margin-top: 3px; color: var(--met); font-variation-settings: 'wdth' 82; }
 #merged-body h4 { font-size: 12px; font-variation-settings: 'wdth' 70; font-weight: 620; margin: 16px 0 1px; display: flex; gap: 7px; align-items: baseline; }
 #merged-body h4:first-child { margin-top: 0; }
 #merged-body > .note { margin-bottom: 4px; }

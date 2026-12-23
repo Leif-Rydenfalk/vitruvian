@@ -230,7 +230,13 @@ export function initRules(app) {
   function verdict(v) {
     const sides = el('ul', { className: 'sides' }, ...v.sides.map(([who, wish, why]) =>
       el('li', {}, el('b', {}, who), ` wants ${wish}`, why ? el('i', {}, ` — ${why}`) : '')))
-    const out = el('p', { className: 'num' }, el('b', {}, v.result || '—'), v.built ? `built ${v.built}` : '')
+    // The outcome leads with its value; whatever follows the first full stop
+    // is the engine explaining itself, and reads quieter.
+    const dot = v.result.indexOf('. ')
+    const out = el('p', { className: 'num' },
+      el('b', {}, (dot > 0 ? v.result.slice(0, dot) : v.result) || '—'),
+      dot > 0 ? v.result.slice(dot + 2) : '',
+      v.built ? el('span', { className: 'built' }, `built ${v.built}`) : '')
     return el('div', { className: 'rule verdict' }, el('p', { className: 'what' }, v.rule), sides, out)
   }
   function drawMerged() {
