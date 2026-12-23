@@ -11,9 +11,9 @@ use crate::math::*;
 use crate::model::*;
 use crate::site;
 
-struct Part {
-    model: Model,
-    lot: [f64; 4],
+pub struct Part {
+    pub model: Model,
+    pub lot: [f64; 4],
 }
 
 const STREET: f64 = 3.6;
@@ -22,10 +22,10 @@ const GAP: f64 = 3.2;
 
 /// What a seed may put on a lot, and how often.
 const MIX: &[(&str, usize)] = &[("estate", 4), ("luxury", 4), ("house", 7), ("farmhouse", 2), ("student-house", 1), ("apartments", 2), ("office", 1), ("hotel", 1), ("school", 1),
-    ("tower", 2), ("tower-twist", 2), ("tower-organic", 2), ("tower-joined", 2), ("tower-round", 1), ("tower-taper", 1), ("arcology", 1), ("temple-ionic", 1), ("pavilion", 1)];
+    ("tower", 2), ("tower-twist", 2), ("tower-organic", 2), ("tower-joined", 2), ("tower-round", 1), ("tower-taper", 1), ("arcology", 1), ("landmark", 3), ("temple-ionic", 1), ("pavilion", 1)];
 
 /// The requests of a recipe, one for each lot.
-fn read(text: &str, seed: u64) -> Vec<String> {
+pub fn read(text: &str, seed: u64, fits: &dyn Fn(&str) -> bool) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for item in text.split(',') {
         let item = item.trim();
@@ -54,7 +54,7 @@ fn read(text: &str, seed: u64) -> Vec<String> {
 /// Whole settlements bring streets of their own, and nothing in space has a lot.
 fn fits(kind: &str) -> bool {
     match catalogue::entry(kind) {
-        Some(e) => e.group != "Settlements" && e.group != "Space" && e.group != "Composed",
+        Some(e) => e.group != "Settlements" && e.group != "Space" && e.group != "Interiors" && e.group != "Composed",
         None => false,
     }
 }
@@ -89,7 +89,7 @@ fn clip(t: &[V3], lot: &[f64; 4]) -> Vec<V3> {
 }
 
 /// Sets a part down. `turn` is -1 for a lot that faces the other way.
-fn set(m: &mut Model, p: &Part, to: V2, turn: f64) {
+pub fn set(m: &mut Model, p: &Part, to: V3, turn: f64) {
     let mid = p2((p.lot[0] + p.lot[2]) / 2.0, (p.lot[1] + p.lot[3]) / 2.0);
     let wide = [p.lot[0] - 0.8, p.lot[1] - 0.8, p.lot[2] + 0.8, p.lot[3] + 0.8];
     for e in p.model.elems.iter() {
@@ -126,7 +126,7 @@ fn set(m: &mut Model, p: &Part, to: V2, turn: f64) {
                         let b = &mut m.bufs[r.mat];
                         b.pos.push((to.x + turn * (c.x - mid.x)) as f32);
                         b.pos.push((to.y + turn * (c.y - mid.y)) as f32);
-                        b.pos.push(c.z as f32);
+                        b.pos.push((to.z + c.z) as f32);
                         let n = (v + if whole { k } else { 0 }) * 4;
                         b.nrm.push((from.nrm[n] as f64 * turn) as i8);
                         b.nrm.push((from.nrm[n + 1] as f64 * turn) as i8);
@@ -205,9 +205,51 @@ fn street(m: &mut Model, x0: f64, x1: f64, y: f64, rng: &mut Rng) {
     }
 }
 
+/// Builds one request from outside, with the land that it needs. Where that is
+/// more than `most` to each side, its smallest size is tried.
+pub fn part(ask: &str, most: f64) -> Option<Part> {
+    for turn in 0..2 {
+        let mut spec = catalogue::parse(ask);
+        spec.far = true;
+        if turn == 1 {
+            spec.floors = 1;
+            spec.width = 1;
+        }
+        let model = catalogue::build(&spec)?;
+        let lot = match (model.lot, model.focus) {
+            (Some(l), _) => l,
+            (None, Some(f)) => [f[0] - 7.0, f[1] - 9.0, f[3] + 7.0, f[4] + 7.0],
+            _ => {
+                // The buildings themselves say how much land they need.
+                let mut b = [1.0e9, 1.0e9, -1.0e9, -1.0e9];
+                for e in model.elems.iter() {
+                    if e.kind == Kind::Terrain || e.kind == Kind::Road || e.kind == Kind::Tree {
+                        continue;
+                    }
+                    for r in e.ranges.iter() {
+                        for v in r.start..r.start + r.count {
+                            let (x, y) = (model.bufs[r.mat].pos[v * 3] as f64, model.bufs[r.mat].pos[v * 3 + 1] as f64);
+                            b = [min(b[0], x), min(b[1], y), max(b[2], x), max(b[3], y)];
+                        }
+                    }
+                }
+                [b[0] - 6.0, b[1] - 8.0, b[2] + 6.0, b[3] + 6.0]
+            }
+        };
+        let (w, d) = (lot[2] - lot[0], lot[3] - lot[1]);
+        if w <= 0.0 || d <= 0.0 {
+            return None;
+        }
+        if max(w, d) <= 2.0 * most && (model.triangles() < 700_000 || most > 1.0e5) || turn == 1 {
+            return if max(w, d) < 600.0 || most > 1.0e5 { Some(Part { model, lot }) } else { None };
+        }
+    }
+    None
+}
+
 pub fn build(m: &mut Model, recipe: &str, lots: usize, seed: u64, rng: &mut Rng) -> f64 {
     let mut text = recipe.to_string();
-    if read(&text, seed).is_empty() {
+    if read(&text, seed, &fits).is_empty() {
         let mut sum = 0;
         for x in MIX.iter() {
             sum += x.1;
@@ -238,33 +280,9 @@ pub fn build(m: &mut Model, recipe: &str, lots: usize, seed: u64, rng: &mut Rng)
         }
     }
     let mut parts: Vec<Part> = Vec::new();
-    for ask in read(&text, seed).iter() {
-        let mut spec = catalogue::parse(ask);
-        spec.far = true;
-        if let Some(model) = catalogue::build(&spec) {
-            let lot = match (model.lot, model.focus) {
-                (Some(l), _) => l,
-                (None, Some(f)) => [f[0] - 7.0, f[1] - 9.0, f[3] + 7.0, f[4] + 7.0],
-                _ => {
-                    // The buildings themselves say how much land they need.
-                    let mut b = [1.0e9, 1.0e9, -1.0e9, -1.0e9];
-                    for e in model.elems.iter() {
-                        if e.kind == Kind::Terrain || e.kind == Kind::Road || e.kind == Kind::Tree {
-                            continue;
-                        }
-                        for r in e.ranges.iter() {
-                            for v in r.start..r.start + r.count {
-                                let (x, y) = (model.bufs[r.mat].pos[v * 3] as f64, model.bufs[r.mat].pos[v * 3 + 1] as f64);
-                                b = [min(b[0], x), min(b[1], y), max(b[2], x), max(b[3], y)];
-                            }
-                        }
-                    }
-                    [b[0] - 6.0, b[1] - 8.0, b[2] + 6.0, b[3] + 6.0]
-                }
-            };
-            if lot[2] > lot[0] && lot[3] > lot[1] {
-                parts.push(Part { model, lot });
-            }
+    for ask in read(&text, seed, &fits).iter() {
+        if let Some(p) = part(ask, 1.0e6) {
+            parts.push(p);
         }
     }
     // Rows of about equal length, each along one side of a street.
@@ -318,7 +336,7 @@ pub fn build(m: &mut Model, recipe: &str, lots: usize, seed: u64, rng: &mut Rng)
             let p = &parts[*id];
             let (w, d) = (p.lot[2] - p.lot[0], p.lot[3] - p.lot[1]);
             let at = p2(x + w / 2.0, if below { y1 - d / 2.0 } else { y0 + d / 2.0 });
-            set(m, p, at, if below { -1.0 } else { 1.0 });
+            set(m, p, p3(at.x, at.y, 0.0), if below { -1.0 } else { 1.0 });
             top = max(top, p.model.focus.map_or(10.0, |f| f[5]));
             m.leaves = 420;
             if below {

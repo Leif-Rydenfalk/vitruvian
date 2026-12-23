@@ -4,6 +4,7 @@
 //! moves go together, and the best is built. Joined towers share a design
 //! and travel along paths that meet.
 
+use crate::fuse;
 use crate::kit::*;
 use crate::math::*;
 use crate::model::*;
@@ -36,7 +37,7 @@ pub struct Gene {
     pub width: f64,
     /// Where it stands in the group.
     pub home: V2,
-    scale: f64,
+    pub scale: f64,
     pub angles: Vec<f64>,
     unit: Vec<f64>,
     /// Sideways travel out and back, late, and even.
@@ -48,6 +49,8 @@ pub struct Gene {
     pub podium: (usize, f64, f64),
     pub skin: Skin,
     capped: bool,
+    /// Walls and a top of other traditions, or its own.
+    pub wear: Option<fuse::Wear>,
 }
 
 pub struct Group {
@@ -235,7 +238,7 @@ fn grow(d: &Design, floors: usize, width: f64, core: V2, homes: bool, fine: usiz
     }
     let mut g = Gene {
         design: *d, k: *k, seed, floors, core: p2(-2.2, -2.2), width, home: p2(0.0, 0.0), scale: 1.0, angles, unit,
-        pull: [p2(0.0, 0.0); 3], orbit: [0.0; 3], zone: 0, podium: (0, 0.0, 0.0), skin: dress(d, homes, floors, k, seed), capped: true,
+        pull: [p2(0.0, 0.0); 3], orbit: [0.0; 3], zone: 0, podium: (0, 0.0, 0.0), skin: dress(d, homes, floors, k, seed), capped: true, wear: None,
     };
     // Scale to the floor area asked for.
     let mut sum = 0.0;
@@ -998,7 +1001,7 @@ pub fn crown(m: &mut Model, g: &Gene, z: f64, rng: &mut Rng) -> f64 {
 }
 
 /// The way out of the plate at each point of its edge.
-fn outward(p: &Vec<V2>) -> Vec<V2> {
+pub fn outward(p: &Vec<V2>) -> Vec<V2> {
     let n = p.len();
     let mut out = Vec::new();
     for i in 0..n {

@@ -3,10 +3,15 @@
 //! varies them, and any two can be crossed.
 
 use crate::arcology;
+use crate::landmark;
 use crate::bridge;
 use crate::dwell;
 use crate::estate;
+use crate::crag;
+use crate::fuse;
 use crate::grammar::Grammar;
+use crate::hall;
+use crate::keep;
 use crate::math::Rng;
 use crate::moves;
 use crate::space;
@@ -14,7 +19,7 @@ use crate::space;
 /// Word, name, place, type, the two sizes and the moves.
 pub type Example = (&'static str, &'static str, &'static str, &'static str, i32, i32, &'static str);
 
-pub const EXAMPLES: [Example; 100] = [
+pub const EXAMPLES: &[Example] = &[
     // Towers.
     ("shanghai-tower", "Shanghai Tower", "Shanghai", "tower", 128, 62, "triangle,taper,twist,cleft,single,glass,slant"),
     ("turning-torso", "Turning Torso", "Malmo", "tower", 54, 34, "square,drums,twist,whole,single,cells,pergola"),
@@ -41,11 +46,9 @@ pub const EXAMPLES: [Example; 100] = [
     ("one-thousand", "One Thousand Museum", "Miami", "tower", 62, 40, "bar,shoulders,upright,whole,single,cells,garden,whitewash"),
     ("omniturm", "Omniturm", "Frankfurt", "tower", 45, 40, "square,prism,sway,whole,single,glass,pergola"),
     ("telus", "Vancouver House", "Vancouver", "tower", 49, 40, "triangle,flare,ease,whole,single,chequer,garden"),
-    ("nakagin", "Nakagin Capsule Tower", "Tokyo", "arcology", 60, 150, "linked,windows,closed,capsules,square-foot,bare,pale"),
     ("bahrain-wtc", "Bahrain World Trade Center", "Manama", "tower", 50, 60, "leaf,needle,upright,whole,ladder,shelves,mast"),
     ("grove", "Grove at Grand Bay", "Miami", "tower", 20, 40, "square,prism,turn,whole,family,balconies,garden"),
     ("jinling", "Raffles City Chongqing", "Chongqing", "tower", 70, 60, "ellipse,prism,bow,whole,skydeck,shelves,garden"),
-    ("wangjing", "Wangjing SOHO", "Beijing", "tower", 42, 60, "ellipse,gherkin,upright,whole,family,wave-shelves,dome"),
     // Houses and smaller works.
     ("fallingwater", "Fallingwater", "Pennsylvania", "house", 3, 17, "free,straight,eaves,ribbon,bare,wall-stone,with-plaster,plain"),
     ("farnsworth", "Farnsworth House", "Illinois", "house", 1, 20, "block,straight,flat,whole-glass,bare,trim-white,plain"),
@@ -87,14 +90,8 @@ pub const EXAMPLES: [Example; 100] = [
     ("sunniberg", "Lupu Bridge", "Shanghai", "bridge", 46, 550, "straight-line,basket,road-deck,white-steel"),
     ("nanpu", "Nanpu Bridge", "Shanghai", "bridge", 46, 423, "spiral-line,fan-stays,mast-h,road-deck,concrete"),
     // Joined buildings, giants and proposals.
-    ("cctv", "CCTV Headquarters", "Beijing", "arcology", 234, 220, "loop,lattice,closed,alone,square-foot,bare,silver"),
-    ("linked-hybrid", "Linked Hybrid", "Beijing", "sky-city", 100, 260, "linked,windows,closed,alone,lagoon,roof-farm,silver"),
     ("marina-bay", "Marina Bay Sands", "Singapore", "tower", 57, 70, "bar,bell,bow,whole,skydeck,shelves,garden"),
-    ("interlace", "The Interlace", "Singapore", "tower", 24, 70, "bar,prism,fan,gardens,kiss,planted,garden"),
-    ("guangzhou-circle", "Guangzhou Circle", "Guangzhou", "arcology", 200, 180, "hoop,floors,closed,alone,lagoon,bare,copper"),
     ("grande-arche", "Gateway arches", "Suzhou and elsewhere", "arcology", 300, 200, "gate,curtain,closed,alone,square-foot,bare,silver"),
-    ("palace-of-soviets", "Biosphere", "Montreal", "arcology", 200, 220, "orb,hex,closed,alone,lagoon,bare,silver"),
-    ("sphere-vegas", "Great spheres", "Las Vegas and elsewhere", "arcology", 200, 260, "orb,louvres,closed,alone,square-foot,bare,dark"),
     ("shukhov", "Shukhov Tower", "Moscow", "arcology", 260, 150, "waisted,lattice,closed,alone,square-foot,spire,silver"),
     ("samarra", "Great Mosque minaret", "Samarra", "arcology", 200, 180, "ziggurat,windows,closed,alone,square-foot,bare,sand"),
     ("shimizu", "Shimizu Mega-City Pyramid", "Tokyo Bay, proposed", "arcology", 1200, 1200, "truss-pyramid,curtain,closed,alone,sea,bare,silver"),
@@ -107,7 +104,6 @@ pub const EXAMPLES: [Example; 100] = [
     ("hyperion", "Vertical farm towers", "Proposed", "sky-city", 420, 360, "linked,hex,closed,alone,mounds,turbines,cedar"),
     ("dragonfly", "Tree towers", "Proposed", "arcology", 600, 460, "tree,cellular,closed,alone,mounds,petal-crown,pale"),
     ("downtown-circle", "Downtown Circle", "Dubai, proposed", "sky-city", 550, 900, "ring-deck,hex,closed,alone,square-foot,bare,pale"),
-    ("nautilus-house", "Nautilus House", "Naucalpan", "arcology", 200, 300, "nautilus,cellular,closed,alone,mounds,bare,sand"),
     ("moses", "Tower of Babel", "after Bruegel, 1563", "arcology", 420, 420, "ziggurat,ribbed,bites,alone,mounds,bare,sand"),
     ("sky-mile", "Sky Mile Tower", "Tokyo Bay, proposed", "arcology", 1500, 420, "waisted,giant,breaks,orbit,sea,spire,silver"),
     // Space.
@@ -120,9 +116,105 @@ pub const EXAMPLES: [Example; 100] = [
     ("bishop", "Bishop ring", "Forrest Bishop, 1997", "space-station", 0, 2000, "open-ring,needle-hub,wire-arms,lakes,plates,ceramic-hull"),
     ("mars-science", "Domed Mars city", "Proposed", "space-colony", 0, 420, "domes,lattice-hull,forest,white-hull"),
     ("moon-village", "Moon village", "Proposed", "space-colony", 0, 320, "domes,plates,townland,ceramic-hull"),
+    // Interiors.
+    ("room-changi", "Rain vortex garden", "Jewel Changi, Singapore", "interior", 5, 64, "round-room,vortex,living-wall,green-rims,flagstones,daylight,garden-use,waterfall"),
+    ("room-binhai", "Tianjin Binhai Library", "Tianjin", "interior", 7, 44, "eye,plain-ceiling,white-wall,white-rims,marble-floor,cove-lights,bare-use,orb-room"),
+    ("room-guggenheim", "Guggenheim rotunda", "New York", "interior", 6, 32, "rotunda,glass-net,white-wall,white-rims,marble-floor,daylight,bare-use,clear-centre"),
+    ("room-aliyev", "Heydar Aliyev Center", "Baku", "interior", 3, 36, "flowing,lobes,white-wall,white-rims,marble-floor,light-lines,bare-use,grove-trees"),
+    ("room-daxing", "Beijing Daxing Airport", "Beijing", "interior", 4, 72, "nave,funnels,window-wall,white-rims,marble-floor,daylight,terminal-use,clear-centre"),
+    ("room-barajas", "Barajas Terminal 4", "Madrid", "interior", 3, 50, "nave,bamboo-waves,window-wall,white-rims,stone-floor,daylight,terminal-use,clear-centre"),
+    ("room-exeter", "Phillips Exeter Library", "Exeter, New Hampshire", "interior", 4, 18, "atrium,waffle,circle-wall,oak-rims,oak-floor,daylight,bare-use,clear-centre"),
+    ("room-stuttgart", "Stuttgart City Library", "Stuttgart", "interior", 5, 36, "atrium,glass-grid,shelf-wall,white-rims,marble-floor,daylight,bare-use,clear-centre"),
+    ("room-hyatt", "Hyatt Regency atrium", "San Francisco", "interior", 14, 52, "leaning-floors,glass-grid,cast-wall,white-rims,flagstones,daylight,lobby-use,wire-sphere"),
+    ("room-solna", "Solna centrum station", "Stockholm", "interior", 1, 20, "grotto,rock-roof,red-rock,white-rims,dark-floor,daylight,metro-use,clear-centre"),
+    ("room-seattle", "Seattle Central Library", "Seattle", "interior", 5, 40, "nave,glass-net,lattice-wall,glass-rims,smooth-concrete,daylight,library-use,clear-centre"),
+    ("room-johnson-wax", "Johnson Wax workroom", "Racine, Wisconsin", "interior", 3, 38, "column-forest,lilies,tall-brick,white-rims,carpet,daylight,office-use,clear-centre"),
+    ("room-barcelona", "Barcelona Pavilion", "Barcelona", "interior", 1, 14, "salon,plain-ceiling,white-wall,white-rims,stone-floor,daylight,bare-use,onyx-wall"),
+    ("room-beinecke", "Beinecke Library", "New Haven", "interior", 4, 30, "nave,waffle,alabaster,glass-rims,marble-floor,daylight,bare-use,book-tower"),
+    ("room-brasilia", "Cathedral of Brasilia", "Brasilia", "interior", 3, 52, "round-room,crown-ribs,coloured-glass,white-rims,marble-floor,daylight,chapel-use,clear-centre"),
+    ("room-grundtvig", "Grundtvig's Church", "Copenhagen", "interior", 5, 26, "aisles,pointed,tall-brick,white-rims,stone-floor,daylight,chapel-use,clear-centre"),
+    ("room-jubilee", "Jubilee Church", "Rome", "interior", 4, 20, "nave,glass-grid,window-wall,white-rims,stone-floor,daylight,chapel-use,sail-walls"),
+    ("room-alexandrina", "Bibliotheca Alexandrina", "Alexandria", "interior", 6, 64, "column-forest,eyelids,slat-wall,white-rims,oak-floor,daylight,library-use,clear-centre"),
+    ("room-oodi", "Oodi library stair", "Helsinki", "interior", 3, 20, "round-room,plain-ceiling,cast-wall,light-rims,smooth-concrete,cove-lights,bare-use,helix-stair"),
+    ("room-rock-church", "Temppeliaukio Church", "Helsinki", "interior", 2, 26, "round-room,copper-disc,rough-rock,white-rims,smooth-concrete,daylight,chapel-use,clear-centre"),
+    ("room-kimbell", "Kimbell Art Museum", "Fort Worth", "interior", 1, 21, "nave,cycloids,ashlar,white-rims,oak-floor,daylight,museum-use,clear-centre"),
+    ("room-reichstag", "Reichstag dome", "Berlin", "interior", 3, 38, "round-room,glass-net,window-wall,glass-rims,smooth-concrete,daylight,bare-use,mirror-cone"),
+    ("room-liege", "Liege-Guillemins station", "Liege", "interior", 2, 60, "nave,spine-light,window-wall,white-rims,stone-floor,daylight,metro-use,clear-centre"),
+    ("room-tama", "Tama Art University Library", "Tokyo", "interior", 2, 30, "arcades,plain-ceiling,arch-wall,white-rims,smooth-concrete,daylight,bare-use,clear-centre"),
+    ("room-crossrail", "Crossrail Place roof garden", "London", "interior", 1, 28, "nave,glulam,window-wall,glass-rims,flagstones,daylight,garden-use,clear-centre"),
+    ("room-mercedes", "Mercedes-Benz Museum", "Stuttgart", "interior", 4, 46, "rotunda,plain-ceiling,cast-wall,white-rims,smooth-concrete,track-lights,cars-use,clear-centre"),
+    ("room-vennesla", "Vennesla Library", "Vennesla, Norway", "interior", 1, 22, "nave,portals,white-wall,oak-rims,smooth-concrete,daylight,library-use,clear-centre"),
+    ("room-falling-room", "Fallingwater living room", "Mill Run, Pennsylvania", "interior", 1, 11, "salon,plain-ceiling,rough-rock,oak-rims,flagstones,cove-lights,home-use,clear-centre"),
+    ("room-brick-loft", "Warehouse loft", "North America", "interior", 2, 9, "salon,joists,loft-brick,bronze-rims,oak-floor,track-lights,home-use,clear-centre"),
+    ("room-white-loft", "White loft", "North America", "interior", 1, 9, "salon,joists,white-wall,white-rims,oak-floor,daylight,home-use,clear-centre"),
+    ("room-leeza-atrium", "Leeza SOHO atrium", "Beijing", "interior", 14, 46, "canyon-hall,glass-net,window-wall,light-rims,dark-floor,daylight,lobby-use,clear-centre"),
+    ("room-orsay", "Orsay nave", "Paris", "interior", 4, 36, "nave,glulam,arch-wall,white-rims,stone-floor,globes,museum-use,clear-centre"),
+    ("room-oculus", "Oculus, World Trade Center", "New York", "interior", 4, 46, "oval-room,spine-light,light-fins,white-rims,marble-floor,daylight,bare-use,clear-centre"),
+    ("room-sagrada", "Sagrada Familia nave", "Barcelona", "interior", 7, 40, "aisles,star-vaults,coloured-glass,white-rims,stone-floor,daylight,chapel-use,clear-centre"),
+    ("room-church-light", "Church of the Light", "Ibaraki", "interior", 2, 8, "nave,plain-ceiling,cross-wall,white-rims,oak-floor,daylight,chapel-use,clear-centre"),
+    ("room-great-court", "Great Court, British Museum", "London", "interior", 4, 56, "nave,glass-net,ashlar,white-rims,stone-floor,daylight,bare-use,inner-drum"),
+    ("room-twa", "TWA Flight Center", "New York", "interior", 3, 44, "flowing,lobes,window-wall,white-rims,carpet,daylight,lounge-use,sky-bridges"),
+    ("room-eden", "Eden Project biome", "Cornwall", "interior", 2, 70, "round-room,hex-dome,window-wall,green-rims,flagstones,daylight,garden-use,clear-centre"),
+    ("room-kings-cross", "King's Cross concourse", "London", "interior", 2, 56, "round-room,vortex,tall-brick,white-rims,stone-floor,daylight,terminal-use,clear-centre"),
+    ("room-hallgrim", "Hallgrimskirkja nave", "Reykjavik", "interior", 5, 26, "aisles,pointed,white-wall,white-rims,smooth-concrete,daylight,chapel-use,clear-centre"),
+    ("room-arctic", "Arctic Cathedral", "Tromso", "interior", 2, 20, "nave,tents,white-wall,white-rims,smooth-concrete,daylight,chapel-use,clear-centre"),
+    ("room-kanazawa", "Kanazawa station dome", "Kanazawa", "interior", 3, 54, "nave,glass-net,lattice-wall,white-rims,stone-floor,daylight,terminal-use,clear-centre"),
+    ("room-tokyo-forum", "Tokyo International Forum", "Tokyo", "interior", 9, 32, "oval-room,spine-light,window-wall,glass-rims,stone-floor,daylight,bare-use,sky-bridges"),
+    ("room-sendai", "Sendai Mediatheque", "Sendai", "interior", 3, 44, "column-forest,plain-ceiling,window-wall,light-rims,stone-floor,daylight,lobby-use,clear-centre"),
+    ("sydney", "Sydney Opera House", "Sydney", "landmark", 62, 170, "sails,chevron-tiles,pearl,no-cuts,grand-steps,harbour,quiet,by-day"),
+    ("bilbao", "Guggenheim Museum", "Bilbao", "landmark", 54, 170, "crumple,shingles,titanium,no-cuts,stone-table,riverside,sculpture,by-day"),
+    ("aliyev", "Heydar Aliyev Center", "Baku", "landmark", 60, 230, "swoosh,seamless,pearl,no-cuts,flush,great-plaza,quiet,by-day"),
+    ("harbin", "Harbin Opera House", "Harbin", "landmark", 56, 230, "dune,seamless,pearl,no-cuts,flush,landscape,quiet,by-day"),
+    ("galaxy", "Galaxy SOHO", "Beijing", "landmark", 80, 230, "pebbles,bands,pearl,no-cuts,flush,city-corner,quiet,by-day"),
+    ("habitat", "Habitat 67", "Montreal", "landmark", 42, 130, "module-hill,board-marks,fairface,no-cuts,flush,riverside,quiet,by-day"),
+    ("lotus-temple", "Lotus Temple", "Delhi", "landmark", 34, 75, "lotus,seamless,white-marble,no-cuts,stone-table,landscape,quiet,by-day"),
+    ("birds-nest", "National Stadium", "Beijing", "landmark", 68, 320, "bowl,nest,titanium,no-cuts,flush,great-plaza,quiet,by-day"),
+    ("eden", "Eden Project", "Cornwall", "landmark", 50, 230, "biomes,cushions,titanium,no-cuts,flush,landscape,quiet,by-day"),
+    ("pompidou", "Centre Pompidou", "Paris", "landmark", 45, 166, "open-works,pipework,pearl,no-cuts,flush,great-plaza,quiet,by-day"),
+    ("future", "Museum of the Future", "Dubai", "landmark", 77, 100, "great-eye,script,titanium,no-cuts,grass-bank,city-corner,quiet,by-day"),
+    ("niteroi", "Contemporary Art Museum", "Niterói", "landmark", 17, 52, "saucer,seamless,pearl,no-cuts,flush,harbour,quiet,by-day"),
+    ("disney", "Walt Disney Concert Hall", "Los Angeles", "landmark", 46, 130, "crumple,seamless,polished,no-cuts,flush,city-corner,quiet,by-day"),
+    ("hemisferic", "Hemisfèric", "Valencia", "landmark", 28, 110, "eyelid,seamless,pearl,no-cuts,stone-table,mirror-pool,quiet,by-day"),
+    ("rom", "Royal Ontario Museum Crystal", "Toronto", "landmark", 37, 90, "crystal,seamless,titanium,no-cuts,flush,city-corner,quiet,by-day"),
+    ("selfridges", "Selfridges", "Birmingham", "landmark", 30, 100, "soft-block,sequins,titanium,no-cuts,flush,city-corner,quiet,by-day"),
+    ("qatar", "National Museum of Qatar", "Doha", "landmark", 40, 240, "rose-discs,seamless,sandstone,no-cuts,flush,desert-edge,quiet,by-day"),
+    ("brasilia", "Cathedral of Brasília", "Brasília", "landmark", 40, 66, "rib-crown,diamonds,pearl,no-cuts,flush,mirror-pool,quiet,by-day"),
+    ("atomium", "Atomium", "Brussels", "landmark", 102, 100, "atom,seamless,polished,no-cuts,flush,landscape,quiet,by-day"),
+    ("seattle", "Central Library", "Seattle", "landmark", 56, 90, "platforms,diamonds,titanium,no-cuts,flush,city-corner,quiet,by-day"),
+    ("new-museum", "New Museum", "New York", "landmark", 53, 34, "shifted-boxes,seamless,titanium,no-cuts,flush,city-corner,quiet,by-day"),
+    ("allianz", "Allianz Arena", "Munich", "landmark", 50, 250, "bowl,cushions,pearl,no-cuts,flush,great-plaza,quiet,by-day"),
+    ("dancing-house", "Dancing House", "Prague", "landmark", 40, 42, "dancers,seamless,fairface,scattered,flush,city-corner,quiet,by-day"),
+    ("cctv", "CCTV Headquarters", "Beijing", "landmark", 234, 190, "bent-loop,diamonds,titanium,no-cuts,flush,city-corner,quiet,by-day"),
+    ("guangzhou-circle", "Guangzhou Circle", "Guangzhou", "landmark", 138, 140, "coin,sequins,gilt,no-cuts,flush,riverside,quiet,by-day"),
+    ("biosphere", "Biosphere", "Montreal", "landmark", 62, 76, "globe,diamonds,titanium,no-cuts,flush,landscape,quiet,by-day"),
+    ("sphere-vegas", "Sphere", "Las Vegas", "landmark", 112, 157, "globe,bands,black-skin,no-cuts,flush,city-corner,quiet,glow-lines"),
+    ("interlace", "The Interlace", "Singapore", "landmark", 88, 250, "stacked-bars,bands,pearl,no-cuts,flush,landscape,quiet,by-day"),
+    ("linked-hybrid", "Linked Hybrid", "Beijing", "landmark", 68, 220, "bridged-towers,seamless,titanium,no-cuts,flush,mirror-pool,quiet,by-day"),
+    ("water-cube", "National Aquatics Centre", "Beijing", "landmark", 31, 177, "clear-box,cushions,titanium,no-cuts,flush,great-plaza,quiet,by-day"),
+    ("soumaya", "Museo Soumaya", "Mexico City", "landmark", 46, 70, "waist,sequins,titanium,no-cuts,grand-steps,city-corner,quiet,by-day"),
+    ("tenerife", "Auditorio de Tenerife", "Santa Cruz de Tenerife", "landmark", 58, 110, "great-wave,seamless,pearl,no-cuts,stone-table,harbour,quiet,by-day"),
+    ("oculus", "World Trade Center Oculus", "New York", "landmark", 46, 110, "wings,glass-ribs,pearl,no-cuts,flush,city-corner,quiet,by-day"),
+    ("nautilus-house", "Nautilus House", "Naucalpan", "landmark", 10, 30, "snail,seamless,pearl,no-cuts,flush,landscape,quiet,by-day"),
+    ("nakagin", "Nakagin Capsule Tower", "Tokyo", "landmark", 54, 45, "capsule-towers,seamless,pearl,no-cuts,flush,city-corner,quiet,by-day"),
+    ("wangjing", "Wangjing SOHO", "Beijing", "landmark", 200, 250, "pebbles,bands,titanium,no-cuts,flush,city-corner,quiet,by-day"),
+    ("neuschwanstein", "Neuschwanstein Castle", "Schwangau", "keep", 5, 130, "ridge-castle,rock-crag,gabled-palas,round-towers,cone-roofs,twin-gate,white-render,romanesque,bare-ward"),
+    ("chambord", "Chateau de Chambord", "Loir-et-Cher", "keep", 3, 160, "grand-chateau,wet-moat,chateau-block,round-towers,cone-roofs,tower-gate,pale-tufa,renaissance,court-gardens"),
+    ("himeji", "Himeji Castle", "Himeji", "keep", 5, 130, "stone-bases,level-park,tenshu,square-towers,swept-tiles,timber-gate,white-plaster,sengoku,ward-orchard"),
+    ("carcassonne", "Cite de Carcassonne", "Carcassonne", "keep", 4, 200, "walled-town,level-park,great-keep,round-towers,cone-roofs,twin-gate,grey-ashlar,gothic,ward-village"),
+    ("alhambra", "Alhambra", "Granada", "keep", 3, 120, "court-palace,rock-crag,great-keep,square-towers,crenels,iwan-gate,ochre-earth,moorish,water-channels"),
+    ("taj-mahal", "Taj Mahal", "Agra", "keep", 3, 170, "garden-tomb,level-park,iwan-tomb,minarets,chhatris,iwan-gate,white-marble,mughal,water-channels"),
+    ("eilean-donan", "Eilean Donan Castle", "Dornie", "keep", 4, 70, "hill-ward,lake-isle,great-keep,square-towers,crenels,tower-gate,grey-ashlar,romanesque,bare-ward"),
+    ("bodiam", "Bodiam Castle", "East Sussex", "keep", 2, 60, "four-square,wet-moat,open-ward,round-towers,machicolated,twin-gate,grey-ashlar,gothic,bare-ward"),
+    ("krak", "Krak des Chevaliers", "Homs", "keep", 4, 140, "concentric,rock-crag,drum-keep,round-towers,crenels,tower-gate,honey-ashlar,romanesque,bare-ward"),
+    ("mont-saint-michel", "Mont Saint-Michel", "Normandy", "keep", 5, 190, "mount-abbey,lake-isle,minster,round-towers,crenels,tower-gate,grey-ashlar,gothic,ward-village"),
+    ("hagia-sophia", "Hagia Sophia", "Istanbul", "keep", 3, 130, "domed-precinct,level-park,half-domes,minarets,cone-roofs,tower-gate,honey-ashlar,byzantine,ward-orchard"),
+    ("potala", "Potala Palace", "Lhasa", "keep", 7, 230, "hill-palace,rock-crag,white-palace,square-towers,balustraded,timber-gate,white-oxblood,tibetan,bare-ward"),
+    ("saint-basil", "Saint Basil's Cathedral", "Moscow", "keep", 5, 80, "chapel-cluster,level-park,tent-spire,belfries,steeples,tower-gate,many-colours,byzantine,bare-ward"),
+    ("chenonceau", "Chateau de Chenonceau", "Loire Valley", "keep", 3, 100, "river-gallery,river-bank,chateau-block,round-towers,cone-roofs,tower-gate,pale-tufa,renaissance,court-gardens"),
+    ("bran", "Bran Castle", "Bran", "keep", 4, 60, "hill-ward,rock-crag,gabled-palas,round-towers,cone-roofs,twin-gate,white-claytile,romanesque,bare-ward"),
 ];
 
-pub const GRAMMARS: [&Grammar; 4] = [&bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR, &estate::GRAMMAR];
+pub const GRAMMARS: &[&Grammar] = &[&bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR, &estate::GRAMMAR, &fuse::GRAMMAR, &crag::GRAMMAR, &hall::GRAMMAR, &landmark::GRAMMAR, &keep::GRAMMAR];
 
 /// The family of a word in the grammar of a type. Families of different
 /// grammars get different numbers.

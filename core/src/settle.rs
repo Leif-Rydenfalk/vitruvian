@@ -1,6 +1,7 @@
 //! Villages, walled towns and modern cities. Buildings here are drawn from
 //! outside only, by the same code that draws them alone in full.
 
+use crate::croft::{croft, Bound};
 use crate::folk;
 use crate::historic;
 use crate::kit::*;
@@ -162,6 +163,7 @@ fn dwelling(m: &mut Model, region: Region, rng: &mut Rng) {
 
 pub fn village(m: &mut Model, region: Region, size: usize, seed: u64, rng: &mut Rng) -> f64 {
     m.lod = 1;
+    m.leaves = 70;
     let n = if size < 8 { 8 } else { size };
     let dry = region == Region::African || region == Region::Steppe;
     let wet = region == Region::Water;
@@ -272,10 +274,22 @@ pub fn village(m: &mut Model, region: Region, size: usize, seed: u64, rng: &mut 
                         m.cube(Mat::Stone, -5.2, -3.7, -1.6, 5.2, 3.7, 0.1);
                     }
                     dwelling(m, region, rng);
+                    if matches!(region, Region::English | Region::Nordic | Region::Mediterranean | Region::Japanese | Region::Chinese) {
+                        let kind = match region {
+                            Region::English => [Bound::Picket, Bound::Hedge, Bound::Stone][rng.below(3)],
+                            Region::Nordic => [Bound::Picket, Bound::Wattle][rng.below(2)],
+                            Region::Mediterranean => Bound::Stone,
+                            _ => Bound::Bamboo,
+                        };
+                        let (cs, sn) = (cos(ang), sin(ang));
+                        let land = |x: f64, y: f64| height(c.x + cs * x - sn * y, c.y + sn * x + cs * y, seed) - z;
+                        let front = off - if li == 0 { 3.6 } else { 2.7 };
+                        croft(m, kind, [-5.6, -4.3, 5.6, 4.3], [-7.0, -front, 7.0, 10.5], 0.0, &land, rng);
+                    }
                     m.place(0.0, 0.0, 0.0, 0.0);
                     sites.push(Site { x: c.x, y: c.y, r });
                     built += 1;
-                    if !dry && !wet && rng.chance(0.5) {
+                    if region == Region::Trulli && rng.chance(0.5) {
                         // A garden or an orchard behind the house.
                         let g = ln.flat(0.0, side * (off + 13.0));
                         if free(&sites, g.x, g.y, 5.5) {
@@ -326,7 +340,7 @@ pub fn village(m: &mut Model, region: Region, size: usize, seed: u64, rng: &mut 
             sites.push(Site { x, y, r: 12.0 });
         }
     }
-    let trees = if region == Region::Steppe { 16 } else if region == Region::African { 70 } else if wet { 60 } else { 230 };
+    let trees = if region == Region::Steppe { 16 } else if region == Region::African { 70 } else if wet { 60 } else { 430 };
     let mut done = 0;
     let mut tries = 0;
     while done < trees && tries < trees * 6 {

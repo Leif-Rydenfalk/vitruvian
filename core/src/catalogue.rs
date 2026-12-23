@@ -5,20 +5,28 @@ use crate::audit::audit;
 use crate::bridge;
 use crate::city;
 use crate::compose;
+use crate::croft::{croft, Bound};
 use crate::folk;
+use crate::asks;
+use crate::crag;
+use crate::fuse;
+use crate::hall;
 use crate::dwell;
 use crate::examples;
 use crate::metro;
 use crate::home;
+use crate::landmark;
 use crate::layout;
 use crate::historic;
 use crate::math::*;
 use crate::model::*;
 use crate::modern;
+use crate::parcel;
 use crate::planned::*;
 use crate::region;
 use crate::settle::{self, Region};
 use crate::estate;
+use crate::keep;
 use crate::living;
 use crate::site;
 use crate::space;
@@ -61,6 +69,7 @@ entries! {
     "terrace" "Terraced houses" "Homes" "Any style" ("Storeys", 2, 5, 3), ("Houses", 2, 9, 5), "victorian";
     "apartments" "Apartment block" "Homes" "Any style" ("Storeys", 2, 16, 6), ("Width", 30, 90, 46), "invented";
     "pavilion" "Cantilevered house" "Homes" "1930s America" NO, NO, "";
+    "city-lot" "New building on a real lot" "Homes" "New York City zoning, 2024" NO, NO, "";
     "office" "Office building" "Work and public" "Any style" ("Storeys", 2, 16, 6), ("Width", 30, 90, 52), "invented";
     "hotel" "Hotel" "Work and public" "Any style" ("Storeys", 2, 16, 8), ("Width", 30, 90, 50), "invented";
     "school" "School" "Work and public" "Any style" ("Storeys", 1, 5, 3), ("Width", 40, 100, 62), "invented";
@@ -99,6 +108,18 @@ entries! {
     "step-pyramid" "Step pyramid" "Ancient" "Yucatan, 9th century" NO, ("Half base", 15, 40, 28), "";
     "ziggurat" "Ziggurat" "Ancient" "Mesopotamia, 21st century BC" NO, ("Half base", 20, 50, 32), "";
     "castle" "Castle" "Ancient" "Europe, 13th century" NO, ("Radius", 28, 60, 38), "";
+    "keep" "Castle or palace" "Castles and palaces" "Designed by the engine" ("Storeys", 2, 9, 4), ("Width, m", 60, 240, 120), "";
+    "castle-hill" "Hill castle" "Castles and palaces" "Europe, 13th century" ("Storeys", 2, 9, 4), ("Width, m", 60, 200, 100), "";
+    "castle-moat" "Moated castle" "Castles and palaces" "England and France, 14th century" ("Storeys", 2, 6, 3), ("Width, m", 50, 140, 64), "";
+    "castle-ridge" "Ridge castle" "Castles and palaces" "Alps, 19th century" ("Storeys", 3, 9, 5), ("Width, m", 80, 200, 130), "";
+    "chateau" "Chateau" "Castles and palaces" "Loire, 16th century" ("Storeys", 2, 6, 3), ("Width, m", 80, 220, 140), "";
+    "castle-japan" "Castle with a tiered keep" "Castles and palaces" "Japan, 1600s" ("Storeys", 2, 6, 5), ("Width, m", 70, 200, 120), "";
+    "tomb-garden" "Domed tomb and garden" "Castles and palaces" "Mughal India" ("Storeys", 2, 6, 3), ("Width, m", 80, 220, 150), "";
+    "mosque-court" "Courtyard mosque" "Castles and palaces" "Cordoba to Isfahan" ("Storeys", 2, 6, 3), ("Width, m", 70, 180, 110), "";
+    "abbey-mount" "Abbey on a mount" "Castles and palaces" "Normandy" ("Storeys", 2, 8, 5), ("Width, m", 100, 240, 170), "";
+    "palace-hill" "Hillside palace" "Castles and palaces" "Tibet, 17th century" ("Storeys", 3, 9, 6), ("Width, m", 100, 240, 180), "";
+    "walled-city" "Walled city" "Castles and palaces" "Languedoc, 13th century" ("Storeys", 2, 7, 4), ("Width, m", 120, 240, 190), "";
+    "fort-star" "Star fort" "Castles and palaces" "Low Countries, 17th century" ("Storeys", 2, 5, 2), ("Width, m", 120, 240, 180), "";
     "yurt" "Yurt" "Vernacular" "Mongolia" NO, NO, "";
     "igloo" "Snow house" "Vernacular" "Arctic Canada" NO, NO, "";
     "tipi" "Tipi" "Vernacular" "Great Plains" NO, NO, "";
@@ -120,11 +141,22 @@ entries! {
     "bridge-foot" "Footbridge" "Bridges" "Curved, coiled, grown" ("Clearance, m", 4, 100, 9), ("Main span, m", 24, 260, 80), "";
     "bridge-city" "Inhabited bridge" "Bridges" "Houses, markets, gardens" ("Clearance, m", 6, 60, 14), ("Main span, m", 60, 420, 140), "";
     "bridge-suspension" "Suspension bridge" "Bridges" "20th century" NO, ("Span", 200, 1280, 480), "";
+    "landmark" "Landmark" "Landmarks" "Museums, operas, stadiums of our time" ("Height, m", 10, 240, 42), ("Width, m", 30, 400, 130), "";
     "arcology" "City in one building" "Megastructures" "Designed by the engine" ("Height, m", 60, 1500, 420), ("Width, m", 120, 1200, 360), "";
     "sky-city" "Linked skyscrapers" "Megastructures" "Streets in the sky" ("Height, m", 100, 1000, 420), ("Width, m", 160, 900, 340), "";
     "space-elevator" "Space elevator" "Space" "Earth end, at sea" ("Port height, m", 120, 900, 380), ("Port width, m", 160, 900, 420), "";
     "space-station" "Space habitat" "Space" "Designed by the engine" NO, ("Size, m", 160, 2000, 900), "";
     "space-colony" "Domed settlement" "Space" "Moon and Mars" NO, ("Size, m", 160, 900, 380), "";
+    "interior" "Interior" "Interiors" "Designed by the engine" ("Storeys high", 1, 20, 4), ("Width, m", 8, 80, 30), "";
+    "interior-atrium" "Atrium" "Interiors" "Galleries round a void" ("Storeys high", 1, 20, 7), ("Width, m", 8, 80, 40), "";
+    "interior-library" "Great library" "Interiors" "Books and light" ("Storeys high", 1, 20, 4), ("Width, m", 8, 80, 34), "";
+    "interior-museum" "Gallery of art" "Interiors" "Museums since the 1950s" ("Storeys high", 1, 20, 2), ("Width, m", 8, 80, 28), "";
+    "interior-concert" "Concert hall" "Interiors" "Terraces round the stage" ("Storeys high", 1, 20, 4), ("Width, m", 8, 80, 44), "";
+    "interior-station" "Terminal hall" "Interiors" "Airports and stations" ("Storeys high", 1, 20, 4), ("Width, m", 8, 80, 48), "";
+    "interior-chapel" "Chapel" "Interiors" "Light and structure" ("Storeys high", 1, 20, 3), ("Width, m", 8, 80, 18), "";
+    "interior-garden" "Winter garden" "Interiors" "Planting under glass" ("Storeys high", 1, 20, 4), ("Width, m", 8, 80, 50), "";
+    "interior-metro" "Metro station" "Interiors" "Platforms under ground" ("Storeys high", 1, 20, 2), ("Width, m", 8, 80, 20), "";
+    "interior-living" "Living space" "Interiors" "Lofts and lounges" ("Storeys high", 1, 20, 2), ("Width, m", 8, 80, 11), "";
     "village" "English village" "Settlements" "England" ("Dwellings", 8, 70, 38), NO, "";
     "village-nordic" "Nordic village" "Settlements" "Scandinavia" ("Dwellings", 8, 70, 32), NO, "";
     "village-mediterranean" "Mediterranean village" "Settlements" "Southern Europe" ("Dwellings", 8, 70, 42), NO, "";
@@ -137,6 +169,9 @@ entries! {
     "town" "Walled town" "Settlements" "Europe, 14th century" ("Rings", 3, 7, 4), NO, "";
     "shenzhen" "Shenzhen district" "Settlements" "Pearl River Delta, today" ("Tallest, storeys", 40, 128, 108), ("Half size", 180, 520, 330), "";
     "city" "Modern city" "Settlements" "Today" ("Tallest, storeys", 20, 100, 58), ("Half size", 180, 520, 300), "";
+    "merged" "Merged rules" "Composed" "The rules of several building types merged into one building" NO, NO, "";
+    "crag" "Castle and cliff villa" "Composed" "Castle, mountain villa and cliff house on one rock" ("Castle storeys", 4, 12, 7), ("Great tower, m", 50, 160, 92), "";
+    "fusion" "Fusion" "Composed" "Any traditions in one building" ("Storeys", 16, 110, 46), ("Width", 34, 70, 46), "";
     "composed" "Composed quarter" "Composed" "Any parts together, each on a lot of its own" NO, ("Lots", 2, 30, 12), "";
     "metropolis" "Metropolis" "Settlements" "A whole city by a river" ("Tallest, m", 160, 800, 420), ("Across, m", 2000, 8000, 4000), "";
 }
@@ -163,13 +198,15 @@ pub struct Spec {
     pub cut: f64,
     /// What a composed scene is made of.
     pub parts: String,
+    /// Rules to keep, as `height<120,rooms>40`.
+    pub rules: String,
     /// Only the outside, without a city around it, to stand among others.
     pub far: bool,
 }
 
 /// Reads `kind=house;style=georgian;seed=3;floors=2;width=11`.
 pub fn parse(text: &str) -> Spec {
-    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: String::new(), build: String::new(), rooms: String::new(), moves: String::new(), climate: String::new(), axis: String::new(), cut: 0.0, parts: String::new(), far: false };
+    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: String::new(), build: String::new(), rooms: String::new(), moves: String::new(), climate: String::new(), axis: String::new(), cut: 0.0, parts: String::new(), rules: String::new(), far: false };
     for part in text.split(';') {
         let mut it = part.splitn(2, '=');
         let key = it.next().unwrap_or("").trim();
@@ -188,6 +225,7 @@ pub fn parse(text: &str) -> Spec {
             "moves" => s.moves = value.to_string(),
             "climate" => s.climate = value.to_string(),
             "axis" => s.axis = value.to_string(),
+            "rules" => s.rules = value.to_string(),
             "parts" => s.parts = value.to_string(),
             "cut" => s.cut = value.parse::<f64>().unwrap_or(0.0),
             _ => {}
@@ -508,11 +546,37 @@ fn civic(m: &mut Model, spec: &Spec, st: &Style, prog: Program, wide: f64, fl: u
     t
 }
 
+/// The plot of an old house that stands alone, on level ground.
+fn plot_of(m: &mut Model, bound: Bound, house: [f64; 4], plot: [f64; 4], door: f64, rng: &mut Rng) {
+    if m.leaves == 0 {
+        m.leaves = if m.lod > 0 { 60 } else { 700 };
+    }
+    croft(m, bound, house, plot, door, &|_, _| -0.02, rng);
+}
+
+/// Builds what is asked for. Rules in the request start a search for a
+/// variation that keeps them.
 pub fn build(spec: &Spec) -> Option<Model> {
+    if spec.rules.trim().is_empty() {
+        return one(spec);
+    }
+    let e = entry(&spec.kind)?;
+    let first = asks::Try { seed: spec.seed, floors: within(spec.floors, e.floors), width: within(spec.width, e.width) };
+    let open = |given: i32, r: (&'static str, i32, i32, i32)| if given == 0 && r.2 > r.1 { Some((r.1, r.2)) } else { None };
+    let make = |t: asks::Try| {
+        one(&Spec {
+            seed: t.seed, floors: t.floors, width: t.width, rules: String::new(), kind: spec.kind.clone(), moves: spec.moves.clone(), style: spec.style.clone(), shape: spec.shape.clone(),
+            build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), ..*spec
+        })
+    };
+    asks::solve(&spec.rules, first, open(spec.floors, e.floors), open(spec.width, e.width), &make)
+}
+
+fn one(spec: &Spec) -> Option<Model> {
     let e = entry(&spec.kind)?;
     // Examples become the moves that they stand for.
     let words = examples::expand(&spec.kind, &spec.moves, spec.seed);
-    let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), ..*spec };
+    let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), rules: String::new(), ..*spec };
     let spec = &whole;
     let mut m = Model::new();
     let m = &mut m;
@@ -532,7 +596,7 @@ pub fn build(spec: &Spec) -> Option<Model> {
     let planned = e.group == "Homes" || e.group == "Work and public" || e.group == "Towers";
     let mut business = false;
     let civic_ = ["apartments", "office", "hotel", "school", "hospital"].contains(&id);
-    if planned && id != "pavilion" && id != "factory" && !civic_ {
+    if planned && id != "pavilion" && id != "factory" && id != "city-lot" && !civic_ {
         let r = if e.group == "Towers" { wide * 1.6 } else if id == "house" { 24.0 } else { wide * 0.9 + 12.0 };
         m.ground(if id == "terrace" { 60.0 } else { r }, Mat::Grass);
     }
@@ -540,6 +604,7 @@ pub fn build(spec: &Spec) -> Option<Model> {
     let half = PI / 2.0;
     let height = match id {
         _ if e.group == "Houses" => dwelling(m, spec, &st, wide, fl, rng),
+        "city-lot" => parcel::build(m, &spec.parts, rng),
         "terrace" => {
             let n = wide as usize;
             let mut t = 0.0;
@@ -612,6 +677,9 @@ pub fn build(spec: &Spec) -> Option<Model> {
             let (_, _) = city::build(m, &city::Asks { x: 210.0, y: 210.0, high: fl * 2 / 3, old: 0.2, flyover: false, keep }, rng);
             t
         }
+        "merged" => crate::blend::build(m, &spec.parts, rng),
+        "crag" => crag::build(m, &spec.moves, wide, fl, rng),
+        "fusion" => fuse::build(m, &spec.moves, &spec.parts, wide, fl, spec.seed, rng),
         "composed" => compose::build(m, &spec.parts, wide as usize, spec.seed, rng),
         "metropolis" => metro::build(m, wide, fl as f64, rng),
         "city" => {
@@ -756,6 +824,7 @@ pub fn build(spec: &Spec) -> Option<Model> {
         }
         "longhouse" => {
             m.ground(28.0, Mat::Grass);
+            plot_of(m, Bound::Wattle, [-14.6, -4.6, 14.6, 4.6], [-19.0, -13.0, 19.0, 15.0], -7.0, rng);
             folk::longhouse(m)
         }
         "stilt-house" => {
@@ -768,10 +837,12 @@ pub fn build(spec: &Spec) -> Option<Model> {
         }
         "minka" => {
             m.ground(18.0, Mat::Grass);
+            plot_of(m, Bound::Bamboo, [-6.6, -5.4, 6.6, 5.4], [-11.0, -11.0, 11.0, 13.0], 3.0, rng);
             folk::japanese_house(m)
         }
         "windmill" => {
             m.ground(26.0, Mat::Grass);
+            plot_of(m, Bound::Stone, [-7.0, -7.0, 7.0, 7.0], [-14.0, -14.0, 14.0, 15.0], 0.0, rng);
             folk::windmill(m)
         }
         "lighthouse" => folk::lighthouse(m),
@@ -809,6 +880,7 @@ pub fn build(spec: &Spec) -> Option<Model> {
             };
             bridge::build(m, &format!("{},{}", set, spec.moves), wide, fl as f64, rng)
         }
+        "landmark" => landmark::build(m, &spec.moves, wide, fl as f64, rng),
         "arcology" | "sky-city" | "space-elevator" => {
             let set = match id {
                 "sky-city" => ["linked", "ring-deck", "linked", "loop"][rng.below(4)],
@@ -817,8 +889,40 @@ pub fn build(spec: &Spec) -> Option<Model> {
             };
             arcology::build(m, &format!("{},{}", set, spec.moves), wide, fl as f64, rng)
         }
+        "keep" | "castle-hill" | "castle-moat" | "castle-ridge" | "chateau" | "castle-japan" | "tomb-garden" | "mosque-court" | "abbey-mount" | "palace-hill" | "walled-city" | "fort-star" => {
+            let set = match id {
+                "castle-hill" => ["hill-ward", "concentric", "hill-ward,snow-peaks"][rng.below(3)],
+                "castle-moat" => ["four-square,wet-moat", "four-square,lake-isle"][rng.below(2)],
+                "castle-ridge" => "ridge-castle",
+                "chateau" => ["grand-chateau", "grand-chateau", "river-gallery"][rng.below(3)],
+                "castle-japan" => "stone-bases",
+                "tomb-garden" => "garden-tomb",
+                "mosque-court" => ["hypostyle", "domed-precinct"][rng.below(2)],
+                "abbey-mount" => "mount-abbey",
+                "palace-hill" => "hill-palace",
+                "walled-city" => "walled-town",
+                "fort-star" => "star-fort",
+                _ => "",
+            };
+            keep::build(m, &format!("{},{}", set, spec.moves), wide, fl, spec.seed, rng)
+        }
         "space-station" => space::build(m, &spec.moves, wide, false, rng),
         "space-colony" => space::build(m, &spec.moves, wide, true, rng),
+        "interior" | "interior-atrium" | "interior-library" | "interior-museum" | "interior-concert" | "interior-station" | "interior-chapel" | "interior-garden" | "interior-metro" | "interior-living" => {
+            let set = match id {
+                "interior-atrium" => ["atrium", "leaning-floors", "canyon-hall", "eye", "rotunda"][rng.below(5)],
+                "interior-library" => ["library-use,shelf-wall", "library-use,atrium,shelf-wall", "library-use,column-forest", "library-use,book-tower", "library-use,arcades", "library-use,portals,nave"][rng.below(6)],
+                "interior-museum" => ["museum-use,cycloids", "museum-use,rotunda", "museum-use,nave", "museum-use,filigree,round-room", "museum-use,north-lights", "museum-use,glass-net"][rng.below(6)],
+                "interior-concert" => "vineyard,concert-use",
+                "interior-station" => ["terminal-use,bamboo-waves", "terminal-use,funnels", "terminal-use,spine-light", "terminal-use,glass-net", "terminal-use,fold-roof", "terminal-use,glulam"][rng.below(6)],
+                "interior-chapel" => ["chapel-use,crown-ribs,round-room", "chapel-use,cross-wall,nave,plain-ceiling", "chapel-use,pointed,aisles", "chapel-use,copper-disc,rough-rock,round-room", "chapel-use,tents,nave", "chapel-use,star-vaults,aisles", "chapel-use,fold-roof"][rng.below(7)],
+                "interior-garden" => ["garden-use,vortex,round-room,waterfall", "garden-use,hex-dome,round-room", "garden-use,glass-net", "garden-use,glulam,nave"][rng.below(4)],
+                "interior-metro" => ["metro-use,grotto,rock-roof,red-rock", "metro-use,nave", "metro-use,aisles", "metro-use,grotto,rock-roof,rough-rock"][rng.below(4)],
+                "interior-living" => ["salon,home-use", "salon,home-use,joists", "sunken,lounge-use", "sunken,home-use"][rng.below(4)],
+                _ => "",
+            };
+            hall::build(m, &format!("{},{}", set, spec.moves), wide, fl as f64, rng)
+        }
         "village" => settle::village(m, Region::English, fl, spec.seed, rng),
         "village-nordic" => settle::village(m, Region::Nordic, fl, spec.seed, rng),
         "village-mediterranean" => settle::village(m, Region::Mediterranean, fl, spec.seed, rng),
@@ -844,25 +948,34 @@ fn finish(m: &mut Model, e: &Entry, spec: &Spec, height: f64, business: bool) ->
         m.storeys.clear();
         m.plan.clear();
         m.checks.clear();
-    } else if !spec.far && e.group != "Composed" {
+    } else if !spec.far && e.id != "composed" {
         audit(m, business);
         if e.group == "Houses" {
             living::note(m);
         }
     }
     // The highest point that was built, spires and towers included.
-    let mut top = 0.0;
+    let mut top: f64 = 0.0;
     for el in m.elems.iter() {
         if el.kind == Kind::Terrain || el.kind == Kind::Tree || e.group == "Settlements" {
             continue;
         }
         for r in el.ranges.iter() {
             for v in r.start..r.start + r.count {
-                top = max(top, m.bufs[r.mat].pos[v * 3 + 2] as f64);
+                let q = &m.bufs[r.mat].pos;
+                // A city around the building does not count.
+                if let Some(f) = m.focus {
+                    let (x, y) = (q[v * 3] as f64, q[v * 3 + 1] as f64);
+                    if x < f[0] - 1.0 || y < f[1] - 1.0 || x > f[3] + 1.0 || y > f[4] + 1.0 {
+                        continue;
+                    }
+                }
+                top = max(top, q[v * 3 + 2] as f64);
             }
         }
     }
     let height = max(top, if e.group == "Settlements" { height } else { 0.0 });
+    m.top = height;
     m.fact("Height", format!("{} m", (height * 10.0) as i64 as f64 / 10.0));
     m.lod = 0;
     let out = std::mem::replace(m, Model::new());

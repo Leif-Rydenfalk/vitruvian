@@ -45,6 +45,8 @@ const spec = {
   moves: start.moves ?? '',
   parts: start.parts ?? '',
 }
+// A link may ask for an hour of the day.
+if (Number(start.sun)) $('#sun').value = start.sun
 let entry
 let model
 let cut = null
@@ -69,8 +71,8 @@ for (const group of new Set(entries.map(e => e.group))) {
 }
 // Examples: real and proposed works, read as recipes of moves.
 const like = id => examples.find(e => e[0] === id)
-const kindFor = id => (/^bridge/.test(id) ? 'bridge' : ['arcology', 'sky-city', 'space-elevator'].includes(id) ? 'arcology' : id === 'estate' ? 'estate' : /^space/.test(id) ? 'space' : entries.find(e => e.id === id)?.group === 'Towers' ? 'tower' : 'house')
-for (const [kind, title] of [['tower', 'After real towers'], ['house', 'After real houses'], ['bridge', 'After real bridges'], ['arcology', 'After giants and visions'], ['space', 'After space studies']]) {
+const kindFor = id => (/^bridge/.test(id) ? 'bridge' : ['arcology', 'sky-city', 'space-elevator'].includes(id) ? 'arcology' : id === 'estate' ? 'estate' : id === 'landmark' ? 'landmark' : entries.find(e => e.id === id)?.group === 'Castles and palaces' ? 'keep' : /^space/.test(id) ? 'space' : /^interior/.test(id) ? 'interior' : entries.find(e => e.id === id)?.group === 'Towers' ? 'tower' : 'house')
+for (const [kind, title] of [['tower', 'After real towers'], ['house', 'After real houses'], ['bridge', 'After real bridges'], ['landmark', 'After real landmarks'], ['keep', 'After real castles and palaces'], ['arcology', 'After giants and visions'], ['space', 'After space studies'], ['interior', 'After great interiors']]) {
   const h = document.createElement('h3')
   h.textContent = title
   $('#types').append(h)
@@ -175,7 +177,7 @@ async function make(keep) {
   $('#ruler').hidden = noRuler()
   $('#cut').max = stage.box.max.z.toFixed(2)
   $('#cut').value = $('#cut').max
-  press('#walk', false)
+  press('#walk', !!stage.walk)
   drawRooms()
   closePlan()
   $('#plan-of').disabled = !model.spaces.length
@@ -198,7 +200,7 @@ const press = (id, on) => $(id).setAttribute('aria-pressed', on)
 const pressed = id => $(id).getAttribute('aria-pressed') === 'true'
 
 // The section ruler, for what has storeys or stands up.
-const noRuler = () => stage.settlement || stage.setting !== 'Earth' || kindOf() === 'bridge'
+const noRuler = () => stage.settlement || stage.setting !== 'Earth' || kindOf() === 'interior' || kindOf() === 'bridge'
 function drawRuler() {
   if (!model || noRuler()) return
   const svg = $('#ruler svg')

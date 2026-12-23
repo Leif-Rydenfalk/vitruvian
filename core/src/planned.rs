@@ -1,5 +1,6 @@
 //! Buildings with a full plan: houses, slabs and towers.
 
+use crate::fuse;
 use crate::kit::*;
 use crate::math::*;
 use crate::model::*;
@@ -512,7 +513,7 @@ fn part(m: &mut Model, a: V2, b: V2, z: f64, h: f64, t: f64, opens: &[Open]) {
     m.wall(Kind::Partition, Mat::Partition, a, b, z, h, t, opens);
 }
 
-fn way(m: &mut Model, a: usize, b: usize, x: f64, y: f64, w: f64) {
+pub fn way(m: &mut Model, a: usize, b: usize, x: f64, y: f64, w: f64) {
     m.check("door.clear", w - 0.1, 0.815, false);
     m.link(a, b, x, y, w);
 }
@@ -589,6 +590,7 @@ pub fn house(m: &mut Model, st: &Style, w: f64, d: f64, floors: usize, rng: &mut
     let mut below = NONE;
     for f in 0..floors {
         m.storey = f as i32;
+        m.stand_on(z);
         if m.lod == 0 || m.storeys.len() < floors {
             if m.lod == 0 {
                 m.storeys.push(Storey { level: z, height: h });
@@ -773,6 +775,7 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
     let mut z = base;
     for f in 0..floors {
         m.storey = f as i32;
+        m.stand_on(z);
         if m.lod == 0 && m.storeys.len() <= f {
             m.storeys.push(Storey { level: z, height: h });
         }
@@ -970,7 +973,7 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
 
 /// Splits one bay into rooms. Returns the stretches of outside wall with the
 /// room behind each, and where the bay's door is.
-fn unit_plan(m: &mut Model, prog: Program, a: f64, b: f64, up: bool, c0: f64, c1: f64, y0: f64, y1: f64, z: f64, h: f64, load: f64, corridor: usize, rng: &mut Rng) -> (Vec<(f64, f64, usize)>, f64) {
+pub fn unit_plan(m: &mut Model, prog: Program, a: f64, b: f64, up: bool, c0: f64, c1: f64, y0: f64, y1: f64, z: f64, h: f64, load: f64, corridor: usize, rng: &mut Rng) -> (Vec<(f64, f64, usize)>, f64) {
     let bw = b - a;
     // Distance from the corridor to a coordinate.
     let y = |v: f64| if up { c1 + v } else { c0 - v };
@@ -1158,6 +1161,12 @@ struct Shaft {
 
 /// A tower or a group of towers that the engine designs within a wish.
 pub fn made(m: &mut Model, wish: &tower::Wish, rng: &mut Rng) -> f64 {
+    dressed(m, wish, rng, &mut |_| {}).0
+}
+
+/// The same, after `dress` has given the towers what they wear. Returns the
+/// height and the towers.
+pub fn dressed(m: &mut Model, wish: &tower::Wish, rng: &mut Rng, dress: &mut dyn FnMut(&mut Vec<tower::Gene>)) -> (f64, Vec<tower::Gene>) {
     let floors = if wish.floors < 8 { 8 } else { wish.floors };
     let wish = tower::Wish { floors, ..*wish };
     let h = if wish.homes { 3.3 } else { 4.0 };
@@ -1166,7 +1175,20 @@ pub fn made(m: &mut Model, wish: &tower::Wish, rng: &mut Rng) -> f64 {
         (c.w, p2(c.cw / 2.0, c.cd / 2.0))
     };
     let (fine, tries) = if m.lod == 0 { (56, 420) } else { (28, 110) };
-    let group = tower::design(&wish, &sizes, fine, tries, rng);
+    let mut group = tower::design(&wish, &sizes, fine, tries, rng);
+    if !wish.homes {
+        // Desks sit within reach of daylight, so a floor too deep is drawn in.
+        for g in group.genes.iter_mut() {
+            let f = g.floors * 2 / 3;
+            for _ in 0..12 {
+                if tower::within(&g.plate(f as f64, f, false), g.core).y - g.core.y <= 12.4 {
+                    break;
+                }
+                g.scale *= 0.97;
+            }
+        }
+    }
+    dress(&mut group.genes);
     let st = style("international");
     let was = m.frame;
     if m.lod == 0 {
@@ -1184,7 +1206,7 @@ pub fn made(m: &mut Model, wish: &tower::Wish, rng: &mut Rng) -> f64 {
     m.frame = was;
     top = max(top, tower::join(m, &group, 0.3, h, rng));
     m.frame = was;
-    top
+    (top, group.genes)
 }
 
 /// A frame moved by a distance along its own axes.
@@ -1308,6 +1330,7 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
     let desk_every = if floors > 40 { 2 } else { 1 };
     for f in 0..floors {
         m.storey = f as i32;
+        m.stand_on(z);
         if m.lod == 0 {
             m.storeys.push(Storey { level: z, height: h });
         }
@@ -1358,8 +1381,8 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
             if let Some(g) = gene {
                 // Everything on the floor moves with its core.
                 m.frame = nudge(home, g.shift(f));
-                lo = g.plate(f as f64, f, false);
-                let next = g.plate((f + 1) as f64, f, false);
+                lo = fuse::plate(g, f as f64, f);
+                let next = if f + 1 < floors || g.wear.is_none() { fuse::plate(g, (f + 1) as f64, f) } else { lo.clone() };
                 // A jump is a step in the building, and a small change a lean.
                 let mut jump = 0.0;
                 for i in 0..lo.len() {
@@ -1646,7 +1669,7 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
             }
         } else {
             match gene {
-                Some(g) => if f >= g.podium.0 {
+                Some(g) => if f >= g.podium.0 && !fuse::wear(m, g, &lo, &hi, z, h, f) {
                     tower::skin(m, g, &lo, &hi, z, h, f)
                 },
                 None => curtain(m, &lo, &hi, z, h, form == Form::Diagrid, f),
@@ -1680,6 +1703,9 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
     m.storey = floors as i32 - 1;
     if let Some(g) = gene {
         m.frame = home;
+        if g.wear.is_some() {
+            return fuse::roof(m, g, z, rng);
+        }
         tower::net(m, g, 0.3, h, g.podium.0);
         tower::stilts(m, g, 0.3, h);
         return tower::crown(m, g, z, rng);

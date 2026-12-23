@@ -210,3 +210,94 @@ fn any_parts_compose() {
         assert!(m.checks.iter().all(|c| c.failed == 0), "{ask} breaks a rule");
     }
 }
+
+/// Random numbers name random mixes, and each must hold every rule.
+#[test]
+fn random_fusions_hold() {
+    let ids: Vec<&str> = vitruvian::catalogue::ENTRIES.iter().map(|e| e.id).filter(|k| vitruvian::fuse::grafts(k)).collect();
+    std::thread::scope(|s| {
+        for t in 0..4u64 {
+            let ids = &ids;
+            s.spawn(move || {
+                let mut r = 77 + t * 1_000_003;
+                let mut next = |n: u64| {
+                    r = r.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                    (r >> 33) % n
+                };
+                for i in 0..36 {
+                    let crag = vitruvian::crag::GRAMMAR.count() * vitruvian::dwell::count();
+                    let n = next(1 << 31) * next(1 << 12) % crag + 1;
+                    sound(&format!("kind=crag;seed={};floors={};width={};moves={n}", i + 1, 4 + next(9), 50 + next(111)));
+                    let (a, b) = (ids[next(ids.len() as u64) as usize], ids[next(ids.len() as u64) as usize]);
+                    let n = next(1 << 31) * next(1 << 31) + 1;
+                    sound(&format!("kind=fusion;seed={};floors={};width={};moves={n};parts={a},{b}@sky", i + 1, 16 + next(80), 34 + next(37)));
+                }
+            });
+        }
+    });
+}
+
+#[test]
+fn free_interiors_are_sound() {
+    let kinds = ["", "-atrium", "-library", "-museum", "-concert", "-station", "-chapel", "-garden", "-metro", "-living"];
+    for i in 0..300usize {
+        sound(&format!("kind=interior{};seed={};width={};floors={}", kinds[i % 10], 100 + i, 8 + i * 7 % 73, 1 + i * 11 % 20));
+    }
+}
+
+/// Rules that a person stacks are kept together with the built-in ones.
+#[test]
+fn stacked_rules_are_kept() {
+    let asks = [
+        ("kind=tower", "height<180,height>140,area>20000,exits>=2"),
+        ("kind=tower-twist", "storeys=30..45,travel<60,slender<6"),
+        ("kind=house", "area=140..220,room.bedroom>=3,share.glass<0.3"),
+        ("kind=crag", "height<240,room.great-hall>=1,room.bedroom>=6,share.glass>0.02"),
+        ("kind=office", "people>600,travel<70,height<60"),
+        ("kind=fusion;parts=castle@sky", "height<3*width,rooms>300,exits>=2"),
+    ];
+    let mut kept = 0;
+    for (kind, rules) in asks {
+        for seed in 1..=3 {
+            let ask = format!("{kind};seed={seed};rules={rules}");
+            let m = build(&ask);
+            let bad: Vec<String> = m.asked.iter().filter(|a| !a.ok).map(|a| format!("{} is {:?}", a.text, a.value)).collect();
+            assert!(m.checks.iter().all(|c| c.failed == 0), "{ask} breaks a built-in rule");
+            println!("{ask}: {bad:?}");
+            kept += bad.is_empty() as usize;
+        }
+    }
+    assert!(kept >= 15, "only {kept} of 18 keep all their rules");
+    // Two rules that cannot both hold are reported, not hidden.
+    let m = build("kind=house;rules=height>50,height<4,nonsense");
+    assert_eq!(m.asked.len(), 3);
+    assert!(m.asked.iter().filter(|a| !a.ok).count() >= 2);
+}
+
+/// The rules of any two types, or all of them, merge into one sound building.
+#[test]
+fn merged_books_build() {
+    let books: Vec<&str> = vitruvian::book::BOOKS.iter().map(|b| b.id).collect();
+    let mut asks = vec!["castle*1,villa*1~make*3".to_string(), books.join(",")];
+    for (i, a) in books.iter().enumerate() {
+        asks.push(a.to_string());
+        for b in &books[i + 1..] {
+            asks.push(format!("{a},{b}"));
+            asks.push(format!("{a}*2,{b}*1~light*3"));
+        }
+    }
+    let mut bad = Vec::new();
+    for (i, a) in asks.iter().enumerate() {
+        for seed in [1, 2 + i] {
+            let ask = format!("kind=merged;seed={seed};parts={a}");
+            let m = build(&ask);
+            assert!(!m.merged.is_empty() || !a.contains(','), "{ask} has no merged rules");
+            for c in &m.checks {
+                if c.failed > 0 {
+                    bad.push(format!("{ask} breaks {} at {}", c.rule, c.worst));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} of {} fail: {:#?}", bad.len(), asks.len() * 2, &bad[..bad.len().min(40)]);
+}

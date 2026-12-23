@@ -8,11 +8,50 @@ An engine that designs architecture. It works out the rooms, doors, stairs and l
 
 ![Nine houses that the engine designed](docs/houses.jpg)
 
+## Merging rules, not buildings
+
+A castle can be put next to a villa, or on top of it. This engine can also merge the **rules** of a castle with the rules of a villa, and then build what the merged rules ask for.
+
+A type is written as a [book of rules](core/src/book.rs): a list of wishes, each with a range, a strength and a reason. A castle wants almost no glass near the ground, because nobody should climb in. A villa wants a lot of it, because the garden should come in. When books are merged, each wish ends in one of these ways:
+
+| | What happens | Castle with a modern villa |
+|---|---|---|
+| Agree | One value satisfies both | A closed court: a ward to defend, and a sheltered terrace |
+| Add | Only one type has the wish | Four towers, which also hold the exit stairs |
+| Move | The stronger wish keeps the place, and the other is met elsewhere | Flat garden roofs win, and the steep roofs move to the towers |
+| Meet | A value in between, by strength | The top storey reaches out 1.6 m, between a battlement and a cantilever |
+| One room | Rooms with the same purpose become one | The great hall and the salon, the armoury and the garage |
+| Law | The building code has the last word | The floor is at most 0.7 m up, so that one ramp can reach it |
+
+[The builder](core/src/blend.rs) reads only the merged values. It has no code for a castle or a villa. There are books for a house, castle, villa, school, monastery and hospital, and a test merges every pair. Each book has a weight, and so has each chapter of it: `kind=merged parts=castle,villa~make*4~light*3` is a castle in its plan and form, with the villa's materials and glass.
+
+The books are my own reading of these types, not a standard. Hybrid shape grammars are [earlier work on the same idea](https://vbn.aau.dk/en/publications/shape-grammars-for-innovative-hybrid-typological-design).
+
+## Tested on real land
+
+[`data/`](data) holds the outlines, zoning districts and street widths of 9,654 real lots in 18 parts of New York City, from the city's public MapPLUTO data, without owners. The engine designs a new residential building for each lot and measures the finished geometry against the lot lines, yards, height, setback, coverage, floor area and number of homes in the zoning text, and against the exit and room rules.
+
+| Result on 23 December 2026 | Lots |
+|---|---|
+| A building that passes every check | 7,648 |
+| No building: the yards leave too little width or depth for the engine's plans | 1,429 |
+| No building: too little floor area or coverage is allowed for the engine's plans | 341 |
+| No building: no street side in the data, or a district whose rules are not in the engine | 186 |
+| A building that breaks a check, mostly the rear yard | 50 |
+
+That is about 149,000 homes and 4.3 million measurements. Run it with `node scripts/land.mjs`.
+
+It leaves out special districts, split zones, historic districts, parking, shops, bonuses and structure. It is a test of the engine and not advice about any of these lots.
+
 ## What it does
 
 - **Towers**: [100 design moves](docs/moves.md) in seven families, from trefoil plans and spiral canyons to braided towers and honeycomb skins. They combine into **5,486,745,600 numbered designs**. Type a number to get that tower.
 - **Houses**: 76 moves in ten families, with wave, vault, butterfly, folded and shell roofs that fit any floor plan. They combine into **262,440,000 numbered designs**.
 - **Estates**: a planned villa with guest houses, pool, gates, walls or fences, paths, gardens, courts and energy or water systems. Eight families of grounds combine with every house into **about 800 trillion numbered designs**.
+- **Fusions**: one building out of many traditions. A tower keeps its core, lifts, stairs and rooms while its walls change as they rise, from Roman arcades to glass to pagoda eaves. Any other type can be planted on the roof, on a deck in the sky or at the foot, for example `castle@sky,temple-ionic@roof`. There are 14 kinds of wall, 8 feet, 9 tops and 8 kinds of company, on top of every tower design.
+- **Merged rules**: one building from the rules of several types, as described above.
+- **Castle and cliff villa**: a castle, a mountain villa and a curved cliff house grown into one rock, with a road, bridges and waterfalls. The castle and both villas have rooms, doors, stairs and exits.
+- **Interiors**: halls, atriums, libraries, stations, chapels and living rooms, from eight families of moves. You start inside.
 - **Composed scenes**: any parts together on shared streets, from a recipe such as `estate*2,tower-twist:5,house/thatch+chalk`. Each part is a full design of its own, cut to its lot.
 - **Megastructures**: suspension, arch and garden bridges, joined skyscrapers, arcologies, a space elevator, orbital stations, and bases on the Moon and Mars.
 - **[100 recreations](core/src/examples.rs)** of famous ideas as recipes, which can be crossed with each other.
