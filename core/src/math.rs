@@ -97,6 +97,20 @@ pub fn sin(x: f64) -> f64 {
                         - q / 42.0
                             * (1.0 - q / 72.0 * (1.0 - q / 110.0 * (1.0 - q / 156.0 * (1.0 - q / 210.0)))))))
 }
+/// The angle of a direction, between minus and plus half a turn, to about a
+/// quarter of a degree.
+pub fn angle(y: f64, x: f64) -> f64 {
+    let (u, v) = (if x < 0.0 { -x } else { x }, if y < 0.0 { -y } else { y });
+    if u + v < 1e-12 {
+        return 0.0;
+    }
+    let t = if u > v { v / u } else { u / v };
+    let near = t * (PI / 4.0 + 0.273 * (1.0 - t));
+    let a = if u > v { near } else { PI / 2.0 - near };
+    let a = if x < 0.0 { PI - a } else { a };
+    if y < 0.0 { -a } else { a }
+}
+
 pub fn cos(x: f64) -> f64 {
     sin(x + PI / 2.0)
 }
@@ -109,7 +123,11 @@ pub struct Rng {
 
 impl Rng {
     pub fn new(seed: u64) -> Rng {
-        Rng { state: seed.wrapping_mul(0x9E37_79B9_7F4A_7C15).wrapping_add(0x1234_5678_9ABC_DEF1) }
+        // Stirred first, or seed 4 would walk one step behind seed 3.
+        let mut r = Rng { state: seed.wrapping_add(0x1234_5678_9ABC_DEF1) };
+        let a = r.next();
+        let b = Rng { state: a ^ seed.wrapping_mul(0xD6E8_FEB8_6659_FD93) }.next();
+        Rng { state: b }
     }
     pub fn next(&mut self) -> u64 {
         self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);

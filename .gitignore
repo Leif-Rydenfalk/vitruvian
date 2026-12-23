@@ -5,3 +5,4 @@ dist/
 *.obj
 .DS_Store
 viewer/public/core.wasm
+out/

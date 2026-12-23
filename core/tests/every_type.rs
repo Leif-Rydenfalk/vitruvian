@@ -1,4 +1,4 @@
-use vitruvian::{catalogue, export, rules};
+use vitruvian::{catalogue, dwell, export, moves, rules};
 
 fn build(text: &str) -> vitruvian::model::Model {
     catalogue::build(&catalogue::parse(text)).expect(text)
@@ -81,6 +81,39 @@ fn stairs_match_the_proved_module() {
                 n += 1;
             }
             assert_eq!(rules::risers(rise as f64 / 1000.0, most as f64 / 1000.0).0 as u64, n, "{rise} by {most}");
+        }
+    }
+}
+
+#[test]
+fn design_numbers_come_back_as_the_same_design() {
+    for k in 0..20_000u64 {
+        let n = 1 + k * 274_177 % moves::count();
+        assert_eq!(moves::number(&moves::from_number(n)), n);
+        let n = 1 + k * 7_919 % dwell::count();
+        assert_eq!(dwell::number(&dwell::from_number(n)), n);
+    }
+    let mut ids: Vec<&str> = moves::MOVES.iter().map(|m| m.id).collect();
+    ids.sort();
+    ids.dedup();
+    assert_eq!(ids.len(), 100);
+    let mut ids: Vec<&str> = dwell::MOVES.iter().map(|m| m.0).collect();
+    ids.sort();
+    ids.dedup();
+    assert_eq!(ids.len(), dwell::FAMILIES.iter().map(|f| f.1).sum::<usize>());
+}
+
+/// Every single move is built once, with the rest drawn from a seed.
+#[test]
+fn every_move_builds() {
+    for (kind, ids) in [("tower", moves::MOVES.iter().map(|m| m.id).collect::<Vec<_>>()), ("house", dwell::MOVES.iter().map(|m| m.0).collect())] {
+        for (i, id) in ids.iter().enumerate() {
+            let ask = format!("kind={kind};seed={i};moves={id}");
+            let m = build(&ask);
+            assert!(m.bufs.iter().all(|b| b.pos.iter().all(|v| v.is_finite())), "{ask}");
+            for c in &m.checks {
+                assert_eq!(c.failed, 0, "{ask} breaks {}: {}", c.rule, rules::rule(c.rule).text);
+            }
         }
     }
 }

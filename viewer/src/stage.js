@@ -1,19 +1,28 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
+import { N8AOPass } from 'n8ao'
 import { makeMaterials } from './materials.js'
+import { sky, SUN } from './sky.js'
+import { lawn } from './lawn.js'
 
 const TERRAIN = new Set(['terrain', 'road'])
+const OUTSIDE = 0.62
+const rest = 260
 
 /** Draws scenes from the core. Nothing here decides how a building looks. */
 export class Stage {
-  constructor(canvas, materials) {
+  constructor(canvas, over, materials, say) {
     this.canvas = canvas
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
+    this.over = over
+    this.say = say
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true })
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFShadowMap
-    this.renderer.toneMapping = THREE.NeutralToneMapping
-    this.renderer.toneMappingExposure = 1
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
+    this.renderer.toneMappingExposure = OUTSIDE
     this.renderer.localClippingEnabled = true
     this.scene = new THREE.Scene()
     this.root = new THREE.Group()
@@ -23,28 +32,34 @@ export class Stage {
     this.controls = new OrbitControls(this.camera, canvas)
     this.controls.enableDamping = true
     this.controls.maxPolarAngle = Math.PI * 0.497
-    this.sun = new THREE.DirectionalLight(0xfff0d8, 3.4)
+    this.sun = new THREE.DirectionalLight(0xffffff, SUN)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(4096, 4096)
     this.sun.shadow.bias = -0.0002
     this.scene.add(this.sun, this.sun.target)
-    this.fill = new THREE.HemisphereLight(0xcfe0ea, 0x7d7a68, 1.0)
-    this.scene.add(this.fill)
-    this.dome = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 24), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }))
-    this.domeScene = new THREE.Scene()
-    this.domeScene.add(this.dome)
-    this.materials = makeMaterials(materials)
+    this.look = makeMaterials(materials)
+    this.materials = this.look.live
+    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }))
+    this.shade = new N8AOPass(this.scene, this.camera, 1, 1)
+    Object.assign(this.shade.configuration, { aoRadius: 1.6, distanceFalloff: 1, intensity: 3.2, halfRes: true, gammaCorrection: false })
+    this.shade.setQualityMode('Medium')
+    this.composer.addPass(this.shade)
+    this.composer.addPass(new OutputPass())
     this.cut = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e6)
-    this.edge = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xd8412f, depthTest: false, transparent: true, opacity: 0.8 }))
+    this.edge = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xd8412f, depthTest: false, transparent: true, opacity: 0.42, side: THREE.DoubleSide }))
+    this.edge.rotation.x = -Math.PI / 2
     this.scene.add(this.edge)
     this.meshes = []
     this.time = 10
     this.walk = null
     this.keys = new Set()
     this.dirty = true
-    this.controls.addEventListener('change', () => (this.dirty = true))
+    this.still = 0
+    this.photoOn = true
+    this.painted = Promise.resolve()
+    this.controls.addEventListener('change', () => this.moved())
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement)
-    addEventListener('keydown', e => this.walk && !e.target.matches?.('input,select') && (this.keys.add(e.code), (this.dirty = true), e.code.startsWith('Arrow') && e.preventDefault()))
+    addEventListener('keydown', e => this.walk && !e.target.matches?.('input,select') && (this.keys.add(e.code), this.moved(), e.code.startsWith('Arrow') && e.preventDefault()))
     addEventListener('keyup', e => this.keys.delete(e.code))
     addEventListener('blur', () => this.keys.clear())
     this.turns()
@@ -56,9 +71,52 @@ export class Stage {
       else this.controls.update()
       if (this.dirty) {
         this.dirty = this.keys.size > 0
-        this.renderer.render(this.scene, this.camera)
+        if (this.dirty) this.moved()
+        this.draw()
       }
+      this.photograph(now)
     })
+  }
+
+  draw() {
+    if (this.model) this.composer.render()
+  }
+
+  /** The picture changed, so the photograph has to start again. */
+  moved() {
+    this.dirty = true
+    this.still = performance.now()
+    if (this.shooting) {
+      this.shooting = false
+      this.photo?.stop()
+      this.over.classList.remove('on')
+    }
+  }
+
+  /** Once the view rests, the path tracer takes the picture. */
+  async photograph(now) {
+    if (this.shooting) return this.photo?.step()
+    if (!this.photoOn || this.dirty || !this.model || this.ghost || this.cutting || !this.settled || now - this.still < rest) return
+    if (this.photo === null) return
+    this.shooting = true
+    const at = this.still
+    try {
+      this.booting ??= (async () => {
+        if (!navigator.gpu) throw new Error('this browser has no WebGPU')
+        const { Photo } = await import('./photo.js')
+        const p = new Photo(this.over, (...a) => this.say(...a))
+        await p.init()
+        return p
+      })()
+      this.photo = await this.booting
+      if (this.still !== at) return
+      this.sunlit ??= sky(this.dir, { disc: true })
+      await this.photo.show(this)
+    } catch (e) {
+      console.warn('No photographs:', e)
+      this.photo = null
+      this.say('none', e.message)
+    }
   }
 
   show(model, keepView) {
@@ -75,14 +133,16 @@ export class Stage {
       for (let k = 2; k < e.length; k += 3) this.ranges[e[k]].push([e[k + 1], e[k + 2], i])
     })
     const box = new THREE.Box3()
+    const all = new THREE.Box3()
     const p = new THREE.Vector3()
     model.meshes.forEach((data, i) => {
       if (!data) return
       const g = new THREE.BufferGeometry()
       g.setAttribute('position', new THREE.BufferAttribute(data.position, 3))
-      const packed = new THREE.InterleavedBuffer(data.normal, 4)
-      g.setAttribute('normal', new THREE.InterleavedBufferAttribute(packed, 3, 0, true))
-      g.setAttribute('tint', new THREE.InterleavedBufferAttribute(packed, 1, 3, true))
+      g.setAttribute('normal', new THREE.BufferAttribute(data.normal, 3))
+      g.setAttribute('uv', new THREE.BufferAttribute(data.uv, 2))
+      g.setAttribute('tangent', new THREE.BufferAttribute(data.tangent, 4))
+      g.setAttribute('color', new THREE.BufferAttribute(data.color, 3))
       const mesh = new THREE.Mesh(g, this.materials[i])
       const name = this.materials[i].name
       mesh.castShadow = name !== 'glass' && name !== 'water'
@@ -92,43 +152,112 @@ export class Stage {
       this.meshes.push(mesh)
       this.root.add(mesh)
       this.ranges[i].sort((a, b) => a[0] - b[0])
+      g.computeBoundingBox()
+      all.union(g.boundingBox)
       for (const [start, count, e] of this.ranges[i]) {
         if (TERRAIN.has(this.kindOf[e]) || this.kindOf[e] === 'tree') continue
         for (let v = start; v < start + count; v++) box.expandByPoint(p.fromArray(data.position, v * 3))
       }
     })
+    if (model.focus) box.set(new THREE.Vector3(...model.focus.slice(0, 3)), new THREE.Vector3(...model.focus.slice(3)))
     if (box.isEmpty()) box.set(new THREE.Vector3(-10, -10, 0), new THREE.Vector3(10, 10, 10))
     this.box = box
+    this.all = all
     this.size = box.getSize(new THREE.Vector3())
     this.mid = box.getCenter(new THREE.Vector3())
     this.settlement = model.storeys.length === 0 && Math.max(this.size.x, this.size.y) > 140 && this.size.z < 420 && model.elements.length > 90
+    this.beyond()
+    // Air between here and the horizon, only where the view is wide.
+    this.scene.fog = this.model.focus && all.max.x - all.min.x > 2000 ? new THREE.FogExp2(0xa9b6c0, 0.00045) : null
+    this.photoScene = null
     this.setCut(null)
     this.light()
     if (this.walk) this.leave()
     if (!keepView) this.home()
-    this.dirty = true
+    this.settled = false
+    const now = (this.turn = (this.turn ?? 0) + 1)
+    this.painted = this.look.dress(this.meshes.map(m => m.userData.material), () => (this.dirty = true)).then(() => {
+      if (now !== this.turn) return
+      this.settled = true
+      this.moved()
+    })
+    this.moved()
+  }
+
+  /** Open country past the edge of the model. */
+  beyond() {
+    if (this.land) this.scene.remove(this.land)
+    if (this.turf) this.root.remove(this.turf), this.turf.dispose()
+    const i = this.materials.findIndex(m => m.name === 'grass')
+    const r = 4000
+    const g = this.model.focus ? new THREE.RingGeometry(144, r, 96) : new THREE.CircleGeometry(r, 96)
+    const uv = g.getAttribute('uv')
+    const at = g.getAttribute('position')
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, at.getX(k) / 4, at.getY(k) / 4)
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(uv.count * 3).fill(0.86), 3))
+    const t = new Float32Array(uv.count * 4)
+    for (let k = 0; k < uv.count; k++) t.set([1, 0, 0, 1], k * 4)
+    g.setAttribute('tangent', new THREE.BufferAttribute(t, 4))
+    this.land = new THREE.Mesh(g, this.materials[i])
+    this.land.rotation.x = -Math.PI / 2
+    this.land.position.set(this.model.focus ? 0 : this.mid.x, this.model.focus ? -0.05 : Math.min(this.all.min.z, 0) - 0.12, this.model.focus ? 0 : -this.mid.y)
+    this.land.receiveShadow = true
+    this.land.userData.material = i
+    this.scene.add(this.land)
+    this.turf = this.settlement ? null : lawn(this.meshes, this.mid, this.materials[i])
+    if (this.turf) this.root.add(this.turf)
+    this.look.dress([i], () => (this.dirty = true))
+  }
+
+  /** The same scene for the path tracer, with its own glass and sunlight. */
+  forPhoto() {
+    if (this.photoScene) return this.photoScene
+    const s = new THREE.Scene()
+    const copy = (m, to) => {
+      const g = new THREE.BufferGeometry()
+      for (const k in m.geometry.attributes) g.setAttribute(k, m.geometry.attributes[k])
+      if (m.geometry.index) g.setIndex(m.geometry.index.clone())
+      const c = new THREE.Mesh(g, this.look.photo[m.userData.material])
+      c.position.copy(m.position)
+      c.rotation.copy(m.rotation)
+      to.add(c)
+    }
+    const root = new THREE.Group()
+    root.rotation.copy(this.root.rotation)
+    for (const m of this.meshes) copy(m, root)
+    if (this.turf) {
+      const t = new THREE.InstancedMesh(this.turf.geometry, this.look.photo[this.land.userData.material], this.turf.count)
+      t.instanceMatrix = this.turf.instanceMatrix
+      root.add(t)
+    }
+    copy(this.land, s)
+    s.add(root)
+    s.updateMatrixWorld(true)
+    s.environment = s.background = this.sunlit
+    return (this.photoScene = s)
   }
 
   home() {
     const s = this.size
     const wide = Math.hypot(s.x, s.y)
-    const r = Math.max(wide * 0.5, s.z * 0.62) * (this.settlement ? 0.5 : 1)
+    const r = Math.max(wide * 0.5, s.z * 0.62) * (this.settlement ? (this.size.z > 60 ? 0.6 : 0.5) : 1)
     const fit = r / Math.sin(((this.camera.fov / 2) * Math.PI) / 180) / Math.min(1, this.camera.aspect * 0.95)
     const tall = s.z > wide * 0.8
-    const dir = new THREE.Vector3(-0.56, this.settlement ? 0.5 : tall ? 0.16 : 0.3, 0.82).normalize()
+    const small = !tall && !this.settlement && s.z < 16 && wide < 60
+    const dir = new THREE.Vector3(-0.56, this.settlement ? (this.size.z > 60 ? 0.3 : 0.5) : tall ? 0.1 : small ? 0.13 : 0.26, 0.82).normalize()
     this.controls.target.set(this.mid.x, this.mid.z * (this.settlement ? 0.3 : 0.9), -this.mid.y)
-    this.camera.position.copy(this.controls.target).addScaledVector(dir, fit * 1.02)
+    this.camera.position.copy(this.controls.target).addScaledVector(dir, fit * 0.98)
     this.camera.near = Math.max(0.1, fit / 400)
     this.camera.updateProjectionMatrix()
     this.controls.maxDistance = fit * 6
     this.controls.update()
-    this.dirty = true
+    this.moved()
   }
 
   light() {
     const day = ((this.time - 6) / 12) * Math.PI
     const alt = Math.max(0.05, Math.sin(day) * 0.95)
-    const dir = new THREE.Vector3(-Math.cos(day), alt, 0.62).normalize()
+    const dir = (this.dir = new THREE.Vector3(-Math.cos(day), alt, 0.62).normalize())
     const r = Math.hypot(this.size?.x ?? 50, this.size?.y ?? 50, this.size?.z ?? 20) * 0.62 + 4
     const at = this.mid ? new THREE.Vector3(this.mid.x, this.mid.z, -this.mid.y) : new THREE.Vector3()
     this.sun.position.copy(at).addScaledVector(dir, r * 3)
@@ -137,48 +266,39 @@ export class Stage {
     Object.assign(this.sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: r * 6 })
     this.sun.shadow.camera.updateProjectionMatrix()
     this.sun.shadow.normalBias = r / 1400
-    const low = 1 - Math.min(1, alt * 1.7)
-    this.sun.color.set(0xfff1dc).lerp(new THREE.Color(0xff9a55), low)
-    this.sun.intensity = 4.4 - low * 1.2
-    this.fill.intensity = 0.35
-    // The sky that surfaces reflect: ground, horizon, zenith.
-    const tones = [new THREE.Color(0x5d5a4e), new THREE.Color(0xf2efe6).lerp(new THREE.Color(0xf0b48a), low), new THREE.Color(0x7fa6c4)]
-    const at3 = this.dome.geometry.getAttribute('position')
-    const colors = new Float32Array(at3.count * 3)
-    for (let i = 0; i < at3.count; i++) {
-      const y = at3.getY(i) / 10
-      const c = y < 0 ? tones[1].clone().lerp(tones[0], Math.min(1, -y * 9)) : tones[1].clone().lerp(tones[2], Math.min(1, y * 1.7))
-      c.toArray(colors, i * 3)
+    if (this.lit !== this.time) {
+      this.lit = this.time
+      this.air?.dispose()
+      this.sunlit?.dispose()
+      this.sunlit = null
+      this.air = sky(dir)
+      const { sun, low } = this.air.userData
+      this.sun.color.setRGB(...sun)
+      this.sun.intensity = SUN * (1 - 0.6 * low)
+      this.pmrem ??= new THREE.PMREMGenerator(this.renderer)
+      this.env?.dispose()
+      this.env = this.pmrem.fromEquirectangular(this.air)
+      this.scene.environment = this.env.texture
+      this.scene.background = this.air
+      this.photoScene = null
     }
-    this.dome.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-    this.pmrem ??= new THREE.PMREMGenerator(this.renderer)
-    this.env?.dispose()
-    this.env = this.pmrem.fromScene(this.domeScene)
-    this.scene.environment = this.env.texture
-    this.scene.environmentIntensity = 0.62
-    this.paper()
-    this.dirty = true
-  }
-
-  paper() {
-    const c = new THREE.Color(this.time < 8 || this.time > 16.5 ? 0xd9cdc4 : 0xc6d4d6)
-    this.scene.background = c
-    const r = Math.hypot(this.size?.x ?? 50, this.size?.y ?? 50)
-    this.scene.fog = new THREE.Fog(c, r * 1.8 + 120, r * 5.5 + 700)
+    this.moved()
   }
 
   /** Hides everything above a height in metres. `null` shows it all. */
   setCut(z) {
     this.cut.constant = z ?? 1e6
+    this.cutting = z !== null
     for (const m of this.materials) {
       m.clippingPlanes = z === null ? null : [this.cut]
       m.clipShadows = true
       m.needsUpdate = true
     }
-    this.dirty = true
+    this.moved()
   }
 
   setGhost(on) {
+    this.ghost = on
     for (const m of this.materials) {
       if (m.name === 'glass') continue
       const shell = !['partition', 'wood floor', 'stone floor', 'steel', 'core wall', 'grass', 'paving', 'earth', 'asphalt'].includes(m.name)
@@ -187,16 +307,7 @@ export class Stage {
       m.depthWrite = !(on && shell)
       m.needsUpdate = true
     }
-    this.dirty = true
-  }
-
-  above() {
-    const r = Math.max(this.size.x / this.camera.aspect, this.size.y) * 0.56
-    const d = r / Math.tan(((this.camera.fov / 2) * Math.PI) / 180)
-    this.controls.target.set(this.mid.x, 0, -this.mid.y)
-    this.camera.position.set(this.mid.x, d + Math.min(this.cut.constant, this.size.z), -this.mid.y + 0.01)
-    this.controls.update()
-    this.dirty = true
+    this.moved()
   }
 
   pick(x, y) {
@@ -230,26 +341,53 @@ export class Stage {
       let at = 0
       for (const p of parts) all.set(p, at), (at += p.length)
       this.edge.geometry.setAttribute('position', new THREE.BufferAttribute(all, 3))
-      this.edge.rotation.x = -Math.PI / 2
-      this.edge.material.opacity = 0.42
-      this.edge.material.side = THREE.DoubleSide
-      this.edge.material.clippingPlanes = [this.cut]
     }
-    this.dirty = true
+    this.moved()
   }
 
-  // Walking at eye height. The ground is found by looking straight down.
+  // Standing inside at eye height, with a wide lens.
+  stand(x, y, z, yaw, pitch = 0, fov = 68) {
+    this.back ??= [this.camera.position.clone(), this.controls.target.clone(), this.camera.fov]
+    this.walk = { yaw, pitch }
+    this.controls.enabled = false
+    this.camera.fov = fov
+    this.camera.near = 0.05
+    this.camera.updateProjectionMatrix()
+    this.camera.position.set(x, y, z)
+    this.camera.rotation.set(pitch, yaw, 0, 'YXZ')
+    this.moved()
+  }
+
+  /** Walks in from the street. */
   enter() {
     const from = new THREE.Vector3(this.mid.x, 0, -this.box.min.y + 11)
     if (this.settlement) from.set(this.mid.x - 30, 0, -this.mid.y + 2)
-    this.back = [this.camera.position.clone(), this.controls.target.clone(), this.camera.fov]
-    this.walk = { yaw: this.settlement ? -Math.PI / 2 : 0, pitch: 0.03 }
-    this.controls.enabled = false
-    this.camera.fov = 66
-    this.camera.near = 0.08
-    this.camera.updateProjectionMatrix()
-    this.camera.position.copy(from).setY(this.floor(from.x, 40, from.z) + 1.65)
-    this.dirty = true
+    this.stand(from.x, this.floor(from.x, 40, from.z) + 1.65, from.z, this.settlement ? -Math.PI / 2 : 0, 0.03)
+  }
+
+  /** Stands in a corner of a room and looks across it. */
+  enterRoom([, storey, , ...c], turn = 0) {
+    const at = [0, 1, 2, 3].map(i => new THREE.Vector2(c[i * 2], c[i * 2 + 1]))
+    const mid = at.reduce((a, b) => a.add(b), new THREE.Vector2()).multiplyScalar(0.25)
+    const z = this.model.storeys[storey]?.[0] ?? 0
+    // The corner with the longest clear view along the diagonal.
+    const views = at.map(p => {
+      const d = p.clone().sub(mid)
+      const from = mid.clone().addScaledVector(d, Math.max(0.3, 1 - 0.62 / d.length()))
+      const dir = mid.clone().sub(from).normalize()
+      // Rays across the picture. Anything close by would fill the view.
+      let far = 0
+      for (const side of [-0.6, -0.35, -0.12, 0.12, 0.35, 0.6]) {
+        for (const drop of [-0.05, -0.35]) {
+          const way = new THREE.Vector3(dir.x * Math.cos(side) - dir.y * Math.sin(side), drop, -(dir.x * Math.sin(side) + dir.y * Math.cos(side))).normalize()
+          const d = new THREE.Raycaster(new THREE.Vector3(from.x, z + 1.45, -from.y), way, 0, 12).intersectObjects(this.meshes, false)[0]?.distance ?? 12
+          far += Math.min(d, 6) - (d < 1.1 ? 8 : 0)
+        }
+      }
+      return { from, dir, far }
+    }).sort((a, b) => b.far - a.far)
+    const { from, dir } = views[turn % 4]
+    this.stand(from.x, z + 1.45, -from.y, Math.atan2(-dir.x, dir.y), -0.07, 74)
   }
 
   leave() {
@@ -257,13 +395,14 @@ export class Stage {
     this.walk = null
     this.keys.clear()
     const [p, t, fov] = this.back
+    this.back = null
     this.camera.position.copy(p)
     this.camera.fov = fov
     this.controls.target.copy(t)
     this.controls.enabled = true
     this.camera.updateProjectionMatrix()
     this.controls.update()
-    this.dirty = true
+    this.moved()
   }
 
   floor(x, y, z) {
@@ -280,17 +419,15 @@ export class Stage {
       this.walk.yaw += (e.clientX - held[0]) * 0.004
       this.walk.pitch = Math.max(-1.2, Math.min(1.2, this.walk.pitch + (e.clientY - held[1]) * 0.004))
       held = [e.clientX, e.clientY]
-      this.dirty = true
+      this.moved()
     })
   }
 
   step(dt) {
     const k = this.keys
     const { walk, camera } = this
-    if (k.has('KeyQ')) walk.yaw += dt * 1.6
-    if (k.has('KeyE')) walk.yaw -= dt * 1.6
-    if (k.has('ArrowLeft')) walk.yaw += dt * 1.6
-    if (k.has('ArrowRight')) walk.yaw -= dt * 1.6
+    if (k.has('KeyQ') || k.has('ArrowLeft')) walk.yaw += dt * 1.6
+    if (k.has('KeyE') || k.has('ArrowRight')) walk.yaw -= dt * 1.6
     const ahead = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0)
     const side = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0)
     if (ahead || side) {
@@ -309,9 +446,16 @@ export class Stage {
     const { clientWidth: w, clientHeight: h } = this.canvas.parentElement
     if (!w || !h) return
     this.renderer.setSize(w, h, false)
+    this.composer.setSize(w, h)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
-    this.dirty = true
+    this.moved()
+  }
+
+  /** The best picture there is of this view. */
+  picture() {
+    const from = this.over.classList.contains('on') ? this.over : this.canvas
+    return new Promise(done => from.toBlob(done))
   }
 
   async glb() {
@@ -321,9 +465,10 @@ export class Stage {
     for (const m of this.meshes) {
       const plain = new THREE.BufferGeometry()
       plain.setAttribute('position', m.geometry.getAttribute('position'))
-      plain.computeVertexNormals()
+      plain.setAttribute('normal', m.geometry.getAttribute('normal'))
       const s = m.material
-      g.add(new THREE.Mesh(plain, new THREE.MeshStandardMaterial({ name: s.name, color: s.color, roughness: s.roughness, metalness: s.metalness, side: THREE.DoubleSide, transparent: s.name === 'glass', opacity: s.name === 'glass' ? 0.46 : 1 })))
+      const glass = s.name === 'glass'
+      g.add(new THREE.Mesh(plain, new THREE.MeshStandardMaterial({ name: s.name, color: s.userData.rgb, roughness: s.roughness, metalness: s.metalness, side: THREE.DoubleSide, transparent: glass, opacity: glass ? 0.4 : 1 })))
     }
     g.updateMatrixWorld(true)
     return new GLTFExporter().parseAsync(g, { binary: true })

@@ -14,12 +14,32 @@
 </nav>
 <main>
   <canvas id="view" tabindex="0" aria-label="3D view of the building"></canvas>
+  <canvas id="photo" aria-hidden="true"></canvas>
+  <progress id="exposure" max="1" value="0" hidden></progress>
   <button id="open-index" type="button">Types</button>
   <p id="tag" role="status"></p>
   <div id="ruler" hidden>
     <svg aria-hidden="true"></svg>
     <input id="cut" type="range" min="0" step="0.05" aria-label="Section height in metres">
   </div>
+  <aside id="panel" aria-label="Design" hidden>
+    <button type="button" data-close="panel">Close design</button>
+  <section id="design" hidden>
+      <div id="moves"></div>
+      <label id="number-box">Design number<input id="number" type="text" inputmode="numeric" autocomplete="off"></label>
+      <button id="dice" type="button">Any design</button>
+    </section>
+    <section id="brief" hidden>
+      <label id="beds-box">Bedrooms<select id="beds"><option value="">Usual</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+      <label id="baths-box">Bathrooms<select id="baths"><option value="">Usual</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+      <label>Outline<select id="shape"><option value="">Usual</option><option value="free">Free</option><option value="block">Block</option><option value="L">L shape</option><option value="U">U shape</option><option value="court">Courtyard</option></select></label>
+      <label>Structure<select id="build"><option value="">Usual</option><option value="timber frame">Timber frame</option><option value="brick">Brick</option><option value="stone">Stone</option><option value="earth">Earth</option><option value="solid timber panels">Solid timber panels</option><option value="concrete">Concrete</option><option value="steel frame">Steel frame</option></select></label>
+      <label>Climate<select id="climate"><option value="">Any</option><option value="cold">Cold, with snow</option><option value="mild">Mild</option><option value="dry">Dry</option></select></label>
+      <label>Plan line<select id="axis"><option value="">Any</option><option value="straight">Straight</option><option value="angled">Angled</option><option value="curved">Curved</option></select></label>
+      <label>Add a room<select id="extra"><option value="">Choose</option></select></label>
+      <div id="extras"></div>
+    </section>
+  </aside>
   <figure id="plan" hidden><div></div><button type="button" data-close="plan">Close plan</button></figure>
 </main>
 <footer>
@@ -32,6 +52,10 @@
     <button id="again" type="button">New variation</button>
   </section>
   <section id="views">
+    <button id="design-of" type="button" aria-pressed="true">Design</button>
+    <label id="room-box">Look inside<select id="room"></select></label>
+    <button id="corner" type="button" hidden>Next corner</button>
+    <button id="photos" type="button" aria-pressed="true">Photo</button>
     <button id="walk" type="button" aria-pressed="false">Walk</button>
     <button id="ghost" type="button" aria-pressed="false">X-ray</button>
     <button id="plan-of" type="button" aria-pressed="false">Floor plan</button>

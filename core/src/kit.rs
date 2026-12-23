@@ -137,36 +137,47 @@ impl Model {
             }
             return;
         }
+        let mut layers = vec![(m, v0, v1)];
+        if let (Some(inner), Kind::Wall) = (self.lining, kind) {
+            layers = vec![(m, 0.0, v1), (inner, v0, 0.0)];
+        }
         let mut u = 0.0;
         for o in opens.iter() {
             let (u0, u1) = (o.u - o.w / 2.0, o.u + o.w / 2.0);
-            self.block(m, &l, u, u0, v0, v1, z0, z1);
+            for (m, v0, v1) in layers.iter() {
+                self.block(*m, &l, u, u0, *v0, *v1, z0, z1);
+            }
             self.line(0, l.flat(u, 0.0), l.flat(u0, 0.0), t);
             let code = match o.fill {
                 Fill::Window(_, _) | Fill::Lattice => 1,
                 _ => 2,
             };
             self.line(code, l.flat(u0, 0.0), l.flat(u1, 0.0), t);
-            self.block(m, &l, u0, u1, v0, v1, z0, z0 + o.sill);
-            if o.top == Top::Flat {
-                self.block(m, &l, u0, u1, v0, v1, z0 + o.head, z1);
-            } else {
-                let spring = z0 + o.head - arch_rise(o.top, o.w);
-                let n = 14;
-                for i in 0..n {
-                    let t0 = i as f64 / n as f64 * 2.0 - 1.0;
-                    let t1 = (i + 1) as f64 / n as f64 * 2.0 - 1.0;
-                    let (c0, c1) = (o.u + t0 * o.w / 2.0, o.u + t1 * o.w / 2.0);
-                    let (h0, h1) = (spring + arch_at(o.top, o.w, t0), spring + arch_at(o.top, o.w, t1));
-                    self.hexa(m, [
-                        l.at(c0, v1, h0), l.at(c1, v1, h1), l.at(c1, v0, h1), l.at(c0, v0, h0),
-                        l.at(c0, v1, z1), l.at(c1, v1, z1), l.at(c1, v0, z1), l.at(c0, v0, z1),
-                    ]);
+            for (m, v0, v1) in layers.iter() {
+                let (m, v0, v1) = (*m, *v0, *v1);
+                self.block(m, &l, u0, u1, v0, v1, z0, z0 + o.sill);
+                if o.top == Top::Flat {
+                    self.block(m, &l, u0, u1, v0, v1, z0 + o.head, z1);
+                } else {
+                    let spring = z0 + o.head - arch_rise(o.top, o.w);
+                    let n = 14;
+                    for i in 0..n {
+                        let t0 = i as f64 / n as f64 * 2.0 - 1.0;
+                        let t1 = (i + 1) as f64 / n as f64 * 2.0 - 1.0;
+                        let (c0, c1) = (o.u + t0 * o.w / 2.0, o.u + t1 * o.w / 2.0);
+                        let (h0, h1) = (spring + arch_at(o.top, o.w, t0), spring + arch_at(o.top, o.w, t1));
+                        self.hexa(m, [
+                            l.at(c0, v1, h0), l.at(c1, v1, h1), l.at(c1, v0, h1), l.at(c0, v0, h0),
+                            l.at(c0, v1, z1), l.at(c1, v1, z1), l.at(c1, v0, z1), l.at(c0, v0, z1),
+                        ]);
+                    }
                 }
             }
             u = u1;
         }
-        self.block(m, &l, u, l.l, v0, v1, z0, z1);
+        for (m, v0, v1) in layers.iter() {
+            self.block(*m, &l, u, l.l, *v0, *v1, z0, z1);
+        }
         self.line(0, l.flat(u, 0.0), l.flat(l.l, 0.0), t);
         for o in opens.iter() {
             self.fill(&l, z0, o, t);
@@ -184,25 +195,41 @@ impl Model {
                 let f = 0.05;
                 self.block(Mat::Timber, l, u0, u0 + f, -t / 2.0 - 0.01, t / 2.0 + 0.01, s, spring);
                 self.block(Mat::Timber, l, u1 - f, u1, -t / 2.0 - 0.01, t / 2.0 + 0.01, s, spring);
-                self.block(Mat::DoorWood, l, u0 + f, u1 - f, -0.025, 0.025, s, spring - 0.01);
+                for v in [-t / 2.0 - 0.014, t / 2.0] {
+                    self.block(Mat::Ceiling, l, u0 - 0.07, u0, v, v + 0.014, s, spring + 0.07);
+                    self.block(Mat::Ceiling, l, u1, u1 + 0.07, v, v + 0.014, s, spring + 0.07);
+                    if o.top == Top::Flat {
+                        self.block(Mat::Ceiling, l, u0, u1, v, v + 0.014, spring, spring + 0.07);
+                    }
+                }
+                self.block(Mat::DoorWood, l, u0 + f, u1 - f, -0.02, 0.02, s, spring - 0.01);
+                if o.w < 1.3 {
+                    let (a, b) = (u0 + f + 0.11, u1 - f - 0.11);
+                    for (z0, z1) in [(0.2, 0.44), (0.52, 0.95)] {
+                        for v in [-0.028, 0.02] {
+                            self.block(Mat::DoorWood, l, a, b, v, v + 0.008, lerp(s, spring, z0), lerp(s, spring, z1));
+                        }
+                    }
+                }
                 self.block(Mat::Bronze, l, u1 - f - 0.12, u1 - f - 0.08, -0.07, 0.07, s + 1.0, s + 1.04);
                 self.arch_pane(l, o, spring, Mat::DoorWood);
             }
             Fill::Window(across, up) => {
                 self.el(Kind::Window, "window");
+                let frame = self.sash;
                 let f = 0.055;
-                self.block(Mat::Timber, l, u0, u0 + f, -0.05, 0.05, s, spring);
-                self.block(Mat::Timber, l, u1 - f, u1, -0.05, 0.05, s, spring);
-                self.block(Mat::Timber, l, u0, u1, -0.05, 0.05, s, s + f);
-                self.block(Mat::Timber, l, u0, u1, -0.05, 0.05, spring - f, spring);
+                self.block(frame, l, u0, u0 + f, -0.05, 0.05, s, spring);
+                self.block(frame, l, u1 - f, u1, -0.05, 0.05, s, spring);
+                self.block(frame, l, u0, u1, -0.05, 0.05, s, s + f);
+                self.block(frame, l, u0, u1, -0.05, 0.05, spring - f, spring);
                 for i in 1..across as usize {
                     let u = lerp(u0, u1, i as f64 / across as f64);
                     let rise = arch_at(o.top, o.w, (u - o.u) * 2.0 / o.w);
-                    self.block(Mat::Timber, l, u - 0.02, u + 0.02, -0.035, 0.035, s + f, spring + rise);
+                    self.block(frame, l, u - 0.02, u + 0.02, -0.035, 0.035, s + f, spring + rise);
                 }
                 for i in 1..up as usize {
                     let z = lerp(s, spring, i as f64 / up as f64);
-                    self.block(Mat::Timber, l, u0 + f, u1 - f, -0.035, 0.035, z - 0.02, z + 0.02);
+                    self.block(frame, l, u0 + f, u1 - f, -0.035, 0.035, z - 0.02, z + 0.02);
                 }
                 self.quad(Mat::Glass, l.at(u0, 0.0, s), l.at(u1, 0.0, s), l.at(u1, 0.0, spring), l.at(u0, 0.0, spring));
                 self.arch_pane(l, o, spring, Mat::Glass);
@@ -711,43 +738,6 @@ impl Model {
     }
 
     // Surroundings.
-
-    pub fn tree(&mut self, x: f64, y: f64, z: f64, h: f64, sort: u8, rng: &mut Rng) {
-        self.el(Kind::Tree, "tree");
-        let old = self.tint;
-        self.tint = (rng.range(-60.0, 60.0)) as i8;
-        let r = h * 0.022 + 0.05;
-        self.lathe(Mat::DarkTimber, x, y, &[(r * 1.4, z - 0.3), (r, z + h * 0.2), (r * 0.5, z + h * 0.7)], 6, 0.0, TAU, 1);
-        if sort == 1 {
-            for i in 0..4 {
-                let k = i as f64;
-                let base = z + h * (0.16 + 0.2 * k);
-                let rad = h * (0.21 - 0.04 * k);
-                self.lathe(Mat::Leaf, x, y, &[(0.0, base), (rad, base - h * 0.03), (0.0, base + h * 0.3)], 9, 0.0, TAU, 0);
-            }
-        } else {
-            let blobs = if self.lod > 0 { 3 } else { 5 };
-            for i in 0..blobs {
-                let a = i as f64 * 2.4 + rng.unit();
-                let off = if i == 0 { 0.0 } else { h * 0.15 };
-                let rad = h * rng.range(0.17, 0.25);
-                let (cx, cy, cz) = (x + off * cos(a), y + off * sin(a), z + h * rng.range(0.58, 0.8));
-                let mut g = Vec::new();
-                for j in 0..6 {
-                    let e = j as f64 / 5.0 * PI - PI / 2.0;
-                    let mut row = Vec::new();
-                    for k in 0..9 {
-                        let b = (k % 8) as f64 / 8.0 * TAU;
-                        let q = rad * (0.86 + 0.28 * noise(b * 1.7 + i as f64 * 5.0, e * 2.0 + x, 7));
-                        row.push(p3(cx + q * cos(e) * cos(b), cy + q * cos(e) * sin(b), cz + q * 0.85 * sin(e)));
-                    }
-                    g.push(row);
-                }
-                self.grid(Mat::Leaf, &g, true, 0);
-            }
-        }
-        self.tint = old;
-    }
 
     pub fn ground(&mut self, r: f64, m: Mat) {
         self.storey = 0;

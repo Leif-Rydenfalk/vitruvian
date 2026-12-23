@@ -3,13 +3,24 @@
 
 pub mod audit;
 pub mod catalogue;
+pub mod city;
+pub mod dwell;
 pub mod export;
 pub mod folk;
+pub mod furnish;
 pub mod historic;
+pub mod home;
 pub mod kit;
+pub mod layout;
 pub mod math;
 pub mod model;
+pub mod moves;
 pub mod modern;
 pub mod planned;
+pub mod plaza;
+pub mod plants;
+pub mod region;
 pub mod rules;
 pub mod settle;
+pub mod site;
+pub mod tower;

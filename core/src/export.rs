@@ -1,8 +1,10 @@
 //! Writes a model as JSON, Wavefront OBJ, IFC 4 or an SVG floor plan.
 
 use crate::catalogue::ENTRIES;
+use crate::dwell;
 use crate::math::*;
 use crate::model::*;
+use crate::moves::{count, first, FAMILIES, FRAMES, METALS, MOVES};
 use crate::planned::STYLES;
 use crate::rules::{Use, RULES};
 
@@ -69,12 +71,50 @@ pub fn catalogue_json() -> String {
         }
         o.push('}');
     }
-    o.push_str("],\"styles\":[");
+    o.push_str("],\"styles\":[\"invented\",");
     for (i, s) in STYLES.iter().enumerate() {
         if i > 0 {
             o.push(',');
         }
         text(&mut o, s.name);
+    }
+    o.push_str("],\"house\":[");
+    for f in 0..10 {
+        o.push_str(if f > 0 { ",[" } else { "[" });
+        text(&mut o, dwell::FAMILIES[f].0);
+        for i in 0..dwell::FAMILIES[f].1 {
+            let v = &dwell::MOVES[dwell::first(f) + i];
+            o.push_str(",[");
+            text(&mut o, v.0);
+            o.push(',');
+            text(&mut o, v.1);
+            o.push(']');
+        }
+        o.push(']');
+    }
+    o.push_str("],\"families\":[");
+    for f in 0..7 {
+        if f > 0 {
+            o.push(',');
+        }
+        o.push('[');
+        text(&mut o, FAMILIES[f].0);
+        for i in 0..FAMILIES[f].1 {
+            let v = &MOVES[first(f) + i];
+            o.push_str(",[");
+            text(&mut o, v.id);
+            o.push(',');
+            text(&mut o, v.name);
+            o.push(']');
+        }
+        o.push(']');
+    }
+    o.push_str(&format!("],\"designs\":{},\"metals\":{},\"frames\":[", count(), METALS.len()));
+    for (i, f) in FRAMES.iter().enumerate() {
+        if i > 0 {
+            o.push(',');
+        }
+        text(&mut o, mat_name(*f));
     }
     o.push_str("],\"materials\":[");
     for (i, s) in MATS.iter().enumerate() {
@@ -114,7 +154,21 @@ pub fn meta_json(m: &Model) -> String {
     let mut o = String::from("{");
     field(&mut o, "title", &m.title);
     field(&mut o, "fingerprint", &fingerprint(m));
-    o.push_str(&format!("\"triangles\":{},\"facts\":[", m.triangles()));
+    o.push_str(&format!("\"triangles\":{},\"focus\":", m.triangles()));
+    match &m.focus {
+        Some(b) => {
+            o.push('[');
+            for (i, v) in b.iter().enumerate() {
+                if i > 0 {
+                    o.push(',');
+                }
+                num(&mut o, *v);
+            }
+            o.push(']');
+        }
+        None => o.push_str("null"),
+    }
+    o.push_str(",\"facts\":[");
     for (i, f) in m.facts.iter().enumerate() {
         if i > 0 {
             o.push(',');
@@ -495,6 +549,40 @@ fn along_dir(a: V2, b: V2) -> V2 {
 }
 
 /// The rule book as a Markdown table.
+/// A whole number with commas.
+fn commas(n: u64) -> String {
+    let s = format!("{}", n);
+    let mut o = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i) % 3 == 0 {
+            o.push(',');
+        }
+        o.push(c);
+    }
+    o
+}
+
+/// The list of design moves, as a page.
+pub fn moves_md() -> String {
+    let mut o = format!("# Design moves\n\nThe engine designs with these moves. A design takes one from each family, so every combination is a building, and each has a number that you can type into the viewer. The seed then varies the proportions.\n\n## Towers: {} moves, {} designs\n", MOVES.len(), commas(count()));
+    for f in 0..7 {
+        o.push_str(&format!("\n**{}**\n\n", FAMILIES[f].0));
+        for i in 0..FAMILIES[f].1 {
+            let v = &MOVES[first(f) + i];
+            o.push_str(&format!("{}. {} (`{}`)\n", first(f) + i + 1, v.name, v.id));
+        }
+    }
+    o.push_str(&format!("\nEach comes in {} frame materials and {} metals.\n\n## Houses: {} moves, {} designs\n", FRAMES.len(), METALS.len(), dwell::MOVES.len(), commas(dwell::count())));
+    for f in 0..10 {
+        o.push_str(&format!("\n**{}**\n\n", dwell::FAMILIES[f].0));
+        for i in 0..dwell::FAMILIES[f].1 {
+            let v = &dwell::MOVES[dwell::first(f) + i];
+            o.push_str(&format!("{}. {} (`{}`)\n", dwell::first(f) + i + 1, v.1, v.0));
+        }
+    }
+    o
+}
+
 pub fn rules_md() -> String {
     let mut o = String::from("| Rule | Topic | Says | Use | Source |\n|---|---|---|---|---|\n");
     for r in RULES.iter() {

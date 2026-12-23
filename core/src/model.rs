@@ -2,6 +2,7 @@
 //! triangles grouped by material. Nothing here knows how it will be drawn.
 
 use crate::math::*;
+use crate::region::{follow, Arc};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Mat {
@@ -9,23 +10,41 @@ pub enum Mat {
     Slate, GlazedTile, Glass, Steel, Bronze, Grass, Earth, Asphalt, Paving, Water,
     Leaf, Snow, Felt, Whitewash, RedPaint, Gold, DoorWood, Partition, FloorWood, FloorStone,
     Mudbrick, Granite, Crop, Fabric, Interior,
+    Linen, Leather, Rug, Worktop, Ceramic, Tile, Chrome, Mirror, Lamp, Screen,
+    Books, DarkMetal, RedLight, AmberLight, GreenLight, CarPaint, Rubber, Ceiling, Curtain, Oak,
+    Section, Tatami, Blossom, Mosaic, SignBlue,
+    /// Coated glass of tall buildings, which mirrors the sky.
+    Glazing,
 }
 
 /// Name and base colour (sRGB). A renderer may ignore the colour.
-pub const MATS: [(Mat, &str, u32); 35] = [
+pub const MATS: [(Mat, &str, u32); 61] = [
     (Mat::Stone, "stone", 0x9d968a), (Mat::Limestone, "limestone", 0xd3c7ab), (Mat::Marble, "marble", 0xe6e2d8),
     (Mat::Brick, "brick", 0x9a4f38), (Mat::Plaster, "plaster", 0xe4d8c0), (Mat::Concrete, "concrete", 0xa9a8a3),
     (Mat::Timber, "timber", 0xa9794a), (Mat::DarkTimber, "dark timber", 0x4a3526), (Mat::Thatch, "thatch", 0xa48a57),
     (Mat::ClayTile, "clay tile", 0xb0573a), (Mat::Slate, "slate", 0x4d555e), (Mat::GlazedTile, "glazed tile", 0x3f6b57),
     (Mat::Glass, "glass", 0x7fa3b5), (Mat::Steel, "steel", 0x7b8288), (Mat::Bronze, "bronze", 0x6d553c),
     (Mat::Grass, "grass", 0x71864a), (Mat::Earth, "earth", 0x8a6f50), (Mat::Asphalt, "asphalt", 0x4b4d50),
-    (Mat::Paving, "paving", 0xb0aa9d), (Mat::Water, "water", 0x3f6f86), (Mat::Leaf, "leaf", 0x4f6b35),
+    (Mat::Paving, "paving", 0xb0aa9d), (Mat::Water, "water", 0x3f6f86), (Mat::Leaf, "leaf", 0x7a9450),
     (Mat::Snow, "snow", 0xeef3f7), (Mat::Felt, "felt", 0xddd5c3), (Mat::Whitewash, "whitewash", 0xf1eee6),
     (Mat::RedPaint, "red paint", 0x8c2f25), (Mat::Gold, "gold", 0xc79a3a), (Mat::DoorWood, "door", 0x5b3f2b),
     (Mat::Partition, "partition", 0xece8df), (Mat::FloorWood, "wood floor", 0xb98f62), (Mat::FloorStone, "stone floor", 0xbcb5a6),
     (Mat::Mudbrick, "mudbrick", 0xb98d5e), (Mat::Granite, "granite", 0x84807c), (Mat::Crop, "crop", 0xb7a14e),
-    (Mat::Fabric, "fabric", 0xb9ada0), (Mat::Interior, "core wall", 0xc9c6bd),
+    (Mat::Fabric, "fabric", 0x8d8f8c), (Mat::Interior, "core wall", 0xc9c6bd),
+    (Mat::Linen, "linen", 0xe9e6df), (Mat::Leather, "leather", 0x7a4a2c), (Mat::Rug, "rug", 0x9c8f7d),
+    (Mat::Worktop, "worktop", 0xd9d7d2), (Mat::Ceramic, "ceramic", 0xf3f3f0), (Mat::Tile, "wall tile", 0xe3e5e2),
+    (Mat::Chrome, "chrome", 0xd0d3d6), (Mat::Mirror, "mirror", 0xe8edee), (Mat::Lamp, "lamp", 0xffe2b5),
+    (Mat::Screen, "screen", 0x101214), (Mat::Books, "books", 0x7d5a48), (Mat::DarkMetal, "dark metal", 0x2b2d2f),
+    (Mat::RedLight, "red light", 0xff2a1a), (Mat::AmberLight, "amber light", 0xffa31a), (Mat::GreenLight, "green light", 0x1ee07a),
+    (Mat::CarPaint, "car paint", 0x6f8fa3), (Mat::Rubber, "rubber", 0x1d1d1e), (Mat::Ceiling, "ceiling", 0xf4f2ec),
+    (Mat::Curtain, "curtain", 0xd8d0c0), (Mat::Oak, "oak", 0xb08a5b),
+    (Mat::Section, "section", 0x33302d), (Mat::Tatami, "tatami", 0xb9b07a), (Mat::Blossom, "blossom", 0xc8417e),
+    (Mat::Mosaic, "mosaic", 0xc9bca2), (Mat::SignBlue, "sign", 0x1c4f9c), (Mat::Glazing, "coated glass", 0x9db9c6),
 ];
+
+pub fn mat_name(m: Mat) -> &'static str {
+    MATS[m as usize].1
+}
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Kind {
@@ -147,6 +166,22 @@ pub struct Model {
     pub tint: i8,
     /// 0 full detail with interiors, 1 outside only.
     pub lod: u8,
+    /// Leaves on each broad tree, or 0 for a tree seen from afar.
+    pub leaves: usize,
+    /// Frames of windows.
+    pub sash: Mat,
+    /// Inner face of outside walls, if it differs from the outside.
+    pub lining: Option<Mat>,
+    /// Nothing is built above this height, and solids are capped there.
+    pub cut: f64,
+    /// The axis that the plan follows, or nothing for a straight one.
+    pub axis: Vec<Arc>,
+    /// Where the whole of it stands, after the axis.
+    pub base: Frame,
+    /// Places the surroundings answer to: a name, a point and the way out.
+    pub spots: Vec<(&'static str, V2, V2)>,
+    /// The part that a picture should show: two corners, or nothing.
+    pub focus: Option<[f64; 6]>,
     marks: Vec<usize>,
 }
 
@@ -162,7 +197,23 @@ impl Model {
             title: String::new(), bufs, elems: Vec::new(), spaces: Vec::new(), doors: Vec::new(),
             storeys: Vec::new(), checks: Vec::new(), plan: Vec::new(), facts: Vec::new(),
             frame: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 },
-            storey: 0, tint: 0, lod: 0, marks,
+            storey: 0, tint: 0, lod: 0, leaves: 0, sash: Mat::Timber, lining: None, cut: 1.0e9, axis: Vec::new(), base: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 }, spots: Vec::new(), focus: None, marks,
+        }
+    }
+
+    /// Points pictures at the rooms that stand now, up to `top`.
+    pub fn look_at_rooms(&mut self, top: f64) {
+        let mut b = [1.0e9, 1.0e9, 0.0, -1.0e9, -1.0e9, top];
+        for s in self.spaces.iter() {
+            for c in s.corners.iter() {
+                b[0] = min(b[0], c.x);
+                b[1] = min(b[1], c.y);
+                b[3] = max(b[3], c.x);
+                b[4] = max(b[4], c.y);
+            }
+        }
+        if b[3] > b[0] {
+            self.focus = Some(b);
         }
     }
 
@@ -174,9 +225,36 @@ impl Model {
         self.frame = Frame { x, y, z, c: cos(angle), s: sin(angle) };
     }
 
-    pub fn world(&self, p: V2) -> V2 {
+    fn level(&self, p: V2) -> V2 {
         let f = self.frame;
         p2(f.x + f.c * p.x - f.s * p.y, f.y + f.s * p.x + f.c * p.y)
+    }
+    pub fn world(&self, p: V2) -> V2 {
+        let q = self.level(p);
+        let q = if self.axis.is_empty() { q } else { follow(&self.axis, q.x, q.y).0 };
+        let b = self.base;
+        p2(b.x + b.c * q.x - b.s * q.y, b.y + b.s * q.x + b.c * q.y)
+    }
+    /// Notes a place on an outside wall, with the way out of it.
+    pub fn spot(&mut self, name: &'static str, at: V2, out: V2) {
+        let (a, b) = (self.world(at), self.world(p2(at.x + out.x * 0.1, at.y + out.y * 0.1)));
+        let l = max(dist2(a, b), 1e-9);
+        self.spots.push((name, a, p2((b.x - a.x) / l, (b.y - a.y) / l)));
+    }
+
+    /// Moves the drawing axes to a point in the present ones, turned by
+    /// quarter turns, and returns the present axes to go back to.
+    pub fn seat(&mut self, x: f64, y: f64, z: f64, quarter: u8) -> Frame {
+        let f = self.frame;
+        let p = self.level(p2(x, y));
+        let (c, s) = match quarter % 4 {
+            0 => (1.0, 0.0),
+            1 => (0.0, 1.0),
+            2 => (-1.0, 0.0),
+            _ => (0.0, -1.0),
+        };
+        self.frame = Frame { x: p.x, y: p.y, z: f.z + z, c: f.c * c - f.s * s, s: f.s * c + f.c * s };
+        f
     }
 
     /// Closes the current element and opens another.
@@ -233,24 +311,159 @@ impl Model {
 
     fn vertex(&mut self, m: Mat, p: V3, n: V3) {
         let f = self.frame;
+        self.push(m, p3(f.x + f.c * p.x - f.s * p.y, f.y + f.s * p.x + f.c * p.y, f.z + p.z), p3(f.c * n.x - f.s * n.y, f.s * n.x + f.c * n.y, n.z));
+    }
+    fn push(&mut self, m: Mat, p: V3, n: V3) {
         let tint = self.tint;
+        let f = self.base;
+        let p = p3(f.x + f.c * p.x - f.s * p.y, f.y + f.s * p.x + f.c * p.y, f.z + p.z);
+        let n = p3(f.c * n.x - f.s * n.y, f.s * n.x + f.c * n.y, n.z);
         let b = &mut self.bufs[m as usize];
-        b.pos.push((f.x + f.c * p.x - f.s * p.y) as f32);
-        b.pos.push((f.y + f.s * p.x + f.c * p.y) as f32);
-        b.pos.push((f.z + p.z) as f32);
-        b.nrm.push(((f.c * n.x - f.s * n.y) * 127.0) as i8);
-        b.nrm.push(((f.s * n.x + f.c * n.y) * 127.0) as i8);
+        b.pos.push(p.x as f32);
+        b.pos.push(p.y as f32);
+        b.pos.push(p.z as f32);
+        b.nrm.push((n.x * 127.0) as i8);
+        b.nrm.push((n.y * 127.0) as i8);
         b.nrm.push((n.z * 127.0) as i8);
         b.nrm.push(tint);
+    }
+
+    /// Lays a triangle along the axis, in strips where the axis turns.
+    fn lay(&mut self, m: Mat, t: [(V3, V3); 3]) {
+        if self.axis.is_empty() {
+            for q in t.iter() {
+                self.vertex(m, q.0, q.1);
+            }
+            return;
+        }
+        let f = self.frame;
+        let mut flat: Vec<(V3, V3)> = Vec::new();
+        let (mut lo, mut hi) = (1.0e9, -1.0e9);
+        for (p, n) in t.iter() {
+            let q = p3(f.x + f.c * p.x - f.s * p.y, f.y + f.s * p.x + f.c * p.y, f.z + p.z);
+            lo = min(lo, q.x);
+            hi = max(hi, q.x);
+            flat.push((q, p3(f.c * n.x - f.s * n.y, f.s * n.x + f.c * n.y, n.z)));
+        }
+        let mut cuts: Vec<f64> = Vec::new();
+        for i in 0..self.axis.len() {
+            let a = self.axis[i];
+            if a.s > lo + 1e-6 && a.s < hi - 1e-6 {
+                cuts.push(a.s);
+            }
+            if a.k == 0.0 || i + 1 >= self.axis.len() {
+                continue;
+            }
+            let step = 1.0;
+            let end = min(self.axis[i + 1].s, hi);
+            let mut x = a.s + (max(0.0, (lo - a.s) / step).floor() + 1.0) * step;
+            while x < end - 1e-6 {
+                if x > lo + 1e-6 {
+                    cuts.push(x);
+                }
+                x += step;
+            }
+        }
+        cuts.push(hi + 1.0);
+        let mut rest = flat;
+        for x in cuts.iter() {
+            let (mut left, mut right): (Vec<(V3, V3)>, Vec<(V3, V3)>) = (Vec::new(), Vec::new());
+            for i in 0..rest.len() {
+                let (p, q) = (rest[i], rest[(i + 1) % rest.len()]);
+                if p.0.x <= *x {
+                    left.push(p);
+                }
+                if p.0.x >= *x {
+                    right.push(p);
+                }
+                if (p.0.x < *x && q.0.x > *x) || (p.0.x > *x && q.0.x < *x) {
+                    let k = (*x - p.0.x) / (q.0.x - p.0.x);
+                    let mut w = (add(p.0, mul(sub(q.0, p.0), k)), add(p.1, mul(sub(q.1, p.1), k)));
+                    w.0.x = *x;
+                    left.push(w);
+                    right.push(w);
+                }
+            }
+            for i in 2..left.len() {
+                for j in [0, i - 1, i] {
+                    let (p, n) = left[j];
+                    let (at, a) = follow(&self.axis, p.x, p.y);
+                    let (c, s) = (cos(a), sin(a));
+                    self.push(m, p3(at.x, at.y, p.z), p3(c * n.x - s * n.y, s * n.x + c * n.y, n.z));
+                }
+            }
+            rest = right;
+            if rest.len() < 3 {
+                break;
+            }
+        }
     }
 
     pub fn tri_n(&mut self, m: Mat, a: V3, b: V3, c: V3, na: V3, nb: V3, nc: V3) {
         if len(cross(sub(b, a), sub(c, a))) < 1e-9 {
             return;
         }
-        self.vertex(m, a, na);
-        self.vertex(m, b, nb);
-        self.vertex(m, c, nc);
+        let top = self.cut - self.frame.z;
+        if a.z <= top && b.z <= top && c.z <= top {
+            self.lay(m, [(a, na), (b, nb), (c, nc)]);
+            return;
+        }
+        let ring = [(a, na), (b, nb), (c, nc)];
+        let mut kept: Vec<(V3, V3)> = Vec::new();
+        for i in 0..3 {
+            let (p, q) = (ring[i], ring[(i + 1) % 3]);
+            if p.0.z <= top {
+                kept.push(p);
+            }
+            if (p.0.z <= top) != (q.0.z <= top) {
+                let t = (top - p.0.z) / (q.0.z - p.0.z);
+                kept.push((add(p.0, mul(sub(q.0, p.0), t)), add(p.1, mul(sub(q.1, p.1), t))));
+            }
+        }
+        for i in 2..kept.len() {
+            self.lay(m, [kept[0], kept[i - 1], kept[i]]);
+        }
+    }
+
+    /// Closes a solid that the section plane opens.
+    fn cap_cut(&mut self, m: Mat, p: &[V3; 8]) {
+        let top = self.cut - self.frame.z;
+        let mut ring: Vec<V3> = Vec::new();
+        for i in 0..4 {
+            let j = (i + 1) % 4;
+            for (a, b) in [(p[i], p[4 + i]), (p[i], p[j]), (p[4 + i], p[4 + j])] {
+                if (a.z <= top) != (b.z <= top) {
+                    ring.push(add(a, mul(sub(b, a), (top - a.z) / (b.z - a.z))));
+                }
+            }
+        }
+        if ring.len() < 3 {
+            return;
+        }
+        let mut c = p3(0.0, 0.0, 0.0);
+        for q in ring.iter() {
+            c = add(c, mul(*q, 1.0 / ring.len() as f64));
+        }
+        // Around the centre, by a slope that grows with the angle.
+        let turn = |q: V3| -> f64 {
+            let d = sub(q, c);
+            let s = (if d.x < 0.0 { -d.x } else { d.x }) + (if d.y < 0.0 { -d.y } else { d.y }) + 1.0e-12;
+            if d.y >= 0.0 { 1.0 - d.x / s } else { 3.0 + d.x / s }
+        };
+        for i in 1..ring.len() {
+            let mut j = i;
+            while j > 0 && turn(ring[j - 1]) > turn(ring[j]) {
+                ring.swap(j - 1, j);
+                j -= 1;
+            }
+        }
+        let id = self.elems.len();
+        let solid = id > 0 && (self.elems[id - 1].kind == Kind::Wall || self.elems[id - 1].kind == Kind::Partition);
+        let mat = if solid { Mat::Section } else { m };
+        let n = p3(0.0, 0.0, 1.0);
+        for i in 2..ring.len() {
+            self.tri_n(mat, ring[0], ring[i - 1], ring[i], n, n, n);
+        }
     }
     pub fn tri(&mut self, m: Mat, a: V3, b: V3, c: V3) {
         let n = unit(cross(sub(b, a), sub(c, a)));
@@ -262,6 +475,9 @@ impl Model {
     }
     /// Bottom ring then top ring, each anticlockwise from above.
     pub fn hexa(&mut self, m: Mat, p: [V3; 8]) {
+        if self.cut < 1.0e8 {
+            self.cap_cut(m, &p);
+        }
         self.quad(m, p[3], p[2], p[1], p[0]);
         self.quad(m, p[4], p[5], p[6], p[7]);
         for i in 0..4 {
@@ -452,8 +668,14 @@ impl Model {
     /// Adds a rectangular space and returns its index.
     pub fn space(&mut self, name: &str, x0: f64, y0: f64, x1: f64, y1: f64, height: f64, load: f64, habitable: bool) -> usize {
         let c = [self.world(p2(x0, y0)), self.world(p2(x1, y0)), self.world(p2(x1, y1)), self.world(p2(x0, y1))];
+        let mut area = 0.0;
+        for i in 0..4 {
+            let (a, b) = (c[i], c[(i + 1) % 4]);
+            area += (a.x * b.y - b.x * a.y) / 2.0;
+        }
+        let area = if self.axis.is_empty() { (x1 - x0) * (y1 - y0) } else { area };
         self.spaces.push(Space {
-            name: name.to_string(), storey: self.storey, corners: c, area: (x1 - x0) * (y1 - y0),
+            name: name.to_string(), storey: self.storey, corners: c, area,
             height, glazing: 0.0, habitable, load, exit: false,
         });
         self.spaces.len() - 1
