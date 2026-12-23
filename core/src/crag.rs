@@ -66,6 +66,8 @@ struct Land {
     seed: u64,
     sort: usize,
     pads: Vec<Pad>,
+    /// Lines that water has cut into the rock.
+    falls: Vec<(V2, V2)>,
 }
 
 fn size_of(x: f64) -> f64 {
@@ -87,8 +89,11 @@ impl Land {
     fn high(&self, x: f64, y: f64) -> f64 {
         let r = self.ridge(x, y);
         // The cliff faces the open side; behind it the rock climbs.
-        let wave = 13.0 * (noise(x * 0.021, 3.0, self.seed) - 0.5);
-        let back = smooth(limit((y + 44.0 + wave) / 13.0, 0.0, 1.0));
+        let wave = 15.0 * (noise(x * 0.021, 3.0, self.seed) - 0.5);
+        // Pillars and clefts run down the face.
+        let cleft = |f: f64, k: u64| 1.0 - size_of(2.0 * noise(x * f, y * f * 0.4, self.seed + k) - 1.0);
+        let face = 9.0 * cleft(0.075, 21) + 4.0 * cleft(0.19, 22);
+        let back = limit((y + 50.0 + wave - face) / 9.0, 0.0, 1.0);
         let climb = 36.0 + 34.0 * smooth(limit((y + 12.0) / 62.0, 0.0, 1.0));
         let peak = match self.sort {
             1 => 150.0,
@@ -102,6 +107,11 @@ impl Land {
         let far = root(x * x * 0.82 + (y - 60.0) * (y - 60.0));
         let edge = 1.0 - smooth(limit((far - 128.0 - 34.0 * noise(x * 0.012, y * 0.012, self.seed + 9)) / 46.0, 0.0, 1.0));
         h *= edge;
+        // Hard and soft beds of rock, tilted a little, make ledges.
+        let bed = 7.5;
+        let t = (h + 0.11 * x + 0.05 * y + 9.0 * r) / bed;
+        let s = t - t.floor();
+        h += bed * 0.62 * (smooth(limit((s - 0.35) / 0.4, 0.0, 1.0)) - s) * limit(h / 12.0, 0.0, 1.0);
         if self.sort == 2 {
             // A gorge between the houses and the castle's far side.
             let line = 78.0 + 9.0 * sin(y * 0.05);
@@ -121,14 +131,29 @@ impl Land {
             let w = 1.0 - smooth(limit((d - 1.0) / 0.3, 0.0, 1.0));
             h = lerp(h, p.z, w);
         }
+        for (a, b) in self.falls.iter() {
+            let l = along(*a, *b);
+            let (u, v) = ((x - a.x) * l.dx + (y - a.y) * l.dy, size_of((x - a.x) * l.dy - (y - a.y) * l.dx));
+            if u > -4.0 && u < l.l && v < 9.0 {
+                h = min(h, fall_bed(limit(u / l.l, 0.0, 1.0)) + 26.0 * smooth(limit((v - 3.4) / 5.6, 0.0, 1.0)));
+            }
+        }
         h
     }
+}
+
+/// How high the bed of a stream lies: pools, and falls between them.
+fn fall_bed(u: f64) -> f64 {
+    let n = 5.0;
+    let k = min((u * n).floor(), n - 1.0);
+    let s = smooth(limit((u * n - k - 0.72) / 0.28, 0.0, 1.0));
+    72.0 - 14.4 * (k + s) - 1.0
 }
 
 /// Draws the rock, and what grows on it.
 fn rock(m: &mut Model, l: &Land, c: &Cloth, rng: &mut Rng) {
     let half = 232.0;
-    let n = if m.lod == 0 { 168 } else { 70 };
+    let n = if m.lod == 0 { 250 } else { 84 };
     let step = 2.0 * half / n as f64;
     let mut g: Vec<Vec<V3>> = Vec::new();
     for j in 0..n + 1 {
@@ -158,15 +183,21 @@ fn rock(m: &mut Model, l: &Land, c: &Cloth, rng: &mut Rng) {
             let up = (na.z + nb.z + nd.z + ne.z) / 4.0;
             let mid = noise(a.x * 0.05, a.y * 0.05, l.seed + 77);
             let snow = if l.sort == 3 { 62.0 } else if l.sort == 1 { 125.0 } else { 999.0 };
-            let mat = if top > snow + 24.0 * mid && up > 0.52 { Mat::Snow } else if up > 0.83 && mid > 0.3 && top > 3.0 { Mat::Grass } else if up > 0.72 && top > 3.0 && mid > 0.55 { Mat::Earth } else { Mat::Granite };
-            m.tint = if mat == Mat::Granite { limit(c.tint as f64 * 0.55 + 70.0 * (mid - 0.5) - if top < 5.0 { 40.0 } else { 0.0 }, -120.0, 110.0) as i8 } else { (60.0 * (mid - 0.5)) as i8 };
-            m.tri_n(mat, a, b, d, na, nb, nd);
-            m.tri_n(mat, a, d, e, na, nd, ne);
+            let mat = if top > snow + 24.0 * mid && up > 0.52 { Mat::Snow } else if up > 0.8 && mid > 0.34 && top > 4.0 { Mat::Grass } else { Mat::Granite };
+            m.tint = if mat == Mat::Granite { limit(c.tint as f64 * 0.5 - 38.0 + 90.0 * (mid - 0.5) + 34.0 * (noise(a.x * 0.4, a.z * 0.5, l.seed + 78) - 0.5) - if top < 5.0 { 40.0 } else { 0.0 }, -125.0, 100.0) as i8 } else { (70.0 * (mid - 0.7) - if mat == Mat::Grass { 40.0 } else { 0.0 }) as i8 };
+            // Bare rock breaks in flat faces; grass and snow lie soft.
+            if mat == Mat::Granite {
+                m.tri(mat, a, b, d);
+                m.tri(mat, a, d, e);
+            } else {
+                m.tri_n(mat, a, b, d, na, nb, nd);
+                m.tri_n(mat, a, d, e, na, nd, ne);
+            }
         }
     }
     m.tint = was;
     m.el(Kind::Terrain, if l.sort == 3 { "ground" } else { "sea" });
-    let r = 2300.0;
+    let r = 4600.0;
     if l.sort == 3 {
         let q = half - 6.0;
         for b in [[-r, -r, r, 60.0 - q], [-r, 60.0 + q, r, r], [-r, 60.0 - q, -q, 60.0 + q], [q, 60.0 - q, r, 60.0 + q]] {
@@ -568,26 +599,37 @@ fn cliff_house(m: &mut Model, l: &Land, c: &Cloth, sort: usize, water: usize, to
     z
 }
 
-/// Water that runs down the rock along a line.
-fn fall(m: &mut Model, l: &Land, from: V2, to: V2, w: f64, over: f64) {
+/// Water that runs down its bed, in strands that break on the ledges.
+fn fall(m: &mut Model, l: &Land, from: V2, to: V2, w: f64, rng: &mut Rng) {
     m.el(Kind::Terrain, "waterfall");
-    let n = 70;
-    let mut row: Vec<(V3, V3)> = Vec::new();
-    let mut last = 1.0e9;
+    let n = 170;
     let line = along(from, to);
+    let at = |u: f64, v: f64, z: f64| { let q = line.flat(u, v); p3(q.x, q.y, z) };
+    let mut z = Vec::new();
+    let mut last = 1.0e9;
     for i in 0..n + 1 {
         let u = line.l * i as f64 / n as f64;
-        let q = line.flat(u, 1.6 * sin(u * 0.13));
-        let z = min(last, max(l.high(q.x, q.y) + over, 0.15));
-        last = z;
-        let half = w * (1.0 + 0.25 * sin(u * 0.2));
-        let (a, b) = (line.flat(u, 1.6 * sin(u * 0.13) - half), line.flat(u, 1.6 * sin(u * 0.13) + half));
-        row.push((p3(a.x, a.y, z), p3(b.x, b.y, z)));
+        let q = line.flat(u, 0.0);
+        last = min(last, max(l.high(q.x, q.y) + 0.7, 0.12));
+        z.push(last);
     }
     for i in 0..n {
-        let (a, b, c, d) = (row[i].0, row[i].1, row[i + 1].1, row[i + 1].0);
-        let steep = a.z - d.z > 1.6;
-        m.quad(if steep { Mat::Snow } else { Mat::Water }, a, b, c, d);
+        let (u0, u1) = (line.l * i as f64 / n as f64, line.l * (i + 1) as f64 / n as f64);
+        let steep = z[i] - z[i + 1] > 0.5;
+        m.quad(if steep { Mat::Snow } else { Mat::Water }, at(u0, -w, z[i]), at(u0, w, z[i]), at(u1, w, z[i + 1]), at(u1, -w, z[i + 1]));
+        if steep {
+            for _ in 0..3 {
+                let v = rng.range(-w, w);
+                let (o, t) = (rng.range(0.15, 0.7), rng.range(0.15, 0.5));
+                m.quad(Mat::Snow, at(u0 + o, v - t, z[i] + 0.1), at(u0 + o, v + t, z[i] + 0.1), at(u1 + o, v + t, z[i + 1]), at(u1 + o, v - t, z[i + 1]));
+            }
+        } else if i > 0 && z[i - 1] - z[i] > 0.5 {
+            // Foam where it lands.
+            for _ in 0..7 {
+                let q = at(u0 + rng.range(-0.5, 1.2), rng.range(-w, w), z[i] - 0.25);
+                m.lathe(Mat::Snow, q.x, q.y, &[(rng.range(0.5, 1.1), q.z), (0.4, q.z + 0.45), (0.0, q.z + 0.6)], 7, 0.0, TAU, 1);
+            }
+        }
     }
 }
 
@@ -666,6 +708,11 @@ pub fn build(m: &mut Model, words: &str, tall: f64, floors: usize, rng: &mut Rng
             Pad { at: villa, half: yard, z: zv - 0.05 },
             Pad { at: p2(0.0, 58.0), half: p2(52.0, 27.0), z: zc - 0.05 },
         ],
+        falls: match p[4] {
+            1 => vec![(p2(33.0, 27.0), p2(35.0, -66.0))],
+            2 => vec![(p2(33.0, 27.0), p2(35.0, -66.0)), (p2(-31.0, 27.0), p2(-31.0, -66.0))],
+            _ => Vec::new(),
+        },
     };
     rock(m, &land, &c, rng);
     m.place(0.0, 0.0, 0.0, 0.0);
@@ -673,7 +720,8 @@ pub fn build(m: &mut Model, words: &str, tall: f64, floors: usize, rng: &mut Rng
     // The castle.
     let castle = style(p[1], &c);
     let wide = 46.0;
-    let mut top = zc + wing(m, &castle, &c, p3(0.0, 70.0, zc), 0.0, wide, floors, rng);
+    let castle_top = zc + wing(m, &castle, &c, p3(0.0, 70.0, zc), 0.0, wide, floors, rng);
+    let mut top = castle_top;
     let low = max(3.0, (floors as f64 * 0.6).floor()) as usize;
     top = max(top, zc + wing(m, &castle, &c, p3(-39.0, 55.0, zc), -PI / 2.0, 34.0, low, rng));
     top = max(top, zc + wing(m, &castle, &c, p3(39.0, 55.0, zc), PI / 2.0, 34.0, if low > 3 { low - 1 } else { low }, rng));
@@ -705,6 +753,42 @@ pub fn build(m: &mut Model, words: &str, tall: f64, floors: usize, rng: &mut Rng
     for s in [-1.0, 1.0] {
         let t = turret(m, &c, s * 6.0, 33.0, zc - 8.0, zc + 15.0, 2.9, tip, rng);
         top = max(top, t);
+    }
+    // Spikes along the ridges, and covered bridges high between the towers.
+    m.el(Kind::Ornament, "ridge spikes");
+    if p[1] == 0 || p[1] == 2 {
+        for i in 0..17 {
+            let x = -20.0 + 2.5 * i as f64;
+            let t = if i % 4 == 0 { 3.4 } else { 1.9 };
+            m.lathe(c.metal, x, 70.0, &[(0.16, castle_top - 0.5), (0.12, castle_top + t * 0.4), (0.3, castle_top + t * 0.5), (0.08, castle_top + t * 0.6), (0.0, castle_top + t)], 6, 0.0, TAU, 0);
+        }
+    }
+    for (a, b, up) in [(p2(-25.0, 79.0), p2(8.0, 81.0), 9.0), (p2(8.0, 81.0), p2(25.0, 79.0), 5.0), (p2(-25.0, 60.5), p2(-25.0, 79.0), 4.0), (p2(25.0, 60.5), p2(25.0, 79.0), 7.0)] {
+        let z = roofs + up;
+        let l = along(a, b);
+        m.tint = c.tint;
+        m.el(Kind::Bridge, "covered bridge");
+        let (s, e) = (3.4, l.l - 3.8);
+        m.block(c.stone, &l, s, e, -1.3, 1.3, z - 0.8, z);
+        for v in [-1.3, 1.0] {
+            m.block(c.stone, &l, s, e, v, v + 0.3, z, z + 1.15);
+            let k = max(2.0, ((e - s) / 2.2).floor()) as usize;
+            for j in 0..k + 1 {
+                m.block(c.stone, &l, lerp(s, e, j as f64 / k as f64) - 0.16, lerp(s, e, j as f64 / k as f64) + 0.16, v, v + 0.3, z + 1.15, z + 2.9);
+            }
+        }
+        // Two half arches carry it.
+        for i in 0..10 {
+            let q = |t: f64| l.at(lerp(s, e, t), 0.0, z - 0.7 - 4.6 * (2.0 * t - 1.0) * (2.0 * t - 1.0));
+            m.bar(c.stone, q(i as f64 / 10.0), q((i + 1) as f64 / 10.0), 1.5, 0.8);
+        }
+        m.tint = 0;
+        m.el(Kind::Roof, "bridge roof");
+        for v in [-1.0, 1.0] {
+            let (a, b, d, e) = (l.at(s, 1.75 * v, z + 2.8), l.at(e, 1.75 * v, z + 2.8), l.at(e, 0.0, z + 5.0), l.at(s, 0.0, z + 5.0));
+            m.quad(c.roof, a, b, d, e);
+            m.quad(c.roof, b, a, e, d);
+        }
     }
     // The ward: paving, a well, and a rose of light over the main door.
     m.el(Kind::Road, "ward");
@@ -903,10 +987,10 @@ pub fn build(m: &mut Model, words: &str, tall: f64, floors: usize, rng: &mut Rng
         _ => {}
     }
     match p[4] {
-        1 => fall(m, &land, p2(31.0, 30.0), p2(29.0, -64.0), 2.2, 0.5),
-        2 => {
-            fall(m, &land, p2(31.0, 30.0), p2(30.0, -64.0), 1.8, 0.5);
-            fall(m, &land, p2(-32.0, 24.0), p2(-31.0, -64.0), 1.4, 0.5);
+        1 | 2 => {
+            for (i, (a, b)) in land.falls.iter().enumerate() {
+                fall(m, &land, *a, *b, if i == 0 { 2.9 } else { 2.2 }, rng);
+            }
         }
         3 => {
             for i in 0..4 {

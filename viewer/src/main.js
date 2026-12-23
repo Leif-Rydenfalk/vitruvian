@@ -45,6 +45,8 @@ const spec = {
   moves: start.moves ?? '',
   parts: start.parts ?? '',
 }
+// A link may ask for an hour of the day.
+if (Number(start.sun)) $('#sun').value = start.sun
 let entry
 let model
 let cut = null

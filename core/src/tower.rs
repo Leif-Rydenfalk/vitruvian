@@ -37,7 +37,7 @@ pub struct Gene {
     pub width: f64,
     /// Where it stands in the group.
     pub home: V2,
-    scale: f64,
+    pub scale: f64,
     pub angles: Vec<f64>,
     unit: Vec<f64>,
     /// Sideways travel out and back, late, and even.
