@@ -2179,9 +2179,28 @@ macro_rules! by_wall {
     }};
 }
 
+/// A seed for one room, from what it is for, where it is and one draw from
+/// the building's own stream.
+fn room_seed(name: &str, room: &Room, salt: u64) -> u64 {
+    let mut k = salt ^ 0x5BF0_3635_CA1D_7E99;
+    for b in name.as_bytes().iter() {
+        k = (k ^ *b as u64).wrapping_mul(0x0000_0100_0000_01B3);
+    }
+    for v in [room.r[0], room.r[1], room.r[2], room.r[3], room.z, room.h] {
+        k = (k ^ ((v * 1024.0) as i64 as u64)).wrapping_mul(0x0000_0100_0000_01B3);
+    }
+    k
+}
+
 /// Fills a room by its name: the shell it wears, the furniture in it, the
 /// light that falls on it, and the small things that make it lived in.
 pub fn furnish(m: &mut Model, name: &str, room: &mut Room, rng: &mut Rng) {
+    // The inside of a room draws on a stream of its own, keyed to where the
+    // room is and what it is for. However much detail it spends, the building
+    // around it is drawn from exactly the same numbers as before, and the same
+    // room always holds the same things.
+    let mut own = Rng::new(room_seed(name, room, rng.next()));
+    let rng = &mut own;
     let look = room.look;
     let f = feel(look);
     let (rw, rd) = (room.r[2] - room.r[0], room.r[3] - room.r[1]);
