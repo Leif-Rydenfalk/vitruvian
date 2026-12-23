@@ -67,6 +67,7 @@ entries! {
     "terrace" "Terraced houses" "Homes" "Any style" ("Storeys", 2, 5, 3), ("Houses", 2, 9, 5), "victorian";
     "apartments" "Apartment block" "Homes" "Any style" ("Storeys", 2, 16, 6), ("Width", 30, 90, 46), "invented";
     "pavilion" "Cantilevered house" "Homes" "1930s America" NO, NO, "";
+    "city-quarter" "City quarter" "Mixed use" "Shops, homes, hotel and offices in one block" ("Storeys", 5, 14, 9), ("Block, m", 70, 240, 121), "";
     "office" "Office building" "Work and public" "Any style" ("Storeys", 2, 16, 6), ("Width", 30, 90, 52), "invented";
     "hotel" "Hotel" "Work and public" "Any style" ("Storeys", 2, 16, 8), ("Width", 30, 90, 50), "invented";
     "school" "School" "Work and public" "Any style" ("Storeys", 1, 5, 3), ("Width", 40, 100, 62), "invented";
@@ -651,6 +652,7 @@ pub fn build(spec: &Spec) -> Option<Model> {
             let (_, _) = city::build(m, &city::Asks { x: 210.0, y: 210.0, high: fl * 2 / 3, old: 0.2, flyover: false, keep }, rng);
             t
         }
+        "city-quarter" => quarter::build(m, &spec.moves, wide, fl, spec.seed, rng),
         "crag" => crag::build(m, &spec.moves, wide, fl, rng),
         "fusion" => fuse::build(m, &spec.moves, &spec.parts, wide, fl, spec.seed, rng),
         "composed" => compose::build(m, &spec.parts, wide as usize, spec.seed, rng),
@@ -922,7 +924,7 @@ fn finish(m: &mut Model, e: &Entry, spec: &Spec, height: f64, business: bool) ->
         m.plan.clear();
         m.checks.clear();
     } else if !spec.far && e.id != "composed" {
-        audit(m, business);
+        audit(m, business, spec.kind == "city-quarter");
         if e.group == "Houses" {
             living::note(m);
         }

@@ -22,7 +22,7 @@ fn walk(a: V2, b: V2) -> f64 {
     (if dx < 0.0 { -dx } else { dx }) + (if dy < 0.0 { -dy } else { dy })
 }
 
-pub fn audit(m: &mut Model, business: bool) {
+pub fn audit(m: &mut Model, business: bool, se: bool) {
     let far = 1.0e9;
     let n = m.spaces.len();
     if n == 0 {
@@ -79,6 +79,17 @@ pub fn audit(m: &mut Model, business: bool) {
             best = max(best, near);
         }
         m.check("exit.connected", if best < far / 2.0 { 1.0 } else { 0.0 }, 1.0, false);
+        if best < far / 2.0 && se {
+            // Sweden: a shop or assembly room is class 2B, the rest class 1
+            // or 3. The bounds already hold the third that a sprinklered
+            // compartment is allowed.
+            let shop = m.spaces[s].load > 5.0 && m.spaces[s].load < 6.0;
+            if shop {
+                m.check("se.exit.travel.shop", best, 40.0, true);
+            } else {
+                m.check("se.exit.travel.work", best, 60.0, true);
+            }
+        }
         if best < far / 2.0 {
             if business {
                 m.check("exit.travel.business", best, 91.44, true);

@@ -32,6 +32,7 @@ mod model;
 mod moves;
 mod modern;
 mod planned;
+mod quarter;
 mod plaza;
 mod plants;
 mod region;
