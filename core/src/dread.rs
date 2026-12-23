@@ -109,12 +109,12 @@ const FITTING: usize = 12;
 
 fn stones(i: usize) -> (Mat, Mat, Mat, Mat) {
     match i {
-        0 => (Mat::Granite, Mat::Granite, Mat::Slate, Mat::DarkMetal),
-        1 => (Mat::Granite, Mat::Stone, Mat::Slate, Mat::DarkMetal),
+        0 => (Mat::WetStone, Mat::Granite, Mat::Slate, Mat::DarkMetal),
+        1 => (Mat::Granite, Mat::WetStone, Mat::Slate, Mat::DarkMetal),
         2 => (Mat::Brick, Mat::Granite, Mat::Slate, Mat::DarkMetal),
         3 => (Mat::Limestone, Mat::Limestone, Mat::Slate, Mat::Bronze),
         4 => (Mat::WetStone, Mat::Granite, Mat::Moss, Mat::Bronze),
-        _ => (Mat::WetStone, Mat::Granite, Mat::DarkMetal, Mat::DarkMetal),
+        _ => (Mat::WetStone, Mat::WetStone, Mat::DarkMetal, Mat::DarkMetal),
     }
 }
 
@@ -1171,12 +1171,12 @@ const ROAD: usize = 12;
 
 fn dread_stones(i: usize) -> (Mat, Mat, Mat, Mat) {
     match i {
-        0 => (Mat::Granite, Mat::Granite, Mat::Slate, Mat::DarkMetal),
-        1 => (Mat::Granite, Mat::Granite, Mat::DarkMetal, Mat::DarkMetal),
+        0 => (Mat::WetStone, Mat::WetStone, Mat::DarkMetal, Mat::DarkMetal),
+        1 => (Mat::Granite, Mat::WetStone, Mat::DarkMetal, Mat::DarkMetal),
         2 => (Mat::Limestone, Mat::Limestone, Mat::Slate, Mat::Bronze),
         3 => (Mat::Brick, Mat::Granite, Mat::Slate, Mat::Bronze),
         4 => (Mat::WetStone, Mat::Granite, Mat::Moss, Mat::DarkMetal),
-        _ => (Mat::Granite, Mat::Stone, Mat::Slate, Mat::DarkMetal),
+        _ => (Mat::Granite, Mat::WetStone, Mat::Slate, Mat::DarkMetal),
     }
 }
 
@@ -1518,7 +1518,12 @@ pub fn citadel(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rn
     let q = court + court::DEEP * 0.5;
     let ox = r * 0.22;
     let long = 2.0 * q;
+    // A citadel has dozens of rooms that are the same room again. The one a
+    // visitor comes into is built in full; the repeats are built plain, which
+    // is most of the weight of the model for none of the picture.
+    let was_lod = m.lod;
     for i in 0..ranges {
+        m.lod = if i == 0 { was_lod } else { max(was_lod as f64, 1.0) as u8 };
         let a = i as f64 / 4.0 * TAU;
         let at = p3(-q * sin(a) + ox, q * cos(a), plat);
         let g = court::Range {
@@ -1534,6 +1539,7 @@ pub fn citadel(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rn
         galleries.push(gal);
         top = max(top, t);
     }
+    m.lod = was_lod;
     m.place(0.0, 0.0, 0.0, 0.0);
     // Corner towers that join the galleries of the ranges meeting there.
     let half = p2(court::DEEP * 0.62, court::DEEP * 0.62);
@@ -1546,7 +1552,9 @@ pub fn citadel(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rn
         let far = q * 1.4142135623730951;
         let at = p3(-far * sin(a) + ox, far * cos(a), plat);
         let doors: Vec<(usize, f64, &Vec<usize>)> = vec![(1, half.y, &galleries[i]), (0, half.x, &galleries[j])];
+        m.lod = max(was_lod as f64, 1.0) as u8;
         let t = court::corner(m, &coat, at, half, floors, &doors);
+        m.lod = was_lod;
         top = max(top, t);
     }
     m.place(0.0, 0.0, 0.0, 0.0);

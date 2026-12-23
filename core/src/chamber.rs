@@ -851,9 +851,12 @@ pub fn build(m: &mut Model, text: &str, wide: f64, rng: &mut Rng) -> f64 {
     m.check("furnish.route", room.least, 0.3, false);
     // One room has no outside worth looking at, so the visitor starts inside
     // it: just within the door, at eye height, looking the length of the room.
-    let eye = min(1.62, h * 0.62);
+    // A person coming through the door looks a little down and a little to
+    // one side, which is where the furniture is; aimed level and central, a
+    // room shows nothing but its far wall.
+    let eye = min(1.6, h * 0.58);
     m.fact("View", format!("{},{},{},{},{},{},{}",
-        (du + dw / 2.0 - 0.3) * 1000.0 / 1000.0, 1.15, eye,
-        w * 0.5, d - 0.4, eye * 0.92, 64.0));
+        du + dw / 2.0 - w * 0.16, 0.78, eye,
+        w * 0.62, d * 0.88, eye * 0.78, 76.0));
     max(w, d)
 }

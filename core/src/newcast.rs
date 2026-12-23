@@ -354,7 +354,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
             let (x, y) = (rng.range(-reach * 0.8, reach * 0.8), rng.range(-reach * 0.8, reach * 0.8));
             // The ground round a castle is cleared: that is half of what a
             // castle is for, and trees in the moat would hide the whole of it.
-            let open = ward * 1.035;
+            let open = ward * 1.55;
             let inside = (if x < 0.0 { -x } else { x }) < open && (if y < 0.0 { -y } else { y }) < open;
             let in_ward = (if x < 0.0 { -x } else { x }) < moat - 4.0 && (if y < 0.0 { -y } else { y }) < moat - 4.0;
             let clear = (if x < 0.0 { -x } else { x }) > w * 0.7 || (if y < 0.0 { -y } else { y }) > d * 0.9;
@@ -442,7 +442,9 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
     // ------------------------------------------------------ the curtain wall
     // It is thick, it leans back on its own foot, and a walk runs along the
     // top of it behind a parapet: the three things that make a wall a wall.
-    let wh = limit(ward * 0.11, 6.4, 11.5);
+    // A curtain wall is read against the keep behind it: between a third and
+    // a half of its height, never more, or the keep stops being the keep.
+    let wh = limit(min(ward * 0.12, floors as f64 * RISE * 0.38), 5.0, 13.0);
     let wt = limit(ward * 0.016, 0.9, 1.7);
     let batter = wh * 0.22;
     let gate_face = 6;
@@ -715,6 +717,104 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
             m.cube(Mat::DarkMetal, sx * 0.08, gy - 0.1, 0.95, sx * 1.9, gy + 0.1, 3.4);
         }
     }
+    // ------------------------------------------------------------ one idea
+    // Every plan carries a single strong move above the roof line, because
+    // what a castle is remembered by is its silhouette and nothing else.
+    {
+        let was = m.tint;
+        m.tint = tint;
+        let rise = RISE * (1.5 + 0.5 * (p[PLAN] % 3) as f64);
+        match p[PLAN] {
+            // A slab split by a seam of glass from the ground to above it.
+            0 => {
+                m.el(Kind::Wall, "split mass");
+                for sx in [-1.0, 1.0] {
+                    m.hexa(wall, [
+                        p3(sx * 1.6, -d / 2.0 - 0.5, lift), p3(sx * (w * 0.3), -d / 2.0 - 0.5, lift), p3(sx * (w * 0.3), d / 2.0 + 0.5, lift), p3(sx * 1.6, d / 2.0 + 0.5, lift),
+                        p3(sx * 2.4, -d / 2.0 * 0.86, top + rise), p3(sx * (w * 0.26), -d / 2.0 * 0.86, top + rise), p3(sx * (w * 0.26), d / 2.0 * 0.86, top + rise), p3(sx * 2.4, d / 2.0 * 0.86, top + rise),
+                    ]);
+                }
+                m.el(Kind::CurtainWall, "seam");
+                for sy in [-1.0, 1.0] {
+                    m.cube(Mat::Glass, -1.5, sy * (d / 2.0 + 0.44), lift + 0.3, 1.5, sy * (d / 2.0 + 0.5), top + rise - 0.4);
+                }
+                high = max(high, top + rise);
+            }
+            // A drum that steps in as it rises, set against the long side.
+            1 => {
+                m.el(Kind::Column, "stepped drum");
+                let dr = limit(d * 0.42, 3.4, 8.0);
+                let dy = d / 2.0 + dr * 0.42;
+                let mut prof: Vec<(f64, f64)> = Vec::new();
+                let steps = 4;
+                for i in 0..steps + 1 {
+                    let t = i as f64 / steps as f64;
+                    let q = dr * (1.0 - 0.26 * t);
+                    prof.push((q, lerp(-1.0, top + rise, t)));
+                    if i < steps {
+                        prof.push((q, lerp(-1.0, top + rise, (i as f64 + 1.0) / steps as f64) - 0.4));
+                        prof.push((q * 0.97, lerp(-1.0, top + rise, (i as f64 + 1.0) / steps as f64) - 0.4));
+                    }
+                }
+                prof.push((dr * 0.72, top + rise));
+                prof.push((dr * 0.72, -1.0));
+                m.lathe(wall, -w * 0.22, dy, &prof, if m.lod == 0 { 20 } else { 9 }, 0.0, TAU, 2);
+                high = max(high, top + rise);
+            }
+            // A wedge that leans out over the ward as it goes up.
+            2 => {
+                m.el(Kind::Wall, "leaning wedge");
+                let lean = d * 0.5;
+                m.hexa(wall, [
+                    p3(-w * 0.34, -d / 2.0 - 0.5, top - RISE * 1.2), p3(w * 0.34, -d / 2.0 - 0.5, top - RISE * 1.2), p3(w * 0.34, d / 2.0 + 0.5, top - RISE * 1.2), p3(-w * 0.34, d / 2.0 + 0.5, top - RISE * 1.2),
+                    p3(-w * 0.3, -d / 2.0 - 0.5 - lean, top + rise), p3(w * 0.3, -d / 2.0 - 0.5 - lean, top + rise), p3(w * 0.3, d / 2.0 + 0.2, top + rise), p3(-w * 0.3, d / 2.0 + 0.2, top + rise),
+                ]);
+                m.el(Kind::CurtainWall, "wedge glass");
+                m.cube(Mat::Glass, -w * 0.29, -d / 2.0 - 0.52 - lean, top - RISE * 0.3, w * 0.29, -d / 2.0 - 0.44 - lean, top + rise - 0.5);
+                high = max(high, top + rise);
+            }
+            // Two stone masses at the ends with a glass hall hung between.
+            3 => {
+                m.el(Kind::Wall, "end mass");
+                for sx in [-1.0, 1.0] {
+                    m.hexa(wall, [
+                        p3(sx * (w * 0.5 - d * 0.52), -d / 2.0 - 0.5, lift), p3(sx * (w / 2.0 + 0.5), -d / 2.0 - 0.5, lift), p3(sx * (w / 2.0 + 0.5), d / 2.0 + 0.5, lift), p3(sx * (w * 0.5 - d * 0.52), d / 2.0 + 0.5, lift),
+                        p3(sx * (w * 0.5 - d * 0.42), -d / 2.0 * 0.82, top + rise), p3(sx * (w / 2.0 + 0.1), -d / 2.0 * 0.82, top + rise), p3(sx * (w / 2.0 + 0.1), d / 2.0 * 0.82, top + rise), p3(sx * (w * 0.5 - d * 0.42), d / 2.0 * 0.82, top + rise),
+                    ]);
+                }
+                m.el(Kind::CurtainWall, "hung hall");
+                m.cube(Mat::Glass, -(w * 0.5 - d * 0.5), -d / 2.0 * 0.8, top + 0.6, w * 0.5 - d * 0.5, d / 2.0 * 0.8, top + rise - 0.9);
+                m.el(Kind::Beam, "hung frame");
+                for sy in [-1.0, 1.0] {
+                    m.cube(Mat::DarkMetal, -(w * 0.5 - d * 0.5), sy * d / 2.0 * 0.8 - 0.1, top + rise - 0.9, w * 0.5 - d * 0.5, sy * d / 2.0 * 0.8 + 0.1, top + rise - 0.5);
+                }
+                high = max(high, top + rise);
+            }
+            // A crown drawn in on every side, so the stack ends in a point.
+            4 => {
+                m.el(Kind::Wall, "drawn crown");
+                m.hexa(wall, [
+                    p3(-w / 2.0 - 0.45, -d / 2.0 - 0.45, top), p3(w / 2.0 + 0.45, -d / 2.0 - 0.45, top), p3(w / 2.0 + 0.45, d / 2.0 + 0.45, top), p3(-w / 2.0 - 0.45, d / 2.0 + 0.45, top),
+                    p3(-w * 0.2, -d * 0.2, top + rise), p3(w * 0.2, -d * 0.2, top + rise), p3(w * 0.2, d * 0.2, top + rise), p3(-w * 0.2, d * 0.2, top + rise),
+                ]);
+                high = max(high, top + rise);
+            }
+            // The prow carried up into a blade that cuts the sky.
+            _ => {
+                m.el(Kind::Wall, "prow blade");
+                let nose = -w / 2.0 - d * 0.36;
+                for sy in [-1.0, 1.0] {
+                    m.tri(wall, p3(-w / 2.0 + d * 0.3, sy * d * 0.22, top), p3(nose, 0.0, top), p3(nose + d * 0.2, 0.0, top + rise));
+                    m.tri(wall, p3(-w / 2.0 + d * 0.3, sy * d * 0.22, top), p3(nose + d * 0.2, 0.0, top + rise), p3(-w / 2.0 + d * 0.3, 0.0, top + rise * 0.5));
+                }
+                m.el(Kind::CurtainWall, "blade glass");
+                m.cube(Mat::Glass, nose + d * 0.2, -0.06, top + 0.4, -w / 2.0 + d * 0.3, 0.06, top + rise - 0.4);
+                high = max(high, top + rise);
+            }
+        }
+        m.tint = was;
+    }
+
     // ------------------------------------------------- the glass great hall
     // A castle's hall was the one room it showed off. Here it is all glass
     // between stone piers, leaning out of the keep's long side into the ward.
@@ -765,7 +865,8 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
             }
         }
     }
-    m.focus = Some([-reach * 0.42, -reach * 0.42, -6.0, reach * 0.42, reach * 0.42, max(high, top + 4.0)]);
+    let hold = lip + cut + ward * 0.16;
+    m.focus = Some([-hold, -hold - ward * 0.22, deep, hold, hold, max(high, top + 4.0)]);
     m.fact("Keep", format!("{} by {} m, {} storeys", w as i64, d as i64, floors));
     max(high, top + 4.0)
 }
