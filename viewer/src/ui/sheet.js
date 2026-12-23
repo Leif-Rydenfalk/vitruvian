@@ -34,13 +34,22 @@ export function initSheet(app) {
   let more = false
   let flying = 0
 
+  // The switches lose their second word where there is no room for it.
+  const narrow = matchMedia('(max-width: 760px)')
+  const label = () => {
+    const dark = document.documentElement.dataset.sheet === 'dark'
+    $('#theme').textContent = narrow.matches ? (dark ? 'Light' : 'Dark') : dark ? 'Light sheet' : 'Dark sheet'
+    $('#hide').textContent = narrow.matches ? 'Hide' : 'Hide chrome'
+  }
+  narrow.addEventListener('change', label)
+
   // ---- light and dark ---------------------------------------------------
   const sheet = want => {
     document.documentElement.dataset.sheet = want
     try {
       localStorage.setItem('vitruvian-sheet', want)
     } catch {}
-    $('#theme').textContent = want === 'dark' ? 'Light sheet' : 'Dark sheet'
+    label()
   }
   let kept = null
   try {
@@ -64,6 +73,8 @@ export function initSheet(app) {
     open = name
     $(`#d-${name}`).hidden = false
     press($(TOOLS.find(t => t[0] === name)[1]), true)
+    document.body.classList.add('drawered')
+    document.body.classList.toggle('wide', $(`#d-${name}`).classList.contains('wide'))
     const first = $(`#d-${name}`).querySelector('.scroll select, .scroll input, .scroll button')
     if (first && !matchMedia('(max-width: 760px)').matches) first.focus({ preventScroll: true })
   }
@@ -72,6 +83,7 @@ export function initSheet(app) {
     $(`#d-${open}`).hidden = true
     press($(TOOLS.find(t => t[0] === open)[1]), false)
     open = null
+    document.body.classList.remove('drawered', 'wide')
   }
   for (const [name, id] of TOOLS) $(id).onclick = () => show(name)
   for (const b of $$('[data-close]')) {
@@ -100,6 +112,7 @@ export function initSheet(app) {
     more = !more
     $('#block-more').setAttribute('aria-expanded', String(more))
     $('#block-more').textContent = more ? 'Less' : 'Details'
+    $('#block').classList.toggle('open', more)
     draw()
   }
   $('#back').onclick = goBack
@@ -137,20 +150,15 @@ export function initSheet(app) {
       className: `stamp${failed || unmet ? ' bad' : ''}`,
       onclick: () => show('rules'),
     }, unmet ? `${count(unmet)} of yours unmet` : failed ? `${count(failed)} of ${count(tested)} fail` : tested ? `all ${count(tested)} pass` : 'none to check')
-    const number = fact('Design number')
-    const cells = [
-      cell('Type', app.entry.name),
-      cell(number ? 'Design' : 'Seed', number ? number.split(' ')[0] : String(app.spec.seed)),
-    ]
+    const cells = [cell('Type', app.entry.name), cell('Seed', String(app.spec.seed))]
     const size = SIZE.find(n => fact(n))
     if (size) cells.push(cell(size, fact(size)))
     cells.push(el('div', {}, el('dt', {}, 'Rules'), el('dd', {}, stamp)))
     if (more) {
       for (const [k, v] of model.facts) {
-        if (k === size || k === 'Design number') continue
-        cells.push(cell(k, v))
+        if (k === size) continue
+        cells.push(cell(k, k === 'Design number' ? v.split(' ')[0] : v))
       }
-      cells.push(cell('Seed', String(app.spec.seed)))
       cells.push(cell('Triangles', count(model.triangles)))
       cells.push(cell('Drawn in', `${Math.round(model.took)} ms`))
     }

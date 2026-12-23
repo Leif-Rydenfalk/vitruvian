@@ -124,14 +124,17 @@ export function initCompose(app) {
   function drawGrafts() {
     const host = entries.find(e => e.id === spec.kind)
     const own = !!spec.parts
+    const list = recipe()
     $('#graft-note').textContent = host.group !== 'Composed'
       ? grafts.some(e => e.id === spec.kind)
         ? 'Add a second building and the engine fuses them: this type becomes one of the parts.'
         : 'Add a building and the engine starts a fusion. This type cannot be a part of one, so it is left behind.'
       : own
         ? 'The engine grafts these onto the host and settles the ground between them.'
-        : 'The seed wrote this recipe. Change a row and it becomes yours.'
-    const rows = recipe().map((text, i) => {
+        : list.length
+          ? 'The seed wrote this recipe. Change a row and it becomes yours.'
+          : 'Nothing is grafted on yet. Add a building and the engine finds it a place.'
+    const rows = list.map((text, i) => {
       const p = readPart(text)
       const name = entries.find(e => e.id === p.kind)?.name ?? p.kind
       const change = () => {

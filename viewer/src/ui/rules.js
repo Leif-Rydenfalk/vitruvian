@@ -136,12 +136,13 @@ export function initRules(app) {
   }
 
   // ---- what the engine measured ----------------------------------------
+  /** The parts a rule is about, named after the rule's own words. */
   function elements(rule) {
     const model = app.model
     if (!model) return []
-    const text = `${rule.id} ${rule.text}`.toLowerCase()
     const keys = new Set(NEAR[rule.topic] ?? [])
-    for (const w of text.split(/[^a-z]+/)) if (w.length > 3) keys.add(w)
+    // The id names the thing exactly: `stair.riser`, `room.glazing`.
+    for (const w of rule.id.toLowerCase().split(/[^a-z]+/)) if (w.length > 2) keys.add(w)
     const hit = []
     model.elements.forEach((e, i) => {
       const name = model.names[e[0]][1].toLowerCase()
@@ -157,7 +158,8 @@ export function initRules(app) {
 
   function row(rule, got) {
     const bad = got && got.failed > 0
-    const limit = `${rule.low ? 'at most' : 'at least'} ${trim(rule.bound)}${rule.unit && rule.unit !== 'ratio' ? ` ${rule.unit}` : ''}`
+    const unit = rule.unit && rule.unit !== 'ratio' ? ` ${rule.unit}` : ''
+    const limit = `limit ${rule.low ? 'at most' : 'at least'} ${trim(rule.bound)}${unit}`
     const node = el(
       'div',
       { className: `rule${bad ? ' bad' : ''}` },
@@ -166,7 +168,7 @@ export function initRules(app) {
       got
         ? el('p', { className: 'num' },
             el('b', {}, bad ? `${count(got.failed)} of ${count(got.tested)} fail` : `${count(got.tested)} pass`),
-            `${rule.low ? 'most' : 'least'} ${trim(got.worst)}${rule.unit && rule.unit !== 'ratio' ? ` ${rule.unit}` : ''} · ${limit}`)
+            `worst ${trim(got.worst)}${unit} · ${limit}`)
         : el('p', { className: 'num' }, limit),
     )
     if (got) {

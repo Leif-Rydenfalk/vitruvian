@@ -121,7 +121,9 @@ const app = {
   remember: push => remember(request(), push),
   reshow: () => {
     stage.photoOn = pressed($('#photos'))
-    if (model) stage.show(model, false)
+    if (!model) return
+    stage.show(model, false)
+    app.inside.draw()
   },
 }
 
@@ -192,7 +194,13 @@ async function make(keep, push = true) {
     ? after.length > 1 ? 'Crossed by the engine' : `Study after the work, ${after[0][2]}`
     : entry.place)
   app.sheet.busy(spec.rules ? 'Searching for a design that keeps your rules' : 'Designing')
-  const made = await build(wanted)
+  const now = ++turn
+  const made = await ask('build', wanted).catch(e => {
+    say(`This one could not be built (${e.message}). Try another variation.`)
+    return null
+  })
+  // A newer request owns the screen, and its own progress.
+  if (now !== turn) return
   app.sheet.busy(false)
   if (!made) return
   app.inside.stopDay()

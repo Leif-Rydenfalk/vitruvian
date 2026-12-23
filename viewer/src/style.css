@@ -43,14 +43,14 @@ body::after {
   pointer-events: none;
   z-index: 6;
   background:
-    linear-gradient(var(--rule), var(--rule)) left top / 15px 1px no-repeat,
-    linear-gradient(var(--rule), var(--rule)) left top / 1px 15px no-repeat,
-    linear-gradient(var(--rule), var(--rule)) right top / 15px 1px no-repeat,
-    linear-gradient(var(--rule), var(--rule)) right top / 1px 15px no-repeat,
-    linear-gradient(var(--rule), var(--rule)) left bottom / 15px 1px no-repeat,
-    linear-gradient(var(--rule), var(--rule)) left bottom / 1px 15px no-repeat,
-    linear-gradient(var(--rule), var(--rule)) right bottom / 15px 1px no-repeat,
-    linear-gradient(var(--rule), var(--rule)) right bottom / 1px 15px no-repeat;
+    linear-gradient(var(--graphite), var(--graphite)) left top / 18px 1px no-repeat,
+    linear-gradient(var(--graphite), var(--graphite)) left top / 1px 18px no-repeat,
+    linear-gradient(var(--graphite), var(--graphite)) right top / 18px 1px no-repeat,
+    linear-gradient(var(--graphite), var(--graphite)) right top / 1px 18px no-repeat,
+    linear-gradient(var(--graphite), var(--graphite)) left bottom / 18px 1px no-repeat,
+    linear-gradient(var(--graphite), var(--graphite)) left bottom / 1px 18px no-repeat,
+    linear-gradient(var(--graphite), var(--graphite)) right bottom / 18px 1px no-repeat,
+    linear-gradient(var(--graphite), var(--graphite)) right bottom / 1px 18px no-repeat;
 }
 body.bare::after, body.bare #rail, body.bare #block, body.bare #quiet, body.bare #tag, body.bare .drawer, body.bare #plan { display: none; }
 body.bare #show { display: block; }
@@ -91,6 +91,9 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   padding: 6px 10px 6px 9px; border-left: 3px solid var(--cut); z-index: 4;
 }
 #tag:empty { display: none; }
+/* An open drawer takes the left edge, so the status line steps aside. */
+body.drawered #tag { left: calc(var(--pad) + var(--rail) + var(--gap) + 384px); max-width: min(40ch, 32vw); }
+body.drawered.wide #tag { left: calc(var(--pad) + var(--rail) + var(--gap) + 476px); }
 
 #work {
   position: fixed; left: 50%; top: calc(var(--pad) + 14px); transform: translateX(-50%); z-index: 5;
@@ -108,12 +111,14 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 #ruler svg text { fill: var(--ink); }
 #ruler svg .cutline { stroke: var(--cut); stroke-width: 2; }
 #ruler svg .cuttext { fill: var(--cut); font-weight: 700; font-size: 13px; font-variation-settings: 'wdth' 80; }
+/* Only the strip beside the figures takes the pointer; the rest of the margin
+   belongs to the model underneath. */
 #cut {
-  position: absolute; inset: 14px 0 14px auto; width: 88px; height: calc(100% - 28px);
+  position: absolute; inset: 14px 0 14px auto; width: 46px; height: calc(100% - 28px);
   writing-mode: vertical-lr; direction: rtl; appearance: none; background: none; cursor: ns-resize; pointer-events: auto;
 }
-#cut::-webkit-slider-thumb { appearance: none; width: 88px; height: 24px; background: transparent; }
-#cut::-moz-range-thumb { width: 88px; height: 24px; background: transparent; border: 0; }
+#cut::-webkit-slider-thumb { appearance: none; width: 46px; height: 24px; background: transparent; }
+#cut::-moz-range-thumb { width: 46px; height: 24px; background: transparent; border: 0; }
 
 /* The rail of tools, one instrument strip. */
 #rail {
@@ -129,7 +134,7 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 #rail button span { font-size: 10.5px; font-variation-settings: 'wdth' 66; font-weight: 580; letter-spacing: 0.01em; }
 #rail svg { width: 21px; height: 21px; fill: currentColor; }
 #rail svg .o { fill: none; stroke: currentColor; stroke-width: 1.7; }
-#rail button[aria-pressed='true'] { border-color: var(--ink); }
+#rail button[aria-pressed='true'] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 
 /* The quiet switches, top right of the sheet. */
 #quiet { position: fixed; right: calc(var(--pad) + 94px); top: calc(var(--pad) + 8px); z-index: 5; display: flex; gap: 5px; }
@@ -188,6 +193,10 @@ label { font-size: 12.5px; color: var(--graphite); display: grid; gap: 3px; }
 label select, label input[type='text'] { color: var(--ink); padding: 4px 6px; width: 100%; }
 label input[type='range'] { width: 100%; accent-color: var(--cut); }
 label output { color: var(--ink); font-variant-numeric: tabular-nums; }
+/* A dial reads as a dimension: what it is on the left, what it says on the right. */
+label:has(input[type='range']) { grid-template-columns: 1fr auto; align-items: baseline; }
+label:has(input[type='range']) > input { grid-column: 1 / -1; order: 2; }
+label:has(input[type='range']) > output { order: 1; text-align: right; font-size: 13px; }
 select { padding: 4px 6px; }
 
 /* Word rows with a lock. */
@@ -266,8 +275,7 @@ dialog::backdrop { background: var(--over); }
 }
 .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; padding-top: 10px; }
 .card { padding: 0; border: 0; background: none; text-align: left; display: grid; gap: 3px; align-content: start; }
-.card .pic { aspect-ratio: 3 / 2; background: var(--paper-2); border: 1px solid var(--rule); display: block; width: 100%; object-fit: cover; }
-.card canvas.pic { object-fit: cover; }
+.card .pic { aspect-ratio: 3 / 2; background: var(--paper-2); border: 1px solid var(--rule); display: block; width: 100%; height: auto; object-fit: cover; }
 .card:hover { background: none; }
 .card:hover .pic { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .card b { font-weight: 600; font-size: 12.5px; font-variation-settings: 'wdth' 88; }
@@ -287,6 +295,8 @@ dialog::backdrop { background: var(--over); }
   #block { width: 300px; }
   #title { font-size: 21px; }
   .drawer.wide { width: 400px; }
+  body.drawered.wide #tag { left: calc(var(--pad) + var(--rail) + var(--gap) + 410px); }
+  body.drawered #tag { max-width: 30ch; }
 }
 
 /* Phone: the rail lies along the bottom, drawers rise from it. */
@@ -303,8 +313,11 @@ dialog::backdrop { background: var(--over); }
   #quiet { right: 6px; top: 6px; }
   #quiet button { padding: 4px 7px; }
   #tag { left: 6px; right: 6px; bottom: 62px; max-width: none; }
+  body.drawered #tag, body.drawered #block { display: none; }
+  /* The section line keeps to the drawer, where there is room to read it. */
+  #ruler { display: none; }
+  #block:not(.open) #block-facts { display: none; }
   #block { left: 6px; right: 6px; bottom: 62px; width: auto; }
-  #block.folded #block-facts, #block.folded #block-do { display: none; }
   #block-facts { grid-template-columns: 1fr 1fr 1fr; }
   #block-facts > div:nth-child(2n) { border-right: 1px solid var(--rule); }
   #block-facts > div:nth-child(3n) { border-right: 0; }

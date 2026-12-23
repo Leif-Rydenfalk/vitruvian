@@ -40,7 +40,7 @@ export function initGallery(app) {
         card.pic.classList.remove('drawing')
         return
       }
-      const img = el('img', { className: 'pic', src: url, alt: '', loading: 'lazy', width: 480, height: 320 })
+      const img = el('img', { className: 'pic', src: url, alt: '', loading: 'lazy' })
       card.pic.replaceWith(img)
       card.pic = img
     })
