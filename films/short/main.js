@@ -310,6 +310,12 @@ async function boot() {
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias = r / 900
 
+  // How far the camera must stand to hold the whole thing in an upright frame.
+  const halfV = ((cam.fov * Math.PI) / 180) / 2
+  const halfH = Math.atan(Math.tan(halfV) * (W / H))
+  V.R = Math.hypot(V.size.x, V.size.z) * 0.5
+  V.fit = Math.max(V.R / Math.tan(halfH), (V.top * 0.62 + V.R * 0.3) / Math.tan(halfV))
+
   const cb = castle.userData.box, vb = villa.userData.box
   V.plate = { cW: cb.max.x - cb.min.x, cH: cb.max.y, vW: vb.max.x - vb.min.x, vH: vb.max.y }
   return true
@@ -354,7 +360,7 @@ function drawStage(t) {
 
   if (plate) {
     const p = V.plate
-    const halfW = Math.max(p.cW, p.vW) * 0.62
+    const halfW = Math.max(p.cW, p.vW) * 0.78
     const halfH = halfW / (W / H)
     const push = 1 - 0.08 * easeInOut(span(t, S.impact, S.books))
     ortho.left = -halfW * push; ortho.right = halfW * push
@@ -382,10 +388,10 @@ function drawStage(t) {
 
   const k = easeInOut(span(t, S.grow, S.end))
   const s = easeOut(span(t, S.end, S.out))
-  const az = lerp(-0.64, 0.28, k) + 0.17 * s
-  const dist = V.r * lerp(2.1, 3.0, k) + lerp(2, 18, s)
-  const high = lerp(V.top * 0.15, V.top * 1.0, k) + V.top * 0.12 * s
-  const look = V.top * lerp(0.2, 0.44, k)
+  const az = lerp(-0.66, 0.26, k) + 0.15 * s
+  const dist = V.fit * (lerp(0.56, 1.0, k) + 0.07 * s)
+  const high = lerp(V.top * 0.3, V.top * 0.92, k) + V.top * 0.1 * s
+  const look = V.top * lerp(0.26, 0.82, k)
   cam.position.set(V.mid.x + Math.sin(az) * dist, high, V.mid.z + Math.cos(az) * dist)
   cam.lookAt(V.mid.x, look, V.mid.z)
   cam.updateProjectionMatrix()
@@ -750,6 +756,33 @@ function shotBuilt(t) {
     if (e < 0.75) lines(c, ['The code has the last word.'], 84, 326 + H * e, 80, { size: 72, font: FRAU, weight: 600, color: PAPER })
   }
 
+  // The page comes back under the facts, so they stay readable over the building.
+  const sk = span(t, S.grow + 0.5, S.grow + 1.1)
+  if (sk > 0) {
+    c.save()
+    c.globalAlpha = 0.93 * sk
+    const g = c.createLinearGradient(0, 1392, 0, 1476)
+    g.addColorStop(0, 'rgba(239,231,214,0)')
+    g.addColorStop(1, 'rgba(239,231,214,1)')
+    c.fillStyle = g
+    c.fillRect(0, 1392, W, 86)
+    c.fillStyle = PAPER
+    c.fillRect(0, 1476, W, H - 1476)
+    c.restore()
+  }
+  if (t >= S.end) {
+    c.save()
+    c.globalAlpha = 0.93 * span(t, S.end, S.end + 0.35)
+    const g = c.createLinearGradient(0, 452, 0, 548)
+    g.addColorStop(0, 'rgba(239,231,214,1)')
+    g.addColorStop(1, 'rgba(239,231,214,0)')
+    c.fillStyle = PAPER
+    c.fillRect(0, 0, W, 452)
+    c.fillStyle = g
+    c.fillRect(0, 452, W, 96)
+    c.restore()
+  }
+
   const stat = (x, big, small, k, align) => {
     say(c, big, x, 1600, { size: 72, weight: 700, color: INK, align, k })
     say(c, small, x, 1662, { size: 44, weight: 500, color: '#48422f', align, k: clamp(k - 0.15) })
@@ -803,9 +836,9 @@ function drawFx(t) {
   else if (t < S.wipe) drawBeat(c, B.find(x => t >= x.at && t < x.till) || B[B.length - 1], t)
   else shotBuilt(t)
   c.save()
-  const g = c.createRadialGradient(540, 960, 430, 540, 960, 1180)
+  const g = c.createRadialGradient(540, 960, 700, 540, 960, 1240)
   g.addColorStop(0, 'rgba(0,0,0,0)')
-  g.addColorStop(1, 'rgba(18,18,12,0.28)')
+  g.addColorStop(1, 'rgba(18,18,12,0.17)')
   c.fillStyle = g
   c.fillRect(0, 0, W, H)
   c.restore()
