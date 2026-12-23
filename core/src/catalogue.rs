@@ -241,7 +241,7 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
         st
     };
     let free = h.today && !h.row && id != "shotgun";
-    let bent = if !free { 0 } else {
+    let mut bent = if !free { 0 } else {
         match spec.axis.as_str() {
             "straight" => 0,
             "angled" => 1,
@@ -251,9 +251,32 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
     };
     if bent > 0 {
         h.width *= 1.22;
-        h.squeeze = 0.8;
+        h.squeeze = 0.74;
     }
-    let p = home::plan(&h, if h.shape == home::Shape::Free { 12000 } else { 9000 }, rng);
+    let mut p = home::plan(&h, if h.shape == home::Shape::Free { 12000 } else { 9000 }, rng);
+    // If the rooms do not fit an outline of their own, a calmer one is tried,
+    // and at last a straight one.
+    if p.broken > 0 && h.shape == home::Shape::Free {
+        for turn in 0..5 {
+            if p.broken == 0 {
+                break;
+            }
+            let mut q = h.clone();
+            q.shape = [home::Shape::Ell, home::Shape::Yoo, home::Shape::Ell, home::Shape::Yoo, home::Shape::Block][turn];
+            if turn > 1 && bent > 0 {
+                q.width /= 1.22;
+                q.squeeze = 1.0;
+            }
+            let o = home::plan(&q, 9000, rng);
+            if o.broken < p.broken {
+                if turn > 1 {
+                    bent = 0;
+                }
+                p = o;
+                h = q;
+            }
+        }
+    }
     m.leaves = 4500;
     m.fact("Unmet needs", format!("{}", p.broken));
     if bent > 0 {

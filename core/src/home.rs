@@ -303,7 +303,7 @@ pub fn plan(h: &Home, effort: usize, rng: &mut Rng) -> Plans {
     // Plans tried so far, which caps the time a hard brief may take.
     let mut count = 0;
     for turn in 0..9 {
-        if h.shape == Shape::Free && best.is_some() && count > 12 {
+        if h.shape == Shape::Free && best.is_some() && count > 7 {
             break;
         }
         let grow = 1.0 + 0.045 * turn as f64;
@@ -329,7 +329,7 @@ pub fn plan(h: &Home, effort: usize, rng: &mut Rng) -> Plans {
             let mut l = solve(&ask(h, f, first + turn, ww, dd, pins.clone(), wet.clone()), effort, rng);
             // Another outline may suit the rooms better.
             for again in 1..if h.shape == Shape::Free { 5 } else { 1 } {
-                if l.broken == 0 || count > 11 {
+                if l.broken == 0 || count > 7 {
                     break;
                 }
                 count += 1;

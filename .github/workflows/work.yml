@@ -13,13 +13,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
-      - run: cargo build --release -p vitruvian-wasm --target wasm32-unknown-unknown
+      - run: mkdir -p out && set -o pipefail && cargo build --release -p vitruvian-wasm --target wasm32-unknown-unknown 2>&1 | tee out/log-viewer.txt
+        shell: bash
       - working-directory: viewer
         run: |
           mkdir -p public && cp ../target/wasm32-unknown-unknown/release/vitruvian_wasm.wasm public/core.wasm
-          npm install --no-audit --no-fund && npm run build && cp package-lock.json dist/lock.json
-      - uses: actions/upload-artifact@v4
-        with: { name: site, path: viewer/dist }
+          npm install --no-audit --no-fund && npm run build && cp package-lock.json dist/lock.json && mv dist ../out/site
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: part-viewer, path: out }
   plans:
     runs-on: ubuntu-latest
     strategy:
@@ -31,16 +33,41 @@ jobs:
       - run: cargo run --release -p vitruvian --example check ${{ matrix.share }} 6
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: 'plans-${{ matrix.share }}', path: out }
+        with: { name: 'part-plans-${{ matrix.share }}', path: out }
   tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - run: cargo test --release -p vitruvian
+      - run: mkdir -p out && set -o pipefail && cargo test --release -p vitruvian 2>&1 | tee out/log-tests.txt
+        shell: bash
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: part-tests, path: out }
   rattle:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: mikamika06/rattleup@42b966a2ca8f69924090d3b66606c5a963564931
-      - run: rattle-run --release --build-only --name vitruvian -o vitruvian-rattle core
+      - run: mkdir -p out && set -o pipefail && rattle-run --release --build-only --name vitruvian -o vitruvian-rattle core 2>&1 | tee out/log-rattle.txt
+        shell: bash
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: part-rattle, path: out }
+  # Results go to a branch of their own, which plain git can read.
+  collect:
+    needs: [viewer, plans, tests, rattle]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: part-*, path: all, merge-multiple: true }
+      - run: |
+          cd all
+          echo "viewer ${{ needs.viewer.result }}, plans ${{ needs.plans.result }}, tests ${{ needs.tests.result }}, rattle ${{ needs.rattle.result }}" > jobs.txt
+          echo "${{ github.sha }}" > sha.txt
+          git init -q -b work-out && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "Results"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" work-out

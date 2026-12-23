@@ -672,7 +672,7 @@ fn draw(b: &Brief, g: &Gene) -> Layout {
                 best = max(best, s.hi - s.lo);
             }
         }
-        let need = max(1.5, (r[2] - r[0]) * (r[3] - r[1]) * 0.075);
+        let need = max(1.5, (r[2] - r[0]) * (r[3] - r[1]) * if b.free { 0.105 } else { 0.075 });
         if best < need {
             broken += 1;
             cost += 50.0 + 12.0 * (need - best);
