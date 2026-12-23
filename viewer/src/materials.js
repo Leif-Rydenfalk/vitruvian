@@ -3,7 +3,7 @@ import * as THREE from 'three'
 // What a material is, apart from its painted surface.
 const LOOK = {
   steel: { metalness: 0.9, roughness: 1 }, bronze: { metalness: 0.9, roughness: 1 }, gold: { metalness: 1, roughness: 0.28 },
-  chrome: { metalness: 1, roughness: 0.07 }, mirror: { metalness: 1, roughness: 0.015 }, 'dark metal': { metalness: 0.6, roughness: 0.42 },
+  titanium: { metalness: 0.62, roughness: 0.4 }, chrome: { metalness: 1, roughness: 0.07 }, mirror: { metalness: 1, roughness: 0.015 }, 'dark metal': { metalness: 0.6, roughness: 0.42 },
   screen: { roughness: 0.12 }, rubber: { roughness: 0.85 }, section: { roughness: 1 }, sign: { roughness: 0.45 }, snow: { roughness: 1 },
   'car paint': { roughness: 0.38, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.04 },
   lamp: { glow: 5 }, 'red light': { glow: 6 }, 'amber light': { glow: 6 }, 'green light': { glow: 6 },

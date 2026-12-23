@@ -17,6 +17,7 @@ const MASSES: &[Move] = &[
     ("dancers", "Dancing towers", 2), ("rib-crown", "Crown of curved ribs", 2), ("atom", "Spheres joined by tubes", 2), ("bent-loop", "Loop of leaning towers", 2),
     ("coin", "Standing disc with a hole", 2), ("globe", "Globe", 1), ("stacked-bars", "Long houses stacked in hexagons", 2), ("eyelid", "Eye under a ribbed lid", 2),
     ("soft-block", "Soft block", 1), ("capsule-towers", "Towers of capsules", 2), ("bridged-towers", "Towers with bridges between", 1), ("snail", "Snail shell", 2),
+    ("clear-box", "One clear box", 0), ("waist", "Block with a twisted waist", 1), ("great-wave", "Breaking wave", 2), ("wings", "Ribs that open like wings", 2),
 ];
 const COATS: &[Move] = &[
     ("chevron-tiles", "Ribs of glazed tiles", 0), ("shingles", "Shingles of thin metal", 0), ("seamless", "Smooth panels with fine joints", 0), ("nest", "Nest of crossing beams", 1),
@@ -28,7 +29,7 @@ const BODIES: &[Move] = &[
     ("pearl", "White", 0), ("titanium", "Titanium", 0), ("polished", "Mirror steel", 1), ("sandstone", "Sandstone", 0), ("bronze-skin", "Bronze", 0), ("fairface", "Fair concrete", 0),
     ("black-skin", "Black metal", 0), ("fired-clay", "Fired clay", 0), ("cedar-skin", "Cedar", 0), ("gilt", "Gold", 1), ("white-marble", "White marble", 0),
 ];
-const BODY: [Mat; 11] = [Mat::Whitewash, Mat::Steel, Mat::Chrome, Mat::Limestone, Mat::Bronze, Mat::Concrete, Mat::DarkMetal, Mat::ClayTile, Mat::Timber, Mat::Gold, Mat::Marble];
+const BODY: [Mat; 11] = [Mat::Whitewash, Mat::Titanium, Mat::Chrome, Mat::Limestone, Mat::Bronze, Mat::Concrete, Mat::DarkMetal, Mat::ClayTile, Mat::Timber, Mat::Gold, Mat::Marble];
 const HOLES: &[Move] = &[("no-cuts", "Few", 0), ("long-cuts", "Long cuts", 0), ("round-lights", "Round windows", 0), ("great-window", "Great window", 0), ("tall-slots", "Tall slots", 0), ("scattered", "Scattered windows", 0)];
 const BASES: &[Move] = &[("flush", "Level with the ground", 0), ("grand-steps", "Podium with a grand stair", 0), ("grass-bank", "Grass bank", 0), ("glass-lobby", "Raised on a glass lobby", 0), ("stilts", "Raised on slanted columns", 1), ("stone-table", "Low stone table", 0)];
 const PLACES: &[Move] = &[("harbour", "Harbour point", 0), ("mirror-pool", "Reflecting pool", 0), ("great-plaza", "Paved plaza", 0), ("landscape", "Park", 0), ("city-corner", "City corner", 0), ("desert-edge", "Desert", 0), ("riverside", "River bank", 0)];
@@ -74,11 +75,15 @@ fn fit(p: &Vec<usize>) -> f64 {
         24 => &[6, 1, 2, 4, 5],
         25 => &[2, 8],
         26 => &[8, 2, 9, 10],
-        _ => &[0, 2, 1],
+        27 => &[0, 2, 1],
+        28 => &[4, 6, 7, 9, 5, 10, 3],
+        29 => &[6, 1, 2, 9, 0],
+        30 => &[0, 2, 8],
+        _ => &[7, 9, 2],
     };
     s += if good.contains(&coat) { 4.0 } else { -2.0 };
     // Sheets that touch the ground stay there.
-    if [0, 1, 2, 9, 13, 14, 15, 17, 18, 23, 27].contains(&mass) && [3, 4].contains(&base) {
+    if [0, 1, 2, 9, 13, 14, 15, 17, 18, 23, 27, 30, 31].contains(&mass) && [3, 4].contains(&base) {
         s -= 9.0;
     }
     if [6, 11, 25, 26].contains(&mass) && [3, 4].contains(&base) {
@@ -229,7 +234,7 @@ fn clad(m: &mut Model, c: &Cx, s: &Shell, k: usize, lu: f64, lv: f64, keep: Keep
                     continue;
                 }
                 let mut mat = if glassy { Mat::Glazing } else { c.mat };
-                if glassy && (holed || k == 9 && noise(i as f64 * 1.3, j as f64 * 1.7, c.seed) > 0.66 || k == 11 && i % 5 == 4) {
+                if glassy && (holed || k == 11 && i % 5 == 4) {
                     mat = c.mat;
                 }
                 if glassy && c.lit && noise(i as f64 * 2.3, j as f64 * 3.1, c.seed + 5) > 0.63 {
@@ -293,10 +298,10 @@ fn clad(m: &mut Model, c: &Cx, s: &Shell, k: usize, lu: f64, lv: f64, keep: Keep
             // Joints are thin lines, a little darker than the panels.
             let j_ = if k == 2 { c.metal } else { Mat::Granite };
             for j in 0..ends {
-                s.rib(m, j_, j, 0, 1, 0.05, 0.03, &ok);
+                s.rib(m, j_, j, 0, 1, 0.06, 0.16, &ok);
             }
             for i in 1..rows {
-                strap_row(m, j_, s, i, 0.05, &ok);
+                strap_row(m, j_, s, i, 0.06, &ok);
             }
             if k == 8 {
                 for i in 0..rows {
@@ -361,8 +366,11 @@ fn clad(m: &mut Model, c: &Cx, s: &Shell, k: usize, lu: f64, lv: f64, keep: Keep
         }
         9 => {
             for j in 0..ends {
-                s.rib(m, c.mat, j, 1, 1, 0.34, 0.5, &ok);
-                s.rib(m, c.mat, j, -1, 1, 0.34, 0.5, &ok);
+                for lean in [1, -1] {
+                    if s.closed || lean > 0 && j < cols || lean < 0 && j > 0 {
+                        web(m, c.mat, s, j as i64, lean, 0.34, 0.5, keep);
+                    }
+                }
             }
         }
         10 => {
@@ -437,13 +445,37 @@ fn clad(m: &mut Model, c: &Cx, s: &Shell, k: usize, lu: f64, lv: f64, keep: Keep
     }
 }
 
+/// A slanted bar that climbs one column a row, and turns back at an edge.
+fn web(m: &mut Model, mat: Mat, s: &Shell, from: i64, way: i64, w: f64, d: f64, keep: Keep) {
+    let n = s.cols() as i64;
+    let (mut at, mut way) = (from, way);
+    for i in 0..s.rows() {
+        if !s.closed && (at + way < 0 || at + way > n) {
+            way = -way;
+        }
+        let to = at + way;
+        let (a, b) = if s.closed { (at.rem_euclid(n) as usize, to.rem_euclid(n) as usize) } else { (at as usize, to as usize) };
+        let (p, q) = (s.p[i][a], s.p[i + 1][b]);
+        if keep(mix(p, q, 0.5)) {
+            let (np, nq) = (s.n[i][a], s.n[i + 1][b]);
+            let go = unit(sub(q, p));
+            let (sp, sq) = (mul(unit(cross(go, np)), w * 0.5), mul(unit(cross(go, nq)), w * 0.5));
+            let (op, oq) = (add(p, mul(np, d)), add(q, mul(nq, d)));
+            m.quad(mat, sub(op, sp), add(op, sp), add(oq, sq), sub(oq, sq));
+            m.quad(mat, add(op, sp), add(p, sp), add(q, sq), add(oq, sq));
+            m.quad(mat, sub(p, sp), sub(op, sp), sub(oq, sq), sub(q, sq));
+        }
+        at = to;
+    }
+}
+
 /// A fine line along a row.
 fn strap_row(m: &mut Model, mat: Mat, s: &Shell, i: usize, w: f64, ok: &dyn Fn(usize, usize) -> bool) {
     for j in 0..s.cols() {
         if !ok(i, j) || !ok(i - 1, j) {
             continue;
         }
-        let up = |j: usize, k: f64| add(s.off(i, j, 0.03), mul(unit(sub(s.p[i][j], s.p[i - 1][j])), k * w));
+        let up = |j: usize, k: f64| add(s.off(i, j, 0.08), mul(unit(sub(s.p[i][j], s.p[i - 1][j])), k * w));
         m.quad(mat, up(j, -0.5), up(j + 1, -0.5), up(j + 1, 0.5), up(j, 0.5));
     }
 }
@@ -495,7 +527,7 @@ fn cushions(m: &mut Model, c: &Cx, s: &Shell, lu: f64, lv: f64, keep: Keep) {
             let n = out(s, uu, vv);
             let top = add(o, mul(n, w * 0.2));
             let half = |q: usize| mix(top, pt(s, at(q).0, at(q).1, 0.0), 0.62);
-            let clear = noise(i as f64 * 1.7, j as f64 * 2.9, c.seed) > 0.5;
+            let clear = noise(i as f64 * 1.7, j as f64 * 2.9, c.seed) > if c.mat == Mat::Whitewash { 2.0 } else { 0.72 };
             let mat = if c.lit && noise(i as f64 * 3.1, j as f64, c.seed) > 0.6 { Mat::Lamp } else if clear { Mat::Glazing } else { film };
             m.el(Kind::CurtainWall, "air cushion");
             for q in 0..6 {
@@ -509,7 +541,7 @@ fn cushions(m: &mut Model, c: &Cx, s: &Shell, lu: f64, lv: f64, keep: Keep) {
             m.el(Kind::Beam, "cushion frame");
             for q in 0..3 {
                 let (a, b) = (pt(s, at(q).0, at(q).1, 0.02), pt(s, at(q + 1).0, at(q + 1).1, 0.02));
-                m.limb(c.mat, a, b, w * 0.042, w * 0.042, 5);
+                m.limb(if c.mat == Mat::Titanium { Mat::Steel } else { c.mat }, a, b, w * 0.05, w * 0.05, 5);
             }
         }
     }
@@ -1336,7 +1368,7 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
                 }
                 let sp = Spine::new(line.clone(), &|_| p3(cos(a), sin(a), 0.4));
                 let w = r * 0.045;
-                sweep(m, if [Mat::Steel, Mat::Chrome, Mat::DarkMetal].contains(&c.mat) { Mat::Whitewash } else { c.mat }, &sp, &|t| {
+                sweep(m, if [Mat::Titanium, Mat::Chrome, Mat::DarkMetal].contains(&c.mat) { Mat::Whitewash } else { c.mat }, &sp, &|t| {
                     let e = 0.3 + 0.9 * sin(limit(0.08 + t * 0.9, 0.0, 1.0) * PI);
                     vec![(-w * 0.5, -w * e), (w * 0.5, -w * e), (w * 0.12, w * e * 1.2), (-w * 0.12, w * e * 1.2)]
                 }, 0);
@@ -1487,7 +1519,7 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
             for f in 0..levels {
                 for i in 0..3i64 {
                     for j in 0..3i64 {
-                        if f >= 2 && noise(i as f64 * 3.0 + f as f64, j as f64 * 5.0, c.seed) > 0.56 || (i + j) % 4 == 3 {
+                        if f >= 2 && noise(i as f64 * 3.0 + f as f64, j as f64 * 5.0, c.seed) > 0.64 {
                             continue;
                         }
                         let (x, y) = ((i as f64 - 1.0) * step + (j as f64 - 1.0) * step * 0.5, (j as f64 - 1.0) * step * 0.866);
@@ -1677,6 +1709,107 @@ fn mass(m: &mut Model, c: &Cx, kind: usize, k: usize, rng: &mut Rng) -> Foot {
             boxed(m, &Cx { hole: 0, cap: 400.0, ..*c }, 7, r * 0.04, r * 0.04, 0.0, r * 0.2, r * 0.13, h * 0.17, 0.3);
             foot(r * 0.9, r * 0.8, false, r * 0.5)
         }
+        28 => {
+            let d = r * (0.62 + 0.3 * c.k[0]);
+            boxed(m, &Cx { cap: 5200.0, ..*c }, k, 0.0, 0.0, 0.0, r * 0.94, d, h, 0.0);
+            foot(r * 0.98, d + 2.0, false, d)
+        }
+        29 => {
+            // The plan turns as it climbs, thin at the middle, wide at the top.
+            let sh = face(m, c, k, true, h * 1.15, TAU * r * 0.7, 16, &whole, &|u, v| {
+                let g = v * TAU;
+                let w = 0.60 + 0.34 * (2.0 * u - 0.86) * (2.0 * u - 0.86);
+                let four = 1.0 + 0.16 * cos(4.0 * (g - 0.5 - 0.9 * u)) * (0.4 + 0.6 * mag(2.0 * u - 1.0));
+                let q = r * w * four;
+                p3(q * cos(g) + r * 0.14 * sin(u * PI), q * 0.86 * sin(g) - r * 0.1 * u * u, h * u * (1.0 + 0.05 * cos(g - 1.0)))
+            });
+            lid(m, c.mat, &sh, 0.0);
+            foot(r * 0.98, r * 0.9, true, r * 0.72)
+        }
+        30 => {
+            // The wave starts behind the hall, climbs over it and ends in a tip.
+            let line = |t: f64| p3(0.0, r * (0.72 - 1.55 * t), h * (0.03 + 0.97 * sin(min(1.0, t * 1.55) * PI * 0.5)) * (1.0 - 0.34 * smooth(limit((t - 0.62) / 0.38, 0.0, 1.0))));
+            let top = |u: f64, v: f64, e: f64| {
+                let s = 2.0 * u - 1.0;
+                let w = r * (0.34 * (1.0 - v) + 0.03) * (1.0 + 0.5 * sin(v * PI));
+                let p = line(v);
+                p3(p.x + w * s, p.y, p.z - e - 0.35 * w * s * s)
+            };
+            let up = face(m, c, k, false, r * 0.8, r * 2.4, 10, &whole, &|u, v| top(u, v, 0.0));
+            m.el(Kind::Vault, "wave");
+            up.lining(m, c.mat, r * 0.035, 0, up.cols());
+            hem(m, c.mat, &up, r * 0.035);
+            // Two sails lean on the hall from the sides.
+            for s in [-1.0, 1.0] {
+                sheet(m, c, k, h * 0.9, r * 1.3, 0.6, &|u, v| {
+                    let v = if s > 0.0 { 1.0 - v } else { v };
+                    let g = lerp(-2.7, 0.35, v);
+                    let q = r * (0.72 - 0.34 * u * u) * (1.0 - 0.1 * v);
+                    p3(s * -q * cos(g + 1.1) * 0.95, q * sin(g + 1.1) * 0.8 + r * 0.08, h * 0.7 * u * sin(limit(v * 1.12, 0.0, 1.0) * PI) + 0.02)
+                });
+            }
+            let hall = |g: f64, u: f64| { let q = r * 0.44 * root(max(0.0, 1.0 - u * u)); p3(q * cos(g), q * sin(g) + r * 0.05, h * 0.62 * u) };
+            face(m, c, k, true, h * 0.9, r * 2.4, 12, &whole, &|u, v| hall(v * TAU, u * 0.999));
+            foot(r * 0.9, r * 0.86, true, r * 0.5)
+        }
+        31 => {
+            // One spine of glass. Ribs rise on both sides and run on as wings.
+            let (a, b) = (r * 0.92, r * 0.36);
+            let n = 34;
+            for s in [-1.0, 1.0] {
+                for i in 0..n {
+                    let x = lerp(-0.96, 0.96, i as f64 / (n - 1) as f64);
+                    let q = root(max(0.0, 1.0 - x * x));
+                    let (y0, zt) = (-s * b * q, h * (0.26 + 0.34 * q));
+                    let reach_ = r * (0.10 + 0.52 * q * q);
+                    let mut line = Vec::new();
+                    for t in 0..15 {
+                        let e = t as f64 / 14.0;
+                        if e < 0.5 {
+                            let u = e * 2.0;
+                            line.push(p3(a * x, y0 * (1.0 - 0.86 * u * u), zt * sin(u * PI * 0.5)));
+                        } else {
+                            let u = (e - 0.5) * 2.0;
+                            line.push(p3(a * x * (1.0 + 0.06 * u), y0 * 0.14 + s * reach_ * u, zt + (h - zt) * u * (0.55 + 0.45 * u) * (0.45 + 0.55 * q)));
+                        }
+                    }
+                    let sp = Spine::new(line, &|_| p3(1.0, 0.0, 0.05));
+                    m.el(Kind::Beam, "wing rib");
+                    let w = r * 0.011;
+                    sweep(m, if c.mat == Mat::DarkMetal { Mat::DarkMetal } else { Mat::Whitewash }, &sp, &|t| { let e = w * (2.6 - 2.1 * t); vec![(-e, -w * 0.5), (e, -w * 0.5), (e, w * 0.5), (-e, w * 0.5)] }, 0);
+                }
+                m.el(Kind::CurtainWall, "glass between ribs");
+                let mut g = Vec::new();
+                for i in 0..13 {
+                    let u = i as f64 / 12.0;
+                    let mut row = Vec::new();
+                    for j in 0..n {
+                        let x = lerp(-0.96, 0.96, j as f64 / (n - 1) as f64);
+                        let q = root(max(0.0, 1.0 - x * x));
+                        row.push(p3(a * x, -s * b * q * (1.0 - 0.86 * u * u) * 0.985, h * (0.26 + 0.34 * q) * sin(u * PI * 0.5) * 0.99));
+                    }
+                    g.push(row);
+                }
+                m.grid(if c.lit { Mat::Lamp } else { Mat::Glazing }, &g, false, 1);
+            }
+            // The slot along the ridge opens to the sky.
+            m.el(Kind::Roof, "skylight");
+            let mut g = Vec::new();
+            for s in [-1.0, 1.0] {
+                let mut row = Vec::new();
+                for j in 0..n {
+                    let x = lerp(-0.96, 0.96, j as f64 / (n - 1) as f64);
+                    let q = root(max(0.0, 1.0 - x * x));
+                    row.push(p3(a * x, s * b * q * 0.14, h * (0.26 + 0.34 * q)));
+                }
+                g.push(row);
+            }
+            m.grid(Mat::Glazing, &g, false, 1);
+            m.el(Kind::Slab, "kerb");
+            let sp = Spine::path(72, &|t| p3(a * cos(t * TAU), b * 1.03 * sin(t * TAU), 0.0));
+            sweep(m, Mat::Granite, &sp, &|_| slab(-0.7, 0.0, 0.7, 0.9), 0);
+            foot(a * 1.04, r * 0.62, true, b)
+        }
         _ => {
             // A tube that grows as it winds, like the shell of a nautilus.
             let turns = 1.75;
@@ -1852,17 +1985,20 @@ fn stand(m: &mut Model, c: &Cx, base: usize, f: &Foot, lit: usize) -> f64 {
 
 /// Glass doors in a frame that reaches out of the wall, under a thin roof.
 fn doors(m: &mut Model, c: &Cx, y: f64, z: f64) {
-    let (w, d, t) = (6.4, 3.4, 4.0);
+    let w = limit(c.r * 0.12, 2.6, 6.4);
+    let (d, t) = (w * 0.5, limit(c.h * 0.16, 2.9, 4.0));
+    let n = (w * 1.25 + 0.5) as usize;
     m.el(Kind::CurtainWall, "entrance");
     for x in [-w, w] {
         m.cube(Mat::Glazing, x - 0.06, -y - d, z, x + 0.06, -y + 4.0, z + t);
     }
     m.el(Kind::Door, "glass doors");
-    for i in 0..8 {
-        let x = -w + (i as f64 + 0.5) * w / 4.0;
-        m.cube(Mat::Glazing, x - w / 8.0 + 0.07, -y - d, z + 0.05, x + w / 8.0 - 0.07, -y - d + 0.06, z + 2.6);
-        m.cube(c.metal, x - w / 8.0, -y - d - 0.03, z, x - w / 8.0 + 0.1, -y - d + 0.1, z + t);
-        m.cube(Mat::Chrome, x + w / 8.0 - 0.26, -y - d - 0.1, z + 0.8, x + w / 8.0 - 0.2, -y - d - 0.04, z + 1.9);
+    for i in 0..n {
+        let e = w / n as f64;
+        let x = -w + (i as f64 + 0.5) * 2.0 * e;
+        m.cube(Mat::Glazing, x - e + 0.07, -y - d, z + 0.05, x + e - 0.07, -y - d + 0.06, z + 2.6);
+        m.cube(c.metal, x - e, -y - d - 0.03, z, x - e + 0.1, -y - d + 0.1, z + t);
+        m.cube(Mat::Chrome, x + e - 0.26, -y - d - 0.1, z + 0.8, x + e - 0.2, -y - d - 0.04, z + 1.9);
     }
     m.cube(Mat::Glazing, -w, -y - d, z + 2.7, w, -y - d + 0.05, z + t);
     m.cube(c.metal, -w, -y - d - 0.04, z + 2.58, w, -y - d + 0.1, z + 2.72);
@@ -1956,10 +2092,10 @@ fn place(m: &mut Model, c: &Cx, kind: usize, l: &Lot, reach: f64, rng: &mut Rng)
             }
         }
     }
-    if green || kind == 2 || kind == 5 {
+    if green || kind == 5 {
         let to = -s;
         m.el(Kind::Road, "path");
-        for (x0, k) in [(0.0, 0.0), (-a * 0.75, 0.22), (a * 0.75, -0.22)] {
+        for (x0, k) in [(0.0, 0.0), (-a * 0.75, 0.0), (a * 0.75, 0.0)] {
             let mut last: Option<(V3, V3)> = None;
             for i in 0..21 {
                 let t = i as f64 / 20.0;
@@ -2037,6 +2173,17 @@ fn place(m: &mut Model, c: &Cx, kind: usize, l: &Lot, reach: f64, rng: &mut Rng)
             for _ in 0..70 {
                 let (x, y) = (rng.range(-a * 3.0, a * 3.0), n + rng.range(8.0, a * 1.6));
                 m.tree(x, y, -0.05, rng.range(7.0, 13.0), if palms { 2 } else { 0 }, rng);
+            }
+        }
+    }
+    // A belt of woods closes the view.
+    if kind != 4 {
+        m.leaves = 90;
+        for _ in 0..260 {
+            let (t, q) = (rng.range(-0.35, PI + 0.35), a * rng.range(1.7, 4.6) + 40.0);
+            let (x, y) = (q * cos(t), n * 0.6 + q * 0.8 * sin(t));
+            if (kind != 0 || y > n + 6.0) && (kind != 6 || y > -s + 8.0) && noise(x * 0.012, y * 0.012, c.seed) > 0.42 {
+                m.tree(x, y, -0.05, rng.range(8.0, 16.0), if palms { 2 } else if rng.chance(0.15) { 1 } else { 0 }, rng);
             }
         }
     }

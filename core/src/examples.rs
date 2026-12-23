@@ -15,7 +15,7 @@ use crate::space;
 /// Word, name, place, type, the two sizes and the moves.
 pub type Example = (&'static str, &'static str, &'static str, &'static str, i32, i32, &'static str);
 
-pub const EXAMPLES: [Example; 100] = [
+pub const EXAMPLES: [Example; 127] = [
     // Towers.
     ("shanghai-tower", "Shanghai Tower", "Shanghai", "tower", 128, 62, "triangle,taper,twist,cleft,single,glass,slant"),
     ("turning-torso", "Turning Torso", "Malmo", "tower", 54, 34, "square,drums,twist,whole,single,cells,pergola"),
@@ -42,11 +42,9 @@ pub const EXAMPLES: [Example; 100] = [
     ("one-thousand", "One Thousand Museum", "Miami", "tower", 62, 40, "bar,shoulders,upright,whole,single,cells,garden,whitewash"),
     ("omniturm", "Omniturm", "Frankfurt", "tower", 45, 40, "square,prism,sway,whole,single,glass,pergola"),
     ("telus", "Vancouver House", "Vancouver", "tower", 49, 40, "triangle,flare,ease,whole,single,chequer,garden"),
-    ("nakagin", "Nakagin Capsule Tower", "Tokyo", "arcology", 60, 150, "linked,windows,closed,capsules,square-foot,bare,pale"),
     ("bahrain-wtc", "Bahrain World Trade Center", "Manama", "tower", 50, 60, "leaf,needle,upright,whole,ladder,shelves,mast"),
     ("grove", "Grove at Grand Bay", "Miami", "tower", 20, 40, "square,prism,turn,whole,family,balconies,garden"),
     ("jinling", "Raffles City Chongqing", "Chongqing", "tower", 70, 60, "ellipse,prism,bow,whole,skydeck,shelves,garden"),
-    ("wangjing", "Wangjing SOHO", "Beijing", "tower", 42, 60, "ellipse,gherkin,upright,whole,family,wave-shelves,dome"),
     // Houses and smaller works.
     ("fallingwater", "Fallingwater", "Pennsylvania", "house", 3, 17, "free,straight,eaves,ribbon,bare,wall-stone,with-plaster,plain"),
     ("farnsworth", "Farnsworth House", "Illinois", "house", 1, 20, "block,straight,flat,whole-glass,bare,trim-white,plain"),
@@ -88,14 +86,8 @@ pub const EXAMPLES: [Example; 100] = [
     ("sunniberg", "Lupu Bridge", "Shanghai", "bridge", 46, 550, "straight-line,basket,road-deck,white-steel"),
     ("nanpu", "Nanpu Bridge", "Shanghai", "bridge", 46, 423, "spiral-line,fan-stays,mast-h,road-deck,concrete"),
     // Joined buildings, giants and proposals.
-    ("cctv", "CCTV Headquarters", "Beijing", "arcology", 234, 220, "loop,lattice,closed,alone,square-foot,bare,silver"),
-    ("linked-hybrid", "Linked Hybrid", "Beijing", "sky-city", 100, 260, "linked,windows,closed,alone,lagoon,roof-farm,silver"),
     ("marina-bay", "Marina Bay Sands", "Singapore", "tower", 57, 70, "bar,bell,bow,whole,skydeck,shelves,garden"),
-    ("interlace", "The Interlace", "Singapore", "tower", 24, 70, "bar,prism,fan,gardens,kiss,planted,garden"),
-    ("guangzhou-circle", "Guangzhou Circle", "Guangzhou", "arcology", 200, 180, "hoop,floors,closed,alone,lagoon,bare,copper"),
     ("grande-arche", "Gateway arches", "Suzhou and elsewhere", "arcology", 300, 200, "gate,curtain,closed,alone,square-foot,bare,silver"),
-    ("palace-of-soviets", "Biosphere", "Montreal", "arcology", 200, 220, "orb,hex,closed,alone,lagoon,bare,silver"),
-    ("sphere-vegas", "Great spheres", "Las Vegas and elsewhere", "arcology", 200, 260, "orb,louvres,closed,alone,square-foot,bare,dark"),
     ("shukhov", "Shukhov Tower", "Moscow", "arcology", 260, 150, "waisted,lattice,closed,alone,square-foot,spire,silver"),
     ("samarra", "Great Mosque minaret", "Samarra", "arcology", 200, 180, "ziggurat,windows,closed,alone,square-foot,bare,sand"),
     ("shimizu", "Shimizu Mega-City Pyramid", "Tokyo Bay, proposed", "arcology", 1200, 1200, "truss-pyramid,curtain,closed,alone,sea,bare,silver"),
@@ -108,7 +100,6 @@ pub const EXAMPLES: [Example; 100] = [
     ("hyperion", "Vertical farm towers", "Proposed", "sky-city", 420, 360, "linked,hex,closed,alone,mounds,turbines,cedar"),
     ("dragonfly", "Tree towers", "Proposed", "arcology", 600, 460, "tree,cellular,closed,alone,mounds,petal-crown,pale"),
     ("downtown-circle", "Downtown Circle", "Dubai, proposed", "sky-city", 550, 900, "ring-deck,hex,closed,alone,square-foot,bare,pale"),
-    ("nautilus-house", "Nautilus House", "Naucalpan", "arcology", 200, 300, "nautilus,cellular,closed,alone,mounds,bare,sand"),
     ("moses", "Tower of Babel", "after Bruegel, 1563", "arcology", 420, 420, "ziggurat,ribbed,bites,alone,mounds,bare,sand"),
     ("sky-mile", "Sky Mile Tower", "Tokyo Bay, proposed", "arcology", 1500, 420, "waisted,giant,breaks,orbit,sea,spire,silver"),
     // Space.
@@ -121,6 +112,42 @@ pub const EXAMPLES: [Example; 100] = [
     ("bishop", "Bishop ring", "Forrest Bishop, 1997", "space-station", 0, 2000, "open-ring,needle-hub,wire-arms,lakes,plates,ceramic-hull"),
     ("mars-science", "Domed Mars city", "Proposed", "space-colony", 0, 420, "domes,lattice-hull,forest,white-hull"),
     ("moon-village", "Moon village", "Proposed", "space-colony", 0, 320, "domes,plates,townland,ceramic-hull"),
+    ("sydney", "Sydney Opera House", "Sydney", "landmark", 62, 170, "sails,chevron-tiles,pearl,no-cuts,grand-steps,harbour,quiet,by-day"),
+    ("bilbao", "Guggenheim Museum", "Bilbao", "landmark", 54, 170, "crumple,shingles,titanium,no-cuts,stone-table,riverside,sculpture,by-day"),
+    ("aliyev", "Heydar Aliyev Center", "Baku", "landmark", 60, 230, "swoosh,seamless,pearl,no-cuts,flush,great-plaza,quiet,by-day"),
+    ("harbin", "Harbin Opera House", "Harbin", "landmark", 56, 230, "dune,seamless,pearl,no-cuts,flush,landscape,quiet,by-day"),
+    ("galaxy", "Galaxy SOHO", "Beijing", "landmark", 67, 250, "pebbles,bands,pearl,no-cuts,flush,city-corner,quiet,by-day"),
+    ("habitat", "Habitat 67", "Montreal", "landmark", 38, 200, "module-hill,board-marks,fairface,no-cuts,flush,riverside,quiet,by-day"),
+    ("lotus-temple", "Lotus Temple", "Delhi", "landmark", 34, 75, "lotus,seamless,white-marble,no-cuts,stone-table,landscape,quiet,by-day"),
+    ("birds-nest", "National Stadium", "Beijing", "landmark", 68, 320, "bowl,nest,titanium,no-cuts,flush,great-plaza,quiet,by-day"),
+    ("eden", "Eden Project", "Cornwall", "landmark", 50, 230, "biomes,cushions,titanium,no-cuts,flush,landscape,quiet,by-day"),
+    ("pompidou", "Centre Pompidou", "Paris", "landmark", 45, 166, "open-works,pipework,pearl,no-cuts,flush,great-plaza,quiet,by-day"),
+    ("future", "Museum of the Future", "Dubai", "landmark", 77, 100, "great-eye,script,titanium,no-cuts,grass-bank,city-corner,quiet,by-day"),
+    ("niteroi", "Contemporary Art Museum", "Niterói", "landmark", 17, 52, "saucer,seamless,pearl,no-cuts,flush,harbour,quiet,by-day"),
+    ("disney", "Walt Disney Concert Hall", "Los Angeles", "landmark", 46, 130, "crumple,seamless,polished,no-cuts,flush,city-corner,quiet,by-day"),
+    ("hemisferic", "Hemisfèric", "Valencia", "landmark", 28, 110, "eyelid,seamless,pearl,no-cuts,stone-table,mirror-pool,quiet,by-day"),
+    ("rom", "Royal Ontario Museum Crystal", "Toronto", "landmark", 37, 90, "crystal,seamless,titanium,no-cuts,flush,city-corner,quiet,by-day"),
+    ("selfridges", "Selfridges", "Birmingham", "landmark", 30, 100, "soft-block,sequins,titanium,no-cuts,flush,city-corner,quiet,by-day"),
+    ("qatar", "National Museum of Qatar", "Doha", "landmark", 40, 240, "rose-discs,seamless,sandstone,no-cuts,flush,desert-edge,quiet,by-day"),
+    ("brasilia", "Cathedral of Brasília", "Brasília", "landmark", 40, 66, "rib-crown,diamonds,pearl,no-cuts,flush,mirror-pool,quiet,by-day"),
+    ("atomium", "Atomium", "Brussels", "landmark", 102, 100, "atom,seamless,polished,no-cuts,flush,landscape,quiet,by-day"),
+    ("seattle", "Central Library", "Seattle", "landmark", 56, 90, "platforms,diamonds,titanium,no-cuts,flush,city-corner,quiet,by-day"),
+    ("new-museum", "New Museum", "New York", "landmark", 53, 34, "shifted-boxes,seamless,titanium,no-cuts,flush,city-corner,quiet,by-day"),
+    ("allianz", "Allianz Arena", "Munich", "landmark", 50, 250, "bowl,cushions,pearl,no-cuts,flush,great-plaza,quiet,by-day"),
+    ("dancing-house", "Dancing House", "Prague", "landmark", 40, 42, "dancers,seamless,fairface,scattered,flush,city-corner,quiet,by-day"),
+    ("cctv", "CCTV Headquarters", "Beijing", "landmark", 234, 190, "bent-loop,diamonds,titanium,no-cuts,flush,city-corner,quiet,by-day"),
+    ("guangzhou-circle", "Guangzhou Circle", "Guangzhou", "landmark", 138, 140, "coin,glass-ribs,gilt,no-cuts,flush,riverside,quiet,by-day"),
+    ("biosphere", "Biosphere", "Montreal", "landmark", 62, 76, "globe,diamonds,titanium,no-cuts,flush,landscape,quiet,by-day"),
+    ("sphere-vegas", "Sphere", "Las Vegas", "landmark", 112, 157, "globe,sequins,black-skin,no-cuts,flush,city-corner,quiet,glow-lines"),
+    ("interlace", "The Interlace", "Singapore", "landmark", 88, 250, "stacked-bars,bands,pearl,no-cuts,flush,landscape,quiet,by-day"),
+    ("linked-hybrid", "Linked Hybrid", "Beijing", "landmark", 68, 220, "bridged-towers,seamless,titanium,no-cuts,flush,mirror-pool,quiet,by-day"),
+    ("water-cube", "National Aquatics Centre", "Beijing", "landmark", 31, 177, "clear-box,cushions,titanium,no-cuts,flush,great-plaza,quiet,by-day"),
+    ("soumaya", "Museo Soumaya", "Mexico City", "landmark", 46, 70, "waist,sequins,titanium,no-cuts,grand-steps,city-corner,quiet,by-day"),
+    ("tenerife", "Auditorio de Tenerife", "Santa Cruz de Tenerife", "landmark", 58, 110, "great-wave,seamless,pearl,no-cuts,stone-table,harbour,quiet,by-day"),
+    ("oculus", "World Trade Center Oculus", "New York", "landmark", 46, 110, "wings,glass-ribs,pearl,no-cuts,flush,city-corner,quiet,by-day"),
+    ("nautilus-house", "Nautilus House", "Naucalpan", "landmark", 10, 30, "snail,seamless,pearl,no-cuts,flush,landscape,quiet,by-day"),
+    ("nakagin", "Nakagin Capsule Tower", "Tokyo", "landmark", 54, 45, "capsule-towers,seamless,pearl,no-cuts,flush,city-corner,quiet,by-day"),
+    ("wangjing", "Wangjing SOHO", "Beijing", "landmark", 200, 250, "pebbles,bands,titanium,no-cuts,flush,city-corner,quiet,by-day"),
 ];
 
 pub const GRAMMARS: [&Grammar; 5] = [&bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR, &estate::GRAMMAR, &landmark::GRAMMAR];
