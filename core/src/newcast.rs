@@ -8,7 +8,7 @@
 //! merged into one skin — and the wall and the moat are curves that follow
 //! where the stems stand, not a square drawn round them.
 
-use crate::art::{read as art_read, Field, GLASS, LOBES, POINT};
+use crate::art::{read as art_read, GLASS, LOBES, POINT};
 use crate::bloom::{body, planned_tower};
 use crate::gothic::{chained_bridge, spiked_parapet, Kit};
 use crate::grammar::{Grammar, Move};
@@ -184,8 +184,11 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
     // A keep of twelve to twenty storeys: tall enough that the stems round it
     // read as lesser, which is the whole of what a keep is.
     let storeys = limit(11.0 + floors as f64, 12.0, 20.0) as usize;
-    let ward = limit(wide * 0.5, 36.0, 110.0);
-    let core = limit(ward * 0.3, 15.0, 30.0);
+    let ward = limit(wide * 0.62, 70.0, 150.0);
+    // The keep is a planned tower, and a planned tower of this many storeys
+    // needs the width the engine gives one: narrower and its core, its stairs
+    // and the walk to them stop working.
+    let core = limit(ward * 0.46, 34.0, 56.0);
 
     // ------------------------------------------------------------- the site
     m.storey = 0;
@@ -235,7 +238,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
         4 => 7,
         _ => 6,
     };
-    let ring = ward * 0.62;
+    let ring = max(ward * 0.62, core * 0.92);
     let srad = limit(ring * 0.3, 5.0, 13.0);
     let mut stems: Vec<(V2, f64, f64)> = Vec::new();
     for i in 0..count {
