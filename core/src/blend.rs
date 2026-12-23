@@ -135,7 +135,7 @@ fn lay(g: &Shape, b: &Merged, rng: &mut Rng) -> (Vec<Vec<Vec<Cell>>>, f64) {
         order.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap());
         for (_, i) in order {
             let r = &b.rooms[i];
-            let need = r.area / g.deep;
+            let need = max(r.area / g.deep, 3.0);
             let mut to = (1.0e9, 0);
             for (k, x) in bins.iter().enumerate() {
                 let up = if g.floors > 1 { x.0 as f64 / (g.floors - 1) as f64 } else { r.up };
@@ -183,7 +183,7 @@ fn lay(g: &Shape, b: &Merged, rng: &mut Rng) -> (Vec<Vec<Vec<Cell>>>, f64) {
                 at += l;
             }
         }
-        let mut list: Vec<(Option<usize>, String, f64)> = best.iter().filter(|p| p.1 == k && !halls.contains(&p.0)).map(|p| (Some(p.0), b.rooms[p.0].name.clone(), b.rooms[p.0].area / g.deep)).collect();
+        let mut list: Vec<(Option<usize>, String, f64)> = best.iter().filter(|p| p.1 == k && !halls.contains(&p.0)).map(|p| (Some(p.0), b.rooms[p.0].name.clone(), max(b.rooms[p.0].area / g.deep, 3.0))).collect();
         // By the gate stands who receives; the garage opens to the passage.
         if g.wings[i].front && f == 0 {
             let first = x.2 < g.wings[i].long / 2.0;
@@ -196,7 +196,7 @@ fn lay(g: &Shape, b: &Merged, rng: &mut Rng) -> (Vec<Vec<Vec<Cell>>>, f64) {
         let mut sum: f64 = list.iter().map(|q| q.2).sum();
         // What is left over becomes roof terrace or common rooms.
         let top = f + 1 == g.floors && f > 0;
-        while free - sum > 0.32 * sum + 0.5 && free - sum > 3.4 {
+        while free - sum > 0.3 * sum + 0.5 && free - sum > 3.4 {
             let spare = free - sum;
             let last = spare < 15.0;
             let l = if last { spare } else { 11.0 };
@@ -329,7 +329,7 @@ fn fill(m: &mut Model, coat: &Coat, name: &str, r: [f64; 4], z: f64, h: f64, doo
         let mine: Vec<f64> = doors.iter().filter(|d| d.0 > q[0] && d.0 < q[2]).map(|d| d.0).collect();
         let big = q[2] - q[0];
         let great = match *one {
-            "great hall" if tall && big > 9.0 => "great hall",
+            "great hall" if tall && big > 11.5 => "great hall",
             "chapel" | "church" | "quiet room" if big > 6.0 => "chapel",
             "throne room" if big > 6.0 => "throne room",
             "armoury" => "armoury",
@@ -380,7 +380,7 @@ pub fn build(m: &mut Model, text: &str, rng: &mut Rng) -> f64 {
     let deep = limit(root(widest / 2.0), 6.9, 9.4);
     let pass = v[PASSAGE] + 0.35;
     let body = deep + pass;
-    let mut need: f64 = b.rooms.iter().map(|r| r.area / deep * if r.tall > 1 && floors > 1 { 2.0 } else { 1.0 }).sum();
+    let mut need: f64 = b.rooms.iter().map(|r| max(r.area / deep, 3.0) * if r.tall > 1 && floors > 1 { 2.0 } else { 1.0 }).sum();
     need *= 1.04;
     let ratio = rng.range(0.92, 1.28);
     let make = |s: f64, floors: usize| {
@@ -396,7 +396,7 @@ pub fn build(m: &mut Model, text: &str, rng: &mut Rng) -> f64 {
     let least = if n >= 3 { 11.0 } else { 9.0 };
     while floors > 1 && room_for(&make(least, floors)) > need * 1.45 {
         floors -= 1;
-        need = b.rooms.iter().map(|r| r.area / deep * if r.tall > 1 && floors > 1 { 2.0 } else { 1.0 }).sum();
+        need = b.rooms.iter().map(|r| max(r.area / deep, 3.0) * if r.tall > 1 && floors > 1 { 2.0 } else { 1.0 }).sum();
     }
     let mut s = least;
     let longest = b.rooms.iter().filter(|r| r.tall > 1).map(|r| r.area / deep).fold(0.0, max);
@@ -406,7 +406,7 @@ pub fn build(m: &mut Model, text: &str, rng: &mut Rng) -> f64 {
     let mut g = make(s, floors);
     let (mut cells, mut worst) = lay(&g, &b, rng);
     let mut round = 0;
-    while worst < 0.86 && round < 12 {
+    while worst < 0.86 && round < 24 {
         s += 1.5;
         round += 1;
         g = make(s, floors);

@@ -223,6 +223,44 @@ struct Seat {
     lean: [bool; 2],
 }
 
+/// The rear lot line behind a point, or nothing if a side line comes first,
+/// as it does where the lot leans.
+fn rear_of(l: &Lot, x: f64, y: f64) -> Option<(f64, f64)> {
+    let mut far = (1.0e9, 0.0);
+    let mut side = false;
+    for i in 0..l.p.len() {
+        let (u, v) = (l.p[i], l.p[(i + 1) % l.p.len()]);
+        if (u.x > x) != (v.x > x) {
+            let q = u.y + (v.y - u.y) * (x - u.x) / (v.x - u.x);
+            if q > y && q < far.0 {
+                far = (q, l.w[i]);
+                side = size_of(v.y - u.y) > 2.0 * size_of(v.x - u.x);
+            }
+        }
+    }
+    if side || far.0 > 1.0e8 { None } else { Some(far) }
+}
+
+/// How far a building leaves its lot, and how far back it reaches.
+fn reach_of(m: &mut Model, l: &Lot, at: V2) -> (f64, f64) {
+    m.close();
+    let (mut out, mut rear) = (0.0, -1.0e9);
+    for e in m.elems.iter() {
+        if e.kind != Kind::Wall && e.kind != Kind::CurtainWall && e.kind != Kind::Slab {
+            continue;
+        }
+        for r in e.ranges.iter() {
+            let b = &m.bufs[r.mat].pos;
+            for v in r.start..r.start + r.count {
+                let q = p2(b[v * 3] as f64 + at.x, b[v * 3 + 1] as f64 + at.y);
+                out = max(out, outside(l, q));
+                rear = max(rear, q.y);
+            }
+        }
+    }
+    (out, rear)
+}
+
 fn seat(l: &Lot, d: &District, front: f64, rear: f64, deep: f64) -> Option<Seat> {
     let mid = l.p[0].x + dist2(l.p[0], l.p[1]) / 2.0;
     let y0 = l.p[0].y + front;
@@ -287,7 +325,10 @@ fn seat(l: &Lot, d: &District, front: f64, rear: f64, deep: f64) -> Option<Seat>
         let from = if lean[0] { c[0] + a } else { x0 };
         let to = if lean[1] { c[1] - b } else { from + x1 - x0 };
         let x = lerp(from + 0.05, to - 0.05, i as f64 / 12.0);
-        let (y, w) = back(l, x, y0 + deep - 0.03);
+        let (y, w) = match rear_of(l, x, y0 + deep - 0.03) {
+            Some(v) => v,
+            None => continue,
+        };
         // A lot that runs through to a second street needs no rear yard there.
         least = min(least, if w > 12.0 { y - 0.05 - y0 - deep + rear } else { y - y0 - deep });
     }
@@ -1175,8 +1216,24 @@ pub fn build(m: &mut Model, parts: &str, rng: &mut Rng) -> f64 {
                 m.base.y += deep / 2.0;
                 let mut lock = moves::OPEN;
                 lock.pick[moves::JOIN] = Some(0);
-                let wish = tower::Wish { floors: p.stack.floors, width: root(p.stack.area / p.stack.floors as f64), homes: true, lock, reach: min(w, deep) / 2.0 - 2.6, podium: (0, 0.0, 0.0) };
-                top = planned::made(m, &wish, rng);
+                // Designs are tried until one stays on the lot and off the yard.
+                let wide = root(p.stack.area / p.stack.floors as f64);
+                let mut seed = rng.next();
+                let mut k = 1.0;
+                for t in 0..7 {
+                    let mut trial = Model::new();
+                    trial.lod = 1;
+                    trial.base = m.base;
+                    let wish = tower::Wish { floors: p.stack.floors, width: wide * k, homes: true, lock, reach: min(w, deep) / 2.0 - 2.6 - t as f64 * 0.5, podium: (0, 0.0, 0.0) };
+                    planned::made(&mut trial, &wish, &mut Rng::new(seed));
+                    let (out, rear) = reach_of(&mut trial, l, at);
+                    if out <= 0.2 && s.rear - max(0.0, rear - s.y1) >= 10.0 * FT || t == 6 {
+                        top = planned::made(m, &wish, &mut Rng::new(seed));
+                        break;
+                    }
+                    seed = rng.next();
+                    k -= 0.05;
+                }
             } else if p.way == Way::House {
                 m.base.x += w / 2.0;
                 m.base.y += deep / 2.0;

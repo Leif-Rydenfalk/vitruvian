@@ -1404,7 +1404,7 @@ fn read(text: &str, seed: u64) -> Vec<Graft> {
             // A host carries only so much detail.
             if let Some(part) = compose::part(&one, 58.0) {
                 much += part.model.triangles();
-                if much > 800_000 {
+                if much > 620_000 {
                     much -= part.model.triangles();
                     continue;
                 }
