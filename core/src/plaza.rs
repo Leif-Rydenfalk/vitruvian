@@ -67,7 +67,6 @@ fn clear(m: &Model, from: &Vec<usize>, to: &Vec<usize>, f: &mut Field) {
 
 /// Lays out what the buildings leave of a lot.
 pub fn lay(m: &mut Model, p: &Plan, r: [f64; 4], from: &Vec<usize>, to: &Vec<usize>, green: f64, rng: &mut Rng) {
-    let step = 1.4;
     let (mut x0, mut y0, mut x1, mut y1) = (1.0e9, 1.0e9, -1.0e9, -1.0e9);
     for i in 0..9 {
         let t = i as f64 / 8.0;
@@ -78,6 +77,10 @@ pub fn lay(m: &mut Model, p: &Plan, r: [f64; 4], from: &Vec<usize>, to: &Vec<usi
             y1 = max(y1, q.y);
         }
     }
+    // A park that fills a district is seen from afar, so its net is coarser.
+    let big = root((x1 - x0) * (y1 - y0)) / 230.0;
+    let step = 1.4 * limit(big, 1.0, 2.1);
+    let green = green / limit(big, 1.0, 2.1);
     let (n, k) = (((x1 - x0) / step) as usize + 2, ((y1 - y0) / step) as usize + 2);
     let mut near = Field { x: x0, y: y0, step, n, m: k, v: vec![0.0; n * k] };
     clear(m, from, to, &mut near);

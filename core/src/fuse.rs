@@ -1661,7 +1661,16 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
             let st = planned::invent(None, 6.0, 0.1, rng);
             let mut hm = home::preset("luxury", 17.0, 4, 3, 2, &Vec::new(), home::fabric(""));
             hm.shape = home::Shape::Block;
-            let plan = home::plan(&hm, if m.lod == 0 { 700 } else { 250 }, rng);
+            let effort = if m.lod == 0 { 4000 } else { 400 };
+            let mut plan = home::plan(&hm, effort, rng);
+            for _ in 0..3 {
+                if plan.broken > 0 && m.lod == 0 {
+                    let other = home::plan(&hm, effort, rng);
+                    if other.broken < plan.broken {
+                        plan = other;
+                    }
+                }
+            }
             let half = max(plan.w, plan.d) / 2.0 + 16.0;
             for (sx, sy) in [(-1.0, -0.55), (1.0, -0.55), (-1.0, 0.55), (1.0, 0.55)] {
                 let x = free[if sx > 0.0 { 0 } else { 1 }] + plan.w / 2.0 + 4.0;
