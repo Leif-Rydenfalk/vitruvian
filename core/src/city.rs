@@ -1078,18 +1078,7 @@ pub fn skyline(m: &mut Model, a: &Asks, rng: &mut Rng) {
             m.tint = rng.range(-90.0, 90.0) as i8;
             let wall = [Mat::Whitewash, Mat::Concrete, Mat::Limestone, Mat::Plaster, Mat::Steel][rng.below(5)];
             if h > 50.0 {
-                // Bands of glass and floor, enough to give a scale.
-                let bands = (h / 8.0) as usize;
-                let g = if rng.chance(0.5) { 0.6 } else { 0.25 };
-                m.cube(Mat::Glazing, -w, -d, 0.0, w, d, h);
-                if r < 900.0 {
-                    for b in 0..bands {
-                        let z = h * (b + 1) as f64 / bands as f64;
-                        m.cube(wall, -w - g, -d - g, z - 2.4, w + g, d + g, z);
-                    }
-                } else {
-                    m.cube(wall, -w - 0.4, -d - 0.4, h * 0.94, w + 0.4, d + 0.4, h);
-                }
+                crate::metro::block(m, w, d, 0.0, h, if r < 900.0 { 8.0 } else { 16.0 }, rng);
             } else {
                 m.cube(wall, -w, -d, 0.0, w, d, h);
                 if r < 700.0 {

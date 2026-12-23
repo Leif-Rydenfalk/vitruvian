@@ -42,6 +42,10 @@ fn fit(p: &Vec<usize>, span: f64) -> f64 {
     if heavy && (line == 3 || line == 4 || line == 7) {
         s -= 7.0;
     }
+    // Arches of masonry stand under a line that keeps its level.
+    if carry == 10 && line > 3 {
+        s -= 12.0;
+    }
     if line == 5 && [2, 3, 4, 5, 6].contains(&carry) || line == 6 && [2, 5, 7, 8, 12, 13].contains(&carry) {
         s -= 7.0;
     }
@@ -514,7 +518,12 @@ fn arch(m: &mut Model, s: &Site, d: &Spine, q: [f64; 2], from: f64, to: f64, lea
     pts
 }
 
-pub fn build(m: &mut Model, text: &str, span: f64, high: f64, rng: &mut Rng) -> f64 {
+pub fn build(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) -> f64 {
+    span(m, text, wide, high, rng, true)
+}
+
+/// The bridge, with water and banks if `site` is set.
+pub fn span(m: &mut Model, text: &str, span: f64, high: f64, rng: &mut Rng, site: bool) -> f64 {
     let p = GRAMMAR.design(&GRAMMAR.read(text), &|p| fit(p, span), rng);
     let (line, carry, tower, use_, edge) = (p[0], p[1], p[2], p[3], p[4]);
     let wide = match use_ {
@@ -902,7 +911,9 @@ pub fn build(m: &mut Model, text: &str, span: f64, high: f64, rng: &mut Rng) -> 
         }
         let _ = count;
     }
-    land(m, &decks, line == 7, half, &s, rng);
+    if site {
+        land(m, &decks, line == 7, half, &s, rng);
+    }
     m.fact("Length", format!("{} m", l as i64));
     m.fact("Main span", format!("{} m", span as i64));
     m.fact("Clearance", format!("{} m", high as i64));

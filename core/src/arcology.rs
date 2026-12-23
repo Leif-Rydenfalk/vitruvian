@@ -63,6 +63,7 @@ struct Site {
     h: f64,
     look: Look,
     seed: u64,
+    pods: bool,
 }
 
 /// Rows and columns that keep cells near a size, within what is worth drawing.
@@ -96,6 +97,20 @@ fn gone(cut: usize, seed: u64, u: f64, v: f64) -> bool {
 /// One body: skin, and gardens where the skin is open.
 fn body(m: &mut Model, sh: &Shell, skin_: usize, cut: usize, s: &Site, rng: &mut Rng) {
     let (r, c) = (sh.rows() as f64, sh.cols() as f64);
+    if s.pods {
+        // Plugged into the surface, and square to it.
+        m.el(Kind::Wall, "capsules");
+        let w = max(3.0, s.r * 0.026);
+        let n = limit(r * c / 22.0, 12.0, 150.0) as usize;
+        for i in 0..n {
+            let (u, v) = (0.05 + 0.88 * (i as f64 + 0.5) / n as f64, (i as f64 * 0.381966) % 1.0);
+            let k = w * rng.range(0.8, 1.25);
+            m.tint = rng.range(-90.0, 90.0) as i8;
+            m.bar(s.look.frame, sh.on(u, v, -k), sh.on(u, v, k * 1.8), k * 1.5, k * 1.3);
+            m.tint = 0;
+            m.bar(Mat::Glazing, sh.on(u, v, k * 1.75), sh.on(u, v, k * 1.85), k * 1.2, k);
+        }
+    }
     skin(m, sh, skin_, &s.look, &|i, j| !gone(cut, s.seed, (i as f64 + 0.5) / r, (j as f64 + 0.5) / c));
     if cut == 0 {
         return;
@@ -145,8 +160,12 @@ fn lid(m: &mut Model, mat: Mat, sh: &Shell) {
 }
 
 /// A tube with floors around a line, `a` across and `b` high.
-fn tube(m: &mut Model, line: &Vec<V3>, closed: bool, a: f64, b: f64, box_: f64, skin_: usize, cut: usize, s: &Site, rng: &mut Rng) {
-    let sp = Spine::new(line.clone(), &|_| p3(0.03, 0.05, 1.0));
+fn tube(m: &mut Model, line: &Vec<V3>, about: Option<V3>, a: f64, b: f64, box_: f64, skin_: usize, cut: usize, s: &Site, rng: &mut Rng) {
+    let sp = Spine::new(line.clone(), &|i| match about {
+        // A line that stands up turns its back to a middle.
+        Some(c) => unit(sub(line[i], c)),
+        None => p3(0.03, 0.05, 1.0),
+    });
     let (rows, cols) = net(sp.long(), TAU * (a + b) * 0.55, s);
     let cols = max(8.0, cols as f64) as usize;
     let l = sp.long();
@@ -157,7 +176,6 @@ fn tube(m: &mut Model, line: &Vec<V3>, closed: bool, a: f64, b: f64, box_: f64, 
         let f = |x: f64| if x < 0.0 { -root(-x) } else { root(x) };
         sp.point(u * l, a * lerp(c, f(c), box_), b * lerp(d, f(d), box_))
     });
-    let _ = closed;
     body(m, &sh, skin_, cut, s, rng);
 }
 
@@ -180,6 +198,11 @@ fn street(m: &mut Model, a: V3, b: V3, w: f64, s: &Site) {
 }
 
 pub fn build(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) -> f64 {
+    raise(m, text, wide, high, rng, true)
+}
+
+/// The structure, with ground and a city around it if `site` is set.
+pub fn raise(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng, site: bool) -> f64 {
     let p = GRAMMAR.design(&GRAMMAR.read(text), &|p| fit(p, high), rng);
     let (form, skin_, cut, link, foot, top) = (p[0], p[1], p[2], p[3], p[4], p[5]);
     let mat = MATS[p[6]];
@@ -187,7 +210,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) -> 
     let seed = rng.next();
     let (r, h) = (wide * 0.5, high);
     let deep = max(1.0, max(h / 260.0, wide / 200.0));
-    let s = Site { r, h, seed, look: Look { frame: mat, metal, glass: Mat::Glazing, deep, seed } };
+    let s = Site { r, h, seed, look: Look { frame: mat, metal, glass: Mat::Glazing, deep, seed }, pods: link == 3 };
     let lift = if foot == 2 { h * 0.06 } else { 0.0 };
     m.place(0.0, 0.0, lift, 0.0);
     // Where the top stands, and the widest radius at a height, for the links.
@@ -244,7 +267,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) -> 
                                 p3(x + w * cos(g), y + w * sin(g), o.z + tall * u)
                             })
                         };
-                        body(m, &sh, skin_, 0, &Site { r, h, seed, look: Look { frame: mat, metal, glass: Mat::Glazing, deep: 1.2, seed } }, rng);
+                        body(m, &sh, skin_, 0, &Site { r, h, seed, look: Look { frame: mat, metal, glass: Mat::Glazing, deep: 1.2, seed }, pods: false }, rng);
                         lid(m, Mat::Grass, &sh);
                     }
                 }
@@ -310,7 +333,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) -> 
                 }
             }
             line.push(line[0]);
-            tube(m, &line, true, r * 0.2, r * 0.2, 0.85, skin_, cut, &s, rng);
+            tube(m, &line, Some(p3(0.0, 0.0, h * 0.5)), r * 0.2, r * 0.2, 0.85, skin_, cut, &s, rng);
             peak = (p3(-q * 0.42, -q * 0.42, h + r * 0.18), r * 0.1);
         }
         3 => {
@@ -362,7 +385,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) -> 
                         line.push(p3(r * 0.74 * cos(a), r * 0.74 * sin(a), z + h * 0.03 * sin(2.0 * a + k1 * 6.0)));
                     }
                     line[96] = line[0];
-                    tube(m, &line, true, r * 0.13, h * 0.035, 0.6, skin_, 0, &s, rng);
+                    tube(m, &line, None, r * 0.13, h * 0.035, 0.6, skin_, 0, &s, rng);
                 }
             } else {
                 for i in 0..n {
@@ -390,7 +413,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) -> 
                 let e = sin(PI * t);
                 line.push(p3(-q * c * (0.86 + 0.14 * e), (k0 - 0.5) * r * 0.5 * c, h * 0.93 * root(e) * (0.94 + 0.06 * e)));
             }
-            tube(m, &line, false, r * 0.17, r * 0.12, 0.5, skin_, cut, &s, rng);
+            tube(m, &line, Some(p3(0.0, 0.0, h * 0.2)), r * 0.17, r * 0.12, 0.5, skin_, cut, &s, rng);
             peak = (p3(0.0, 0.0, h * 0.93 + r * 0.1), r * 0.1);
         }
         8 => {
@@ -570,7 +593,9 @@ pub fn build(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) -> 
     links(m, link, skin_, &s, &girth, rng);
     crown(m, top, peak.0, max(peak.1, r * 0.03), &s, rng);
     m.place(0.0, 0.0, 0.0, 0.0);
-    ground(m, foot, foot_r, lift, form == 14, &s, rng);
+    if site {
+        ground(m, foot, foot_r, lift, form == 14, &s, rng);
+    }
     m.fact("Height of the structure", format!("{} m", (peak.0.z + lift) as i64));
     m.fact("Width", format!("{} m", wide as i64));
     GRAMMAR.describe(m, &p);
@@ -645,28 +670,12 @@ fn links(m: &mut Model, kind: usize, skin_: usize, s: &Site, girth: &Vec<f64>, r
                     line.push(p3(q * cos(a), q * sin(a), h * f + q * tilt * cos(a - phase)));
                 }
                 line[96] = line[0];
-                tube(m, &line, true, r * 0.07, r * 0.035, 0.3, skin_, 0, s, rng);
+                tube(m, &line, None, r * 0.07, r * 0.035, 0.3, skin_, 0, s, rng);
                 for i in 0..6 {
                     let k = i * 16;
                     let o = line[k];
                     street(m, mul3(o, 0.94), p3(o.x * g(f) * 0.9 / q, o.y * g(f) * 0.9 / q, h * f), 2.0 + r * 0.012, s);
                 }
-            }
-        }
-        3 => {
-            m.el(Kind::Wall, "capsules");
-            let n = 170;
-            for i in 0..n {
-                let t = 0.06 + 0.84 * i as f64 / n as f64;
-                let a = i as f64 * 2.399963 + phase;
-                let w = max(3.0, r * 0.028) * rng.range(0.8, 1.25);
-                let q = g(t);
-                let o = p3(q * cos(a), q * sin(a), h * t);
-                let d = p3(cos(a), sin(a), 0.0);
-                m.tint = rng.range(-90.0, 90.0) as i8;
-                m.bar(s.look.frame, sub(o, mul(d, w)), add(o, mul(d, w * 1.8)), w * 1.5, w * 1.3);
-                m.tint = 0;
-                m.bar(Mat::Glazing, add(o, mul(d, w * 1.75)), add(o, mul(d, w * 1.85)), w * 1.2, w);
             }
         }
         4 => {

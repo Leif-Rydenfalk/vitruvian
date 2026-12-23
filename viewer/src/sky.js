@@ -106,3 +106,109 @@ export function sky(dir, { disc = false, width = 1024, turbidity = 2.6 } = {}) {
   t.userData = { sun, low }
   return t
 }
+
+const mix = (a, b, t) => a + (b - a) * t
+const step = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+
+/**
+ * The sky away from Earth: `orbit` with the planet below, `Moon` with it far
+ * off, or `Mars` with its dust. Same sunlight and same texture layout.
+ */
+export function heavens(kind, dir, { disc = false, width = 2048 } = {}) {
+  const height = width / 2
+  const data = new Float32Array(width * height * 4)
+  const mars = kind === 'Mars'
+  const low = mars ? 0.35 : 0
+  const sun = mars ? [1, 0.86, 0.7] : [1, 0.98, 0.95]
+  // The planet, as seen: where its middle is, and how wide it looks.
+  const c = new THREE.Vector3(...(kind === 'orbit' ? [0.42, -0.72, -0.62] : [0.5, 0.3, -0.8])).normalize()
+  const wide = kind === 'orbit' ? 0.86 : 0.05
+  const D = 1 / Math.sin(wide)
+  const soil = mars ? [0.3, 0.155, 0.085] : [0.2, 0.2, 0.2]
+  const spots = []
+  const size = 0.0075
+  for (let j = 0, k = 0; j < height; j++) {
+    const phi = ((j + 0.5) / height - 0.5) * Math.PI
+    const y = Math.sin(phi), r = Math.cos(phi)
+    for (let i = 0; i < width; i++, k += 4) {
+      const a = ((i + 0.5) / width - 0.5) * 2 * Math.PI
+      const x = r * Math.cos(a), z = r * Math.sin(a)
+      const cg = Math.min(1, Math.max(-1, x * dir.x + y * dir.y + z * dir.z))
+      let R = 0, G = 0, B = 0
+      if (mars) {
+        // Dust scatters red forward and leaves blue around the sun.
+        const haze = 0.42 + 0.5 * Math.exp(-Math.max(0, y) * 3.2)
+        const near = Math.pow(Math.max(0, cg), 24)
+        R = haze * 0.78 + near * 0.35
+        G = haze * 0.56 + near * 0.5
+        B = haze * 0.38 + near * 0.72
+      } else {
+        const s = hash(i * 1.37 + 0.5, j * 2.11 + 0.5)
+        // Fewer texels near the poles, where they crowd together.
+        if (s > 1 - 0.0016 * r) {
+          const b = 0.25 + 5 * Math.pow(hash(j + 0.3, i + 0.7), 9)
+          const warm = hash(i + 9.1, j + 3.7)
+          R = b * (0.75 + 0.35 * warm)
+          G = b * 0.88
+          B = b * (1.15 - 0.4 * warm)
+        }
+        const band = Math.exp(-Math.pow((x * 0.5 + y * 0.62 - z * 0.6) * 4.2, 2))
+        const dust = band * Math.pow(cloud(x * 5 + 8, y * 5 + z * 4 + 8), 2) * 0.1
+        R += dust
+        G += dust * 0.9
+        B += dust * 0.95
+        const q = x * c.x + y * c.y + z * c.z
+        const off = Math.acos(Math.min(1, Math.max(-1, q))) - wide
+        if (off < 0) {
+          const b = D * q
+          const t = b - Math.sqrt(Math.max(0, 1 - D * D + b * b))
+          const nx = x * t - c.x * D, ny = y * t - c.y * D, nz = z * t - c.z * D
+          const day = step(-0.08, 0.35, nx * dir.x + ny * dir.y + nz * dir.z)
+          const f = kind === 'orbit' ? 1 : 0.6
+          const land = step(0.5, 0.56, cloud(nx * 2.6 * f + ny * 1.4 + 20, nz * 2.6 * f - ny * 1.7 + 20))
+          const dry = cloud(nx * 7 + 40, nz * 7 + ny * 5 + 40)
+          const w = cloud(nx * 5 + 2.4 * cloud(nz * 4 + 9, ny * 4 + 9) + 60, nz * 6 + ny * 5 + 60)
+          const white = step(0.47, 0.68, w)
+          const rim = Math.pow(1 - Math.max(0, -(nx * x + ny * y + nz * z)), 3)
+          R = mix(mix(0.012, mix(0.09, 0.32, dry), land), 0.92, white)
+          G = mix(mix(0.05, mix(0.13, 0.25, dry), land), 0.94, white)
+          B = mix(mix(0.16, mix(0.05, 0.13, dry), land), 0.97, white)
+          R = mix(R, 0.3, rim * 0.8) * day * 0.95
+          G = mix(G, 0.55, rim * 0.8) * day * 0.95
+          B = mix(B, 1.05, rim * 0.8) * day * 0.95
+        } else if (kind === 'orbit') {
+          const lit = step(-0.35, 0.5, (x - c.x * q) * dir.x + (y - c.y * q) * dir.y + (z - c.z * q) * dir.z)
+          const glow = Math.exp(-off * 42) * lit
+          R += glow * 0.16
+          G += glow * 0.42
+          B += glow * 1.05
+        }
+      }
+      if (kind !== 'orbit' && y < 0) {
+        const t = Math.min(1, -y * 30)
+        const e = 0.3 + 0.9 * dir.y
+        R = mix(R, soil[0] * e, t)
+        G = mix(G, soil[1] * e, t)
+        B = mix(B, soil[2] * e, t)
+      }
+      if (cg > Math.cos(size)) spots.push([k, r])
+      data[k] = R
+      data[k + 1] = G
+      data[k + 2] = B
+      data[k + 3] = 1
+    }
+  }
+  const solid = spots.reduce((a, [, r]) => a + r, 0) * ((Math.PI / height) * ((2 * Math.PI) / width))
+  const lit = disc ? (SUN * (1 - 0.6 * low)) / solid : 6
+  for (const [k] of spots) for (let q = 0; q < 3; q++) data[k + q] += lit * sun[q]
+  const t = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.FloatType)
+  t.mapping = THREE.EquirectangularReflectionMapping
+  t.minFilter = t.magFilter = THREE.LinearFilter
+  t.wrapS = THREE.RepeatWrapping
+  t.needsUpdate = true
+  t.userData = { sun, low }
+  return t
+}

@@ -17,6 +17,7 @@ pub mod home;
 pub mod kit;
 pub mod layout;
 pub mod math;
+pub mod metro;
 pub mod model;
 pub mod moves;
 pub mod modern;

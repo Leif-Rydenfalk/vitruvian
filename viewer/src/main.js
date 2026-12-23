@@ -22,7 +22,7 @@ const catalogue = await ask('load', new URL('core.wasm', document.baseURI).href)
   $('#tag').textContent = `The generator did not load (${e.message}). Reload the page to try again.`
   throw e
 })
-const { entries, styles, rules, house, families, frames, metals, designs } = catalogue
+const { entries, styles, rules, house, families, frames, metals, designs, grammars, examples } = catalogue
 const stage = new Stage($('#view'), $('#photo'), catalogue.materials, exposure)
 const isHouse = e => e.group === 'Houses'
 const styled = e => ['Homes', 'Houses', 'Work and public'].includes(e.group) && e.style
@@ -66,6 +66,26 @@ for (const group of new Set(entries.map(e => e.group))) {
     $('#types').append(b)
   }
 }
+// Examples: real and proposed works, read as recipes of moves.
+const like = id => examples.find(e => e[0] === id)
+const kindFor = id => (/^bridge/.test(id) ? 'bridge' : ['arcology', 'sky-city', 'space-elevator'].includes(id) ? 'arcology' : /^space/.test(id) ? 'space' : entries.find(e => e.id === id).group === 'Towers' ? 'tower' : 'house')
+for (const [kind, title] of [['tower', 'After real towers'], ['house', 'After real houses'], ['bridge', 'After real bridges'], ['arcology', 'After giants and visions'], ['space', 'After space studies']]) {
+  const h = document.createElement('h3')
+  h.textContent = title
+  $('#types').append(h)
+  for (const [id, name, place, type, floors, width] of examples.filter(e => kindFor(e[3]) === kind)) {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.textContent = name
+    b.title = place
+    b.dataset.like = id
+    b.onclick = () => {
+      $('#index').classList.remove('open')
+      choose(type, { floors, width, moves: `like:${id}`, style: kind === 'house' ? 'invented' : '' })
+    }
+    $('#types').append(b)
+  }
+}
 $('#find').oninput = ev => {
   const q = ev.target.value.trim().toLowerCase()
   let head
@@ -77,16 +97,15 @@ $('#find').oninput = ev => {
       any = false
       continue
     }
-    const e = entries.find(x => x.id === el.dataset.id)
-    el.hidden = !`${e.name} ${e.place} ${e.group}`.toLowerCase().includes(q)
+    el.hidden = !`${el.textContent} ${el.title} ${head.textContent}`.toLowerCase().includes(q)
     any ||= !el.hidden
   }
   head.hidden = !any
 }
 for (const s of styles) $('#style').add(new Option(s === 'invented' ? 'Designed for this one' : s[0].toUpperCase() + s.slice(1).replace('-', ' '), s))
 
-function choose(id) {
-  Object.assign(spec, { kind: id, style: '', seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: '', build: '', climate: '', axis: '', rooms: '', moves: '' })
+function choose(id, more) {
+  Object.assign(spec, { kind: id, style: '', seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: '', build: '', climate: '', axis: '', rooms: '', moves: '' }, more)
   make(false)
 }
 
@@ -129,9 +148,11 @@ async function make(keep) {
   drawExtras()
   const now = ++turn
   const wanted = request()
-  $('#name h2').textContent = entry.name
-  $('#name p').textContent = entry.place
-  for (const b of $('#types').querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.id === spec.kind)
+  const after = words().filter(w => w.startsWith('like:')).map(w => like(w.slice(5))).filter(Boolean)
+  const title = after.length ? after.map(e => e[1]).join(' × ') : entry.name
+  $('#name h2').textContent = title
+  $('#name p').textContent = after.length ? (after.length > 1 ? 'Crossed by the engine' : `Study after the work, ${after[0][2]}`) : entry.place
+  for (const b of $('#types').querySelectorAll('button')) b.setAttribute('aria-current', after.length ? after.some(e => e[0] === b.dataset.like) : b.dataset.id === spec.kind)
   document.body.classList.add('busy')
   const made = await ask('build', wanted).catch(e => say(`This one could not be built (${e.message}). Try another variation.`))
   if (now !== turn) return
@@ -144,9 +165,9 @@ async function make(keep) {
   if (stage.ghost) stage.setGhost(false)
   stage.show(model, back)
   history.replaceState(null, '', `#${new URLSearchParams(wanted)}`)
-  document.title = `${entry.name}, Vitruvian`
+  document.title = `${title}, Vitruvian`
   cut = null
-  $('#ruler').hidden = stage.settlement
+  $('#ruler').hidden = noRuler()
   $('#cut').max = stage.box.max.z.toFixed(2)
   $('#cut').value = $('#cut').max
   press('#walk', false)
@@ -170,9 +191,10 @@ const say = t => ($('#tag').textContent = t)
 const press = (id, on) => $(id).setAttribute('aria-pressed', on)
 const pressed = id => $(id).getAttribute('aria-pressed') === 'true'
 
-// The section ruler.
+// The section ruler, for what has storeys or stands up.
+const noRuler = () => stage.settlement || stage.setting !== 'Earth' || kindOf() === 'bridge'
 function drawRuler() {
-  if (!model || stage.settlement) return
+  if (!model || noRuler()) return
   const svg = $('#ruler svg')
   const { clientWidth: w, clientHeight: h } = svg.parentElement
   const top = stage.box.max.z
@@ -266,9 +288,10 @@ const kinds = {
   tower: [...families.map(([name, ...list]) => ({ name, list })), { name: 'Frame', list: frames.map(f => [f, sentence(f)]) }],
   // The outline and plan line have controls of their own.
   house: house.map(([name, ...list], i) => ({ name, list, quiet: i < 2 })),
+  ...Object.fromEntries(grammars.map(g => [g.id, g.families.map(([name, ...list]) => ({ name, list }))])),
 }
-const totals = { tower: designs, house: house.reduce((n, f) => n * (f.length - 1), 1) }
-const kindOf = () => (entry.group === 'Towers' ? 'tower' : 'house')
+const totals = { tower: designs, house: house.reduce((n, f) => n * (f.length - 1), 1), ...Object.fromEntries(grammars.map(g => [g.id, g.count])) }
+const kindOf = () => kindFor(entry.id)
 for (const kind in kinds) {
   for (const f of kinds[kind]) {
     if (f.quiet) continue
@@ -293,9 +316,14 @@ function drawDesign() {
   const number = Number(fact[1].split(' ')[0])
   $('#number').value = number.toLocaleString('en')
   for (const k in kinds) for (const f of kinds[k]) if (f.label) f.label.hidden = k !== kind
+  // Any example of the same kind can be crossed with this one.
+  const mates = words().filter(w => w.startsWith('like:')).map(w => w.slice(5))
+  $('#cross').replaceChildren(new Option('Nothing', ''), ...examples.filter(e => kindFor(e[3]) === kind && e[0] !== mates[0]).map(e => new Option(e[1], e[0])))
+  $('#cross').value = mates[1] ?? ''
+  $('#cross').classList.toggle('set', !!mates[1])
   // Take the number apart, last family first. A tower's frame and trim lead.
   let n = number - 1
-  const sized = kind === 'tower' ? kinds.tower.slice(0, 7) : kinds.house
+  const sized = kind === 'tower' ? kinds.tower.slice(0, 7) : kinds[kind]
   const pick = []
   for (let f = sized.length - 1; f >= 0; f--) {
     pick[f] = n % sized[f].list.length
@@ -310,6 +338,14 @@ function drawDesign() {
     select.value = list.map(l => l[0]).find(id => fixed.includes(id)) || ''
     select.classList.toggle('set', !!select.value)
   })
+}
+$('#cross').onchange = e => {
+  const mates = words().filter(w => w.startsWith('like:'))
+  const own = words().filter(w => !w.startsWith('like:') && !/^\d+$/.test(w))
+  // A design without an example is crossed as the design that it is.
+  const first = mates[0] ?? (own.length ? null : `like:${examples.find(x => kindFor(x[3]) === kindOf() && x[0] !== e.target.value)[0]}`)
+  spec.moves = [first, e.target.value && `like:${e.target.value}`, ...own].filter(Boolean).join(',')
+  make(true)
 }
 const numbered = n => {
   spec.moves = n ? String(n) : ''

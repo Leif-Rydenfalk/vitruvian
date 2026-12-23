@@ -32,7 +32,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, settled: bool, rng: &mut Rng)
         lock[0] = Some(11);
     }
     let fit = |p: &Vec<usize>| -> f64 {
-        let mut s = 0.0;
+        let mut s = if p[7] == 0 { 1.6 } else { 0.0 };
         if (p[0] == 11) != settled {
             s -= 40.0;
         }
@@ -796,7 +796,7 @@ fn domes(m: &mut Model, r: f64, p: &Vec<usize>, k: &Look, rng: &mut Rng) -> f64 
         let (o, q) = (*o, *q);
         let flat = rng.range(0.62, 0.95);
         let at = |g: f64, a: f64, e: f64| p3(o.x + (q + e) * cos(g) * cos(a), o.y + (q + e) * cos(g) * sin(a), 1.2 + (q + e) * flat * sin(g));
-        let s = Shell::new(20, 40, true, &|u, v| at(u * PI * 0.498, v * TAU, 0.0));
+        let s = Shell::new(12, 28, true, &|u, v| at(u * PI * 0.498, v * TAU, 0.0));
         m.el(Kind::Window, "dome");
         s.sheet(m, Mat::Glass, 0.0);
         let look = Look { frame: k.frame, metal: k.metal, glass: Mat::Glass, deep: max(0.5, q * 0.03), seed };
