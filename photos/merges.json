@@ -372,10 +372,6 @@
     "hash": "kind=city-quarter&seed=5&moves=like:arkitekthogskolan"
    },
    {
-    "note": "Another block by the same rules",
-    "hash": "kind=city-quarter&seed=31&moves=folded-panels"
-   },
-   {
     "note": "The mall merged with a dark castle",
     "hash": "kind=merged&seed=1&parts=mall,dark"
    },
