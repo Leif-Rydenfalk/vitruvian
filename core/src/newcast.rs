@@ -296,20 +296,22 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
         m.el(Kind::Terrain, "moat");
         let was = m.tint;
         m.tint = -36;
-        let bank = widened(&line, 1.3);
-        let bed = widened(&line, 1.09);
+        // The far bank is the ground itself, cut: it keeps the colour of the
+        // site, or the castle ends up standing on a plate of bare earth.
+        let bank = widened(&line, 1.14);
+        let bed = widened(&line, 1.05);
         for i in 0..steps {
             let j = (i + 1) % steps;
             // Water on one side only when the word asks for it.
             if p[MOAT] == 3 && !(i > steps / 2 && i < steps * 7 / 8) {
                 continue;
             }
-            m.quad(Mat::Earth, p3(bank[i].x, bank[i].y, -0.04), p3(bank[j].x, bank[j].y, -0.04), p3(bed[j].x, bed[j].y, deep), p3(bed[i].x, bed[i].y, deep));
+            m.quad(base, p3(bank[i].x, bank[i].y, -0.04), p3(bank[j].x, bank[j].y, -0.04), p3(bed[j].x, bed[j].y, deep), p3(bed[i].x, bed[i].y, deep));
             m.quad(Mat::Concrete, p3(bed[i].x, bed[i].y, deep), p3(bed[j].x, bed[j].y, deep), p3(line[j].x, line[j].y, 0.06), p3(line[i].x, line[i].y, 0.06));
             if p[MOAT] != 2 {
                 m.el(Kind::Terrain, "moat water");
                 let wl = deep * 0.26;
-                m.quad(Mat::Water, p3(bed[i].x * 1.14, bed[i].y * 1.14, wl), p3(bed[j].x * 1.14, bed[j].y * 1.14, wl), p3(bed[j].x, bed[j].y, wl), p3(bed[i].x, bed[i].y, wl));
+                m.quad(Mat::Water, p3(bed[i].x * 1.085, bed[i].y * 1.085, wl), p3(bed[j].x * 1.085, bed[j].y * 1.085, wl), p3(bed[j].x, bed[j].y, wl), p3(bed[i].x, bed[i].y, wl));
                 m.quad(Mat::Water, p3(bed[i].x, bed[i].y, wl), p3(bed[j].x, bed[j].y, wl), p3(line[j].x * 0.994, line[j].y * 0.994, wl), p3(line[i].x * 0.994, line[i].y * 0.994, wl));
                 m.el(Kind::Terrain, "moat");
             }
@@ -552,7 +554,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
     top = max(top, gh + ward * 0.08);
 
     // The frame holds the castle and the water round it, and nothing else.
-    let hold = (ring + srad * 1.25) * 1.1;
+    let hold = (ring + srad * 1.25) * 1.02;
     m.focus = Some([-hold, -hold, deep, hold, hold, max(top, high)]);
     m.fact("Keep", format!("{} storeys, {} m across, {} stems", storeys, (kr * 2.0) as i64, count));
     max(top, high)
