@@ -581,13 +581,13 @@ fn court(m: &mut Model, l: &Lot, sort: usize, rng: &mut Rng) {
             }
             m.el(Kind::Railing, "net");
             let (p, q) = if up { (p2(l.x - b - 0.6, l.y), p2(l.x + b + 0.6, l.y)) } else { (p2(l.x, l.y - b - 0.6), p2(l.x, l.y + b + 0.6)) };
-            let l = along(p, q);
-            m.block(Mat::Whitewash, &l, 0.0, l.l, -0.02, 0.02, 0.9, 0.96);
-            for j in 0..(l.l / 0.16) as usize {
-                m.block(Mat::DarkMetal, &l, 0.16 * j as f64, 0.16 * j as f64 + 0.012, -0.004, 0.004, 0.08, 0.9);
+            let net = along(p, q);
+            m.block(Mat::Whitewash, &net, 0.0, net.l, -0.02, 0.02, 0.9, 0.96);
+            for j in 0..(net.l / 0.16) as usize {
+                m.block(Mat::DarkMetal, &net, 0.16 * j as f64, 0.16 * j as f64 + 0.012, -0.004, 0.004, 0.08, 0.9);
             }
             for j in 0..6 {
-                m.block(Mat::DarkMetal, &l, 0.0, l.l, -0.004, 0.004, 0.1 + 0.15 * j as f64, 0.112 + 0.15 * j as f64);
+                m.block(Mat::DarkMetal, &net, 0.0, net.l, -0.004, 0.004, 0.1 + 0.15 * j as f64, 0.112 + 0.15 * j as f64);
             }
             m.el(Kind::Railing, "court fence");
             let c = [p2(l.x - w, l.y - d), p2(l.x + w, l.y - d), p2(l.x + w, l.y + d), p2(l.x - w, l.y + d)];

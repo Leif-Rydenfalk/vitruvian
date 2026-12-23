@@ -455,15 +455,18 @@ function tick(now) {
 }
 function stopDay() {
   if (!day) return
+  $('#sun').value = day.sun
   day = null
   stage.setPeople(null)
+  stage.setCut(null)
+  clock()
+  stage.light()
   $('#day').hidden = true
   press('#live', false)
 }
 $('#live').onclick = async () => {
   if (day) {
     stopDay()
-    if (pressed('#ghost')) $('#ghost').click()
     return
   }
   const list = await ask('living')
@@ -478,13 +481,15 @@ $('#live').onclick = async () => {
     li.append(b, document.createElement('span'))
     return li
   }))
-  day = { t: 6.4 * 3600, on: !matchMedia('(prefers-reduced-motion: reduce)').matches, last: performance.now() }
+  day = { sun: $('#sun').value, t: 6.9 * 3600, on: !matchMedia('(prefers-reduced-motion: reduce)').matches, last: performance.now() }
   $('#play').textContent = day.on ? 'Pause' : 'Play'
   $('#day').hidden = false
   panel = false
   drawPanel()
   press('#live', true)
-  if (!pressed('#ghost') && !stage.walk) $('#ghost').click()
+  // The roof lifts off, as on a doll's house.
+  const roof = model.storeys.at(-1)
+  if (!stage.walk && roof) stage.setCut(roof[0] + Math.min(2.1, roof[1] * 0.75))
   drawHour()
   requestAnimationFrame(tick)
   say('People follow the doors and stairs of the plan. Their habits are assumed.')

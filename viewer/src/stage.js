@@ -125,6 +125,10 @@ export class Stage {
     if (this.people) this.root.remove(this.people.root), this.people.dispose()
     this.people = list ? new People(list) : null
     if (this.people) this.root.add(this.people.root)
+    // Every moment is a new picture, so each one has to be light.
+    this.renderer.shadowMap.autoUpdate = !list
+    this.renderer.shadowMap.needsUpdate = true
+    this.resize()
     this.moved()
   }
 
@@ -307,6 +311,7 @@ export class Stage {
     Object.assign(this.sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: r * 6 })
     this.sun.shadow.camera.updateProjectionMatrix()
     this.sun.shadow.normalBias = r / 1400
+    this.renderer.shadowMap.needsUpdate = true
     const lit = `${this.time} ${this.setting ?? 'Earth'}`
     if (this.lit !== lit) {
       this.lit = lit
@@ -487,6 +492,9 @@ export class Stage {
   resize() {
     const { clientWidth: w, clientHeight: h } = this.canvas.parentElement
     if (!w || !h) return
+    const fine = this.people ? 1 : Math.min(devicePixelRatio, 2)
+    this.renderer.setPixelRatio(fine)
+    this.composer.setPixelRatio(fine)
     this.renderer.setSize(w, h, false)
     this.composer.setSize(w, h)
     this.camera.aspect = w / h

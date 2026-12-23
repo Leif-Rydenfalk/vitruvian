@@ -21,7 +21,12 @@ export class People {
       const g = new THREE.Group()
       const coat = new THREE.Mesh(body, new THREE.MeshStandardMaterial({ color, roughness: 0.85 }))
       coat.castShadow = true
-      g.add(coat, new THREE.Mesh(head, skin))
+      // A pale figure shows through whatever stands in front.
+      const veil = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.3, depthFunc: THREE.GreaterDepth, depthWrite: false })
+      const [a, b] = [new THREE.Mesh(body, veil), new THREE.Mesh(head, veil)]
+      a.renderOrder = b.renderOrder = 5
+      g.rotation.order = 'ZXY'
+      g.add(coat, new THREE.Mesh(head, skin), a, b)
       g.userData.color = `#${color.toString(16).padStart(6, '0')}`
       this.root.add(g)
       return g
@@ -45,6 +50,11 @@ export class People {
       const k = line[b] > line[a] ? Math.min(1, (t - line[a]) / (line[b] - line[a])) : 0
       const g = this.figures[i]
       g.position.set(...[1, 2, 3].map(j => line[a + j] + (line[b + j] - line[a + j]) * k))
+      // Sleepers lie on the bed.
+      const rests = line[a + 1] === line[b + 1] && line[a + 2] === line[b + 2]
+      const asleep = rests && this.doing(i, t)[1].startsWith('Sleep')
+      g.rotation.x = asleep ? -Math.PI / 2 : 0
+      if (asleep) g.position.z += 0.72
       const x = line[b + 1] - line[a + 1]
       const y = line[b + 2] - line[a + 2]
       if (Math.hypot(x, y) > 0.05) g.rotation.z = Math.atan2(y, x) - Math.PI / 2
