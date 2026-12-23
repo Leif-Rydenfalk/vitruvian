@@ -218,6 +218,9 @@ struct Seat {
     rear: f64,
     /// Open strips at the sides, 0 where it stands on the line.
     gap: [f64; 2],
+    /// Sides that follow a lot line which is not square to the street. The
+    /// plan is drawn at the least width and widened to the lines at the end.
+    lean: [bool; 2],
 }
 
 fn seat(l: &Lot, d: &District, front: f64, rear: f64, deep: f64) -> Option<Seat> {
@@ -226,12 +229,23 @@ fn seat(l: &Lot, d: &District, front: f64, rear: f64, deep: f64) -> Option<Seat>
     let mut most = [0.0, 0.0, 0.0, 0.0];
     let (mut lo, mut hi) = ([1.0e9, -1.0e9], [1.0e9, -1.0e9]);
     let mut n = 0;
+    let mut thin = 1.0e9;
+    let mut calm = [true, true];
+    let mut was = [0.0, 0.0];
     for i in 0..25 {
         let y = y0 + 0.03 + (deep - 0.06) * i as f64 / 24.0;
         let c = cut(l, mid, y)?;
         lo = [min(lo[0], c[0]), max(lo[1], c[0])];
         hi = [min(hi[0], c[1]), max(hi[1], c[1])];
         most = [most[0] + c[2], most[1] + c[3], 0.0, 0.0];
+        thin = min(thin, c[1] - c[0]);
+        for k in 0..2 {
+            // A line may lean by a third; a step in it is a corner.
+            if i > 0 && size_of(c[k] - was[k]) > 0.33 * deep / 24.0 {
+                calm[k] = false;
+            }
+            was[k] = c[k];
+        }
         n += 1;
     }
     let street = [most[0] / n as f64 > 12.0, most[1] / n as f64 > 12.0];
@@ -239,17 +253,27 @@ fn seat(l: &Lot, d: &District, front: f64, rear: f64, deep: f64) -> Option<Seat>
     let left = if d.side[1] > 0.0 || (d.side[0] > 0.0 && (lo[1] - lo[0] >= hi[1] - hi[0])) { d.side[0] * FT } else { 0.0 };
     let right = if d.side[1] > 0.0 || (d.side[0] > 0.0 && left == 0.0) { d.side[0] * FT } else { 0.0 };
     // A wall stands on the line, or leaves at least 5 feet open.
-    let inset = |need: f64, wander: f64, street: bool| {
-        if need > 0.0 { max(need, 5.0 * FT) } else if wander > 0.16 && !street { 5.0 * FT } else { 0.0 }
+    let inset = |need: f64, wander: f64, street: bool, calm: bool| {
+        if need > 0.0 { max(need, 5.0 * FT) } else if wander > 0.16 && !street && !calm { 5.0 * FT } else { 0.0 }
     };
-    let (a, b) = (inset(left, lo[1] - lo[0], street[0]), inset(right, hi[1] - hi[0], street[1]));
+    let (a, b) = (inset(left, lo[1] - lo[0], street[0], calm[0]), inset(right, hi[1] - hi[0], street[1], calm[1]));
+    let mut lean = [calm[0] && lo[1] - lo[0] > 0.02, calm[1] && hi[1] - hi[0] > 0.02];
     let (mut x0, mut x1) = (lo[1] + a, hi[0] - b);
+    if lean[0] || lean[1] {
+        // The least width between the lines, wherever it is.
+        let w = if lean[0] && lean[1] { thin - a - b } else { x1 - x0 };
+        x1 = x0 + w;
+        if (hi[1] - lo[0] - a - b) > w * 1.5 {
+            return None;
+        }
+    }
     let mut gap = [a, b];
     if x1 - x0 > 58.0 {
         let spare = x1 - x0 - 58.0;
         if spare > 5.0 * FT {
             x1 -= spare;
             gap[1] += spare;
+            lean[1] = false;
         }
     }
     if x1 - x0 < 5.0 {
@@ -267,7 +291,92 @@ fn seat(l: &Lot, d: &District, front: f64, rear: f64, deep: f64) -> Option<Seat>
         return None;
     }
     x0 += 0.001;
-    Some(Seat { x0, x1, y0, y1: y0 + deep, side: street, rear: least, gap })
+    Some(Seat { x0, x1, y0, y1: y0 + deep, side: street, rear: least, gap, lean })
+}
+
+/// The same seat with a building that is less wide than the lot.
+fn narrow(l: &Lot, s: Seat, w: f64) -> Seat {
+    if w > s.x1 - s.x0 - 0.01 {
+        return s;
+    }
+    let mut n = Seat { x1: s.x0 + w, lean: [s.lean[0], false], ..s };
+    let mut open = 1.0e9;
+    for i in 0..13 {
+        let y = lerp(s.y0 + 0.03, s.y1 - 0.03, i as f64 / 12.0);
+        let left = sides(l, &n, y).0;
+        if let Some(c) = cut(l, left + w / 2.0, y) {
+            open = min(open, c[1] - left - w);
+        }
+    }
+    n.gap[1] = open;
+    n
+}
+
+/// Where the left wall stands at the depth `y`, and how wide the building is.
+fn sides(l: &Lot, s: &Seat, y: f64) -> (f64, f64) {
+    let y = limit(y, s.y0 + 0.03, s.y1 - 0.03);
+    let w = s.x1 - s.x0;
+    if !s.lean[0] && !s.lean[1] {
+        return (s.x0, w);
+    }
+    match cut(l, (s.x0 + s.x1) / 2.0, y) {
+        Some(c) => {
+            let x = if s.lean[0] { c[0] + s.gap[0] } else { s.x0 };
+            (x, if s.lean[1] { max(w, c[1] - s.gap[1] - x) } else { w })
+        }
+        None => (s.x0, w),
+    }
+}
+
+/// Widens what was drawn from the plan's least width to the lot lines.
+fn follow(m: &mut Model, l: &Lot, s: &Seat, at: V2, upto: usize) {
+    if !s.lean[0] && !s.lean[1] {
+        return;
+    }
+    m.close();
+    // The lines are read once, at a hundred depths.
+    let row: Vec<(f64, f64)> = (0..101).map(|i| sides(l, s, lerp(s.y0, s.y1, i as f64 / 100.0))).collect();
+    let w = s.x1 - s.x0;
+    let to = |x: f64, y: f64| {
+        let t = limit((y + at.y - s.y0) / (s.y1 - s.y0) * 100.0, 0.0, 99.999);
+        let i = t.floor() as usize;
+        let k = t - i as f64;
+        let (a, b) = (row[i], row[i + 1]);
+        lerp(a.0, b.0, k) + (x + at.x - s.x0) / w * lerp(a.1, b.1, k) - at.x
+    };
+    for i in upto..m.elems.len() {
+        for r in 0..m.elems[i].ranges.len() {
+            let (mat, start, count) = (m.elems[i].ranges[r].mat, m.elems[i].ranges[r].start, m.elems[i].ranges[r].count);
+            for v in start..start + count {
+                let (x, y) = (m.bufs[mat].pos[v * 3] as f64, m.bufs[mat].pos[v * 3 + 1] as f64);
+                m.bufs[mat].pos[v * 3] = to(x, y) as f32;
+            }
+        }
+    }
+    for s in m.spaces.iter_mut() {
+        let was = turned(&s.corners);
+        for c in s.corners.iter_mut() {
+            c.x = to(c.x, c.y);
+        }
+        let k = max(1.0, turned(&s.corners) / max(was, 0.01));
+        s.area *= k;
+    }
+    for d in m.doors.iter_mut() {
+        d.at.x = to(d.at.x, d.at.y);
+    }
+    for q in m.plan.iter_mut() {
+        q.a.x = to(q.a.x, q.a.y);
+        q.b.x = to(q.b.x, q.b.y);
+    }
+}
+
+fn turned(c: &[V2; 4]) -> f64 {
+    let mut s = 0.0;
+    for i in 0..4 {
+        let (a, b) = (c[i], c[(i + 1) % 4]);
+        s += (a.x * b.y - b.x * a.y) / 2.0;
+    }
+    size_of(s)
 }
 
 /// How the storeys go: number, how many stand at the front, and the setback.
@@ -311,6 +420,8 @@ enum Way {
 
 struct Plan {
     way: Way,
+    /// Width of a flat along a corridor.
+    unit: f64,
     seat: Seat,
     stack: Stack,
     lift: bool,
@@ -358,8 +469,8 @@ fn choose(l: &Lot, d: &District, wide: usize, land: f64) -> Result<Plan, &'stati
         if d.homes == 1 {
             if w >= 8.9 && deep >= 7.4 && deep <= 13.0 {
                 let w = min(w, 17.0);
-                let s = Seat { x1: s.x0 + w, gap: [s.gap[0], s.gap[1] + s.x1 - s.x0 - w], ..s };
-                keep(Plan { way: Way::House, seat: s, stack: stack(w, deep, may, base, top, 0.0, 2, false), lift: false });
+                let s = narrow(l, s, w);
+                keep(Plan { way: Way::House, unit: 0.0, seat: s, stack: stack(w, deep, may, base, top, 0.0, 2, false), lift: false });
             }
             continue;
         }
@@ -370,20 +481,37 @@ fn choose(l: &Lot, d: &District, wide: usize, land: f64) -> Result<Plan, &'stati
         if deep >= 11.4 {
             let w = min(w, 12.6);
             if w * deep <= 185.8 {
-                let s = Seat { x1: s.x0 + w, gap: [s.gap[0], if w < s.x1 - s.x0 { s.gap[1] + s.x1 - s.x0 - w } else { s.gap[1] }], ..s };
+                let s = narrow(l, s, w);
                 if s.gap[1] == 0.0 || s.gap[1] >= 5.0 * FT {
                     let lift = deep >= 15.0;
                     let most = if d.homes > 0 { d.homes } else if lift { 6 } else { 4 };
                     let room = deep - if lift { 8.1 } else { 4.75 } - 2.9;
-                    let can = room - step >= 3.0;
+                    let can = room - step >= max(3.0, 11.3 / w);
+                    if !lift && room < 11.3 / (w - 1.5) {
+                        continue;
+                    }
+                    let most = min(most as f64, allowed(d, wide, land)) as usize;
                     let k = stack(w, deep, may, base, top, step, most, can);
-                    keep(Plan { way: Way::Through, seat: s, stack: k, lift: lift && k.floors > 3 });
+                    keep(Plan { way: Way::Through, unit: 0.0, seat: s, stack: k, lift: lift && k.floors > 3 });
                 }
             }
         }
         if d.homes == 0 && w >= 10.4 && deep >= 13.4 {
             let can = deep - 6.7 - PASS - step >= 5.3;
-            keep(Plan { way: Way::Corridor, seat: s, stack: stack(w, deep, may, base, top, step, 60, can), lift: true });
+            let k = stack(w, deep, may, base, top, step, 60, can);
+            // Wider flats where the district allows fewer homes.
+            let mut unit = 6.6;
+            let rear = w - 2.0 * SW - lift_count(w, k.area) as f64 * 2.33 - 0.1;
+            let count = |unit: f64| {
+                let n = |v: f64| if v < 5.1 { 0.0 } else { max(1.0, (v / unit + 0.3).floor()) };
+                (n(w) + n(rear)) * k.floors as f64 - 1.0
+            };
+            while unit < 16.0 && count(unit) > allowed(d, wide, land) {
+                unit += 0.4;
+            }
+            if count(unit) <= allowed(d, wide, land) {
+                keep(Plan { way: Way::Corridor, unit, seat: s, stack: k, lift: true });
+            }
         }
     }
     if d.tower && land >= 1500.0 {
@@ -396,7 +524,7 @@ fn choose(l: &Lot, d: &District, wide: usize, land: f64) -> Result<Plan, &'stati
                 if w >= 30.0 && wide >= 27.0 {
                     let floors = limit(may / (wide * wide) * 0.94, 0.0, 95.0) as usize;
                     if floors >= 12 {
-                        keep(Plan { way: Way::Tower, seat: s, stack: Stack { floors, base: 0, step: 0.0, area: wide * wide * floors as f64 }, lift: true });
+                        keep(Plan { way: Way::Tower, unit: 0.0, seat: s, stack: Stack { floors, base: 0, step: 0.0, area: wide * wide * floors as f64 }, lift: true });
                         break;
                     }
                 }
@@ -408,6 +536,28 @@ fn choose(l: &Lot, d: &District, wide: usize, land: f64) -> Result<Plan, &'stati
         Some(p) => Ok(p),
         None => Err(if fits { "The floor area or coverage allowed is too small for a plan that meets the rules" } else { "The yards leave no strip that is wide and deep enough for a dwelling" }),
     }
+}
+
+fn lift_count(w: f64, gross: f64) -> usize {
+    limit(ceil(gross / 4181.0), 1.0, if w > 24.0 { 3.0 } else if w > 15.0 { 2.0 } else { 1.0 }) as usize
+}
+
+/// Homes that the district allows on this land.
+fn allowed(d: &District, wide: usize, land: f64) -> f64 {
+    let n = d.far[wide] * land / (680.0 * FT * FT);
+    let n = max(1.0, if n - n.floor() >= 0.75 { ceil(n) } else { n.floor() });
+    if d.homes > 0 { min(n, d.homes as f64) } else { n }
+}
+
+/// How deep the rooms at the front are, on one-stair plans.
+fn front_of(p: &Plan) -> f64 {
+    let (w, d) = (p.seat.x1 - p.seat.x0, p.seat.y1 - p.seat.y0);
+    let spare = d - if p.lift { 8.1 } else { 4.75 } - 2.9;
+    let step = if p.stack.floors > p.stack.base { p.stack.step } else { 0.0 };
+    // The living room on the ground floor lies beside the way in.
+    let need = if p.lift { 3.0 } else { max(3.0, 11.3 / (w - 1.5)) };
+    let need = max(need, max(3.0, 11.3 / w) + step);
+    min(spare, max(need, min(spare * 0.62, 5.6 + step)))
 }
 
 /// A partition.
@@ -430,9 +580,8 @@ fn through(m: &mut Model, p: &Plan, f: usize, z: f64, y0: f64, rng: &mut Rng) ->
     let h = RISE - SLAB;
     let mid = if p.lift { 8.1 } else { 4.75 };
     // The rooms at the front take what the setback above will take.
-    let spare = d - mid - 2.9;
-    let front = max(3.0 + if p.stack.floors > p.stack.base { p.stack.step } else { 0.0 }, min(spare * 0.62, spare - 1.0));
-    let (a, b) = (min(front, spare), min(front, spare) + mid);
+    let a = front_of(p);
+    let b = a + mid;
     let land = if p.lift { a + 1.85 } else { a };
     let yl = land + 0.72;
     let load = 18.58;
@@ -590,16 +739,13 @@ fn corridor(m: &mut Model, p: &Plan, f: usize, z: f64, y0: f64, lifts: usize, rn
     for k in 0..lifts {
         m.lift(SW + 0.05 + k as f64 * 2.33, c1, z - if f > 0 { SLAB } else { 0.0 }, RISE, false, f == 0);
     }
-    let split = |a: f64, b: f64, odd: bool| {
-        let mut n = max(1.0, ((b - a) / 6.6 + 0.3).floor()) as usize;
-        if odd && n % 2 == 0 && (b - a) / (n + 1) as f64 >= 5.1 {
-            n += 1;
-        }
+    let split = |a: f64, b: f64| {
+        let n = max(1.0, ((b - a) / p.unit + 0.3).floor()) as usize;
         (0..n).map(|i| (lerp(a, b, i as f64 / n as f64), lerp(a, b, (i + 1) as f64 / n as f64))).collect::<Vec<_>>()
     };
     let span = w - SW - from;
     if span >= 5.1 {
-        for (a, b) in split(from, w - SW, false) {
+        for (a, b) in split(from, w - SW) {
             let (r, dx) = unit_plan(m, Program::Homes, a, b, true, c0, c1, y0, d, z, h, load, hall, rng);
             north.push(door(dx, 1.0, 2.1));
             if a > from + 0.1 {
@@ -619,7 +765,7 @@ fn corridor(m: &mut Model, p: &Plan, f: usize, z: f64, y0: f64, lifts: usize, rn
     part(m, p2(from, c1), p2(from, d), z, h, &[]);
     rears.push((w - SW, w, sb));
     north.push(door(w - SW + 0.8, 1.0, 2.1));
-    let bays = split(0.0, w, f == 0);
+    let bays = split(0.0, w);
     let mut fronts = Vec::new();
     let mut entry = -1.0;
     for (i, (a, b)) in bays.iter().enumerate() {
@@ -663,7 +809,7 @@ fn raise(m: &mut Model, st: &Style, p: &Plan, rng: &mut Rng) -> (f64, usize) {
     let (w, d) = (p.seat.x1 - p.seat.x0, p.seat.y1 - p.seat.y0);
     let n = p.stack.floors;
     let gross = p.stack.area;
-    let lifts = if p.way == Way::Corridor { limit(ceil(gross / 4181.0), 1.0, if w > 24.0 { 3.0 } else if w > 15.0 { 2.0 } else { 1.0 }) as usize } else { p.lift as usize };
+    let lifts = if p.way == Way::Corridor { lift_count(w, gross) } else { p.lift as usize };
     m.el(Kind::Footing, "foundation");
     m.cube(Mat::Concrete, 0.0, 0.0, -0.9, w, d, -0.01);
     let mut z = 0.03;
@@ -683,8 +829,7 @@ fn raise(m: &mut Model, st: &Style, p: &Plan, rng: &mut Rng) -> (f64, usize) {
                 holes.push([w - SW + 0.15, c + 1.25, w - 0.12, c + 4.65]);
                 holes.push([SW + 0.05, c + 0.05, SW + 0.05 + 2.33 * lifts as f64, c + 1.8]);
             } else {
-                let spare = d - if p.lift { 8.1 } else { 4.75 } - 2.9;
-                let a = min(spare, max(3.0 + if n > p.stack.base { p.stack.step } else { 0.0 }, min(spare * 0.62, spare - 1.0)));
+                let a = front_of(p);
                 let s = a + if p.lift { 3.45 } else { 0.12 };
                 holes.push([0.16, s + 1.14, SW - 0.14, s + 4.5]);
                 if p.lift {
@@ -953,10 +1098,8 @@ fn measure(m: &mut Model, l: &Lot, d: &District, wide: usize, p: &Plan, at: V2, 
             m.check("zone.side", p.seat.gap[i], 5.0 * FT, false);
         }
     }
-    let may = d.far[wide] * land / (680.0 * FT * FT);
-    let may = if may - may.floor() >= 0.75 { ceil(may) } else { max(1.0, may.floor()) };
     if homes > 0 {
-        m.check("zone.homes", homes as f64, if d.homes > 0 { min(max(may, 1.0), d.homes as f64) } else { may }, true);
+        m.check("zone.homes", homes as f64, allowed(d, wide, land), true);
     }
     if p.way == Way::Through && d.homes == 0 {
         m.check("exit.one", (p.seat.x1 - p.seat.x0) * (p.seat.y1 - p.seat.y0), 185.8, true);
@@ -1028,7 +1171,7 @@ pub fn build(m: &mut Model, parts: &str, rng: &mut Rng) -> f64 {
                 m.base.y += deep / 2.0;
                 let mut lock = moves::OPEN;
                 lock.pick[moves::JOIN] = Some(0);
-                let wish = tower::Wish { floors: p.stack.floors, width: root(p.stack.area / p.stack.floors as f64), homes: true, lock, reach: min(w, deep) / 2.0 - 0.6, podium: (0, 0.0, 0.0) };
+                let wish = tower::Wish { floors: p.stack.floors, width: root(p.stack.area / p.stack.floors as f64), homes: true, lock, reach: min(w, deep) / 2.0 - 2.6, podium: (0, 0.0, 0.0) };
                 top = planned::made(m, &wish, rng);
             } else if p.way == Way::House {
                 m.base.x += w / 2.0;
@@ -1045,6 +1188,9 @@ pub fn build(m: &mut Model, parts: &str, rng: &mut Rng) -> f64 {
                 st.cover = Cover::Flat;
                 st.balcony = 0;
                 st.frame = false;
+                st.ratio = max(st.ratio, 0.58);
+                st.sill = min(st.sill, 0.55);
+                st.head = max(st.head, 2.4);
                 let r = raise(m, &st, p, rng);
                 top = r.0;
                 homes = r.1;
@@ -1053,6 +1199,9 @@ pub fn build(m: &mut Model, parts: &str, rng: &mut Rng) -> f64 {
             m.storey = 0;
             m.base = Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 };
             m.place(0.0, 0.0, 0.0, 0.0);
+            if p.way == Way::Through || p.way == Way::Corridor {
+                follow(m, l, &s, at, upto);
+            }
             measure(m, l, d, *wide, p, at, upto, top, homes, land);
             // Gardens in front and behind, with a tree for each 60 square metres.
             m.el(Kind::Terrain, "garden");

@@ -1807,7 +1807,9 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
     }
     m.focus = Some(show);
     if m.lod == 0 {
-        let _ = city::build(m, &city::Asks { x: keep + 130.0, y: keep + 130.0, high: floors * 2 / 3, old: 0.15, flyover: false, keep }, rng);
+        // A model that is already rich gets fewer streets around it.
+        let more = if m.triangles() > 3_000_000 { 70.0 } else { 130.0 };
+        let _ = city::build(m, &city::Asks { x: keep + more, y: keep + more, high: floors * 2 / 3, old: 0.15, flyover: false, keep }, rng);
         m.focus = Some(show);
     } else {
         m.ground(keep * 1.3, Mat::Grass);

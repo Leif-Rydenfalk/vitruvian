@@ -953,14 +953,22 @@ fn finish(m: &mut Model, e: &Entry, spec: &Spec, height: f64, business: bool) ->
         }
     }
     // The highest point that was built, spires and towers included.
-    let mut top = 0.0;
+    let mut top: f64 = 0.0;
     for el in m.elems.iter() {
         if el.kind == Kind::Terrain || el.kind == Kind::Tree || e.group == "Settlements" {
             continue;
         }
         for r in el.ranges.iter() {
             for v in r.start..r.start + r.count {
-                top = max(top, m.bufs[r.mat].pos[v * 3 + 2] as f64);
+                let q = &m.bufs[r.mat].pos;
+                // A city around the building does not count.
+                if let Some(f) = m.focus {
+                    let (x, y) = (q[v * 3] as f64, q[v * 3 + 1] as f64);
+                    if x < f[0] - 1.0 || y < f[1] - 1.0 || x > f[3] + 1.0 || y > f[4] + 1.0 {
+                        continue;
+                    }
+                }
+                top = max(top, q[v * 3 + 2] as f64);
             }
         }
     }
