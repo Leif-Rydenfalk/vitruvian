@@ -26,6 +26,8 @@ pub struct Stem<'a> {
     pub h: f64,
     pub z: f64,
     pub near: bool,
+    /// How far a solid roof reaches over the wall, or 0 for a glass top.
+    pub eaves: f64,
 }
 
 fn face(m: &mut Model, mat: Mat, p: [V3; 4], n: [V3; 4]) {
@@ -76,11 +78,10 @@ pub fn storey(m: &mut Model, s: &Stem, angles: &Vec<f64>, f: usize) {
         }
         let shut = limit((1.0 - art.value(GLASS, &w)) * 0.85, 0.0, 0.8);
         let (a, b, c) = (at(0.0), at(shut), at(1.0));
-        let pane = if d > 0.965 { Mat::Lamp } else { Mat::Glazing };
         if shut > 0.03 {
             face(m, l.mats[0], [a[0], a[1], b[1], b[0]], [out[i], out[j], out[j], out[i]]);
         }
-        face(m, pane, [b[0], b[1], c[1], c[0]], [out[i], out[j], out[j], out[i]]);
+        face(m, Mat::Glazing, [b[0], b[1], c[1], c[0]], [out[i], out[j], out[j], out[i]]);
     }
     // The edge of the floor above, with its waves.
     m.el(Kind::Slab, "floor edge");
@@ -150,6 +151,7 @@ pub fn ribs(m: &mut Model, s: &Stem) {
             }
         }
     }
+    tracery(m, s);
     let w = art.weights(art_phase(art), 0.0);
     let reach = art.value(ROOT, &w) * limit(high / 90.0, 0.35, 1.25);
     if reach < 1.2 {
@@ -179,6 +181,42 @@ pub fn ribs(m: &mut Model, s: &Stem) {
         if pointed {
             let b = pts[8];
             m.lathe(l.mats[0], b.x, b.y, &[(0.95, 0.0), (0.8, up * 0.42), (1.0, up * 0.44), (0.0, up * 0.85)], 6, 0.0, TAU, 0);
+        }
+    }
+}
+
+/// Pointed arches from rib to rib, in tiers, where a pointed book holds.
+fn tracery(m: &mut Model, s: &Stem) {
+    let art = s.art;
+    let high = s.floors as f64 * s.h;
+    let tier = if s.floors > 24 { 5 } else { 3 };
+    for (q, l) in art.layers.iter().enumerate() {
+        if l.v[POINT] < 0.8 || l.v[RIBS] < 8.0 || l.v[WEAVE] > 0.02 || (art.way == 0 && q > 0) {
+            continue;
+        }
+        let n = l.v[RIBS] as usize;
+        let fat = limit(high / 120.0, 0.16, 0.42);
+        m.el(Kind::Ornament, "tracery");
+        for k in 0..s.floors / tier {
+            let (t0, t1) = ((k * tier) as f64 / s.floors as f64, ((k + 1) * tier) as f64 / s.floors as f64);
+            for j in 0..n {
+                let a = (j as f64 / n as f64) * TAU + l.phase + TAU * l.v[TWIST] * (t0 + t1) * 0.5;
+                if art.way != 0 && art.weights(a, t1)[q] < 0.5 {
+                    continue;
+                }
+                let mut last: Option<V3> = None;
+                for i in 0..7 {
+                    let u = i as f64 / 6.0;
+                    let v = size_of(2.0 * u - 1.0);
+                    let t = lerp(t0, t1, 0.52 + 0.4 * (1.0 - v * v * 0.6 - v * 0.4));
+                    let p = (s.on)(a + u * TAU / n as f64, t, 0.3);
+                    let p = p3(p.x, p.y, s.z + t * high);
+                    if let Some(o) = last {
+                        m.limb(l.mats[1], o, p, fat, fat, 4);
+                    }
+                    last = Some(p);
+                }
+            }
         }
     }
 }
@@ -231,14 +269,25 @@ pub fn top(m: &mut Model, s: &Stem, wide: f64) -> f64 {
     let turn = TAU * art.value(TWIST, &w) * 0.4;
     let f = Shell::new(if s.near { 14 } else { 7 }, cols, true, &|u, v| {
         let a = v * TAU + turn * u;
-        let b = (s.on)(a, 1.0, 0.0);
+        let b = (s.on)(a, 1.0, s.eaves);
         let round = root(max(0.0, 1.0 - u * u));
         let sharp = (1.0 - u) * (1.0 - 0.45 * u * (1.0 - u) * 2.0);
         let k = lerp(round, sharp, smooth(point * 1.3 - 0.1));
-        p3(mid.x + (b.x - mid.x) * k, mid.y + (b.y - mid.y) * k, z + h * u)
+        p3(mid.x + (b.x - mid.x) * k, mid.y + (b.y - mid.y) * k, z + h * u - s.eaves * 0.7 * (1.0 - u) * (1.0 - u))
     });
-    let kind = if l.v[SCALE] > 0.3 { 9 } else if l.v[WEAVE] > 0.1 { 2 } else if l.v[RIBS] > 5.0 { 5 } else { 0 };
-    skin(m, &f, kind, &look, &all);
+    if s.eaves > 0.0 {
+        m.el(Kind::Roof, "roof");
+        f.sheet(m, l.mats[1], 0.0);
+        f.lining(m, Mat::Timber, 0.06, 0, cols);
+        m.el(Kind::Beam, "hips");
+        for j in 0..cols {
+            if j % 4 == 0 {
+                f.rib(m, l.mats[2], j, 0, 1, 0.12, 0.2, &all);
+            }
+        }
+    } else {
+        skin(m, &f, if l.v[SCALE] > 0.3 { 9 } else if l.v[WEAVE] > 0.1 { 2 } else if l.v[RIBS] > 5.0 { 5 } else { 0 }, &look, &all);
+    }
     if point > 0.55 {
         m.el(Kind::Ornament, "finial");
         let t = z + h;
@@ -357,7 +406,7 @@ pub fn wall(m: &mut Model, g: &tower::Gene, z: f64, h: f64, f: usize) -> bool {
         let p = g.on(a, t * g.floors as f64, out);
         p2(p.x - o.x, p.y - o.y)
     };
-    let s = Stem { art, on: &on, floors: g.floors, h, z: z - f as f64 * h, near: true };
+    let s = Stem { art, on: &on, floors: g.floors, h, z: z - f as f64 * h, near: true, eaves: 0.0 };
     storey(m, &s, &g.angles, f);
     true
 }
@@ -369,7 +418,7 @@ pub fn finish(m: &mut Model, g: &tower::Gene, z: f64, h: f64) -> f64 {
         None => return z,
     };
     let on = |a: f64, t: f64, out: f64| g.on(a, t * g.floors as f64, out);
-    let s = Stem { art, on: &on, floors: g.floors, h, z: z - g.floors as f64 * h, near: true };
+    let s = Stem { art, on: &on, floors: g.floors, h, z: z - g.floors as f64 * h, near: true, eaves: 0.0 };
     m.el(Kind::Roof, "roof");
     m.prism(Mat::Concrete, &g.edge(g.floors as f64 - 0.01, false), z - 0.05, z + 0.3);
     ribs(m, &s);
@@ -379,13 +428,13 @@ pub fn finish(m: &mut Model, g: &tower::Gene, z: f64, h: f64) -> f64 {
 }
 
 /// A body without rooms of its own, for a town: skin, floors, ribs and top.
-pub fn body(m: &mut Model, art: &Field, at: V2, r: f64, floors: usize, h: f64) -> f64 {
+pub fn body(m: &mut Model, art: &Field, at: V2, r: f64, floors: usize, h: f64, eaves: f64) -> f64 {
     let on = |a: f64, t: f64, out: f64| -> V2 {
         let c = art.centre(t);
         let q = r * art.r(a, t) + out;
         p2(at.x + c.x * r + q * cos(a), at.y + c.y * r + q * sin(a))
     };
-    let s = Stem { art, on: &on, floors, h, z: 0.15, near: false };
+    let s = Stem { art, on: &on, floors, h, z: 0.15, near: false, eaves };
     let n = limit(r * 2.6, 20.0, 40.0) as usize;
     let mut angles = Vec::new();
     for i in 0..n {
@@ -611,16 +660,32 @@ pub fn town(m: &mut Model, parts: &str, way: &str, wide: f64, floors: usize, rng
     for (i, l) in lanes.iter().enumerate() {
         // One arm is water, with the ring streets crossing over it.
         if i == 2 {
-            ribbon(m, l, 5.4, Mat::Limestone, 0.03);
-            ribbon(m, l, 4.6, Mat::Water, 0.05);
+            ribbon(m, l, 5.4, Mat::Limestone, 0.1);
+            ribbon(m, l, 4.6, Mat::Water, 0.16);
         } else {
-            ribbon(m, l, 3.6, Mat::Limestone, 0.02 + 0.004 * i as f64);
-            ribbon(m, l, 3.2, Mat::Paving, 0.045 + 0.004 * i as f64);
+            ribbon(m, l, 3.3, Mat::Paving, 0.04);
         }
     }
     m.el(Kind::Terrain, "square");
     let edge: Vec<V2> = (0..90).map(|i| { let a = i as f64 / 90.0 * TAU; polar(a, 37.0 + 2.0 * sin(3.0 * a + a0)) }).collect();
-    m.cap(Mat::Paving, &edge, 0.012, true);
+    m.cap(Mat::Paving, &edge, 0.04, true);
+    // Kerbs of pale stone, open where lanes meet.
+    m.el(Kind::Road, "kerb");
+    for (k, l) in lanes.iter().enumerate() {
+        for i in 0..l.len() - 1 {
+            let d = max(dist2(l[i], l[i + 1]), 1e-6);
+            let n = p2((l[i + 1].y - l[i].y) / d, -(l[i + 1].x - l[i].x) / d);
+            for e in [-1.0, 1.0] {
+                let w = e * if k == 2 { 5.4 } else { 3.4 };
+                let (a, b) = (p2(l[i].x + n.x * w, l[i].y + n.y * w), p2(l[i + 1].x + n.x * w, l[i + 1].y + n.y * w));
+                let c = p2((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
+                if root(c.x * c.x + c.y * c.y) < 41.0 || lanes.iter().enumerate().any(|(o, x)| o != k && x.iter().any(|q| dist2(*q, c) < d * 0.5 + 4.2)) {
+                    continue;
+                }
+                m.bar(Mat::Limestone, p3(a.x, a.y, 0.08), p3(b.x, b.y, 0.08), 0.35, 0.22);
+            }
+        }
+    }
 
     // The railway: nearly straight at the station, and curved beyond it.
     let away = land * 0.62;
@@ -823,7 +888,42 @@ pub fn town(m: &mut Model, parts: &str, way: &str, wide: f64, floors: usize, rng
                 _ => 3 + rng.below(4),
             };
             let art = pick(rng, class == 2);
-            let t = body(m, &art, p, size, fl, 3.7);
+            let mut t = 0.0;
+            if class == 2 {
+                // A house is two or three stems that have grown together.
+                let mut art = art;
+                for l in art.layers.iter_mut() {
+                    l.v[BLOOM] = 0.0;
+                    l.v[POINT] = max(l.v[POINT], 0.45);
+                    l.v[RIPPLE] = min(l.v[RIPPLE], 0.5);
+                    l.v[GLASS] = min(l.v[GLASS], 0.52);
+                    l.v[ROOT] = 0.0;
+                    l.v[RIBS] = min(l.v[RIBS], 12.0);
+                }
+                let stems = 2 + rng.below(2);
+                let a = rng.range(0.0, TAU);
+                for q in 0..stems {
+                    let a = a + q as f64 / stems as f64 * TAU;
+                    let at = p2(p.x + size * 0.46 * cos(a), p.y + size * 0.46 * sin(a));
+                    body(m, &art, at, size * [0.68, 0.58, 0.5][q], fl + 2 - q, 3.3, 0.55);
+                }
+            } else {
+                t = body(m, &art, p, size, fl, 3.7, if class == 1 && rng.chance(0.4) { 0.8 } else { 0.0 });
+            }
+            // A bed of leaves around the foot, open at three places.
+            m.el(Kind::Terrain, "planting");
+            for q in 0..3 {
+                let a0 = q as f64 / 3.0 * TAU + p.x;
+                let g: Vec<Vec<V3>> = (0..9).map(|i| {
+                    let u = i as f64 / 8.0;
+                    let a = a0 + 1.6 * u;
+                    let w = 0.9 * sin(PI * limit(u, 0.04, 0.96));
+                    let r = size * 1.24;
+                    let at = |r: f64, z: f64| p3(p.x + r * cos(a), p.y + r * sin(a), z);
+                    vec![at(r + w, 0.02), at(r + w * 0.4, 0.75), at(r - w * 0.4, 0.75), at(r - w, 0.02)]
+                }).collect();
+                m.grid(Mat::Leaf, &g, false, 1);
+            }
             high = max(high, t);
             plots.push(Plot { at: p, r: size * 1.18, high: 3.7 * fl as f64 });
             n += 1;
@@ -867,10 +967,8 @@ pub fn town(m: &mut Model, parts: &str, way: &str, wide: f64, floors: usize, rng
 
     // The garden under glass in the middle.
     let art = pick(rng, false);
-    let on = |a: f64, _: f64, out: f64| polar(a, 24.0 * (0.94 + 0.06 * art.r(a, 0.0)) + out);
-    let s = Stem { art: &art, on: &on, floors: 1, h: 0.15, z: 0.0, near: true };
     let shell = Shell::new(16, 60, true, &|u, v| {
-        let p = (s.on)(v * TAU, 0.0, 0.0);
+        let p = polar(v * TAU, 24.0 * (0.94 + 0.06 * art.r(v * TAU, 0.0)));
         let k = root(max(0.0, 1.0 - u * u)) * 0.8 + (1.0 - u) * 0.2;
         p3(p.x * k, p.y * k, 0.1 + 25.0 * u)
     });
@@ -905,7 +1003,7 @@ pub fn town(m: &mut Model, parts: &str, way: &str, wide: f64, floors: usize, rng
             if !clear {
                 continue;
             }
-            if i % 3 == 0 && trees < 110 {
+            if i % 3 == 0 && trees < 150 {
                 m.tree(at.x, at.y, 0.0, rng.range(5.5, 9.0), 0, rng);
                 trees += 1;
             } else if i % 3 == 1 {
@@ -916,6 +1014,14 @@ pub fn town(m: &mut Model, parts: &str, way: &str, wide: f64, floors: usize, rng
                 let end = pts[7];
                 m.lathe(Mat::Lamp, end.x, end.y, &[(0.05, end.z), (0.3, end.z - 0.2), (0.22, end.z - 0.5), (0.0, end.z - 0.6)], 8, 0.0, TAU, 1);
             }
+        }
+    }
+    // Woods around the town.
+    for i in 0..90 {
+        let a = i as f64 * 2.399963;
+        let p = polar(a, land * rng.range(1.1, 1.42));
+        if !track.iter().any(|w| dist2(*w, p) < 10.0) {
+            m.tree(p.x, p.y, 0.0, rng.range(7.0, 13.0), if i % 5 == 0 { 1 } else { 0 }, rng);
         }
     }
     // Small bridges where the ring streets cross the water.
