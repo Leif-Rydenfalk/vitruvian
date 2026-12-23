@@ -8,7 +8,7 @@ const jobs = [...works, ...merges].filter((_, i) => i % +of === +part)
 fs.mkdirSync(out, { recursive: true })
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 // How near and how high the camera stands, by type: [share of the usual distance, slope]
-const LENS = { 'new-castle': [0.8, 0.16], 'art-tower': [0.72, 0.02], 'art-town': [0.9, 0.16], bridge: [0.3, 0.1], tower: [0.78, 0.0], landmark: [0.6, 0.12], keep: [0.6, 0.16], merged: [0.7, 0.2], fusion: [0.8, 0.1], crag: [0.75, 0.12] }
+const LENS = { 'city-quarter': [0.62, 0.2], 'new-castle': [0.8, 0.16], 'art-tower': [0.72, 0.02], 'art-town': [0.9, 0.16], bridge: [0.3, 0.1], tower: [0.78, 0.0], landmark: [0.6, 0.12], keep: [0.6, 0.16], merged: [0.7, 0.2], fusion: [0.8, 0.1], crag: [0.75, 0.12] }
 const OWN = { atomium: [0.4, 0.05], 'water-cube': [0.85, 0.1], 'new-museum': [0.85, 0.02], pompidou: [0.8, 0.08], seattle: [0.72, 0.03], cctv: [0.6, 0.02], 'taj-mahal': [0.42, 0.05], 'saint-basil': [0.42, 0.06], 'hagia-sophia': [0.48, 0.08], himeji: [0.42, 0.06], carcassonne: [0.45, 0.08], wangjing: [0.66, 0.05], biosphere: [0.5, 0.04] }
 const said = []
 const one = async ([name, hash]) => {

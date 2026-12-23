@@ -44,6 +44,8 @@ Rules can meet in more than one way, and each gives another building.
 | Inside, filled | The room of one style, the furniture of another | [A Gothic hall lived in today](https://leif-rydenfalk.github.io/vitruvian/#kind=room-merge&seed=3&parts=as-gothic*1,as-minimal*1&moves=in-living,fill) |
 | Fusion | Whole buildings are set into and onto each other, and share stairs and exits | [Fusion](https://leif-rydenfalk.github.io/vitruvian/#kind=fusion&seed=7) |
 
+A whole city block works the same way. [Utopia in Umeå](https://leif-rydenfalk.github.io/vitruvian/#kind=city-quarter&seed=1&moves=like:utopia-umea) is one recipe of a type that lays out a mall, shops, offices, homes and a hotel, and checks them against thirteen Swedish rules. Its outline, history and architects come from public sources; the inside of the mall, the shop plans and the heights are assumptions.
+
 [Books of art](core/src/art.rs) hold the rules of twelve works and movements as wishes about form: how deep a wave is, how much it turns, how pointed an arch, how the ribs cross. No picture is copied. A [whole town](https://leif-rydenfalk.github.io/vitruvian/#kind=art-town&seed=1) can be grown from them, with towers, cafés, a railway and a glass dome. In the town, the cafés and the tallest tower have every room planned; the other buildings have skins and floors.
 
 [Real buildings beside the rules](https://leif-rydenfalk.github.io/vitruvian/pairs/) compares over a hundred photos with what the engine makes, and shows the merges.
