@@ -718,7 +718,7 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
     let xc = bank / 2.0 + 0.06;
     let passage = if prog == Program::School { 0.0 } else { load };
     let light = floors > 9;
-    if first {
+    if m.lod == 0 {
         m.fact("Gross floor area", format!("{} m2", gross as i64));
         m.fact("Lifts", format!("{}", lifts));
         match prog {
@@ -1245,7 +1245,7 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
     let street = 30.48;
     let total = floors as f64 * h;
     let masonry = form == Form::Setback;
-    if m.lod == 0 {
+    if first {
         m.fact("Gross floor area", format!("{} m2", gross as i64));
         m.fact("Lifts", format!("{} in {} groups", lifts, gx * gy));
         m.fact("Core", format!("{} percent of a typical floor", (cw * cd * 100.0 / (w * d * if masonry { 0.25 } else { fill })) as i64));
@@ -1332,7 +1332,7 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
                     tower::step_back(m, &lo, &next, z + h, rng);
                     hi = lo.clone();
                 } else {
-                    hi = next;
+                    hi = next.clone();
                 }
                 let q = g.podium;
                 if f < q.0 {
