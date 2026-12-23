@@ -547,7 +547,7 @@ Each comes in 10 frame materials and 5 metals.
 5. Small wind turbine (`wind-mast`)
 6. Well and pump house (`borehole`)
 
-## Castles and palaces: 87 moves, 483,729,408 designs
+## Castles and palaces: 88 moves, 524,040,192 designs
 
 **Layout**
 
@@ -641,6 +641,7 @@ Each comes in 10 frame materials and 5 metals.
 10. White and oxblood with gold (`white-oxblood`)
 11. Black boards and grey tile (`black-boards`)
 12. White walls and clay tile (`white-claytile`)
+13. Pale limestone and slate (`pale-tufa`)
 
 **Period**
 
