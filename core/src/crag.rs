@@ -767,7 +767,7 @@ fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: 
             m.wall(Kind::Partition, Mat::Partition, at(a, hub), at(a, far), z, clear, 0.18, &[]);
         }
     }
-    m.stand_on(z0);
+    m.stand_on(z);
     let lobby = m.space("tower lobby", tower.x + 1.4, tower.y - 5.6, tower.x + 4.0, tower.y - 2.2, clear, 0.0, false);
     let stair = m.space("exit stair in the tower", tower.x - 1.4, tower.y - 4.7, tower.x + 1.3, tower.y + 1.0, clear, 0.0, false);
     m.spaces[stair].exit = true;
