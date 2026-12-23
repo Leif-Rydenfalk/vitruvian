@@ -113,9 +113,18 @@ function voiceLine(c, name, text, x, y, color, k, size = 46) {
   c.font = `700 ${size}px ${ARCH}`
   const nw = c.measureText(name + '  ').width
   say(c, name, x, y, { size, weight: 700, color, k })
-  const room = 996 - x - nw
-  const fit = wrap(c, text, room, size, ARCH, 500)
-  say(c, fit[0] + (fit.length > 1 ? '\u2026' : ''), x + nw, y, { size, weight: 500, color: INK2, k: clamp((k - 0.12) * 1.5) })
+  // the reason starts beside the name and, if it needs to, runs on underneath
+  const words = String(text ?? '').split(/\s+/)
+  let first = '', rest = []
+  c.font = `500 ${size}px ${ARCH}`
+  for (let i = 0; i < words.length; i++) {
+    const next = first ? first + ' ' + words[i] : words[i]
+    if (first && c.measureText(next).width > 996 - x - nw) { rest = words.slice(i); break }
+    first = next
+  }
+  const k2 = clamp((k - 0.12) * 1.5)
+  say(c, first, x + nw, y, { size, weight: 500, color: INK2, k: k2 })
+  if (rest.length) say(c, wrap(c, rest.join(' '), 912, size, ARCH, 500)[0], x, y + size + 10, { size, weight: 500, color: INK2, k: k2 })
 }
 
 function hair(c, x0, x1, y, k, color = INK, w = 2) {
@@ -299,7 +308,7 @@ async function boot() {
   CACHE.set('merged', merged)
 
   // The unfired clay the model starts as, and the real matter it becomes.
-  const makeClay = () => new THREE.MeshStandardMaterial({ color: 0xdbcfb6, roughness: 0.93, metalness: 0, side: THREE.DoubleSide })
+  const makeClay = () => new THREE.MeshStandardMaterial({ color: 0xb0a184, roughness: 0.93, metalness: 0, side: THREE.DoubleSide })
   clay = { body: makeClay(), glass: makeClay(), water: makeClay() }
   for (const p of merged.userData.parts) p.userData.real = p.material
 
@@ -391,9 +400,21 @@ function drawBack(t) {
     bg.fillStyle = PAPER
     bg.fillRect(0, 0, W, H)
     if (t >= S.agree) {
-      // the page the clay model stands on
+      // the page the clay model stands on, and the shadow it casts on it
       bg.fillStyle = PAGE_HI
       bg.fillRect(0, MODEL_TOP - 8, W, H - MODEL_TOP + 8)
+      bg.save()
+      bg.translate(560, 1624)
+      bg.scale(1, 0.18)
+      const sh = bg.createRadialGradient(0, 0, 40, 0, 0, 470)
+      sh.addColorStop(0, 'rgba(60,52,36,0.42)')
+      sh.addColorStop(0.6, 'rgba(60,52,36,0.17)')
+      sh.addColorStop(1, 'rgba(60,52,36,0)')
+      bg.fillStyle = sh
+      bg.beginPath()
+      bg.arc(0, 0, 470, 0, Math.PI * 2)
+      bg.fill()
+      bg.restore()
     } else {
       bg.fillStyle = PAGE_HI
       bg.fillRect(0, 964, W, H - 964)
@@ -552,7 +573,7 @@ function drawStage(t) {
     cam.lookAt(V.mid.x, V.top * lerp(0.3, 0.8, k), V.mid.z)
   } else {
     const a = -0.5 + spin
-    const d = V.fit * 0.96
+    const d = V.fit * 0.78
     cam.position.set(V.mid.x + Math.sin(a) * d, V.top * (0.62 + 0.1 * Math.sin(t * 0.5)), V.mid.z + Math.cos(a) * d)
     cam.lookAt(V.mid.x, V.top * 0.42, V.mid.z)
   }
@@ -652,7 +673,7 @@ function shotSwarm(t) {
   for (const [i, col] of cols.entries()) {
     const k = span(t, S.books + 0.3 + i * 0.2, S.books + 0.9 + i * 0.2)
     say(c, col.name, 84, col.y, { size: col.size, font: col.font, weight: col.weight, color: col.color, k, rise: 0.7 })
-    say(c, `${F.books[i].length} rules, each with its reason`, 996, col.y, { size: 46, weight: 700, color: INK, align: 'right', k: clamp(k - 0.2) })
+    say(c, `${F.books[i].length} rules`, 996, col.y, { size: 46, weight: 700, color: INK, align: 'right', k: clamp(k - 0.2) })
     hair(c, 84, 996, col.y + 30, k, col.color, 2)
   }
 }
@@ -748,12 +769,12 @@ function chrome(c, b, t, lawNow) {
     }
     case 'meet': {
       const m = easeInOut(span(t, b.at + 0.7, b.at + 1.5))
-      say(c, 'They', 84 + m * 150, 196, { size: 54, font: FRAU, weight: 600, color: CASTLE, k })
-      say(c, 'meet', 996 - m * 150, 196, { size: 54, font: FRAU, weight: 600, color: VILLA, align: 'right', k })
+      say(c, 'They', 84 + m * 250, 196, { size: 54, font: FRAU, weight: 600, color: CASTLE, k })
+      say(c, 'meet', 800 - m * 250, 196, { size: 54, font: FRAU, weight: 600, color: VILLA, align: 'right', k })
       break
     }
     case 'rooms': {
-      say(c, 'Rooms merge by what they are for.', 84, 196, { size: 50, font: FRAU, weight: 600, color: col, k })
+      say(c, 'Rooms merge by purpose.', 84, 196, { size: 50, font: FRAU, weight: 600, color: col, k })
       break
     }
     default: say(c, kind.toUpperCase(), 84, 196, { size: 50, weight: 700, color: col, k, track: '6px' })
@@ -799,7 +820,7 @@ function drawBeat(c, b, t) {
     aDx = push
     cDx = -push * 1.4
     const fly = span(s, m0 + 0.35, m1 + 0.3)
-    cDy = easeIn(fly) * 150
+    cDy = easeIn(fly) * 118
     cAlpha = 1 - clamp((fly - 0.65) * 2.6) * 0.45
     say(c, `moves to \u201c${b.goes}\u201d`, 84, 790, { size: 48, weight: 700, color: VILLA, k: span(s, m0 + 0.45, m1 + 0.1) })
   }
@@ -865,7 +886,7 @@ function drawBeat(c, b, t) {
 }
 
 function drawRooms(c, b, s, d) {
-  const PX = 15
+  const PX = 22
   const areaOf = str => { const n = numsIn(str); return n.length > 1 ? (n[0] + n[1]) / 2 : n[0] || 100 }
   const a = areaOf(b.A.why), cc = areaOf(b.C.why)
   const got = numsIn(b.v.result)[0] || Math.max(a, cc)
@@ -919,7 +940,7 @@ function shotWays(t) {
   c.fillRect(0, 150, W, 210)
   c.fillRect(0, 1560, W, 210)
   c.restore()
-  say(c, 'The same two books, nine other ways.', 84, 236, { size: 50, font: FRAU, weight: 600, color: PAPER, k: span(t, S.ways, S.ways + 0.4) })
+  say(c, 'Nine other ways.', 84, 236, { size: 50, font: FRAU, weight: 600, color: PAPER, k: span(t, S.ways, S.ways + 0.4) })
   say(c, `${i + 1} / ${VARIANTS.length}`, 996, 236, { size: 44, weight: 500, color: GOLD, align: 'right', k: 1 })
   say(c, v.name, 84, 1646, { size: 58, weight: 700, color: g ? GOLD : FAINT, k: clamp(s * 9) })
   say(c, g ? v.why : 'not in this core', 84, 1708, { size: 44, weight: 500, color: '#cfc5ad', k: clamp((s - 0.04) * 8) })
@@ -948,8 +969,8 @@ function shotBuilt(t) {
     say(c, big, x, 1606, { size: 70, weight: 700, color: INK, align, k })
     say(c, small, x, 1668, { size: 44, weight: 500, color: '#48422f', align, k: clamp(k - 0.15) })
   }
-  lines(c, wrap(c, 'It is built from the merged rules, and from nothing else.', 912, 50, FRAU, 600).slice(0, 2),
-    84, 1300, 60, { size: 50, font: FRAU, weight: 600, color: INK, k: span(t, S.grow + 0.3, S.grow + 0.8) })
+  lines(c, wrap(c, 'It is built from the merged rules, and from nothing else.', 912, 56, FRAU, 600).slice(0, 2),
+    84, 288, 66, { size: 56, font: FRAU, weight: 600, color: INK, k: span(t, S.grow + 0.3, S.grow + 0.8) })
   say(c, pretty(F.title), 84, 1508, { size: 52, font: FRAU, weight: 600, color: INK, k: span(t, S.grow + 0.8, S.grow + 1.3) })
   hair(c, 84, 996, 1540, span(t, S.grow + 0.95, S.grow + 1.5), INK, 2)
   if (F.rooms) stat(84, F.rooms, 'rooms', span(t, S.grow + 1.4, S.grow + 1.8), 'left')

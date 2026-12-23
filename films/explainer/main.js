@@ -215,7 +215,7 @@ const SUN_AZ = 0.95, SUN_ALT = 0.56
 const sunDir = new THREE.Vector3(Math.cos(SUN_AZ) * Math.cos(SUN_ALT), Math.sin(SUN_ALT), Math.sin(SUN_AZ) * Math.cos(SUN_ALT)).normalize()
 const sun = new THREE.DirectionalLight(0xfff2dd, 7)
 sun.castShadow = true
-sun.shadow.mapSize.set(2048, 2048)
+sun.shadow.mapSize.set(1536, 1536)   // 2048 cost a third of the frame for no visible gain
 sun.shadow.bias = -0.0004
 scene.add(sun, sun.target)
 scene.add(new THREE.HemisphereLight(0xb6cfe2, 0x8d8470, 1.1))

@@ -11,7 +11,7 @@ jobs:
   sheet:
     runs-on: ubuntu-latest
     outputs:
-      plan: ${{ steps.plan.outputs.plan }}
+      plan: ${{ steps.shards.outputs.plan }}
       films: ${{ steps.plan.outputs.films }}
     steps:
       - uses: actions/checkout@v5
@@ -21,8 +21,8 @@ jobs:
         run: |
           cd films && list=$(ls -d */ | tr -d / | grep -v -e lib -e node_modules | while read f; do [ -f $f/index.html ] && echo $f; done | jq -Rnc '[inputs]')
           echo "films=$list" >> $GITHUB_OUTPUT
-          echo "plan=$(jq -nc --argjson f "$list" '[$f[] as $x | range(8) | {film:$x,part:.}]')" >> $GITHUB_OUTPUT
-      - run: |
+      - id: sheet
+        run: |
           cd films && npm i --no-audit --no-fund && npx playwright install --with-deps chromium
           mkdir -p public
           (cd .. && rustup target add wasm32-unknown-unknown && cargo build -q --release --target wasm32-unknown-unknown -p vitruvian-wasm) \
@@ -35,7 +35,9 @@ jobs:
           export default { build: { target: 'es2022', rollupOptions: { input } } }
           X
           npx vite build && (npx vite preview --port 4173 & sleep 3)
-          mkdir -p ../out; for f in $(echo '${{ steps.plan.outputs.films }}' | jq -r '.[]'); do (node render.mjs $f ../out/$f sheet 2>&1 | tee ../out/$f.txt) & done; wait
+          # One film at a time: four at once on one runner made every frame about
+          # eleven times slower and blew Playwright's 30 s screenshot limit.
+          mkdir -p ../out; for f in $(echo '${{ steps.plan.outputs.films }}' | jq -r '.[]'); do node render.mjs $f ../out/$f sheet 2>&1 | tee ../out/$f.txt; done
           cd ../out; for f in */; do f=${f%/}; ffmpeg -v error -y -pattern_type glob -i "$f/*.jpg" -vf "scale='if(gt(iw,ih),480,270)':-1,tile=6x4:padding=6" -frames:v 1 -update 1 $f-sheet.jpg || true; cp $f/error.txt $f-error.txt 2>/dev/null || true; done; ls
       - uses: actions/upload-artifact@v4
         with: { name: site, path: films/dist }
@@ -43,6 +45,17 @@ jobs:
         with: { name: sheet, path: 'out/*.*' }
       - run: |
           cd out && git init -q -b x && git config user.name bot && git config user.email bot@users.noreply.github.com && git add *.jpg *.txt && git commit -qm sheets && git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git x:out-${{ github.ref_name }}
+      - id: shards
+        run: |
+          # Shards sized from the duration the sheet just measured: about 300
+          # frames of film each, so no one runner carries a long film alone.
+          for f in $(echo '${{ steps.plan.outputs.films }}' | jq -r '.[]'); do
+            [ -f out/$f/film.json ] || continue
+            jq -c --arg f "$f" '((.duration * .fps) / 300 | ceil) as $r
+              | (if $r < 2 then 2 elif $r > 24 then 24 else $r end) as $n
+              | [range($n) | { film: $f, part: ., shards: $n }]' out/$f/film.json
+          done | jq -sc 'add // []' | sed 's/^/plan=/' >> $GITHUB_OUTPUT
+          cat $GITHUB_OUTPUT
       - run: '! ls out/*-error.txt'
   frames:
     needs: sheet
@@ -59,7 +72,7 @@ jobs:
         with: { name: site, path: films/dist }
       - run: |
           cd films && npm i --no-audit --no-fund && npx playwright install --with-deps chromium && (npx vite preview --port 4173 & sleep 3)
-          node render.mjs ${{ matrix.job.film }} ../out ${{ matrix.job.part }} 8
+          node render.mjs ${{ matrix.job.film }} ../out ${{ matrix.job.part }} ${{ matrix.job.shards }}
       - uses: actions/upload-artifact@v4
         with: { name: 'frames-${{ matrix.job.film }}-${{ matrix.job.part }}', path: out }
   film:
