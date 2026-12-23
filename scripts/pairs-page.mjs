@@ -21,7 +21,7 @@ body{margin:0;background:var(--p);color:var(--i);font:17px/1.5 Archivo,system-ui
 <nav><a href="#merges">Merges</a>${groups.map(([n], i) => `<a href="#g${i}">${n}</a>`).join('')}<a href="../">Open the engine</a></nav>
 <h2 id="merges">Merged</h2><p>Merging can mean several things. These are the ways the engine knows.</p>
 ${merges.map((g, i) => `<section><h2>${esc(g.title)}</h2><div class="row${/art-tower/.test(g.items[0].hash) ? ' tall' : ''}">${g.of.map(id => by[id] ? photo(by[id]) : '').join('')}${g.items.map((m, j) => fs.existsSync(`${dir}merge-${i}-${j}.jpg`) ? made(`merge-${i}-${j}`, m.hash, WAYS[m.note] ?? m.note) : '').join('')}</div></section>`).join('\n')}
-${groups.map(([n, f], i) => `<h2 id="g${i}">${n}</h2><div class="pairs">${works.filter(f).map(w => `<section class="pair"><h3>${esc(w.name)}, ${esc(w.place)}</h3><div>${photo(w)}${made(w.id, `kind=${w.kind}&seed=1&moves=like:${w.id}`, 'Built from its rules')}</div></section>`).join('\n')}</div>`).join('\n')}
+${groups.map(([n, f], i) => `<h2 id="g${i}">${n}</h2><div class="pairs">${works.filter(f).map(w => `<section class="pair"><h3>${esc(w.name)}, ${esc(w.place)}</h3><div>${photo(w)}${made(w.id, w.hash, 'Built from its rules')}</div></section>`).join('\n')}</div>`).join('\n')}
 <h2>Sources</h2><p>Photos are from Wikimedia Commons under the licence named below each one. The engine's pictures are made from open source code under Apache 2.0.</p></main></html>`
 fs.writeFileSync(dir + 'index.html', html)
 console.log(works.length, 'works')

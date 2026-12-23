@@ -2,7 +2,7 @@
 import { chromium } from 'playwright'
 import fs from 'node:fs'
 const [url, out, part, of] = process.argv.slice(2)
-const works = JSON.parse(fs.readFileSync('photos/photos.json')).map(w => [w.id, `kind=${w.kind}&seed=1&moves=like:${w.id}`])
+const works = JSON.parse(fs.readFileSync('photos/photos.json')).map(w => [w.id, w.hash])
 const merges = JSON.parse(fs.readFileSync('photos/merges.json')).flatMap((g, i) => g.items.map((m, j) => [`merge-${i}-${j}`, m.hash]))
 const jobs = [...works, ...merges].filter((_, i) => i % +of === +part)
 fs.mkdirSync(out, { recursive: true })
