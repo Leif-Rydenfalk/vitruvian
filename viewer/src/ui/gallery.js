@@ -1,7 +1,7 @@
 // Browse: every type the engine knows and every real work it has been taught,
 // on shelves, with a picture of each drawn by the engine itself.
 
-import { $, el, count } from './dom.js'
+import { $, el, count, many } from './dom.js'
 
 const WORKS = [
   ['tower', 'After real towers'],
@@ -71,7 +71,7 @@ export function initGallery(app) {
 
   // The engine's own types, in the groups it keeps them in.
   for (const group of new Set(entries.map(e => e.group))) {
-    shelves.append(el('h3', {}, group, el('span', { className: 'count' }, `${entries.filter(e => e.group === group).length} types`)))
+    shelves.append(el('h3', {}, group, el('span', { className: 'count' }, many(entries.filter(e => e.group === group).length, 'type'))))
     const shelf = el('div', { className: 'shelf' })
     for (const e of entries.filter(e => e.group === group)) {
       shelf.append(card({ name: e.name, under: e.place, spec: { kind: e.id }, words: group, mark: { id: e.id } }))
@@ -83,8 +83,18 @@ export function initGallery(app) {
   if (books.length > 1) {
     const pairs = []
     for (let a = 0; a < books.length; a++) for (let b = a + 1; b < books.length; b++) pairs.push([books[a], books[b]])
-    shelves.append(el('h3', {}, 'Rules merged, two books at a time', el('span', { className: 'count' }, `${pairs.length} pairs`)))
+    shelves.append(el('h3', {}, 'Rules merged', el('span', { className: 'count' }, `every pair of the ${books.length} books`)))
     const shelf = el('div', { className: 'shelf' })
+    const all = books.map(b => `${b[0]}*1`).join(',')
+    shelf.append(
+      card({
+        name: 'Every book at once',
+        under: `All ${books.length} types, weighed equally`,
+        spec: { kind: 'merged', parts: all },
+        words: `merged rules every all ${books.map(b => b[0]).join(' ')}`,
+        mark: { id: 'merged', parts: all },
+      }),
+    )
     for (const [a, b] of pairs) {
       shelf.append(
         card({
@@ -102,7 +112,7 @@ export function initGallery(app) {
   for (const [kind, title] of WORKS) {
     const list = examples.filter(e => app.kindFor(e[3]) === kind)
     if (!list.length) continue
-    shelves.append(el('h3', {}, title, el('span', { className: 'count' }, `${list.length} works`)))
+    shelves.append(el('h3', {}, title, el('span', { className: 'count' }, many(list.length, 'work'))))
     const shelf = el('div', { className: 'shelf' })
     for (const [id, name, place, type, floors, width] of list) {
       shelf.append(
@@ -118,7 +128,7 @@ export function initGallery(app) {
     shelves.append(shelf)
   }
 
-  const total = `${count(entries.length)} types, ${count(examples.length)} works`
+  const total = `${many(entries.length, 'type')}, ${many(examples.length, 'work')}`
   $('#found').textContent = total
 
   $('#find').oninput = ev => {
