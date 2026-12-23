@@ -25,7 +25,7 @@ export async function building(spec, { shadow = true } = {}) {
   const parts = []
   model.meshes.forEach((d, i) => {
     if (!d) return
-    const { name, color } = c.catalogue.materials[i]
+    const [name, color] = c.catalogue.materials[i]
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(d.position, 3))
     g.setAttribute('normal', new THREE.BufferAttribute(d.normal, 4, true))
