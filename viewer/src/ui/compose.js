@@ -24,7 +24,7 @@ const CHAPTER = { plan: 'Rooms and plan', form: 'Shape', light: 'Glass', make: '
 const ARTY = new Set(['art-tower', 'art-town'])
 // A small drawing of each way of merging: 32 by 32, the figure in the middle.
 const SIGN = {
-  together: 'M8 22a8 8 0 0 1 8-13 8 8 0 0 1 8 13M11 22a5 5 0 0 1 10 0',
+  together: 'M5 16a7 7 0 1 0 14 0 7 7 0 1 0-14 0M13 16a7 7 0 1 0 14 0 7 7 0 1 0-14 0',
   rise: 'M13 26v-6l6-4v-6M19 10l-3-3 3-3 3 3zM10 26h12M13 20h6',
   sides: 'M16 5v22M8 27V9l8-4M24 27V12l-8-7M11 13h2M11 17h2M11 21h2',
   strands: 'M12 27c8-5-8-11 0-16M20 27c-8-5 8-11 0-16M12 19h8M12 13h8',
