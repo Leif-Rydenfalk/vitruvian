@@ -3,6 +3,7 @@
 use crate::catalogue::ENTRIES;
 use crate::math::*;
 use crate::model::*;
+use crate::moves::{count, first, FAMILIES, FRAMES, METALS, MOVES};
 use crate::planned::STYLES;
 use crate::rules::{Use, RULES};
 
@@ -75,6 +76,30 @@ pub fn catalogue_json() -> String {
             o.push(',');
         }
         text(&mut o, s.name);
+    }
+    o.push_str("],\"families\":[");
+    for f in 0..7 {
+        if f > 0 {
+            o.push(',');
+        }
+        o.push('[');
+        text(&mut o, FAMILIES[f].0);
+        for i in 0..FAMILIES[f].1 {
+            let v = &MOVES[first(f) + i];
+            o.push_str(",[");
+            text(&mut o, v.id);
+            o.push(',');
+            text(&mut o, v.name);
+            o.push(']');
+        }
+        o.push(']');
+    }
+    o.push_str(&format!("],\"designs\":{},\"metals\":{},\"frames\":[", count(), METALS.len()));
+    for (i, f) in FRAMES.iter().enumerate() {
+        if i > 0 {
+            o.push(',');
+        }
+        text(&mut o, mat_name(*f));
     }
     o.push_str("],\"materials\":[");
     for (i, s) in MATS.iter().enumerate() {

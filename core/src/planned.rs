@@ -235,16 +235,20 @@ pub fn facade(m: &mut Model, st: &Style, a: V2, b: V2, z: f64, h: f64, segs: &[(
                 let half = if wide > 3.0 { 0.75 } else { 0.53 };
                 let (l, r) = (entry - half - u0, u1 - entry - half);
                 let w = min(max(l, r) - 0.55, 3.2);
+                let mut sill = st.sill;
+                if room < NONE && m.spaces[room].habitable && w > 0.55 {
+                    sill = max(0.1, min(sill, head - m.spaces[room].area * 0.086 / w));
+                }
                 if w > 0.55 {
                     let u = if l > r { u0 + l / 2.0 } else { u1 - r / 2.0 };
-                    let k = Open { u, w, sill: st.sill, head, top: st.top, fill: Fill::Window(if w < 1.0 { 1 } else { st.across }, st.up) };
+                    let k = Open { u, w, sill, head, top: st.top, fill: Fill::Window(if w < 1.0 { 1 } else { st.across }, st.up) };
                     if l > r {
                         opens.insert(opens.len() - 1, k);
                     } else {
                         opens.push(k);
                     }
                     if room < NONE {
-                        m.spaces[room].glazing += w * (head - st.sill) - w * arch_rise(st.top, w) * 0.22;
+                        m.spaces[room].glazing += w * (head - sill) - w * arch_rise(st.top, w) * 0.22;
                     }
                 }
             }
@@ -257,15 +261,20 @@ pub fn facade(m: &mut Model, st: &Style, a: V2, b: V2, z: f64, h: f64, segs: &[(
         let n = max(1.0, (usable / st.bay + 0.25).floor());
         let bay = usable / n;
         let mut w = min(bay * st.ratio, 3.4);
+        let mut low = st.sill;
         let need = m.spaces[room].area * 0.082 / n / (head - st.sill - arch_rise(st.top, w) * 0.3);
         if m.spaces[room].habitable {
             w = max(w, min(need, bay * 0.86));
+            // Too short a wall for its room: the glass goes further down.
+            if need > bay * 0.86 {
+                low = max(0.1, head - (head - st.sill) * need / (bay * 0.86));
+            }
         }
         w = max(0.5, w);
         let small = !m.spaces[room].habitable && wide < 3.0;
         for i in 0..n as usize {
             let u = u0 + 0.25 + (i as f64 + 0.5) * bay;
-            let (ww, sill) = if small { (min(w, 0.7), max(st.sill, 1.1)) } else { (w, st.sill) };
+            let (ww, sill) = if small { (min(w, 0.7), max(st.sill, 1.1)) } else { (w, low) };
             let fill = if light { Fill::Window(0, 0) } else { Fill::Window(if ww < 1.0 && st.across > 2 { 2 } else { st.across }, st.up) };
             opens.push(Open { u, w: ww, sill, head, top: st.top, fill });
             let area = ww * (head - sill) - (ww * arch_rise(st.top, ww)) * 0.22;

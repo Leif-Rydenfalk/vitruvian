@@ -97,6 +97,20 @@ pub fn sin(x: f64) -> f64 {
                         - q / 42.0
                             * (1.0 - q / 72.0 * (1.0 - q / 110.0 * (1.0 - q / 156.0 * (1.0 - q / 210.0)))))))
 }
+/// The angle of a direction, between minus and plus half a turn, to about a
+/// quarter of a degree.
+pub fn angle(y: f64, x: f64) -> f64 {
+    let (u, v) = (if x < 0.0 { -x } else { x }, if y < 0.0 { -y } else { y });
+    if u + v < 1e-12 {
+        return 0.0;
+    }
+    let t = if u > v { v / u } else { u / v };
+    let near = t * (PI / 4.0 + 0.273 * (1.0 - t));
+    let a = if u > v { near } else { PI / 2.0 - near };
+    let a = if x < 0.0 { PI - a } else { a };
+    if y < 0.0 { -a } else { a }
+}
+
 pub fn cos(x: f64) -> f64 {
     sin(x + PI / 2.0)
 }

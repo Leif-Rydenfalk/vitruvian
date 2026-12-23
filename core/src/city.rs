@@ -758,6 +758,7 @@ fn fill_lot(m: &mut Model, p: &Plan, r: [f64; 4], u: Use, near: f64, a: &Asks, r
         Use::Tower => {
             m.el(Kind::Road, "plaza");
             patch(m, p, if rng.chance(0.5) { Mat::Granite } else { Mat::Limestone }, inner, 0.17);
+            let from = crate::plaza::mark(m);
             let n = if min(w, d) > 78.0 && max(w, d) > 125.0 { 2 } else { 1 };
             for i in 0..n {
                 let o = if n == 1 { 0.0 } else { (i as f64 - 0.5) * 0.48 };
@@ -770,6 +771,9 @@ fn fill_lot(m: &mut Model, p: &Plan, r: [f64; 4], u: Use, near: f64, a: &Asks, r
                 let t = made(m, &tower::Wish { floors, width, reach: max(hx, hy) + 4.0, podium: (2 + rng.below(4), hx, hy), ..wish }, rng);
                 top = max(top, t);
             }
+            m.tint = 0;
+            let to = crate::plaza::mark(m);
+            crate::plaza::lay(m, p, r, &from, &to, 0.6, rng);
         }
         Use::Estate => {
             m.el(Kind::Terrain, "garden");
@@ -806,6 +810,7 @@ fn fill_lot(m: &mut Model, p: &Plan, r: [f64; 4], u: Use, near: f64, a: &Asks, r
         Use::Mall | Use::Offices | Use::Middle => {
             m.el(Kind::Road, "forecourt");
             patch(m, p, Mat::Paving, inner, 0.17);
+            let from = crate::plaza::mark(m);
             if u == Use::Mall {
                 stand(m, p, cx, cy, 0.0);
                 top = tower::podium(m, w / 2.0 - 10.0, d / 2.0 - 10.0, 4 + rng.below(3), true, rng);
@@ -825,6 +830,9 @@ fn fill_lot(m: &mut Model, p: &Plan, r: [f64; 4], u: Use, near: f64, a: &Asks, r
                     top = max(top, slab(m, &st, prog, min(long - 18.0, 84.0), f, rng));
                 }
             }
+            m.tint = 0;
+            let to = crate::plaza::mark(m);
+            crate::plaza::lay(m, p, r, &from, &to, 0.6, rng);
         }
         Use::Park => {
             m.el(Kind::Terrain, "park");
@@ -894,6 +902,7 @@ fn fill_lot(m: &mut Model, p: &Plan, r: [f64; 4], u: Use, near: f64, a: &Asks, r
 /// height. Rooms and checks inside its buildings are not kept.
 pub fn build(m: &mut Model, a: &Asks, rng: &mut Rng) -> (f64, Plan) {
     let p = lay(a, rng);
+    let ours = crate::plaza::mark(m);
     let was = (m.lod, m.leaves);
     m.lod = 1;
     m.leaves = 44;
@@ -935,6 +944,11 @@ pub fn build(m: &mut Model, a: &Asks, rng: &mut Rng) -> (f64, Plan) {
     for r in p.lots.iter() {
         let (cx, cy) = ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
         if a.keep > 0.0 && r[0] < 0.0 && r[2] > 0.0 && r[1] < 0.0 && r[3] > 0.0 {
+            // Everything built so far that is not street stands on this lot.
+            let paving = [Mat::Granite, Mat::Limestone, Mat::Paving, Mat::Stone][rng.below(4)];
+            m.el(Kind::Road, "plaza");
+            patch(m, &p, paving, [r[0] + 4.5, r[1] + 4.5, r[2] - 4.5, r[3] - 4.5], 0.17);
+            crate::plaza::lay(m, &p, *r, &vec![0; ours.len()], &ours, 1.0, rng);
             verge(m, &p, *r, rng);
             continue;
         }

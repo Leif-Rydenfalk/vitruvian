@@ -22,7 +22,7 @@ const catalogue = await ask('load', new URL('core.wasm', document.baseURI).href)
   $('#tag').textContent = `The generator did not load (${e.message}). Reload the page to try again.`
   throw e
 })
-const { entries, styles, rules } = catalogue
+const { entries, styles, rules, families, frames, metals, designs } = catalogue
 const stage = new Stage($('#view'), $('#photo'), catalogue.materials, exposure)
 const isHouse = e => e.group === 'Houses'
 const styled = e => ['Homes', 'Houses', 'Work and public'].includes(e.group) && e.style
@@ -42,6 +42,7 @@ const spec = {
   climate: start.climate ?? '',
   axis: start.axis ?? '',
   rooms: start.rooms ?? '',
+  moves: start.moves ?? '',
 }
 let entry
 let model
@@ -85,7 +86,7 @@ $('#find').oninput = ev => {
 for (const s of styles) $('#style').add(new Option(s === 'invented' ? 'Designed for this one' : s[0].toUpperCase() + s.slice(1).replace('-', ' '), s))
 
 function choose(id) {
-  Object.assign(spec, { kind: id, style: '', seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: '', build: '', climate: '', axis: '', rooms: '' })
+  Object.assign(spec, { kind: id, style: '', seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: '', build: '', climate: '', axis: '', rooms: '', moves: '' })
   make(false)
 }
 
@@ -155,6 +156,7 @@ async function make(keep) {
   $('#export [value=svg]').disabled = !model.spaces.length
   drawRuler()
   const facts = model.facts.filter(f => ['Height', 'Rooms', 'Dwellings', 'Houses', 'Buildings'].includes(f[0])).map(f => `${f[0].toLowerCase()} ${f[1]}`)
+  drawDesign()
   say(`${model.triangles.toLocaleString('en')} triangles in ${Math.round(took)} ms, ${facts.reverse().join(', ')}.`)
   const tested = model.checks.reduce((n, c) => n + c.tested, 0)
   const failed = model.checks.reduce((n, c) => n + c.failed, 0)
@@ -236,6 +238,55 @@ for (const k of ['beds', 'baths']) $(`#${k}`).onchange = e => {
 }
 for (const k of ['shape', 'build', 'climate', 'axis']) $(`#${k}`).onchange = e => {
   spec[k] = e.target.value
+  make(true)
+}
+
+// The design of a tower: one move from each family, a material, a number.
+const words = () => (spec.moves || '').split(',').filter(Boolean)
+const boxes = [...families.map(([name, ...list]) => [name, list]), ['Frame', frames.map(f => [f, f[0].toUpperCase() + f.slice(1)])]].map(([name, list]) => {
+  const label = document.createElement('label')
+  const select = document.createElement('select')
+  label.append(name, select)
+  select.add(new Option('Free', ''))
+  for (const [id, text] of list) select.add(new Option(text, id))
+  select.onchange = () => {
+    const ids = list.map(l => l[0])
+    spec.moves = [...words().filter(w => !ids.includes(w)), select.value].filter(Boolean).join(',')
+    make(true)
+  }
+  $('#moves').append(label)
+  return { select, list }
+})
+function drawDesign() {
+  const fact = model.facts.find(f => f[0] === 'Design number')
+  $('#design').hidden = !fact || !entry.id.startsWith('tower')
+  if ($('#design').hidden) return
+  const number = Number(fact[1].split(' ')[0])
+  $('#number').value = number.toLocaleString('en')
+  // Take the number apart, last family first.
+  let n = number - 1
+  const pick = []
+  for (let f = 6; f >= 0; f--) {
+    const size = boxes[f].list.length
+    pick[f] = n % size
+    n = Math.floor(n / size)
+  }
+  pick[7] = Math.floor(n / metals)
+  const fixed = words()
+  const whole = fixed.some(w => /^\d+$/.test(w))
+  boxes.forEach(({ select, list }, f) => {
+    select.options[0].text = whole ? list[pick[f]][1] : `Free: ${list[pick[f]][1].toLowerCase()}`
+    select.value = list.map(l => l[0]).find(id => fixed.includes(id)) || ''
+    select.classList.toggle('set', !!select.value)
+  })
+}
+$('#number').onchange = e => {
+  const n = Number(e.target.value.replace(/[^0-9]/g, ''))
+  spec.moves = n ? String(Math.min(n, designs)) : ''
+  make(true)
+}
+$('#dice').onclick = () => {
+  spec.moves = String(1 + Math.floor(Math.random() * designs))
   make(true)
 }
 const EXTRA = ['library', 'study', 'gym', 'home cinema', 'music room', 'playroom', 'nursery', 'studio', 'spa', 'wine cellar', 'garage', 'breakfast room', 'family room', 'drawing room', 'pantry', 'laundry', 'chapel', 'tatami room', 'workshop', 'shop']

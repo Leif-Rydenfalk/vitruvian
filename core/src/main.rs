@@ -15,6 +15,7 @@ mod model;
 mod moves;
 mod modern;
 mod planned;
+mod plaza;
 mod plants;
 mod region;
 mod rules;

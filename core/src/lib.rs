@@ -16,6 +16,7 @@ pub mod model;
 pub mod moves;
 pub mod modern;
 pub mod planned;
+pub mod plaza;
 pub mod plants;
 pub mod region;
 pub mod rules;

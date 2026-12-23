@@ -33,11 +33,11 @@ impl Field {
         let (a, b) = (u - i as f64, w - j as f64);
         lerp(lerp(self.at(i, j), self.at(i + 1, j), a), lerp(self.at(i, j + 1), self.at(i + 1, j + 1), a), b)
     }
-    fn like(&self, v: f64) -> Field {
+    pub fn like(&self, v: f64) -> Field {
         Field { x: self.x, y: self.y, step: self.step, n: self.n, m: self.m, v: vec![v; self.v.len()] }
     }
     /// Distance to the nodes that are 0, by two sweeps.
-    fn spread(&mut self) {
+    pub fn spread(&mut self) {
         let (n, m) = (self.n, self.m);
         let (a, b) = (self.step, self.step * 1.41421);
         for turn in 0..2 {
