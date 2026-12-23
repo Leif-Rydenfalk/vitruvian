@@ -298,6 +298,7 @@ pub fn top(m: &mut Model, s: &Stem, wide: f64) -> f64 {
 }
 
 /// Petals around the place where one body grows out of another.
+// It starts inside the body, so that it grows out of it.
 fn collar(m: &mut Model, s: &Stem, wide: f64) {
     if s.art.way != 6 || s.art.layers.len() < 2 {
         return;
@@ -313,7 +314,7 @@ fn collar(m: &mut Model, s: &Stem, wide: f64) {
     let f = Shell::new(5, if s.near { 72 } else { 54 }, true, &|u, v| {
         let a = v * TAU;
         let leaf = size_of(cos(n * 0.5 * a));
-        let p = (s.on)(a, max(0.0, t - 0.05), 0.4 + wide * 0.34 * u);
+        let p = (s.on)(a, max(0.0, t - 0.05), wide * 0.34 * u - 0.3);
         p3(p.x, p.y, z - 0.05 * s.floors as f64 * s.h + wide * 0.75 * u * (0.25 + 0.75 * leaf))
     });
     m.el(Kind::Ornament, "collar");

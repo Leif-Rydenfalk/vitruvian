@@ -1184,6 +1184,312 @@ Each comes in 10 frame materials and 5 metals.
 4. Low (`low-room`)
 5. Lofty (`lofty-room`)
 
+## Dark cathedrals: 66 moves, 1,161,216,000 designs
+
+**Plan**
+
+1. Latin cross with one transept (`cross-minster`)
+2. Hall church, aisles as high as the nave (`hall-minster`)
+3. Basilica without a transept (`basilica-minster`)
+4. Two transepts (`double-cross`)
+5. Chevet of radiating chapels (`chevet-minster`)
+6. A choir at each end (`twin-choir`)
+7. A nave drawn out beyond reason (`long-minster`)
+
+**West front**
+
+1. Twin west towers (`twin-towers-front`)
+2. One great west spire (`single-spire-front`)
+3. A screen front wider than the church (`screen-front`)
+4. A deep open porch (`porch-front`)
+5. Octagonal west towers (`octagon-front`)
+6. One tower finished, one left short (`unfinished-front`)
+
+**Crossing**
+
+1. A timber fleche over the crossing (`crossing-fleche`)
+2. A lantern tower (`lantern-tower`)
+3. A dome on the crossing (`crossing-dome`)
+4. A beacon of glass and iron (`crossing-beacon`)
+5. Nothing over the crossing (`low-crossing`)
+
+**Tracery**
+
+1. Lancets without tracery (`lancet-tracery`)
+2. Rayonnant tracery (`rayonnant-tracery`)
+3. Flamboyant tracery (`flamboyant-tracery`)
+4. Plate tracery (`plate-tracery`)
+5. Panelled grids (`grid-tracery`)
+
+**Props**
+
+1. Two flying arches to each buttress (`double-flyers`)
+2. One flying arch (`single-flyers`)
+3. Solid wall buttresses (`wall-props`)
+4. Flyers pierced with arcading (`pierced-flyers`)
+
+**Vaults**
+
+1. Four-part rib vaults (`quadripartite`)
+2. Six-part vaults (`sexpartite`)
+3. Tierceron ribs (`tierceron-vault`)
+4. Fan vaults (`fan-vault`)
+5. Star and net vaults (`star-net-vault`)
+6. Ribs with the web cut away (`skeleton-vault`)
+
+**Stone**
+
+1. Ashlar black with soot (`soot-ashlar`)
+2. Grey stone and lead (`grey-minster-stone`)
+3. Dark red sandstone (`blood-sandstone`)
+4. Pale limestone gone grey (`bone-ashlar`)
+5. Stone under moss (`moss-ashlar`)
+6. Basalt and iron (`basalt-ashlar`)
+
+**Mood**
+
+1. Under a red moon (`red-moon`)
+2. By moonlight (`moonlight`)
+3. Mist out of the chasm (`chasm-mist`)
+4. Storm light (`storm-light`)
+5. Dusk, with fire below (`dusk-fire`)
+6. A clear day (`clear-day`)
+
+**Close**
+
+1. On the lip of a cliff (`cliff-close`)
+2. In standing water (`flooded-close`)
+3. In ash and dead ground (`ash-close`)
+4. Closed in by black firs (`forest-close`)
+5. A paved close (`town-close`)
+
+**Spires**
+
+1. A crowd of spires on every tower (`spire-crowd`)
+2. A spire on each tower (`spire-pair`)
+3. A ring of spirelets round each (`spire-ring`)
+4. Few spires (`spire-few`)
+
+**Ridge**
+
+1. A plain lead ridge (`lead-ridge`)
+2. Iron cresting along the ridge (`crested-ridge`)
+3. A gilded ridge (`gilded-ridge`)
+4. Shingles and a timber ridge (`shingle-ridge`)
+
+**Figures**
+
+1. A gallery of saints (`saints-gallery`)
+2. A gallery of kings (`kings-gallery`)
+3. A gallery of beasts (`beast-gallery`)
+4. A plain band (`plain-gallery`)
+
+**Fittings**
+
+1. A great organ over the screen (`great-organ`)
+2. A stone rood screen (`rood-screen`)
+3. A baldachin over the altar (`baldachin-altar`)
+4. A bare choir (`bare-choir`)
+
+## Dark citadels: 65 moves, 1,080,000,000 designs
+
+**Seat**
+
+1. A plateau split by a chasm (`chasm-seat`)
+2. A needle of rock (`needle-seat`)
+3. A rock above a lava field (`lava-seat`)
+4. A stack out of the sea (`sea-stack-seat`)
+5. A spur above a glacier (`glacier-seat`)
+
+**Terraces**
+
+1. Three terraces (`three-tiers`)
+2. Five terraces (`five-tiers`)
+3. Terraces that wind round (`spiral-tiers`)
+4. Two great terraces (`twin-tiers`)
+5. Terraces falling down one side (`cascade-tiers`)
+
+**Summit**
+
+1. A cathedral at the summit (`cathedral-keep`)
+2. A great donjon (`donjon-keep`)
+3. A long hall (`hall-keep`)
+4. A tower of spires (`spire-keep`)
+5. A vaulted hall under a dome (`vault-keep`)
+
+**Towers**
+
+1. Needles (`needle-towers`)
+2. Towers of clustered spires (`cluster-towers`)
+3. Horned crowns (`horn-towers`)
+4. Drums (`drum-towers`)
+5. Square towers (`square-dread-towers`)
+6. Towers in tiers (`tiered-towers`)
+
+**Crowns**
+
+1. Spiked parapets (`spiked-crowns`)
+2. Machicolations (`machicolated-crowns`)
+3. Openwork spires (`openwork-crowns`)
+4. Bartizans at every corner (`bartizan-crowns`)
+5. Banners on the parapets (`banner-crowns`)
+
+**Bridges**
+
+1. Bridges hung on chains (`chain-spans`)
+2. Arched bridges (`arch-spans`)
+3. Long thin spans (`flying-spans`)
+4. Drawbridges (`drawbridge-spans`)
+5. No bridges (`no-spans`)
+
+**Gate**
+
+1. A barbican before the gate (`dread-barbican`)
+2. Twin gate towers (`twin-dread-gate`)
+3. A tunnel through the rock (`tunnel-gate`)
+4. A portcullis of iron (`portcullis-gate`)
+5. The gate at the end of a bridge (`bridge-gate`)
+
+**Stone**
+
+1. Black basalt (`black-basalt`)
+2. Granite and iron (`iron-granite`)
+3. Pale limestone gone grey (`bone-limestone`)
+4. Red tuff (`red-tuff`)
+5. Stone that never dries (`drowned-stone`)
+6. Stone under ash (`ash-stone`)
+
+**Sky**
+
+1. A blood moon (`blood-moon-sky`)
+2. A cold moon (`cold-moon-sky`)
+3. Mist to the parapets (`drowned-mist`)
+4. Thunder (`thunder-sky`)
+5. Dusk over embers (`ember-dusk`)
+6. A grey day (`grey-day`)
+
+**Below**
+
+1. Lava in the chasm (`lava-moat`)
+2. Mist in the chasm (`mist-chasm`)
+3. A dry chasm (`dry-chasm`)
+4. Dead trees below (`iron-wood`)
+5. A field of stones below (`boneyard`)
+
+**Lights**
+
+1. Every window lit (`lit-windows`)
+2. Braziers along the walls (`brazier-walls`)
+3. Nothing lit (`dark-windows`)
+4. Lanterns at the spire tips (`lantern-spires`)
+
+**Palace**
+
+1. Two ranges round the court (`two-ranges`)
+2. Three ranges (`three-ranges`)
+3. Four ranges (`four-ranges`)
+4. Ranges round two courts (`court-ranges`)
+
+**Road**
+
+1. A road that climbs in zigzags (`switchback-road`)
+2. A road through the rock (`tunnel-road`)
+3. A great stair (`stair-road`)
+4. One long ramp (`ramp-road`)
+
+## Modern castles: 58 moves, 69,120,000 designs
+
+**Books**
+
+1. Rose window and bone (`rose-castle`)
+2. Machine and whiplash (`iron-castle`)
+3. Nautilus and arabesque (`shell-castle`)
+4. Wave and speed (`wave-castle`)
+5. Star and night sky (`star-castle`)
+6. Coral and bone (`coral-castle`)
+7. Circuit and op-waves (`wire-castle`)
+8. The kiss and the whiplash (`kiss-castle`)
+
+**Ward**
+
+1. A ward under glass (`glass-ward`)
+2. A mown ward (`lawn-ward`)
+3. Gravel and stone (`gravel-ward`)
+4. Stepped terraces (`terrace-ward`)
+5. Pines in the ward (`pine-ward`)
+
+**Moat**
+
+1. Still water all round (`still-moat`)
+2. Water that runs through (`running-moat`)
+3. A dry cut (`dry-moat`)
+4. A sheet of water on one side (`reflect-pool`)
+5. No moat (`no-moat`)
+
+**Stems**
+
+1. Stems in an even ring (`ring-stems`)
+2. Stems set in pairs (`pair-stems`)
+3. A crowd of stems (`crowd-stems`)
+4. Few and far apart (`few-stems`)
+5. Tall stems, close in (`tall-stems`)
+
+**Wall**
+
+1. A wall that bulges at each stem (`lobed-wall`)
+2. A wall that waves between them (`wave-wall`)
+3. One long oval (`oval-wall`)
+4. A wall that winds in on itself (`spiral-wall`)
+5. A wall drawn out to a point (`teardrop-wall`)
+6. A wall folded in on one side (`kidney-wall`)
+
+**Skin**
+
+1. Board-marked concrete (`board-concrete`)
+2. Fair-faced concrete (`fair-concrete`)
+3. Black steel plate (`black-steel-skin`)
+4. Bronze mesh (`bronze-mesh`)
+5. Stone slabs (`stone-cladding`)
+6. Charred timber (`charred-timber`)
+
+**Bridge**
+
+1. A steel plate bridge (`steel-bridge`)
+2. A concrete bridge (`concrete-bridge`)
+3. A bridge of glass (`glass-bridge`)
+4. A bridge on cables (`cable-bridge`)
+
+**Mood**
+
+1. Night, with the glass alight (`night-glass`)
+2. Moonlight on concrete (`moonlit-concrete`)
+3. Fog (`sea-fog`)
+4. A storm (`storm-glass`)
+5. Dusk (`amber-dusk`)
+6. A clear day (`bright-day`)
+
+**Lights**
+
+1. Light from slots in the wall (`slot-lights`)
+2. Light from under the floors (`under-lights`)
+3. A grid of ceiling lights (`grid-lights`)
+4. No lights (`no-lights`)
+
+**Crown**
+
+1. A lantern of light at the top (`lantern-crown`)
+2. Spurs round the spire (`spur-crown`)
+3. A beacon on the point (`beacon-crown`)
+4. Nothing but the point (`bare-crown`)
+
+**Site**
+
+1. Above a fjord (`fjord-site`)
+2. In a forest (`forest-site`)
+3. In open desert (`desert-site`)
+4. At a lake (`lake-site`)
+5. In a city block (`city-site`)
+
 ## Examples
 
 Each is a recipe of the moves above. They study the idea of a work and are not models of it. Write `moves=like:ID`, or cross two with `moves=like:ID,like:ID`.

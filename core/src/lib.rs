@@ -7,6 +7,7 @@ pub mod asks;
 pub mod bridge;
 pub mod catalogue;
 pub mod chamber;
+pub mod looks;
 pub mod city;
 pub mod compose;
 pub mod court;

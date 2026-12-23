@@ -233,6 +233,7 @@ export class Stage {
       this.photo = await this.booting
       if (this.still !== at) return
       this.sunlit ??= this.above(true)
+      this.photo.exposure = this.renderer.toneMappingExposure
       await this.photo.show(this)
     } catch (e) {
       console.warn('No photographs:', e)
@@ -409,14 +410,16 @@ export class Stage {
     const span = this.designed && !this.model.storeys.length && s.z < wide * 0.45
     const small = !tall && !this.settlement && s.z < 16 && wide < 60
     let up = this.settlement ? (this.size.z > 60 ? 0.3 : 0.5) : tall ? 0.1 : span ? 0.2 : small ? 0.13 : 0.26
-    // A phone held upright gives a narrow, tall picture. A view from the side
-    // fills it with empty sky, so the eye climbs until the ground itself fills
-    // the frame and the plan of the building can be read.
-    const upright = this.camera.aspect < 0.95 && !tall
-    if (upright) up = Math.max(up, 0.62)
+    // A phone held upright gives a narrow, tall picture, so the eye climbs a
+    // little, but never so high that a building turns into a model on a table.
+    // A town of towers is met from its edge, near and low.
+    const town = this.model.facts.some(f => f[0] === 'Town')
+    if (town) up = 0.2
+    const upright = this.camera.aspect < 0.95 && !tall && !town
+    if (upright) up = Math.max(up, 0.34)
     const dir = new THREE.Vector3(-0.56, up, 0.82).normalize()
-    this.controls.target.set(this.mid.x, this.mid.z * (this.settlement ? 0.3 : 0.9), -this.mid.y)
-    this.camera.position.copy(this.controls.target).addScaledVector(dir, fit * (upright ? 0.92 : 0.98))
+    this.controls.target.set(this.mid.x, this.mid.z * (this.settlement ? 0.3 : town ? 0.72 : 0.9), -this.mid.y)
+    this.camera.position.copy(this.controls.target).addScaledVector(dir, fit * (town ? 0.5 : upright ? 0.92 : 0.98))
     this.camera.near = Math.max(0.1, fit / 400)
     this.camera.updateProjectionMatrix()
     this.controls.maxPolarAngle = Math.PI * (this.setting === 'orbit' ? 1 : 0.497)
@@ -505,8 +508,10 @@ export class Stage {
       this.scene.fog = this.setting === 'Earth' && this.model?.focus && this.all && this.all.max.x - this.all.min.x > 2000 ? new THREE.FogExp2(new THREE.Color().setRGB(0.5, 0.6, 0.66), this.all.max.x - this.all.min.x > 3700 ? 0.8 / (this.all.max.x - this.all.min.x) : 0.00042) : null
       return
     }
-    // Air that thickens with distance, in the colour of the sky's rim.
-    const air = new THREE.Color().setRGB(k.rim[0] * 2.4, k.rim[1] * 2.4, k.rim[2] * 2.4)
+    // Air that thickens with distance, in exactly the colour of the sky at
+    // the horizon. Brighten it at all and a pale band cuts the picture in two
+    // where the ground ends, because the fog and the sky no longer agree.
+    const air = new THREE.Color().setRGB(k.rim[0], k.rim[1], k.rim[2])
     const span = Math.max(this.all.max.x - this.all.min.x, this.all.max.y - this.all.min.y, 60)
     this.scene.fog = new THREE.FogExp2(air, Math.min(k.fog, 90 / (span * span)) * 1.6 + k.fog * 0.25)
     // Low mist: sheets that lie in the hollows and drift across each other.
