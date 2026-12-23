@@ -6,6 +6,7 @@ mod bridge;
 mod catalogue;
 mod city;
 mod compose;
+mod crag;
 mod dwell;
 mod estate;
 mod examples;
