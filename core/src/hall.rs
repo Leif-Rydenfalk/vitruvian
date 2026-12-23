@@ -2640,10 +2640,22 @@ impl Hall {
                     for (p, q, s) in [(p2(-w, -l), p2(w, -l), 2.0 * w), (p2(w, -l), p2(w, l), 2.0 * l), (p2(w, l), p2(-w, l), 2.0 * w), (p2(-w, l), p2(-w, -l), 2.0 * l)] {
                         let line = along(p, q);
                         // Shelves stand behind the glass and look out.
-                        let g = |u: f64, z: f64, d: f64| line.at(u * line.l, -0.9 + d, z);
-                        self.books(m, &g, s, z0 + 0.05, z2 - 0.25, 0.4, rng);
-                        m.block(Mat::Lamp, &line, 0.1, s - 0.1, -0.35, -0.3, z2 - 0.2, z2 - 0.17);
-                        m.block(Mat::Glass, &line, 0.0, s, -0.02, 0.0, z0, z2);
+                        m.block(Mat::DarkTimber, &line, 0.6, s - 0.6, -0.75, -0.6, z0, z2 - 0.16);
+                        let rows = count(z2 - z0 - 0.4, 0.42);
+                        let g = (z2 - z0 - 0.3) / rows as f64;
+                        for k in 0..rows {
+                            let z = z0 + 0.05 + k as f64 * g;
+                            m.block(Mat::DarkTimber, &line, 0.6, s - 0.6, -0.6, -0.3, z - 0.03, z);
+                            let c = count(s - 1.2, 0.55);
+                            for i in 0..c {
+                                let u = 0.6 + (s - 1.2) * i as f64 / c as f64;
+                                m.tint = rng.range(-60.0, 127.0) as i8;
+                                m.block([Mat::Books, Mat::Leather, Mat::Oak][rng.below(3)], &line, u + 0.01, u + (s - 1.2) / c as f64 * rng.range(0.8, 0.98), -0.6, -0.34, z, z + g * rng.range(0.66, 0.86));
+                            }
+                            m.tint = 0;
+                        }
+                        m.block(Mat::Lamp, &line, 0.3, s - 0.3, -0.24, -0.12, z2 - 0.19, z2 - 0.165);
+                        m.quad(Mat::Glass, line.at(0.0, 0.0, z0), line.at(s, 0.0, z0), line.at(s, 0.0, z2), line.at(0.0, 0.0, z2));
                         for i in 0..count(s, 1.5) + 1 {
                             let u = min(i as f64 * s / count(s, 1.5) as f64, s);
                             m.block(Mat::DarkMetal, &line, u - 0.03, u + 0.03, 0.0, 0.12, z0, z2);
@@ -2773,17 +2785,19 @@ impl Hall {
                         let (z0, z1) = (top * j as f64 / 2.0, top * (j + 1) as f64 / 2.0);
                         m.tint = if (i + j) % 2 == 0 { -14 } else { 10 };
                         m.cube(Mat::Marble, x0 + 0.004, -0.09, z0 + 0.003, x1 - 0.004, 0.09, z1 - 0.003);
-                        for k in 0..9 {
-                            // Veins run to the joints and back.
-                            let t = k as f64 / 9.0;
+                        let n = 26;
+                        for k in 0..n {
+                            // Bands of stone run to the joints and come back, as in opened slabs.
                             let (u, v) = if i % 2 == 0 { (x0, x1) } else { (x1, x0) };
-                            let (p, q) = if j % 2 == 0 { (z0, z1) } else { (z1, z0) };
-                            for s in [-0.093, 0.093] {
-                                let g = |x: f64| lerp(p, q, limit(t + 0.1 * sin(x * 5.0 + k as f64 * 1.3) + 0.25 * x * x, 0.01, 0.98));
-                                for n in 0..8 {
-                                    let (e, d) = (n as f64 / 8.0, (n + 1) as f64 / 8.0);
-                                    let thick = 0.012 + 0.02 * noise(k as f64 * 3.1, i as f64, self.seed);
-                                    m.quad([Mat::Gold, Mat::GlazedTile, Mat::Bronze][k % 3], p3(lerp(u, v, e), s, g(e)), p3(lerp(u, v, d), s, g(d)), p3(lerp(u, v, d), s, g(d) + thick), p3(lerp(u, v, e), s, g(e) + thick));
+                            let (p, q) = if j % 2 == 0 { (z1, z0) } else { (z0, z1) };
+                            let g = |t: f64, x: f64| lerp(p, q, limit(t * 1.5 - 0.5 * x + 0.05 * sin(x * 7.0 + t * 9.0) + 0.06 * sin(t * 23.0), 0.002, 0.998));
+                            let (s0, s1) = (k as f64 / n as f64, (k + 1) as f64 / n as f64);
+                            m.tint = (noise(k as f64 * 1.7, 3.0, self.seed) * 200.0 - 100.0) as i8;
+                            let mat = [Mat::Limestone, Mat::Marble, Mat::Mudbrick, Mat::Limestone, Mat::Stone, Mat::Limestone, Mat::Oak][(noise(k as f64 * 2.3, 9.0, self.seed) * 6.99) as usize];
+                            for y in [-0.093, 0.093] {
+                                for c in 0..10 {
+                                    let (e, d) = (c as f64 / 10.0, (c + 1) as f64 / 10.0);
+                                    m.quad(mat, p3(lerp(u, v, e), y, g(s0, e)), p3(lerp(u, v, d), y, g(s0, d)), p3(lerp(u, v, d), y, g(s1, d)), p3(lerp(u, v, e), y, g(s1, e)));
                                 }
                             }
                         }
@@ -2988,6 +3002,22 @@ impl Hall {
             tz = self.h * 0.72;
             wide = 62.0;
         }
+        if self.p[7] == 8 && self.n == 0 {
+            x = -a * 0.8;
+            y = -b * 0.62;
+            tx = a * 0.1;
+            ty = b * 0.1;
+            tz = self.h * 0.46;
+            wide = 80.0;
+        }
+        if self.p[7] == 16 {
+            x = -a * 0.35;
+            y = -b * 0.62;
+            tx = -a * 0.1;
+            ty = 0.0;
+            tz = 1.6;
+            wide = 66.0;
+        }
         if self.p[7] == 17 {
             x = a * 0.12;
             tx = -a * 0.16;
@@ -3160,7 +3190,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
         4 => limit(a * 0.26, 1.0, 9.0),
         6 => a * 0.4,
         7 => a * 0.3,
-        8 => a * 0.5,
+        8 => a * 0.62,
         10 => a * 0.24,
         12 => a * 0.36,
         13 => 3.0,
