@@ -259,7 +259,7 @@ pub fn special(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::
                         m.lathe(f.wood, x, y + 1.1, &[(0.04, z), (0.04, z + 3.4)], 6, 0.0, TAU, 1);
                         let (bw, bh) = (0.8, min(h - 1.4, 2.4));
                         m.cube(f.metal, x - bw / 2.0, y + 1.08, z + 3.3, x + bw / 2.0, y + 1.12, z + 3.36);
-                        decor::canvas(m, &along(p2(x - bw / 2.0, y + 1.1), p2(x + bw / 2.0, y + 1.1)), 0.0, bw, z + 3.3 - bh, z + 3.3, 0.0, 5, rng);
+                        decor::canvas(m, &along(p2(x + bw / 2.0, y + 1.1), p2(x - bw / 2.0, y + 1.1)), 0.0, bw, z + 3.3 - bh, z + 3.3, 0.0, 5, rng);
                     }
                 }
             }
