@@ -209,28 +209,6 @@
 "hash": "kind=bridge&seed=1&moves=like:gateshead"
 },
 {
-"id": "fallingwater",
-"name": "Fallingwater",
-"place": "Pennsylvania",
-"kind": "house",
-"thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/Fallingwater3.jpg/960px-Fallingwater3.jpg",
-"page": "https://commons.wikimedia.org/wiki/File:Fallingwater3.jpg",
-"by": "lachrimae72",
-"lic": "CC0",
-"hash": "kind=house&seed=1&floors=3&width=17&moves=free,straight,eaves,ribbon,bare,wall-stone,with-plaster,plain"
-},
-{
-"id": "farnsworth",
-"name": "Farnsworth House",
-"place": "Illinois",
-"kind": "house",
-"thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Farnsworth_House_by_Mies_Van_Der_Rohe_-_exterior-8.jpg/960px-Farnsworth_House_by_Mies_Van_Der_Rohe_-_exterior-8.jpg",
-"page": "https://commons.wikimedia.org/wiki/File:Farnsworth_House_by_Mies_Van_Der_Rohe_-_exterior-8.jpg",
-"by": "Victor Grigas",
-"lic": "CC BY-SA 3.0",
-"hash": "kind=house&seed=1&floors=1&width=20&moves=block,straight,flat,whole-glass,bare,trim-white,plain"
-},
-{
 "id": "marina-bay",
 "name": "Marina Bay Sands",
 "place": "Singapore",
