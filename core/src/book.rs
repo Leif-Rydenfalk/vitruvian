@@ -312,7 +312,9 @@ pub const BOOKS: &[Book] = &[
             r(4, "lord's chamber", 4.0, 30.0, 42.0, 1, 0.9, 1.0, true, 18.58), r(5, "black throne room", 1.0, 80.0, 120.0, 1, 0.8, 0.7, true, 4.65), r(7, "forge", 1.0, 40.0, 64.0, 1, 0.4, 0.0, false, 27.9),
             r(8, "vault", 1.0, 36.0, 60.0, 1, 0.7, 0.0, false, 27.9), r(9, "watch room", 1.0, 28.0, 42.0, 1, 0.1, 0.0, false, 18.58), r(10, "reliquary chapel", 1.0, 60.0, 90.0, 1, 0.6, 0.5, true, 4.65),
         ],
-        stuff: [[1.0, 0.15, 0.15, 1.0, 0.0], [1.0, 0.2, 0.2, 1.0, 0.0], [0.6, 0.4, 0.1, 1.0, 0.0], [0.4, 0.9, 0.15, 1.0, 0.6]],
+        // Heavy, cold, dark, and cut smooth enough to hold an edge: that is
+        // the darkest wall the engine's materials can give.
+        stuff: [[1.0, 0.65, 0.15, 1.0, 0.2], [1.0, 0.7, 0.15, 1.0, 0.25], [0.6, 0.4, 0.1, 1.0, 0.0], [0.4, 0.9, 0.15, 1.0, 0.6]],
     },
 ];
 
