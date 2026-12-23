@@ -154,6 +154,31 @@ pub fn catalogue_json() -> String {
         text(&mut o, s.1);
         o.push_str(&format!(",{}]", s.2));
     }
+    o.push_str("],\"measures\":[");
+    for (i, x) in crate::asks::MEASURES.iter().enumerate() {
+        o.push_str(if i > 0 { ",[" } else { "[" });
+        text(&mut o, x.0);
+        o.push(',');
+        text(&mut o, x.1);
+        o.push(',');
+        text(&mut o, x.2);
+        o.push(']');
+    }
+    o.push_str("],\"books\":[");
+    for (i, b) in crate::book::BOOKS.iter().enumerate() {
+        o.push_str(if i > 0 { ",[" } else { "[" });
+        text(&mut o, b.id);
+        o.push(',');
+        text(&mut o, b.name);
+        o.push(']');
+    }
+    o.push_str("],\"chapters\":[");
+    for (i, c) in crate::book::CHAPTERS.iter().enumerate() {
+        if i > 0 {
+            o.push(',');
+        }
+        text(&mut o, c);
+    }
     o.push_str("],\"rules\":[");
     for (i, r) in RULES.iter().enumerate() {
         if i > 0 {
@@ -219,6 +244,41 @@ pub fn meta_json(m: &Model) -> String {
         num(&mut o, c.worst);
         o.push('}');
     }
+    o.push_str("],\"asked\":[");
+    for (i, a) in m.asked.iter().enumerate() {
+        o.push_str(if i > 0 { ",{" } else { "{" });
+        field(&mut o, "text", &a.text);
+        field(&mut o, "measure", &a.measure);
+        field(&mut o, "sign", a.sign);
+        for (k, v) in [("value", a.value), ("bound", a.bound)] {
+            o.push_str(&format!("\"{}\":", k));
+            match v {
+                Some(x) => num(&mut o, x),
+                None => o.push_str("null"),
+            }
+            o.push(',');
+        }
+        o.push_str(if a.ok { "\"ok\":true}" } else { "\"ok\":false}" });
+    }
+    o.push_str("],\"merged\":[");
+    for (i, d) in m.merged.iter().enumerate() {
+        o.push_str(if i > 0 { ",{" } else { "{" });
+        field(&mut o, "rule", &d.rule);
+        field(&mut o, "kind", d.kind);
+        field(&mut o, "result", &d.result);
+        field(&mut o, "built", &d.built);
+        o.push_str("\"sides\":[");
+        for (k, s) in d.sides.iter().enumerate() {
+            o.push_str(if k > 0 { ",[" } else { "[" });
+            text(&mut o, &s.0);
+            o.push(',');
+            text(&mut o, &s.1);
+            o.push(',');
+            text(&mut o, &s.2);
+            o.push(']');
+        }
+        o.push_str("]}");
+    }
     o.push_str("],\"storeys\":[");
     for (i, s) in m.storeys.iter().enumerate() {
         if i > 0 {
@@ -281,6 +341,8 @@ pub fn meta_json(m: &Model) -> String {
             o.push(',');
             num(&mut o, c.y);
         }
+        o.push(',');
+        num(&mut o, s.level);
         o.push(']');
     }
     o.push_str("]}");
@@ -423,7 +485,7 @@ pub fn ifc(m: &Model) -> String {
         if f >= held.len() {
             continue;
         }
-        let z = if f < m.storeys.len() { m.storeys[f].level } else { 0.0 };
+        let z = s.level;
         for (k, c) in s.corners.iter().enumerate() {
             o.push_str(&format!("#{}=IFCCARTESIANPOINT((", id + k as i32));
             real(&mut o, c.x);
@@ -553,6 +615,16 @@ pub fn plan_svg(m: &Model, storey: i32) -> String {
         match l.kind {
             0 => seg(&mut o, a, b, l.t * k, "#1b2730"),
             3 => seg(&mut o, a, b, 0.7, "#7c8a92"),
+            4 => {
+                // An open arch is dashed, for it is overhead.
+                for s in [-0.5, 0.5] {
+                    let d = along_dir(l.a, l.b);
+                    let q = |t: f64| p2(lerp(l.a.x, l.b.x, t) - d.y * l.t * s, lerp(l.a.y, l.b.y, t) + d.x * l.t * s);
+                    for i in 0..5 {
+                        seg(&mut o, at(q(i as f64 / 5.0)), at(q((i as f64 + 0.55) / 5.0)), 0.7, "#7c8a92");
+                    }
+                }
+            }
             _ => {
                 // The two faces of the opening, and the leaf of a door.
                 let d = along_dir(l.a, l.b);

@@ -49,8 +49,13 @@ function read(a) {
   for (const k of WORDS) {
     if (a[k] === undefined || a[k] === null || a[k] === '') continue
     const s = String(a[k])
-    if (s.length > 600 || !/^[\w:,*/+. -]*$/.test(s)) throw new Wrong(`${k} may hold letters, digits and : , * / + . - and at most 600 characters`)
+    if (s.length > 600 || !/^[\w:,*/+.@~ -]*$/.test(s)) throw new Wrong(`${k} may hold letters, digits and : , * / + . @ ~ - and at most 600 characters`)
     spec[k] = s
+  }
+  if (a.rules) {
+    const s = String(a.rules)
+    if (s.length > 300 || !/^[\w.,<>=*% -]*$/.test(s)) throw new Wrong('rules may hold letters, digits and . , < > = * % - and at most 300 characters')
+    spec.rules = s
   }
   spec.seed ??= 1
   return spec
@@ -77,6 +82,8 @@ function describe(spec, full) {
     checks: { rules: m.checks.length, failed: failed.map(c => ({ rule: c.rule, failed: c.failed, tested: c.tested, worst: c.worst })) },
     fingerprint: m.fingerprint,
   }
+  if (m.asked?.length) out.asked = m.asked
+  if (m.merged?.length) out.merged = m.merged.map(d => ({ rule: d.rule, outcome: d.kind, result: d.result, measured: d.built || undefined, wishes: d.sides.map(([type, wish, why]) => ({ type, wish, why })) }))
   if (!full) return out
   out.checks.all = m.checks
   out.rooms = m.spaces
@@ -96,7 +103,8 @@ const REQUEST = {
   rooms: { type: 'string', description: 'Rooms to add to a house with their size in m2, such as library:16,gym' },
   moves: { type: 'string', description: 'Design moves to keep, separated by commas, or one design number. The catalogue tool lists them by family.' },
   climate: { type: 'string', enum: ['cold', 'mild', 'dry'] },
-  parts: { type: 'string', description: 'For kind composed: any kinds on lots of their own, such as estate*2,tower-twist:5,house/thatch+chalk. A colon gives a seed, a star a count, a slash some moves.' },
+  parts: { type: 'string', description: 'For kind composed: any kinds on lots of their own, such as estate*2,tower-twist:5,house/thatch+chalk. A colon gives a seed, a star a count, a slash some moves. For kind merged: two to six of house, castle, villa, school, monastery and hospital, whose rules merge into one building, such as castle*1,villa*2. A star gives a weight, and ~plan*2, ~form*2, ~light*3 or ~make*4 after a type weighs one chapter of its rules. For kind fusion: kinds with a place, such as castle@sky,temple-ionic@roof.' },
+  rules: { type: 'string', description: 'Rules that the finished building has to keep, separated by commas, such as height<180,area>20000,exits>=2. The engine searches for a size that keeps them and reports each one.' },
 }
 const TOOLS = [
   { name: 'catalogue', description: 'Every kind of architecture that can be generated, its dials, and the design moves that combine into billions of designs.', inputSchema: { type: 'object', properties: { group: { type: 'string', description: 'Only this group, such as Houses, Towers, Space or Settlements' } } } },

@@ -2,90 +2,203 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Vitruvian: a generator of architecture</title>
 <meta name="description" content="Generates buildings and settlements in 3D, from round-house villages to skyscrapers, and measures them against sourced architectural rules.">
+<meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 14V7l6-5 6 5v7z' fill='%2317262e'/%3E%3Cpath d='M0 9h16' stroke='%23d8412f' stroke-width='1.6'/%3E%3C/svg%3E">
 </head>
 <body>
-<nav id="index" aria-label="Types">
-  <header><h1>Vitruvian</h1><input id="find" type="search" placeholder="Find a type" aria-label="Find a type"></header>
-  <div id="types"></div>
-</nav>
-<main>
-  <canvas id="view" tabindex="0" aria-label="3D view of the building"></canvas>
+<!-- The sheet: the model sits on it, the chrome sits in its margin. -->
+<main id="stage">
+  <canvas id="view" tabindex="0" aria-label="Three-dimensional view of the building. Drag to orbit, scroll to zoom."></canvas>
   <canvas id="photo" aria-hidden="true"></canvas>
   <progress id="exposure" max="1" value="0" hidden></progress>
-  <button id="open-index" type="button">Types</button>
-  <p id="tag" role="status"></p>
   <div id="ruler" hidden>
     <svg aria-hidden="true"></svg>
     <input id="cut" type="range" min="0" step="0.05" aria-label="Section height in metres">
   </div>
-  <aside id="panel" aria-label="Design" hidden>
-    <button type="button" data-close="panel">Close design</button>
-  <section id="design" hidden>
-      <label id="cross-box">Cross with<select id="cross"></select></label>
-      <div id="moves"></div>
-      <label id="number-box">Design number<input id="number" type="text" inputmode="numeric" autocomplete="off"></label>
-      <button id="dice" type="button">Any design</button>
-    </section>
-    <section id="brief" hidden>
-      <label id="beds-box">Bedrooms<select id="beds"><option value="">Usual</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
-      <label id="baths-box">Bathrooms<select id="baths"><option value="">Usual</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
-      <label>Outline<select id="shape"><option value="">Usual</option><option value="free">Free</option><option value="block">Block</option><option value="L">L shape</option><option value="U">U shape</option><option value="court">Courtyard</option></select></label>
-      <label>Structure<select id="build"><option value="">Usual</option><option value="timber frame">Timber frame</option><option value="brick">Brick</option><option value="stone">Stone</option><option value="earth">Earth</option><option value="solid timber panels">Solid timber panels</option><option value="concrete">Concrete</option><option value="steel frame">Steel frame</option></select></label>
-      <label>Climate<select id="climate"><option value="">Any</option><option value="cold">Cold, with snow</option><option value="mild">Mild</option><option value="dry">Dry</option></select></label>
-      <label>Plan line<select id="axis"><option value="">Any</option><option value="straight">Straight</option><option value="angled">Angled</option><option value="curved">Curved</option></select></label>
-      <label>Add a room<select id="extra"><option value="">Choose</option></select></label>
-      <div id="extras"></div>
-    </section>
-    <section id="recipe" hidden>
-      <label id="part-box">Add a part<select id="part"><option value="">Choose</option></select></label>
-      <div id="parts"></div>
-      <button id="clear-parts" type="button">Let the engine choose</button>
-    </section>
-  </aside>
-  <aside id="day" aria-label="A day here" hidden>
-    <header><output id="hour"></output><button id="play" type="button">Pause</button></header>
-    <input id="hours" type="range" min="0" max="86399" step="60" aria-label="Time of day">
-    <ul id="people"></ul>
-  </aside>
-  <figure id="plan" hidden><div></div><button type="button" data-close="plan">Close plan</button></figure>
+  <p id="tag" role="status"></p>
+  <div id="work" hidden><span id="work-what">Designing</span><span id="work-bar"><i></i></span></div>
 </main>
-<footer>
-  <section id="name"><h2></h2><p></p></section>
-  <section id="controls">
-    <label id="style-box">Style<select id="style"></select></label>
-    <label id="floors-box"><span></span><input id="floors" type="range"><output></output></label>
-    <label id="width-box"><span></span><input id="width" type="range"><output></output></label>
-    <label>Sun<input id="sun" type="range" min="6.5" max="17.5" step="0.25" value="10"><output></output></label>
-    <button id="again" type="button">New variation</button>
-  </section>
-  <section id="views">
-    <button id="design-of" type="button" aria-pressed="true">Design</button>
-    <label id="room-box">Look inside<select id="room"></select></label>
-    <button id="corner" type="button" hidden>Next corner</button>
-    <button id="photos" type="button" aria-pressed="true">Photo</button>
-    <button id="walk" type="button" aria-pressed="false">Walk</button>
-    <button id="ghost" type="button" aria-pressed="false">X-ray</button>
-    <button id="live" type="button" aria-pressed="false">Living</button>
-    <button id="ideas-of" type="button">Ideas</button>
-    <button id="plan-of" type="button" aria-pressed="false">Floor plan</button>
-    <button id="reset" type="button">Reset view</button>
-  </section>
-  <section id="outputs">
-    <button id="rules-open" type="button"></button>
-    <label>Export<select id="export">
-      <option value="">Choose a format</option><option value="glb">GLB, for engines</option><option value="obj">OBJ, for modelling</option><option value="usda">USD, for film and Omniverse</option><option value="stl">STL, for 3D printing</option>
-      <option value="ifc">IFC 4, for BIM</option><option value="dxf">DXF drawings, for CAD</option><option value="gbxml">gbXML, for energy analysis</option><option value="cityjson">CityJSON, for GIS</option>
-      <option value="rooms">Room schedule, CSV</option><option value="bill">Quantities, CSV</option><option value="report">Report with rules, to print</option>
-      <option value="svg">SVG floor plan</option><option value="png">PNG image</option>
-    </select></label>
-  </section>
-</footer>
-<dialog id="ideas"><header><h2>Ideas</h2><p id="ideas-note"></p><button id="more-ideas" type="button">More ideas</button><button type="button" data-close="ideas">Close</button></header><div id="wall"></div></dialog>
-<dialog id="rules"><header><h2>Rules</h2><button type="button" data-close="rules">Close</button></header><div id="rules-body"></div></dialog>
+
+<nav id="rail" aria-label="Tools">
+  <button id="t-browse" type="button" aria-keyshortcuts="b" title="Browse every type and real work (B)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h6v5H3zM11 4h10v5H11zM3 11h6v5H3zM11 11h6v5h-6zM19 11h2v5h-2zM3 18h10v3H3zM15 18h6v3h-6z"/></svg>
+    <span>Browse</span>
+  </button>
+  <button id="t-fuse" type="button" aria-pressed="false" aria-keyshortcuts="f" title="Merge rule books, join types, choose words (F)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l6-5 6 5v12z" class="o"/><path d="M11 21v-8l5-4 5 4v8z" class="o"/><path d="M11 13h5v8h-5z"/></svg>
+    <span>Merge</span>
+  </button>
+  <button id="t-rules" type="button" aria-pressed="false" aria-keyshortcuts="r" title="Rules measured and rules you ask for (R)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18v-2H5V3z"/><path d="M8 17V9h2v8zM12 17V6h2v11zM16 17v-5h2v5z"/></svg>
+    <span>Rules</span>
+  </button>
+  <button id="t-inside" type="button" aria-pressed="false" aria-keyshortcuts="i" title="Walk in, cut a section, read a plan (I)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3z" class="o"/><path d="M3 11h8v2H3zM19 3h2v9h-2z"/><path d="M11 21a10 10 0 0 0 10-10" class="o"/></svg>
+    <span>Inside</span>
+  </button>
+  <button id="t-export" type="button" aria-pressed="false" aria-keyshortcuts="e" title="Save the model, drawings and schedules (E)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v10h4l-5 6-5-6h4z"/><path d="M4 19h16v2H4z"/></svg>
+    <span>Export</span>
+  </button>
+</nav>
+
+<!-- The title block, as on a drawing sheet. -->
+<section id="block" aria-label="This design">
+  <div id="block-name">
+    <h1 id="title"></h1>
+    <p id="under"></p>
+  </div>
+  <dl id="block-facts"></dl>
+  <div id="block-do">
+    <button id="back" type="button" title="Back (left arrow)" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7z"/></svg></button>
+    <button id="forward" type="button" title="Forward (right arrow)" aria-label="Forward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5l7 7-7 7z"/></svg></button>
+    <button id="again" type="button" title="The next seed (N)">Vary</button>
+    <button id="dice" type="button" class="loud" title="A new design, keeping every lock (S)">Surprise me</button>
+    <button id="link" type="button" title="Copy a link to this design">Copy link</button>
+  </div>
+  <button id="block-more" type="button" aria-expanded="false" aria-controls="block-facts">Details</button>
+</section>
+
+<div id="quiet">
+  <button id="photos" type="button" aria-pressed="true" title="Trace light for a finished picture (P)">Photo</button>
+  <button id="theme" type="button" title="Light or dark sheet (D)">Dark sheet</button>
+  <button id="hide" type="button" title="Hide everything but the building (H)">Hide chrome</button>
+  <button id="helps" type="button" title="Keys and help (?)" aria-label="Keys and help">?</button>
+</div>
+<button id="show" type="button" hidden>Show chrome</button>
+
+<aside id="d-fuse" class="drawer" hidden aria-label="Merge">
+  <header><h2>Merge</h2><button type="button" class="x" data-close="d-fuse" aria-label="Close">Close</button></header>
+  <div class="scroll">
+    <section id="host">
+      <h3>What it is</h3>
+      <div class="row" id="host-row"></div>
+      <div id="sizes"></div>
+    </section>
+    <section id="books" hidden>
+      <h3>Books of rules</h3>
+      <p class="note">Each type is a book: what it wants, how much, and why. The engine reads two to six of them at once and builds the one answer that satisfies them together. A heavier book wins more arguments.</p>
+      <div id="book-rows"></div>
+      <div class="row"><select id="book-add" aria-label="Add a book of rules"><option value="">Add a book…</option></select></div>
+      <p class="note" id="book-sum"></p>
+      <button id="book-why" type="button">Read how the rules merged</button>
+    </section>
+    <section id="graft">
+      <h3>Joined to it</h3>
+      <p class="note" id="graft-note"></p>
+      <div id="graft-rows"></div>
+      <div class="row"><select id="graft-add" aria-label="Add something to join"><option value="">Add a building…</option></select></div>
+    </section>
+    <section id="after">
+      <h3>After real works</h3>
+      <div class="row"><select id="like-a" aria-label="First work"></select><select id="like-b" aria-label="Crossed with"></select></div>
+    </section>
+    <section id="words">
+      <h3>Words <span class="count" id="words-count"></span></h3>
+      <p class="note">A lock keeps a word through every surprise. Unlocked words follow the seed.</p>
+      <div id="words-rows"></div>
+      <div class="row"><label id="number-box">Design number<input id="number" type="text" inputmode="numeric" autocomplete="off"></label></div>
+    </section>
+    <section id="brief">
+      <h3>Brief</h3>
+      <div id="brief-rows"></div>
+    </section>
+  </div>
+</aside>
+
+<aside id="d-rules" class="drawer wide" hidden aria-label="Rules">
+  <header><h2>Rules</h2><button type="button" class="x" data-close="d-rules" aria-label="Close">Close</button></header>
+  <div class="scroll">
+    <section id="merged" hidden>
+      <h3>How the rules merged <span class="count" id="merged-count"></span></h3>
+      <p class="note">Every line is an argument between the books, and how it ended. What was built is measured on the finished building.</p>
+      <div id="merged-body"></div>
+    </section>
+    <section id="asks">
+      <h3>Rules you ask for</h3>
+      <p class="note" id="asks-note"></p>
+      <div id="ask-rows"></div>
+      <div class="row" id="ask-do">
+        <button id="ask-add" type="button">Add a rule</button>
+        <button id="ask-run" type="button" class="loud">Search for it</button>
+        <button id="ask-clear" type="button">Clear</button>
+      </div>
+      <p class="note" id="asks-found"></p>
+    </section>
+    <section id="checked">
+      <h3>Measured here</h3>
+      <div id="checks"></div>
+    </section>
+    <section id="book">
+      <h3>The rest of the book</h3>
+      <p class="note">Modern rules come mainly from the 2021 International Building Code and the 2010 ADA Standards. Older ones follow Vitruvius, the 1916 New York zoning resolution and others. This is a design study, not a permit check: local codes differ.</p>
+      <div id="rest"></div>
+    </section>
+  </div>
+</aside>
+
+<aside id="d-inside" class="drawer" hidden aria-label="Inside">
+  <header><h2>Inside</h2><button type="button" class="x" data-close="d-inside" aria-label="Close">Close</button></header>
+  <div class="scroll">
+    <section>
+      <h3>View</h3>
+      <div class="row wrap" id="view-do">
+        <button id="orbit" type="button" aria-pressed="true">Orbit</button>
+        <button id="walk" type="button" aria-pressed="false">Walk</button>
+        <button id="ghost" type="button" aria-pressed="false">X-ray</button>
+        <button id="plan-of" type="button" aria-pressed="false">Plan</button>
+        <button id="reset" type="button">Reset view</button>
+      </div>
+      <label id="room-box">Stand in a room<select id="room"></select></label>
+      <button id="corner" type="button" hidden>Next corner</button>
+    </section>
+    <section>
+      <h3>Section</h3>
+      <label id="cut-box">Cut at<input id="cut-n" type="range" min="0" step="0.05"><output id="cut-out"></output></label>
+      <p class="note">Drag the red line on the right edge, or this. Let go and the engine cuts the solid.</p>
+    </section>
+    <section>
+      <h3>Light</h3>
+      <label id="sun-box">Time of day<input id="sun" type="range" min="6.5" max="17.5" step="0.25" value="10"><output></output></label>
+    </section>
+    <section id="day-box">
+      <h3>A day here</h3>
+      <button id="live" type="button" aria-pressed="false">Let people live here</button>
+      <div id="day" hidden>
+        <div class="row"><output id="hour"></output><button id="play" type="button">Pause</button></div>
+        <input id="hours" type="range" min="0" max="86399" step="60" aria-label="Time of day">
+        <ul id="people"></ul>
+      </div>
+    </section>
+  </div>
+</aside>
+
+<aside id="d-export" class="drawer" hidden aria-label="Export">
+  <header><h2>Export</h2><button type="button" class="x" data-close="d-export" aria-label="Close">Close</button></header>
+  <div class="scroll"><section><div id="formats"></div></section></div>
+</aside>
+
+<figure id="plan" hidden><div></div><button type="button" data-close="plan">Close plan</button></figure>
+
+<dialog id="browse" aria-label="Browse">
+  <header>
+    <h2>Browse</h2>
+    <input id="find" type="search" placeholder="Search types, places and works" aria-label="Search types and works">
+    <span class="count" id="found"></span>
+    <button type="button" class="x" data-close="browse">Close</button>
+  </header>
+  <div id="shelves"></div>
+  <footer><p class="note" id="thumb-note">Every thumbnail is drawn by the engine itself, one at a time, and kept in this browser.</p><button id="redraw" type="button">Draw them again</button></footer>
+</dialog>
+
+<dialog id="help" aria-label="Keys and help">
+  <header><h2>Keys</h2><button type="button" class="x" data-close="help" aria-label="Close">Close</button></header>
+  <div class="scroll" id="help-body"></div>
+</dialog>
+
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

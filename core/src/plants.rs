@@ -162,6 +162,9 @@ impl Model {
         }
         let heart = p3(x, y, z + h * 0.6);
         let n = if self.leaves > 0 { self.leaves } else { 84 };
+        // A crowded scene has fewer and larger leaves on each new tree.
+        let crowd = self.bufs[Mat::Leaf as usize].pos.len() / 9;
+        let n = if n > 120 && crowd > 1_200_000 { n / 12 } else if n > 120 && crowd > 900_000 { n / 4 } else if n > 120 && crowd > 500_000 { n / 2 } else { n };
         let size = if near { (0.15 + 0.004 * h) * min(1.5, root(4500.0 / n as f64)) } else { h * 0.13 * root(84.0 / n as f64) };
         let spread = if near { h * 0.055 + 0.1 } else { h * 0.09 };
         for i in 0..n {

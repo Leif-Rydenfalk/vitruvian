@@ -79,7 +79,7 @@ pub fn lay(m: &mut Model, p: &Plan, r: [f64; 4], from: &Vec<usize>, to: &Vec<usi
     }
     // A park that fills a district is seen from afar, so its net is coarser.
     let big = root((x1 - x0) * (y1 - y0)) / 230.0;
-    let step = 1.4 * limit(big, 1.0, 2.1);
+    let step = 1.4 * limit(big, 1.0, 3.0);
     let green = green / limit(big, 1.0, 2.1);
     let (n, k) = (((x1 - x0) / step) as usize + 2, ((y1 - y0) / step) as usize + 2);
     let mut near = Field { x: x0, y: y0, step, n, m: k, v: vec![0.0; n * k] };

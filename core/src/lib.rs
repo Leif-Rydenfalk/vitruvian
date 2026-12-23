@@ -3,6 +3,7 @@
 
 pub mod arcology;
 pub mod audit;
+pub mod asks;
 pub mod bridge;
 pub mod catalogue;
 pub mod city;
@@ -32,6 +33,9 @@ pub mod metro;
 pub mod model;
 pub mod moves;
 pub mod modern;
+pub mod blend;
+pub mod book;
+pub mod parcel;
 pub mod planned;
 pub mod quarter;
 pub mod plaza;
