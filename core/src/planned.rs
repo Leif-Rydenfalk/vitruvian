@@ -1174,6 +1174,18 @@ pub fn dressed(m: &mut Model, wish: &tower::Wish, rng: &mut Rng, dress: &mut dyn
     };
     let (fine, tries) = if m.lod == 0 { (56, 420) } else { (28, 110) };
     let mut group = tower::design(&wish, &sizes, fine, tries, rng);
+    if !wish.homes {
+        // Desks sit within reach of daylight, so a floor too deep is drawn in.
+        for g in group.genes.iter_mut() {
+            let f = g.floors * 2 / 3;
+            for _ in 0..12 {
+                if tower::within(&g.plate(f as f64, f, false), g.core).y - g.core.y <= 12.4 {
+                    break;
+                }
+                g.scale *= 0.97;
+            }
+        }
+    }
     dress(&mut group.genes);
     let st = style("international");
     let was = m.frame;
