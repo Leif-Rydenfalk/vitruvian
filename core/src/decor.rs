@@ -1169,6 +1169,8 @@ pub fn aedicule(m: &mut Model, l: &Line, s: &Scheme, u: f64, z: f64, h: f64, rng
 // Pictures, hangings and other art, all made by rule.
 
 /// A painted field inside a frame on a wall, in the wall's own coordinates.
+/// Each layer of paint lies on the one before, towards the room: away from
+/// the wall is where `v` falls.
 pub fn canvas(m: &mut Model, l: &Line, u0: f64, u1: f64, z0: f64, z1: f64, v: f64, kind: u8, rng: &mut Rng) {
     let old = m.tint;
     let (w, h) = (u1 - u0, z1 - z0);
@@ -1182,35 +1184,35 @@ pub fn canvas(m: &mut Model, l: &Line, u0: f64, u1: f64, z0: f64, z1: f64, v: f6
             for i in 0..n {
                 let (a, b) = (lerp(u0, u1, i as f64 / n as f64), lerp(u0, u1, (i + 1) as f64 / n as f64));
                 let t = 0.46 + 0.1 * noise(i as f64 * 1.7, 0.5, 11);
-                m.tri(Mat::Slate, l.at(a, v + 0.003, z0 + h * 0.5), l.at(b, v + 0.003, z0 + h * 0.5), l.at((a + b) / 2.0, v + 0.003, z0 + h * (t + 0.18)));
+                m.tri(Mat::Slate, l.at(b, v - 0.003, z0 + h * 0.5), l.at(a, v - 0.003, z0 + h * 0.5), l.at((a + b) / 2.0, v - 0.003, z0 + h * (t + 0.18)));
             }
             m.tint = 8;
-            m.block(Mat::GlazedTile, l, u0, u1, v + 0.004, v + 0.005, z0 + h * 0.22, z0 + h * 0.52);
+            m.block(Mat::GlazedTile, l, u0, u1, v - 0.005, v - 0.004, z0 + h * 0.22, z0 + h * 0.52);
             m.tint = -48;
-            m.block(Mat::Leaf, l, u0, u1, v + 0.006, v + 0.007, z0, z0 + h * 0.26);
+            m.block(Mat::Leaf, l, u0, u1, v - 0.007, v - 0.006, z0, z0 + h * 0.26);
         }
         1 => {
             // A portrait: a dark ground, a figure and a pale face.
             m.tint = -55;
             m.block(Mat::Leather, l, u0, u1, v, v + 0.002, z0, z1);
             m.tint = -30;
-            m.block(Mat::Slate, l, u0 + w * 0.2, u1 - w * 0.2, v + 0.003, v + 0.004, z0, z0 + h * 0.62);
+            m.block(Mat::Slate, l, u0 + w * 0.2, u1 - w * 0.2, v - 0.004, v - 0.003, z0, z0 + h * 0.62);
             m.tint = 40;
-            m.block(Mat::Linen, l, u0 + w * 0.38, u1 - w * 0.38, v + 0.005, v + 0.006, z0 + h * 0.6, z0 + h * 0.78);
+            m.block(Mat::Linen, l, u0 + w * 0.38, u1 - w * 0.38, v - 0.006, v - 0.005, z0 + h * 0.6, z0 + h * 0.78);
             m.tint = 12;
-            m.block(Mat::Crop, l, u0 + w * 0.3, u1 - w * 0.3, v + 0.004, v + 0.005, z0 + h * 0.3, z0 + h * 0.45);
+            m.block(Mat::Crop, l, u0 + w * 0.3, u1 - w * 0.3, v - 0.005, v - 0.004, z0 + h * 0.3, z0 + h * 0.45);
         }
         2 => {
             // A still life on a table in the dark.
             m.tint = -60;
             m.block(Mat::DarkTimber, l, u0, u1, v, v + 0.002, z0, z1);
             m.tint = -18;
-            m.block(Mat::Timber, l, u0, u1, v + 0.003, v + 0.004, z0 + h * 0.1, z0 + h * 0.3);
+            m.block(Mat::Timber, l, u0, u1, v - 0.004, v - 0.003, z0 + h * 0.1, z0 + h * 0.3);
             for i in 0..5 {
                 m.tint = (rng.range(-20.0, 40.0)) as i8;
                 let x = lerp(u0 + w * 0.16, u1 - w * 0.16, i as f64 / 4.0);
                 let k = [Mat::RedPaint, Mat::Crop, Mat::Leaf, Mat::Gold, Mat::Ceramic][i];
-                m.block(k, l, x - w * 0.07, x + w * 0.07, v + 0.005, v + 0.006, z0 + h * 0.28, z0 + h * (0.4 + 0.12 * (i % 2) as f64));
+                m.block(k, l, x - w * 0.07, x + w * 0.07, v - 0.006, v - 0.005, z0 + h * 0.28, z0 + h * (0.4 + 0.12 * (i % 2) as f64));
             }
         }
         3 => {
@@ -1228,8 +1230,8 @@ pub fn canvas(m: &mut Model, l: &Line, u0: f64, u1: f64, z0: f64, z1: f64, v: f6
                     l,
                     lerp(u0, u1, a),
                     lerp(u0, u1, min(0.97, a + b)),
-                    v + 0.003 + i as f64 * 0.001,
-                    v + 0.004 + i as f64 * 0.001,
+                    v - 0.004 - i as f64 * 0.001,
+                    v - 0.003 - i as f64 * 0.001,
                     lerp(z0, z1, c),
                     lerp(z0, z1, min(0.97, c + d)),
                 );
@@ -1245,12 +1247,12 @@ pub fn canvas(m: &mut Model, l: &Line, u0: f64, u1: f64, z0: f64, z1: f64, v: f6
                 let t = i as f64 / (n - 1) as f64;
                 let a = lerp(u0 + w * 0.1, u1 - w * 0.1, t);
                 let c = 0.25 + 0.4 * noise(t * 4.0, 2.0, 7);
-                m.block(Mat::GlazedTile, l, a - w * 0.06, a + w * 0.06, v + 0.003, v + 0.004, z0 + h * c, z0 + h * (c + 0.3));
+                m.block(Mat::GlazedTile, l, a - w * 0.06, a + w * 0.06, v - 0.004, v - 0.003, z0 + h * c, z0 + h * (c + 0.3));
             }
             m.tint = -34;
             for i in 0..4 {
                 let z = lerp(z0, z1, (i as f64 + 0.5) / 4.0);
-                m.block(Mat::Slate, l, u0, u1, v + 0.005, v + 0.006, z - 0.003, z + 0.003);
+                m.block(Mat::Slate, l, u0, u1, v - 0.006, v - 0.005, z - 0.003, z + 0.003);
             }
         }
         _ => {
@@ -1273,8 +1275,8 @@ pub fn canvas(m: &mut Model, l: &Line, u0: f64, u1: f64, z0: f64, z1: f64, v: f6
                 }
             }
             m.tint = 20;
-            m.block(Mat::Gold, l, u0 + w * 0.42, u1 - w * 0.42, v + 0.003, v + 0.004, z0 + h * 0.3, z1 - h * 0.2);
-            m.block(Mat::Gold, l, u0 + w * 0.25, u1 - w * 0.25, v + 0.003, v + 0.004, z0 + h * 0.52, z0 + h * 0.62);
+            m.block(Mat::Gold, l, u0 + w * 0.42, u1 - w * 0.42, v - 0.004, v - 0.003, z0 + h * 0.3, z1 - h * 0.2);
+            m.block(Mat::Gold, l, u0 + w * 0.25, u1 - w * 0.25, v - 0.004, v - 0.003, z0 + h * 0.52, z0 + h * 0.62);
         }
     }
     m.tint = old;
