@@ -154,6 +154,16 @@ pub fn catalogue_json() -> String {
         text(&mut o, s.1);
         o.push_str(&format!(",{}]", s.2));
     }
+    o.push_str("],\"measures\":[");
+    for (i, x) in crate::asks::MEASURES.iter().enumerate() {
+        o.push_str(if i > 0 { ",[" } else { "[" });
+        text(&mut o, x.0);
+        o.push(',');
+        text(&mut o, x.1);
+        o.push(',');
+        text(&mut o, x.2);
+        o.push(']');
+    }
     o.push_str("],\"rules\":[");
     for (i, r) in RULES.iter().enumerate() {
         if i > 0 {
@@ -218,6 +228,22 @@ pub fn meta_json(m: &Model) -> String {
         o.push_str(&format!("\"tested\":{},\"failed\":{},\"worst\":", c.tested, c.failed));
         num(&mut o, c.worst);
         o.push('}');
+    }
+    o.push_str("],\"asked\":[");
+    for (i, a) in m.asked.iter().enumerate() {
+        o.push_str(if i > 0 { ",{" } else { "{" });
+        field(&mut o, "text", &a.text);
+        field(&mut o, "measure", &a.measure);
+        field(&mut o, "sign", a.sign);
+        for (k, v) in [("value", a.value), ("bound", a.bound)] {
+            o.push_str(&format!("\"{}\":", k));
+            match v {
+                Some(x) => num(&mut o, x),
+                None => o.push_str("null"),
+            }
+            o.push(',');
+        }
+        o.push_str(if a.ok { "\"ok\":true}" } else { "\"ok\":false}" });
     }
     o.push_str("],\"storeys\":[");
     for (i, s) in m.storeys.iter().enumerate() {

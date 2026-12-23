@@ -136,6 +136,16 @@ pub struct Check {
     pub worst: f64,
 }
 
+/// A rule that the person asked for, and how the building answers it.
+pub struct Asked {
+    pub text: String,
+    pub measure: String,
+    pub sign: &'static str,
+    pub value: Option<f64>,
+    pub bound: Option<f64>,
+    pub ok: bool,
+}
+
 pub struct PlanLine {
     pub storey: i32,
     /// 0 solid wall, 1 window, 2 door, 3 stair or lift line.
@@ -162,6 +172,9 @@ pub struct Model {
     pub doors: Vec<DoorLink>,
     pub storeys: Vec<Storey>,
     pub checks: Vec<Check>,
+    pub asked: Vec<Asked>,
+    /// The highest point that was built.
+    pub top: f64,
     pub plan: Vec<PlanLine>,
     pub facts: Vec<(String, String)>,
     pub frame: Frame,
@@ -202,7 +215,7 @@ impl Model {
         }
         Model {
             title: String::new(), bufs, elems: Vec::new(), spaces: Vec::new(), doors: Vec::new(),
-            storeys: Vec::new(), checks: Vec::new(), plan: Vec::new(), facts: Vec::new(),
+            storeys: Vec::new(), checks: Vec::new(), asked: Vec::new(), top: 0.0, plan: Vec::new(), facts: Vec::new(),
             frame: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 },
             storey: 0, tint: 0, lod: 0, leaves: 0, sash: Mat::Timber, lining: None, cut: 1.0e9, axis: Vec::new(), base: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 }, spots: Vec::new(), focus: None, walks: Vec::new(), lot: None, marks,
         }

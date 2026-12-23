@@ -7,6 +7,7 @@ use crate::city;
 use crate::compose;
 use crate::croft::{croft, Bound};
 use crate::folk;
+use crate::asks;
 use crate::crag;
 use crate::fuse;
 use crate::hall;
@@ -194,13 +195,15 @@ pub struct Spec {
     pub cut: f64,
     /// What a composed scene is made of.
     pub parts: String,
+    /// Rules to keep, as `height<120,rooms>40`.
+    pub rules: String,
     /// Only the outside, without a city around it, to stand among others.
     pub far: bool,
 }
 
 /// Reads `kind=house;style=georgian;seed=3;floors=2;width=11`.
 pub fn parse(text: &str) -> Spec {
-    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: String::new(), build: String::new(), rooms: String::new(), moves: String::new(), climate: String::new(), axis: String::new(), cut: 0.0, parts: String::new(), far: false };
+    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: String::new(), build: String::new(), rooms: String::new(), moves: String::new(), climate: String::new(), axis: String::new(), cut: 0.0, parts: String::new(), rules: String::new(), far: false };
     for part in text.split(';') {
         let mut it = part.splitn(2, '=');
         let key = it.next().unwrap_or("").trim();
@@ -219,6 +222,7 @@ pub fn parse(text: &str) -> Spec {
             "moves" => s.moves = value.to_string(),
             "climate" => s.climate = value.to_string(),
             "axis" => s.axis = value.to_string(),
+            "rules" => s.rules = value.to_string(),
             "parts" => s.parts = value.to_string(),
             "cut" => s.cut = value.parse::<f64>().unwrap_or(0.0),
             _ => {}
@@ -547,11 +551,29 @@ fn plot_of(m: &mut Model, bound: Bound, house: [f64; 4], plot: [f64; 4], door: f
     croft(m, bound, house, plot, door, &|_, _| -0.02, rng);
 }
 
+/// Builds what is asked for. Rules in the request start a search for a
+/// variation that keeps them.
 pub fn build(spec: &Spec) -> Option<Model> {
+    if spec.rules.trim().is_empty() {
+        return one(spec);
+    }
+    let e = entry(&spec.kind)?;
+    let first = asks::Try { seed: spec.seed, floors: within(spec.floors, e.floors), width: within(spec.width, e.width) };
+    let open = |given: i32, r: (&'static str, i32, i32, i32)| if given == 0 && r.2 > r.1 { Some((r.1, r.2)) } else { None };
+    let make = |t: asks::Try| {
+        one(&Spec {
+            seed: t.seed, floors: t.floors, width: t.width, rules: String::new(), kind: spec.kind.clone(), moves: spec.moves.clone(), style: spec.style.clone(), shape: spec.shape.clone(),
+            build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), ..*spec
+        })
+    };
+    asks::solve(&spec.rules, first, open(spec.floors, e.floors), open(spec.width, e.width), &make)
+}
+
+fn one(spec: &Spec) -> Option<Model> {
     let e = entry(&spec.kind)?;
     // Examples become the moves that they stand for.
     let words = examples::expand(&spec.kind, &spec.moves, spec.seed);
-    let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), ..*spec };
+    let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), rules: String::new(), ..*spec };
     let spec = &whole;
     let mut m = Model::new();
     let m = &mut m;
@@ -940,6 +962,7 @@ fn finish(m: &mut Model, e: &Entry, spec: &Spec, height: f64, business: bool) ->
         }
     }
     let height = max(top, if e.group == "Settlements" { height } else { 0.0 });
+    m.top = height;
     m.fact("Height", format!("{} m", (height * 10.0) as i64 as f64 / 10.0));
     m.lod = 0;
     let out = std::mem::replace(m, Model::new());

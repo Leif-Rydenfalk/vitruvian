@@ -244,3 +244,32 @@ fn free_interiors_are_sound() {
         sound(&format!("kind=interior{};seed={};width={};floors={}", kinds[i % 10], 100 + i, 8 + i * 7 % 73, 1 + i * 11 % 20));
     }
 }
+
+/// Rules that a person stacks are kept together with the built-in ones.
+#[test]
+fn stacked_rules_are_kept() {
+    let asks = [
+        ("kind=tower", "height<180,height>140,area>20000,daylight>0.1"),
+        ("kind=tower-twist", "storeys=30..45,travel<60,slender<6"),
+        ("kind=house", "area=140..220,room.bedroom>=3,share.glass<0.3"),
+        ("kind=crag", "height<240,room.great-hall>=1,room.bedroom>=6,share.glass>0.02"),
+        ("kind=office", "people>600,travel<70,height<60"),
+        ("kind=fusion;parts=castle@sky", "height<3*width,rooms>300,exits>=2"),
+    ];
+    let mut kept = 0;
+    for (kind, rules) in asks {
+        for seed in 1..=3 {
+            let ask = format!("{kind};seed={seed};rules={rules}");
+            let m = build(&ask);
+            let bad: Vec<String> = m.asked.iter().filter(|a| !a.ok).map(|a| format!("{} is {:?}", a.text, a.value)).collect();
+            assert!(m.checks.iter().all(|c| c.failed == 0), "{ask} breaks a built-in rule");
+            println!("{ask}: {bad:?}");
+            kept += bad.is_empty() as usize;
+        }
+    }
+    assert!(kept >= 15, "only {kept} of 18 keep all their rules");
+    // Two rules that cannot both hold are reported, not hidden.
+    let m = build("kind=house;rules=height>50,height<4,nonsense");
+    assert_eq!(m.asked.len(), 3);
+    assert!(m.asked.iter().filter(|a| !a.ok).count() >= 2);
+}
