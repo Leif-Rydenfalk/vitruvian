@@ -54,9 +54,24 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: part-rattle, path: out }
+  # Thousands of real lots go through the engine, in eight parts.
+  land:
+    runs-on: ubuntu-latest
+    needs: [viewer]
+    strategy:
+      fail-fast: false
+      matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7] }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: part-viewer, path: got }
+      - run: mkdir -p out && node scripts/land.mjs got/site/core.wasm out/land-${{ matrix.part }}.json ${{ matrix.part }} 8 | tee out/log-land-${{ matrix.part }}.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'part-land-${{ matrix.part }}', path: out }
   # Results go to a branch of their own, which plain git can read.
   collect:
-    needs: [viewer, plans, tests, rattle]
+    needs: [viewer, plans, tests, rattle, land]
     if: always()
     runs-on: ubuntu-latest
     permissions:

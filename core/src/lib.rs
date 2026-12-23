@@ -33,6 +33,7 @@ pub mod metro;
 pub mod model;
 pub mod moves;
 pub mod modern;
+pub mod parcel;
 pub mod planned;
 pub mod plaza;
 pub mod plants;

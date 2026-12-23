@@ -21,6 +21,7 @@ use crate::historic;
 use crate::math::*;
 use crate::model::*;
 use crate::modern;
+use crate::parcel;
 use crate::planned::*;
 use crate::region;
 use crate::settle::{self, Region};
@@ -68,6 +69,7 @@ entries! {
     "terrace" "Terraced houses" "Homes" "Any style" ("Storeys", 2, 5, 3), ("Houses", 2, 9, 5), "victorian";
     "apartments" "Apartment block" "Homes" "Any style" ("Storeys", 2, 16, 6), ("Width", 30, 90, 46), "invented";
     "pavilion" "Cantilevered house" "Homes" "1930s America" NO, NO, "";
+    "city-lot" "New building on a real lot" "Homes" "New York City zoning, 2024" NO, NO, "";
     "office" "Office building" "Work and public" "Any style" ("Storeys", 2, 16, 6), ("Width", 30, 90, 52), "invented";
     "hotel" "Hotel" "Work and public" "Any style" ("Storeys", 2, 16, 8), ("Width", 30, 90, 50), "invented";
     "school" "School" "Work and public" "Any style" ("Storeys", 1, 5, 3), ("Width", 40, 100, 62), "invented";
@@ -593,7 +595,7 @@ fn one(spec: &Spec) -> Option<Model> {
     let planned = e.group == "Homes" || e.group == "Work and public" || e.group == "Towers";
     let mut business = false;
     let civic_ = ["apartments", "office", "hotel", "school", "hospital"].contains(&id);
-    if planned && id != "pavilion" && id != "factory" && !civic_ {
+    if planned && id != "pavilion" && id != "factory" && id != "city-lot" && !civic_ {
         let r = if e.group == "Towers" { wide * 1.6 } else if id == "house" { 24.0 } else { wide * 0.9 + 12.0 };
         m.ground(if id == "terrace" { 60.0 } else { r }, Mat::Grass);
     }
@@ -601,6 +603,7 @@ fn one(spec: &Spec) -> Option<Model> {
     let half = PI / 2.0;
     let height = match id {
         _ if e.group == "Houses" => dwelling(m, spec, &st, wide, fl, rng),
+        "city-lot" => parcel::build(m, &spec.parts, rng),
         "terrace" => {
             let n = wide as usize;
             let mut t = 0.0;
