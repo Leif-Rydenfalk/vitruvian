@@ -195,7 +195,7 @@ fn tracery(m: &mut Model, s: &Stem) {
             continue;
         }
         let n = l.v[RIBS] as usize;
-        let fat = limit(high / 120.0, 0.16, 0.42);
+        let fat = limit(high / 150.0, 0.09, 0.4);
         m.el(Kind::Ornament, "tracery");
         for k in 0..s.floors / tier {
             let (t0, t1) = ((k * tier) as f64 / s.floors as f64, ((k + 1) * tier) as f64 / s.floors as f64);
@@ -310,7 +310,7 @@ fn collar(m: &mut Model, s: &Stem, wide: f64) {
     let t = l.weight / all_w;
     let z = s.z + t * s.floors as f64 * s.h;
     let n = max(6.0, l.v[LOBES]);
-    let f = Shell::new(5, if s.near { 60 } else { 30 }, true, &|u, v| {
+    let f = Shell::new(5, if s.near { 72 } else { 54 }, true, &|u, v| {
         let a = v * TAU;
         let leaf = size_of(cos(n * 0.5 * a));
         let p = (s.on)(a, max(0.0, t - 0.05), 0.4 + wide * 0.34 * u);
