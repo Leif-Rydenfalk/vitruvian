@@ -1750,12 +1750,6 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
         plinth(m, &c, at, q);
         compose::set(m, &g.part, p3(at.x, at.y, 0.7), 1.0);
     }
-    if m.lod == 0 {
-        let galleries = m.space(["arena court", "ward", "stoa", "terraces", "terraces", "cloister", "plaza", "plaza"][p[0]], -far.x, -far.y, far.x, far.y, 4.0, 0.0, false);
-        for (x, y) in [(0.0, -1.0), (0.0, 1.0), (1.0, 0.0), (-1.0, 0.0)] {
-            planned::way(m, galleries, OUTSIDE, x * far.x, y * far.y, 3.0);
-        }
-    }
     GRAMMAR.describe(m, &p);
     let own = moves::number(&g0.design);
     for f in m.facts.iter_mut() {
