@@ -275,20 +275,24 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
     let mut p = home::plan(&h, if h.shape == home::Shape::Free { 12000 } else { 9000 }, rng);
     // If the rooms do not fit an outline of their own, a calmer one is tried,
     // and at last a straight one.
-    if p.broken > 0 && h.shape == home::Shape::Free {
-        for turn in 0..5 {
+    if p.broken > 0 && (h.shape == home::Shape::Free || own && spec.shape.is_empty()) {
+        let was = h.shape;
+        for turn in 0..7 {
             if p.broken == 0 {
                 break;
             }
             let mut q = h.clone();
-            q.shape = [home::Shape::Ell, home::Shape::Yoo, home::Shape::Ell, home::Shape::Yoo, home::Shape::Block][turn];
-            if turn > 1 && bent > 0 {
+            q.shape = [home::Shape::Free, home::Shape::Ell, home::Shape::Yoo, home::Shape::Free, home::Shape::Ell, home::Shape::Yoo, home::Shape::Block][turn];
+            if turn == 0 && was == home::Shape::Free {
+                continue;
+            }
+            if turn > 2 && bent > 0 {
                 q.width /= 1.22;
                 q.squeeze = 1.0;
             }
-            let o = home::plan(&q, 9000, rng);
+            let o = home::plan(&q, if q.shape == home::Shape::Free { 12000 } else { 9000 }, rng);
             if o.broken < p.broken {
-                if turn > 1 {
+                if turn > 2 {
                     bent = 0;
                 }
                 p = o;
