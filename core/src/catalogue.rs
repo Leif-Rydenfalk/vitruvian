@@ -119,7 +119,7 @@ entries! {
     "village-water" "Water village" "Settlements" "South-East Asia" ("Houses", 8, 50, 28), NO, "";
     "town" "Walled town" "Settlements" "Europe, 14th century" ("Rings", 3, 7, 4), NO, "";
     "shenzhen" "Shenzhen district" "Settlements" "Pearl River Delta, today" ("Tallest, storeys", 40, 128, 108), ("Half size", 180, 520, 330), "";
-    "city" "Modern city" "Settlements" "After 1916" ("Blocks a side", 3, 9, 6), NO, "";
+    "city" "Modern city" "Settlements" "Today" ("Tallest, storeys", 20, 100, 58), ("Half size", 180, 520, 300), "";
 }
 
 pub struct Spec {
@@ -507,6 +507,10 @@ pub fn build(spec: &Spec) -> Option<Model> {
             let (_, _) = city::build(m, &city::Asks { x: 210.0, y: 210.0, high: fl * 2 / 3, old: 0.2, flyover: false, keep }, rng);
             t
         }
+        "city" => {
+            let (t, _) = city::build(m, &city::Asks { x: wide, y: wide * 0.8, high: fl, old: 0.0, flyover: false, keep: 0.0 }, rng);
+            t
+        }
         "shenzhen" => {
             let (t, _) = city::build(m, &city::Asks { x: wide, y: wide * 0.8, high: fl, old: 0.42, flyover: true, keep: 0.0 }, rng);
             t
@@ -700,7 +704,7 @@ pub fn build(spec: &Spec) -> Option<Model> {
         "camp-steppe" => settle::village(m, Region::Steppe, fl, spec.seed, rng),
         "village-water" => settle::village(m, Region::Water, fl, spec.seed, rng),
         "town" => settle::walled_town(m, fl, rng),
-        _ => settle::city(m, fl, rng),
+        _ => return None,
     };
     m.close();
     m.title = e.name.to_string();

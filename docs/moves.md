@@ -2,7 +2,7 @@
 
 The engine designs with these moves. A design takes one from each family, so every combination is a building, and each has a number that you can type into the viewer. The seed then varies the proportions.
 
-## Towers: 100 moves, 5486745600 designs
+## Towers: 100 moves, 5,486,745,600 designs
 
 **Plan**
 
@@ -127,7 +127,7 @@ The engine designs with these moves. A design takes one from each family, so eve
 
 Each comes in 10 frame materials and 5 metals.
 
-## Houses: 76 moves, 262440000 designs
+## Houses: 76 moves, 262,440,000 designs
 
 **Outline**
 

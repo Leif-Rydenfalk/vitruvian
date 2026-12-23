@@ -3,7 +3,6 @@
 //! lawn, water and planting with paths between. No two lots get the same.
 
 use crate::city::Plan;
-use crate::kit::*;
 use crate::math::*;
 use crate::model::*;
 use crate::site::*;
