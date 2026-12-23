@@ -89,7 +89,9 @@ function say(c, text, x, y, o = {}) {
   const e = easeOut(clamp(k))
   c.save()
   c.beginPath()
-  c.rect(0, y - size * 0.96, W, size * 1.28)
+  // wide enough above the baseline for blackletter ascenders; the edge that
+  // matters is the bottom one, which is what the line rises from behind
+  c.rect(0, y - size * 1.3, W, size * 1.62)
   c.clip()
   c.globalAlpha = a
   c.fillStyle = o.color ?? INK
@@ -567,10 +569,12 @@ function drawStage(t) {
   const spin = (t - S.agree) * 0.1
   if (real) {
     const k = easeInOut(span(t, S.grow, S.town))
+    // The building is wide and low and the frame is tall, so the camera climbs
+    // and comes in: a high three-quarter view is what fills an upright frame.
     const a = -0.5 + spin + 0.5 * k
-    const d = V.wide * lerp(0.62, 1.0, k)
-    cam.position.set(V.mid.x + Math.sin(a) * d, lerp(V.top * 0.34, V.top * 0.95, k), V.mid.z + Math.cos(a) * d)
-    cam.lookAt(V.mid.x, V.top * lerp(0.3, 0.8, k), V.mid.z)
+    const d = V.wide * lerp(0.52, 0.72, k)
+    cam.position.set(V.mid.x + Math.sin(a) * d, lerp(V.top * 0.5, V.top * 1.15, k), V.mid.z + Math.cos(a) * d)
+    cam.lookAt(V.mid.x, V.top * lerp(0.3, 0.46, k), V.mid.z)
   } else {
     const a = -0.5 + spin
     const d = V.fit * 0.78
@@ -679,8 +683,13 @@ function shotSwarm(t) {
 }
 
 // ---------------------------------------------------------------- the argument
-const AX0 = 108, AX1 = 860, AXY = 548
-const BAR_A = 506, BAR_C = 590, BAR_H = 28
+// The beat, row by row, all of it above the clay model at MODEL_TOP:
+//   196 the scene's own announcement      452 what the castle's book says
+//   282 the rule, up to two lines         560 what the villa's book says
+//   672 / 752 the two ranges as bars      858 the number the rules settled on
+const AX0 = 108, AX1 = 860, AXY = 712
+const BAR_A = 672, BAR_C = 752, BAR_H = 28
+const PIN_TOP = 628, PIN_LOW = 776, SAID = 858
 
 function scaleOf(b) {
   const all = [...b.aR, ...b.cR, b.value].filter(Number.isFinite)
@@ -726,7 +735,9 @@ function drawBar(c, sc, range, y, color, k, o = {}) {
     { size: 44, weight: 700, color, k: clamp((k - 0.3) * 2), align: fits ? 'left' : 'right' })
 }
 
-function drawPin(c, sc, v, k, color, label) {
+/** The marker that drops onto the value the rules settled on. The number itself
+ *  is set on the row below, beside the reason, so nothing shares a line here. */
+function drawPin(c, sc, v, k, color) {
   if (k <= 0 || !Number.isFinite(v)) return
   const x = sc.px(v)
   const drop = (1 - settle(clamp(k * 1.3))) * 130
@@ -734,13 +745,12 @@ function drawPin(c, sc, v, k, color, label) {
   c.globalAlpha = clamp(k * 4)
   c.strokeStyle = color
   c.lineWidth = 4
-  c.beginPath(); c.moveTo(x, 466 - drop); c.lineTo(x, 630 - drop); c.stroke()
+  c.beginPath(); c.moveTo(x, PIN_TOP - drop); c.lineTo(x, PIN_LOW - drop); c.stroke()
   c.fillStyle = color
   c.beginPath()
-  c.moveTo(x, 642 - drop); c.lineTo(x - 14, 618 - drop); c.lineTo(x + 14, 618 - drop)
+  c.moveTo(x, PIN_LOW + 12 - drop); c.lineTo(x - 14, PIN_LOW - 12 - drop); c.lineTo(x + 14, PIN_LOW - 12 - drop)
   c.closePath(); c.fill()
   c.restore()
-  say(c, label, 996, 730, { size: 76, weight: 700, color, align: 'right', k: clamp((k - 0.22) * 2.4) })
 }
 
 /** Each scene announces itself in its own way. */
@@ -768,9 +778,10 @@ function chrome(c, b, t, lawNow) {
       break
     }
     case 'meet': {
+      // they come together and stop a word's width apart, never on top of each other
       const m = easeInOut(span(t, b.at + 0.7, b.at + 1.5))
-      say(c, 'They', 84 + m * 250, 196, { size: 54, font: FRAU, weight: 600, color: CASTLE, k })
-      say(c, 'meet', 800 - m * 250, 196, { size: 54, font: FRAU, weight: 600, color: VILLA, align: 'right', k })
+      say(c, 'They', 84 + m * 196, 196, { size: 54, font: FRAU, weight: 600, color: CASTLE, k })
+      say(c, 'meet', 830 - m * 266, 196, { size: 54, font: FRAU, weight: 600, color: VILLA, align: 'right', k })
       break
     }
     case 'rooms': {
@@ -793,9 +804,10 @@ function drawBeat(c, b, t) {
 
   if (b.show === 'rooms') return drawRooms(c, b, s, d)
 
-  voiceLine(c, b.A.name, b.A.why, 84, 440, CASTLE, span(s, 0.2, 0.56))
-  if (b.C.name) voiceLine(c, b.C.name, b.C.why, 84, 690, VILLA, span(s, 0.36, 0.72))
-  else if (b.only) say(c, b.only, 84, 690, { size: 46, weight: 500, color: FAINT, k: span(s, 0.36, 0.72) })
+  voiceLine(c, b.A.name, b.A.why, 84, 452, CASTLE, span(s, 0.2, 0.56))
+  if (b.C.name) voiceLine(c, b.C.name, b.C.why, 84, 560, VILLA, span(s, 0.36, 0.72))
+  else if (b.only) lines(c, wrap(c, b.only, 912, 46, ARCH, 500).slice(0, 2), 84, 560, 52,
+    { size: 46, weight: 500, color: FAINT, k: span(s, 0.36, 0.72) })
 
   const sc = scaleOf(b)
   hair(c, AX0, AX1, AXY, span(s, 0.26, 0.62), INK2, 2)
@@ -815,14 +827,15 @@ function drawBeat(c, b, t) {
     const lo = Math.max(b.aR[0], b.cR[0]), hi = Math.min(b.aR[1], b.cR[1])
     if (hi > lo) overlap = [lo, hi]
   }
+  let cLabel = b.C.what
   if (b.v.kind === 'move') {
+    // the villa's wish is pushed, then leaves sideways and takes its new place with it
     const push = Math.sin(clamp(mech * 2.2) * Math.PI) * 18
     aDx = push
-    cDx = -push * 1.4
-    const fly = span(s, m0 + 0.35, m1 + 0.3)
-    cDy = easeIn(fly) * 118
-    cAlpha = 1 - clamp((fly - 0.65) * 2.6) * 0.45
-    say(c, `moves to \u201c${b.goes}\u201d`, 84, 790, { size: 48, weight: 700, color: VILLA, k: span(s, m0 + 0.45, m1 + 0.1) })
+    const fly = easeIn(span(s, m0 + 0.35, m1 + 0.3))
+    cDx = -push * 1.4 + fly * 470
+    cAlpha = 1 - clamp((fly - 0.5) * 1.8) * 0.55
+    if (fly > 0.12) cLabel = `\u2192 \u201c${b.goes}\u201d`
   }
   if (b.v.kind === 'meet') {
     // the two ends pull each other in, with a spring
@@ -835,7 +848,7 @@ function drawBeat(c, b, t) {
   }
 
   drawBar(c, sc, b.aR, BAR_A, CASTLE, span(s, 0.34, 0.74), { hatch: true, dx: aDx, label: b.A.what })
-  drawBar(c, sc, b.cR, BAR_C, VILLA, span(s, 0.46, 0.86), { dx: cDx, dy: cDy, alpha: cAlpha, label: b.C.what })
+  drawBar(c, sc, b.cR, BAR_C, VILLA, span(s, 0.46, 0.86), { dx: cDx, dy: cDy, alpha: cAlpha, label: cLabel })
 
   if (overlap) {
     const k = easeOut(mech)
@@ -852,10 +865,10 @@ function drawBeat(c, b, t) {
       const lk = span(t, S.slam, S.slam + 0.26)
       c.save()
       c.fillStyle = INK
-      c.fillRect(0, 0, W, 150 + 320 * easeOut(lk))
+      c.fillRect(0, 0, W, 150 + 252 * easeOut(lk))
       c.restore()
-      say(c, 'The code has the last word.', 84, 258, { size: 64, font: FRAU, weight: 600, color: PAPER, k: span(t, S.slam + 0.02, S.slam + 0.36) })
-      lines(c, wrap(c, side(b.law, 'code|building')[2], 886, 44, ARCH, 500).slice(0, 2), 84, 338, 52,
+      say(c, 'The code has the last word.', 84, 252, { size: 64, font: FRAU, weight: 600, color: PAPER, k: span(t, S.slam + 0.02, S.slam + 0.36) })
+      lines(c, wrap(c, side(b.law, 'code|building')[2], 886, 44, ARCH, 500).slice(0, 2), 84, 322, 50,
         { size: 44, weight: 500, color: '#cfc5ad', k: span(t, S.slam + 0.14, S.slam + 0.5) })
       const got = numsIn(b.law.result)
       if (Number.isFinite(got[1])) {
@@ -864,7 +877,7 @@ function drawBeat(c, b, t) {
         c.globalAlpha = clamp(1 - span(t, S.slam + 0.4, S.slam + 0.75)) * 0.7
         c.strokeStyle = FAINT
         c.lineWidth = 3
-        c.beginPath(); c.moveTo(x, 466); c.lineTo(x, 630); c.stroke()
+        c.beginPath(); c.moveTo(x, PIN_TOP); c.lineTo(x, PIN_LOW); c.stroke()
         c.restore()
       }
       pinV = Number.isFinite(got[0]) ? got[0] : pinV
@@ -874,14 +887,20 @@ function drawBeat(c, b, t) {
     } else pinK = span(s, m1, m1 + 0.28)
   }
 
-  drawPin(c, sc, pinV, pinK, pinColor, pinLabel)
+  drawPin(c, sc, pinV, pinK, pinColor)
 
+  // The settled number, large, and the reason for it on the same baseline, so
+  // this one row carries the whole verdict and nothing else sits near it.
   const from = lawNow ? S.slam + 0.5 : b.at + m1 + 0.08
+  const vk = clamp((pinK - 0.22) * 2.4)
   let text = lawNow ? pretty(b.law.result) : split(b.v.result)[1]
   if (b.v.kind === 'move' && text) text = text.split(';')[0]
-  if (text && b.v.kind !== 'move') {
-    lines(c, wrap(c, text, 912, 50, FRAU, 600).slice(0, 2), 84, 790, 60,
-      { size: 50, font: FRAU, weight: 600, color: lawNow ? INK : INK, k: span(t, from, from + 0.34) })
+  say(c, pinLabel, 84, SAID, { size: 76, weight: 700, color: pinColor, k: vk })
+  if (text) {
+    c.font = `700 76px ${ARCH}`
+    const nw = c.measureText(String(pinLabel) + '  ').width
+    say(c, wrap(c, text, 912 - nw, 44, FRAU, 600)[0], 84 + nw, SAID,
+      { size: 44, font: FRAU, weight: 600, color: INK2, k: span(t, from, from + 0.34) })
   }
 }
 
@@ -942,8 +961,9 @@ function shotWays(t) {
   c.restore()
   say(c, 'Nine other ways.', 84, 236, { size: 50, font: FRAU, weight: 600, color: PAPER, k: span(t, S.ways, S.ways + 0.4) })
   say(c, `${i + 1} / ${VARIANTS.length}`, 996, 236, { size: 44, weight: 500, color: GOLD, align: 'right', k: 1 })
-  say(c, v.name, 84, 1646, { size: 58, weight: 700, color: g ? GOLD : FAINT, k: clamp(s * 9) })
-  say(c, g ? v.why : 'not in this core', 84, 1708, { size: 44, weight: 500, color: '#cfc5ad', k: clamp((s - 0.04) * 8) })
+  say(c, v.name, 84, 1612, { size: 58, weight: 700, color: g ? GOLD : FAINT, k: clamp(s * 9) })
+  lines(c, wrap(c, g ? v.why : 'not in this core', 912, 44, ARCH, 500).slice(0, 2), 84, 1676, 50,
+    { size: 44, weight: 500, color: '#cfc5ad', k: clamp((s - 0.04) * 8) })
 }
 
 // ---------------------------------------------------------------- the building

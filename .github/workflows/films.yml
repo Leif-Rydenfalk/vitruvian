@@ -38,13 +38,14 @@ jobs:
           # One film at a time: four at once on one runner made every frame about
           # eleven times slower and blew Playwright's 30 s screenshot limit.
           mkdir -p ../out; for f in $(echo '${{ steps.plan.outputs.films }}' | jq -r '.[]'); do node render.mjs $f ../out/$f sheet 2>&1 | tee ../out/$f.txt; done
+          sudo apt-get install -y -q ffmpeg >/dev/null   # not on the runner by default, so the sheets were never tiled
           cd ../out; for f in */; do f=${f%/}; ffmpeg -v error -y -pattern_type glob -i "$f/*.jpg" -vf "scale='if(gt(iw,ih),480,270)':-1,tile=6x4:padding=6" -frames:v 1 -update 1 $f-sheet.jpg || true; cp $f/error.txt $f-error.txt 2>/dev/null || true; done; ls
       - uses: actions/upload-artifact@v4
         with: { name: site, path: films/dist }
       - uses: actions/upload-artifact@v4
         with: { name: sheet, path: 'out/*.*' }
       - run: |
-          cd out && git init -q -b x && git config user.name bot && git config user.email bot@users.noreply.github.com && git add *.jpg *.txt && git commit -qm sheets && git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git x:out-${{ github.ref_name }}
+          cd out && git init -q -b x && git config user.name bot && git config user.email bot@users.noreply.github.com && git add -A && git commit -qm sheets && git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git x:out-${{ github.ref_name }}
       - id: shards
         run: |
           # Shards sized from the duration the sheet just measured: about 300

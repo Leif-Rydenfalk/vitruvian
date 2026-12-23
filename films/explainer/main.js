@@ -689,11 +689,12 @@ function chapterBooks(t) {
 
   // A3 — the pages dim and the claim is all that is left
   if (t >= S.claim) {
-    veil(c, 0.95 * easeOut(span(t, S.claim, S.claim + 0.45)))
+    // the page goes fully blank first, so the claim never prints over the rules
+    veil(c, easeOut(span(t, S.claim, S.claim + 0.36)))
     lines(c, wrap(c, 'It is a book of rules, with reasons.', 1680, 104, FRAU, 600), 120, 480, 116,
-      { size: 104, font: FRAU, weight: 600, color: INK, k: span(t, S.claim + 0.15, S.claim + 0.72) })
+      { size: 104, font: FRAU, weight: 600, color: INK, k: span(t, S.claim + 0.34, S.claim + 0.88) })
     say(c, 'Every rule says what it wants, and why it wants it.', 120, 690,
-      { size: 52, weight: 500, color: INK2, k: span(t, S.claim + 0.5, S.claim + 1.0) })
+      { size: 52, weight: 500, color: INK2, k: span(t, S.claim + 0.64, S.claim + 1.14) })
   }
 }
 
@@ -717,9 +718,11 @@ function chapterCollide(t) {
     const mid = 960
     const ax = lerp(-520, mid - 24, e)
     const cx = lerp(W + 520, mid + 24, e)
-    say(c, pretty(name), ax, yOf(i), { size: 52, weight: 600, color: CASTLE, align: 'right', k: kk > 0.02 ? 1 : 0, alpha: clamp(kk * 2) * (1 - clamp((kk - 0.86) * 7) * 0.65), rise: 0 })
-    say(c, pretty(name), cx, yOf(i), { size: 52, weight: 600, color: VILLA, align: 'left', k: kk > 0.02 ? 1 : 0, alpha: clamp(kk * 2) * (1 - clamp((kk - 0.86) * 7) * 0.65), rise: 0 })
-    const lk = clamp((kk - 0.84) * 6)
+    // the two arrivals are gone before the merged one prints, so no frame has all three
+    const fade = clamp(kk * 2) * (1 - clamp((kk - 0.62) * 3.85))
+    say(c, pretty(name), ax, yOf(i), { size: 52, weight: 600, color: CASTLE, align: 'right', k: kk > 0.02 ? 1 : 0, alpha: fade, rise: 0 })
+    say(c, pretty(name), cx, yOf(i), { size: 52, weight: 600, color: VILLA, align: 'left', k: kk > 0.02 ? 1 : 0, alpha: fade, rise: 0 })
+    const lk = clamp((kk - 0.88) * 8.4)
     if (lk > 0) say(c, pretty(name), mid, yOf(i), { size: 52, weight: 700, color: INK, align: 'center', k: lk, rise: 0.3 })
   })
   if (F.shared.length > shown.length) {
@@ -999,7 +1002,7 @@ function chapterRooms(t) {
   const areaOf = str => { const n = numsIn(str); return n.length > 1 ? (n[0] + n[1]) / 2 : n[0] || 100 }
   const a = areaOf(r.A.why), q = areaOf(r.C.why)
   const got = numsIn(r.result)[0] || Math.max(a, q)
-  const PX = 15                                  // pixels to the metre
+  const PX = 24                                  // pixels to the metre
   const sa = Math.sqrt(a) * PX, sv = Math.sqrt(q) * PX, sg = Math.sqrt(got) * PX
   const cy = 672
   const m = easeInOut(span(s, 3.6, 6.4))
@@ -1068,10 +1071,10 @@ function chapterGrow(t) {
   const c = fx
   const s = t - S.grow
 
-  if (s < 1.1) {
-    // the paper lifts off the sky
+  if (s < 0.5) {
+    // the paper lifts off the sky, fast: a longer hold was a blank hole
     c.save()
-    c.globalAlpha = 1 - easeInOut(span(s, 0, 1.0))
+    c.globalAlpha = 1 - easeInOut(span(s, 0, 0.42))
     c.fillStyle = PAPER
     c.fillRect(0, 0, W, H)
     c.restore()
@@ -1304,7 +1307,7 @@ function chapterSpace(t) {
       { size: 54, weight: 500, color: INK2, max: 2, step: 66, k: span(s, 0.9, 1.5), alpha: al })
     if (s < 1.5) return
   }
-  scrim(c, 700, 120, W - 700, 580, 0.5 * clamp(span(t - S.tower1, 0, 0.6) * 2))
+  scrim(c, 700, 120, W - 700, 640, 0.78 * clamp(span(t - S.tower1, 0, 0.6) * 2))   // gold on a pale sky needs more ink than this had
 
   const slot = Math.max(0, Math.floor((t - S.tower1) / S.towerStep))
   const x = T[Math.min(slot, T.length - 1)]
