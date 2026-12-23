@@ -19,6 +19,7 @@ use crate::planned::*;
 use crate::region;
 use crate::settle::{self, Region};
 use crate::estate;
+use crate::keep;
 use crate::living;
 use crate::site;
 use crate::space;
@@ -99,6 +100,18 @@ entries! {
     "step-pyramid" "Step pyramid" "Ancient" "Yucatan, 9th century" NO, ("Half base", 15, 40, 28), "";
     "ziggurat" "Ziggurat" "Ancient" "Mesopotamia, 21st century BC" NO, ("Half base", 20, 50, 32), "";
     "castle" "Castle" "Ancient" "Europe, 13th century" NO, ("Radius", 28, 60, 38), "";
+    "keep" "Castle or palace" "Castles and palaces" "Designed by the engine" ("Storeys", 2, 9, 4), ("Width, m", 60, 240, 120), "";
+    "castle-hill" "Hill castle" "Castles and palaces" "Europe, 13th century" ("Storeys", 2, 9, 4), ("Width, m", 60, 200, 100), "";
+    "castle-moat" "Moated castle" "Castles and palaces" "England and France, 14th century" ("Storeys", 2, 6, 3), ("Width, m", 50, 140, 64), "";
+    "castle-ridge" "Ridge castle" "Castles and palaces" "Alps, 19th century" ("Storeys", 3, 9, 5), ("Width, m", 80, 200, 130), "";
+    "chateau" "Chateau" "Castles and palaces" "Loire, 16th century" ("Storeys", 2, 6, 3), ("Width, m", 80, 220, 140), "";
+    "castle-japan" "Castle with a tiered keep" "Castles and palaces" "Japan, 1600s" ("Storeys", 2, 6, 5), ("Width, m", 70, 200, 120), "";
+    "tomb-garden" "Domed tomb and garden" "Castles and palaces" "Mughal India" ("Storeys", 2, 6, 3), ("Width, m", 80, 220, 150), "";
+    "mosque-court" "Courtyard mosque" "Castles and palaces" "Cordoba to Isfahan" ("Storeys", 2, 6, 3), ("Width, m", 70, 180, 110), "";
+    "abbey-mount" "Abbey on a mount" "Castles and palaces" "Normandy" ("Storeys", 2, 8, 5), ("Width, m", 100, 240, 170), "";
+    "palace-hill" "Hillside palace" "Castles and palaces" "Tibet, 17th century" ("Storeys", 3, 9, 6), ("Width, m", 100, 240, 180), "";
+    "walled-city" "Walled city" "Castles and palaces" "Languedoc, 13th century" ("Storeys", 2, 7, 4), ("Width, m", 120, 240, 190), "";
+    "fort-star" "Star fort" "Castles and palaces" "Low Countries, 17th century" ("Storeys", 2, 5, 2), ("Width, m", 120, 240, 180), "";
     "yurt" "Yurt" "Vernacular" "Mongolia" NO, NO, "";
     "igloo" "Snow house" "Vernacular" "Arctic Canada" NO, NO, "";
     "tipi" "Tipi" "Vernacular" "Great Plains" NO, NO, "";
@@ -816,6 +829,23 @@ pub fn build(spec: &Spec) -> Option<Model> {
                 _ => "",
             };
             arcology::build(m, &format!("{},{}", set, spec.moves), wide, fl as f64, rng)
+        }
+        "keep" | "castle-hill" | "castle-moat" | "castle-ridge" | "chateau" | "castle-japan" | "tomb-garden" | "mosque-court" | "abbey-mount" | "palace-hill" | "walled-city" | "fort-star" => {
+            let set = match id {
+                "castle-hill" => ["hill-ward", "concentric", "hill-ward,snow-peaks"][rng.below(3)],
+                "castle-moat" => ["four-square,wet-moat", "four-square,lake-isle"][rng.below(2)],
+                "castle-ridge" => "ridge-castle",
+                "chateau" => ["grand-chateau", "grand-chateau", "river-gallery"][rng.below(3)],
+                "castle-japan" => "stone-bases",
+                "tomb-garden" => "garden-tomb",
+                "mosque-court" => ["hypostyle", "domed-precinct"][rng.below(2)],
+                "abbey-mount" => "mount-abbey",
+                "palace-hill" => "hill-palace",
+                "walled-city" => "walled-town",
+                "fort-star" => "star-fort",
+                _ => "",
+            };
+            keep::build(m, &format!("{},{}", set, spec.moves), wide, fl, spec.seed, rng)
         }
         "space-station" => space::build(m, &spec.moves, wide, false, rng),
         "space-colony" => space::build(m, &spec.moves, wide, true, rng),

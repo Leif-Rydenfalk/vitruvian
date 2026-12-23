@@ -7,6 +7,7 @@ use crate::bridge;
 use crate::dwell;
 use crate::estate;
 use crate::grammar::Grammar;
+use crate::keep;
 use crate::math::Rng;
 use crate::moves;
 use crate::space;
@@ -122,7 +123,7 @@ pub const EXAMPLES: [Example; 100] = [
     ("moon-village", "Moon village", "Proposed", "space-colony", 0, 320, "domes,plates,townland,ceramic-hull"),
 ];
 
-pub const GRAMMARS: [&Grammar; 4] = [&bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR, &estate::GRAMMAR];
+pub const GRAMMARS: [&Grammar; 5] = [&bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR, &estate::GRAMMAR, &keep::GRAMMAR];
 
 /// The family of a word in the grammar of a type. Families of different
 /// grammars get different numbers.

@@ -17,6 +17,7 @@ pub mod furnish;
 pub mod grammar;
 pub mod historic;
 pub mod home;
+pub mod keep;
 pub mod kit;
 pub mod layout;
 pub mod living;
