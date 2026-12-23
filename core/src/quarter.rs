@@ -1014,6 +1014,11 @@ fn fit_more(m: &Model) -> bool {
     m.lod == 0 && m.triangles() < 1_100_000
 }
 
+/// What the houses on the roof may spend: the rest of the block's share.
+fn fit_roof(m: &Model) -> bool {
+    m.lod == 0 && m.triangles() < 1_700_000
+}
+
 /// A floor or a roof over one wing, following the outline of the block rather
 /// than a rectangle, so that the slab reaches as far as the wall does and no
 /// room is left open to the sky. Returns the area it covered.
@@ -2192,11 +2197,13 @@ fn townhouses(m: &mut Model, d: &Dress, q: &Quarter, z: f64, yc: f64, storeys: u
                     if f + 1 < storeys {
                         m.home_stair(0.3, 0.6, zz, HOME, 1.1);
                     }
-                    let mut room = Room::new([1.8, 0.0, w - 0.3, deep - 0.2], zz, clear, [true, false, true, false], vec![(true, 1.8, deep / 2.0, 0.95)], d.look);
-                    furnish(m, if f == 0 { "living room" } else { "bedroom" }, &mut room, rng);
-                    if f == 0 {
-                        let mut kit = Room::new([w - 4.2, deep - 3.6, w - 0.3, deep - 0.2], zz, clear, [false, false, true, false], vec![], d.look);
-                        furnish(m, "kitchen", &mut kit, rng);
+                    if fit_roof(m) {
+                        let mut room = Room::new([1.8, 0.0, w - 0.3, deep - 0.2], zz, clear, [true, false, true, false], vec![(true, 1.8, deep / 2.0, 0.95)], d.look);
+                        furnish(m, if f == 0 { "living room" } else { "bedroom" }, &mut room, rng);
+                        if f == 0 {
+                            let mut kit = Room::new([w - 4.2, deep - 3.6, w - 0.3, deep - 0.2], zz, clear, [false, false, true, false], vec![], d.look);
+                            furnish(m, "kitchen", &mut kit, rng);
+                        }
                     }
                 }
                 below = hall;
