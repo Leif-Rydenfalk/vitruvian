@@ -2,7 +2,7 @@
 // behind it, and the words of its grammar. A lock holds a word through every
 // surprise; everything unlocked follows the seed.
 
-import { $, el, sentence, count, padlock, press, pressed } from './dom.js'
+import { $, el, sentence, count, many, padlock, press, pressed } from './dom.js'
 
 const PLACES = [
   ['', "Engine's choice"],
@@ -20,6 +20,19 @@ const BRIEF = [
 const PART = /^([a-z0-9-]+)(?::(\d+))?(?:\*(\d+))?(?:\/([^@]*))?(?:@(roof|sky|ground).*)?$/
 // What a chapter of a book is about, in the words a reader would use.
 const CHAPTER = { plan: 'Rooms and plan', form: 'Shape', light: 'Glass', make: 'Materials' }
+// The two types that are built from books of art, not of buildings.
+const ARTY = new Set(['art-tower', 'art-town'])
+// A small drawing of each way of merging: 32 by 32, the figure in the middle.
+const SIGN = {
+  together: 'M5 16a7 7 0 1 0 14 0 7 7 0 1 0-14 0M13 16a7 7 0 1 0 14 0 7 7 0 1 0-14 0',
+  rise: 'M13 26v-6l6-4v-6M19 10l-3-3 3-3 3 3zM10 26h12M13 20h6',
+  sides: 'M16 5v22M8 27V9l8-4M24 27V12l-8-7M11 13h2M11 17h2M11 21h2',
+  strands: 'M12 27c8-5-8-11 0-16M20 27c-8-5 8-11 0-16M12 19h8M12 13h8',
+  patches: 'M7 25V7h18v18zM7 15h8V7M15 15h10M15 15v10',
+  around: 'M16 5l10 6v10l-10 6-10-6V11zM16 11a5 5 0 1 0 0 10 5 5 0 0 0 0-10',
+  graft: 'M16 27V13M16 13c0-5 4-6 8-8M16 18c0-4-3-5-6-6M13 11a3 3 0 1 1 6 0 3 3 0 0 1-6 0',
+}
+
 // Weights the engine accepts, as stops a slider can rest on.
 const STOPS = [0.05, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 20]
 const CHAPTER_STOPS = [0, ...STOPS]
@@ -85,8 +98,12 @@ export function initCompose(app) {
   const hostPick = typeSelect(entries, 'What this is')
   hostPick.onchange = () => {
     const to = entries.find(e => e.id === hostPick.value)
-    const parts = to.id === 'merged' ? 'castle*1,villa*1~make*4~light*3' : to.group === 'Composed' ? spec.parts : ''
-    app.choose(hostPick.value, { rules: spec.rules, parts })
+    const parts =
+      to.id === 'merged' ? 'castle*1,villa*1~make*4~light*3'
+      : ARTY.has(to.id) ? 'rose-window*1,circuit*1'
+      : to.group === 'Composed' ? spec.parts
+      : ''
+    app.choose(hostPick.value, { rules: spec.rules, parts, moves: ARTY.has(to.id) ? 'rise' : '' })
   }
   const hostKey = el('button', {
     type: 'button',
@@ -122,24 +139,30 @@ export function initCompose(app) {
     $('#sizes').append(box)
   }
 
-  // ---- books of rules, for a merged building ---------------------------
+  // ---- shelves of rules: of building types, and of works of art ---------
   const books = catalogue.books ?? []
   const chapters = catalogue.chapters ?? []
-  const bookName = id => books.find(b => b[0] === id)?.[1] ?? id
-  // With nothing asked for, the engine reads a castle and a villa; so does this.
+  const art = catalogue.art ?? []
+  const ways = catalogue.ways ?? []
+  const towers = examples.filter(e => e[3] === 'tower')
+
+  /** What can stand on the shelf of a type, and what each one is called. */
+  const kept = (kind = spec.kind) => (ARTY.has(kind) ? [...art, ...towers.map(e => [e[0], e[1], e[2]])] : books)
+  const bookName = id => kept().find(b => b[0] === id)?.[1] ?? id
+  const first = () => (ARTY.has(spec.kind) ? 'rose-window*1,circuit*1' : 'castle*1,villa*1')
+  // With nothing asked for the engine chooses for itself; so does this, out loud.
   const shelf = () =>
-    (spec.parts || 'castle*1,villa*1')
+    (spec.parts || first())
       .split(',')
       .filter(Boolean)
       .map(readBook)
-      .filter(b => books.some(x => x[0] === b.id))
+      .filter(b => kept().some(x => x[0] === b.id))
       .slice(0, 6)
   const keepBooks = list => {
     spec.parts = list.map(writeBook).join(',')
     app.make(false)
   }
   const bookAdd = $('#book-add')
-  for (const [id, name] of books) bookAdd.add(new Option(name, id))
   bookAdd.onchange = () => {
     if (!bookAdd.value) return
     const list = shelf()
@@ -149,8 +172,44 @@ export function initCompose(app) {
   }
   $('#book-why').onclick = () => app.sheet.show('rules')
 
+  /** Two to four of them, weighed at random: a shelf nobody would have chosen. */
+  function newShelf(kind = spec.kind) {
+    const pool = kept(kind).map(b => b[0]).sort(() => Math.random() - 0.5)
+    const n = 2 + Math.floor(Math.random() * Math.min(3, pool.length - 1))
+    return pool.slice(0, n).map(id => `${id}*${STOPS[3 + Math.floor(Math.random() * 8)]}`).join(',')
+  }
+
+  /** The seven ways of merging, each drawn as what it does. */
+  function drawWays() {
+    const on = ARTY.has(spec.kind) && ways.length
+    $('#ways').hidden = !on
+    if (!on) return
+    const here = spec.moves.split(',').map(w => w.trim())
+    const chosen = ways.find(w => here.includes(w[0]))
+    $('#way-rows').replaceChildren(...ways.map(([id, what, how]) => {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      svg.setAttribute('viewBox', '0 0 32 32')
+      svg.setAttribute('aria-hidden', 'true')
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+      path.setAttribute('d', SIGN[id] ?? '')
+      svg.append(path)
+      return el('button', {
+        type: 'button',
+        className: 'way',
+        role: 'radio',
+        'aria-checked': String(chosen?.[0] === id),
+        title: how || what,
+        onclick: () => {
+          spec.moves = id
+          app.make(false)
+        },
+      }, svg, el('b', {}, what), how ? el('i', {}, how) : '')
+    }))
+  }
+
   /** One book: how much it counts, and the four chapters behind a flap. */
   function bookRow(b, i, list) {
+    const arty = ARTY.has(spec.kind)
     const name = el('b', {}, bookName(b.id))
     const slide = el('input', { type: 'range', min: 0, max: STOPS.length - 1, step: 1, value: nearest(STOPS, b.weight), 'aria-label': `How much the ${bookName(b.id).toLowerCase()} counts` })
     const out = el('output', {}, times(b.weight))
@@ -161,12 +220,12 @@ export function initCompose(app) {
     }
     const drop = el('button', {
       type: 'button',
-      className: 'x',
-      title: `Take the ${bookName(b.id).toLowerCase()} off the shelf`,
-      'aria-label': `Remove ${bookName(b.id)}`,
+      className: 'drop',
+      title: list.length < 3 ? 'The engine needs at least two books' : `Take the ${bookName(b.id).toLowerCase()} off the shelf`,
       disabled: list.length < 3,
       onclick: () => keepBooks(list.filter((_, k) => k !== i)),
-    }, '×')
+    }, 'Remove')
+    const scale = el('p', { className: 'scale' }, el('span', {}, 'gives way'), el('span', {}, 'insists'))
     const fine = el('div', { className: 'fine', hidden: true })
     for (const c of chapters) {
       const v = b.chapters[c] ?? 1
@@ -189,24 +248,59 @@ export function initCompose(app) {
         tune.textContent = fine.hidden ? 'Fine tune' : 'Done'
       },
     }, 'Fine tune')
-    return el('div', { className: 'book' }, name, out, drop, slide, tune, fine)
+    // Only a building type has chapters; a work of art is read whole.
+    return arty
+      ? el('div', { className: 'book' }, name, out, slide, scale, drop)
+      : el('div', { className: 'book' }, name, out, slide, scale, tune, drop, fine)
+  }
+
+  /** The shelf drawn as one bar: how loudly each book argues, side by side. */
+  function balance(list) {
+    const all = list.reduce((s, b) => s + b.weight, 0)
+    return el('div', { className: 'balance' }, ...list.map(b =>
+      el('span', { style: `flex: ${b.weight}` }, el('i', {}), `${bookName(b.id)} ${Math.round((b.weight / all) * 100)}%`)))
   }
 
   function drawBooks() {
-    const on = spec.kind === 'merged'
-    $('#books').hidden = !on || !books.length
-    if ($('#books').hidden) return
+    const arty = ARTY.has(spec.kind)
+    const on = (spec.kind === 'merged' && books.length) || (arty && art.length)
+    $('#books').hidden = !on
+    if (!on) return
+    $('#books-head').textContent = arty ? 'Books of art' : 'Books of rules'
+    $('#books-note').textContent = arty
+      ? spec.kind === 'art-town'
+        ? 'A work of art is a book too: what its shapes want, how strongly, and why. Put two to six of them on the shelf and the engine grows a whole town under their rules — and a real tower can join, bringing the rules it was built by.'
+        : 'A work of art is a book too: what its shapes want, how strongly, and why. Put two to six of them on the shelf and the engine grows a tower that keeps all of them — and a real tower can join, bringing the rules it was built by.'
+      : 'Each type is a book of wishes, each with a reason. The engine reads two to six books at once and builds the one answer that holds them together.'
     const list = shelf()
-    $('#book-rows').replaceChildren(...list.map((b, i) => bookRow(b, i, list)))
+    $('#book-rows').replaceChildren(balance(list), ...list.map((b, i) => bookRow(b, i, list)))
+    // The adder carries whatever this type can read.
+    const have = [...bookAdd.options].slice(1).map(o => o.value).join()
+    const want = kept().map(b => b[0]).join()
+    if (have !== want) {
+      bookAdd.length = 1
+      let group = null
+      for (const [id, name, place] of kept()) {
+        const real = towers.some(e => e[0] === id)
+        if (real && !group) {
+          group = document.createElement('optgroup')
+          group.label = 'Real towers'
+          bookAdd.add(group)
+        }
+        const o = new Option(real ? `${name}, ${place}` : name, id)
+        if (real) group.append(o)
+        else bookAdd.add(o)
+      }
+    }
     bookAdd.disabled = list.length >= 6
-    bookAdd.options[0].text = list.length >= 6 ? 'Six books is the most it reads' : 'Add a book…'
+    const word = arty ? 'works' : 'books'
+    bookAdd.options[0].text = list.length >= 6 ? `Six ${word} is the most it reads` : `Add a ${arty ? 'work' : 'book'}…`
+    drawWays()
     const verdicts = app.model?.merged ?? []
-    const by = {}
-    for (const v of verdicts) by[v.kind] = (by[v.kind] ?? 0) + 1
-    $('#book-sum').textContent = verdicts.length
-      ? `${count(verdicts.length)} arguments: ${Object.entries(by).map(([k, n]) => `${n} ${k}`).join(', ')}.`
-      : ''
+    const how = app.model?.facts.find(f => f[0] === 'Rules merged')
+    $('#book-sum').textContent = how ? `${sentence(how[1])}.` : ''
     $('#book-why').hidden = !verdicts.length
+    $('#book-why').textContent = `Read all ${many(verdicts.length, 'argument')}`
   }
 
   // Joined to it.
@@ -231,7 +325,19 @@ export function initCompose(app) {
   const recipe = () => (spec.parts ? spec.parts.split(',').filter(Boolean) : written().split(',').filter(Boolean))
 
   function drawGrafts() {
-    $('#graft').hidden = spec.kind === 'merged'
+    // Some types are also books of rules, under the same name. Where the name
+    // matches, the type on screen really is the book, so the offer is honest.
+    const asBook = books.find(b => b[0] === spec.kind && b[1] === entries.find(e => e.id === spec.kind)?.name)
+    $('#as-book').hidden = !asBook
+    if (asBook) {
+      const rest = books.filter(b => b[0] !== asBook[0])
+      const other = rest[(spec.seed + asBook[0].length) % rest.length]
+      $('#as-book-note').textContent = `Joining puts two buildings on one site. Merging puts both books of rules into one building: the ${asBook[1].toLowerCase()} and the ${other[1].toLowerCase()} argue out every wish, and what they settle on is what gets built.`
+      $('#as-book-go').textContent = `Merge with the ${other[1].toLowerCase()}`
+      $('#as-book-go').onclick = () =>
+        app.choose('merged', { rules: spec.rules, parts: `${asBook[0]}*1,${other[0]}*1` })
+    }
+    $('#graft').hidden = spec.kind === 'merged' || ARTY.has(spec.kind)
     if ($('#graft').hidden) return
     const host = entries.find(e => e.id === spec.kind)
     const own = !!spec.parts
@@ -470,14 +576,27 @@ export function initCompose(app) {
     /** A new design that keeps every lock. */
     surprise() {
       const locked = app.words().filter(w => !/^\d+$/.test(w))
+      const seed = 1 + Math.floor(Math.random() * 99999)
       if (!hostLock) {
         const pool = Math.random() < 0.4 ? entries.filter(e => e.group === 'Composed') : entries
         const to = pool[Math.floor(Math.random() * pool.length)]
-        app.choose(to.id, { seed: 1 + Math.floor(Math.random() * 99999), rules: spec.rules })
+        const shelves = to.id === 'merged' || ARTY.has(to.id)
+        app.choose(to.id, {
+          seed,
+          rules: spec.rules,
+          parts: shelves ? newShelf(to.id) : '',
+          moves: ARTY.has(to.id) && ways.length ? ways[Math.floor(Math.random() * ways.length)][0] : '',
+        })
         return
       }
+      // A held merge still gets a new shelf: that is where its variety lives.
+      if (spec.kind === 'merged' || ARTY.has(spec.kind)) spec.parts = newShelf()
+      if (ARTY.has(spec.kind) && ways.length) {
+        locked.length = 0
+        locked.push(ways[Math.floor(Math.random() * ways.length)][0])
+      }
       spec.moves = locked.join(',')
-      spec.seed = 1 + Math.floor(Math.random() * 99999)
+      spec.seed = seed
       app.make(false)
     },
     totals,

@@ -74,6 +74,9 @@ h1, h2, h3 { font-weight: 640; }
 .note { color: var(--graphite); font-size: 12.5px; line-height: 1.46; max-width: 56ch; }
 .note.bad { color: var(--cut); }
 .count { color: var(--graphite); font-variation-settings: 'wdth' 70; font-weight: 500; font-size: 12px; }
+.drawer h3 .count, #merged-body h4 .count { font-size: 11px; }
+/* A heading that takes focus when its drawer opens is not a control: no ring. */
+[tabindex='-1']:focus { outline: none; }
 
 /* The paper itself. */
 #stage { position: fixed; inset: 0; overflow: hidden; }
@@ -221,27 +224,52 @@ select { padding: 4px 6px; }
 #number { font-variant-numeric: tabular-nums; }
 
 /* A shelf of rule books: how much each one counts, and the chapters behind a flap. */
-#book-rows { display: grid; gap: 10px; }
+#book-rows { display: block; }
 .book {
-  display: grid; grid-template-columns: 1fr auto auto; gap: 2px 8px; align-items: baseline;
-  border-top: 1px solid var(--rule); padding-top: 8px;
+  display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: baseline;
+  border-top: 1px solid var(--rule); padding-top: 9px; margin-top: 9px;
 }
-.book:first-child { border-top: 0; padding-top: 0; }
+.book:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
 .book > b { font-weight: 620; font-size: 13.5px; font-variation-settings: 'wdth' 92; }
 .book > output { font-variant-numeric: tabular-nums; color: var(--ink); font-size: 13px; }
-.book > .x { margin: 0; padding: 1px 7px; }
 .book > input[type='range'] { grid-column: 1 / -1; width: 100%; accent-color: var(--cut); }
-.book > .tune { grid-column: 1 / -1; justify-self: start; font-size: 11.5px; padding: 2px 7px; border-color: var(--rule); }
+.book > .scale { grid-column: 1 / -1; display: flex; justify-content: space-between; font-size: 10.5px; color: var(--graphite); margin: -2px 0 5px; }
+.book > .tune { justify-self: start; font-size: 11.5px; padding: 2px 7px; border-color: var(--rule); }
+.book > .drop { justify-self: end; font-size: 11.5px; padding: 2px 7px; border-color: var(--rule); color: var(--graphite); }
+
+/* How loudly each book argues, as one bar. */
+.balance { display: flex; gap: 2px; margin-bottom: 12px; }
+.balance span { flex: 1; min-width: 0; font-size: 10.5px; color: var(--graphite); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.balance i { display: block; height: 7px; background: var(--graphite); margin-bottom: 3px; }
+.balance span:first-child i { background: var(--cut); }
 .book > .fine { grid-column: 1 / -1; display: grid; gap: 5px; padding: 6px 0 2px 10px; border-left: 2px solid var(--rule); }
 .book > .fine label { font-size: 12px; }
-#book-why { justify-self: start; }
+#book-why, #as-book-go { justify-self: start; }
+
+/* The seven ways of merging, each drawn as the thing it does. */
+#ways { margin-top: 16px; display: grid; gap: 7px; }
+#way-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+.way {
+  display: grid; grid-template-columns: 32px 1fr; grid-template-rows: auto auto; gap: 0 8px;
+  text-align: left; align-items: center; padding: 7px 8px; background: var(--paper);
+}
+.way svg { grid-row: 1 / 3; width: 32px; height: 32px; fill: none; stroke: var(--graphite); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.way b { font-size: 11.5px; font-weight: 600; line-height: 1.22; }
+.way i { font-style: normal; font-size: 10.5px; color: var(--graphite); line-height: 1.22; }
+.way[aria-checked='true'] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.way[aria-checked='true'] svg { stroke: var(--paper); }
+.way[aria-checked='true'] i { color: var(--paper-2); }
 
 /* Each argument between the books, and how it ended. */
+.verdict { grid-template-columns: 1fr 34%; }
+.verdict .what { font-weight: 600; }
 .verdict .sides { list-style: none; padding: 0; margin: 2px 0 0; grid-column: 1; }
 .verdict .sides li { font-size: 12.5px; color: var(--graphite); }
 .verdict .sides b { color: var(--ink); font-weight: 600; }
 .verdict .sides i { font-style: normal; }
-.verdict .num b { font-size: 14px; }
+.verdict .num { white-space: normal; color: var(--graphite); }
+.verdict .num b { font-size: 13px; color: var(--ink); margin-bottom: 2px; }
+.verdict .built { display: block; margin-top: 3px; color: var(--met); font-variation-settings: 'wdth' 82; }
 #merged-body h4 { font-size: 12px; font-variation-settings: 'wdth' 70; font-weight: 620; margin: 16px 0 1px; display: flex; gap: 7px; align-items: baseline; }
 #merged-body h4:first-child { margin-top: 0; }
 #merged-body > .note { margin-bottom: 4px; }
@@ -293,6 +321,7 @@ dialog::backdrop { background: var(--over); }
 #find { flex: 1; min-width: 0; max-width: 420px; padding: 5px 8px; border: 1px solid var(--rule); border-radius: 2px; background: var(--paper); }
 #browse footer { display: flex; gap: 12px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--rule); flex: none; }
 #browse footer .note { flex: 1; }
+#pairs-link { color: var(--ink); font-size: 12.5px; text-decoration-color: var(--rule); text-underline-offset: 3px; white-space: nowrap; }
 #redraw { font-size: 12px; }
 #shelves { overflow-y: auto; padding: 4px 14px 22px; flex: 1; min-height: 0; scrollbar-width: thin; }
 #shelves h3 {

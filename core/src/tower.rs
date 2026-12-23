@@ -51,6 +51,8 @@ pub struct Gene {
     capped: bool,
     /// Walls and a top of other traditions, or its own.
     pub wear: Option<fuse::Wear>,
+    /// A shape after the rules of art, which takes the place of the outline.
+    pub art: Option<crate::art::Field>,
 }
 
 pub struct Group {
@@ -96,8 +98,12 @@ impl Gene {
     /// The middle of the floor, from where the tower stands.
     pub fn centre(&self, level: f64) -> V2 {
         let t = level / self.floors as f64;
-        let c = travel(self.has(MOTION), t, level, &self.k);
         let r = self.scale;
+        if let Some(f) = &self.art {
+            let c = f.centre(t);
+            return p2(c.x * r, c.y * r);
+        }
+        let c = travel(self.has(MOTION), t, level, &self.k);
         let [a, b, e] = self.pull;
         let s = sin(PI * t);
         let mut p = p2(c.x * r + a.x * s + b.x * t * t + e.x * t, c.y * r + a.y * s + b.y * t * t + e.y * t);
@@ -119,6 +125,9 @@ impl Gene {
     fn radius(&self, i: usize, level: f64, whole: bool) -> f64 {
         let t = level / self.floors as f64;
         let a = self.angles[i];
+        if let Some(f) = &self.art {
+            return self.scale * f.r(a, t);
+        }
         let base = if self.has(PLAN) == 17 { outline(17, a, t, &self.k) } else { self.unit[i] };
         let c = if whole { 1.0 } else { cut(self.has(CUT), a, t, level, self.floors as f64, &self.k, self.seed) };
         self.scale * base * rise(self.has(RISE), t, &self.k) * ridges(self.has(MOTION), a, t, &self.k) * c
@@ -144,6 +153,28 @@ impl Gene {
             out.push(q);
         }
         out
+    }
+    /// Takes on a shape after the rules of art. The core moves over every
+    /// `zone` floors, or never.
+    pub fn dress_as(&mut self, art: crate::art::Field, zone: usize) {
+        self.art = Some(art);
+        self.zone = zone;
+        let n = 88;
+        self.angles = (0..n).map(|i| i as f64 / n as f64 * TAU).collect();
+        self.unit = vec![1.0; n];
+    }
+    /// The skin at an angle and a level, moved outwards, from where the tower
+    /// stands. It never comes closer to the core than a corridor.
+    pub fn on(&self, a: f64, level: f64, out: f64) -> V2 {
+        let level = limit(level, 0.0, self.floors as f64 - 0.01);
+        let (o, c) = (self.shift(level as usize), self.centre(level));
+        let r = if let Some(f) = &self.art { self.scale * f.r(a, level / self.floors as f64) } else { self.scale };
+        let mut q = p2(c.x - o.x + r * cos(a), c.y - o.y + r * sin(a));
+        let k = beyond(self.core, q);
+        if k < 1.0 {
+            q = p2(q.x / k, q.y / k);
+        }
+        p2(o.x + q.x + out * cos(a), o.y + q.y + out * sin(a))
     }
     /// The same edge from where the tower stands.
     pub fn edge(&self, level: f64, whole: bool) -> Vec<V2> {
@@ -238,7 +269,7 @@ fn grow(d: &Design, floors: usize, width: f64, core: V2, homes: bool, fine: usiz
     }
     let mut g = Gene {
         design: *d, k: *k, seed, floors, core: p2(-2.2, -2.2), width, home: p2(0.0, 0.0), scale: 1.0, angles, unit,
-        pull: [p2(0.0, 0.0); 3], orbit: [0.0; 3], zone: 0, podium: (0, 0.0, 0.0), skin: dress(d, homes, floors, k, seed), capped: true, wear: None,
+        pull: [p2(0.0, 0.0); 3], orbit: [0.0; 3], zone: 0, podium: (0, 0.0, 0.0), skin: dress(d, homes, floors, k, seed), capped: true, wear: None, art: None,
     };
     // Scale to the floor area asked for.
     let mut sum = 0.0;

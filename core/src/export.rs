@@ -172,6 +172,24 @@ pub fn catalogue_json() -> String {
         text(&mut o, b.name);
         o.push(']');
     }
+    o.push_str("],\"art\":[");
+    for (i, p) in crate::art::PIECES.iter().enumerate() {
+        o.push_str(if i > 0 { ",[" } else { "[" });
+        text(&mut o, p.id);
+        o.push(',');
+        text(&mut o, p.name);
+        o.push(']');
+    }
+    o.push_str("],\"ways\":[");
+    for (i, w) in crate::art::WAYS.iter().enumerate() {
+        o.push_str(if i > 0 { ",[" } else { "[" });
+        text(&mut o, w.0);
+        o.push(',');
+        text(&mut o, w.1);
+        o.push(',');
+        text(&mut o, w.2);
+        o.push(']');
+    }
     o.push_str("],\"chapters\":[");
     for (i, c) in crate::book::CHAPTERS.iter().enumerate() {
         if i > 0 {
