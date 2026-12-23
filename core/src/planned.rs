@@ -398,7 +398,7 @@ pub fn facade(m: &mut Model, st: &Style, a: V2, b: V2, z: f64, h: f64, segs: &[(
             }
             if !hit {
                 let deep = if st.wall == Mat::Concrete { 0.6 } else { 0.22 };
-                m.block(st.trim, &l, max(0.0, u - 0.25), min(l.l, u + 0.25), v, v + deep, z, z + h);
+                m.block(if st.name == "invented" { st.wall } else { st.trim }, &l, max(0.0, u - 0.25), min(l.l, u + 0.25), v, v + deep, z, z + h);
             }
         }
     }
@@ -1228,8 +1228,10 @@ fn shaft_for(form: Form, floors: usize, width: f64, homes: bool) -> Shaft {
             // A wide floor grows long, so that daylight still reaches in.
             d = min(w, (cd + 25.0) / 0.72);
         } else if form == Form::Made {
-            // Wide enough for the core and a ring of rooms around it.
-            w = max(width, root((cw + 14.0) * (cd + 14.0)));
+            // Wide enough for the core and a ring of rooms
+            // around it, and no wider than daylight reaches.
+            let need = root((cw + 14.0) * (cd + 14.0));
+            w = max(need, min(width, (cd + 25.0) / 0.85));
             d = w;
         } else if form == Form::Triangle {
             w = max(width, cw * 1.75);

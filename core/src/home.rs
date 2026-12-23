@@ -1051,7 +1051,7 @@ fn level(m: &mut Model, st: &Style, h: &Home, p: &Plans, f: usize, z: f64, slab:
             let l = along(a, b);
             m.el(Kind::Railing, "guard");
             m.check("guard.height", 1.09, 1.067, false);
-            m.block(st.wall, &l, -0.18, l.l + 0.18, -0.02, 0.18, z - slab - 0.02, z + 0.06);
+            m.block(st.wall, &l, -0.185, l.l + 0.185, -0.02, 0.187, z - slab - 0.02, z + 0.06);
             m.block(Mat::Glass, &l, 0.0, l.l, 0.06, 0.08, z + 0.06, z + 1.05);
             m.block(Mat::DarkMetal, &l, -0.03, l.l + 0.03, 0.05, 0.09, z + 1.05, z + 1.09);
         } else {

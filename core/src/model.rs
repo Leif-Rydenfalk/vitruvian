@@ -25,7 +25,7 @@ pub const MATS: [(Mat, &str, u32); 61] = [
     (Mat::ClayTile, "clay tile", 0xb0573a), (Mat::Slate, "slate", 0x4d555e), (Mat::GlazedTile, "glazed tile", 0x3f6b57),
     (Mat::Glass, "glass", 0x7fa3b5), (Mat::Steel, "steel", 0x7b8288), (Mat::Bronze, "bronze", 0x6d553c),
     (Mat::Grass, "grass", 0x71864a), (Mat::Earth, "earth", 0x8a6f50), (Mat::Asphalt, "asphalt", 0x4b4d50),
-    (Mat::Paving, "paving", 0xb0aa9d), (Mat::Water, "water", 0x3f6f86), (Mat::Leaf, "leaf", 0x4f6b35),
+    (Mat::Paving, "paving", 0xb0aa9d), (Mat::Water, "water", 0x3f6f86), (Mat::Leaf, "leaf", 0x7a9450),
     (Mat::Snow, "snow", 0xeef3f7), (Mat::Felt, "felt", 0xddd5c3), (Mat::Whitewash, "whitewash", 0xf1eee6),
     (Mat::RedPaint, "red paint", 0x8c2f25), (Mat::Gold, "gold", 0xc79a3a), (Mat::DoorWood, "door", 0x5b3f2b),
     (Mat::Partition, "partition", 0xece8df), (Mat::FloorWood, "wood floor", 0xb98f62), (Mat::FloorStone, "stone floor", 0xbcb5a6),

@@ -230,14 +230,14 @@ pub fn describe(m: &mut Model, p: &Pick) {
 /// How high a shell roof stands over the walls. `s` runs along the longer
 /// side and `c` across it, both from 0 to 1; `long` and `wide` are metres.
 fn rise(sort: u8, s: f64, c: f64, long: f64, wide: f64, k: f64) -> f64 {
-    let h = limit(wide * 0.24, 1.2, 3.0);
+    let h = limit(wide * 0.22, 1.1, 2.2);
     let hump = |x: f64| 1.0 - (2.0 * x - 1.0) * (2.0 * x - 1.0);
     match sort {
         0 => 0.05,
         4 => 0.1 + h * if k < 0.5 { c } else { 1.0 - c },
         5 => {
             let d = c - (0.36 + 0.28 * k);
-            0.12 + 1.5 * h * if d < 0.0 { -d } else { d }
+            0.12 + 1.6 * h * if d < 0.0 { -d } else { d }
         }
         6 => 0.1 + h * root(max(0.0, hump(c))),
         7 => {
@@ -258,7 +258,7 @@ fn rise(sort: u8, s: f64, c: f64, long: f64, wide: f64, k: f64) -> f64 {
             0.1 + 1.5 * if u < 0.88 { u / 0.88 } else { (1.0 - u) / 0.12 }
         }
         12 => 0.12 + 1.15 * h * root(max(0.0, 1.0 - 0.5 * ((2.0 * s - 1.0) * (2.0 * s - 1.0) + (2.0 * c - 1.0) * (2.0 * c - 1.0)))) * 0.9,
-        13 => 0.15 + 1.5 * h * smooth(noise(s * long * 0.13 + 40.0 * k, c * wide * 0.13 + 7.0, 11) * 1.3 - 0.15),
+        13 => 0.15 + 1.25 * h * smooth(noise(s * long * 0.13 + 40.0 * k, c * wide * 0.13 + 7.0, 11) * 1.3 - 0.15),
         _ => {
             let (u, v) = (if k < 0.5 { s } else { 1.0 - s }, if (k * 4.0) as usize % 2 == 0 { c } else { 1.0 - c });
             0.12 + 1.5 * h * u * root(u) * (0.25 + 0.75 * v)
