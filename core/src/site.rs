@@ -134,7 +134,7 @@ pub fn edging(m: &mut Model, mat: Mat, rim: &Vec<(V2, V2)>, w: f64, z0: f64, z1:
 }
 
 /// How far a point is from a line through points.
-fn off(line: &Vec<V2>, p: V2) -> f64 {
+pub fn off(line: &Vec<V2>, p: V2) -> f64 {
     let mut best = 1.0e9;
     for i in 1..line.len() {
         let (a, b) = (line[i - 1], line[i]);
@@ -147,7 +147,7 @@ fn off(line: &Vec<V2>, p: V2) -> f64 {
 }
 
 /// The easiest way over a field of effort, smoothed as feet would.
-fn route(cost: &Field, from: V2, to: V2) -> Vec<V2> {
+pub fn route(cost: &Field, from: V2, to: V2) -> Vec<V2> {
     let (n, m) = (cost.n, cost.m);
     let node = |p: V2| {
         let i = limit((p.x - cost.x) / cost.step + 0.5, 0.0, (n - 1) as f64) as usize;
@@ -316,7 +316,7 @@ pub fn street(m: &mut Model, s: &Site, half: f64, gaps: &Vec<f64>, rng: &mut Rng
         // The view of the house from the south-west stays open.
         if free && (x < -34.0 || x > 4.0) {
             let was = m.leaves;
-            m.leaves = if x > 32.0 || x < 0.0 { 800 } else { 1800 };
+            m.leaves = if m.lod > 0 { 160 } else if x > 32.0 || x < 0.0 { 800 } else { 1800 };
             m.tree(x, s.road(x) + e * (wide + 0.8), 0.05, rng.range(6.0, 9.5), 0, rng);
             m.leaves = was;
         }
@@ -395,7 +395,7 @@ pub fn plot(m: &mut Model, modern: bool, rich: f64, sort: u8, rng: &mut Rng) -> 
         east: x1 + rng.range(4.0, 7.0) + rich * rng.range(2.0, 9.0),
         south: y0 - front,
         north: y1 + rng.range(9.0, 13.0) + rich * rng.range(2.0, 9.0),
-        street: y0 - front - 7.4, bend: if modern { rng.range(-3.0, 3.0) } else { rng.range(-7.0, 7.0) }, wave: rng.range(0.0, TAU),
+        street: y0 - front - 7.4, bend: (if modern { rng.range(-3.0, 3.0) } else { rng.range(-7.0, 7.0) }) * if m.lod > 0 { 0.0 } else { 1.0 }, wave: rng.range(0.0, TAU),
     };
     let seed = rng.next();
     let step = 0.4;

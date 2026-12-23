@@ -11,7 +11,9 @@ export async function loadCore(bytes) {
     /** Builds `{kind, style, seed, floors, width}` and returns the scene. */
     build(spec) {
       const request = new TextEncoder().encode(Object.entries(spec).map(([k, v]) => `${k}=${v}`).join(';'))
-      new Uint8Array(x.memory.buffer, x.input(request.length), request.length).set(request)
+      // Making room may move the memory, so it comes first.
+      const at = x.input(request.length)
+      new Uint8Array(x.memory.buffer, at, request.length).set(request)
       const n = x.build()
       if (!n) throw new Error(`Unknown type: ${spec.kind}`)
       const scene = JSON.parse(text(n))
@@ -28,5 +30,11 @@ export async function loadCore(bytes) {
     ifc: () => text(x.export_as(1, 0)),
     plan: storey => text(x.export_as(2, storey)),
     mtl: () => text(x.export_as(3, 0)),
+    living: () => JSON.parse(text(x.export_as(12, 0))),
+    /** The bytes of an export, by the number that the core gives it. */
+    file(kind) {
+      const n = x.export_as(kind, 0)
+      return new Uint8Array(x.memory.buffer, x.output(), n).slice()
+    },
   }
 }

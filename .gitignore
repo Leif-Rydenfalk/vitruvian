@@ -6,3 +6,6 @@ dist/
 .DS_Store
 viewer/public/core.wasm
 out/
+edge/site/
+edge/core.wasm
+edge/.wrangler/

@@ -287,7 +287,7 @@ fn clear_of_stair(c: &Core, s: Shared) -> Shared {
 #[derive(Clone)]
 struct Gene {
     order: Vec<usize>,
-    bits: Vec<u8>,
+    bits: [u8; 64],
     at: [f64; 12],
 }
 
@@ -377,7 +377,7 @@ fn pin(b: &Brief, g: &Gene) -> Pins {
 }
 
 /// Cuts what the pins leave into rectangles.
-fn carve(r: [f64; 4], pins: &Vec<[f64; 4]>, bits: &Vec<u8>, n: &mut usize, out: &mut Vec<[f64; 4]>) {
+fn carve(r: [f64; 4], pins: &Vec<[f64; 4]>, bits: &[u8; 64], n: &mut usize, out: &mut Vec<[f64; 4]>) {
     let mut cuts: Vec<(bool, f64)> = Vec::new();
     let mut hit = false;
     for p in pins.iter() {
@@ -420,20 +420,23 @@ fn carve(r: [f64; 4], pins: &Vec<[f64; 4]>, bits: &Vec<u8>, n: &mut usize, out: 
     }
 }
 
-/// The area of a room with the rooms that open only from it.
-fn weight(b: &Brief, i: usize) -> f64 {
-    let mut s = b.wants[i].area;
+/// The area of each room with the rooms that open only from it.
+fn weights(b: &Brief) -> Vec<f64> {
+    let mut all = Vec::new();
     for w in b.wants.iter() {
-        if w.only == i {
-            s += w.area;
+        all.push(w.area);
+    }
+    for w in b.wants.iter() {
+        if w.only != ANY {
+            all[w.only] += w.area;
         }
     }
-    s
+    all
 }
 
 /// A room and the rooms that belong to it: those stand in a strip along one
 /// of its sides, so that each has a wall in common with it.
-fn suite(b: &Brief, i: usize, r: [f64; 4], bit: usize, out: &mut Vec<Placed>) {
+fn suite(b: &Brief, heavy: &Vec<f64>, i: usize, r: [f64; 4], bit: usize, out: &mut Vec<Placed>) {
     let mut own: Vec<usize> = Vec::new();
     for j in 0..b.wants.len() {
         if b.wants[j].only == i {
@@ -444,7 +447,7 @@ fn suite(b: &Brief, i: usize, r: [f64; 4], bit: usize, out: &mut Vec<Placed>) {
         out[i].r = r;
         return;
     }
-    let all = weight(b, i);
+    let all = heavy[i];
     let part = 1.0 - b.wants[i].area / all;
     let (w, d) = (r[2] - r[0], r[3] - r[1]);
     // The strip is as wide as its rooms need, even if the main room gives way.
@@ -476,10 +479,10 @@ fn suite(b: &Brief, i: usize, r: [f64; 4], bit: usize, out: &mut Vec<Placed>) {
     }
 }
 
-fn split(b: &Brief, list: &[usize], r: [f64; 4], bits: &Vec<u8>, n: &mut usize, out: &mut Vec<Placed>) {
+fn split(b: &Brief, heavy: &Vec<f64>, list: &[usize], r: [f64; 4], bits: &[u8; 64], n: &mut usize, out: &mut Vec<Placed>) {
     if list.len() == 1 {
         let bit = bits[(*n + list[0]) % 40] as usize;
-        suite(b, list[0], r, bit >> 4, out);
+        suite(b, heavy, list[0], r, bit >> 4, out);
         return;
     }
     let bit = bits[*n % 40] as usize;
@@ -494,7 +497,7 @@ fn split(b: &Brief, list: &[usize], r: [f64; 4], bits: &Vec<u8>, n: &mut usize, 
     let sum = |l: &[usize]| -> f64 {
         let mut s = 0.0;
         for i in l.iter() {
-            s += weight(b, *i);
+            s += heavy[*i];
         }
         s
     };
@@ -507,11 +510,11 @@ fn split(b: &Brief, list: &[usize], r: [f64; 4], bits: &Vec<u8>, n: &mut usize, 
     }
     at = limit(at, 0.3, max(0.3, long - 0.3));
     if across {
-        split(b, &list[..k], [r[0], r[1], r[0] + at, r[3]], bits, n, out);
-        split(b, &list[k..], [r[0] + at, r[1], r[2], r[3]], bits, n, out);
+        split(b, heavy, &list[..k], [r[0], r[1], r[0] + at, r[3]], bits, n, out);
+        split(b, heavy, &list[k..], [r[0] + at, r[1], r[2], r[3]], bits, n, out);
     } else {
-        split(b, &list[..k], [r[0], r[1], r[2], r[1] + at], bits, n, out);
-        split(b, &list[k..], [r[0], r[1] + at, r[2], r[3]], bits, n, out);
+        split(b, heavy, &list[..k], [r[0], r[1], r[2], r[1] + at], bits, n, out);
+        split(b, heavy, &list[k..], [r[0], r[1] + at, r[2], r[3]], bits, n, out);
     }
 }
 
@@ -526,7 +529,9 @@ fn toll(flow: Flow, z: Zone) -> f64 {
     }
 }
 
-fn draw(b: &Brief, g: &Gene) -> Layout {
+/// Draws a plan and adds up what is wrong with it. Costs only grow, so a plan
+/// that has reached `most` before its doors are found is handed back as it is.
+fn draw(b: &Brief, heavy: &Vec<f64>, g: &Gene, most: f64) -> Layout {
     let pins = pin(b, g);
     let mut rooms: Vec<Placed> = Vec::new();
     for w in b.wants.iter() {
@@ -582,7 +587,7 @@ fn draw(b: &Brief, g: &Gene) -> Layout {
         while at < order.len() {
             let left = order.len() - at;
             if j + 1 < regions.len() {
-                let t = weight(b, order[at]) * scale;
+                let t = heavy[order[at]] * scale;
                 if at > from && (sum + t * 0.5 > room_for || left <= regions.len() - 1 - j) {
                     break;
                 }
@@ -590,7 +595,7 @@ fn draw(b: &Brief, g: &Gene) -> Layout {
             }
             at += 1;
         }
-        split(b, &order[from..at], regions[j], &g.bits, &mut bit, &mut rooms);
+        split(b, heavy, &order[from..at], regions[j], &g.bits, &mut bit, &mut rooms);
     }
     if let Some(c) = &pins.core {
         rooms.push(Placed { want: want(b.stair_room), r: c.r });
@@ -646,6 +651,9 @@ fn draw(b: &Brief, g: &Gene) -> Layout {
         }
     }
 
+    if cost >= most {
+        return Layout { rooms, gates: Vec::new(), pins, broken, cost };
+    }
     // Daylight, from the outline and from holes in it.
     for i in 0..core_at {
         let w = rooms[i].want;
@@ -679,13 +687,18 @@ fn draw(b: &Brief, g: &Gene) -> Layout {
         }
     }
 
+    if cost >= most {
+        return Layout { rooms, gates: Vec::new(), pins, broken, cost };
+    }
     // Which rooms can have a door between them.
     let wide = 0.95;
     let mut wall: Vec<Option<Shared>> = Vec::new();
     for i in 0..count {
         for j in 0..count {
             let mut s = None;
-            if i != j {
+            if j < i {
+                s = wall[j * count + i];
+            } else if i != j {
                 s = shared(&rooms[i].r, &rooms[j].r);
                 if let (Some(c), Some(t)) = (&pins.core, s) {
                     if i == core_at || j == core_at {
@@ -749,6 +762,9 @@ fn draw(b: &Brief, g: &Gene) -> Layout {
         start = 0;
     }
 
+    if cost >= most {
+        return Layout { rooms, gates: Vec::new(), pins, broken, cost };
+    }
     // Shortest ways from there, which bedrooms and bathrooms may not carry.
     let mut far: Vec<f64> = vec![1.0e9; count];
     let mut from: Vec<usize> = vec![ANY; count];
@@ -895,8 +911,11 @@ fn draw(b: &Brief, g: &Gene) -> Layout {
         ("great hall", "cross passage", 6.0), ("cross passage", "buttery", 3.0), ("cross passage", "medieval pantry", 3.0),
         ("great room", "kitchen", 5.0), ("main bedroom", "wardrobe", 3.0), ("shared kitchen", "common room", 4.0)] {
         for i in 0..core_at {
+            if rooms[i].want.name != a {
+                continue;
+            }
             for j in 0..core_at {
-                if rooms[i].want.name != a || rooms[j].want.name != c {
+                if rooms[j].want.name != c {
                     continue;
                 }
                 match wall[i * count + j] {
@@ -925,16 +944,24 @@ pub fn solve(b: &Brief, effort: usize, rng: &mut Rng) -> Layout {
     for h in b.holes.iter() {
         loose = loose || h.cut == Cut::Free;
     }
+    let heavy = weights(b);
     let mut top: Option<Layout> = None;
     let turns = 3;
-    for turn in 0..turns * 3 {
+    for turn in 0..turns + 2 {
         if let (Some(l), true) = (&top, turn >= turns) {
             // A brief that is far from fitting needs another outline, not more tries.
             if l.broken == 0 || l.broken > 2 {
                 break;
             }
         }
-        let mut g = Gene { order: Vec::new(), bits: Vec::new(), at: [0.0; 12] };
+        // Two searches that agree the rooms fit are enough, and one that misses
+        // by far will not be saved by a second.
+        if let Some(l) = &top {
+            if turn == 2 && l.broken == 0 || l.broken > 3 {
+                break;
+            }
+        }
+        let mut g = Gene { order: Vec::new(), bits: [0; 64], at: [0.0; 12] };
         for i in 0..12 {
             g.at[i] = rng.unit();
         }
@@ -944,10 +971,10 @@ pub fn solve(b: &Brief, effort: usize, rng: &mut Rng) -> Layout {
         for i in 1..n {
             g.order.swap(i, rng.below(i + 1));
         }
-        for _ in 0..64 {
-            g.bits.push(rng.below(256) as u8);
+        for i in 0..64 {
+            g.bits[i] = rng.below(256) as u8;
         }
-        let mut now = draw(b, &g);
+        let mut now = draw(b, &heavy, &g, 1.0e12);
         let tries = effort / turns;
         let mut low = now.cost;
         let mut stale = 0;
@@ -970,7 +997,14 @@ pub fn solve(b: &Brief, effort: usize, rng: &mut Rng) -> Layout {
                     }
                 }
             }
-            let next = draw(b, &h);
+            // The worst cost that would still be taken. Near the end of a stale
+            // search nothing is taken early, so the dice fall as they always did.
+            let last = stale >= 900 && t * 2 > tries;
+            let mut most = 1.0e12;
+            if !last {
+                most = now.cost + heat * rng.unit() * rng.unit();
+            }
+            let next = draw(b, &heavy, &h, most);
             stale += 1;
             if next.cost < low {
                 low = next.cost;
@@ -980,7 +1014,10 @@ pub fn solve(b: &Brief, effort: usize, rng: &mut Rng) -> Layout {
             if stale > 900 && t * 2 > tries {
                 break;
             }
-            if next.cost < now.cost + heat * rng.unit() * rng.unit() {
+            if last {
+                most = now.cost + heat * rng.unit() * rng.unit();
+            }
+            if next.cost < most {
                 g = h;
                 now = next;
                 let better = match &top {

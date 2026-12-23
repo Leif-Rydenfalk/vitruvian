@@ -1,0 +1,13 @@
+{
+  // The viewer and the tools for AI systems, on ce-net.com and apps.ce-net.com.
+  // Copy a build of the viewer to site/ and its core.wasm to core.wasm first.
+  "name": "vitruvian",
+  "main": "worker.js",
+  "compatibility_date": "2026-09-01",
+  "assets": { "directory": "site", "binding": "ASSETS", "run_worker_first": true, "html_handling": "auto-trailing-slash" },
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "604871", "simple": { "limit": 40, "period": 60 } }],
+  "routes": [
+    { "pattern": "ce-net.com/vitruvian*", "zone_name": "ce-net.com" },
+    { "pattern": "apps.ce-net.com/vitruvian*", "zone_name": "ce-net.com" }
+  ]
+}

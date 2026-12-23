@@ -22,11 +22,11 @@ const catalogue = await ask('load', new URL('core.wasm', document.baseURI).href)
   $('#tag').textContent = `The generator did not load (${e.message}). Reload the page to try again.`
   throw e
 })
-const { entries, styles, rules, house, families, frames, metals, designs } = catalogue
+const { entries, styles, rules, house, families, frames, metals, designs, grammars, examples } = catalogue
 const stage = new Stage($('#view'), $('#photo'), catalogue.materials, exposure)
 const isHouse = e => e.group === 'Houses'
 const styled = e => ['Homes', 'Houses', 'Work and public'].includes(e.group) && e.style
-const planned = e => ['house', 'luxury', 'farmhouse', 'student-house'].includes(e.id)
+const planned = e => ['house', 'luxury', 'estate', 'farmhouse', 'student-house'].includes(e.id)
 
 const start = Object.fromEntries(new URLSearchParams(location.hash.slice(1)))
 const spec = {
@@ -43,6 +43,7 @@ const spec = {
   axis: start.axis ?? '',
   rooms: start.rooms ?? '',
   moves: start.moves ?? '',
+  parts: start.parts ?? '',
 }
 let entry
 let model
@@ -66,6 +67,26 @@ for (const group of new Set(entries.map(e => e.group))) {
     $('#types').append(b)
   }
 }
+// Examples: real and proposed works, read as recipes of moves.
+const like = id => examples.find(e => e[0] === id)
+const kindFor = id => (/^bridge/.test(id) ? 'bridge' : ['arcology', 'sky-city', 'space-elevator'].includes(id) ? 'arcology' : id === 'estate' ? 'estate' : /^space/.test(id) ? 'space' : entries.find(e => e.id === id)?.group === 'Towers' ? 'tower' : 'house')
+for (const [kind, title] of [['tower', 'After real towers'], ['house', 'After real houses'], ['bridge', 'After real bridges'], ['arcology', 'After giants and visions'], ['space', 'After space studies']]) {
+  const h = document.createElement('h3')
+  h.textContent = title
+  $('#types').append(h)
+  for (const [id, name, place, type, floors, width] of examples.filter(e => kindFor(e[3]) === kind)) {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.textContent = name
+    b.title = place
+    b.dataset.like = id
+    b.onclick = () => {
+      $('#index').classList.remove('open')
+      choose(type, { floors, width, moves: `like:${id}`, style: kind === 'house' ? 'invented' : '' })
+    }
+    $('#types').append(b)
+  }
+}
 $('#find').oninput = ev => {
   const q = ev.target.value.trim().toLowerCase()
   let head
@@ -77,16 +98,15 @@ $('#find').oninput = ev => {
       any = false
       continue
     }
-    const e = entries.find(x => x.id === el.dataset.id)
-    el.hidden = !`${e.name} ${e.place} ${e.group}`.toLowerCase().includes(q)
+    el.hidden = !`${el.textContent} ${el.title} ${head.textContent}`.toLowerCase().includes(q)
     any ||= !el.hidden
   }
   head.hidden = !any
 }
 for (const s of styles) $('#style').add(new Option(s === 'invented' ? 'Designed for this one' : s[0].toUpperCase() + s.slice(1).replace('-', ' '), s))
 
-function choose(id) {
-  Object.assign(spec, { kind: id, style: '', seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: '', build: '', climate: '', axis: '', rooms: '', moves: '' })
+function choose(id, more) {
+  Object.assign(spec, { kind: id, style: '', seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: '', build: '', climate: '', axis: '', rooms: '', moves: '', parts: '' }, more)
   make(false)
 }
 
@@ -106,6 +126,7 @@ function dial(key) {
 const request = () => Object.fromEntries(Object.entries(spec).filter(([k, v]) => {
   if (!v) return false
   if (k === 'style') return styled(entry)
+  if (k === 'parts') return entry.group === 'Composed'
   if (k === 'floors' || k === 'width') return entry[k][0]
   if (k === 'beds' || k === 'baths') return planned(entry)
   if (['shape', 'build', 'climate', 'axis', 'rooms'].includes(k)) return isHouse(entry)
@@ -121,20 +142,25 @@ async function make(keep) {
   if (styled(entry)) spec.style ||= entry.style
   $('#style').value = spec.style
   $('#brief').hidden = !isHouse(entry)
+  $('#recipe').hidden = entry.group !== 'Composed'
   for (const k of ['beds', 'baths']) {
     $(`#${k}`).value = spec[k] || ''
     $(`#${k}-box`).hidden = !planned(entry)
   }
   for (const k of ['shape', 'build', 'climate', 'axis']) $(`#${k}`).value = spec[k]
   drawExtras()
+  drawParts()
   const now = ++turn
   const wanted = request()
-  $('#name h2').textContent = entry.name
-  $('#name p').textContent = entry.place
-  for (const b of $('#types').querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.id === spec.kind)
+  const after = words().filter(w => w.startsWith('like:')).map(w => like(w.slice(5))).filter(Boolean)
+  const title = after.length ? after.map(e => e[1]).join(' × ') : entry.name
+  $('#name h2').textContent = title
+  $('#name p').textContent = after.length ? (after.length > 1 ? 'Crossed by the engine' : `Study after the work, ${after[0][2]}`) : entry.place
+  for (const b of $('#types').querySelectorAll('button')) b.setAttribute('aria-current', after.length ? after.some(e => e[0] === b.dataset.like) : b.dataset.id === spec.kind)
   document.body.classList.add('busy')
   const made = await ask('build', wanted).catch(e => say(`This one could not be built (${e.message}). Try another variation.`))
   if (now !== turn) return
+  stopDay()
   document.body.classList.remove('busy')
   if (!made) return
   model = made
@@ -144,18 +170,19 @@ async function make(keep) {
   if (stage.ghost) stage.setGhost(false)
   stage.show(model, back)
   history.replaceState(null, '', `#${new URLSearchParams(wanted)}`)
-  document.title = `${entry.name}, Vitruvian`
+  document.title = `${title}, Vitruvian`
   cut = null
-  $('#ruler').hidden = stage.settlement
+  $('#ruler').hidden = noRuler()
   $('#cut').max = stage.box.max.z.toFixed(2)
   $('#cut').value = $('#cut').max
   press('#walk', false)
   drawRooms()
   closePlan()
   $('#plan-of').disabled = !model.spaces.length
-  $('#export [value=svg]').disabled = !model.spaces.length
+  for (const f of ['svg', 'dxf', 'gbxml', 'cityjson', 'rooms']) $(`#export [value=${f}]`).disabled = !model.spaces.length
+  $('#live').hidden = !model.facts.some(f => f[0] === 'People who live here')
   drawRuler()
-  const facts = model.facts.filter(f => ['Height', 'Rooms', 'Dwellings', 'Houses', 'Buildings'].includes(f[0])).map(f => `${f[0].toLowerCase()} ${f[1]}`)
+  const facts = model.facts.filter(f => ['Height', 'Rooms', 'Dwellings', 'Houses', 'Buildings', 'Lots'].includes(f[0])).map(f => `${f[0].toLowerCase()} ${f[1]}`)
   drawDesign()
   drawPanel()
   say(`${model.triangles.toLocaleString('en')} triangles in ${Math.round(took)} ms, ${facts.reverse().join(', ')}.`)
@@ -170,9 +197,10 @@ const say = t => ($('#tag').textContent = t)
 const press = (id, on) => $(id).setAttribute('aria-pressed', on)
 const pressed = id => $(id).getAttribute('aria-pressed') === 'true'
 
-// The section ruler.
+// The section ruler, for what has storeys or stands up.
+const noRuler = () => stage.settlement || stage.setting !== 'Earth' || kindOf() === 'bridge'
 function drawRuler() {
-  if (!model || stage.settlement) return
+  if (!model || noRuler()) return
   const svg = $('#ruler svg')
   const { clientWidth: w, clientHeight: h } = svg.parentElement
   const top = stage.box.max.z
@@ -245,7 +273,7 @@ for (const k of ['shape', 'build', 'climate', 'axis']) $(`#${k}`).onchange = e =
 // The panel holds what can be asked for; it starts open where there is room.
 let panel = innerWidth > 1500
 function drawPanel() {
-  const any = !$('#design').hidden || !$('#brief').hidden
+  const any = !$('#design').hidden || !$('#brief').hidden || !$('#recipe').hidden
   $('#design-of').hidden = !any
   $('#panel').hidden = !panel || !any
   press('#design-of', panel)
@@ -266,9 +294,13 @@ const kinds = {
   tower: [...families.map(([name, ...list]) => ({ name, list })), { name: 'Frame', list: frames.map(f => [f, sentence(f)]) }],
   // The outline and plan line have controls of their own.
   house: house.map(([name, ...list], i) => ({ name, list, quiet: i < 2 })),
+  ...Object.fromEntries(grammars.map(g => [g.id, g.families.map(([name, ...list]) => ({ name, list }))])),
 }
-const totals = { tower: designs, house: house.reduce((n, f) => n * (f.length - 1), 1) }
-const kindOf = () => (entry.group === 'Towers' ? 'tower' : 'house')
+const totals = { tower: designs, house: house.reduce((n, f) => n * (f.length - 1), 1), ...Object.fromEntries(grammars.map(g => [g.id, g.count])) }
+// The grounds of an estate lead, and the villa's own moves follow.
+kinds.estate = [...kinds.estate, ...kinds.house.map(f => ({ ...f }))]
+totals.estate *= totals.house
+const kindOf = () => kindFor(entry.id)
 for (const kind in kinds) {
   for (const f of kinds[kind]) {
     if (f.quiet) continue
@@ -285,6 +317,7 @@ for (const kind in kinds) {
     $('#moves').append(f.label)
   }
 }
+const base = kind => (kind === 'estate' ? 'house' : kind)
 function drawDesign() {
   const fact = model.facts.find(f => f[0] === 'Design number')
   $('#design').hidden = !fact
@@ -293,9 +326,14 @@ function drawDesign() {
   const number = Number(fact[1].split(' ')[0])
   $('#number').value = number.toLocaleString('en')
   for (const k in kinds) for (const f of kinds[k]) if (f.label) f.label.hidden = k !== kind
+  // Any example of the same kind can be crossed with this one.
+  const mates = words().filter(w => w.startsWith('like:')).map(w => w.slice(5))
+  $('#cross').replaceChildren(new Option('Nothing', ''), ...examples.filter(e => kindFor(e[3]) === base(kind) && e[0] !== mates[0]).map(e => new Option(e[1], e[0])))
+  $('#cross').value = mates[1] ?? ''
+  $('#cross').classList.toggle('set', !!mates[1])
   // Take the number apart, last family first. A tower's frame and trim lead.
   let n = number - 1
-  const sized = kind === 'tower' ? kinds.tower.slice(0, 7) : kinds.house
+  const sized = kind === 'tower' ? kinds.tower.slice(0, 7) : kinds[kind]
   const pick = []
   for (let f = sized.length - 1; f >= 0; f--) {
     pick[f] = n % sized[f].list.length
@@ -311,9 +349,17 @@ function drawDesign() {
     select.classList.toggle('set', !!select.value)
   })
 }
+$('#cross').onchange = e => {
+  const mates = words().filter(w => w.startsWith('like:'))
+  const own = words().filter(w => !w.startsWith('like:') && !/^\d+$/.test(w))
+  // A design without an example is crossed as the design that it is.
+  const first = mates[0] ?? (own.length ? null : `like:${examples.find(x => kindFor(x[3]) === base(kindOf()) && x[0] !== e.target.value)[0]}`)
+  spec.moves = [first, e.target.value && `like:${e.target.value}`, ...own].filter(Boolean).join(',')
+  make(true)
+}
 const numbered = n => {
   spec.moves = n ? String(n) : ''
-  if (kindOf() === 'house') Object.assign(spec, { style: 'invented', shape: '', axis: '', build: '' })
+  if (base(kindOf()) === 'house') Object.assign(spec, { style: 'invented', shape: '', axis: '', build: '' })
   make(true)
 }
 $('#number').onchange = e => numbered(Math.min(Number(e.target.value.replace(/[^0-9]/g, '')), totals[kindOf()]))
@@ -338,6 +384,208 @@ function drawExtras() {
     }
     return b
   }))
+}
+
+// The recipe of a composed scene. Until something is added, the engine picks.
+const recipe = () => spec.parts.split(',').filter(Boolean)
+for (const group of new Set(entries.map(e => e.group))) {
+  if (['Settlements', 'Space', 'Composed'].includes(group)) continue
+  const g = document.createElement('optgroup')
+  g.label = group
+  for (const e of entries.filter(e => e.group === group)) g.append(new Option(e.name, e.id))
+  $('#part').append(g)
+}
+const written = () => model?.facts.find(f => f[0] === 'Recipe')?.[1] ?? ''
+$('#part').onchange = e => {
+  spec.parts = [...(recipe().length ? recipe() : written().split(',').filter(Boolean)), e.target.value].join(',')
+  e.target.value = ''
+  make(true)
+}
+$('#clear-parts').onclick = () => {
+  spec.parts = ''
+  make(false)
+}
+function drawParts() {
+  $('#clear-parts').hidden = !recipe().length
+  $('#parts').replaceChildren(...recipe().map((r, i) => {
+    const b = document.createElement('button')
+    const name = entries.find(e => e.id === r.split(/[*:/]/)[0])?.name ?? r
+    b.type = 'button'
+    b.textContent = `${name} ×`
+    b.title = `Remove the ${name.toLowerCase()}`
+    b.onclick = () => {
+      spec.parts = recipe().filter((_, k) => k !== i).join(',')
+      make(false)
+    }
+    return b
+  }))
+}
+
+// A day of living, on a clock that runs faster than ours.
+const RATE = 600
+let day = null
+const oclock = t => `${String(Math.floor(t / 3600)).padStart(2, '0')}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}`
+function drawHour() {
+  const t = day.t
+  stage.people.at(t)
+  stage.moved()
+  $('#hour').textContent = oclock(t)
+  $('#hours').value = t
+  // The sky follows, a quarter of an hour at a time.
+  const sun = Math.min(17.5, Math.max(6.5, Math.round(t / 900) / 4))
+  if (sun !== stage.time) {
+    $('#sun').value = sun
+    clock()
+    stage.light()
+  }
+  for (const [i, li] of [...$('#people').children].entries()) {
+    const [, what, where] = stage.people.doing(i, t)
+    const text = `${what}, ${where}`
+    if (li.lastChild.textContent !== text) li.lastChild.textContent = text
+  }
+}
+function tick(now) {
+  if (!day) return
+  if (day.on) {
+    day.t = (day.t + (Math.min(100, now - day.last) / 1000) * RATE) % 86400
+    drawHour()
+  }
+  day.last = now
+  requestAnimationFrame(tick)
+}
+function stopDay() {
+  if (!day) return
+  $('#sun').value = day.sun
+  day = null
+  stage.setPeople(null)
+  stage.setCut(null)
+  clock()
+  stage.light()
+  $('#day').hidden = true
+  press('#live', false)
+}
+$('#live').onclick = async () => {
+  if (day) {
+    stopDay()
+    return
+  }
+  const list = await ask('living')
+  if (!list.length) return say('Nobody lives here.')
+  stage.setPeople(list)
+  $('#people').replaceChildren(...list.map((p, i) => {
+    const li = document.createElement('li')
+    const b = document.createElement('b')
+    b.textContent = p.name
+    b.style.setProperty('--coat', stage.people.figures[i].userData.color)
+    li.title = `Walks ${p.walked} m in the day`
+    li.append(b, document.createElement('span'))
+    return li
+  }))
+  day = { sun: $('#sun').value, t: 6.9 * 3600, on: !matchMedia('(prefers-reduced-motion: reduce)').matches, last: performance.now() }
+  $('#play').textContent = day.on ? 'Pause' : 'Play'
+  $('#day').hidden = false
+  panel = false
+  drawPanel()
+  press('#live', true)
+  // The roof lifts off, as on a doll's house.
+  const roof = model.storeys.at(-1)
+  if (!stage.walk && roof) stage.setCut(roof[0] + Math.min(2.1, roof[1] * 0.75))
+  drawHour()
+  requestAnimationFrame(tick)
+  say('People follow the doors and stairs of the plan. Their habits are assumed.')
+}
+$('#play').onclick = () => {
+  day.on = !day.on
+  $('#play').textContent = day.on ? 'Pause' : 'Play'
+}
+$('#hours').oninput = e => {
+  day.t = Number(e.target.value)
+  drawHour()
+}
+
+// The ideas wall: many designs that keep whatever has been fixed. Helpers
+// build them side by side, away from the model that exports come from.
+let helpers = null
+let wall = 0
+function helper() {
+  const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
+  const wait = new Map()
+  let n = 0
+  w.onmessage = ({ data: [id, out, bad] }) => {
+    const [done, fail] = wait.get(id)
+    wait.delete(id)
+    bad ? fail(new Error(bad)) : done(out)
+  }
+  const call = (name, ...args) => new Promise((...a) => {
+    wait.set(++n, a)
+    w.postMessage([n, name, args])
+  })
+  const ready = call('load', new URL('core.wasm', document.baseURI).href)
+  return async spec => (await ready, call('build', spec))
+}
+async function ideas(count = 12) {
+  const run = ++wall
+  helpers ??= Array.from({ length: Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)) }, helper)
+  const seed = $('#wall').childElementCount
+  const base = request()
+  // A whole number would fix everything, so the wall looks past it.
+  const moves = (base.moves || '').split(',').filter(w => w && !/^\d+$/.test(w)).join(',')
+  const jobs = Array.from({ length: count }, (_, i) => ({ ...base, moves, seed: spec.seed + 1 + seed + i }))
+  const cards = jobs.map(job => {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.className = 'idea'
+    b.append(document.createElement('canvas'), document.createElement('span'))
+    b.lastChild.textContent = 'Designing'
+    b.disabled = true
+    b.onclick = () => {
+      Object.assign(spec, job)
+      $('#ideas').close()
+      make(false)
+    }
+    $('#wall').append(b)
+    return b
+  })
+  $('#more-ideas').disabled = true
+  let next = 0
+  let brush = Promise.resolve()
+  await Promise.all(helpers.map(async build => {
+    while (next < jobs.length && run === wall) {
+      const i = next++
+      const made = await build(jobs[i]).catch(() => null)
+      if (run !== wall) return
+      if (!made) {
+        cards[i].remove()
+        continue
+      }
+      // One at a time in front of the camera.
+      await (brush = brush.then(async () => {
+        if (run !== wall) return
+        const picture = await stage.snap(made)
+        if (run !== wall) return
+        cards[i].firstChild.replaceWith(picture)
+        const fact = n => made.facts.find(f => f[0] === n)?.[1]
+        const bad = made.checks.reduce((n, c) => n + c.failed, 0)
+        cards[i].lastChild.textContent = [fact('Net floor area') ?? fact('Height'), fact('Rooms') && `${fact('Rooms')} rooms`, bad ? `${bad} checks fail` : ''].filter(Boolean).join(', ')
+        cards[i].disabled = false
+      }))
+    }
+  }))
+  if (run === wall) $('#more-ideas').disabled = false
+}
+$('#ideas-of').onclick = () => {
+  stopDay()
+  $('#wall').replaceChildren()
+  const kept = words().filter(w => !/^\d+$/.test(w)).length
+  $('#ideas-note').textContent = `${entry.name}. ${kept ? 'Your fixed choices stay, and the rest varies.' : 'Fix choices in the design panel to narrow these down.'}`
+  $('#ideas').showModal()
+  ideas()
+}
+$('#more-ideas').onclick = () => ideas()
+$('#ideas').onclose = () => {
+  wall++
+  stage.photoOn = pressed('#photos')
+  stage.show(model, false)
 }
 
 // Rooms to stand in.
@@ -476,20 +724,22 @@ $('#rules-open').onclick = () => {
   $('#rules-body').innerHTML = html
   $('#rules').showModal()
 }
-for (const [name, close] of [['plan', closePlan], ['rules', () => $('#rules').close()]]) $(`[data-close=${name}]`).onclick = close
+for (const [name, close] of [['plan', closePlan], ['rules', () => $('#rules').close()], ['ideas', () => $('#ideas').close()]]) $(`[data-close=${name}]`).onclick = close
+$('#ideas').onclick = e => e.target === $('#ideas') && $('#ideas').close()
 $('#rules').onclick = e => e.target === $('#rules') && $('#rules').close()
 
 $('#export').onchange = async e => {
   const type = e.target.value
   e.target.value = ''
-  const data = {
+  const files = { stl: [5, 'stl'], usda: [6, 'usda'], dxf: [4, 'dxf'], gbxml: [7, 'xml'], cityjson: [8, 'city.json'], rooms: [9, 'rooms.csv'], bill: [10, 'quantities.csv'], report: [11, 'report.html'] }
+  const data = files[type] ? () => ask('file', files[type][0]) : {
     glb: () => stage.glb(), obj: () => ask('obj'), ifc: () => ask('ifc'),
     svg: () => ask('plan', cut === null ? 0 : storeyAt(cut)),
     png: () => stage.picture(),
   }[type]
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([await data()]))
-  a.download = `${spec.kind}-${spec.seed}.${type}`
+  a.download = `${spec.kind}-${spec.seed}.${files[type]?.[1] ?? type}`
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 5000)
   say(`Saved ${a.download}.`)

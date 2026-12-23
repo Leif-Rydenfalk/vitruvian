@@ -22,7 +22,7 @@
 | `load.classroom` | Occupancy | Classrooms: 20 sq ft net per person | built in | IBC 2021 table 1004.5 |
 | `load.hospital` | Occupancy | Inpatient treatment: 240 sq ft gross per person | built in | IBC 2021 table 1004.5 |
 | `door.clear` | Access | Doors at least 32 in clear | measured | ADA 2010 404.2.3 |
-| `route.width` | Access | Accessible route at least 36 in wide | built in | ADA 2010 403.5.1 |
+| `route.width` | Access | Accessible route at least 36 in wide | measured | ADA 2010 403.5.1 |
 | `turn.circle` | Access | Turning space 60 in across | built in | ADA 2010 304.3.1 |
 | `ramp.slope` | Access | Ramp no steeper than 1:12 | measured | ADA 2010 405.2 |
 | `ramp.rise` | Access | One ramp run rises at most 30 in | measured | ADA 2010 405.6 |
@@ -37,6 +37,10 @@
 | `home.hall` | Dwelling | Hallway at least 3 ft wide | measured | IRC R311.6 |
 | `home.living` | Dwelling | Living room at least 120 sq ft | measured | IPMC 2024 table 404.5 |
 | `home.span` | Dwelling | Floor beams reach 3.8 m in earth, 4.9 in timber and brick, 7.5 in concrete, 9 in steel; wider rooms get a girder | convention | Design habit; real spans depend on section, grade and load |
+| `home.escape` | Dwelling | Bedroom window area at least 5.7 sq ft, which an escape opening needs clear | measured | IRC R310, as quoted by US city handouts; clear opening, sill and hinges are not measured |
+| `pool.barrier` | Grounds | Pool barrier at least 48 in high | measured | ISPSC 305.2.1, as quoted by Douglas County, Colorado |
+| `pool.gate` | Grounds | Pool gate closes and latches by itself, and opens away from the water | built in | ISPSC 305.3, as quoted by Chelan County, Washington |
+| `lot.wall` | Grounds | Buildings at least 5 ft from the plot line | measured | Commonly given for walls without a fire rating (IRC table R302.1); not checked on the table |
 | `zoning.plane` | City | 1916 height plane: 1.5 x street width, then 3 ft up per foot of setback | measured | New York 1916 Zoning Resolution s.8(c) |
 | `zoning.tower` | City | 1916 tower: unlimited height on 25 percent of the lot | measured | New York 1916 Zoning Resolution s.9(d) |
 | `lift.area` | Towers | About one lift per 45,000 sq ft of offices | measured | Rule of thumb from teaching slides (Tall Buildings: Core Design); not a code |
@@ -59,4 +63,5 @@
 | `burgage.plot` | Medieval | Town plots narrow on the street and deep behind | convention | Shape from Wikipedia, Burgage; the ratio is ours |
 | `pyramid.slope` | Ancient | Great Pyramid slope 14 up in 11 across | convention | Commonly given as a seked of 5 1/2 palms |
 | `storey.office` | Towers | Office storeys about 4 m floor to floor | convention | Design habit; no authority found |
+| `space.spin` | Space | A habitat turns at most twice a minute | measured | A comfort limit often given, with no authority found; the 1975 NASA and Stanford study settled on about 1 |
 | `storey.home` | Dwelling | Dwelling storeys about 3 m floor to floor | convention | Design habit; no authority found |

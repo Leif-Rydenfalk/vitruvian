@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
       - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
       - run: cargo test --release -p vitruvian
       - run: cargo build --release -p vitruvian
@@ -23,6 +25,7 @@ jobs:
           target/release/vitruvian prints | cut -d' ' -f1-3 > rustc.txt
           node scripts/prints.mjs target/wasm32-unknown-unknown/release/vitruvian_wasm.wasm > wasm.txt
           diff rustc.txt wasm.txt && echo "rustc and WebAssembly agree on $(wc -l < wasm.txt) types"
+          node edge/test.mjs target/wasm32-unknown-unknown/release/vitruvian_wasm.wasm
           target/release/vitruvian rules > rules.md && diff rules.md docs/rules.md
           target/release/vitruvian moves > moves.md && diff moves.md docs/moves.md
       - uses: actions/upload-artifact@v4

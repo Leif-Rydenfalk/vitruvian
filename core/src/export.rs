@@ -1,5 +1,6 @@
 //! Writes a model as JSON, Wavefront OBJ, IFC 4 or an SVG floor plan.
 
+use crate::examples;
 use crate::catalogue::ENTRIES;
 use crate::dwell;
 use crate::math::*;
@@ -91,6 +92,34 @@ pub fn catalogue_json() -> String {
             o.push(']');
         }
         o.push(']');
+    }
+    o.push_str("],\"grammars\":[");
+    for (n, g) in examples::GRAMMARS.iter().enumerate() {
+        o.push_str(if n > 0 { ",{" } else { "{" });
+        field(&mut o, "id", g.id);
+        o.push_str(&format!("\"count\":{},\"families\":[", g.count()));
+        for (f, x) in g.families.iter().enumerate() {
+            o.push_str(if f > 0 { ",[" } else { "[" });
+            text(&mut o, x.0);
+            for v in x.1.iter() {
+                o.push_str(",[");
+                text(&mut o, v.0);
+                o.push(',');
+                text(&mut o, v.1);
+                o.push(']');
+            }
+            o.push(']');
+        }
+        o.push_str("]}");
+    }
+    o.push_str("],\"examples\":[");
+    for (i, e) in examples::EXAMPLES.iter().enumerate() {
+        o.push_str(if i > 0 { ",[" } else { "[" });
+        for w in [e.0, e.1, e.2, e.3].iter() {
+            text(&mut o, w);
+            o.push(',');
+        }
+        o.push_str(&format!("{},{}]", e.4, e.5));
     }
     o.push_str("],\"families\":[");
     for f in 0..7 {
@@ -344,7 +373,7 @@ pub fn ifc(m: &Model) -> String {
     let mut r = Rng::new(m.elems.len() as u64 + 77);
     let mut o = String::from("ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('ViewDefinition [ReferenceView]'),'2;1');\nFILE_NAME('model.ifc','2026-01-01T00:00:00',(''),(''),'Vitruvian','Vitruvian','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n");
     o.push_str("#1=IFCCARTESIANPOINT((0.,0.,0.));\n#2=IFCDIRECTION((0.,0.,1.));\n#3=IFCDIRECTION((1.,0.,0.));\n#4=IFCAXIS2PLACEMENT3D(#1,#2,#3);\n");
-    o.push_str("#5=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#4,$);\n#6=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n#7=IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.);\n#8=IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.);\n#9=IFCUNITASSIGNMENT((#6,#7,#8));\n");
+    o.push_str("#5=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#4,$);\n#6=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n#7=IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.);\n#8=IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.);\n#16=IFCSIUNIT(*,.VOLUMEUNIT.,$,.CUBIC_METRE.);\n#9=IFCUNITASSIGNMENT((#6,#7,#8,#16));\n");
     o.push_str(&format!("#10=IFCPROJECT('{}',$,'{}',$,$,$,$,(#5),#9);\n", guid(&mut r), m.title));
     o.push_str("#11=IFCLOCALPLACEMENT($,#4);\n");
     o.push_str(&format!("#12=IFCSITE('{}',$,'Site',$,$,#11,$,$,.ELEMENT.,$,$,$,$,$);\n", guid(&mut r)));
@@ -384,6 +413,49 @@ pub fn ifc(m: &Model) -> String {
     }
     o.push_str("));\n");
     id += 1;
+    // Rooms, as solids with their area and volume.
+    let mut held: Vec<Vec<i32>> = Vec::new();
+    for _ in 0..floors {
+        held.push(Vec::new());
+    }
+    for (i, s) in m.spaces.iter().enumerate() {
+        let f = if s.storey < 0 { 0 } else { s.storey as usize };
+        if f >= held.len() {
+            continue;
+        }
+        let z = if f < m.storeys.len() { m.storeys[f].level } else { 0.0 };
+        for (k, c) in s.corners.iter().enumerate() {
+            o.push_str(&format!("#{}=IFCCARTESIANPOINT((", id + k as i32));
+            real(&mut o, c.x);
+            o.push(',');
+            real(&mut o, c.y);
+            o.push_str("));\n");
+        }
+        o.push_str(&format!("#{}=IFCPOLYLINE((#{},#{},#{},#{},#{}));\n#{}=IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#{});\n#{}=IFCCARTESIANPOINT((0.,0.,", id + 4, id, id + 1, id + 2, id + 3, id, id + 5, id + 4, id + 6));
+        real(&mut o, z);
+        o.push_str(&format!("));\n#{}=IFCAXIS2PLACEMENT3D(#{},#2,#3);\n#{}=IFCEXTRUDEDAREASOLID(#{},#{},#2,", id + 7, id + 6, id + 8, id + 5, id + 7));
+        real(&mut o, s.height);
+        o.push_str(&format!(");\n#{}=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#{}));\n#{}=IFCPRODUCTDEFINITIONSHAPE($,$,(#{}));\n", id + 9, id + 8, id + 10, id + 9));
+        o.push_str(&format!("#{}=IFCSPACE('{}',$,'{}',$,$,#11,#{},'{}',.ELEMENT.,.INTERNAL.,$);\n", id + 11, guid(&mut r), i + 1, id + 10, s.name));
+        o.push_str(&format!("#{}=IFCQUANTITYAREA('NetFloorArea',$,$,", id + 12));
+        real(&mut o, s.area);
+        o.push_str(&format!(",$);\n#{}=IFCQUANTITYVOLUME('NetVolume',$,$,", id + 13));
+        real(&mut o, s.area * s.height);
+        o.push_str(&format!(",$);\n#{}=IFCELEMENTQUANTITY('{}',$,'Qto_SpaceBaseQuantities',$,$,(#{},#{}));\n#{}=IFCRELDEFINESBYPROPERTIES('{}',$,$,$,(#{}),#{});\n", id + 14, guid(&mut r), id + 12, id + 13, id + 15, guid(&mut r), id + 11, id + 14));
+        held[f].push(id + 11);
+        id += 16;
+    }
+    for f in 0..held.len() {
+        if held[f].is_empty() {
+            continue;
+        }
+        o.push_str(&format!("#{}=IFCRELAGGREGATES('{}',$,$,$,#{},(", id, guid(&mut r), first + f as i32));
+        for (i, x) in held[f].iter().enumerate() {
+            o.push_str(&format!("{}#{}", if i > 0 { "," } else { "" }, x));
+        }
+        o.push_str("));\n");
+        id += 1;
+    }
     let mut on: Vec<Vec<i32>> = Vec::new();
     for _ in 0..floors {
         on.push(Vec::new());
@@ -579,6 +651,19 @@ pub fn moves_md() -> String {
             let v = &dwell::MOVES[dwell::first(f) + i];
             o.push_str(&format!("{}. {} (`{}`)\n", dwell::first(f) + i + 1, v.1, v.0));
         }
+    }
+    for g in examples::GRAMMARS.iter() {
+        o.push_str(&format!("\n## {}: {} moves, {} designs\n", g.name, g.moves(), commas(g.count())));
+        for f in g.families.iter() {
+            o.push_str(&format!("\n**{}**\n\n", f.0));
+            for (i, v) in f.1.iter().enumerate() {
+                o.push_str(&format!("{}. {} (`{}`)\n", i + 1, v.1, v.0));
+            }
+        }
+    }
+    o.push_str("\n## A hundred examples\n\nEach is a recipe of the moves above. They study the idea of a work and are not models of it. Write `moves=like:ID`, or cross two with `moves=like:ID,like:ID`.\n\n| Example | Place | Type | Word |\n|---|---|---|---|\n");
+    for e in examples::EXAMPLES.iter() {
+        o.push_str(&format!("| {} | {} | {} | `{}` |\n", e.1, e.2, e.3, e.0));
     }
     o
 }

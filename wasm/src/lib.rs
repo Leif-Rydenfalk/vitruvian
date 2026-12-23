@@ -2,17 +2,17 @@
 //! is the only part of the generator that Rattle does not compile.
 
 use std::cell::RefCell;
-use vitruvian::{catalogue, export, model::Model};
+use vitruvian::{catalogue, exchange, export, model::Model};
 
 thread_local! {
     static INPUT: RefCell<Vec<u8>> = RefCell::new(Vec::new());
-    static OUTPUT: RefCell<String> = RefCell::new(String::new());
+    static OUTPUT: RefCell<Vec<u8>> = RefCell::new(Vec::new());
     static MODEL: RefCell<Model> = RefCell::new(Model::new());
 }
 
-fn give(s: String) -> usize {
+fn give(s: impl Into<Vec<u8>>) -> usize {
     OUTPUT.with(|o| {
-        *o.borrow_mut() = s;
+        *o.borrow_mut() = s.into();
         o.borrow().len()
     })
 }
@@ -60,7 +60,8 @@ pub extern "C" fn positions(mat: usize) -> *const f32 {
 pub extern "C" fn normals(mat: usize) -> *const i8 {
     MODEL.with(|m| m.borrow().bufs[mat].nrm.as_ptr())
 }
-/// 0 OBJ, 1 IFC, 2 the plan of a storey, 3 MTL.
+/// 0 OBJ, 1 IFC, 2 the plan of a storey, 3 MTL, 4 DXF, 5 STL, 6 USD, 7 gbXML,
+/// 8 CityJSON, 9 rooms, 10 quantities, 11 the report, 12 a day of living.
 #[no_mangle]
 pub extern "C" fn export_as(kind: u32, storey: i32) -> usize {
     MODEL.with(|m| {
@@ -69,6 +70,15 @@ pub extern "C" fn export_as(kind: u32, storey: i32) -> usize {
             0 => export::obj(&m),
             1 => export::ifc(&m),
             2 => export::plan_svg(&m, storey),
+            4 => exchange::dxf(&m),
+            5 => return give(exchange::stl(&m)),
+            6 => exchange::usda(&m),
+            7 => exchange::gbxml(&m),
+            8 => exchange::cityjson(&m),
+            9 => exchange::rooms_csv(&m),
+            10 => exchange::bill_csv(&m),
+            11 => exchange::report(&m),
+            12 => exchange::living_json(&m),
             _ => export::mtl(),
         })
     })

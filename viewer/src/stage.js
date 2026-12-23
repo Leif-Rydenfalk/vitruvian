@@ -4,8 +4,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { N8AOPass } from 'n8ao'
 import { makeMaterials } from './materials.js'
-import { sky, SUN } from './sky.js'
+import { heavens, sky, SUN } from './sky.js'
 import { lawn } from './lawn.js'
+import { People } from './people.js'
 
 const TERRAIN = new Set(['terrain', 'road'])
 const OUTSIDE = 0.62
@@ -96,7 +97,7 @@ export class Stage {
   /** Once the view rests, the path tracer takes the picture. */
   async photograph(now) {
     if (this.shooting) return this.photo?.step()
-    if (!this.photoOn || this.dirty || !this.model || this.ghost || this.cutting || !this.settled || now - this.still < rest) return
+    if (!this.photoOn || this.dirty || !this.model || this.people || this.ghost || this.cutting || !this.settled || now - this.still < rest) return
     if (this.photo === null) return
     this.shooting = true
     const at = this.still
@@ -110,7 +111,7 @@ export class Stage {
       })()
       this.photo = await this.booting
       if (this.still !== at) return
-      this.sunlit ??= sky(this.dir, { disc: true })
+      this.sunlit ??= this.above(true)
       await this.photo.show(this)
     } catch (e) {
       console.warn('No photographs:', e)
@@ -119,7 +120,36 @@ export class Stage {
     }
   }
 
+  /** Lets people live here, or sends them away. */
+  setPeople(list) {
+    if (this.people) this.root.remove(this.people.root), this.people.dispose()
+    this.people = list ? new People(list) : null
+    if (this.people) this.root.add(this.people.root)
+    // Every moment is a new picture, so each one has to be light.
+    this.renderer.shadowMap.autoUpdate = !list
+    this.renderer.shadowMap.needsUpdate = true
+    this.resize()
+    this.moved()
+  }
+
+  /** A small picture of a model. The caller shows the old model again. */
+  async snap(model) {
+    this.photoOn = false
+    this.show(model, false)
+    await this.painted
+    this.draw()
+    const c = this.canvas
+    const out = document.createElement('canvas')
+    out.width = 480
+    out.height = 320
+    const k = Math.max(out.width / c.width, out.height / c.height)
+    const [w, h] = [out.width / k, out.height / k]
+    out.getContext('2d').drawImage(c, (c.width - w) / 2, (c.height - h) / 2, w, h, 0, 0, out.width, out.height)
+    return out
+  }
+
   show(model, keepView) {
+    this.setPeople(null)
     for (const m of this.meshes) {
       this.root.remove(m)
       m.geometry.dispose()
@@ -165,10 +195,15 @@ export class Stage {
     this.all = all
     this.size = box.getSize(new THREE.Vector3())
     this.mid = box.getCenter(new THREE.Vector3())
-    this.settlement = model.storeys.length === 0 && Math.max(this.size.x, this.size.y) > 140 && this.size.z < 420 && model.elements.length > 90
+    const fact = name => model.facts.find(f => f[0] === name)?.[1]
+    this.setting = fact('Setting') ?? 'Earth'
+    this.sea = fact('Foot') === 'On the open sea'
+    // One designed object, however wide, is framed whole.
+    this.designed = !!fact('Design number')
+    this.settlement = !this.designed && model.storeys.length === 0 && Math.max(this.size.x, this.size.y) > 140 && this.size.z < Math.max(420, Math.max(this.size.x, this.size.y) * 0.5) && model.elements.length > 90
     this.beyond()
     // Air between here and the horizon, only where the view is wide.
-    this.scene.fog = this.model.focus && all.max.x - all.min.x > 2000 ? new THREE.FogExp2(0xa9b6c0, 0.00045) : null
+    this.scene.fog = this.setting === 'Earth' && this.model.focus && all.max.x - all.min.x > 2000 ? new THREE.FogExp2(new THREE.Color().setRGB(0.5, 0.6, 0.66), all.max.x - all.min.x > 3700 ? 0.8 / (all.max.x - all.min.x) : 0.00042) : null
     this.photoScene = null
     this.setCut(null)
     this.light()
@@ -187,10 +222,13 @@ export class Stage {
   /** Open country past the edge of the model. */
   beyond() {
     if (this.land) this.scene.remove(this.land)
+    this.land = null
     if (this.turf) this.root.remove(this.turf), this.turf.dispose()
-    const i = this.materials.findIndex(m => m.name === 'grass')
+    this.turf = null
+    if (this.setting === 'orbit' || this.sea) return
+    const i = this.materials.findIndex(m => m.name === ({ Moon: 'concrete', Mars: 'earth' }[this.setting] ?? 'grass'))
     const r = 4000
-    const g = this.model.focus ? new THREE.RingGeometry(144, r, 96) : new THREE.CircleGeometry(r, 96)
+    const g = this.model.focus ? new THREE.RingGeometry(this.setting === 'Earth' ? 144 : this.all.max.x * 0.97, 8000, 96) : new THREE.CircleGeometry(r, 96)
     const uv = g.getAttribute('uv')
     const at = g.getAttribute('position')
     for (let k = 0; k < uv.count; k++) uv.setXY(k, at.getX(k) / 4, at.getY(k) / 4)
@@ -204,7 +242,7 @@ export class Stage {
     this.land.receiveShadow = true
     this.land.userData.material = i
     this.scene.add(this.land)
-    this.turf = this.settlement ? null : lawn(this.meshes, this.mid, this.materials[i])
+    this.turf = this.settlement || this.setting !== 'Earth' ? null : lawn(this.meshes, this.mid, this.materials[i])
     if (this.turf) this.root.add(this.turf)
     this.look.dress([i], () => (this.dirty = true))
   }
@@ -230,7 +268,7 @@ export class Stage {
       t.instanceMatrix = this.turf.instanceMatrix
       root.add(t)
     }
-    copy(this.land, s)
+    if (this.land) copy(this.land, s)
     s.add(root)
     s.updateMatrixWorld(true)
     s.environment = s.background = this.sunlit
@@ -240,18 +278,25 @@ export class Stage {
   home() {
     const s = this.size
     const wide = Math.hypot(s.x, s.y)
-    const r = Math.max(wide * 0.5, s.z * 0.62) * (this.settlement ? (this.size.z > 60 ? 0.6 : 0.5) : 1)
+    const r = Math.max(wide * 0.5, s.z * 0.62) * (this.settlement ? (wide > 2000 ? 0.4 : s.z > 60 ? 0.6 : 0.5) : this.setting === 'Moon' || this.setting === 'Mars' ? 0.6 : 1)
     const fit = r / Math.sin(((this.camera.fov / 2) * Math.PI) / 180) / Math.min(1, this.camera.aspect * 0.95)
     const tall = s.z > wide * 0.8
+    const span = this.designed && !this.model.storeys.length && s.z < wide * 0.45
     const small = !tall && !this.settlement && s.z < 16 && wide < 60
-    const dir = new THREE.Vector3(-0.56, this.settlement ? (this.size.z > 60 ? 0.3 : 0.5) : tall ? 0.1 : small ? 0.13 : 0.26, 0.82).normalize()
+    const dir = new THREE.Vector3(-0.56, this.settlement ? (this.size.z > 60 ? 0.3 : 0.5) : tall ? 0.1 : span ? 0.2 : small ? 0.13 : 0.26, 0.82).normalize()
     this.controls.target.set(this.mid.x, this.mid.z * (this.settlement ? 0.3 : 0.9), -this.mid.y)
     this.camera.position.copy(this.controls.target).addScaledVector(dir, fit * 0.98)
     this.camera.near = Math.max(0.1, fit / 400)
     this.camera.updateProjectionMatrix()
+    this.controls.maxPolarAngle = Math.PI * (this.setting === 'orbit' ? 1 : 0.497)
     this.controls.maxDistance = fit * 6
     this.controls.update()
     this.moved()
+  }
+
+  /** The sky of this place, with the sun's true strength if `disc` is set. */
+  above(disc) {
+    return this.setting && this.setting !== 'Earth' ? heavens(this.setting, this.dir, { disc }) : sky(this.dir, { disc })
   }
 
   light() {
@@ -266,12 +311,14 @@ export class Stage {
     Object.assign(this.sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: r * 6 })
     this.sun.shadow.camera.updateProjectionMatrix()
     this.sun.shadow.normalBias = r / 1400
-    if (this.lit !== this.time) {
-      this.lit = this.time
+    this.renderer.shadowMap.needsUpdate = true
+    const lit = `${this.time} ${this.setting ?? 'Earth'}`
+    if (this.lit !== lit) {
+      this.lit = lit
       this.air?.dispose()
       this.sunlit?.dispose()
       this.sunlit = null
-      this.air = sky(dir)
+      this.air = this.above(false)
       const { sun, low } = this.air.userData
       this.sun.color.setRGB(...sun)
       this.sun.intensity = SUN * (1 - 0.6 * low)
@@ -445,6 +492,9 @@ export class Stage {
   resize() {
     const { clientWidth: w, clientHeight: h } = this.canvas.parentElement
     if (!w || !h) return
+    const fine = this.people ? 1 : Math.min(devicePixelRatio, 2)
+    this.renderer.setPixelRatio(fine)
+    this.composer.setPixelRatio(fine)
     this.renderer.setSize(w, h, false)
     this.composer.setSize(w, h)
     this.camera.aspect = w / h

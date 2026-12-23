@@ -127,3 +127,86 @@ fn neighbours_add_no_storeys() {
         assert!(m.elems.iter().all(|e| e.storey <= floors as i32 + 1), "{kind}");
     }
 }
+
+#[test]
+fn every_grammar_move_builds() {
+    for g in vitruvian::examples::GRAMMARS {
+        for n in [1, 4321, g.count() / 3, g.count()] {
+            assert_eq!(g.number(&g.from_number(n)), n);
+        }
+        let mut seed = 0;
+        for (_, list) in g.families {
+            for v in *list {
+                seed += 1;
+                let kind = match g.id { "space" if v.0 == "domes" => "space-colony", "space" => "space-station", k => k };
+                let ask = format!("kind={kind};seed={seed};moves={}", v.0);
+                sound(&ask);
+            }
+        }
+    }
+}
+
+#[test]
+fn every_example_builds_and_crosses() {
+    let list = vitruvian::examples::EXAMPLES;
+    for (i, e) in list.iter().enumerate() {
+        for w in e.6.split(',') {
+            let known = moves::MOVES.iter().any(|m| m.id == w) || moves::FRAMES.iter().any(|f| vitruvian::model::mat_name(*f) == w)
+                || dwell::MOVES.iter().any(|m| m.0 == w) || vitruvian::examples::GRAMMARS.iter().any(|g| g.find(w).is_some());
+            assert!(known, "{} has the unknown word {w}", e.0);
+        }
+        // Crossed with the next example of its own type.
+        let mate = list.iter().cycle().skip(i + 1).find(|x| x.3 == e.3).unwrap();
+        sound(&format!("kind={};seed=1;floors={};width={};moves=like:{}", e.3, e.4, e.5, e.0));
+        sound(&format!("kind={};seed=2;moves=like:{},like:{}", e.3, e.0, mate.0));
+    }
+}
+
+fn sound(ask: &str) {
+    let m = build(ask);
+    assert!(m.triangles() > 500, "{ask} is almost empty");
+    assert!(m.triangles() < 6_000_000, "{ask} has {} triangles", m.triangles());
+    for b in &m.bufs {
+        assert!(b.pos.iter().all(|v| v.is_finite() && v.abs() < 5000.0), "{ask}");
+    }
+    for c in &m.checks {
+        assert_eq!(c.failed, 0, "{ask} breaks {}: {}", c.rule, c.worst);
+    }
+}
+
+#[test]
+fn estates_live_and_export() {
+    for seed in 1..=8 {
+        let m = build(&format!("kind=estate;seed={seed}"));
+        let day = vitruvian::living::day(&m);
+        assert!(day.len() > 3, "nobody lives on estate {seed}");
+        for p in &day {
+            assert!(p.acts.len() > 6, "{} has nothing to do on estate {seed}", p.name);
+            assert!(p.line.windows(2).all(|w| w[0][0] <= w[1][0]), "{} travels back in time", p.name);
+            assert!(p.far > 40.0 && p.far < 6000.0, "{} walks {} m on estate {seed}", p.name, p.far);
+        }
+    }
+    use vitruvian::exchange as x;
+    for ask in ["kind=estate;seed=2", "kind=house;seed=3", "kind=office", "kind=temple-doric", "kind=bridge"] {
+        let m = build(ask);
+        assert!(x::dxf(&m).ends_with("0\nEOF\n"));
+        assert_eq!(x::stl(&m).len(), 84 + 50 * m.triangles());
+        assert!(x::usda(&m).matches('{').count() == x::usda(&m).matches('}').count());
+        let g = x::gbxml(&m);
+        assert_eq!(g.matches("<Surface ").count(), g.matches("</Surface>").count());
+        assert_eq!(g.matches("<Space ").count(), m.spaces.len());
+        assert!(!g.contains("NaN") && !x::cityjson(&m).contains("NaN"));
+        assert_eq!(x::rooms_csv(&m).lines().count(), m.spaces.len() + 1);
+        assert!(x::bill_csv(&m).lines().count() > 2);
+        assert!(x::report(&m).contains("Not looked at"));
+    }
+}
+
+#[test]
+fn any_parts_compose() {
+    for ask in ["kind=composed", "kind=composed;seed=2;width=20", "kind=composed;parts=estate*2,tower-twist:5,house/twist,nonsense,arcology", "kind=composed;parts=bridge,temple-doric,domus*3"] {
+        let m = build(ask);
+        assert!(m.triangles() > 50_000 && m.triangles() < 9_000_000, "{ask} has {} triangles", m.triangles());
+        assert!(m.checks.iter().all(|c| c.failed == 0), "{ask} breaks a rule");
+    }
+}
