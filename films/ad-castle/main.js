@@ -564,7 +564,7 @@ function drawFx(t) {
     const k = span(t, S.end, S.end + 0.35)
     c.save()
     c.globalAlpha = clamp(k * 3)
-    c.fillStyle = 'rgba(21,21,15,0.9)'
+    c.fillStyle = 'rgb(26,26,20)'
     c.fillRect(0, 1430 + (1 - easeOut(k)) * 360, W, 1790 - 1430)
     c.restore()
     const dy = (1 - easeOut(k)) * 360

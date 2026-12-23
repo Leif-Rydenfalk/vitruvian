@@ -18,8 +18,10 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 24 }
       - id: plan
+        # A commit that says only:<film> renders that film alone.
+        env: { MSG: '${{ github.event.head_commit.message }}' }
         run: |
-          cd films && list=$(ls -d */ | tr -d / | grep -v -e lib -e node_modules | while read f; do [ -f $f/index.html ] && echo $f; done | jq -Rnc '[inputs]')
+          cd films && list=$(ls -d */ | tr -d / | grep -v -e lib -e node_modules | while read f; do [ -f $f/index.html ] && echo $f; done | grep -xE "$(echo "$MSG" | grep -oE 'only:[a-z-]+' | head -1 | cut -d: -f2 | grep . || echo '.*')" | jq -Rnc '[inputs]')
           echo "films=$list" >> $GITHUB_OUTPUT
       - id: sheet
         run: |
