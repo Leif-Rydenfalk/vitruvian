@@ -15,7 +15,7 @@ use crate::space;
 /// Word, name, place, type, the two sizes and the moves.
 pub type Example = (&'static str, &'static str, &'static str, &'static str, i32, i32, &'static str);
 
-pub const EXAMPLES: [Example; 100] = [
+pub const EXAMPLES: [Example; 115] = [
     // Towers.
     ("shanghai-tower", "Shanghai Tower", "Shanghai", "tower", 128, 62, "triangle,taper,twist,cleft,single,glass,slant"),
     ("turning-torso", "Turning Torso", "Malmo", "tower", 54, 34, "square,drums,twist,whole,single,cells,pergola"),
@@ -121,6 +121,21 @@ pub const EXAMPLES: [Example; 100] = [
     ("bishop", "Bishop ring", "Forrest Bishop, 1997", "space-station", 0, 2000, "open-ring,needle-hub,wire-arms,lakes,plates,ceramic-hull"),
     ("mars-science", "Domed Mars city", "Proposed", "space-colony", 0, 420, "domes,lattice-hull,forest,white-hull"),
     ("moon-village", "Moon village", "Proposed", "space-colony", 0, 320, "domes,plates,townland,ceramic-hull"),
+    ("neuschwanstein", "Neuschwanstein Castle", "Schwangau", "keep", 5, 130, "ridge-castle,snow-peaks,gabled-palas,round-towers,cone-roofs,twin-gate,white-render,romanesque,bare-ward"),
+    ("chambord", "Chateau de Chambord", "Loir-et-Cher", "keep", 3, 160, "grand-chateau,wet-moat,chateau-block,round-towers,cone-roofs,tower-gate,white-render,renaissance,court-gardens"),
+    ("himeji", "Himeji Castle", "Himeji", "keep", 5, 130, "stone-bases,stepped-hill,tenshu,square-towers,swept-tiles,timber-gate,white-plaster,sengoku,ward-orchard"),
+    ("carcassonne", "Cite de Carcassonne", "Carcassonne", "keep", 4, 200, "walled-town,level-park,great-keep,round-towers,cone-roofs,twin-gate,grey-ashlar,gothic,ward-village"),
+    ("alhambra", "Alhambra", "Granada", "keep", 3, 120, "court-palace,rock-crag,great-keep,square-towers,crenels,iwan-gate,ochre-earth,moorish,water-channels"),
+    ("taj-mahal", "Taj Mahal", "Agra", "keep", 3, 170, "garden-tomb,level-park,iwan-tomb,minarets,chhatris,iwan-gate,white-marble,mughal,water-channels"),
+    ("eilean-donan", "Eilean Donan Castle", "Dornie", "keep", 4, 70, "hill-ward,lake-isle,great-keep,square-towers,crenels,tower-gate,grey-ashlar,romanesque,bare-ward"),
+    ("bodiam", "Bodiam Castle", "East Sussex", "keep", 2, 60, "four-square,wet-moat,open-ward,round-towers,machicolated,drawbridge,honey-ashlar,gothic,bare-ward"),
+    ("krak", "Krak des Chevaliers", "Homs", "keep", 4, 140, "concentric,rock-crag,drum-keep,round-towers,crenels,tower-gate,honey-ashlar,romanesque,bare-ward"),
+    ("mont-saint-michel", "Mont Saint-Michel", "Normandy", "keep", 5, 190, "mount-abbey,lake-isle,minster,round-towers,crenels,tower-gate,dark-granite,gothic,ward-village"),
+    ("hagia-sophia", "Hagia Sophia", "Istanbul", "keep", 3, 130, "domed-precinct,level-park,half-domes,minarets,cone-roofs,tower-gate,ochre-earth,byzantine,ward-orchard"),
+    ("potala", "Potala Palace", "Lhasa", "keep", 7, 230, "hill-palace,rock-crag,white-palace,square-towers,balustraded,timber-gate,white-oxblood,tibetan,bare-ward"),
+    ("saint-basil", "Saint Basil's Cathedral", "Moscow", "keep", 5, 80, "chapel-cluster,level-park,tent-spire,belfries,steeples,tower-gate,many-colours,byzantine,bare-ward"),
+    ("chenonceau", "Chateau de Chenonceau", "Loire Valley", "keep", 3, 100, "river-gallery,river-bank,chateau-block,round-towers,cone-roofs,tower-gate,white-render,renaissance,court-gardens"),
+    ("bran", "Bran Castle", "Bran", "keep", 4, 60, "hill-ward,rock-crag,gabled-palas,round-towers,cone-roofs,tower-gate,white-claytile,romanesque,bare-ward"),
 ];
 
 pub const GRAMMARS: [&Grammar; 5] = [&bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR, &estate::GRAMMAR, &keep::GRAMMAR];

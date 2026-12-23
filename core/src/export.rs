@@ -661,7 +661,7 @@ pub fn moves_md() -> String {
             }
         }
     }
-    o.push_str("\n## A hundred examples\n\nEach is a recipe of the moves above. They study the idea of a work and are not models of it. Write `moves=like:ID`, or cross two with `moves=like:ID,like:ID`.\n\n| Example | Place | Type | Word |\n|---|---|---|---|\n");
+    o.push_str("\n## Examples\n\nEach is a recipe of the moves above. They study the idea of a work and are not models of it. Write `moves=like:ID`, or cross two with `moves=like:ID,like:ID`.\n\n| Example | Place | Type | Word |\n|---|---|---|---|\n");
     for e in examples::EXAMPLES.iter() {
         o.push_str(&format!("| {} | {} | {} | `{}` |\n", e.1, e.2, e.3, e.0));
     }

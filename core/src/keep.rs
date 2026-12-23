@@ -27,7 +27,7 @@ const SITES: &[Move] = &[
 const MAINS: &[Move] = &[
     ("great-keep", "Great square keep", 0), ("drum-keep", "Drum keep", 0), ("hall-chapel", "Great hall and chapel", 0), ("gabled-palas", "Tall gabled palace", 1),
     ("iwan-tomb", "Domed hall with great iwans", 1), ("half-domes", "Great dome on half domes", 1), ("tenshu", "Tiered timber keep", 1),
-    ("chateau-block", "Chateau with a lantern", 1), ("tent-spire", "Tent spire among chapels", 1), ("white-palace", "White and red palace", 1), ("minster", "Minster with a spire", 1),
+    ("chateau-block", "Chateau with a lantern", 1), ("tent-spire", "Tent spire among chapels", 1), ("white-palace", "White and red palace", 1), ("minster", "Minster with a spire", 1), ("open-ward", "Low hall in an open ward", 0),
 ];
 const TOWERS: &[Move] = &[
     ("round-towers", "Round towers", 0), ("square-towers", "Square towers", 0), ("d-towers", "D-shaped towers", 0), ("beaked-towers", "Beaked towers", 0),
@@ -46,7 +46,7 @@ const STONES: &[Move] = &[
     ("grey-ashlar", "Grey stone and slate", 0), ("honey-ashlar", "Honey limestone and clay tile", 0), ("white-render", "White walls and slate", 0),
     ("red-masonry", "Red masonry", 0), ("white-marble", "White marble", 1), ("dark-granite", "Granite and slate", 0), ("ochre-earth", "Ochre walls and clay tile", 0),
     ("white-plaster", "White plaster and grey tile", 0), ("many-colours", "Red brick and coloured domes", 1), ("white-oxblood", "White and oxblood with gold", 1),
-    ("black-boards", "Black boards and grey tile", 0),
+    ("black-boards", "Black boards and grey tile", 0), ("white-claytile", "White walls and clay tile", 0),
 ];
 const PERIODS: &[Move] = &[
     ("romanesque", "Romanesque", 0), ("gothic", "Gothic", 0), ("renaissance", "Renaissance", 0), ("baroque", "Baroque", 0), ("mughal", "Mughal", 0),
@@ -69,9 +69,9 @@ pub const GRAMMAR: Grammar = Grammar {
 /// main building, towers, crowns, gate, stone, period and ward.
 const TASTE: [[&[usize]; 8]; 16] = [
     [&[1, 8, 4], &[0, 1, 2], &[0, 1, 2], &[0, 1, 3], &[0, 1], &[0, 1, 6], &[0, 1], &[0, 5]],
-    [&[1, 7, 5, 4], &[0, 1, 2, 3], &[0, 1, 2, 3, 5], &[0, 1, 2, 3], &[0, 1, 2, 4], &[0, 1, 2, 5], &[0, 1], &[0, 2, 4]],
-    [&[1, 7, 5, 3], &[3, 2, 0, 10], &[0, 4, 5, 1], &[2, 1, 6, 0], &[0, 4, 2], &[0, 1, 2, 5], &[0, 1, 2], &[5, 1]],
-    [&[2, 3, 0], &[2, 0, 3, 7], &[0, 4, 1], &[1, 0, 2], &[2, 0], &[0, 1, 5], &[1, 0], &[0, 1]],
+    [&[1, 7, 5, 4], &[0, 1, 2, 3], &[0, 1, 2, 3, 5], &[0, 1, 2, 3], &[0, 1, 2, 4], &[0, 1, 11, 5], &[0, 1], &[0, 2, 4]],
+    [&[1, 7, 5, 3], &[3, 2, 0, 10], &[0, 4, 5, 1], &[2, 1, 6, 0], &[0, 4, 2], &[0, 1, 2, 5, 11], &[0, 1, 2], &[5, 1]],
+    [&[2, 3, 0], &[2, 0, 3, 7, 11], &[0, 4, 1], &[1, 0, 2], &[2, 0], &[0, 1, 5], &[1, 0], &[0, 1]],
     [&[2, 0], &[2, 7, 10, 0], &[1, 7, 0], &[8, 6, 0, 2], &[4, 2], &[3, 0, 1], &[2, 3], &[2, 4]],
     [&[4, 0, 8, 6], &[0, 2, 10, 3], &[0, 2, 1], &[2, 0, 1, 3], &[0, 1], &[0, 1, 6], &[0, 1], &[2, 2, 0]],
     [&[0, 2, 6], &[7, 3], &[0, 4], &[2, 8], &[4], &[1, 2, 1], &[2, 3], &[1, 3]],
@@ -113,7 +113,8 @@ fn look(p: &Vec<usize>, near: bool) -> Look {
         7 => (Mat::Whitewash, Mat::DarkTimber, Mat::Slate, Mat::Gold),
         8 => (Mat::Brick, Mat::Whitewash, Mat::GlazedTile, Mat::Gold),
         9 => (Mat::Whitewash, Mat::RedPaint, Mat::Gold, Mat::Gold),
-        _ => (Mat::DarkTimber, Mat::Whitewash, Mat::Slate, Mat::Gold),
+        10 => (Mat::DarkTimber, Mat::Whitewash, Mat::Slate, Mat::Gold),
+        _ => (Mat::Whitewash, Mat::Limestone, Mat::ClayTile, Mat::Bronze),
     };
     Look { stone, trim, cover, metal, period: p[7], tower: p[3], crown: p[4], gate: p[5], ward: p[8], near, colours: p[6] == 8 }
 }
@@ -181,7 +182,7 @@ impl Land {
                     let lift = smooth(s * 2.6) * smooth((1.0 - s) * 3.0) * smooth((y + 40.0) / 110.0);
                     let r = noise(x / 62.0, y / 62.0, self.seed ^ 9);
                     let ridge = 1.0 - (if r > 0.5 { r - 0.5 } else { 0.5 - r }) * 2.0;
-                    z += lift * (ridge * ridge * 120.0 + noise(x / 17.0, y / 17.0, self.seed ^ 2) * 26.0);
+                    z += lift * (ridge * ridge * 105.0 + noise(x / 26.0, y / 26.0, self.seed ^ 2) * 34.0 + noise(x / 9.0, y / 9.0, self.seed ^ 3) * 15.0 + noise(x / 4.0, y / 4.0, self.seed ^ 4) * 5.0);
                 }
                 z
             }
@@ -245,7 +246,7 @@ impl Land {
 
 fn land(site: usize, pts: &Vec<V2>, wide: f64, seed: u64, margin: f64) -> Land {
     let grown = grow(pts, margin);
-    let n = 288;
+    let n = 480;
     let mut rho = Vec::new();
     for i in 0..n {
         let a = i as f64 / n as f64 * TAU;
@@ -323,7 +324,8 @@ fn wet(l: &Land) -> bool {
 
 /// The mesh of the ground, its water, its road and its trees.
 fn ground(m: &mut Model, k: &Look, l: &Land, reach: f64, rng: &mut Rng) {
-    let n = if k.near { l.rho.len() } else { 96 };
+    let sheer = l.site == 1 || l.site == 5 || l.site == 7;
+    let n = if !k.near { 96 } else if sheer { 480 } else { 240 };
     let every = l.rho.len() / n;
     // Rings: shares of the way out to the walls, then metres past them.
     let mut rings: Vec<(f64, f64, f64)> = Vec::new();
@@ -331,25 +333,60 @@ fn ground(m: &mut Model, k: &Look, l: &Land, reach: f64, rng: &mut Rng) {
     for i in 0..inside {
         rings.push((i as f64 / inside as f64, 0.0, 0.0));
     }
-    let steps = if k.near { 26 } else { 11 };
+    let steps = if !k.near { 11 } else if sheer { 54 } else { 26 };
     let span = if l.site == 5 { l.deep * 2.4 } else if l.site == 6 { 26.0 } else { l.deep + 8.0 };
-    for i in 0..steps + 1 {
-        rings.push((1.0, i as f64 / steps as f64 * span + 0.1, 0.0));
+    if l.site == 4 {
+        // Rings lie on the edges of the terraces, so that their walls are true.
+        let w = l.deep / 4.0;
+        rings.push((1.0, 0.1, 0.0));
+        for i in 0..4 {
+            for q in [0.3, 0.62, 0.94, 1.0] {
+                rings.push((1.0, 1.5 + (i as f64 + q) * w, 0.0));
+            }
+        }
+        rings.push((1.0, span + 0.1, 0.0));
+    } else {
+        for i in 0..steps + 1 {
+            rings.push((1.0, i as f64 / steps as f64 * span + 0.1, 0.0));
+        }
     }
     let more = if !k.near { 3 } else if l.site == 7 { 44 } else if l.site == 6 { 26 } else { 9 };
     for i in 1..more + 1 {
         let t = i as f64 / more as f64;
         rings.push((1.0, span + 0.1, if l.site == 7 || l.site == 6 { t } else { t * t }));
     }
+    let mut most = 0.0;
+    for v in l.rho.iter() {
+        most = max(most, *v);
+    }
     let mut g: Vec<Vec<V3>> = Vec::new();
     for q in rings.iter() {
         let mut row = Vec::new();
         for j in 0..n + 1 {
-            let i = (j * every) % l.rho.len();
+            if j == n {
+                let first: V3 = row[0];
+                row.push(first);
+                continue;
+            }
+            let i = j * every;
             let a = i as f64 / l.rho.len() as f64 * TAU;
             let r = lerp(l.rho[i] * q.0 + q.1, reach, q.2);
             let (x, y) = (r * cos(a), r * sin(a));
-            row.push(p3(x, y, l.at(x, y)));
+            let z = l.at(x, y);
+            if !sheer || q.1 < 1.6 || !k.near {
+                row.push(p3(x, y, z));
+                continue;
+            }
+            // Rock juts and recedes in beds, most where it is steep.
+            let slope = l.wild(x * (1.0 - 0.8 / r), y * (1.0 - 0.8 / r)) - l.wild(x * (1.0 + 0.8 / r), y * (1.0 + 0.8 / r));
+            let mut open = smooth(slope / 2.6) * smooth((q.1 - 1.5) / 4.0);
+            for p in l.road.iter() {
+                open *= smooth((dist2(p2(x, y), p2(p.x, p.y)) - 4.5) / 5.0);
+            }
+            let s = a * most;
+            let jut = 4.6 * (noise(s / 9.0, z / 7.0, l.seed ^ 21) - 0.5) + 2.6 * (noise(s / 24.0, z / 1.7, l.seed ^ 22) - 0.5) + 1.5 * (noise(s / 2.6, z / 2.1, l.seed ^ 23) - 0.5);
+            let e = r + jut * open;
+            row.push(p3(e * cos(a), e * sin(a), z));
         }
         g.push(row);
     }
@@ -380,7 +417,7 @@ fn ground(m: &mut Model, k: &Look, l: &Land, reach: f64, rng: &mut Rng) {
             let mid = mul(add(a, c), 0.5);
             let bite = noise(mid.x / 5.0, mid.y / 5.0, l.seed ^ 77);
             let within = rings[i + 1].1 < 1.2 && rings[i + 1].2 == 0.0;
-            let mat = if v.z < 0.62 + 0.2 * bite {
+            let mat = if v.z < 0.66 + 0.22 * bite {
                 rock
             } else if within {
                 ward
@@ -390,10 +427,14 @@ fn ground(m: &mut Model, k: &Look, l: &Land, reach: f64, rng: &mut Rng) {
                 turf
             };
             if mat == rock && !within {
-                m.tint = (bite * 150.0 - 85.0) as i8;
-                m.tri(mat, a, b, c);
-                m.tint = (bite * 150.0 - 70.0) as i8;
-                m.tri(mat, a, c, d);
+                // Beds of rock differ in shade, and so does every face.
+                let bed = noise(mid.x / 40.0, mid.z / 1.9, l.seed ^ 31) * 90.0;
+                for t in [[a, b, c], [a, c, d]] {
+                    let n = cross(sub(t[1], t[0]), sub(t[2], t[0]));
+                    let flat = len(n) > 1e-9 && unit(n).z > 0.8 + 0.12 * bite && l.site != 4;
+                    m.tint = if flat { 0 } else { (bite * 70.0 + bed - 96.0) as i8 };
+                    m.tri(if flat { turf } else { rock }, t[0], t[1], t[2]);
+                }
                 m.tint = old;
             } else {
                 let (na, nb, nc, nd) = (up(i, j), up(i + 1, j), up(i + 1, j + 1), up(i, j + 1));
@@ -472,6 +513,21 @@ fn ground(m: &mut Model, k: &Look, l: &Land, reach: f64, rng: &mut Rng) {
                     m.block(k.stone, &w, i as f64 * w.l / bays as f64 - 0.7, i as f64 * w.l / bays as f64 + 0.7, -2.6, 2.6, -3.4, z - 0.9);
                 }
             }
+        }
+    }
+    if sheer && k.near {
+        for _ in 0..170 {
+            let (i, j) = (inside + 3 + rng.below(steps - 4), rng.below(n));
+            let (p, q) = (g[i][j], g[i + 1][j]);
+            let mut clear = 1.0e9;
+            for v in l.road.iter() {
+                clear = min(clear, dist2(p2(p.x, p.y), p2(v.x, v.y)));
+            }
+            if clear < 5.0 || p.z < 1.0 || p.z - q.z > 1.7 {
+                continue;
+            }
+            let s = rng.range(0.6, 1.7);
+            m.shrub([p.x - s, p.y - s, p.x + s, p.y + s], p.z - 0.4, s * 1.5, 0.9, None, rng);
         }
     }
     // Trees keep off the road, the water and the walls.
@@ -1013,7 +1069,7 @@ fn crown(m: &mut Model, k: &Look, sort: usize, q: &Ring, z: f64, rng: &mut Rng) 
                 }
             }
             m.el(Kind::Roof, "shingle roof");
-            q.loft(m, Mat::Timber, &[(g, 1.0, z + 2.25), (g + 0.4, 1.0, z + 2.1), (g + 0.4, 1.0, z + 2.22), (0.0, 0.02, z + 2.4 + r * 1.25)]);
+            q.loft(m, if matches!(k.cover, Mat::Slate | Mat::ClayTile) { k.cover } else { Mat::DarkTimber }, &[(g, 1.0, z + 2.25), (g + 0.4, 1.0, z + 2.1), (g + 0.4, 1.0, z + 2.22), (0.0, 0.02, z + 2.4 + r * 1.25)]);
             z + 2.4 + r * 1.25
         }
         4 => {
@@ -1539,40 +1595,57 @@ fn gatehouse(m: &mut Model, k: &Look, l: &Land, a: V2, b: V2, walk: f64, rng: &m
 /// side that has the gatehouse, or a number past the last for none.
 fn enclosure(m: &mut Model, k: &Look, l: &Land, pts: &Vec<V2>, hw: f64, r: f64, up: f64, gate: usize, rng: &mut Rng) {
     let n = pts.len();
-    let mut walks = Vec::new();
+    // Each side is cut into lengths that step with the ground, and each
+    // length has a level walk.
+    let mut sides: Vec<Vec<f64>> = Vec::new();
     for i in 0..n {
         let (a, b) = (pts[i], pts[(i + 1) % n]);
-        let mut z = -1.0e9;
-        for j in 0..5 {
-            let t = j as f64 / 4.0;
-            z = max(z, l.at(lerp(a.x, b.x, t), lerp(a.y, b.y, t)));
+        let high = |t0: f64, t1: f64| {
+            let (mut z, mut low) = (-1.0e9, 1.0e9);
+            for j in 0..5 {
+                let t = lerp(t0, t1, j as f64 / 4.0);
+                let g = l.at(lerp(a.x, b.x, t), lerp(a.y, b.y, t));
+                z = max(z, g);
+                low = min(low, g);
+            }
+            (z, low)
+        };
+        let (z, low) = high(0.0, 1.0);
+        let parts = if i == gate { 1 } else { limit(ceil((z - low) / 3.2), 1.0, 9.0) as usize };
+        let mut list = Vec::new();
+        for j in 0..parts {
+            list.push(high(j as f64 / parts as f64, (j as f64 + 1.0) / parts as f64).0 + hw);
         }
-        walks.push(z + hw);
+        sides.push(list);
     }
     for i in 0..n {
         let (a, b) = (pts[i], pts[(i + 1) % n]);
         let c = along(a, b);
-        let bare = |p: V2, q: V2, m: &mut Model, rng: &mut Rng| {
+        let bare = |p: V2, q: V2, walk: f64, m: &mut Model, rng: &mut Rng| {
             let mid = p2((p.x + q.x) / 2.0, (p.y + q.y) / 2.0);
             let (floor, foot) = l.stand(mid.x, mid.y, angle(c.dy, c.dx), dist2(p, q) / 2.0, 1.6);
-            curtain(m, k, p, q, foot - 0.8, min(floor, walks[i] - 3.0), walks[i], if hw > 9.0 { 2.6 } else { 2.0 }, i % 2 == 1, rng);
+            curtain(m, k, p, q, foot - 0.8, min(floor, walk - 3.0), walk, if hw > 9.0 { 2.6 } else { 2.0 }, i % 2 == 1, rng);
         };
+        let parts = sides[i].len();
         if i == gate && c.l > 14.0 {
             let half = if k.gate < 3 { 3.6 + r } else { 6.4 };
             let (p, q) = (c.flat(c.l / 2.0 - half, 0.0), c.flat(c.l / 2.0 + half, 0.0));
-            bare(a, p, m, rng);
-            bare(q, b, m, rng);
-            gatehouse(m, k, l, p, q, walks[i], rng);
+            bare(a, p, sides[i][0], m, rng);
+            bare(q, b, sides[i][0], m, rng);
+            gatehouse(m, k, l, p, q, sides[i][0], rng);
         } else {
-            bare(a, b, m, rng);
+            for j in 0..parts {
+                bare(c.flat(j as f64 * c.l / parts as f64, 0.0), c.flat((j as f64 + 1.0) * c.l / parts as f64, 0.0), sides[i][j], m, rng);
+            }
         }
-        let z = pts[(i + n - 1) % n];
         let j = (i + n - 1) % n;
+        let z = pts[j];
+        let (on, back) = (sides[i][0], sides[j][sides[j].len() - 1]);
         let (p, q) = (along(z, a), along(a, b));
         let out = angle(-p.dx - q.dx, p.dy + q.dy);
         let (floor, foot) = l.stand(a.x, a.y, out, r, r);
-        let top = max(walks[i], walks[j]) + up * rng.range(0.85, 1.25);
-        let doors = vec![(angle(b.y - a.y, b.x - a.x), walks[i] + 0.08), (angle(z.y - a.y, z.x - a.x), walks[j] + 0.08)];
+        let top = max(on, back) + up * rng.range(0.85, 1.25);
+        let doors = vec![(angle(b.y - a.y, b.x - a.x), on + 0.08), (angle(z.y - a.y, z.x - a.x), back + 0.08)];
         tower(m, k, k.tower, k.crown, a.x, a.y, r * rng.range(0.9, 1.12), foot - 0.8, min(floor, top - 6.0), top, out, &doors, rng);
     }
 }
@@ -2125,6 +2198,10 @@ fn main(m: &mut Model, k: &Look, sort: usize, s: f64, n: usize, foot: f64, rng: 
                 let c = ring(if big { 4 } else { 1 }, x, y, r, a);
                 m.el(Kind::Wall, "chapel");
                 c.loft(m, k.stone, &[(0.0, 1.0, 3.9), (0.0, 1.0, z)]);
+                for q in [0.5, 0.86] {
+                    let b = lerp(3.9, z, q);
+                    c.loft(m, k.trim, &[(0.0, 1.0, b), (0.16, 1.0, b + 0.12), (0.16, 1.0, b + 0.5), (0.3, 1.0, b + 0.6), (0.3, 1.0, b + 0.75), (0.0, 1.0, b + 0.85)]);
+                }
                 gables(m, k, &c, z, r);
                 let up = z + r * 1.0;
                 m.drum(k.stone, x, y, r * 0.62, z, up + r * 0.7, 24);
@@ -2181,7 +2258,7 @@ fn main(m: &mut Model, k: &Look, sort: usize, s: f64, n: usize, foot: f64, rng: 
             m.frame = f;
             best
         }
-        _ => {
+        10 => {
             // Nave and aisles, transepts, an apse, buttresses and a spire.
             let h = 7.0 + n as f64 * 2.2;
             let f = m.frame;
@@ -2225,6 +2302,7 @@ fn main(m: &mut Model, k: &Look, sort: usize, s: f64, n: usize, foot: f64, rng: 
             let u = tower(m, k, if k.tower == 6 { 4 } else if k.tower == 0 { 1 } else { k.tower }, if matches!(k.crown, 0 | 1 | 3 | 8) { 6 } else { k.crown }, 0.0, s * 0.35, s * 0.24, 0.0, h * 0.6, h + s * 0.62 + 6.0, -PI / 2.0, &Vec::new(), rng);
             max(t, u)
         }
+        _ => hall(m, k, s * 1.8, min(s * 0.9, 11.0), low, 1, 6.0, [5, 5, 5], rng),
     }
 }
 
