@@ -225,7 +225,7 @@ export function initCompose(app) {
 
   /** One book: how much it counts, and the four chapters behind a flap. */
   function bookRow(b, i, list) {
-    const arty = ARTY.has(spec.kind)
+    const arty = ARTY.has(spec.kind) || spec.kind === INSIDE
     const name = el('b', {}, bookName(b.id))
     const slide = el('input', { type: 'range', min: 0, max: STOPS.length - 1, step: 1, value: nearest(STOPS, b.weight), 'aria-label': `How much the ${bookName(b.id).toLowerCase()} counts` })
     const out = el('output', {}, times(b.weight))
