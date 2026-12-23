@@ -1,0 +1,1 @@
+ad-castle { width: 1080, height: 1920, fps: 30, duration: 15 } 24 frames 2398 ms each
