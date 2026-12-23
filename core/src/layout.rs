@@ -447,6 +447,16 @@ fn suite(b: &Brief, i: usize, r: [f64; 4], bit: usize, out: &mut Vec<Placed>) {
     let all = weight(b, i);
     let part = 1.0 - b.wants[i].area / all;
     let (w, d) = (r[2] - r[0], r[3] - r[1]);
+    // The strip is as wide as its rooms need, even if the main room gives way.
+    let mut narrow = 0.0;
+    for j in own.iter() {
+        narrow = max(narrow, b.wants[*j].narrow + 0.02);
+    }
+    let part = if bit % 4 < 2 { max(part, min(0.5, narrow / b.squeeze / w)) } else { max(part, min(0.5, narrow / d)) };
+    let mut inner = 0.0;
+    for j in own.iter() {
+        inner += b.wants[*j].area;
+    }
     let (main, strip) = match bit % 4 {
         0 => ([r[0], r[1], r[2] - w * part, r[3]], [r[2] - w * part, r[1], r[2], r[3]]),
         1 => ([r[0] + w * part, r[1], r[2], r[3]], [r[0], r[1], r[0] + w * part, r[3]]),
@@ -456,7 +466,7 @@ fn suite(b: &Brief, i: usize, r: [f64; 4], bit: usize, out: &mut Vec<Placed>) {
     out[i].r = main;
     let mut from = 0.0;
     for j in own.iter() {
-        let to = from + b.wants[*j].area / (all * part);
+        let to = from + b.wants[*j].area / inner;
         out[*j].r = if bit % 4 < 2 {
             [strip[0], lerp(strip[1], strip[3], from), strip[2], lerp(strip[1], strip[3], to)]
         } else {

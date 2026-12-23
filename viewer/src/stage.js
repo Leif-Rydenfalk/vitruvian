@@ -240,7 +240,7 @@ export class Stage {
   home() {
     const s = this.size
     const wide = Math.hypot(s.x, s.y)
-    const r = Math.max(wide * 0.5, s.z * 0.62) * (this.settlement ? (this.size.z > 60 ? 0.62 : 0.5) : 1)
+    const r = Math.max(wide * 0.5, s.z * 0.62) * (this.settlement ? (this.size.z > 60 ? 0.8 : 0.5) : 1)
     const fit = r / Math.sin(((this.camera.fov / 2) * Math.PI) / 180) / Math.min(1, this.camera.aspect * 0.95)
     const tall = s.z > wide * 0.8
     const small = !tall && !this.settlement && s.z < 16 && wide < 60

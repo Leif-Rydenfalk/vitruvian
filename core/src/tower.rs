@@ -356,9 +356,9 @@ fn judge(group: &Group, w: &Wish) -> f64 {
             let r = root(l.x * l.x + l.y * l.y);
             // Desks and rooms sit within reach of daylight.
             let deep = r * (1.0 - 1.0 / max(1.0, beyond(g.core, l)));
-            let far = if w.homes { 11.0 } else { 14.0 };
+            let far = if w.homes { 12.0 } else { 18.0 };
             let each = 56.0 / p.len() as f64;
-            score -= (max(0.0, deep - far) * 0.03 + max(0.0, 3.2 - deep) * 0.05) * each;
+            score -= (max(0.0, deep - far) * 0.015 + max(0.0, 3.2 - deep) * 0.05) * each;
             if !last.is_empty() {
                 worst = max(worst, dist2(*v, last[i]));
             }
@@ -381,6 +381,10 @@ fn judge(group: &Group, w: &Wish) -> f64 {
                 score -= max(0.0, max(size_of(x), size_of(y)) - w.reach) * 0.4;
             }
         }
+    }
+    // Two towers cost more than one, so they have to earn it.
+    if group.genes.len() > 1 && w.lock.pick[JOIN].is_none() {
+        score -= 2.0;
     }
     // Slender towers need a shape that confuses the wind, or a partner.
     let slim = high / wide;
