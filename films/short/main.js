@@ -337,7 +337,7 @@ async function boot() {
 
   B.push(
     { at: S.agree, till: S.add, v: vWater, show: 'range', chrome: 'water' },
-    { at: S.add, till: S.move, v: vTower, show: 'range', chrome: 'count', only: 'Only one book asks for it, so it is kept.' },
+    { at: S.add, till: S.move, v: vTower, show: 'range', chrome: 'count', only: 'Nothing contradicts it, so it is built.' },
     { at: S.move, till: S.meet, v: vGlass, show: 'range', chrome: 'move', goes: (String(vGlass.result).match(/in ["\u201c]?([^"\u201d]+)["\u201d]?\s*$/) || [])[1] || 'Glass outside, high up' },
     { at: S.meet, till: S.room, v: vThick, show: 'range', chrome: 'meet' },
     { at: S.room, till: S.law, v: vRoom, show: 'rooms', chrome: 'rooms' },
@@ -572,9 +572,9 @@ function drawStage(t) {
     // The building is wide and low and the frame is tall, so the camera climbs
     // and comes in: a high three-quarter view is what fills an upright frame.
     const a = -0.5 + spin + 0.5 * k
-    const d = V.wide * lerp(0.52, 0.72, k)
-    cam.position.set(V.mid.x + Math.sin(a) * d, lerp(V.top * 0.5, V.top * 1.15, k), V.mid.z + Math.cos(a) * d)
-    cam.lookAt(V.mid.x, V.top * lerp(0.3, 0.46, k), V.mid.z)
+    const d = V.wide * lerp(0.60, 0.74, k)
+    cam.position.set(V.mid.x + Math.sin(a) * d, lerp(V.top * 0.62, V.top * 1.15, k), V.mid.z + Math.cos(a) * d)
+    cam.lookAt(V.mid.x, V.top * lerp(0.40, 0.48, k), V.mid.z)
   } else {
     const a = -0.5 + spin
     const d = V.fit * 0.78
@@ -766,9 +766,13 @@ function chrome(c, b, t, lawNow) {
       break
     }
     case 'count': {
-      say(c, b.v.result, 84, 212, { size: 96, weight: 700, color: col, k, rise: 0.8 })
-      c.font = `700 96px ${ARCH}`
-      say(c, 'only one book asks', 96 + c.measureText(String(b.v.result)).width + 20, 212, { size: 46, weight: 500, color: INK2, k: clamp(k - 0.25) })
+      // the number itself belongs to the verdict row, once, at the foot of the frame
+      c.save()
+      c.globalAlpha = clamp(k * 3)
+      c.fillStyle = col
+      c.fillRect(84, 148, 9, 70 * easeOut(clamp(k)))
+      c.restore()
+      say(c, 'Only one book asks.', 118, 196, { size: 54, font: FRAU, weight: 600, color: col, k })
       break
     }
     case 'move': {

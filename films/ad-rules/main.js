@@ -285,7 +285,8 @@ async function boot() {
       const f = n => (m.facts || []).find(x => x[0] === n)?.[1]
       card.said = f('Way of merging') || fallback
       card.from = f('Merged from') || ''
-      asPlate(tower, 0x1b2a2f, 0x7fa3ab)
+      // light enough that the diagrid reads: the old dark printed as a black blob
+      asPlate(tower, 0x47707a, 0xe8f1ef)
       tower.visible = false
       scene.add(tower)
       const box = tower.userData.box

@@ -332,8 +332,10 @@ function drawStage(t) {
   const s = easeOut(span(t, S.end, S.out))
   const over = 1 + 0.035 * Math.sin(Math.PI * clamp(span(t, S.end - 1.4, S.end + 1.0)))
 
-  cam.fov = lerp(13, 34, Math.pow(k, 0.86))
-  const dist = Math.max(V.R * 1.22, V.fit * lerp(0.52, 1.0, k)) * over * (1 + 0.04 * s)
+  // It opens on a piece of the facade, not on an unreadable patch of wall: at 13
+  // degrees the first four seconds were grey render with nothing to recognise.
+  cam.fov = lerp(21, 34, Math.pow(k, 0.62))
+  const dist = Math.max(V.R * 1.22, V.fit * lerp(0.66, 1.0, k)) * over * (1 + 0.04 * s)
   const az = lerp(-0.54, 0.12, easeInOut(span(t, 0, S.out)))
   const high = lerp(V.gMid * 1.04, V.top * 0.86, k) + V.top * 0.06 * s
   const look = lerp(V.gMid, V.top * 0.46, k)
@@ -401,11 +403,30 @@ function leader(c, from, to, k, color, alpha = 1) {
  * One book's wish about this rule: who, how much, and why — with a line to the
  * part of the facade it is about.
  */
+/** A soft oval of daylight on the facade, so a wish printed on a real building
+ *  can actually be read. Elliptical, with no edge, so it never looks like a box. */
+function wash(c, cx, cy, rx, ry, a) {
+  if (a <= 0) return
+  c.save()
+  c.translate(cx, cy)
+  c.scale(1, ry / rx)
+  const g = c.createRadialGradient(0, 0, rx * 0.34, 0, 0, rx)
+  g.addColorStop(0, `rgba(242,236,222,${a.toFixed(3)})`)
+  g.addColorStop(0.62, `rgba(242,236,222,${(a * 0.74).toFixed(3)})`)
+  g.addColorStop(1, 'rgba(242,236,222,0)')
+  c.fillStyle = g
+  c.beginPath()
+  c.arc(0, 0, rx, 0, Math.PI * 2)
+  c.fill()
+  c.restore()
+}
+
 function wish(c, who, o) {
   const k = o.k, a = o.alpha ?? 1
   if (k <= 0 || a <= 0) return
   const x = o.align === 'right' ? 996 : 84
   const jolt = o.jolt || 0
+  wash(c, (o.align === 'right' ? 996 - 250 : 84 + 250) + jolt, o.y + 92, 420, 250, 0.9 * clamp(k * 2.2) * a)
   c.save()
   c.translate(jolt, 0)
   c.globalAlpha = clamp(k * 3) * a
@@ -507,6 +528,7 @@ function drawFx(t) {
       c.restore()
     }
     if (fadeW > 0) {
+      wash(c, 520, 1596, 580, 230, 0.92 * clamp(k * 2.2) * fadeW)
       c.save()
       c.globalAlpha = clamp(k * 3) * fadeW
       c.fillStyle = MOVE
