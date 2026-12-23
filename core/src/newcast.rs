@@ -394,14 +394,17 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
     {
         let was = m.tint;
         m.tint = tint;
-        let r = max(2.0, kr * 0.2);
+        // The books end the keep in a needle. Anything set on that needle has
+        // to be the width of a needle, or it hangs in the air above the spire
+        // instead of finishing it.
+        let r = limit(kr * 0.07, 0.9, 2.2);
         match p[CROWN] {
             0 => {
                 m.el(Kind::Ornament, "lantern");
-                m.lathe(Mat::Glass, kx, 0.0, &[(r * 0.8, high - r * 2.2), (r, high - r * 1.4), (r * 0.9, high - 0.2)], if m.lod == 0 { 16 } else { 8 }, 0.0, TAU, 1);
+                m.lathe(Mat::Glass, kx, 0.0, &[(r * 0.5, high - r * 5.0), (r, high - r * 3.6), (r, high - r * 1.0), (r * 0.3, high + r * 0.6)], if m.lod == 0 { 12 } else { 7 }, 0.0, TAU, 1);
                 m.el(Kind::Ornament, "light in the lantern");
-                m.lathe(Mat::Lamp, kx, 0.0, &[(r * 0.5, high - r * 1.9), (r * 0.6, high - r * 0.6)], 8, 0.0, TAU, 1);
-                top = max(top, high);
+                m.lathe(Mat::Lamp, kx, 0.0, &[(r * 0.6, high - r * 3.4), (r * 0.6, high - r * 1.2)], 7, 0.0, TAU, 1);
+                top = max(top, high + r * 0.6);
             }
             1 => {
                 // Spurs: lesser points leaning off the great one, which is
@@ -418,10 +421,10 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
             }
             2 => {
                 m.el(Kind::Ornament, "beacon");
-                m.lathe(metal, kx, 0.0, &[(r * 0.3, high - 0.4), (r * 0.3, high + r * 1.1), (r * 0.95, high + r * 1.3), (r * 0.95, high + r * 1.5), (0.0, high + r * 2.6)], 7, 0.0, TAU, 1);
+                m.lathe(metal, kx, 0.0, &[(r * 0.3, high - r * 3.0), (r * 0.3, high + r * 0.6), (r * 1.1, high + r * 1.0), (r * 1.1, high + r * 1.3), (0.0, high + r * 2.8)], 7, 0.0, TAU, 1);
                 m.el(Kind::Ornament, "fire");
-                m.lathe(Mat::Lamp, kx, 0.0, &[(r * 0.72, high + r * 1.32), (r * 0.5, high + r * 2.1)], 7, 0.0, TAU, 1);
-                top = max(top, high + r * 2.6);
+                m.lathe(Mat::Lamp, kx, 0.0, &[(r * 0.85, high + r * 1.02), (r * 0.6, high + r * 2.2)], 7, 0.0, TAU, 1);
+                top = max(top, high + r * 2.8);
             }
             _ => {}
         }
