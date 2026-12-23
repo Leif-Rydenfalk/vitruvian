@@ -1147,3 +1147,7 @@ fn grounds(m: &mut Model, g: &Shape, b: &Merged, zg: f64, wet: f64, rng: &mut Rn
         }
     }
 }
+
+fn size_of(x: f64) -> f64 {
+    if x < 0.0 { -x } else { x }
+}
