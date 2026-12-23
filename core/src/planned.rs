@@ -105,10 +105,10 @@ const BUILDS: [Build; 9] = [
     Build { wall: Mat::DarkTimber, span: 3.0, open: 0.9, arch: false, modern: 0.7, mates: [Mat::Plaster, Mat::Timber, Mat::Granite] },
     Build { wall: Mat::Brick, span: 2.2, open: 0.6, arch: true, modern: 0.4, mates: [Mat::Limestone, Mat::DarkTimber, Mat::Whitewash] },
     Build { wall: Mat::Stone, span: 1.6, open: 0.42, arch: true, modern: 0.3, mates: [Mat::Timber, Mat::Whitewash, Mat::Limestone] },
-    Build { wall: Mat::Limestone, span: 2.4, open: 0.6, arch: true, modern: 0.5, mates: [Mat::Timber, Mat::DarkMetal, Mat::Bronze] },
+    Build { wall: Mat::Limestone, span: 2.4, open: 0.6, arch: true, modern: 0.5, mates: [Mat::Timber, Mat::Whitewash, Mat::Bronze] },
     Build { wall: Mat::Whitewash, span: 3.4, open: 0.9, arch: true, modern: 0.7, mates: [Mat::Timber, Mat::Stone, Mat::Concrete] },
     Build { wall: Mat::Plaster, span: 3.0, open: 0.8, arch: true, modern: 0.6, mates: [Mat::Brick, Mat::Timber, Mat::Stone] },
-    Build { wall: Mat::Concrete, span: 3.4, open: 0.94, arch: false, modern: 1.0, mates: [Mat::Timber, Mat::DarkMetal, Mat::Limestone] },
+    Build { wall: Mat::Concrete, span: 3.4, open: 0.94, arch: false, modern: 1.0, mates: [Mat::Timber, Mat::Whitewash, Mat::Limestone] },
     Build { wall: Mat::Mudbrick, span: 1.2, open: 0.3, arch: true, modern: 0.1, mates: [Mat::Timber, Mat::Plaster, Mat::Stone] },
 ];
 
@@ -145,11 +145,11 @@ pub fn invent(wall: Option<Mat>, span: f64, snow: f64, rng: &mut Rng) -> Style {
     } else if snow < 0.12 && !modern {
         Cover::Flat
     } else if rng.chance(0.7) {
-        Cover::Gable(if modern { Mat::DarkMetal } else { tile }, slope)
+        Cover::Gable(if modern { [Mat::DarkMetal, Mat::Slate, Mat::Steel, Mat::ClayTile][rng.below(4)] } else { tile }, slope)
     } else {
         Cover::Hip(tile, min(slope, 0.7))
     };
-    let metal = [Mat::DarkMetal, Mat::DarkMetal, Mat::Bronze, Mat::Oak][rng.below(4)];
+    let metal = [Mat::DarkMetal, Mat::Whitewash, Mat::Bronze, Mat::Oak][rng.below(4)];
     let top = if b.arch && !modern && rng.chance(0.5) { [Top::Segment, Top::Round, Top::Pointed][rng.below(3)] } else { Top::Flat };
     Style {
         name: "invented", wall: b.wall, trim: if modern { metal } else { mate },
@@ -718,7 +718,7 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
     let xc = bank / 2.0 + 0.06;
     let passage = if prog == Program::School { 0.0 } else { load };
     let light = floors > 9;
-    if m.lod == 0 {
+    if first {
         m.fact("Gross floor area", format!("{} m2", gross as i64));
         m.fact("Lifts", format!("{}", lifts));
         match prog {
@@ -738,7 +738,7 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
     let mut z = base;
     for f in 0..floors {
         m.storey = f as i32;
-        if m.lod == 0 {
+        if m.lod == 0 && m.storeys.len() <= f {
             m.storeys.push(Storey { level: z, height: h });
         }
         let last = f + 1 == floors;
@@ -1109,19 +1109,59 @@ fn self_quad(m: &mut Model, a: V3, b: V3, c: V3, d: V3) {
     m.quad(Mat::Glass, a, b, c, d);
 }
 
-/// A tower around a core of lifts and two exit stairs.
-/// A tower that the engine designs within a wish. Only the size of the core
-/// is worked out here first, since the lifts follow from the floor area.
-pub fn made(m: &mut Model, wish: &tower::Wish, rng: &mut Rng) -> f64 {
-    tall(m, &style("international"), Form::Made, wish.floors, wish.width, wish.homes, Some(wish), rng)
+/// The lifts and stairs that a tower needs.
+struct Shaft {
+    w: f64,
+    d: f64,
+    gx: usize,
+    gy: usize,
+    lifts: usize,
+    cw: f64,
+    cd: f64,
+    fill: f64,
 }
+
+/// A tower or a group of towers that the engine designs within a wish.
+pub fn made(m: &mut Model, wish: &tower::Wish, rng: &mut Rng) -> f64 {
+    let floors = if wish.floors < 8 { 8 } else { wish.floors };
+    let wish = tower::Wish { floors, ..*wish };
+    let h = if wish.homes { 3.3 } else { 4.0 };
+    let sizes = |width: f64, floors: usize| -> (f64, V2) {
+        let c = shaft_for(Form::Made, floors, width, wish.homes);
+        (c.w, p2(c.cw / 2.0, c.cd / 2.0))
+    };
+    let (fine, tries) = if m.lod == 0 { (56, 420) } else { (28, 110) };
+    let group = tower::design(&wish, &sizes, fine, tries, rng);
+    let st = style("international");
+    let was = m.frame;
+    if m.lod == 0 {
+        tower::describe(m, &group.design);
+    }
+    if group.podium.0 > 0 {
+        tower::podium(m, group.podium.1, group.podium.2, group.podium.0, false, rng);
+        m.frame = was;
+    }
+    let mut top = 0.0;
+    for g in group.genes.iter() {
+        m.frame = nudge(was, g.home);
+        top = max(top, tall(m, &st, Form::Made, g.floors, g.width, wish.homes, Some(g), rng));
+    }
+    m.frame = was;
+    top = max(top, tower::join(m, &group, 0.3, h, rng));
+    m.frame = was;
+    top
+}
+
+/// A frame moved by a distance along its own axes.
+fn nudge(f: Frame, d: V2) -> Frame {
+    Frame { x: f.x + f.c * d.x - f.s * d.y, y: f.y + f.s * d.x + f.c * d.y, ..f }
+}
+
+/// A tower around a core of lifts and two exit stairs.
 pub fn tower(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes: bool, rng: &mut Rng) -> f64 {
     tall(m, st, form, floors, width, homes, None, rng)
 }
-fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes: bool, wish: Option<&tower::Wish>, rng: &mut Rng) -> f64 {
-    let floors = if floors < 8 { 8 } else { floors };
-    let h = if homes { 3.3 } else { 4.0 };
-    let clear = h - 0.45;
+fn shaft_for(form: Form, floors: usize, width: f64, homes: bool) -> Shaft {
     let sw = 1.25;
     let shaft = 2.0 * sw + 0.16 + 0.24;
     let pass = 1.8;
@@ -1185,14 +1225,21 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
     if lifts > gx * gy * 8 {
         lifts = gx * gy * 8;
     }
+    Shaft { w, d, gx, gy, lifts, cw, cd, fill }
+}
+fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes: bool, gene: Option<&tower::Gene>, rng: &mut Rng) -> f64 {
+    let floors = if floors < 8 { 8 } else { floors };
+    let h = if homes { 3.3 } else { 4.0 };
+    let clear = h - 0.45;
+    let sw = 1.25;
+    let shaft = 2.0 * sw + 0.16 + 0.24;
+    let pass = 1.8;
+    let group = 4.0 * 2.33;
+    let cd1 = 6.6;
+    let Shaft { w, d, gx, gy, lifts, cw, cd, fill } = shaft_for(form, floors, width, homes);
     let gross = w * d * fill * floors as f64;
-    let gene = match wish {
-        Some(q) => {
-            let q = tower::Wish { floors, width: w, core: p2(cw / 2.0, cd / 2.0), ..*q };
-            Some(tower::design(&q, if m.lod == 0 { 56 } else { 26 }, if m.lod == 0 { 260 } else { 90 }, rng))
-        }
-        None => None,
-    };
+    let home = m.frame;
+    let first = m.lod == 0 && !m.facts.iter().any(|f| f.0 == "Lifts");
     let (kx0, kx1) = (-cw / 2.0, cw / 2.0);
     let (ky0, ky1) = (-cd / 2.0, cd / 2.0);
     let street = 30.48;
@@ -1213,8 +1260,8 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
     if gene.is_none() {
         m.drum(Mat::Paving, 0.0, 0.0, w * 0.95, -0.1, 0.0, 64);
     }
-    if let Some(g) = &gene {
-        m.prism(Mat::Granite, &g.plate(0.0), -0.4, 0.05);
+    if let Some(g) = gene {
+        m.prism(Mat::Granite, &g.plate(0.0, 0, true), -0.4, 0.05);
     } else {
         m.cube(Mat::Granite, -w / 2.0 - 0.3, -d / 2.0 - 0.3, -0.4, w / 2.0 + 0.3, d / 2.0 + 0.3, if form == Form::Box || masonry { 0.28 } else { 0.05 });
     }
@@ -1271,28 +1318,34 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
             }
             prior = r;
         } else {
-            if let Some(g) = &gene {
-                lo = g.plate(f as f64);
-                let next = g.plate(min((f + 1) as f64, floors as f64 - 0.01));
+            if let Some(g) = gene {
+                // Everything on the floor moves with its core.
+                m.frame = nudge(home, g.shift(f));
+                lo = g.plate(f as f64, f, false);
+                let next = g.plate((f + 1) as f64, f, false);
                 // A jump is a step in the building, and a small change a lean.
                 let mut jump = 0.0;
                 for i in 0..lo.len() {
                     jump = max(jump, dist2(lo[i], next[i]));
                 }
-                if jump > 1.0 && f + 1 < floors {
+                if jump > 1.6 && f + 1 < floors {
                     tower::step_back(m, &lo, &next, z + h, rng);
                     hi = lo.clone();
                 } else {
                     hi = next;
                 }
-                let q = wish.map(|w| w.podium).unwrap_or((0, 0.0, 0.0));
+                let q = g.podium;
                 if f < q.0 {
-                    let base = tower::foot(g, q.1, q.2);
+                    let mut base = tower::foot(g, q.1, q.2);
+                    let o = g.shift(f);
+                    for v in base.iter_mut() {
+                        *v = p2(v.x - o.x, v.y - o.y);
+                    }
                     m.el(Kind::Slab, "podium slab");
                     m.prism(Mat::Partition, &base, z - 0.3, z - 0.02);
                     tower::skin(m, g, &base, &base, z, h, f);
                     if f + 1 == q.0 {
-                        tower::step_back(m, &base, &g.plate(q.0 as f64), z + h, rng);
+                        tower::step_back(m, &base, &next, z + h, rng);
                     }
                 }
             } else {
@@ -1314,8 +1367,24 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
                 m.prism(Mat::FloorStone, &slim, z - 0.3, z);
             } else {
                 // The ring outside the core, then the core with its shafts.
+                // On a transfer floor the stairs from below still arrive where
+                // the core stood.
+                let mut inner = [kx0, ky0, kx1, ky1];
+                let mut old = p2(0.0, 0.0);
+                if let Some(g) = gene {
+                    let (a, b) = (g.shift(f - 1), g.shift(f));
+                    old = p2(a.x - b.x, a.y - b.y);
+                    let e = p2(max(old.x, -old.x), max(old.y, -old.y));
+                    let most = tower::within(&lo, p2(kx1, ky1));
+                    let (x, y) = (kx1 + e.x + 0.2, ky1 + e.y + 0.2);
+                    if e.x + e.y > 0.2 && x < most.x && y < most.y {
+                        inner = [-x, -y, x, y];
+                    } else {
+                        old = p2(0.0, 0.0);
+                    }
+                }
                 if !masonry {
-                    ring_floor(m, &slim, [kx0, ky0, kx1, ky1], z - 0.3, z);
+                    ring_floor(m, &slim, inner, z - 0.3, z);
                 }
                 let mut holes = vec![
                     [kx0 + 0.1, ky0 + 1.35, kx0 + shaft - 0.1, ky0 + 6.0],
@@ -1326,12 +1395,18 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
                     holes.push([kx0 + shaft + pass, cy - 3.25, kx1 - shaft - pass, cy - 1.52]);
                     holes.push([kx0 + shaft + pass, cy + 1.52, kx1 - shaft - pass, cy + 3.25]);
                 }
+                if inner[2] > kx1 {
+                    for q in 0..2 {
+                        let b = holes[q];
+                        holes.push([b[0] + old.x, b[1] + old.y, b[2] + old.x, b[3] + old.y]);
+                    }
+                }
                 if crowd {
                     for x in [kx1 + 6.0, kx0 - 6.0 - shaft] {
                         holes.push([x + 0.1, ky0 + 1.35, x + shaft - 0.1, ky0 + 6.0]);
                     }
                 }
-                let all = if masonry { [r.0, r.1, r.2, r.3] } else { [kx0, ky0, kx1, ky1] };
+                let all = if masonry { [r.0, r.1, r.2, r.3] } else { inner };
                 deck(m, Mat::Concrete, all, z - 0.3, z, &holes);
             }
         }
@@ -1533,8 +1608,8 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
                 }
             }
         } else {
-            match &gene {
-                Some(g) => if f >= wish.map(|w| w.podium.0).unwrap_or(0) {
+            match gene {
+                Some(g) => if f >= g.podium.0 {
                     tower::skin(m, g, &lo, &hi, z, h, f)
                 },
                 None => curtain(m, &lo, &hi, z, h, form == Form::Diagrid, f),
@@ -1566,9 +1641,11 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
         }
     }
     m.storey = floors as i32 - 1;
-    if let Some(g) = &gene {
-        tower::braces(m, g, 0.3, h);
-        return tower::crown(m, g, z);
+    if let Some(g) = gene {
+        m.frame = home;
+        tower::net(m, g, 0.3, h, g.podium.0);
+        tower::stilts(m, g, 0.3, h);
+        return tower::crown(m, g, z, rng);
     }
     m.el(Kind::Roof, "roof");
     let last = if masonry { vec![p2(prior.0, prior.1), p2(prior.2, prior.1), p2(prior.2, prior.3), p2(prior.0, prior.3)] } else { outline(form, w, d, 1.0, seed) };

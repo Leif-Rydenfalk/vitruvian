@@ -5,6 +5,7 @@
 
 use crate::kit::*;
 use crate::math::*;
+use crate::moves;
 use crate::model::*;
 use crate::planned::*;
 use crate::site;
@@ -751,7 +752,7 @@ fn fill_lot(m: &mut Model, p: &Plan, r: [f64; 4], u: Use, near: f64, a: &Asks, r
     let (w, d) = (r[2] - r[0], r[3] - r[1]);
     let (cx, cy) = ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
     let inner = [r[0] + 4.5, r[1] + 4.5, r[2] - 4.5, r[3] - 4.5];
-    let wish = tower::Wish { floors: 30, width: 34.0, core: p2(0.0, 0.0), homes: false, sides: None, twist: None, taper: None, wave: None, grid: false, reach: 1.0e9, podium: (0, 0.0, 0.0) };
+    let wish = tower::Wish { floors: 30, width: 34.0, homes: false, lock: moves::OPEN, reach: 1.0e9, podium: (0, 0.0, 0.0) };
     let mut top = 0.0;
     match u {
         Use::Tower => {
@@ -766,7 +767,7 @@ fn fill_lot(m: &mut Model, p: &Plan, r: [f64; 4], u: Use, near: f64, a: &Asks, r
                 let width = limit(30.0 + 0.22 * floors as f64 + rng.range(-3.0, 6.0), 28.0, min(hx, hy) * 1.75);
                 stand(m, p, x, y, 0.0);
                 m.tint = rng.range(-70.0, 70.0) as i8;
-                let t = made(m, &tower::Wish { floors, width, reach: min(hx, hy) * 1.25, podium: (2 + rng.below(4), hx, hy), ..wish }, rng);
+                let t = made(m, &tower::Wish { floors, width, reach: max(hx, hy) + 4.0, podium: (2 + rng.below(4), hx, hy), ..wish }, rng);
                 top = max(top, t);
             }
         }
@@ -787,7 +788,7 @@ fn fill_lot(m: &mut Model, p: &Plan, r: [f64; 4], u: Use, near: f64, a: &Asks, r
                     stand(m, p, x, y, 0.0);
                     // One design for the estate, so one seed for every tower.
                     let mut same = Rng::new(look);
-                    let t = made(m, &tower::Wish { floors: floors + rng.below(4), width: 23.0, homes: true, reach: 17.0, twist: Some(0.0), ..wish }, &mut same);
+                    let t = made(m, &tower::Wish { floors: floors + rng.below(4), width: 23.0, homes: true, reach: 17.5, lock: moves::read("single", moves::OPEN), ..wish }, &mut same);
                     top = max(top, t);
                 }
             }
@@ -807,7 +808,7 @@ fn fill_lot(m: &mut Model, p: &Plan, r: [f64; 4], u: Use, near: f64, a: &Asks, r
             patch(m, p, Mat::Paving, inner, 0.17);
             if u == Use::Mall {
                 stand(m, p, cx, cy, 0.0);
-                top = tower::podium(m, w / 2.0 - 10.0, d / 2.0 - 10.0, 4 + rng.below(3), rng);
+                top = tower::podium(m, w / 2.0 - 10.0, d / 2.0 - 10.0, 4 + rng.below(3), true, rng);
             } else {
                 // Slabs along the longer sides of the lot.
                 let turn = d > w;

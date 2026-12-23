@@ -13,6 +13,7 @@ pub mod kit;
 pub mod layout;
 pub mod math;
 pub mod model;
+pub mod moves;
 pub mod modern;
 pub mod planned;
 pub mod plants;

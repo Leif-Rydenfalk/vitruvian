@@ -316,7 +316,7 @@ pub fn street(m: &mut Model, s: &Site, half: f64, gaps: &Vec<f64>, rng: &mut Rng
         // The view of the house from the south-west stays open.
         if free && (x < -34.0 || x > 4.0) {
             let was = m.leaves;
-            m.leaves = if x > 32.0 || x < 0.0 { 420 } else { 1800 };
+            m.leaves = if x > 32.0 || x < 0.0 { 800 } else { 1800 };
             m.tree(x, s.road(x) + e * (wide + 0.8), 0.05, rng.range(6.0, 9.5), 0, rng);
             m.leaves = was;
         }
@@ -746,7 +746,7 @@ fn trees(m: &mut Model, s: &Site, rich: f64, sort: u8, room: &dyn Fn(V2) -> f64,
         // Low trees in front of the house keep it in view.
         let front = p.y < s.south + 8.0 || (p.x < (s.west + s.east) / 2.0 && p.y < (s.south + s.north) / 2.0);
         let h = min(r * 2.4 + 1.2, if front { rng.range(3.2, 5.5) } else { rng.range(4.5, 11.0) });
-        let mut free = h > 3.0;
+        let mut free = h > 3.0 && (!front || rng.chance(0.3));
         for (q, k) in set.iter() {
             free = free && dist2(p, *q) > (h + k) * 0.3 + 1.0;
         }
@@ -823,7 +823,7 @@ fn fence(m: &mut Model, s: &Site, lean: [f64; 3], modern: bool, gates: &dyn Fn(V
 /// Woods and hedgerow trees beyond the plots, thicker where noise says so.
 pub fn country(m: &mut Model, s: &Site, taken: &Vec<[f64; 4]>, sort: u8, rng: &mut Rng) {
     let was = m.leaves;
-    m.leaves = 220;
+    m.leaves = 360;
     let seed = rng.next();
     let mut set = 0;
     for _ in 0..1600 {

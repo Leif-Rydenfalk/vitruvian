@@ -12,6 +12,7 @@ mod kit;
 mod layout;
 mod math;
 mod model;
+mod moves;
 mod modern;
 mod planned;
 mod plants;

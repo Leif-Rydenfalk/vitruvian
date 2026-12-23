@@ -300,7 +300,12 @@ pub fn plan(h: &Home, effort: usize, rng: &mut Rng) -> Plans {
     }
     let first = rng.below(4);
     let mut best: Option<Plans> = None;
+    // Plans tried so far, which caps the time a hard brief may take.
+    let mut count = 0;
     for turn in 0..9 {
+        if h.shape == Shape::Free && best.is_some() && count > 12 {
+            break;
+        }
         let grow = 1.0 + 0.045 * turn as f64;
         let (ww, dd) = if turn < 4 { (w, d * grow) } else { (w * (1.0 + 0.03 * (turn - 3) as f64), d * grow) };
         let mut floors: Vec<Layout> = Vec::new();
@@ -320,12 +325,14 @@ pub fn plan(h: &Home, effort: usize, rng: &mut Rng) -> Plans {
                 floors.push(l);
                 continue;
             }
+            count += 1;
             let mut l = solve(&ask(h, f, first + turn, ww, dd, pins.clone(), wet.clone()), effort, rng);
             // Another outline may suit the rooms better.
             for again in 1..if h.shape == Shape::Free { 5 } else { 1 } {
-                if l.broken == 0 {
+                if l.broken == 0 || count > 11 {
                     break;
                 }
+                count += 1;
                 // Rooms that no door can reach ask for a hall between them.
                 let mut b = ask(h, f, first + turn + again, ww, dd, pins.clone(), wet.clone());
                 for _ in 0..(again + 1) / 2 {

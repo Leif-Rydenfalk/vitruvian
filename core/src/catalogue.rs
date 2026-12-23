@@ -13,6 +13,7 @@ use crate::planned::*;
 use crate::region;
 use crate::settle::{self, Region};
 use crate::site;
+use crate::moves;
 use crate::tower;
 
 pub struct Entry {
@@ -56,6 +57,7 @@ entries! {
     "hospital" "Hospital" "Work and public" "Any style" ("Storeys", 2, 12, 5), ("Width", 40, 100, 70), "bauhaus";
     "factory" "Sawtooth factory" "Work and public" "19th century" ("Bays", 3, 12, 7), NO, "";
     "tower" "Skyscraper" "Towers" "Designed by the engine" ("Storeys", 12, 128, 66), ("Width", 30, 70, 54), "";
+    "tower-joined" "Joined towers" "Towers" "Bridged, braided, arched" ("Storeys", 16, 110, 60), ("Width", 34, 80, 60), "";
     "tower-box" "Glass office tower" "Towers" "Since the 1950s" ("Storeys", 10, 90, 38), ("Width", 30, 70, 40), "";
     "tower-setback" "Setback skyscraper" "Towers" "New York, 1916 to 1961" ("Storeys", 24, 90, 48), ("Lot", 60, 84, 64), "art-deco";
     "tower-twist" "Twisted tower" "Towers" "Since 2005" ("Storeys", 10, 90, 54), ("Width", 34, 60, 38), "";
@@ -132,6 +134,8 @@ pub struct Spec {
     /// Rooms to add, as `library:16,gym`.
     pub rooms: String,
     /// Climate: cold, mild or dry, or empty to let the seed choose.
+    /// Design moves, materials or a design number for a tower.
+    pub moves: String,
     pub climate: String,
     /// Axis of the plan: straight, angled or curved, or empty.
     pub axis: String,
@@ -141,7 +145,7 @@ pub struct Spec {
 
 /// Reads `kind=house;style=georgian;seed=3;floors=2;width=11`.
 pub fn parse(text: &str) -> Spec {
-    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: String::new(), build: String::new(), rooms: String::new(), climate: String::new(), axis: String::new(), cut: 0.0 };
+    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: String::new(), build: String::new(), rooms: String::new(), moves: String::new(), climate: String::new(), axis: String::new(), cut: 0.0 };
     for part in text.split(';') {
         let mut it = part.splitn(2, '=');
         let key = it.next().unwrap_or("").trim();
@@ -157,6 +161,7 @@ pub fn parse(text: &str) -> Spec {
             "shape" => s.shape = value.to_string(),
             "build" => s.build = value.to_string(),
             "rooms" => s.rooms = value.to_string(),
+            "moves" => s.moves = value.to_string(),
             "climate" => s.climate = value.to_string(),
             "axis" => s.axis = value.to_string(),
             "cut" => s.cut = value.parse::<f64>().unwrap_or(0.0),
@@ -214,6 +219,7 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
     let fl = if fl < 1 { 1 } else if fl > fab.storeys { fab.storeys } else { fl };
     let mut h = home::preset(id, wide, beds, baths, fl, &extra_rooms(&spec.rooms), fab);
     match spec.shape.as_str() {
+        "free" => h.shape = home::Shape::Free,
         "block" => h.shape = home::Shape::Block,
         "L" => h.shape = home::Shape::Ell,
         "U" => h.shape = home::Shape::Yoo,
@@ -248,7 +254,7 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
         h.squeeze = 0.8;
     }
     let p = home::plan(&h, if h.shape == home::Shape::Free { 12000 } else { 9000 }, rng);
-    m.leaves = 6500;
+    m.leaves = 4500;
     m.fact("Unmet needs", format!("{}", p.broken));
     if bent > 0 {
         // Turn no more sharply than the depth of the plan allows.
@@ -421,23 +427,28 @@ pub fn build(spec: &Spec) -> Option<Model> {
             m.ground(60.0, Mat::Paving);
             modern::factory(m, fl)
         }
-        "tower" | "tower-box" | "tower-twist" | "tower-taper" | "tower-round" | "tower-diagrid" | "tower-triangle" | "tower-organic" | "tower-homes" => {
-            let free = tower::Wish { floors: fl, width: wide, core: p2(0.0, 0.0), homes: id == "tower-homes", sides: None, twist: None, taper: None, wave: None, grid: false, reach: 1.0e9, podium: if id == "tower" { (3 + rng.below(3), wide * 0.5 + 15.0, wide * 0.5 + 13.0) } else { (0, 0.0, 0.0) } };
-            let hand = if rng.chance(0.5) { 1.0 } else { -1.0 };
-            let w = match id {
-                "tower-box" => tower::Wish { sides: Some(4), twist: Some(0.0), taper: Some(0.0), wave: Some(0.0), ..free },
-                "tower-twist" => tower::Wish { sides: Some(3 + rng.below(4)), twist: Some(hand * rng.range(1.2, 2.6)), wave: Some(0.0), ..free },
-                "tower-taper" => tower::Wish { twist: Some(0.0), taper: Some(rng.range(0.3, 0.5)), ..free },
-                "tower-round" => tower::Wish { sides: Some(0), twist: Some(0.0), wave: Some(0.0), ..free },
-                "tower-diagrid" => tower::Wish { sides: Some([0, 4, 6][rng.below(3)]), grid: true, ..free },
-                "tower-triangle" => tower::Wish { sides: Some(3), ..free },
-                "tower-organic" => tower::Wish { sides: Some(0), wave: Some(rng.range(0.08, 0.17)), ..free },
-                _ => free,
+        "tower" | "tower-box" | "tower-twist" | "tower-taper" | "tower-round" | "tower-diagrid" | "tower-triangle" | "tower-organic" | "tower-homes" | "tower-joined" => {
+            let set = match id {
+                "tower-box" => "square,prism,upright,whole,single",
+                "tower-twist" => ["twist,single", "wring,single", "fan,single", "ease,single"][rng.below(4)],
+                "tower-taper" => ["taper,upright", "needle,upright", "bell,upright", "bottle,upright"][rng.below(4)],
+                "tower-round" => ["circle", "ellipse", "squircle"][rng.below(3)],
+                "tower-diagrid" => ["diagrid", "braces", "honeycomb", "cells"][rng.below(4)],
+                "tower-triangle" => "triangle",
+                "tower-organic" => ["curl", "coil", "snake", "sway"][rng.below(4)],
+                "tower-joined" => ["skybridge", "ladder", "kiss", "arch", "braid", "triple-braid", "skydeck", "family", "fork", "ring", "vines"][rng.below(11)],
+                _ => "",
             };
-            let keep = wide * 0.5 + 24.0;
+            let w = tower::Wish {
+                floors: fl, width: wide, homes: id == "tower-homes", lock: moves::read(&spec.moves, moves::read(set, moves::OPEN)), reach: wide * 1.35 + 12.0,
+                podium: (2 + rng.below(3), wide * 0.5 + 15.0, wide * 0.5 + 13.0),
+            };
             m.place(0.0, 0.0, 0.0, 0.0);
             let t = made(m, &w, rng);
             m.look_at_rooms(t);
+            // The lot is as large as the group needs.
+            let b = m.focus.unwrap_or([-40.0, -40.0, 0.0, 40.0, 40.0, t]);
+            let keep = max(wide * 0.5 + 24.0, max(max(-b[0], b[3]), max(-b[1], b[4])) + 14.0);
             let (_, _) = city::build(m, &city::Asks { x: 210.0, y: 210.0, high: fl * 2 / 3, old: 0.2, flyover: false, keep }, rng);
             t
         }

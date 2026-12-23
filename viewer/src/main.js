@@ -39,6 +39,8 @@ const spec = {
   baths: Number.parseInt(start.baths) || 0,
   shape: start.shape ?? '',
   build: start.build ?? '',
+  climate: start.climate ?? '',
+  axis: start.axis ?? '',
   rooms: start.rooms ?? '',
 }
 let entry
@@ -80,10 +82,10 @@ $('#find').oninput = ev => {
   }
   head.hidden = !any
 }
-for (const s of styles) $('#style').add(new Option(s[0].toUpperCase() + s.slice(1).replace('-', ' '), s))
+for (const s of styles) $('#style').add(new Option(s === 'invented' ? 'Designed for this one' : s[0].toUpperCase() + s.slice(1).replace('-', ' '), s))
 
 function choose(id) {
-  Object.assign(spec, { kind: id, style: '', seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: '', build: '', rooms: '' })
+  Object.assign(spec, { kind: id, style: '', seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: '', build: '', climate: '', axis: '', rooms: '' })
   make(false)
 }
 
@@ -105,7 +107,7 @@ const request = () => Object.fromEntries(Object.entries(spec).filter(([k, v]) =>
   if (k === 'style') return styled(entry)
   if (k === 'floors' || k === 'width') return entry[k][0]
   if (k === 'beds' || k === 'baths') return planned(entry)
-  if (['shape', 'build', 'rooms'].includes(k)) return isHouse(entry)
+  if (['shape', 'build', 'climate', 'axis', 'rooms'].includes(k)) return isHouse(entry)
   return true
 }))
 
@@ -122,7 +124,7 @@ async function make(keep) {
     $(`#${k}`).value = spec[k] || ''
     $(`#${k}-box`).hidden = !planned(entry)
   }
-  for (const k of ['shape', 'build']) $(`#${k}`).value = spec[k]
+  for (const k of ['shape', 'build', 'climate', 'axis']) $(`#${k}`).value = spec[k]
   drawExtras()
   const now = ++turn
   const wanted = request()
@@ -232,7 +234,7 @@ for (const k of ['beds', 'baths']) $(`#${k}`).onchange = e => {
   spec[k] = Number(e.target.value) || 0
   make(true)
 }
-for (const k of ['shape', 'build']) $(`#${k}`).onchange = e => {
+for (const k of ['shape', 'build', 'climate', 'axis']) $(`#${k}`).onchange = e => {
   spec[k] = e.target.value
   make(true)
 }

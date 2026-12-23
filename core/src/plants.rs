@@ -162,7 +162,7 @@ impl Model {
         }
         let heart = p3(x, y, z + h * 0.6);
         let n = if self.leaves > 0 { self.leaves } else { 84 };
-        let size = if near { 0.15 + 0.004 * h } else { h * 0.15 * root(84.0 / n as f64) * 1.15 };
+        let size = if near { (0.15 + 0.004 * h) * min(1.5, root(4500.0 / n as f64)) } else { h * 0.13 * root(84.0 / n as f64) };
         let spread = if near { h * 0.055 + 0.1 } else { h * 0.09 };
         for i in 0..n {
             let t = tips[i % tips.len()];

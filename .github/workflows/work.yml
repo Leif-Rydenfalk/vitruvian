@@ -22,13 +22,16 @@ jobs:
         with: { name: site, path: viewer/dist }
   plans:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { share: [0, 1, 2, 3, 4, 5] }
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - run: cargo run --release -p vitruvian --example check
+      - run: cargo run --release -p vitruvian --example check ${{ matrix.share }} 6
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: plans, path: out }
+        with: { name: 'plans-${{ matrix.share }}', path: out }
   tests:
     runs-on: ubuntu-latest
     steps:

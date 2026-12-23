@@ -40,6 +40,10 @@ pub const MATS: [(Mat, &str, u32); 60] = [
     (Mat::Mosaic, "mosaic", 0xc9bca2), (Mat::SignBlue, "sign", 0x1c4f9c),
 ];
 
+pub fn mat_name(m: Mat) -> &'static str {
+    MATS[m as usize].1
+}
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Kind {
     Wall, Slab, Column, Beam, Roof, Stair, Elevator, Door, Window, Railing, Vault, Ornament,

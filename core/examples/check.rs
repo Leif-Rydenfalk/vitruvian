@@ -1,6 +1,7 @@
 //! Builds a sample of every type on all cores. Prints the needs that are not
 //! met, failed checks, size and time, and writes the plans of the houses to
-//! `out/`. Fails if a build panics.
+//! `out/`. Fails if a build panics. `check 1 4` takes the second of four
+//! shares of the work.
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
@@ -15,6 +16,10 @@ fn main() {
         for seed in 1..if HOUSES.contains(&e.id) { 7 } else { 3 } {
             jobs.push((e.id, seed));
         }
+    }
+    let args: Vec<usize> = std::env::args().skip(1).filter_map(|a| a.parse().ok()).collect();
+    if let [share, of] = args[..] {
+        jobs = jobs.into_iter().enumerate().filter(|(i, _)| i % of == share).map(|(_, j)| j).collect();
     }
     let (next, lines, bad) = (AtomicUsize::new(0), Mutex::new(Vec::new()), AtomicUsize::new(0));
     std::thread::scope(|s| {
@@ -46,7 +51,7 @@ fn main() {
     });
     let mut lines = lines.into_inner().expect("threads are done");
     lines.sort();
-    std::fs::write("out/checks.txt", lines.join("\n") + "\n").expect("list is written");
+    std::fs::write(format!("out/checks-{}.txt", args.first().unwrap_or(&0)), lines.join("\n") + "\n").expect("list is written");
     println!("{}", lines.join("\n"));
     if bad.into_inner() > 0 {
         std::process::exit(1);
