@@ -559,7 +559,7 @@ fn tower_foot(m: &mut Model, c: &Cloth, t: V2, z0: f64, zc: f64) {
 
 /// Plans a round floor. A hall in the middle opens to the tower; the rooms
 /// fan out from it, each with its own share of the view.
-fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: f64, rooms: &[Slice], tower: V2, ground: bool, solid: &dyn Fn(V2) -> bool, rng: &mut Rng) {
+fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: f64, rooms: &[Slice], tower: V2, ground: bool, solid: &dyn Fn(V2) -> bool, rng: &mut Rng) -> Vec<(f64, f64)> {
     let n = inner.len();
     let mut least = 1.0e9;
     for i in 0..24 {
@@ -622,6 +622,7 @@ fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: 
     m.check("corridor.width", 2.4, 1.118, false);
     let mut ids = Vec::new();
     let mut lit = Vec::new();
+    let mut bright = Vec::new();
     for i in 0..list.len() {
         let (a, b) = (turn[i], turn[i + 1]);
         let mut edge = vec![at(b, hub), at(a, hub)];
@@ -629,17 +630,20 @@ fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: 
             let t = lerp(a, b, k as f64 / 12.0);
             edge.push(at(t, reach(inner, back, t)));
         }
+        let name = list[i].0;
+        let live = matches!(name, "living room" | "dining room" | "kitchen" | "bedroom" | "main bedroom" | "study" | "music room" | "family room");
+        if live {
+            bright.push((a, b));
+        }
         let mut glass_ = 0.0;
         for k in 0..n {
             let (q, r) = (inner[k], inner[(k + 1) % n]);
             let w = arctan((q.y + r.y) / 2.0 - back.y, (q.x + r.x) / 2.0 - back.x);
             let w = if w < a { w + TAU } else { w };
-            if w < b && !solid(q) {
+            if w < b && (live || !solid(q)) {
                 glass_ += dist2(q, r) * (clear - 0.2);
             }
         }
-        let name = list[i].0;
-        let live = matches!(name, "living room" | "dining room" | "kitchen" | "bedroom" | "main bedroom" | "study" | "music room" | "family room");
         let load = if live || name == "laboratory" || name == "gym" || name == "home cinema" { 18.58 } else { 0.0 };
         let (ra, rb) = (reach(inner, back, a), reach(inner, back, b));
         let s = shape(m, name, [at(a, hub), at(a, ra), at(b, rb), at(b, hub)], area(&edge), load, live);
@@ -780,6 +784,7 @@ fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: 
     }
     m.el(Kind::Furniture, "ring lamp");
     m.tube(Mat::Lamp, back.x, back.y, hub * 0.5, hub * 0.5 + 0.09, z + clear - 0.4, z + clear - 0.34, 40, 0.0, TAU);
+    bright
 }
 
 /// The cliff house: decks one above another, each a hall with rooms that fan
@@ -806,6 +811,12 @@ fn cliff_house(m: &mut Model, l: &Land, c: &Cloth, sort: usize, water: usize, to
         ring(m, if f == 0 { Mat::FloorStone } else { Mat::FloorWood }, &moved(&p, back, 0.02), &inner, d.z + 0.03);
         let clear = h - 0.95;
         let shut = |v: V2| v.y > d.at.y + d.r * 0.42;
+        // Rooms to live in have glass even on the side of the rock.
+        let bright = if full { fan_plan(m, c, &inner, back, d.z, clear, plans[f], tower, f == 0, &shut, rng) } else { Vec::new() };
+        let shut = |v: V2| {
+            let a = arctan(v.y - back.y, v.x - back.x);
+            shut(v) && !bright.iter().any(|r| (a > r.0 && a < r.1) || (a + TAU > r.0 && a + TAU < r.1))
+        };
         glass(m, c, &inner, d.z, clear, &shut, &|v| dist2(v, tower) < 6.5 || dist2(v, p2(tower.x + 2.6, tower.y - 6.0)) < 1.5);
         if f < 2 {
             // Its roof reaches past the deck above and is planted.
@@ -838,9 +849,6 @@ fn cliff_house(m: &mut Model, l: &Land, c: &Cloth, sort: usize, water: usize, to
                     m.block(c.pale, &q, -0.02, q.l + 0.02, 0.0, 0.12, d.z, d.z + 0.1);
                 }
             }
-        }
-        if full {
-            fan_plan(m, c, &inner, back, d.z, clear, plans[f], tower, f == 0, &shut, rng);
         }
     }
     // Ribs of concrete lean out of the cliff under the lowest deck.
