@@ -19,6 +19,7 @@ pub mod furnish;
 pub mod fuse;
 pub mod grammar;
 pub mod hall;
+pub mod landmark;
 pub mod historic;
 pub mod home;
 pub mod kit;

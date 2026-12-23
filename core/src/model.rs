@@ -15,10 +15,12 @@ pub enum Mat {
     Section, Tatami, Blossom, Mosaic, SignBlue,
     /// Coated glass of tall buildings, which mirrors the sky.
     Glazing,
+    /// Bright, brushed sheet metal.
+    Titanium,
 }
 
 /// Name and base colour (sRGB). A renderer may ignore the colour.
-pub const MATS: [(Mat, &str, u32); 61] = [
+pub const MATS: [(Mat, &str, u32); 62] = [
     (Mat::Stone, "stone", 0x9d968a), (Mat::Limestone, "limestone", 0xd3c7ab), (Mat::Marble, "marble", 0xe6e2d8),
     (Mat::Brick, "brick", 0x9a4f38), (Mat::Plaster, "plaster", 0xe4d8c0), (Mat::Concrete, "concrete", 0xa9a8a3),
     (Mat::Timber, "timber", 0xa9794a), (Mat::DarkTimber, "dark timber", 0x4a3526), (Mat::Thatch, "thatch", 0xa48a57),
@@ -40,6 +42,7 @@ pub const MATS: [(Mat, &str, u32); 61] = [
     (Mat::Curtain, "curtain", 0xd8d0c0), (Mat::Oak, "oak", 0xb08a5b),
     (Mat::Section, "section", 0x33302d), (Mat::Tatami, "tatami", 0xb9b07a), (Mat::Blossom, "blossom", 0xc8417e),
     (Mat::Mosaic, "mosaic", 0xc9bca2), (Mat::SignBlue, "sign", 0x1c4f9c), (Mat::Glazing, "coated glass", 0x9db9c6),
+    (Mat::Titanium, "titanium", 0xc3c5c4),
 ];
 
 pub fn mat_name(m: Mat) -> &'static str {

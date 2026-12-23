@@ -18,6 +18,7 @@ mod furnish;
 mod fuse;
 mod grammar;
 mod hall;
+mod landmark;
 mod historic;
 mod home;
 mod kit;
