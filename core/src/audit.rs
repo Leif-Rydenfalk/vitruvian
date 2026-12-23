@@ -84,11 +84,6 @@ pub fn audit(m: &mut Model, business: bool, se: bool) {
             // or 3. The bounds already hold the third that a sprinklered
             // compartment is allowed.
             let shop = m.spaces[s].load > 5.0 && m.spaces[s].load < 6.0;
-            if best > if shop { 40.0 } else { 60.0 } {
-                let name = m.spaces[s].name.clone();
-                let st = m.spaces[s].storey;
-                m.fact("FAR", format!("{} {} {}", name, st, best as i64));
-            }
             if shop {
                 m.check("se.exit.travel.shop", best, 40.0, true);
             } else {

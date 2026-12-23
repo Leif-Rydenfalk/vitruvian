@@ -1525,6 +1525,8 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
                         m.cube(Mat::Concrete, u.a, c0, z + 0.001, u.b, c1, z + 0.02);
                     }
                     if outer > 7.0 {
+                        // Shallow enough that nobody walks too far to a door.
+                        let outer = min(outer, 11.5);
                         let (o0, o1) = if side > 0.0 { (c1, c1 + outer) } else { (c0 - outer, c0) };
                         let street = f == 0;
                         let back = m.space(if street { "street shop" } else { "stock room" }, u.a, o0, u.b, o1, clear, if street { u.load } else { 0.0 }, false);
@@ -2333,7 +2335,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
             for s in [-1.0, 1.0] {
                 let far = least_reach(&q.out, q.xa, q.xb, s > 0.0) - 0.45;
                 m.el(Kind::Roof, "seam roof");
-                top = max(top, m.hip(d.roof, q.xa, min(s * yc, s * far), q.xb, max(s * yc, s * far), z, 0.3, 0.5));
+                top = max(top, m.hip(d.roof, q.xa, min(s * yc, s * far), q.xb, max(s * yc, s * far), z, 0.42, 0.5));
             }
         }
         5 => {
