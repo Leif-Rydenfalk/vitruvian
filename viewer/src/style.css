@@ -74,6 +74,9 @@ h1, h2, h3 { font-weight: 640; }
 .note { color: var(--graphite); font-size: 12.5px; line-height: 1.46; max-width: 56ch; }
 .note.bad { color: var(--cut); }
 .count { color: var(--graphite); font-variation-settings: 'wdth' 70; font-weight: 500; font-size: 12px; }
+.drawer h3 .count, #merged-body h4 .count { font-size: 11px; }
+/* A heading that takes focus when its drawer opens is not a control: no ring. */
+[tabindex='-1']:focus { outline: none; }
 
 /* The paper itself. */
 #stage { position: fixed; inset: 0; overflow: hidden; }
@@ -241,7 +244,7 @@ select { padding: 4px 6px; }
 .balance span:first-child i { background: var(--cut); }
 .book > .fine { grid-column: 1 / -1; display: grid; gap: 5px; padding: 6px 0 2px 10px; border-left: 2px solid var(--rule); }
 .book > .fine label { font-size: 12px; }
-#book-why { justify-self: start; }
+#book-why, #as-book-go { justify-self: start; }
 
 /* Each argument between the books, and how it ended. */
 .verdict { grid-template-columns: 1fr 34%; }

@@ -204,6 +204,8 @@ export function initSheet(app) {
   // ---- the keys ----------------------------------------------------------
   $('#help-body').append(
     el('p', {}, 'Vitruvian generates buildings and settlements from rules and a seed. Nothing is drawn by hand and no mesh or photograph is shipped with it: every picture here, thumbnails included, is made by the engine in this browser.'),
+    el('h3', {}, 'Merging rules'),
+    el('p', {}, 'A building type is a book: what it wants, how much, and why. A castle wants walls that stop a stone; a modern villa wants thin planes. Open Merge, put two to six books on the shelf, and the engine builds the one building that answers all of them at once — arguing each wish out and writing down how it was settled. Weigh a book higher and it wins more of those arguments.'),
     el('h3', {}, 'Keys'),
     el('dl', {}, ...KEYS.flatMap(([k, what]) => [el('dt', {}, k), el('dd', {}, what)])),
     el('h3', {}, 'Honest wording'),

@@ -243,6 +243,18 @@ export function initCompose(app) {
   const recipe = () => (spec.parts ? spec.parts.split(',').filter(Boolean) : written().split(',').filter(Boolean))
 
   function drawGrafts() {
+    // Some types are also books of rules, under the same name. Where the name
+    // matches, the type on screen really is the book, so the offer is honest.
+    const asBook = books.find(b => b[0] === spec.kind && b[1] === entries.find(e => e.id === spec.kind)?.name)
+    $('#as-book').hidden = !asBook
+    if (asBook) {
+      const rest = books.filter(b => b[0] !== asBook[0])
+      const other = rest[(spec.seed + asBook[0].length) % rest.length]
+      $('#as-book-note').textContent = `Joining puts two buildings on one site. Merging puts both books of rules into one building: the ${asBook[1].toLowerCase()} and the ${other[1].toLowerCase()} argue out every wish, and what they settle on is what gets built.`
+      $('#as-book-go').textContent = `Merge with the ${other[1].toLowerCase()}`
+      $('#as-book-go').onclick = () =>
+        app.choose('merged', { rules: spec.rules, parts: `${asBook[0]}*1,${other[0]}*1` })
+    }
     $('#graft').hidden = spec.kind === 'merged'
     if ($('#graft').hidden) return
     const host = entries.find(e => e.id === spec.kind)
