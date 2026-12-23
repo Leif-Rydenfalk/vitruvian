@@ -35,6 +35,7 @@ pub fn use_of(name: &str) -> u8 {
 
 /// The finishes of one room: what the shell is made of and which patterns it
 /// wears. Drawn from the look, the use, the size and the wealth.
+#[derive(Clone)]
 pub struct Scheme {
     pub look: Look,
     /// 0 plain, 1 palatial.

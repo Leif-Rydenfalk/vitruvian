@@ -137,6 +137,10 @@ pub struct Room {
     pub ceiled: bool,
     /// The least clear floor left in front of any piece in the room.
     pub least: f64,
+    /// Looks whose rules are merged here, each with its weight, and whether
+    /// the first keeps the shell and the second the furniture.
+    pub mates: Vec<(Look, f64)>,
+    pub fill: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -160,7 +164,7 @@ impl Room {
         }
         let i = |o: bool| if o { 0.2 } else { 0.08 };
         let r = [r[0] + i(out[3]), r[1] + i(out[0]), r[2] - i(out[1]), r[3] - i(out[2])];
-        Room { r, z, h, out, solid: Vec::new(), clear, ways, wins: Vec::new(), look, wealth: wealth_of(look), ceiled: true, least: 9.0 }
+        Room { r, z, h, out, solid: Vec::new(), clear, ways, wins: Vec::new(), look, wealth: wealth_of(look), ceiled: true, least: 9.0, mates: Vec::new(), fill: false }
     }
 
     pub fn bar_off(&mut self, r: [f64; 4]) {
@@ -2224,9 +2228,24 @@ pub fn furnish(m: &mut Model, name: &str, room: &mut Room, rng: &mut Rng) {
     if area < 0.8 || rw < 0.5 || rd < 0.5 {
         return;
     }
-    let s = decor::scheme(look, name, area, room.h, room.wealth, rng);
+    let mut f = f;
+    let mut s = decor::scheme(look, name, area, room.h, room.wealth, rng);
+    let mut inner = None;
+    if room.mates.len() > 1 {
+        let (shell, feel, scheme, verdicts) = crate::looks::settle(room, name, area, rng);
+        s = shell;
+        f = feel;
+        inner = Some(scheme);
+        m.merged = verdicts;
+    }
     let p = decor::purse(m, area);
     decor::shell(m, room, &s, &p, rng);
+    // The shell is up. In a room of merged looks, what stands in it may
+    // follow another book from here on.
+    if let Some(scheme) = inner {
+        room.look = scheme.look;
+        s = scheme;
+    }
     for _ in room.ways.iter() {
         m.check("furnish.door", 0.95, 0.9, false);
     }

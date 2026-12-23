@@ -682,7 +682,7 @@ const ROOMS: &[Move] = &[
     ("in-utility", "Utility room", 0), ("in-dressing", "Dressing room", 0), ("in-hall", "Entrance hall", 0), ("in-reception", "Reception", 0),
     ("in-music", "Music room", 1), ("in-pool", "Vaulted pool", 2), ("in-guard", "Guard room", 1), ("in-pantry", "Pantry", 0),
 ];
-const LOOKS: &[Move] = &[
+pub const LOOKS: &[Move] = &[
     ("as-gothic", "Dark Gothic", 2), ("as-medieval", "Medieval", 1), ("as-renaissance", "Renaissance", 1), ("as-baroque", "Baroque", 2),
     ("as-victorian", "Victorian", 1), ("as-deco", "Art deco", 1), ("as-midcentury", "Mid-century", 0), ("as-minimal", "Minimal", 0),
     ("as-japanese", "Japanese", 1), ("as-nordic", "Nordic", 0), ("as-industrial", "Industrial", 1), ("as-villa", "Luxury villa", 1),
@@ -771,6 +771,21 @@ fn read(p: &Vec<usize>, wide: f64) -> (&'static str, Look, f64, f64, f64, f64) {
 /// One furnished room, built by itself: a floor, four walls with a door and
 /// windows, a ceiling, and everything the room's own rules put inside.
 pub fn build(m: &mut Model, text: &str, wide: f64, rng: &mut Rng) -> f64 {
+    one(m, text, Vec::new(), wide, rng)
+}
+
+/// The same room under the rules of two to four looks at once.
+pub fn merged(m: &mut Model, parts: &str, text: &str, wide: f64, rng: &mut Rng) -> f64 {
+    let mates = crate::looks::read(parts, rng);
+    let i = crate::looks::ORDER.iter().position(|l| *l == mates[0].0).unwrap_or(0);
+    let mut words = format!("{},{}", text, LOOKS[i].0);
+    if !text.contains("-room") {
+        words.push_str(",palatial-room");
+    }
+    one(m, &words, mates, wide, rng)
+}
+
+fn one(m: &mut Model, text: &str, mates: Vec<(Look, f64)>, wide: f64, rng: &mut Rng) -> f64 {
     let p = GRAMMAR.design(&GRAMMAR.read(text), &fit, rng);
     GRAMMAR.describe(m, &p);
     let (name, look, w, d, rich, h) = read(&p, wide);
@@ -847,7 +862,19 @@ pub fn build(m: &mut Model, text: &str, wide: f64, rng: &mut Rng) -> f64 {
     m.frame = fr;
     let ways = vec![(false, 0.0, du + dw / 2.0, dw)];
     let mut room = Room::new([0.0, 0.0, w, d], 0.0, h, [false, false, true, false], ways, look).glazed(wins).worth(rich);
+    if mates.len() > 1 {
+        room.fill = text.split(',').any(|w| w.trim() == "fill");
+        let names: Vec<String> = mates.iter().map(|l| LOOKS[crate::looks::ORDER.iter().position(|x| *x == l.0).unwrap_or(0)].1.to_string()).collect();
+        m.fact("Merged from", names.join(" + "));
+        m.fact("Way of merging", crate::looks::WAYS[if room.fill { 1 } else { 0 }].1.to_string());
+        room.mates = mates;
+    }
     furnish(m, name, &mut room, rng);
+    if room.mates.len() > 1 {
+        let count = |k: &str| m.merged.iter().filter(|v| v.kind == k).count();
+        let line = format!("{} agree, {} went to one of them, {} met in between", count("agree"), count("move"), count("meet"));
+        m.fact("Rules merged", line);
+    }
     m.check("furnish.route", room.least, 0.3, false);
     // One room has no outside worth looking at, so the visitor starts inside
     // it: just within the door, at eye height, looking the length of the room.

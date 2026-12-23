@@ -190,6 +190,24 @@ pub fn catalogue_json() -> String {
         text(&mut o, w.2);
         o.push(']');
     }
+    o.push_str("],\"looks\":[");
+    for (i, l) in crate::chamber::LOOKS.iter().enumerate() {
+        o.push_str(if i > 0 { ",[" } else { "[" });
+        text(&mut o, l.0);
+        o.push(',');
+        text(&mut o, l.1);
+        o.push(']');
+    }
+    o.push_str("],\"mixes\":[");
+    for (i, w) in crate::looks::WAYS.iter().enumerate() {
+        o.push_str(if i > 0 { ",[" } else { "[" });
+        text(&mut o, w.0);
+        o.push(',');
+        text(&mut o, w.1);
+        o.push(',');
+        text(&mut o, w.2);
+        o.push(']');
+    }
     o.push_str("],\"chapters\":[");
     for (i, c) in crate::book::CHAPTERS.iter().enumerate() {
         if i > 0 {
