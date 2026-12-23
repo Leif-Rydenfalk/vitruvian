@@ -182,6 +182,8 @@ pub struct Model {
     pub spots: Vec<(&'static str, V2, V2)>,
     /// The part that a picture should show: two corners, or nothing.
     pub focus: Option<[f64; 6]>,
+    /// Ways through the grounds, from the garden door to a named place.
+    pub walks: Vec<(&'static str, Vec<V2>)>,
     marks: Vec<usize>,
 }
 
@@ -197,7 +199,7 @@ impl Model {
             title: String::new(), bufs, elems: Vec::new(), spaces: Vec::new(), doors: Vec::new(),
             storeys: Vec::new(), checks: Vec::new(), plan: Vec::new(), facts: Vec::new(),
             frame: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 },
-            storey: 0, tint: 0, lod: 0, leaves: 0, sash: Mat::Timber, lining: None, cut: 1.0e9, axis: Vec::new(), base: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 }, spots: Vec::new(), focus: None, marks,
+            storey: 0, tint: 0, lod: 0, leaves: 0, sash: Mat::Timber, lining: None, cut: 1.0e9, axis: Vec::new(), base: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 }, spots: Vec::new(), focus: None, walks: Vec::new(), marks,
         }
     }
 

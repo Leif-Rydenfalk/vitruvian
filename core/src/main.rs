@@ -6,7 +6,9 @@ mod bridge;
 mod catalogue;
 mod city;
 mod dwell;
+mod estate;
 mod examples;
+mod exchange;
 mod export;
 mod folk;
 mod furnish;
@@ -15,6 +17,7 @@ mod historic;
 mod home;
 mod kit;
 mod layout;
+mod living;
 mod math;
 mod metro;
 mod model;
@@ -96,9 +99,19 @@ fn main() {
                 "ifc" => export::ifc(&model),
                 "json" => export::meta_json(&model),
                 "svg" => export::plan_svg(&model, storey),
+                "dxf" => exchange::dxf(&model),
+                "stl" => String::new(),
+                "usda" => exchange::usda(&model),
+                "gbxml" => exchange::gbxml(&model),
+                "cityjson" => exchange::cityjson(&model),
+                "rooms.csv" => exchange::rooms_csv(&model),
+                "bill.csv" => exchange::bill_csv(&model),
+                "report" => exchange::report(&model),
+                "living" => exchange::living_json(&model),
                 _ => continue,
             };
-            if std::fs::write(&path, body.as_bytes()).is_err() {
+            let bytes = if key == "stl" { exchange::stl(&model) } else { body.into_bytes() };
+            if std::fs::write(&path, &bytes).is_err() {
                 println!("could not write {}", path);
                 std::process::exit(1);
             }

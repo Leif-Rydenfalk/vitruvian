@@ -173,3 +173,31 @@ fn sound(ask: &str) {
         assert_eq!(c.failed, 0, "{ask} breaks {}: {}", c.rule, c.worst);
     }
 }
+
+#[test]
+fn estates_live_and_export() {
+    for seed in 1..=8 {
+        let m = build(&format!("kind=estate;seed={seed}"));
+        let day = vitruvian::living::day(&m);
+        assert!(day.len() > 3, "nobody lives on estate {seed}");
+        for p in &day {
+            assert!(p.acts.len() > 6, "{} has nothing to do on estate {seed}", p.name);
+            assert!(p.line.windows(2).all(|w| w[0][0] <= w[1][0]), "{} travels back in time", p.name);
+            assert!(p.far > 40.0 && p.far < 6000.0, "{} walks {} m on estate {seed}", p.name, p.far);
+        }
+    }
+    use vitruvian::exchange as x;
+    for ask in ["kind=estate;seed=2", "kind=house;seed=3", "kind=office", "kind=temple-doric", "kind=bridge"] {
+        let m = build(ask);
+        assert!(x::dxf(&m).ends_with("0\nEOF\n"));
+        assert_eq!(x::stl(&m).len(), 84 + 50 * m.triangles());
+        assert!(x::usda(&m).matches('{').count() == x::usda(&m).matches('}').count());
+        let g = x::gbxml(&m);
+        assert_eq!(g.matches("<Surface ").count(), g.matches("</Surface>").count());
+        assert_eq!(g.matches("<Space ").count(), m.spaces.len());
+        assert!(!g.contains("NaN") && !x::cityjson(&m).contains("NaN"));
+        assert_eq!(x::rooms_csv(&m).lines().count(), m.spaces.len() + 1);
+        assert!(x::bill_csv(&m).lines().count() > 2);
+        assert!(x::report(&m).contains("Not looked at"));
+    }
+}

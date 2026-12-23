@@ -205,7 +205,7 @@ fn lattice(m: &mut Model, mat: Mat, a: V3, b: V3, w: f64) {
 }
 
 /// A field of solar cells on a frame, in the plane of two directions.
-fn panel(m: &mut Model, o: V3, x: V3, y: V3, w: f64, h: f64) {
+pub fn panel(m: &mut Model, o: V3, x: V3, y: V3, w: f64, h: f64) {
     let (nx, ny) = (max(1.0, min(12.0, ceil(w / max(h, w) * 12.0))) as usize, max(1.0, min(12.0, ceil(h / max(h, w) * 12.0))) as usize);
     let n = unit(cross(x, y));
     let at = |i: f64, j: f64, z: f64| add(o, add(mul(x, w * (i - 0.5)), add(mul(y, h * (j - 0.5)), mul(n, z))));

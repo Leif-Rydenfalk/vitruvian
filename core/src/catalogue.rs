@@ -17,6 +17,8 @@ use crate::modern;
 use crate::planned::*;
 use crate::region;
 use crate::settle::{self, Region};
+use crate::estate;
+use crate::living;
 use crate::site;
 use crate::space;
 use crate::moves;
@@ -46,6 +48,7 @@ macro_rules! entries {
 entries! {
     "house" "House" "Houses" "Any style" ("Storeys", 1, 4, 2), ("Width", 7, 24, 13), "invented";
     "luxury" "Luxury villa" "Houses" "Any style" ("Storeys", 1, 3, 2), ("Width", 16, 34, 23), "invented";
+    "estate" "Villa estate" "Houses" "House, guest houses, pool, gardens and gates" ("Storeys", 1, 3, 2), ("Plot, m", 60, 140, 84), "invented";
     "farmhouse" "Farmhouse" "Houses" "Any style" ("Storeys", 1, 3, 2), ("Width", 9, 24, 14), "invented";
     "student-house" "Luxury student residence" "Houses" "Any style" ("Storeys", 2, 5, 4), ("Width", 14, 26, 19), "invented";
     "hall-house" "Medieval hall house" "Houses" "England, 15th century" ("Storeys", 1, 2, 2), ("Width", 13, 24, 17), "half-timbered";
@@ -228,7 +231,9 @@ const SHAPES: [home::Shape; 5] = [home::Shape::Free, home::Shape::Block, home::S
 
 /// A house on its plot, from the constraints in the request.
 fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &mut Rng) -> f64 {
-    let id = spec.kind.as_str();
+    let land = if spec.kind == "estate" { wide } else { 0.0 };
+    let id = if land > 0.0 { "luxury" } else { spec.kind.as_str() };
+    let wide = if land > 0.0 { limit(land * 0.26, 17.0, 31.0) } else { wide };
     let some = |v: i32, usual: i32, most: i32| (if v <= 0 { usual } else if v > most { most } else { v }) as usize;
     let beds = some(spec.beds, if id == "luxury" { 5 } else if id == "farmhouse" { 4 } else { 3 }, 9);
     let baths = some(spec.baths, if id == "luxury" { 4 } else { 2 }, 9);
@@ -383,6 +388,23 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
     m.look_at_rooms(t);
     let sort = if st.name == "nordic" || snow > 0.6 { 1 } else if snow < 0.15 { 2 } else { 0 };
     let rich = if id == "luxury" { 0.75 + 0.25 * rng.unit() } else if id == "student-house" { 0.4 } else { rng.unit() * 0.5 };
+    if land > 0.0 {
+        // The grounds have a number too: the villa counts fastest.
+        let mut text = spec.moves.clone();
+        for w in spec.moves.split(',') {
+            if let Ok(n) = w.trim().parse::<u64>() {
+                text = format!("{}", (if n > 0 { n - 1 } else { 0 }) / dwell::count() + 1);
+            }
+        }
+        let (s, p) = estate::lay(m, &text, st, &h, land, sort, rng);
+        for f in m.facts.iter_mut() {
+            if f.0 == "Design number" {
+                f.1 = format!("{} of {}", (estate::GRAMMAR.number(&p) - 1) * dwell::count() + dwell::number(&picks), estate::GRAMMAR.count() * dwell::count());
+            }
+        }
+        site::country(m, &s, &Vec::new(), sort, rng);
+        return t;
+    }
     let s = site::plot(m, st.ratio > 0.5, rich, sort, rng);
     // Neighbours, each designed in its turn, seen from outside.
     let mut taken: Vec<[f64; 4]> = Vec::new();
@@ -795,6 +817,9 @@ pub fn build(spec: &Spec) -> Option<Model> {
         m.checks.clear();
     } else {
         audit(m, business);
+        if e.group == "Houses" {
+            living::note(m);
+        }
     }
     // The highest point that was built, spires and towers included.
     let mut top = 0.0;

@@ -94,6 +94,9 @@ pub fn audit(m: &mut Model, business: bool) {
             m.check("room.side", side, 2.134, false);
             m.check("room.height", high, 2.134, false);
             m.check("room.glazing", glass / area, 0.08, false);
+            if m.spaces[s].name.contains("bedroom") {
+                m.check("home.escape", glass, 0.53, false);
+            }
         }
     }
     let mut total = 0.0;

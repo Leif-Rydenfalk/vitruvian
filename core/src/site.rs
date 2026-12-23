@@ -134,7 +134,7 @@ pub fn edging(m: &mut Model, mat: Mat, rim: &Vec<(V2, V2)>, w: f64, z0: f64, z1:
 }
 
 /// How far a point is from a line through points.
-fn off(line: &Vec<V2>, p: V2) -> f64 {
+pub fn off(line: &Vec<V2>, p: V2) -> f64 {
     let mut best = 1.0e9;
     for i in 1..line.len() {
         let (a, b) = (line[i - 1], line[i]);
@@ -147,7 +147,7 @@ fn off(line: &Vec<V2>, p: V2) -> f64 {
 }
 
 /// The easiest way over a field of effort, smoothed as feet would.
-fn route(cost: &Field, from: V2, to: V2) -> Vec<V2> {
+pub fn route(cost: &Field, from: V2, to: V2) -> Vec<V2> {
     let (n, m) = (cost.n, cost.m);
     let node = |p: V2| {
         let i = limit((p.x - cost.x) / cost.step + 0.5, 0.0, (n - 1) as f64) as usize;

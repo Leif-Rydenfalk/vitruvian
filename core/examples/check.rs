@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use std::time::Instant;
 use vitruvian::{catalogue, export, rules};
 
-const HOUSES: [&str; 4] = ["house", "luxury", "farmhouse", "student-house"];
+const HOUSES: [&str; 5] = ["house", "luxury", "estate", "farmhouse", "student-house"];
 
 fn main() {
     std::fs::create_dir_all("out").expect("out/ can be made");
