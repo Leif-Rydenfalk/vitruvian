@@ -1,20 +1,26 @@
 # Vitruvian
 
-A generator of architecture, from round-house villages to skyscrapers. It makes 69 types of building and settlement, seven of them in any of 20 styles, with floor plans, stairs, lifts and furniture inside the planned ones. It measures what it makes against sourced architectural rules.
+An engine that designs architecture. It works out the rooms, doors, stairs and lifts of a building, then its form, structure, skin, roof, garden and street, and it measures the result against sourced architectural rules. Nothing in it is a stored model: every house, tower and city comes from rules and a seed.
 
 **[Open it in the browser](https://leif-rydenfalk.github.io/vitruvian/)**
 
-![A walled town of 346 houses in the viewer](docs/town.jpg)
+![Eight towers that the engine designed: curling, twisting, braided and joined](docs/towers.jpg)
 
-![Twelve of the types](docs/types.jpg)
+![Nine houses that the engine designed](docs/houses.jpg)
 
 ## What it does
 
-- **Types**: houses, terraces, apartments, offices, schools, hospitals, nine kinds of tower, temples, a cathedral, a mosque, pagodas, pyramids, castles, yurts, trulli, stilt houses, geodesic domes, thin shells, a stadium, a bridge, nine kinds of village, a walled town and a modern city.
-- **Real plans**: homes, hotels, offices, schools, hospitals and towers have rooms, doors, corridors, exit stairs and lifts that are sized for their occupants. Drag the red line in the viewer to cut through any storey, or open its floor plan.
-- **Rules**: [55 rules with their sources](docs/rules.md). 35 are measured on the finished model, 15 are built in, and 5 are marked as conventions because I found no primary source. A 48-storey tower gets about 3,500 measurements.
+- **Towers**: [100 design moves](docs/moves.md) in seven families, from trefoil plans and spiral canyons to braided towers and honeycomb skins. They combine into **5,486,745,600 numbered designs**. Type a number to get that tower.
+- **Houses**: 76 moves in ten families, with wave, vault, butterfly, folded and shell roofs that fit any floor plan. They combine into **262,440,000 numbered designs**.
+- **Real plans**: you ask for bedrooms, bathrooms, extra rooms, an outline, a structure and a climate. The engine searches for a plan with daylight in every living room, sensible doors and no bedroom that you have to walk through. You can furnish, cut and walk through the result.
+- **Cities**: a Shenzhen district with viaducts, traffic lights, footbridges, urban villages and parks. There are also villages, a walled town and a modern city.
+- **Other types**: apartments, offices, hotels, schools, hospitals, medieval, Roman and Chinese houses, temples, a cathedral, castles, yurts, domes and a stadium. Seven types come in any of 20 historical styles.
+- **Rules**: [rules with their sources](docs/rules.md), measured on the finished model. A few are marked as conventions, because I found no primary source.
+- **Photo mode**: when the view rests, a path tracer renders it with real light. It needs a browser with WebGPU.
 - **Exports**: IFC 4 for BIM, OBJ, GLB, and SVG floor plans.
 - **Repeatable**: the same request always gives the same geometry.
+
+![A generated district after Shenzhen](docs/shenzhen.jpg)
 
 ![A generated floor plan](docs/plan.jpg)
 
@@ -38,8 +44,9 @@ Rattle is Anthropic's research language with proofs, released in December 2026. 
 
 ```sh
 cargo run --release -p vitruvian -- list
-cargo run --release -p vitruvian -- build tower-setback floors=60 seed=4 ifc=tower.ifc obj=tower.obj
-cargo run --release -p vitruvian -- build house style=victorian svg=plan.svg storey=1
+cargo run --release -p vitruvian -- build tower moves=curl,honeycomb seed=4 ifc=tower.ifc obj=tower.obj
+cargo run --release -p vitruvian -- build tower moves=2637131930 obj=tower.obj
+cargo run --release -p vitruvian -- build house beds=4 moves=wave,turf svg=plan.svg storey=1
 ```
 
 With a Rattle compiler, `rattle-run --release --build-only --name vitruvian -o vitruvian core` builds the same program.

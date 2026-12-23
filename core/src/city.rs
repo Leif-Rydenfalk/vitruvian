@@ -1032,11 +1032,33 @@ fn skyline(m: &mut Model, a: &Asks, rng: &mut Rng) {
     let far = 1700.0;
     let step = 58.0;
     let n = (far / step) as i64;
+    // Streets between the quarters, and what lies on the ground of each.
+    m.place(0.0, 0.0, 0.0, 0.0);
+    m.el(Kind::Road, "streets beyond");
+    let wide = step * 3.0;
+    let k = (far / wide) as i64;
+    for i in -k..k + 1 {
+        for j in -k..k + 1 {
+            let (x, y) = (i as f64 * wide, j as f64 * wide);
+            if root(x * x + y * y) > far {
+                continue;
+            }
+            let t = [x + 11.0, y + 11.0, x + wide - 11.0, y + wide - 11.0];
+            if t[2] > -a.x && t[0] < a.x && t[3] > -a.y && t[1] < a.y {
+                continue;
+            }
+            m.quad(Mat::Asphalt, p3(x - 11.0, y - 11.0, 0.03), p3(x + wide - 11.0, y - 11.0, 0.03), p3(x + wide - 11.0, y + 11.0, 0.03), p3(x - 11.0, y + 11.0, 0.03));
+            m.quad(Mat::Asphalt, p3(x - 11.0, y + 11.0, 0.03), p3(x + 11.0, y + 11.0, 0.03), p3(x + 11.0, y + wide - 11.0, 0.03), p3(x - 11.0, y + wide - 11.0, 0.03));
+            let mat = [Mat::Paving, Mat::Concrete, Mat::Paving, Mat::Grass][rng.below(4)];
+            m.quad(mat, p3(t[0], t[1], 0.1), p3(t[2], t[1], 0.1), p3(t[2], t[3], 0.1), p3(t[0], t[3], 0.1));
+        }
+    }
+    m.el(Kind::Wall, "city beyond");
     for i in -n..n + 1 {
         for j in -n..n + 1 {
             let (x, y) = (i as f64 * step + rng.range(-14.0, 14.0), j as f64 * step + rng.range(-14.0, 14.0));
             let r = root(x * x + y * y);
-            if size(x) < a.x + 40.0 && size(y) < a.y + 40.0 || r > far || rng.chance(0.12 + 0.35 * r / far) {
+            if size(x) < a.x + 40.0 && size(y) < a.y + 40.0 || r > far || i % 3 == 0 || j % 3 == 0 || rng.chance(0.05 + 0.25 * r / far) {
                 continue;
             }
             // Centres of height, with low quarters between them.

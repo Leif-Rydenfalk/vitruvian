@@ -82,7 +82,7 @@ export function sky(dir, { disc = false, width = 1024, turbidity = 2.6 } = {}) {
         B += (glow * (0.97 - 0.36 * low) - B) * d * 0.8
       }
       if (y < 0) {
-        const t = Math.min(1, -y * 14)
+        const t = Math.min(1, Math.max(0, -y - 0.14) * 9)
         R += (ground[0] - R) * t
         G += (ground[1] - G) * t
         B += (ground[2] - B) * t
