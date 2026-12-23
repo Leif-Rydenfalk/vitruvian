@@ -1100,6 +1100,90 @@ Each comes in 10 frame materials and 5 metals.
 5. Orchard (`ward-orchard`)
 6. Paved ward (`bare-ward`)
 
+## Furnished room: 67 moves, 61,200 designs
+
+**Room**
+
+1. Great hall (`in-great-hall`)
+2. Throne room (`in-throne`)
+3. Chapel (`in-chapel`)
+4. Library (`in-library`)
+5. Castle kitchen (`in-castle-kitchen`)
+6. Armoury (`in-armoury`)
+7. Wine cellar (`in-cellar`)
+8. Solar (`in-solar`)
+9. Bedchamber (`in-bedchamber`)
+10. Garderobe (`in-garderobe`)
+11. Study (`in-study`)
+12. Dungeon (`in-dungeon`)
+13. Treasury (`in-treasury`)
+14. Alchemist's room (`in-alchemist`)
+15. Dining room (`in-dining`)
+16. Living room (`in-living`)
+17. Bedroom (`in-bedroom`)
+18. Kitchen (`in-kitchen`)
+19. Bathroom (`in-bathroom`)
+20. Spa (`in-spa`)
+21. Garage (`in-garage`)
+22. Workshop (`in-workshop`)
+23. Home cinema (`in-cinema`)
+24. Bar (`in-bar`)
+25. Laboratory (`in-laboratory`)
+26. Gym (`in-gym`)
+27. Nursery (`in-nursery`)
+28. Playroom (`in-playroom`)
+29. Utility room (`in-utility`)
+30. Dressing room (`in-dressing`)
+31. Entrance hall (`in-hall`)
+32. Reception (`in-reception`)
+33. Music room (`in-music`)
+34. Vaulted pool (`in-pool`)
+35. Guard room (`in-guard`)
+36. Pantry (`in-pantry`)
+
+**Look**
+
+1. Dark Gothic (`as-gothic`)
+2. Medieval (`as-medieval`)
+3. Renaissance (`as-renaissance`)
+4. Baroque (`as-baroque`)
+5. Victorian (`as-victorian`)
+6. Art deco (`as-deco`)
+7. Mid-century (`as-midcentury`)
+8. Minimal (`as-minimal`)
+9. Japanese (`as-japanese`)
+10. Nordic (`as-nordic`)
+11. Industrial (`as-industrial`)
+12. Luxury villa (`as-villa`)
+13. High tech (`as-hightech`)
+14. Modern (`as-modern`)
+15. Classical (`as-classic`)
+16. Roman (`as-roman`)
+17. Chinese (`as-chinese`)
+
+**Means**
+
+1. Plain and poor (`poor-room`)
+2. Ordinary (`plain-room`)
+3. Rich (`rich-room`)
+4. Palatial (`palatial-room`)
+
+**Daylight**
+
+1. One window (`one-window`)
+2. Two windows (`two-windows`)
+3. A bay of windows (`window-bay`)
+4. Tall lights to the floor (`tall-lights`)
+5. No window (`no-windows`)
+
+**Shape**
+
+1. Square (`square-room`)
+2. Long (`long-room`)
+3. Wide (`wide-room`)
+4. Low (`low-room`)
+5. Lofty (`lofty-room`)
+
 ## Examples
 
 Each is a recipe of the moves above. They study the idea of a work and are not models of it. Write `moves=like:ID`, or cross two with `moves=like:ID,like:ID`.

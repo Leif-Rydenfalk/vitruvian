@@ -754,6 +754,14 @@ fn fan_plan(m: &mut Model, c: &Cloth, inner: &Vec<V2>, back: V2, z: f64, clear: 
         }
         if name == "laboratory" {
             laboratory(m, r, clear);
+            // The set pieces stand where they stand; the rest of the room is
+            // furnished and finished by the shared rules.
+            let mut room = Room::new(r, 0.0, clear, [false, false, glazed, false], ways, Look::HighTech);
+            room.bar_off([r[0], r[3] - 2.1, r[2], r[3]]);
+            let (lx, ly) = ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0 - 0.6);
+            let lk = min((r[2] - r[0]) * 0.36, 2.2) + 0.45;
+            room.bar_off([lx - lk, ly - 1.0, lx + lk, ly + 0.9]);
+            furnish(m, "laboratory", &mut room, rng);
         } else {
             let mut room = Room::new(r, 0.0, clear, [false, false, glazed, false], ways, Look::Modern);
             furnish(m, if name == "cloakroom" { "toilet" } else { name }, &mut room, rng);
