@@ -1,0 +1,80 @@
+name: Films
+on:
+  push:
+    branches: ['film-*']
+permissions:
+  contents: write
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  sheet:
+    runs-on: ubuntu-latest
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+      films: ${{ steps.plan.outputs.films }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - id: plan
+        run: |
+          cd films && list=$(ls -d */ | tr -d / | grep -v -e lib -e node_modules | while read f; do [ -f $f/index.html ] && echo $f; done | jq -Rnc '[inputs]')
+          echo "films=$list" >> $GITHUB_OUTPUT
+          echo "plan=$(jq -nc --argjson f "$list" '[$f[] as $x | range(8) | {film:$x,part:.}]')" >> $GITHUB_OUTPUT
+      - run: |
+          cd films && npm i --no-audit --no-fund && npx playwright install --with-deps chromium
+          mkdir -p public && curl -sfL https://ce-net.com/vitruvian/core.wasm -o public/core.wasm
+          cat > vite.config.js <<X
+          import fs from 'node:fs'
+          const input = Object.fromEntries(fs.readdirSync('.').filter(f => fs.existsSync(f + '/index.html')).map(f => [f, f + '/index.html']))
+          export default { build: { target: 'es2022', rollupOptions: { input } } }
+          X
+          npx vite build && (npx vite preview --port 4173 & sleep 3)
+          mkdir -p ../out; for f in $(echo '${{ steps.plan.outputs.films }}' | jq -r '.[]'); do (node render.mjs $f ../out/$f sheet 2>&1 | tee ../out/$f.txt) & done; wait
+          cd ../out; for f in */; do f=${f%/}; ffmpeg -v error -y -pattern_type glob -i "$f/*.jpg" -vf "scale='if(gt(iw,ih),480,270)':-1,tile=6x4:padding=6" -frames:v 1 -update 1 $f-sheet.jpg || true; cp $f/error.txt $f-error.txt 2>/dev/null || true; done; ls
+      - uses: actions/upload-artifact@v4
+        with: { name: site, path: films/dist }
+      - uses: actions/upload-artifact@v4
+        with: { name: sheet, path: 'out/*.*' }
+      - run: |
+          cd out && git init -q -b x && git config user.name bot && git config user.email bot@users.noreply.github.com && git add *.jpg *.txt && git commit -qm sheets && git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git x:out-${{ github.ref_name }}
+      - run: '! ls out/*-error.txt'
+  frames:
+    needs: sheet
+    if: contains(github.event.head_commit.message, '[full]')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { job: '${{ fromJson(needs.sheet.outputs.plan) }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: site, path: films/dist }
+      - run: |
+          cd films && npm i --no-audit --no-fund && npx playwright install --with-deps chromium && (npx vite preview --port 4173 & sleep 3)
+          node render.mjs ${{ matrix.job.film }} ../out ${{ matrix.job.part }} 8
+      - uses: actions/upload-artifact@v4
+        with: { name: 'frames-${{ matrix.job.film }}-${{ matrix.job.part }}', path: out }
+  film:
+    needs: [sheet, frames]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { film: '${{ fromJson(needs.sheet.outputs.films) }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'frames-${{ matrix.film }}-*', path: f, merge-multiple: true }
+      - run: |
+          sudo apt-get install -y -q ffmpeg >/dev/null
+          F=${{ matrix.film }}; D=$(jq .duration f/film.json)
+          if [ -f films/$F/voice.json ]; then pip install -q piper-tts && python3 -m piper.download_voices en_US-ljspeech-high; fi
+          node films/mix.mjs $F $D sound.wav
+          ffmpeg -v error -y -framerate $(jq .fps f/film.json) -i f/%05d.jpg -i sound.wav -c:v libx264 -preset slow -crf 17 -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart -shortest $F.mp4; ls -la $F.mp4
+      - uses: actions/upload-artifact@v4
+        with: { name: 'film-${{ matrix.film }}', path: '*.mp4' }
