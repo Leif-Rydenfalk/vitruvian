@@ -22,9 +22,23 @@ export class Photo {
   }
 
   async init() {
-    this.renderer = new THREE.WebGPURenderer({ canvas: this.canvas, antialias: false })
+    // A device is made with WebGPU's own small limits unless larger ones are
+    // asked for: 128 MB to a storage buffer. One scene of a large fusion holds
+    // far more than that, every buffer past the limit is made in an error
+    // state, and every bind group that holds one is invalid from then on. So
+    // ask this adapter for everything it has.
+    const adapter = navigator.gpu && (await navigator.gpu.requestAdapter())
+    const requiredLimits = {}
+    for (const k of ['maxStorageBufferBindingSize', 'maxBufferSize', 'maxStorageBuffersPerShaderStage']) {
+      if (adapter?.limits[k] !== undefined) requiredLimits[k] = adapter.limits[k]
+    }
+    this.room = requiredLimits.maxStorageBufferBindingSize ?? 134217728
+    this.renderer = new THREE.WebGPURenderer({ canvas: this.canvas, antialias: false, requiredLimits })
     await this.renderer.init()
     if (!this.renderer.backend.isWebGPUBackend) throw new Error('this browser has no WebGPU')
+    // Should anything still be refused, this scene is given up at the first
+    // word, rather than writing the same complaint every frame.
+    this.renderer.backend.device?.addEventListener('uncapturederror', () => this.trouble())
     const t = (this.tracer = new WebGPUPathTracer(this.renderer))
     this.film = new THREE.RenderTarget(1, 1, { type: THREE.FloatType, depthBuffer: false })
     t.renderToCanvas = false
@@ -55,20 +69,45 @@ export class Photo {
     this.done = false
   }
 
+  /** Gives up on this scene, once, and says why. */
+  trouble(why = 'this picture asks more of the graphics card than it has') {
+    if (this.sick === this.scene) return
+    this.sick = this.scene
+    this.live = false
+    this.ready = false
+    console.warn('No photograph of this one:', why)
+    this.say('none', `No traced picture of this one: ${why}. The live view is unaffected.`)
+  }
+
+  /** How much room the geometry of a scene wants on the card. */
+  weight(scene) {
+    let bytes = 0
+    scene.traverse(o => {
+      if (!o.geometry) return
+      for (const k in o.geometry.attributes) bytes += o.geometry.attributes[k].array.byteLength
+    })
+    return bytes
+  }
+
   /** Takes over a stage's scene and view, and starts to expose. */
   async show(stage) {
+    const scene = stage.forPhoto()
+    if (this.sick === scene) return this.say('none')
     this.live = true
     this.turn++
     const { clientWidth: w, clientHeight: h } = stage.canvas.parentElement
     this.renderer.setPixelRatio(Math.min(1.5, devicePixelRatio))
     this.renderer.setSize(w, h, false)
     this.begin(0)
-    const scene = stage.forPhoto()
     const camera = stage.camera
     camera.updateMatrixWorld()
     if (this.scene !== scene) {
       this.scene = scene
       this.ready = false
+      const bytes = this.weight(scene)
+      if (bytes > this.room) {
+        return this.trouble(`its ${Math.round(bytes / 1e6)} MB of geometry is past the ${Math.round(this.room / 1e6)} MB this card allows in one buffer`)
+      }
       this.say('building', 0)
       await this.tracer.setScene(scene, camera)
       if (this.scene !== scene) return
