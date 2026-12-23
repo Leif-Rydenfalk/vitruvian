@@ -293,9 +293,10 @@ fn clad(m: &mut Model, c: &Cx, s: &Shell, k: usize, lu: f64, lv: f64, keep: Keep
     m.el(Kind::Beam, "skin frame");
     match k {
         0 => {
+            let line = if c.mat == Mat::ClayTile { c.metal } else { Mat::Granite };
             for j in 0..ends {
                 if j % 4 == 0 {
-                    s.rib(m, c.metal, j, 0, 1, 0.16, 0.14, &ok);
+                    s.rib(m, line, j, 0, 1, 0.16, 0.14, &ok);
                 }
             }
         }
@@ -305,7 +306,7 @@ fn clad(m: &mut Model, c: &Cx, s: &Shell, k: usize, lu: f64, lv: f64, keep: Keep
             // Joints grow with the building, or they would flicker from afar.
             let thin = 0.03 + c.r * 0.0009;
             for j in 0..ends {
-                s.rib(m, j_, j, 0, 1, thin, 0.16, &ok);
+                s.rib(m, j_, j, 0, 1, thin, 0.1, &ok);
             }
             for i in 1..rows {
                 strap_row(m, j_, s, i, thin, &ok);
@@ -537,14 +538,13 @@ fn cushions(m: &mut Model, c: &Cx, s: &Shell, lu: f64, lv: f64, keep: Keep) {
             let top = add(o, mul(n, w * 0.2));
             let half = |q: usize| mix(top, pt(s, at(q).0, at(q).1, 0.0), 0.62);
             let clear = noise(i as f64 * 1.7, j as f64 * 2.9, c.seed) > if c.mat == Mat::Whitewash { 2.0 } else { 0.9 };
-            let mat = if c.lit && noise(i as f64 * 3.1, j as f64, c.seed) > 0.6 { Mat::Lamp } else if clear { film } else if c.mat == Mat::Whitewash { film } else { Mat::Glazing };
+            let mat = if c.lit && noise(i as f64 * 3.1, j as f64, c.seed) > 0.6 { Mat::Lamp } else if clear { if s.closed { film } else { Mat::Glazing } } else if c.mat == Mat::Whitewash || !s.closed { film } else { Mat::Glazing };
             m.el(Kind::CurtainWall, "air cushion");
             for q in 0..6 {
                 let (a, b) = (pt(s, at(q + 1).0, at(q + 1).1, 0.0), pt(s, at(q).0, at(q).1, 0.0));
                 let (x, y) = (add(half(q + 1), mul(n, w * 0.06)), add(half(q), mul(n, w * 0.06)));
-                let core = if !s.closed && mat == Mat::Glazing { film } else { mat };
                 let lean = |p: V3, k: f64| unit(add(n, mul(unit(sub(p, o)), k)));
-                m.tri_n(core, top, x, y, n, lean(x, 0.35), lean(y, 0.35));
+                m.tri_n(mat, top, x, y, n, lean(x, 0.35), lean(y, 0.35));
                 m.tri_n(mat, x, a, b, lean(x, 0.35), lean(a, 1.0), lean(b, 1.0));
                 m.tri_n(mat, x, b, y, lean(x, 0.35), lean(b, 1.0), lean(y, 0.35));
             }
@@ -2048,7 +2048,7 @@ fn doors(m: &mut Model, c: &Cx, y: f64, z: f64) {
         // A half round hood.
         m.el(Kind::Vault, "entrance hood");
         let sp = Spine::path(2, &|e| p3(0.0, lerp(-y - d - 2.4, -y + 4.0, e), z));
-        let arch = |q: f64| { let mut v = Vec::new(); for i in 0..25 { let a = i as f64 / 24.0 * PI; v.push(((w + q) * cos(a), (t + q) * root(max(0.0, sin(a))))); } v };
+        let arch = |q: f64| { let mut v = Vec::new(); for i in 0..25 { let a = i as f64 / 24.0 * PI; v.push(((w + q) * boxy(cos(a), 0.6), (t + 0.5 + q) * root(root(max(0.0, sin(a)))))); } v };
         sweep(m, c.mat, &sp, &|_| { let mut v = arch(0.45); let mut b = arch(0.05); b.reverse(); v.append(&mut b); v }, 0);
         return;
     }

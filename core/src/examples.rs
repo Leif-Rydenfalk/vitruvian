@@ -136,7 +136,7 @@ pub const EXAMPLES: [Example; 127] = [
     ("allianz", "Allianz Arena", "Munich", "landmark", 50, 250, "bowl,cushions,pearl,no-cuts,flush,great-plaza,quiet,by-day"),
     ("dancing-house", "Dancing House", "Prague", "landmark", 40, 42, "dancers,seamless,fairface,scattered,flush,city-corner,quiet,by-day"),
     ("cctv", "CCTV Headquarters", "Beijing", "landmark", 234, 190, "bent-loop,diamonds,titanium,no-cuts,flush,city-corner,quiet,by-day"),
-    ("guangzhou-circle", "Guangzhou Circle", "Guangzhou", "landmark", 138, 140, "coin,diamonds,gilt,scattered,flush,riverside,quiet,by-day"),
+    ("guangzhou-circle", "Guangzhou Circle", "Guangzhou", "landmark", 138, 140, "coin,sequins,gilt,no-cuts,flush,riverside,quiet,by-day"),
     ("biosphere", "Biosphere", "Montreal", "landmark", 62, 76, "globe,diamonds,titanium,no-cuts,flush,landscape,quiet,by-day"),
     ("sphere-vegas", "Sphere", "Las Vegas", "landmark", 112, 157, "globe,bands,black-skin,no-cuts,flush,city-corner,quiet,glow-lines"),
     ("interlace", "The Interlace", "Singapore", "landmark", 88, 250, "stacked-bars,bands,pearl,no-cuts,flush,landscape,quiet,by-day"),
