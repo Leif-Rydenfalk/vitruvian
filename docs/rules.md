@@ -14,6 +14,7 @@
 | `exit.travel` | Escape | Travel to an exit in other sprinklered buildings at most 250 ft | measured | IBC 2021 table 1017.2 |
 | `exit.connected` | Escape | Every room reaches an exit through doors | measured | IBC 2021 1003, 1016 |
 | `exit.deadend` | Escape | Dead-end corridor at most 20 ft | measured | IBC 2021 1020.5 |
+| `roof.covers` | Shelter | A roof over every room on the top storey, following the same outline as its walls | convention | Ours: the roof slab is measured against the floor area it stands over |
 | `corridor.width` | Escape | Corridor at least 44 in wide | measured | IBC 2021 table 1020.3 |
 | `corridor.school` | Escape | School corridor at least 72 in wide | measured | IBC 2021 table 1020.3 |
 | `corridor.hospital` | Escape | Corridor for moving beds at least 96 in wide | measured | IBC 2021 table 1020.3 |

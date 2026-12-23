@@ -188,6 +188,10 @@ pub struct Dress {
     pub snow: f64,
     /// 0 bare, 1 gold, 2 green leaves.
     pub leaf: u8,
+    /// The first storey of the block that holds homes, and the last storey of
+    /// all: the wall is not the same at the bottom, in the middle and on top.
+    pub homes: usize,
+    pub crest: usize,
 }
 
 fn skin_dress(skin: usize, inside: usize, season: usize) -> Dress {
@@ -224,7 +228,7 @@ fn skin_dress(skin: usize, inside: usize, season: usize) -> Dress {
         3 => (0.0, 2),
         _ => (0.0, 1),
     };
-    Dress { wall, trim, metal, glass, roof, skin, tint, floor, ceil, rim, frame, look, snow, leaf }
+    Dress { wall, trim, metal, glass, roof, skin, tint, floor, ceil, rim, frame, look, snow, leaf, homes: 99, crest: 99 }
 }
 
 // ---------------------------------------------------------------- the block
@@ -896,12 +900,12 @@ fn escalators(m: &mut Model, d: &Dress, x: f64, y: f64, z: f64, rise: f64, rng: 
 }
 
 /// A bridge of the floor across the void.
-fn bridge(m: &mut Model, d: &Dress, x: f64, w: f64, z: f64, half: f64) {
+fn bridge(m: &mut Model, d: &Dress, x: f64, w: f64, z: f64, y0: f64, y1: f64) {
     m.el(Kind::Slab, "bridge");
-    m.cube(Mat::Concrete, x - w / 2.0, -half, z - SLAB, x + w / 2.0, half, z - 0.02);
-    m.cube(d.floor, x - w / 2.0, -half, z - 0.02, x + w / 2.0, half, z);
-    glass_rail(m, d, p2(x - w / 2.0, -half), p2(x - w / 2.0, half), z, 1.12);
-    glass_rail(m, d, p2(x + w / 2.0, half), p2(x + w / 2.0, -half), z, 1.12);
+    m.cube(Mat::Concrete, x - w / 2.0, y0, z - SLAB, x + w / 2.0, y1, z - 0.02);
+    m.cube(d.floor, x - w / 2.0, y0, z - 0.02, x + w / 2.0, y1, z);
+    glass_rail(m, d, p2(x - w / 2.0, y0), p2(x - w / 2.0, y1), z, 1.12);
+    glass_rail(m, d, p2(x + w / 2.0, y1), p2(x + w / 2.0, y0), z, 1.12);
 }
 
 // ------------------------------------------------------------------ the core
@@ -1000,6 +1004,27 @@ fn plate(m: &mut Model, mat: Mat, out: &Vec<V2>, x0: f64, x1: f64, z0: f64, z1: 
     }
 }
 
+/// A floor or a roof over one wing, following the outline of the block rather
+/// than a rectangle, so that the slab reaches as far as the wall does and no
+/// room is left open to the sky. Returns the area it covered.
+fn wing_deck(m: &mut Model, mat: Mat, out: &Vec<V2>, x0: f64, x1: f64, y0: f64, up: bool, z0: f64, z1: f64) -> f64 {
+    let n = max(2.0, ((x1 - x0) / 2.2).floor()) as usize;
+    let mut area = 0.0;
+    for i in 0..n {
+        let xa = lerp(x0, x1, i as f64 / n as f64);
+        let xb = lerp(x0, x1, (i + 1) as f64 / n as f64);
+        let mid = (xa + xb) / 2.0;
+        let r = reach(out, mid, up) - 0.3;
+        if r - y0 < 3.0 {
+            continue;
+        }
+        let (a, b) = if up { (y0, r) } else { (-r, -y0) };
+        m.cube(mat, xa, a, z0, xb, b, z1);
+        area += (xb - xa) * (r - y0);
+    }
+    area
+}
+
 /// One storey of the outside wall, in the chosen facade system. `segs` are the
 /// stretches that belong to rooms, so that windows never cross a partition.
 fn skin(m: &mut Model, d: &Dress, a: V2, b: V2, z: f64, h: f64, level: usize, shops: bool, rng: &mut Rng) -> f64 {
@@ -1046,15 +1071,45 @@ fn skin(m: &mut Model, d: &Dress, a: V2, b: V2, z: f64, h: f64, level: usize, sh
             8 => (0.5, h - 0.7, 0.68),
             _ => (0.95, h - 1.15, 0.44),
         };
+        // The bays are grouped, not one endless rhythm: a run of wide windows
+        // and then a narrow one over the pier. The group changes with the
+        // storey, so no two floors read the same, and the top floor is an
+        // attic band with its windows drawn in.
+        let group = 3 + (level + d.skin) % 3;
+        let crest = level == d.crest && level > 0;
+        let (sill, head) = if crest { (sill + 0.32, head - 0.22) } else { (sill, head) };
         for i in 0..n {
             let u = step * (i as f64 + 0.5);
-            let w = step * share;
+            let pier = n > 2 && i % group == group - 1;
+            let w = step * share * if pier { 0.58 } else { 1.0 };
             opens.push(Open { u, w, sill, head, top: Top::Flat, fill: Fill::Window(max(1.0, (w / 0.9).floor()) as u8, 2) });
             glass += w * (head - sill);
         }
     }
     let t = if shops { 0.4 } else { 0.42 };
     m.wall(Kind::Wall, if shops { d.trim } else { d.wall }, a, b, z, h, t, &opens);
+    if m.lod == 0 && !shops && level >= d.homes && level < 99 {
+        // Homes stand out from offices: every pier bay carries a balcony.
+        m.el(Kind::Slab, "balcony");
+        for (i, o) in opens.iter().enumerate() {
+            if i % 2 == 1 || o.w < 1.2 {
+                continue;
+            }
+            let (u0, u1) = (o.u - o.w / 2.0 - 0.3, o.u + o.w / 2.0 + 0.3);
+            m.block(d.trim, &l, u0, u1, 0.3, 1.55, z - 0.16, z + 0.06);
+            m.el(Kind::Railing, "balcony rail");
+            let p0 = l.flat(u0, 1.5);
+            let p1 = l.flat(u1, 1.5);
+            m.rail(d.metal, p0, p1, z + 0.06, 1.1, 0.1);
+            m.block(d.metal, &l, u0, u0 + 0.08, 0.3, 1.55, z + 0.06, z + 1.1);
+            m.block(d.metal, &l, u1 - 0.08, u1, 0.3, 1.55, z + 0.06, z + 1.1);
+        }
+    }
+    if m.lod == 0 && !shops && level == d.crest && level > 0 {
+        // A cornice marks the attic storey off from the floors below.
+        m.el(Kind::Ornament, "cornice");
+        m.block(d.trim, &l, 0.0, l.l, 0.1, 0.52, z - 0.14, z + 0.14);
+    }
     if m.lod == 0 {
         match d.skin {
             // Deep reveals, and a sill course under each window.
@@ -1062,9 +1117,9 @@ fn skin(m: &mut Model, d: &Dress, a: V2, b: V2, z: f64, h: f64, level: usize, sh
                 for o in opens.iter() {
                     m.el(Kind::Ornament, "reveal");
                     for s in [-1.0, 1.0] {
-                        m.block(d.trim, &l, o.u + s * o.w / 2.0 - 0.1, o.u + s * o.w / 2.0 + 0.1, 0.1, 0.23, z + o.sill, z + o.head);
+                        m.block(d.trim, &l, o.u + s * o.w / 2.0 - 0.1, o.u + s * o.w / 2.0 + 0.1, 0.06, 0.36, z + o.sill, z + o.head);
                     }
-                    m.block(d.trim, &l, o.u - o.w / 2.0 - 0.14, o.u + o.w / 2.0 + 0.14, 0.1, 0.3, z + o.sill - 0.1, z + o.sill);
+                    m.block(d.trim, &l, o.u - o.w / 2.0 - 0.2, o.u + o.w / 2.0 + 0.2, 0.06, 0.42, z + o.sill - 0.13, z + o.sill);
                     m.block(d.trim, &l, o.u - o.w / 2.0 - 0.14, o.u + o.w / 2.0 + 0.14, 0.1, 0.26, z + o.head, z + o.head + 0.12);
                 }
             }
@@ -1394,6 +1449,26 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
     plate(m, Mat::Concrete, &q.out, q.x0, q.x1, z - SLAB, z - 0.02, &holes, 0.3);
     if near {
         plate(m, d.floor, &q.out, q.x0, q.x1, z - 0.02, z, &holes, 0.3);
+    }
+    // Bridges across the void, where the floor has shops along both of its
+    // sides and the walk would otherwise go all the way round.
+    if f > 0 && near && !holes.is_empty() {
+        let mut vx0 = holes[0][0];
+        let mut vx1 = holes[0][2];
+        for h in holes.iter() {
+            vx0 = min(vx0, h[0]);
+            vx1 = max(vx1, h[2]);
+        }
+        let n = max(1.0, ((vx1 - vx0) / 17.0).floor()) as usize;
+        for i in 0..n {
+            let x = lerp(vx0 + 2.6, vx1 - 2.6, (i as f64 + 0.5) / n as f64);
+            for h in holes.iter() {
+                if x > h[0] + 1.7 && x < h[2] - 1.7 && h[3] - h[1] > 2.6 {
+                    bridge(m, d, x, 2.6, z, h[1] - 0.35, h[3] + 0.35);
+                    break;
+                }
+            }
+        }
     }
     let hall = m.space("mall", q.xa, -MALL / 2.0, q.xb, MALL / 2.0, clear, 0.0, false);
     m.check("se.exit.passage", MALL / 2.0 - VOID / 2.0, 1.2, false);
@@ -2131,7 +2206,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
     let lock = GRAMMAR.read(text);
     let p = GRAMMAR.design(&lock, &|_| 0.0, rng);
     GRAMMAR.describe(m, &p);
-    let d = skin_dress(p[3], p[10], p[9]);
+    let mut d = skin_dress(p[3], p[10], p[9]);
     m.sash = d.metal;
     if m.leaves == 0 {
         m.leaves = if m.lod == 0 { 900 } else { 120 };
@@ -2250,6 +2325,9 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
         _ => 2,
     };
     let homes_from = if up > keep { up - keep } else { 0 };
+    // The wall now knows where the homes begin and where the block ends.
+    d.homes = mall + homes_from;
+    d.crest = if up > 0 { mall + up - 1 } else { 99 };
     let mut z = ztop;
     let mut levels: Vec<(f64, f64, usize)> = Vec::new();
     for u in 0..up {
@@ -2269,17 +2347,55 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                 continue;
             }
             let (a, b) = (yc, far);
-            let was = m.seat(0.0, if side > 0.0 { 0.0 } else { 0.0 }, 0.0, if side > 0.0 { 0 } else { 2 });
             if m.lod == 0 {
                 m.el(Kind::Slab, "floor slab");
-                m.cube(Mat::Concrete, q.xa - 3.0, a, lv.0 - SLAB, q.xb + 3.0, b, lv.0 - 0.02);
-                m.cube(if lv.2 == 2 { Mat::FloorWood } else { d.floor }, q.xa - 3.0, a, lv.0 - 0.02, q.xb + 3.0, b, lv.0);
+                wing_deck(m, Mat::Concrete, &q.out, q.x0, q.x1, yc, side > 0.0, lv.0 - SLAB, lv.0 - 0.02);
+                wing_deck(m, if lv.2 == 2 { Mat::FloorWood } else { d.floor }, &q.out, q.x0, q.x1, yc, side > 0.0, lv.0 - 0.02, lv.0);
+            }
+            let was = m.seat(0.0, if side > 0.0 { 0.0 } else { 0.0 }, 0.0, if side > 0.0 { 0 } else { 2 });
+            if m.lod == 0 {
                 // The wall that faces the court, with the gallery behind it.
-                let fr = skin(m, &d, p2(q.xb + 3.0, a), p2(q.xa - 3.0, a), lv.0, lv.1, u, false, rng);
+                let fr = skin(m, &d, p2(q.xb + 3.0, a), p2(q.xa - 3.0, a), lv.0, lv.1, mall + u, false, rng);
                 let _ = fr;
             }
             block_floor(m, &d, [q.xa - 3.0, a, q.xb + 3.0, b], lv.0, clear, lv.1, lv.2, last, u > 0, rng);
             m.frame = was;
+        }
+    }
+    // The roof over the wings, on the same footprint as their floors, so that
+    // no room on the top storey is left open to the sky.
+    let mut roofed = 0.0;
+    if up > 0 && m.lod == 0 {
+        m.el(Kind::Roof, "wing roof");
+        for side in [1.0, -1.0] {
+            let far = least_reach(&q.out, q.xa + 1.0, q.xb - 1.0, side > 0.0) - 0.45;
+            if far - yc < 9.5 {
+                continue;
+            }
+            roofed += wing_deck(m, Mat::Concrete, &q.out, q.x0, q.x1, yc, side > 0.0, z - SLAB, z - 0.08);
+            wing_deck(m, d.roof, &q.out, q.x0, q.x1, yc, side > 0.0, z - 0.08, z);
+            // A parapet, so the roof is not a bare edge.
+            for e in perimeter(&q.out, 6.5).iter() {
+                let mid = p2((e.0.x + e.1.x) / 2.0, (e.0.y + e.1.y) / 2.0);
+                if mid.y * side < yc - 1.5 {
+                    continue;
+                }
+                m.el(Kind::Wall, "parapet");
+                m.wall(Kind::Wall, d.wall, e.0, e.1, z, 0.95, 0.3, &[]);
+            }
+        }
+    }
+    // Every room on the top storey of the wings has that roof over it.
+    if up > 0 && m.lod == 0 {
+        let lastst = (mall + up) as i32;
+        let mut under = 0.0;
+        for sp in m.spaces.iter() {
+            if sp.storey == lastst {
+                under += sp.area;
+            }
+        }
+        if under > 1.0 {
+            m.check("roof.covers", roofed / under, 1.0, false);
         }
     }
     // The outside wall, storey by storey, all the way round.
@@ -2469,8 +2585,11 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
     if d.snow > 0.03 && m.lod == 0 {
         m.el(Kind::Roof, "snow");
         for s in [-1.0, 1.0] {
-            let far = least_reach(&q.out, q.xa, q.xb, s > 0.0) - 0.5;
-            m.cube(Mat::Snow, q.xa, min(s * yc, s * far), z - 0.02, q.xb, max(s * yc, s * far), z - 0.02 + d.snow);
+            let far = least_reach(&q.out, q.xa + 1.0, q.xb - 1.0, s > 0.0) - 0.45;
+            if far - yc < 9.5 {
+                continue;
+            }
+            wing_deck(m, Mat::Snow, &q.out, q.x0, q.x1, yc + 0.4, s > 0.0, z, z + d.snow);
         }
     }
     m.look_at_rooms(top);
@@ -2616,16 +2735,37 @@ fn ground(m: &mut Model, d: &Dress, q: &Quarter, kind: usize, rng: &mut Rng) {
     }
     // Banks of ploughed snow along the kerbs.
     if d.snow > 0.05 && m.lod == 0 {
-        for e in runs.iter() {
-            let l = along(e.0, e.1);
-            m.el(Kind::Terrain, "snow bank");
-            let k = max(1.0, (l.l / 2.2).floor()) as usize;
-            for j in 0..k {
-                let u0 = l.l * j as f64 / k as f64;
-                let u1 = l.l * (j as f64 + 0.85) / k as f64;
-                let h = d.snow * rng.range(1.6, 3.4);
-                m.block(Mat::Snow, &l, u0, u1, 4.7, 6.1, 0.02, 0.02 + h);
+        for (i, e) in runs.iter().enumerate() {
+            // The plough leaves a low ridge, not a wall: it rises in the
+            // middle of a run and dies away at both ends, and every third run
+            // is left clear for a crossing or a door.
+            if i % 3 == 2 {
+                continue;
             }
+            let l = along(e.0, e.1);
+            if l.l < 2.4 {
+                continue;
+            }
+            m.el(Kind::Terrain, "snow bank");
+            let high = min(0.35, d.snow * rng.range(1.8, 2.9));
+            let k = max(4.0, (l.l / 1.3).floor()) as usize;
+            let wob = rng.range(0.0, 6.2);
+            let mut g: Vec<Vec<V3>> = Vec::new();
+            for a in 0..k + 1 {
+                let t = a as f64 / k as f64;
+                let u = lerp(0.5, l.l - 0.5, t);
+                let ends = 1.0 - (2.0 * t - 1.0) * (2.0 * t - 1.0);
+                let rough = 0.78 + 0.22 * sin(wob + t * 9.0);
+                let mut row = Vec::new();
+                for b in 0..5 {
+                    let v = b as f64 / 4.0;
+                    let at = l.flat(u, lerp(4.62, 6.18, v));
+                    let across = 1.0 - (2.0 * v - 1.0) * (2.0 * v - 1.0);
+                    row.push(p3(at.x, at.y, 0.02 + high * ends * rough * root(across)));
+                }
+                g.push(row);
+            }
+            m.grid(Mat::Snow, &g, false, 1);
         }
     }
 }

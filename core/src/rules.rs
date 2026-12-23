@@ -51,6 +51,7 @@ rules! {
     "exit.travel" "Escape" "Travel to an exit in other sprinklered buildings at most 250 ft" 76.2 "m" true Checked "IBC 2021 table 1017.2";
     "exit.connected" "Escape" "Every room reaches an exit through doors" 1.0 "ratio" false Checked "IBC 2021 1003, 1016";
     "exit.deadend" "Escape" "Dead-end corridor at most 20 ft" 6.096 "m" true Checked "IBC 2021 1020.5";
+    "roof.covers" "Shelter" "A roof over every room on the top storey, following the same outline as its walls" 1.0 "ratio" false Convention "Ours: the roof slab is measured against the floor area it stands over";
     "corridor.width" "Escape" "Corridor at least 44 in wide" 1.118 "m" false Checked "IBC 2021 table 1020.3";
     "corridor.school" "Escape" "School corridor at least 72 in wide" 1.829 "m" false Checked "IBC 2021 table 1020.3";
     "corridor.hospital" "Escape" "Corridor for moving beds at least 96 in wide" 2.438 "m" false Checked "IBC 2021 table 1020.3";
