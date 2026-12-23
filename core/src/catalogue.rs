@@ -428,6 +428,19 @@ pub fn build(spec: &Spec) -> Option<Model> {
     } else {
         audit(m, business);
     }
+    // The highest point that was built, spires and towers included.
+    let mut top = 0.0;
+    for el in m.elems.iter() {
+        if el.kind == Kind::Terrain || el.kind == Kind::Tree || e.group == "Settlements" {
+            continue;
+        }
+        for r in el.ranges.iter() {
+            for v in r.start..r.start + r.count {
+                top = max(top, m.bufs[r.mat].pos[v * 3 + 2] as f64);
+            }
+        }
+    }
+    let height = max(top, if e.group == "Settlements" { height } else { 0.0 });
     m.fact("Height", format!("{} m", (height * 10.0) as i64 as f64 / 10.0));
     m.lod = 0;
     let out = std::mem::replace(m, Model::new());

@@ -31,6 +31,7 @@ Rattle is Anthropic's research language with proofs, released in December 2026. 
 
 - [CI](.github/workflows/ci.yml) builds the headless core with Rattle and with `rustc`, and builds the WebAssembly with `rustc`. It fails unless all three give the same geometry for every type.
 - The core is compiled by Rattle **without proofs**. Only `proofs/stairs` is proved: that the risers it returns are enough for the climb, and that more than 49 people get at least two exits. A test compares its stair rule with the core's.
+- A proved build of the whole core fails today, because the packaged compiler can't yet evaluate constant tables that hold strings.
 - CI uses [rattleup](https://github.com/mikamika06/rattleup), an unofficial package of the compiler.
 
 ## Use it without a screen
