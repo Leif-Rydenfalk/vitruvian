@@ -108,7 +108,7 @@ fn ribbon(m: &mut Model, mat: Mat, line: &Vec<V2>, half: f64, z: f64, kerb: bool
 }
 
 /// Lights at knee height along a way.
-fn lights(m: &mut Model, line: &Vec<V2>, half: f64) {
+fn lights(m: &mut Model, line: &Vec<V2>, half: f64, clear: &dyn Fn(V2) -> bool) {
     let mut left = 2.0;
     let mut e = 1.0;
     for i in 1..line.len() {
@@ -121,6 +121,9 @@ fn lights(m: &mut Model, line: &Vec<V2>, half: f64) {
         left = 5.5;
         e = -e;
         let (x, y) = (b.x - (b.y - a.y) / d * e * (half + 0.35), b.y + (b.x - a.x) / d * e * (half + 0.35));
+        if !clear(p2(x, y)) {
+            continue;
+        }
         m.el(Kind::Furniture, "path light");
         m.drum(Mat::DarkMetal, x, y, 0.045, 0.0, 0.52, 8);
         m.drum(Mat::Lamp, x, y, 0.04, 0.52, 0.58, 8);
@@ -578,7 +581,14 @@ fn court(m: &mut Model, l: &Lot, sort: usize, rng: &mut Rng) {
             }
             m.el(Kind::Railing, "net");
             let (p, q) = if up { (p2(l.x - b - 0.6, l.y), p2(l.x + b + 0.6, l.y)) } else { (p2(l.x, l.y - b - 0.6), p2(l.x, l.y + b + 0.6)) };
-            m.rail(Mat::DarkMetal, p, q, 0.05, 0.95, 0.2);
+            let l = along(p, q);
+            m.block(Mat::Whitewash, &l, 0.0, l.l, -0.02, 0.02, 0.9, 0.96);
+            for j in 0..(l.l / 0.16) as usize {
+                m.block(Mat::DarkMetal, &l, 0.16 * j as f64, 0.16 * j as f64 + 0.012, -0.004, 0.004, 0.08, 0.9);
+            }
+            for j in 0..6 {
+                m.block(Mat::DarkMetal, &l, 0.0, l.l, -0.004, 0.004, 0.1 + 0.15 * j as f64, 0.112 + 0.15 * j as f64);
+            }
             m.el(Kind::Railing, "court fence");
             let c = [p2(l.x - w, l.y - d), p2(l.x + w, l.y - d), p2(l.x + w, l.y + d), p2(l.x - w, l.y + d)];
             for i in 0..4 {
@@ -788,6 +798,9 @@ pub fn lay(m: &mut Model, text: &str, st: &Style, h: &home::Home, wide: f64, sor
         if p[6] == 6 {
             s -= 1.5;
         }
+        if p[7] == 4 {
+            s -= 2.2;
+        }
         if p[1] == 5 && (p[2] == 1 || p[2] == 5) {
             s -= 2.0;
         }
@@ -903,7 +916,20 @@ pub fn lay(m: &mut Model, text: &str, st: &Style, h: &home::Home, wide: f64, sor
     m.place(0.0, 0.0, 0.0, 0.0);
     m.el(Kind::Road, "drive");
     for (i, (way, h)) in land.ways.iter().enumerate() {
-        ribbon(m, drive_mat, way, *h, 0.034 + 0.003 * i as f64, i == 0);
+        ribbon(m, drive_mat, way, *h, 0.034 + 0.003 * i as f64, false);
+        // Kerbs stop where the arrival court begins.
+        let edge: Vec<V2> = way.iter().filter(|q| dist2(**q, goal) > 7.2).map(|q| *q).collect();
+        if i < gates.len() && edge.len() > 2 {
+            for e in [-1.0, 1.0] {
+                let mut line = Vec::new();
+                for k in 0..edge.len() {
+                    let (a, b) = (edge[if k > 0 { k - 1 } else { 0 }], edge[(k + 1).min(edge.len() - 1)]);
+                    let l = max(dist2(a, b), 1.0e-6);
+                    line.push(p2(edge[k].x - (b.y - a.y) / l * e * h, edge[k].y + (b.x - a.x) / l * e * h));
+                }
+                ribbon(m, Mat::Granite, &line, 0.07, 0.07, false);
+            }
+        }
     }
     let r = 5.4;
     m.el(Kind::Road, "arrival court");
@@ -1078,11 +1104,21 @@ pub fn lay(m: &mut Model, text: &str, st: &Style, h: &home::Home, wide: f64, sor
     paths.push(round);
     // The accessible way in: no path is narrower than a wheelchair needs.
     m.check("route.width", 1.3, 0.915, false);
+    let clear = |q: V2| -> bool {
+        let mut ok = dist2(q, goal) > 7.6;
+        for (l, h) in land.ways.iter() {
+            ok = ok && site::off(l, q) > *h + 0.1;
+        }
+        for l in paths.iter() {
+            ok = ok && site::off(l, q) > 0.8;
+        }
+        ok
+    };
     for l in paths.iter() {
-        lights(m, l, 0.7);
+        lights(m, l, 0.7, &clear);
     }
-    for (l, h) in land.ways.iter().take(1) {
-        lights(m, l, *h);
+    for (l, h) in land.ways.iter().take(gates.len()) {
+        lights(m, l, *h, &clear);
     }
 
     // The lawn, open where the pool is.
@@ -1194,8 +1230,71 @@ pub fn lay(m: &mut Model, text: &str, st: &Style, h: &home::Home, wide: f64, sor
         m.tree(q.x, q.y, 0.0, rng.range(5.0, 10.5), kind, rng);
         set.push(q);
     }
-    // Shrubs in drifts along the house and the walls.
     let bloom = [Mat::Blossom, Mat::Whitewash, Mat::Gold];
+    // Beds along the drive, dense and low, and islands of planting in the lawn.
+    let depth = rng.range(1.2, 2.6);
+    let mut set_low = 0;
+    for (way, h) in land.ways.iter().take(gates.len()) {
+        for i in 1..way.len() {
+            let (a, b) = (way[i - 1], way[i]);
+            let d = dist2(a, b);
+            if d < 1e-6 || b.y < s.south + 1.0 {
+                continue;
+            }
+            for e in [-1.0, 1.0] {
+                for _ in 0..2 {
+                    let o = h + 0.5 + rng.range(0.0, depth);
+                    let q = p2(b.x - (b.y - a.y) / d * e * o, b.y + (b.x - a.x) / d * e * o);
+                    let k = noise(q.x * 0.13, q.y * 0.13, seed + 6);
+                    if k < 0.36 || dist2(q, goal) < 8.4 || set_low > 170 || !free(q, 0.1, &land, &Vec::new()) && dist2(q, goal) < 12.0 {
+                        continue;
+                    }
+                    let r = rng.range(0.28, 0.55);
+                    m.shrub([q.x - r, q.y - r, q.x + r, q.y + r], 0.0, r * rng.range(0.9, 1.6), rng.range(0.3, 0.7), if k > 0.5 { Some(bloom[(k * 40.0) as usize % 3]) } else { None }, rng);
+                    set_low += 1;
+                }
+            }
+        }
+    }
+    let mut isles: Vec<V2> = Vec::new();
+    for _ in 0..260 {
+        let q = p2(rng.range(s.west + 4.0, s.east - 4.0), rng.range(s.south + 4.0, s.north - 4.0));
+        let r = rng.range(1.5, 3.1);
+        if isles.len() >= 7 || !free(q, r + 0.6, &land, &set) || isles.iter().any(|c| dist2(*c, q) < 11.0) {
+            continue;
+        }
+        isles.push(q);
+        m.el(Kind::Terrain, "bed");
+        let (p0, p1) = (rng.range(0.0, TAU), rng.range(0.1, 0.24));
+        let rim = |a: f64| -> V3 { let e = r * (1.0 + p1 * cos(2.0 * a + p0) + 0.08 * cos(3.0 * a)); p3(q.x + e * cos(a), q.y + e * sin(a), 0.03) };
+        for i in 0..32 {
+            m.tri(Mat::Earth, p3(q.x, q.y, 0.05), rim(i as f64 / 32.0 * TAU), rim((i + 1) as f64 / 32.0 * TAU));
+        }
+        let color = bloom[rng.below(3)];
+        for i in 0..(r * 7.0) as usize {
+            let (a, e) = (rng.range(0.0, TAU), r * 0.86 * root(rng.unit()));
+            let c = p2(q.x + e * cos(a), q.y + e * sin(a));
+            if i % 3 == 0 {
+                m.el(Kind::Tree, "grass");
+                m.tuft(c.x, c.y, 0.03, rng.range(0.5, 1.0), 40, Mat::Leaf, rng);
+            } else {
+                let k = rng.range(0.25, 0.5);
+                m.shrub([c.x - k, c.y - k, c.x + k, c.y + k], 0.02, k * rng.range(1.2, 1.9), 0.55, if i % 3 == 1 { Some(color) } else { None }, rng);
+            }
+        }
+        if q.y > y0 || rng.chance(0.35) {
+            m.tree(q.x, q.y, 0.03, rng.range(3.2, 5.0), if sort == 2 { 2 } else { 0 }, rng);
+        }
+        set.push(q);
+    }
+    // Clipped globes in pots beside the front door.
+    for e in [-1.0, 1.0] {
+        let q = p2(front.0.x + front.1.x * 0.8 - front.1.y * e * 1.25, front.0.y + front.1.y * 0.8 + front.1.x * e * 1.25);
+        m.el(Kind::Furniture, "planter");
+        m.lathe(st.trim, q.x, q.y, &[(0.2, 0.0), (0.3, 0.5), (0.26, 0.5), (0.24, 0.42), (0.0, 0.42)], 24, 0.0, TAU, 1);
+        m.shrub([q.x - 0.34, q.y - 0.34, q.x + 0.34, q.y + 0.34], 0.44, 0.7, 0.05, None, rng);
+    }
+    // Shrubs in drifts along the house and the walls.
     let mut count = 0;
     for _ in 0..2600 {
         let q = p2(rng.range(s.west + 1.0, s.east - 1.0), rng.range(s.south + 1.0, s.north - 1.0));
@@ -1237,6 +1336,11 @@ pub fn lay(m: &mut Model, text: &str, st: &Style, h: &home::Home, wide: f64, sor
     gaps.truncate(2);
     site::street(m, &s, 105.0, &gaps, rng);
     let _ = drives;
-    m.focus = Some([lerp(s.west, mid, 0.18), s.south, 0.0, lerp(s.east, mid, 0.18), lerp(s.north, y1, 0.3), 9.0]);
+    // A picture shows the villa, its court and its water.
+    let mut b = [min(x0, goal.x - 6.0) - 4.0, y0 - 9.0, 0.0, max(x1, goal.x + 6.0) + 4.0, y1 + 6.0, 9.0];
+    if let Some(l) = &spa {
+        b = [min(b[0], l.x - l.w), min(b[1], l.y - l.d), 0.0, max(b[3], l.x + l.w), max(b[4], l.y + l.d), 9.0];
+    }
+    m.focus = Some(b);
     (s, p)
 }

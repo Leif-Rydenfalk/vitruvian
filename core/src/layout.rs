@@ -947,7 +947,7 @@ pub fn solve(b: &Brief, effort: usize, rng: &mut Rng) -> Layout {
     let heavy = weights(b);
     let mut top: Option<Layout> = None;
     let turns = 3;
-    for turn in 0..turns * 3 {
+    for turn in 0..turns + 2 {
         if let (Some(l), true) = (&top, turn >= turns) {
             // A brief that is far from fitting needs another outline, not more tries.
             if l.broken == 0 || l.broken > 2 {
