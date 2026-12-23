@@ -51,6 +51,7 @@ pub enum Shape {
     Free,
 }
 
+#[derive(Clone)]
 pub struct Home {
     pub floors: Vec<Vec<Want>>,
     pub shape: Shape,
