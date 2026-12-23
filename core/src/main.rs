@@ -16,6 +16,7 @@ mod folk;
 mod furnish;
 mod fuse;
 mod grammar;
+mod hall;
 mod historic;
 mod home;
 mod kit;

@@ -8,6 +8,7 @@ use crate::compose;
 use crate::folk;
 use crate::crag;
 use crate::fuse;
+use crate::hall;
 use crate::dwell;
 use crate::examples;
 use crate::metro;
@@ -127,6 +128,16 @@ entries! {
     "space-elevator" "Space elevator" "Space" "Earth end, at sea" ("Port height, m", 120, 900, 380), ("Port width, m", 160, 900, 420), "";
     "space-station" "Space habitat" "Space" "Designed by the engine" NO, ("Size, m", 160, 2000, 900), "";
     "space-colony" "Domed settlement" "Space" "Moon and Mars" NO, ("Size, m", 160, 900, 380), "";
+    "interior" "Interior" "Interiors" "Designed by the engine" ("Storeys high", 1, 20, 4), ("Width, m", 8, 80, 30), "";
+    "interior-atrium" "Atrium" "Interiors" "Galleries round a void" ("Storeys high", 1, 20, 7), ("Width, m", 8, 80, 40), "";
+    "interior-library" "Great library" "Interiors" "Books and light" ("Storeys high", 1, 20, 4), ("Width, m", 8, 80, 34), "";
+    "interior-museum" "Gallery of art" "Interiors" "Museums since the 1950s" ("Storeys high", 1, 20, 2), ("Width, m", 8, 80, 28), "";
+    "interior-concert" "Concert hall" "Interiors" "Terraces round the stage" ("Storeys high", 1, 20, 4), ("Width, m", 8, 80, 44), "";
+    "interior-station" "Terminal hall" "Interiors" "Airports and stations" ("Storeys high", 1, 20, 4), ("Width, m", 8, 80, 48), "";
+    "interior-chapel" "Chapel" "Interiors" "Light and structure" ("Storeys high", 1, 20, 3), ("Width, m", 8, 80, 18), "";
+    "interior-garden" "Winter garden" "Interiors" "Planting under glass" ("Storeys high", 1, 20, 4), ("Width, m", 8, 80, 50), "";
+    "interior-metro" "Metro station" "Interiors" "Platforms under ground" ("Storeys high", 1, 20, 2), ("Width, m", 8, 80, 20), "";
+    "interior-living" "Living space" "Interiors" "Lofts and lounges" ("Storeys high", 1, 20, 2), ("Width, m", 8, 80, 11), "";
     "village" "English village" "Settlements" "England" ("Dwellings", 8, 70, 38), NO, "";
     "village-nordic" "Nordic village" "Settlements" "Scandinavia" ("Dwellings", 8, 70, 32), NO, "";
     "village-mediterranean" "Mediterranean village" "Settlements" "Southern Europe" ("Dwellings", 8, 70, 42), NO, "";
@@ -825,6 +836,21 @@ pub fn build(spec: &Spec) -> Option<Model> {
         }
         "space-station" => space::build(m, &spec.moves, wide, false, rng),
         "space-colony" => space::build(m, &spec.moves, wide, true, rng),
+        "interior" | "interior-atrium" | "interior-library" | "interior-museum" | "interior-concert" | "interior-station" | "interior-chapel" | "interior-garden" | "interior-metro" | "interior-living" => {
+            let set = match id {
+                "interior-atrium" => ["atrium", "leaning-floors", "canyon-hall", "eye", "rotunda"][rng.below(5)],
+                "interior-library" => ["library-use,shelf-wall", "library-use,atrium,shelf-wall", "library-use,column-forest", "library-use,book-tower", "library-use,arcades", "library-use,portals,nave"][rng.below(6)],
+                "interior-museum" => ["museum-use,cycloids", "museum-use,rotunda", "museum-use,nave", "museum-use,filigree,round-room", "museum-use,north-lights", "museum-use,glass-net"][rng.below(6)],
+                "interior-concert" => "vineyard,concert-use",
+                "interior-station" => ["terminal-use,bamboo-waves", "terminal-use,funnels", "terminal-use,spine-light", "terminal-use,glass-net", "terminal-use,fold-roof", "terminal-use,glulam"][rng.below(6)],
+                "interior-chapel" => ["chapel-use,crown-ribs,round-room", "chapel-use,cross-wall,nave,plain-ceiling", "chapel-use,pointed,aisles", "chapel-use,copper-disc,rough-rock,round-room", "chapel-use,tents,nave", "chapel-use,star-vaults,aisles", "chapel-use,fold-roof"][rng.below(7)],
+                "interior-garden" => ["garden-use,vortex,round-room,waterfall", "garden-use,hex-dome,round-room", "garden-use,glass-net", "garden-use,glulam,nave"][rng.below(4)],
+                "interior-metro" => ["metro-use,grotto,rock-roof,red-rock", "metro-use,nave", "metro-use,aisles", "metro-use,grotto,rock-roof,rough-rock"][rng.below(4)],
+                "interior-living" => ["salon,home-use", "salon,home-use,joists", "sunken,lounge-use", "sunken,home-use"][rng.below(4)],
+                _ => "",
+            };
+            hall::build(m, &format!("{},{}", set, spec.moves), wide, fl as f64, rng)
+        }
         "village" => settle::village(m, Region::English, fl, spec.seed, rng),
         "village-nordic" => settle::village(m, Region::Nordic, fl, spec.seed, rng),
         "village-mediterranean" => settle::village(m, Region::Mediterranean, fl, spec.seed, rng),

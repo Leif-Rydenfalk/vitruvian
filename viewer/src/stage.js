@@ -13,6 +13,24 @@ const OUTSIDE = 0.62
 const rest = 260
 
 /** Draws scenes from the core. Nothing here decides how a building looks. */
+/** Light that has already bounced round a room: warm, strongest from above and from one side. */
+function indoors(day) {
+  const [w, h] = [16, 32]
+  const px = new Float32Array(w * h * 4)
+  for (let y = 0; y < h; y++) {
+    const up = Math.sin((y / (h - 1) - 0.5) * Math.PI)
+    for (let x = 0; x < w; x++) {
+      const side = Math.cos(((x + 0.5) / w) * 2 * Math.PI - 0.7) * Math.sqrt(1 - up * up)
+      const k = (0.72 + 0.38 * up + 0.36 * side) * (0.35 + 0.65 * day)
+      px.set([k * 1.05, k * 0.98, k * 0.88, 1], (y * w + x) * 4)
+    }
+  }
+  const t = new THREE.DataTexture(px, w, h, THREE.RGBAFormat, THREE.FloatType)
+  t.mapping = THREE.EquirectangularReflectionMapping
+  t.needsUpdate = true
+  return t
+}
+
 export class Stage {
   constructor(canvas, over, materials, say) {
     this.canvas = canvas
@@ -198,6 +216,7 @@ export class Stage {
     const fact = name => model.facts.find(f => f[0] === name)?.[1]
     this.setting = fact('Setting') ?? 'Earth'
     this.sea = fact('Foot') === 'On the open sea' || /^(Island|Rock split)/.test(fact('Rock') ?? '')
+    this.indoors = !!fact('View')
     // One designed object, however wide, is framed whole.
     this.designed = !!fact('Design number')
     this.settlement = !this.designed && model.storeys.length === 0 && Math.max(this.size.x, this.size.y) > 140 && this.size.z < Math.max(420, Math.max(this.size.x, this.size.y) * 0.5) && model.elements.length > 90
@@ -292,6 +311,14 @@ export class Stage {
     this.controls.maxDistance = fit * 6
     this.controls.update()
     this.moved()
+    // An interior opens from where its visitor stands.
+    const from = this.model.facts.find(f => f[0] === 'View')?.[1].split(',').map(Number)
+    if (from) this.gaze(...from)
+  }
+
+  /** Stands at one point of the model and looks at another. */
+  gaze(x, y, z, tx, ty, tz, wide = 72) {
+    this.stand(x, z, -y, Math.atan2(x - tx, ty - y), Math.atan2(tz - z, Math.hypot(tx - x, ty - y)), wide)
   }
 
   /** The sky of this place, with the sun's true strength if `disc` is set. */
@@ -312,7 +339,7 @@ export class Stage {
     this.sun.shadow.camera.updateProjectionMatrix()
     this.sun.shadow.normalBias = r / 1400
     this.renderer.shadowMap.needsUpdate = true
-    const lit = `${this.time} ${this.setting ?? 'Earth'}`
+    const lit = `${this.time} ${this.setting ?? 'Earth'} ${this.indoors}`
     if (this.lit !== lit) {
       this.lit = lit
       this.air?.dispose()
@@ -324,7 +351,9 @@ export class Stage {
       this.sun.intensity = SUN * (1 - 0.6 * low)
       this.pmrem ??= new THREE.PMREMGenerator(this.renderer)
       this.env?.dispose()
-      this.env = this.pmrem.fromEquirectangular(this.air)
+      const room = this.indoors && indoors(1 - 0.7 * low)
+      this.env = this.pmrem.fromEquirectangular(room || this.air)
+      room && room.dispose()
       this.scene.environment = this.env.texture
       this.scene.background = this.air
       this.photoScene = null

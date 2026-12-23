@@ -17,6 +17,7 @@ pub mod folk;
 pub mod furnish;
 pub mod fuse;
 pub mod grammar;
+pub mod hall;
 pub mod historic;
 pub mod home;
 pub mod kit;

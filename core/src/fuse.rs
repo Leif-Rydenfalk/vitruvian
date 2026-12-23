@@ -57,7 +57,7 @@ const COMPANY: &[Move] = &[
     ("no-company", "Alone", 0), ("villas-company", "Villas with pools around it", 1), ("keep-company", "Castle keeps on a viaduct", 1), ("temples-company", "Temples on both sides", 1),
     ("twin-company", "A second tower, joined", 2), ("avenue-company", "Avenue of columns and an arch", 1), ("pagodas-company", "Pagodas on both sides", 1), ("domes-company", "Pavilions under domes", 1),
 ];
-const GROUNDS: &[Move] = &[("mirror-pool", "Long mirror pool", 0), ("cascade", "Cascade of pools", 1), ("parterre", "Parterre", 0), ("cypress-walk", "Cypress walk", 0), ("lagoon-court", "Lagoon with a causeway", 1)];
+const GROUNDS: &[Move] = &[("mirror-pool", "Long mirror pool", 0), ("cascade", "Cascade of pools", 1), ("clipped-parterre", "Parterre with clipped hedges", 0), ("cypress-walk", "Cypress walk", 0), ("lagoon-court", "Lagoon with a causeway", 1)];
 const CLOTH: &[Move] = &[
     ("marble-gold", "White marble and gold", 0), ("sand-bronze", "Limestone and bronze", 0), ("granite-steel", "Granite and steel", 0), ("chalk-black", "White walls and black metal", 0),
     ("brick-copper", "Brick and bronze", 0), ("grey-stone", "Grey stone and slate", 0), ("raw-gold", "Concrete and gold", 0), ("red-gold", "Red lacquer and gold", 1),
@@ -1358,7 +1358,7 @@ fn villa(m: &mut Model, st: &planned::Style, h: &home::Home, p: &home::Plans, x:
 /// Types that can be planted on or beside a host.
 pub fn grafts(kind: &str) -> bool {
     match catalogue::entry(kind) {
-        Some(e) => ![ "fusion", "composed", "city", "shenzhen", "metropolis", "space-station", "space-elevator", "sky-city", "arcology", "town" ].contains(&e.id),
+        Some(e) => e.group != "Interiors" && ![ "fusion", "composed", "city", "shenzhen", "metropolis", "space-station", "space-elevator", "sky-city", "arcology", "town" ].contains(&e.id),
         None => false,
     }
 }
@@ -1380,6 +1380,7 @@ struct Graft {
 /// Reads `castle@sky,house*2@ground,temple-ionic:4@roof/marble`.
 fn read(text: &str, seed: u64) -> Vec<Graft> {
     let mut out = Vec::new();
+    let mut much = 0;
     for word in text.split(',') {
         let (mut ask, mut place) = (String::new(), 9);
         for (i, bit) in word.trim().split('@').enumerate() {
@@ -1401,7 +1402,9 @@ fn read(text: &str, seed: u64) -> Vec<Graft> {
             let kind = catalogue::parse(&one).kind;
             // A host carries only so much detail.
             if let Some(part) = compose::part(&one, 58.0) {
-                if part.model.triangles() > 800_000 {
+                much += part.model.triangles();
+                if much > 800_000 {
+                    much -= part.model.triangles();
                     continue;
                 }
                 out.push(Graft { part, kind, place });
