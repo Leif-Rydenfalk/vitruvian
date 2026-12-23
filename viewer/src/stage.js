@@ -168,7 +168,7 @@ export class Stage {
     this.settlement = model.storeys.length === 0 && Math.max(this.size.x, this.size.y) > 140 && this.size.z < 420 && model.elements.length > 90
     this.beyond()
     // Air between here and the horizon, only where the view is wide.
-    this.scene.fog = this.model.focus && this.size.z > 60 ? new THREE.FogExp2(0xa9b6c0, 0.00045) : null
+    this.scene.fog = this.model.focus && all.max.x - all.min.x > 2000 ? new THREE.FogExp2(0xa9b6c0, 0.00045) : null
     this.photoScene = null
     this.setCut(null)
     this.light()

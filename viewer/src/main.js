@@ -268,7 +268,7 @@ const kinds = {
   house: house.map(([name, ...list], i) => ({ name, list, quiet: i < 2 })),
 }
 const totals = { tower: designs, house: house.reduce((n, f) => n * (f.length - 1), 1) }
-const kindOf = () => (isHouse(entry) ? 'house' : 'tower')
+const kindOf = () => (entry.group === 'Towers' ? 'tower' : 'house')
 for (const kind in kinds) {
   for (const f of kinds[kind]) {
     if (f.quiet) continue
@@ -287,7 +287,7 @@ for (const kind in kinds) {
 }
 function drawDesign() {
   const fact = model.facts.find(f => f[0] === 'Design number')
-  $('#design').hidden = !fact || !(isHouse(entry) || entry.id.startsWith('tower'))
+  $('#design').hidden = !fact
   if ($('#design').hidden) return
   const kind = kindOf()
   const number = Number(fact[1].split(' ')[0])
@@ -313,7 +313,7 @@ function drawDesign() {
 }
 const numbered = n => {
   spec.moves = n ? String(n) : ''
-  if (isHouse(entry)) Object.assign(spec, { style: 'invented', shape: '', axis: '', build: '' })
+  if (kindOf() === 'house') Object.assign(spec, { style: 'invented', shape: '', axis: '', build: '' })
   make(true)
 }
 $('#number').onchange = e => numbered(Math.min(Number(e.target.value.replace(/[^0-9]/g, '')), totals[kindOf()]))

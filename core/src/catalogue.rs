@@ -50,12 +50,12 @@ entries! {
     "siheyuan" "Courtyard residence" "Houses" "Beijing, Ming and Qing" NO, ("Width", 14, 26, 16), "chinese";
     "shotgun" "Shotgun house" "Houses" "New Orleans, 19th century" NO, NO, "colonial";
     "terrace" "Terraced houses" "Homes" "Any style" ("Storeys", 2, 5, 3), ("Houses", 2, 9, 5), "victorian";
-    "apartments" "Apartment block" "Homes" "Any style" ("Storeys", 2, 16, 6), ("Width", 30, 90, 46), "haussmann";
+    "apartments" "Apartment block" "Homes" "Any style" ("Storeys", 2, 16, 6), ("Width", 30, 90, 46), "invented";
     "pavilion" "Cantilevered house" "Homes" "1930s America" NO, NO, "";
-    "office" "Office building" "Work and public" "Any style" ("Storeys", 2, 16, 6), ("Width", 30, 90, 52), "international";
-    "hotel" "Hotel" "Work and public" "Any style" ("Storeys", 2, 16, 8), ("Width", 30, 90, 50), "art-deco";
-    "school" "School" "Work and public" "Any style" ("Storeys", 1, 5, 3), ("Width", 40, 100, 62), "brutalist";
-    "hospital" "Hospital" "Work and public" "Any style" ("Storeys", 2, 12, 5), ("Width", 40, 100, 70), "bauhaus";
+    "office" "Office building" "Work and public" "Any style" ("Storeys", 2, 16, 6), ("Width", 30, 90, 52), "invented";
+    "hotel" "Hotel" "Work and public" "Any style" ("Storeys", 2, 16, 8), ("Width", 30, 90, 50), "invented";
+    "school" "School" "Work and public" "Any style" ("Storeys", 1, 5, 3), ("Width", 40, 100, 62), "invented";
+    "hospital" "Hospital" "Work and public" "Any style" ("Storeys", 2, 12, 5), ("Width", 40, 100, 70), "invented";
     "factory" "Sawtooth factory" "Work and public" "19th century" ("Bays", 3, 12, 7), NO, "";
     "tower" "Skyscraper" "Towers" "Designed by the engine" ("Storeys", 12, 128, 66), ("Width", 30, 70, 54), "";
     "tower-joined" "Joined towers" "Towers" "Bridged, braided, arched" ("Storeys", 16, 110, 60), ("Width", 34, 80, 60), "";
@@ -414,6 +414,47 @@ fn far_house(m: &mut Model, st: &Style, h: &home::Home, p: &home::Plans, rng: &m
     m.lod = 0;
 }
 
+/// A larger building of today on its lot in town: the engine picks its line,
+/// walls, windows and roof as for a house, and the city grows around it.
+fn civic(m: &mut Model, spec: &Spec, st: &Style, prog: Program, wide: f64, fl: usize, rng: &mut Rng) -> f64 {
+    let made;
+    let st = if st.name == "invented" {
+        let mut lock = dwell::read(&spec.moves);
+        lock[dwell::OUTLINE] = Some(1);
+        // Tall slabs keep to roofs that a crane can lay.
+        if fl > 7 && lock[dwell::ROOF].is_none() {
+            lock[dwell::ROOF] = Some([0, 1, 6, 8, 14][rng.below(5)]);
+        }
+        let picks = dwell::design(&lock, 0.3, rng);
+        let bent = picks[dwell::LINE];
+        let half = wide / 2.0 + 3.0;
+        let hand = if rng.chance(0.5) { 1.0 } else { -1.0 };
+        if bent == 1 {
+            // The knee keeps clear of the lifts in the middle.
+            let at = half * rng.range(0.3, 0.45) * if rng.chance(0.5) { 1.0 } else { -1.0 } - 6.0;
+            m.axis = region::axis(at, &[(12.0, hand * rng.range(0.25, 0.33))]);
+        } else if bent == 2 {
+            m.axis = region::axis(-half, &[(2.0 * half, hand * half * rng.range(0.014, 0.026))]);
+        } else if bent == 3 {
+            let k = hand * half * rng.range(0.012, 0.022);
+            m.axis = region::axis(-half, &[(half, k), (half, -k)]);
+        }
+        dwell::describe(m, &picks);
+        let s = dwell::style(&picks, 7.5);
+        made = Style { balcony: if prog == Program::Homes || prog == Program::Hotel { s.balcony } else { 0 }, ..s };
+        &made
+    } else {
+        st
+    };
+    let t = slab(m, st, prog, wide, fl, rng);
+    m.axis = Vec::new();
+    m.look_at_rooms(t);
+    let b = m.focus.unwrap_or([-40.0, -40.0, 0.0, 40.0, 40.0, t]);
+    let keep = max(max(-b[0], b[3]), max(-b[1], b[4])) + 12.0;
+    let _ = city::build(m, &city::Asks { x: 210.0, y: 210.0, high: if fl > 12 { fl * 2 } else { 24 }, old: 0.15, flyover: false, keep }, rng);
+    t
+}
+
 pub fn build(spec: &Spec) -> Option<Model> {
     let e = entry(&spec.kind)?;
     let mut m = Model::new();
@@ -430,7 +471,8 @@ pub fn build(spec: &Spec) -> Option<Model> {
     let id = e.id;
     let planned = e.group == "Homes" || e.group == "Work and public" || e.group == "Towers";
     let mut business = false;
-    if planned && id != "pavilion" && id != "factory" {
+    let civic_ = ["apartments", "office", "hotel", "school", "hospital"].contains(&id);
+    if planned && id != "pavilion" && id != "factory" && !civic_ {
         let r = if e.group == "Towers" { wide * 1.6 } else if id == "house" { 24.0 } else { wide * 0.9 + 12.0 };
         m.ground(if id == "terrace" { 60.0 } else { r }, Mat::Grass);
     }
@@ -461,14 +503,14 @@ pub fn build(spec: &Spec) -> Option<Model> {
             m.cube(Mat::Paving, -46.0, -11.0, -0.05, 46.0, -7.5, 0.13);
             t
         }
-        "apartments" => slab(m, &st, Program::Homes, wide, fl, rng),
+        "apartments" => civic(m, spec, &st, Program::Homes, wide, fl, rng),
         "office" => {
             business = true;
-            slab(m, &st, Program::Offices, wide, fl, rng)
+            civic(m, spec, &st, Program::Offices, wide, fl, rng)
         }
-        "hotel" => slab(m, &st, Program::Hotel, wide, fl, rng),
-        "school" => slab(m, &st, Program::School, wide, fl, rng),
-        "hospital" => slab(m, &st, Program::Hospital, wide, fl, rng),
+        "hotel" => civic(m, spec, &st, Program::Hotel, wide, fl, rng),
+        "school" => civic(m, spec, &st, Program::School, wide, fl, rng),
+        "hospital" => civic(m, spec, &st, Program::Hospital, wide, fl, rng),
         "pavilion" => {
             m.ground(34.0, Mat::Grass);
             for i in 0..16 {
