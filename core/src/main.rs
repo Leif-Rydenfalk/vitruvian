@@ -21,12 +21,14 @@ mod exchange;
 mod export;
 mod folk;
 mod furnish;
+mod frame;
 mod fuse;
 mod gothic;
 mod grammar;
 mod hall;
 mod landmark;
 mod historic;
+mod inspect;
 mod home;
 mod keep;
 mod kit;
@@ -40,6 +42,7 @@ mod modern;
 mod art;
 mod blend;
 mod bloom;
+mod bones;
 mod book;
 mod newcast;
 mod parcel;
@@ -49,6 +52,7 @@ mod plaza;
 mod plants;
 mod region;
 mod rules;
+mod services;
 mod settle;
 mod shell;
 mod site;
@@ -61,6 +65,8 @@ vitruvian moves
 vitruvian prints [seed=N]                 a fingerprint of every type
 vitruvian build KIND [style=S] [seed=N] [floors=N] [width=N]
           [obj=FILE] [mtl=FILE] [ifc=FILE] [json=FILE] [svg=FILE] [storey=N]
+vitruvian inspect KIND [style=S] [seed=N] [floors=N] [width=N] [json=FILE]
+          measures the finished model again, without trusting the generator
 ";
 
 fn main() {
@@ -90,6 +96,30 @@ fn main() {
                 println!("{} {} triangles={} elements={} checks={} failed={}", e.id, export::fingerprint(&m), m.triangles(), m.elems.len(), tested, if failed.is_empty() { " none" } else { &failed });
             }
         }
+    } else if what == "inspect" && args.len() > 2 {
+        let mut text = format!("kind={}", args[2]);
+        for a in args[3..].iter() {
+            text.push(';');
+            text.push_str(a);
+        }
+        let model = match catalogue::build(&catalogue::parse(&text)) {
+            Some(m) => m,
+            None => {
+                println!("no such kind: {}", args[2]);
+                std::process::exit(2);
+            }
+        };
+        let found = inspect::inspect(&model);
+        println!("{}: {} triangles, {} elements, {} rooms", model.title, model.triangles(), model.elems.len(), model.spaces.len());
+        print!("{}", found.text());
+        for a in args[3..].iter() {
+            if let Some(path) = a.strip_prefix("json=") {
+                if std::fs::write(path, found.json().into_bytes()).is_err() {
+                    println!("could not write {}", path);
+                    std::process::exit(1);
+                }
+            }
+        }
     } else if what == "build" && args.len() > 2 {
         let mut text = format!("kind={}", args[2]);
         for a in args[3..].iter() {
@@ -97,13 +127,14 @@ fn main() {
             text.push_str(a);
         }
         let spec = catalogue::parse(&text);
-        let model = match catalogue::build(&spec) {
+        let mut model = match catalogue::build(&spec) {
             Some(m) => m,
             None => {
                 println!("no such kind: {}", args[2]);
                 std::process::exit(2);
             }
         };
+        catalogue::inspected(&mut model);
         let mut storey = 0;
         for a in args[3..].iter() {
             if let Some(v) = a.strip_prefix("storey=") {
@@ -127,6 +158,8 @@ fn main() {
                 "cityjson" => exchange::cityjson(&model),
                 "rooms.csv" => exchange::rooms_csv(&model),
                 "bill.csv" => exchange::bill_csv(&model),
+                "structure.csv" => exchange::structure_csv(&model),
+                "services.csv" => exchange::services_csv(&model),
                 "report" => exchange::report(&model),
                 "living" => exchange::living_json(&model),
                 _ => continue,

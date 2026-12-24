@@ -258,18 +258,9 @@ pub fn meta_json(m: &Model) -> String {
         }
         None => o.push_str("null"),
     }
-    o.push_str(",\"facts\":[");
-    for (i, f) in m.facts.iter().enumerate() {
-        if i > 0 {
-            o.push(',');
-        }
-        o.push('[');
-        text(&mut o, &f.0);
-        o.push(',');
-        text(&mut o, &f.1);
-        o.push(']');
-    }
-    o.push_str("],\"checks\":[");
+    o.push_str(",\"facts\":");
+    o.push_str(&facts_json(m));
+    o.push_str(",\"checks\":[");
     for (i, c) in m.checks.iter().enumerate() {
         if i > 0 {
             o.push(',');
@@ -786,5 +777,22 @@ pub fn rules_md() -> String {
         };
         o.push_str(&format!("| `{}` | {} | {} | {} | {} |\n", r.id, r.topic, r.text, u, r.source));
     }
+    o
+}
+
+/// What a design says about itself, as pairs of a name and a text.
+pub fn facts_json(m: &Model) -> String {
+    let mut o = String::from("[");
+    for (i, f) in m.facts.iter().enumerate() {
+        if i > 0 {
+            o.push(',');
+        }
+        o.push('[');
+        text(&mut o, &f.0);
+        o.push(',');
+        text(&mut o, &f.1);
+        o.push(']');
+    }
+    o.push(']');
     o
 }

@@ -82,6 +82,7 @@ It leaves out special districts, split zones, historic districts, parking, shops
 - **Cities**: a Shenzhen district with viaducts, traffic lights, footbridges, urban villages and parks. There are also villages, a walled town and a modern city.
 - **Other types**: apartments, offices, hotels, schools, hospitals, medieval, Roman and Chinese houses, temples, a cathedral, castles, yurts, domes and a stadium. Seven types come in any of 20 historical styles.
 - **Rules**: [rules with their sources](docs/rules.md), measured on the finished model. A few are marked as conventions, because I found no primary source.
+- **A second opinion**: [the inspector](docs/inspect.md) does not trust the generator. It reads the finished model alone and measures the plan, the solid and every number the generator reported about itself, with a place and a size for each finding: `vitruvian inspect house seed=1`. What it still finds is listed, by name and count, in [known faults](docs/known-faults.md).
 - **Living**: a simulated day in a house. People sleep, cook, work and swim, and walk between rooms through the doors and stairs of the plan. Their habits are assumed.
 - **Ideas**: a wall of variations that keeps whatever you have fixed.
 - **Photo mode**: when the view rests, a path tracer renders it with real light. It needs a browser with WebGPU.
@@ -107,7 +108,7 @@ Rattle is Anthropic's research language with proofs, released in December 2026. 
 - [CI](.github/workflows/ci.yml) builds the headless core with Rattle and with `rustc`, and builds the WebAssembly with `rustc`. It fails unless all three give the same geometry for every type.
 - The core is compiled by Rattle **without proofs**. Only `proofs/stairs` is proved: that the risers it returns are enough for the climb, and that more than 49 people get at least two exits. A test compares its stair rule with the core's.
 - A proved build of the whole core fails today, because the packaged compiler can't yet evaluate constant tables that hold strings.
-- CI uses [rattleup](https://github.com/mikamika06/rattleup), an unofficial package of the compiler.
+- CI used rattleup, an unofficial package of the compiler, which has since gone from GitHub. Until there is another way to install Rattle on a CI machine that job fails, and the newest code has only been compiled with `rustc`.
 
 ## Use it from an AI system
 
@@ -143,7 +144,11 @@ cd viewer && npm ci && npm run dev
 ## Limits
 
 - This is for design studies, games and worlds. **It is not a permit check.** It covers a small part of any building code. The International Building Code rules were read in Seattle's 2021 edition, and your city differs.
-- There is no structural calculation. The gbXML uses assumed insulation values.
+- **Nothing here may be built without a licensed engineer, a licensed architect and the approval of the local authority.** Every design says about itself whether it meets the rules that were measured on it, or is a concept only.
+- The structure is a first sizing: gravity loads followed from the roof to the ground, floors, beams, walls, columns and footings chosen by strength and bending, and wind on the whole building. It leaves out earthquakes, joints, vibration, fire resistance of members, uplift, second-order effects, the sideways push of leaning columns and the real ground, which is assumed to be medium dense sand. New York's loads are used everywhere. A few formulas are from memory and named as such in [the rules](docs/rules.md).
+- Where a calculation fails, the design is drawn again with thicker walls and columns or with more columns. Extreme mixes can still fail, and then say so.
+- Fire, water, air, energy and access are measured on types that count as new buildings. Historic types and studies are not checked as new. Some sources were read second-hand, and the rules say which.
+- An inspector that shares no code with the generators walks through every type. What it still finds is listed in [known faults](docs/known-faults.md).
 - The exports follow their public schemas, and only the IFC has been read by a second program. Check them in yours before you rely on them.
 - Old and vernacular types follow proportions and well-known examples. They are typical buildings, and not surveys of real ones.
 - Buildings in settlements are drawn from outside only. Streets are generated, and real plots, slopes and zoning maps are not read.

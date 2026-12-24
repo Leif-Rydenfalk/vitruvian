@@ -17,7 +17,7 @@ use crate::tower;
 
 const FT: f64 = 0.3048;
 const RISE: f64 = 3.05;
-const SLAB: f64 = 0.28;
+const SLAB: f64 = 0.5;
 /// Width of a stair with its walls.
 const SW: f64 = 2.66;
 const PASS: f64 = 1.5;
@@ -633,7 +633,7 @@ fn front_of(p: &Plan) -> f64 {
 
 /// A partition.
 fn part(m: &mut Model, a: V2, b: V2, z: f64, h: f64, opens: &[Open]) {
-    m.wall(Kind::Partition, Mat::Partition, a, b, z, h, 0.14, opens);
+    m.wall(Kind::Partition, Mat::Partition, a, b, z, h, 0.16, opens);
 }
 
 fn dress(m: &mut Model, name: &str, r: [f64; 4], z: f64, h: f64, out: [bool; 4], ways: &[(bool, f64, f64, f64)], rng: &mut Rng) {

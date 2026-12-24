@@ -48,6 +48,16 @@ pub extern "C" fn build() -> usize {
         }
     }
 }
+/// Has the inspector walk through the last design, and returns the length of
+/// its findings. The facts of the design then carry its verdict.
+#[no_mangle]
+pub extern "C" fn inspect() -> usize {
+    MODEL.with(|m| {
+        let mut m = m.borrow_mut();
+        catalogue::inspected(&mut m);
+        give(export::facts_json(&m))
+    })
+}
 #[no_mangle]
 pub extern "C" fn vertices(mat: usize) -> usize {
     MODEL.with(|m| m.borrow().bufs[mat].pos.len() / 3)
@@ -79,6 +89,8 @@ pub extern "C" fn export_as(kind: u32, storey: i32) -> usize {
             10 => exchange::bill_csv(&m),
             11 => exchange::report(&m),
             12 => exchange::living_json(&m),
+            13 => exchange::structure_csv(&m),
+            14 => exchange::services_csv(&m),
             _ => export::mtl(),
         })
     })

@@ -171,7 +171,7 @@ pub fn shape(wide: f64, bays: usize, plan: usize) -> Shape {
     Shape {
         bays, choir, nw, aw, bay, h,
         ah: if hall { h * 0.94 } else { h * 0.38 },
-        arc: h * 0.44, tri: h * 0.13, spr: h * 0.72, wall: limit(nw * 0.07, 0.9, 2.2), wf,
+        arc: h * 0.44, tri: h * 0.13, spr: h * 0.72, wall: limit(max(nw * 0.07, h / 14.0), 0.9, 2.4), wf,
         xn0, xn1, xc1, xq1,
         arm: nw * 0.95,
         chapels: if plan == 4 { 7 } else { 5 },
@@ -498,7 +498,8 @@ pub fn minster(m: &mut Model, k: &Kit, s: &Shape, p: &Vec<usize>, rooms: bool, r
     let mut top: f64 = 0.0;
     m.storey = 1;
     if rooms {
-        m.storeys.push(Storey { level: -s.ah * 0.62 - 1.2, height: s.ah * 0.62 });
+        // Floor to floor, so the crypt's own 1.2 m of structure is in it.
+        m.storeys.push(Storey { level: -s.ah * 0.62 - 1.2, height: s.ah * 0.62 + 1.2 });
         m.storeys.push(Storey { level: 0.0, height: s.h });
     }
     let half = s.nw / 2.0 + s.aw;
@@ -964,7 +965,12 @@ fn fittings(m: &mut Model, k: &Kit, s: &Shape, p: &Vec<usize>, rng: &mut Rng) {
         let x = s.xc1 - 0.6;
         let l = along(p2(x, -s.nw / 2.0), p2(x, s.nw / 2.0));
         let h = min(s.arc * 0.62, 9.0);
+        let mark = m.plan.len();
         m.wall(Kind::Wall, k.trim, p2(x, -s.nw / 2.0), p2(x, s.nw / 2.0), 0.0, h, 0.7, &[void(l.l / 2.0, min(3.4, s.nw * 0.2), 0.0, h * 0.78, Top::Pointed)]);
+        // The screen stands free, and carries nothing but the organ.
+        for q in m.plan[mark..].iter_mut() {
+            q.veil = true;
+        }
         niche_gallery(m, k, &l, 0.6, l.l / 2.0 - min(3.4, s.nw * 0.2) / 2.0 - 0.4, h * 0.14, h * 0.6, min(2.4, s.nw * 0.14), -0.36);
         niche_gallery(m, k, &l, l.l / 2.0 + min(3.4, s.nw * 0.2) / 2.0 + 0.4, l.l - 0.6, h * 0.14, h * 0.6, min(2.4, s.nw * 0.14), -0.36);
         m.tint = was;
@@ -1517,11 +1523,18 @@ pub fn citadel(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rn
     // the court is wide, so that they meet at the corner towers.
     let q = court + court::DEEP * 0.5;
     let ox = r * 0.22;
-    let long = 2.0 * q;
+    // A range stops at the inner wall of the corner tower that it meets. If
+    // it ran to the corner itself, its gallery would cross the gallery of the
+    // next range and the hall in the tower, which is two floors in one place.
+    let nook = court::DEEP * 0.62 - 0.4;
+    let long = 2.0 * q - 2.0 * nook;
     // A citadel has dozens of rooms that are the same room again. The one a
     // visitor comes into is built in full; the repeats are built plain, which
     // is most of the weight of the model for none of the picture.
     let was_lod = m.lod;
+    m.plain = was_lod == 0;
+    let far = q + court::DEEP + 4.0;
+    m.bedrock(ox - far, -far, ox + far, far, plat, 1);
     for i in 0..ranges {
         m.lod = if i == 0 { was_lod } else { max(was_lod as f64, 1.0) as u8 };
         let a = i as f64 / 4.0 * TAU;
@@ -1542,7 +1555,7 @@ pub fn citadel(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rn
     m.lod = was_lod;
     m.place(0.0, 0.0, 0.0, 0.0);
     // Corner towers that join the galleries of the ranges meeting there.
-    let half = p2(court::DEEP * 0.62, court::DEEP * 0.62);
+    let half = p2(nook + 0.4, nook + 0.4);
     for i in 0..ranges {
         if ranges < 4 && i + 1 == ranges {
             break;
@@ -1557,6 +1570,7 @@ pub fn citadel(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rn
         m.lod = was_lod;
         top = max(top, t);
     }
+    m.plain = false;
     m.place(0.0, 0.0, 0.0, 0.0);
 
     // -------------------------------------------------------- the summit

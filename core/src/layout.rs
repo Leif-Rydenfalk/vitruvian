@@ -166,6 +166,8 @@ pub struct Brief {
     pub stair: f64,
     /// Name of the room that holds the stair.
     pub stair_room: &'static str,
+    /// True where a lift stands in the stair hall, which widens it.
+    pub lift: bool,
     /// Set for upper storeys: the stair and holes of the storey below.
     pub pins: Option<Pins>,
     pub flow: Flow,
@@ -200,6 +202,9 @@ pub struct Core {
     pub run: f64,
 }
 pub const CORE_WIDE: f64 = 2.2;
+
+/// What a lift car and its shaft add to the width of a stair hall.
+pub const LIFT_WIDE: f64 = 2.53;
 pub const STAIR_WIDE: f64 = 0.95;
 pub const LANDING: f64 = 1.16;
 
@@ -368,7 +373,8 @@ fn pin(b: &Brief, g: &Gene) -> Pins {
     } else if b.stair > 0.0 {
         let up = g.bits[58] & 1 == 0;
         let long = b.stair + 2.0 * LANDING;
-        let (w, d) = if up { (CORE_WIDE, long) } else { (long, CORE_WIDE) };
+        let wide = CORE_WIDE + if b.lift { LIFT_WIDE } else { 0.0 };
+        let (w, d) = if up { (wide, long) } else { (long, wide) };
         let x = settle(r[0], r[2], w, g.at[0], 2.5);
         let y = settle(r[1], r[3], d, g.at[1], 2.5);
         core = Some(Core { r: [x, y, x + w, y + d], up, high: g.bits[59] & 1 == 0, run: b.stair });

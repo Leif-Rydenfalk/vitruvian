@@ -42,7 +42,8 @@ fn main() {
                         }
                         let unmet = m.facts.iter().find(|f| f.0 == "Unmet needs").map_or(String::new(), |f| format!(" unmet {}", f.1));
                         let failed: String = m.checks.iter().filter(|c| c.failed > 0).map(|c| format!(" FAIL {} {}/{};", rules::rule(c.rule).text, c.failed, c.tested)).collect();
-                        format!("{id:16} {seed} {ms:>6} ms {:>5}k{unmet}{failed}", m.triangles() / 1000)
+                        let bones: String = m.facts.iter().filter(|f| ["Structure", "Foundation", "Structure unsolved"].contains(&f.0.as_str())).map(|f| format!("\n      {}: {}", f.0, f.1)).collect();
+                        format!("{id:16} {seed} {ms:>6} ms {:>5}k{unmet}{failed}{bones}", m.triangles() / 1000)
                     }
                 };
                 lines.lock().expect("no panic while held").push(line);

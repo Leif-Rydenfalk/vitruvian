@@ -7,11 +7,23 @@ use crate::math::*;
 use crate::model::*;
 use crate::rules::{self, Use, RULES};
 
-/// Thermal transmittance taken for the estimate, in W/m2K.
+/// Thermal transmittance where the services module has worked none out, in
+/// W/m2K: a guess, and said to be one.
 const WALL_U: f64 = 0.28;
 const ROOF_U: f64 = 0.18;
 const FLOOR_U: f64 = 0.22;
 const GLASS_U: f64 = 1.4;
+
+/// Wall, glass, roof and floor of the model, from its stated assemblies where
+/// it has them, and otherwise from the guesses above.
+pub fn shell_u(m: &Model) -> ([f64; 4], bool) {
+    let u = m.shell_u;
+    if u[0] > 0.0 && u[1] > 0.0 && u[2] > 0.0 && u[3] > 0.0 {
+        (u, true)
+    } else {
+        ([WALL_U, GLASS_U, ROOF_U, FLOOR_U], false)
+    }
+}
 
 /// A stretch of wall of a room, and the room behind it.
 struct Side {
@@ -375,7 +387,7 @@ pub fn gbxml(m: &Model) -> String {
             }
             o.push_str(&format!("<Surface id=\"surface{}\" surfaceType=\"InteriorWall\"><AdjacentSpaceId spaceIdRef=\"space{}\"/><AdjacentSpaceId spaceIdRef=\"space{}\"/>", id, s.space, q));
         } else {
-            o.push_str(&format!("<Surface id=\"surface{}\" surfaceType=\"ExteriorWall\" exposedToSun=\"true\"><AdjacentSpaceId spaceIdRef=\"space{}\"/>", id, s.space));
+            o.push_str(&format!("<Surface id=\"surface{}\" surfaceType=\"ExteriorWall\" exposedToSun=\"true\" constructionIdRef=\"c-wall\"><AdjacentSpaceId spaceIdRef=\"space{}\"/>", id, s.space));
         }
         wall_loop(&mut o, s.a, s.b, z, z + r.height);
         let glass = r.glazing * l / max(long[s.space], 0.01);
@@ -384,7 +396,7 @@ pub fn gbxml(m: &Model) -> String {
             let w = min(glass / h, l * 0.94) / l;
             let at = |t: f64| p2(lerp(s.a.x, s.b.x, t), lerp(s.a.y, s.b.y, t));
             let low = max(0.04, min(0.9, r.height * 0.96 - h));
-            o.push_str(&format!("<Opening id=\"opening{}\" openingType=\"FixedWindow\">", id));
+            o.push_str(&format!("<Opening id=\"opening{}\" openingType=\"FixedWindow\" windowTypeIdRef=\"w-glass\">", id));
             wall_loop(&mut o, at(0.5 - w / 2.0), at(0.5 + w / 2.0), z + low, z + low + h);
             o.push_str("</Opening>");
         }
@@ -394,7 +406,7 @@ pub fn gbxml(m: &Model) -> String {
     for (i, r) in m.spaces.iter().enumerate() {
         let (z, c) = (level(m, r), &r.corners);
         if r.storey == 0 {
-            o.push_str(&format!("<Surface id=\"surface{}\" surfaceType=\"SlabOnGrade\"><AdjacentSpaceId spaceIdRef=\"space{}\"/>", id, i));
+            o.push_str(&format!("<Surface id=\"surface{}\" surfaceType=\"SlabOnGrade\" constructionIdRef=\"c-floor\"><AdjacentSpaceId spaceIdRef=\"space{}\"/>", id, i));
             face(&mut o, &[p3(c[3].x, c[3].y, z), p3(c[2].x, c[2].y, z), p3(c[1].x, c[1].y, z), p3(c[0].x, c[0].y, z)]);
             o.push_str("</Surface>\n");
             id += 1;
@@ -402,14 +414,27 @@ pub fn gbxml(m: &Model) -> String {
         let up = over(m, &on, i);
         match up {
             Some(q) => o.push_str(&format!("<Surface id=\"surface{}\" surfaceType=\"Ceiling\"><AdjacentSpaceId spaceIdRef=\"space{}\"/><AdjacentSpaceId spaceIdRef=\"space{}\"/>", id, i, q)),
-            None => o.push_str(&format!("<Surface id=\"surface{}\" surfaceType=\"Roof\" exposedToSun=\"true\"><AdjacentSpaceId spaceIdRef=\"space{}\"/>", id, i)),
+            None => o.push_str(&format!("<Surface id=\"surface{}\" surfaceType=\"Roof\" exposedToSun=\"true\" constructionIdRef=\"c-roof\"><AdjacentSpaceId spaceIdRef=\"space{}\"/>", id, i)),
         }
         let t = z + r.height;
         face(&mut o, &[p3(c[0].x, c[0].y, t), p3(c[1].x, c[1].y, t), p3(c[2].x, c[2].y, t), p3(c[3].x, c[3].y, t)]);
         o.push_str("</Surface>\n");
         id += 1;
     }
-    o.push_str("</Campus>\n</gbXML>\n");
+    o.push_str("</Campus>\n");
+    // The assemblies that the services module worked out, so that the program
+    // at the other end uses them and not its own guess.
+    let (u, stated) = shell_u(m);
+    for (id, name, v) in [("c-wall", "Outside wall", u[0]), ("c-roof", "Roof", u[2]), ("c-floor", "Ground floor", u[3])] {
+        o.push_str(&format!("<Construction id=\"{}\"><Name>{}</Name><U-value unit=\"WPerSquareMeterK\">", id, name));
+        num(&mut o, v);
+        o.push_str("</U-value></Construction>\n");
+    }
+    o.push_str("<WindowType id=\"w-glass\"><Name>Window</Name><U-value unit=\"WPerSquareMeterK\">");
+    num(&mut o, u[1]);
+    o.push_str("</U-value></WindowType>\n");
+    o.push_str(&format!("<!-- U-values {} -->\n", if stated { "from the assemblies of this design" } else { "assumed, since no assembly was stated" }));
+    o.push_str("</gbXML>\n");
     o
 }
 
@@ -450,12 +475,52 @@ fn two(x: f64) -> String {
     s
 }
 
+/// The services schedule: the outdoor air each room is given, the fixtures
+/// the plumbing code asks for, and the heat the shell carries.
+pub fn services_csv(m: &Model) -> String {
+    let mut o = String::from("part,item,value,unit\r\n");
+    let (name, g) = crate::services::use_name(m.occ);
+    o.push_str(&format!("use,{},{},group\r\n", name, g));
+    let mut flow = 0.0;
+    for (i, s) in m.spaces.iter().enumerate() {
+        let f = crate::services::room_flow(m.occ, s);
+        flow += f;
+        o.push_str(&format!("air,room {} {},{},litres a second\r\n", i + 1, s.name, two(f)));
+    }
+    o.push_str(&format!("air,whole building,{},litres a second\r\n", two(flow)));
+    let w = crate::services::water(m, m.occ);
+    for (k, v) in [("people", w.people), ("water closets", w.wc), ("lavatories", w.lav), ("drinking fountains", w.fountain)] {
+        o.push_str(&format!("water,{},{},number\r\n", k, two(v)));
+    }
+    o.push_str(&format!("water,rooms with fixtures,{},number\r\n", w.wet));
+    o.push_str(&format!("water,floor in those rooms,{},m2\r\n", two(w.area)));
+    let (u, stated) = shell_u(m);
+    for (k, v) in [("wall", u[0]), ("glass", u[1]), ("roof", u[2]), ("ground floor", u[3])] {
+        o.push_str(&format!("energy,{},{},W/m2K\r\n", k, two(v)));
+    }
+    o.push_str(&format!("energy,values,{},source\r\n", if stated { "from the stated assemblies" } else { "assumed" }));
+    let e = envelope(m);
+    for (k, v) in [("wall", e[0]), ("glass", e[1]), ("roof", e[2]), ("ground floor", e[3])] {
+        o.push_str(&format!("envelope,{},{},m2\r\n", k, two(v)));
+    }
+    o
+}
+
 /// The room schedule.
 pub fn rooms_csv(m: &Model) -> String {
     let mut o = String::from("number,storey,room,area_m2,height_m,volume_m3,glazing_m2,glazing_share,doors\r\n");
     for (i, s) in m.spaces.iter().enumerate() {
         let doors = m.doors.iter().filter(|d| d.a == i || d.b == i).count();
         o.push_str(&format!("{},{},{},{},{},{},{},{},{}\r\n", i + 1, s.storey, s.name, two(s.area), two(s.height), two(s.area * s.height), two(s.glazing), two(s.glazing / max(s.area, 0.01)), doors));
+    }
+    o
+}
+
+/// The structural schedule: every floor, wall, column and footing with its size.
+pub fn structure_csv(m: &Model) -> String {
+    let mut o = String::from("storey,part,place,size,span_or_height_m,load_kn_or_kn_per_m2,share_used\r\n");
+    for b in m.bones.iter() {
+        o.push_str(&format!("{},{},\"{}\",\"{}\",{},{},{}\r\n", b.storey, b.part, b.place, b.size, two(b.span), two(b.load), two(b.used)));
     }
     o
 }
@@ -551,12 +616,13 @@ pub fn report(m: &Model) -> String {
     }
     if !m.spaces.is_empty() && m.spaces.len() < 1500 {
         let e = envelope(m);
-        let loss = e[0] * WALL_U + e[1] * GLASS_U + e[2] * ROOF_U + e[3] * FLOOR_U;
-        o.push_str("<h2>Outside surfaces and heat</h2><table><tr><th>Part<th>Area<th>U-value taken");
-        for (n, a, u) in [("Walls", e[0], WALL_U), ("Windows", e[1], GLASS_U), ("Roof", e[2], ROOF_U), ("Ground floor", e[3], FLOOR_U)] {
-            o.push_str(&format!("<tr><td>{}<td class=\"n\">{} m\u{b2}<td class=\"n\">{} W/m\u{b2}K", n, a as i64, two(u)));
+        let (u, stated) = shell_u(m);
+        let loss = e[0] * u[0] + e[1] * u[1] + e[2] * u[2] + e[3] * u[3];
+        o.push_str("<h2>Outside surfaces and heat</h2><table><tr><th>Part<th>Area<th>U-value");
+        for (n, a, v) in [("Walls", e[0], u[0]), ("Windows", e[1], u[1]), ("Roof", e[2], u[2]), ("Ground floor", e[3], u[3])] {
+            o.push_str(&format!("<tr><td>{}<td class=\"n\">{} m\u{b2}<td class=\"n\">{} W/m\u{b2}K", n, a as i64, two(v)));
         }
-        o.push_str(&format!("</table><p>With these assumed U-values the shell loses about {} W for each degree between inside and outside. Air leaks, cold bridges and gains from sun and people are left out. Windows are {} percent of the outside walls.</p>", loss as i64, (100.0 * e[1] / max(e[0] + e[1], 1.0)) as i64));
+        o.push_str(&format!("</table><p>These U-values {}. With them the shell loses about {} W for each degree between inside and outside. Air leaks, cold bridges and gains from sun and people are left out. Windows are {} percent of the outside walls.</p>", if stated { "come from the assemblies that this design states, layer by layer" } else { "are assumed, because this model states no assemblies" }, loss as i64, (100.0 * e[1] / max(e[0] + e[1], 1.0)) as i64));
     }
     let day = living::day(m);
     if !day.is_empty() {
@@ -584,7 +650,14 @@ pub fn report(m: &Model) -> String {
         }
         o.push_str("</table>");
     }
-    o.push_str("<h2>Not looked at</h2><p>Structure and foundations, soil, fire resistance and smoke, plumbing, wiring and ventilation, sound, energy codes, flood and earthquake, the zoning and heritage rules of a real site, and any local amendment. Dimensions of furniture are not checked. A licensed professional has to do all of this before anything is built.</p><h2>Followed while drawing, and not measured afterwards</h2><table>");
+    if !m.bones.is_empty() {
+        o.push_str("<h2>Structure</h2><p>A first sizing from the walls and columns as drawn, for New York loads on medium dense sand. An engineer has to design the joints and reinforcement, test the soil and check all of it.</p><table><tr><th>Part<th>Storey<th>Place<th>Size<th>Span or height<th>Used");
+        for b in m.bones.iter().take(400) {
+            o.push_str(&format!("<tr><td>{}<td class=\"n\">{}<td>{}<td>{}<td class=\"n\">{} m<td class=\"n\">{}", b.part, b.storey, safe(&b.place), safe(&b.size), two(b.span), two(b.used)));
+        }
+        o.push_str("</table>");
+    }
+    o.push_str("<h2>Not looked at</h2><p>Joints, reinforcement, uplift, vibration and progressive collapse, the real soil, fire resistance and smoke, plumbing, wiring and ventilation, sound, energy codes, flood and earthquake, the zoning and heritage rules of a real site, and any local amendment. Dimensions of furniture are not checked. A licensed professional has to do all of this before anything is built.</p><h2>Followed while drawing, and not measured afterwards</h2><table>");
     for r in RULES.iter() {
         if r.usage == Use::Built && !m.checks.iter().any(|c| c.rule == r.id) && !["Classical", "East Asia"].contains(&r.topic) {
             o.push_str(&format!("<tr><td>{}<td>{}", safe(r.text), safe(r.source)));

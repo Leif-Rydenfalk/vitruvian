@@ -36,7 +36,7 @@ assert.deepEqual(two[0], two[1])
 assert.equal(read(await tool('ideas', { kind: 'tower', count: 3 })).length, 3)
 assert.ok(read(await tool('living', { kind: 'house' })).people.length > 0)
 for (const bad of [{ kind: 'castle;x' }, { kind: 'house', seed: -1 }, { kind: 'house', seed: 1.5 }, { kind: 'house', moves: 'a;kind=b' }, { kind: 'house', rooms: 'x'.repeat(700) }]) assert.ok((await tool('design', bad)).isError, JSON.stringify(bad))
-for (const f of ['obj', 'ifc', 'svg', 'dxf', 'stl', 'usda', 'gbxml', 'cityjson', 'rooms', 'quantities', 'report', 'living']) {
+for (const f of ['obj', 'ifc', 'svg', 'dxf', 'stl', 'usda', 'gbxml', 'cityjson', 'rooms', 'quantities', 'structure', 'report', 'living']) {
   const r = await go(`/vitruvian/api/file?kind=house&seed=2&format=${f}`)
   const n = (await r.arrayBuffer()).byteLength
   assert.ok(r.status === 200 && n > 100, f)

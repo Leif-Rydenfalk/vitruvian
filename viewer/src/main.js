@@ -225,6 +225,13 @@ async function make(keep, push = true) {
   const facts = model.facts.filter(f => ['Height', 'Rooms', 'Dwellings', 'Houses', 'Buildings', 'Lots'].includes(f[0])).map(f => `${f[0].toLowerCase()} ${f[1]}`)
   say(`${count(model.triangles)} triangles in ${Math.round(model.took)} ms, ${facts.reverse().join(', ')}.`)
   $('#view').dataset.ready = spec.kind
+  // The inspector walks through it once it is on the screen.
+  ask('inspect').then(facts => {
+    if (now !== turn) return
+    model.facts = facts
+    app.rules.draw()
+    app.sheet.draw()
+  }, () => {})
   if (first) {
     first = false
     app.sheet.fly()

@@ -17,6 +17,8 @@ const FORMATS = {
   cityjson: [8, 'city.json', 'application/city+json'],
   rooms: [9, 'rooms.csv', 'text/csv'],
   quantities: [10, 'quantities.csv', 'text/csv'],
+  structure: [13, 'structure.csv', 'text/csv'],
+  services: [14, 'services.csv', 'text/csv'],
   report: [11, 'html', 'text/html'],
   living: [12, 'living.json', 'application/json'],
 }
@@ -73,6 +75,8 @@ function make(spec) {
 const query = spec => new URLSearchParams(spec).toString()
 function describe(spec, full) {
   const m = make(spec)
+  // The inspector measures the finished model on its own.
+  m.facts = JSON.parse(text(core.inspect()))
   const failed = m.checks.filter(c => c.failed)
   const out = {
     title: m.title,
@@ -89,7 +93,7 @@ function describe(spec, full) {
   out.rooms = m.spaces
   out.storeys = m.storeys
   out.files = Object.fromEntries(Object.keys(FORMATS).map(f => [f, `${HOME}api/file?format=${f}&${query(spec)}`]))
-  out.note = 'A design study with measured rules. It is not a permit check and has no structural calculation.'
+  out.note = 'A design study with measured rules. The structure is a first sizing. A licensed engineer, a licensed architect and the authority must approve it before anything is built.'
   return out
 }
 
@@ -212,6 +216,7 @@ export default {
         const [id, end, type] = FORMATS[a.format]
         const spec = read(a)
         make(spec)
+        if (a.format === 'report') core.inspect()
         const n = core.export_as(id, Math.trunc(Number(a.storey)) || 0)
         if (!n) throw new Wrong('This kind has nothing to write in that format')
         const bytes = new Uint8Array(core.memory.buffer, core.output(), n).slice()
