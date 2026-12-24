@@ -17,6 +17,7 @@ const FORMATS = {
   cityjson: [8, 'city.json', 'application/city+json'],
   rooms: [9, 'rooms.csv', 'text/csv'],
   quantities: [10, 'quantities.csv', 'text/csv'],
+  structure: [13, 'structure.csv', 'text/csv'],
   report: [11, 'html', 'text/html'],
   living: [12, 'living.json', 'application/json'],
 }

@@ -799,6 +799,7 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
                 weight += dead * share;
             }
         }
+        let storey = levels[f].storey;
         // Each support, with its own weight.
         let mut pass: Vec<(V2, f64, f64, f64, f64)> = Vec::new();
         for i in 0..levels[f].runs.len() {
@@ -820,9 +821,9 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
             let place = format!("{}, {} to {}, {}", tidy(r.a.x), tidy(r.a.y), tidy(r.b.x), tidy(r.b.y));
             checks.push(("struct.wall", used, 1.0, true));
             if used > 1.0 && faults.len() < 6 {
-                faults.push(format!("wall of {} mm on storey {} at {} carries {} kN on {} m", (r.t * 1000.0) as i64, levels[f].storey, place, (r.dead + on) as i64, tidy(r.solid)));
+                faults.push(format!("wall of {} mm on storey {} at {} carries {} kN on {} m", (r.t * 1000.0) as i64, storey, place, (r.dead + on) as i64, tidy(r.solid)));
             }
-            out.push(Member { storey: levels[f].storey, part: "wall", place, size: name, span: high, load: r.dead + on, used });
+            out.push(Member { storey, part: "wall", place, size: name, span: high, load: r.dead + on, used });
         }
         for i in 0..levels[f].posts.len() {
             let p = &mut levels[f].posts[i];
@@ -838,9 +839,9 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
             let place = format!("{}, {}", tidy(p.at.x), tidy(p.at.y));
             checks.push(("struct.column", used, 1.0, true));
             if used > 1.0 && faults.len() < 6 {
-                faults.push(format!("{} on storey {} at {} carries {} kN", name, levels[f].storey, place, (p.dead + on) as i64));
+                faults.push(format!("{} on storey {} at {} carries {} kN", name, storey, place, (p.dead + on) as i64));
             }
-            out.push(Member { storey: levels[f].storey, part: "column", place, size: name, span: high, load: p.dead + on, used });
+            out.push(Member { storey, part: "column", place, size: name, span: high, load: p.dead + on, used });
         }
         if f == 0 {
             break;

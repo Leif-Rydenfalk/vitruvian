@@ -460,6 +460,15 @@ pub fn rooms_csv(m: &Model) -> String {
     o
 }
 
+/// The structural schedule: every floor, wall, column and footing with its size.
+pub fn structure_csv(m: &Model) -> String {
+    let mut o = String::from("storey,part,place,size,span_or_height_m,load_kn_or_kn_per_m2,share_used\r\n");
+    for b in m.bones.iter() {
+        o.push_str(&format!("{},{},\"{}\",\"{}\",{},{},{}\r\n", b.storey, b.part, b.place, b.size, two(b.span), two(b.load), two(b.used)));
+    }
+    o
+}
+
 /// Quantities: how many of each part there are, and their surface by material.
 pub fn bill_csv(m: &Model) -> String {
     let mut rows: Vec<(String, usize, f64)> = Vec::new();
@@ -584,7 +593,14 @@ pub fn report(m: &Model) -> String {
         }
         o.push_str("</table>");
     }
-    o.push_str("<h2>Not looked at</h2><p>Structure and foundations, soil, fire resistance and smoke, plumbing, wiring and ventilation, sound, energy codes, flood and earthquake, the zoning and heritage rules of a real site, and any local amendment. Dimensions of furniture are not checked. A licensed professional has to do all of this before anything is built.</p><h2>Followed while drawing, and not measured afterwards</h2><table>");
+    if !m.bones.is_empty() {
+        o.push_str("<h2>Structure</h2><p>A first sizing from the walls and columns as drawn, for New York loads on medium dense sand. An engineer has to design the joints and reinforcement, test the soil and check all of it.</p><table><tr><th>Part<th>Storey<th>Place<th>Size<th>Span or height<th>Used");
+        for b in m.bones.iter().take(400) {
+            o.push_str(&format!("<tr><td>{}<td class=\"n\">{}<td>{}<td>{}<td class=\"n\">{} m<td class=\"n\">{}", b.part, b.storey, safe(&b.place), safe(&b.size), two(b.span), two(b.used)));
+        }
+        o.push_str("</table>");
+    }
+    o.push_str("<h2>Not looked at</h2><p>Joints, reinforcement, uplift, vibration and progressive collapse, the real soil, fire resistance and smoke, plumbing, wiring and ventilation, sound, energy codes, flood and earthquake, the zoning and heritage rules of a real site, and any local amendment. Dimensions of furniture are not checked. A licensed professional has to do all of this before anything is built.</p><h2>Followed while drawing, and not measured afterwards</h2><table>");
     for r in RULES.iter() {
         if r.usage == Use::Built && !m.checks.iter().any(|c| c.rule == r.id) && !["Classical", "East Asia"].contains(&r.topic) {
             o.push_str(&format!("<tr><td>{}<td>{}", safe(r.text), safe(r.source)));
