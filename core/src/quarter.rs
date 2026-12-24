@@ -1386,14 +1386,36 @@ fn cellar(m: &mut Model, d: &Dress, q: &Quarter, rng: &mut Rng) {
     }
     let mut bays = 0;
     for side in [-1.0, 1.0] {
-        let mut x = xa + 1.0;
-        while x < xb - 6.0 {
+        // The stairs of the cores come down in front of the bays. A bay is
+        // laid in a length of wall between them, so that no bay is recorded
+        // over a stair that stands in it.
+        let mut spans: Vec<(f64, f64)> = vec![(xa + 1.0, xb)];
+        for cx in q.cores.iter() {
+            let (ca, cb) = (*cx - 3.6, *cx - 0.1);
+            let mut cut: Vec<(f64, f64)> = Vec::new();
+            for sp in spans.iter() {
+                if cb <= sp.0 || ca >= sp.1 {
+                    cut.push(*sp);
+                    continue;
+                }
+                if sp.0 < ca {
+                    cut.push((sp.0, ca));
+                }
+                if cb < sp.1 {
+                    cut.push((cb, sp.1));
+                }
+            }
+            spans = cut;
+        }
+        for span in spans.iter() {
+        let mut x = span.0;
+        while x < span.1 - 6.0 {
             let deep = min(reach(&q.out, x + 3.0, side > 0.0) - MALL / 2.0 - 1.4, 18.0);
             if deep < 5.0 {
                 x += 6.0;
                 continue;
             }
-            let wide = min(xb - x, 16.0);
+            let wide = min(span.1 - x, 16.0);
             let name = if bays == 0 { "loading dock" } else if bays == 1 { "plant room" } else { "parking" };
             let (y0, y1) = if side > 0.0 { (MALL / 2.0 + 1.0, MALL / 2.0 + 1.0 + deep) } else { (-MALL / 2.0 - 1.0 - deep, -MALL / 2.0 - 1.0) };
             let s = m.space(name, x, y0, x + wide, y1, clear, 0.0, false);
@@ -1437,6 +1459,7 @@ fn cellar(m: &mut Model, d: &Dress, q: &Quarter, rng: &mut Rng) {
             }
             bays += 1;
             x += wide;
+        }
         }
     }
     if m.lod == 0 {
