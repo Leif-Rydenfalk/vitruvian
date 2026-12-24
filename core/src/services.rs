@@ -216,7 +216,8 @@ fn frame_mix(m: &Model) -> [f64; 3] {
     for e in m.elems.iter() {
         let holds = e.kind == Kind::Wall || e.kind == Kind::CurtainWall || e.kind == Kind::Column || e.kind == Kind::Beam || e.kind == Kind::Slab;
         // What stands next door is not this building.
-        if !holds || e.name.contains("neighbour") || e.name.contains("next door") {
+        let finish = e.name.contains("finish") || e.name.contains("ceiling") || e.name.contains("lining");
+        if !holds || finish || e.name.contains("neighbour") || e.name.contains("next door") {
             continue;
         }
         for r in e.ranges.iter() {
@@ -566,6 +567,10 @@ fn plumbing(m: &mut Model) {
         }
         return;
     }
+    let (good, all) = stacks(m);
+    if all > 0 {
+        m.fact("Wet rooms by a stack or a shaft", format!("{} of {}", good, all));
+    }
     if w.open {
         m.fact("Fixtures", "the dwellings of this model are drawn as open floors, not as rooms, so their toilets and basins are not counted".to_string());
         return;
@@ -584,6 +589,40 @@ fn plumbing(m: &mut Model) {
     if need > 0.0 {
         m.check("water.rooms", w.area / need, 2.0, false);
     }
+}
+
+/// Wet rooms that stand above one another, or beside a shaft or a stair, so
+/// that the pipes run straight: how many of them, and how many there are.
+pub fn stacks(m: &Model) -> (usize, usize) {
+    let mut wet: Vec<(i32, V2)> = Vec::new();
+    let mut shafts: Vec<V2> = Vec::new();
+    for s in m.spaces.iter() {
+        let c = p2((s.corners[0].x + s.corners[2].x) / 2.0, (s.corners[0].y + s.corners[2].y) / 2.0);
+        if wet_room(&s.name) {
+            wet.push((s.storey, c));
+        }
+        if shaft_room(&s.name) {
+            shafts.push(c);
+        }
+    }
+    let mut good = 0;
+    for (st, c) in wet.iter() {
+        let mut ok = false;
+        for (st2, c2) in wet.iter() {
+            if *st2 != *st && dist2(*c, *c2) < 2.5 {
+                ok = true;
+            }
+        }
+        for c2 in shafts.iter() {
+            if dist2(*c, *c2) < 8.0 {
+                ok = true;
+            }
+        }
+        if ok {
+            good += 1;
+        }
+    }
+    (good, wet.len())
 }
 
 /// True of a room that people only pass through.
