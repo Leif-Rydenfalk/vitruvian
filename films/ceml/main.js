@@ -37,12 +37,12 @@ const NEXT = ' a'
 // The one figure, from the README's KV cache table, with its machine.
 const FIG = '3.76\u00d7'
 const FIG_IS = 'smaller KV cache'
-const FIG_ON = 'SmolLM2-135M on Apple M1, Metal, 320 tokens'
+const FIG_ON = 'SmolLM2-135M, Apple M1 Metal'
 
 const RULE = 400          // the line: words above it, numbers below
 const SX = 150, SY = 372  // where the prompt is typed
 const CHIP_W = 240, CHIP_GAP = 30, CHIP_X = 140, CHIP_TOP = 316, CHIP_H = 84
-const CACHE_X = 560, FIG_X = 1010   // the cache on the left, what it costs on the right
+const CACHE_X = 430, FIG_X = 760   // the cache on the left, what it costs on the right
 
 const c = document.getElementById('fx').getContext('2d')
 const A = (k = 1) => `rgba(245,165,36,${k})`
@@ -184,7 +184,7 @@ function vectors(t, fade) {
 function cache(t, fade) {
   const k = clamp(span(t, S.cache, S.cache + 0.25)) * (1 - clamp(span(t, S.next + 0.5, S.next + 1.0)))
   if (k <= 0) return
-  const rows = 8, ch = 26, cg = 5, y0 = 520
+  const rows = 8, ch = 26, cg = 5, y0 = 500
   const sq = easeInOut(clamp(span(t, S.squeeze, S.squeeze + 0.75)))
   const cw = lerp(72, 72 / 3.76, sq)
   const gap = 16
@@ -224,10 +224,10 @@ function figure(t, fade) {
   const k = clamp(span(t, S.squeeze + 0.35, S.squeeze + 0.75))
   if (k <= 0) return
   const up = settle(clamp(span(t, S.squeeze + 0.35, S.squeeze + 0.95)))
-  const y = lerp(640, 620, up)
+  const y = lerp(620, 600, up)
   text(FIG, FIG_X, y, { font: `104px ${MONO}`, color: A(), k: fade * k })
-  text(FIG_IS, FIG_X, 676, { font: `44px ${TEXT}`, color: I(0.95), k: fade * k })
-  text(FIG_ON, FIG_X, 726, { font: `40px ${MONO}`, color: I2(), k: fade * k })
+  text(FIG_IS, FIG_X, 656, { font: `44px ${TEXT}`, color: I(0.95), k: fade * k })
+  text(FIG_ON, FIG_X, 706, { font: `40px ${MONO}`, color: I2(), k: fade * k })
 }
 
 // ------------------------------------------------------------------ draw
