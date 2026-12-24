@@ -324,7 +324,7 @@ pub fn frame(floors: &Vec<Plate>, g: &Grid) -> Vec<Vec<Stick>> {
                 far.push((p, k));
             }
         }
-        for _ in 0..80 {
+        for _ in 0..500 {
             let mut best = (0, g.reach);
             for (i, q) in far.iter().enumerate() {
                 if q.1 > best.1 {

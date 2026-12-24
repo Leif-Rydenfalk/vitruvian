@@ -626,8 +626,8 @@ fn tower_foot(m: &mut Model, c: &Cloth, t: V2, z0: f64, zc: f64) {
             }
             m.exit_stair(-1.35, -4.6, z, 4.0, 1.2, false);
             m.lift(1.5, -2.2, z - if f > 0 { 0.3 } else { 0.0 }, 4.0, false, f == 0);
-            m.wall(Kind::Partition, Mat::Interior, p2(1.38, -5.7), p2(1.38, 1.1), z, 3.7, 0.15, &[door(1.75, 0.95, 2.1)]);
-            m.wall(Kind::Partition, Mat::Interior, p2(-1.45, -5.6), p2(-1.45, 1.1), z, 3.7, 0.15, &[]);
+            m.wall(Kind::Partition, Mat::Interior, p2(1.38, -5.7), p2(1.38, 1.1), z, 3.7, 0.2, &[door(1.75, 0.95, 2.1)]);
+            m.wall(Kind::Partition, Mat::Interior, p2(-1.45, -5.6), p2(-1.45, 1.1), z, 3.7, 0.2, &[]);
         }
     }
     m.storey = 0;

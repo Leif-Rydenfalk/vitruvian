@@ -613,16 +613,16 @@ fn posts(m: &Model, names: &[i32], cuts: &[(f64, f64)], out: &mut Vec<Vec<Post>>
                             // A column of one storey is cut where it stands,
                             // because parts on a slope have storeys of their own.
                             let short = b[5] - b[2] < 1.4 * (z.1 - z.0 + 1.2);
-                            let own = (b[2] + 0.6, b[5] - 0.3);
+                            let own = (lerp(b[2], b[5], 0.3), lerp(b[2], b[5], 0.66));
                             let z = if short { &own } else { z };
                             if if short { names[i] == e.storey } else { z.0 > b[2] && z.0 < b[5] } {
                                 if let Some(p) = slice(&at, from, v, z.0) {
                                     let top = if z.1 < b[5] { slice(&at, from, v, z.1) } else { None };
                                     // Carried on to the floor below and the floor above.
                                     let t = top.map_or(p2(p[0], p[1]), |t| p2(t[0], t[1]));
-                                    let k = 0.6 / max(z.1 - z.0, 0.1);
+                                    let k = if short { 1.0 } else { 0.6 / max(z.1 - z.0, 0.1) };
                                     let (dx, dy) = ((t.x - p[0]) * k, (t.y - p[1]) * k);
-                                    stack([p[0] - dx, p[1] - dy, p[2], p[3]], p2(t.x + dx, t.y + dy), if z.0 - b[2] < 1.5 { b[2] } else { 1.0e9 }, mat, &mut out[i]);
+                                    stack([p[0] - dx, p[1] - dy, p[2], p[3]], p2(t.x + dx, t.y + dy), if short || z.0 - b[2] < 1.5 { b[2] } else { 1.0e9 }, mat, &mut out[i]);
                                 }
                             }
                         }
@@ -694,7 +694,6 @@ fn beams(l: &mut Level) {
         }
         near.push(v);
     }
-    let blank = |a: V2, b: V2| Run { rise: 0.0, z: 1.0e9, a, b, t: 0.3, l: dist2(a, b), solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, rest: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 };
     let walls = l.runs.len();
     for i in 0..n {
         if !l.posts[i].stands {
@@ -711,7 +710,7 @@ fn beams(l: &mut Level) {
             if near[i].iter().any(|k| k != j && dist2(l.posts[*k].head, c) < d / 2.0 - 0.05) {
                 continue;
             }
-            l.runs.push(Run { posts: Some((i, *j)), ..blank(a, b) });
+            l.runs.push(Run { posts: Some((i, *j)), ..blank(a, b, 0.3) });
         }
         // And one to the nearest wall.
         let mut best = (13.0, 0, a);
@@ -729,7 +728,7 @@ fn beams(l: &mut Level) {
         if best.0 > 0.8 && best.0 < 13.0 {
             let c = p2((a.x + best.2.x) / 2.0, (a.y + best.2.y) / 2.0);
             if !near[i].iter().any(|k| dist2(l.posts[*k].head, c) < best.0 / 2.0 - 0.05) {
-                l.runs.push(Run { posts: Some((i, i)), rest: Some(best.1), ..blank(a, best.2) });
+                l.runs.push(Run { posts: Some((i, i)), rest: Some(best.1), ..blank(a, best.2, 0.3) });
             }
         }
     }
@@ -740,6 +739,21 @@ fn off(p: V2, r: &Run) -> f64 {
     let d = way(r.a, r.b);
     let u = limit((p.x - r.a.x) * d.x + (p.y - r.a.y) * d.y, 0.0, r.l);
     dist2(p, p2(r.a.x + d.x * u, r.a.y + d.y * u))
+}
+
+/// A line of support with nothing on it yet.
+fn blank(a: V2, b: V2, t: f64) -> Run {
+    Run { rise: 0.0, z: 1.0e9, a, b, t, l: dist2(a, b), solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, rest: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 }
+}
+
+/// Whether two walls meet or cross.
+fn crosses(a: &Run, b: &Run) -> bool {
+    let reach = (a.t + b.t) / 2.0 + 0.2;
+    if off(a.a, b) < reach || off(a.b, b) < reach || off(b.a, a) < reach || off(b.b, a) < reach {
+        return true;
+    }
+    let side = |p: V2, r: &Run| (r.b.x - r.a.x) * (p.y - r.a.y) - (r.b.y - r.a.y) * (p.x - r.a.x) > 0.0;
+    side(a.a, b) != side(a.b, b) && side(b.a, a) != side(b.b, a)
 }
 
 fn give(l: &mut Level, to: (usize, f64, f64), dead: f64, live: f64, fixed: f64, area: f64) {
@@ -1122,7 +1136,7 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
             share(&mut levels[f].runs);
         }
         // Each support, with its own weight.
-        let mut pass: Vec<(V2, f64, f64, f64, f64, bool)> = Vec::new();
+        let mut pass: Vec<(V2, f64, f64, f64, f64, Option<Run>)> = Vec::new();
         for i in 0..levels[f].runs.len() {
             let r = &mut levels[f].runs[i];
             if r.posts.is_some() {
@@ -1221,32 +1235,37 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
                 continue;
             }
             let k = limit(ceil(r.l / 1.2), 1.0, 40.0) as usize;
+            let line = || if r.hang > 0.0 && trade == Trade::Frame { Some(blank(r.a, r.b, r.t)) } else { None };
             for i in 0..k {
                 let u = (i as f64 + 0.5) / k as f64;
                 let q = k as f64;
-                pass.push((p2(lerp(r.a.x, r.b.x, u), lerp(r.a.y, r.b.y, u)), r.dead / q, r.live / q, r.fixed / q, r.area / q, r.hang > 0.0 && trade == Trade::Frame));
+                pass.push((p2(lerp(r.a.x, r.b.x, u), lerp(r.a.y, r.b.y, u)), r.dead / q, r.live / q, r.fixed / q, r.area / q, line()));
             }
         }
         for p in levels[f].posts.iter() {
             if p.earth {
                 continue;
             }
-            pass.push((p.at, p.dead, p.live, p.fixed, p.area, false));
+            pass.push((p.at, p.dead, p.live, p.fixed, p.area, None));
         }
         let b = &mut levels[f - 1];
         for (p, d, l, x, a, deep) in pass {
             // A wall that spans rests on the columns and walls at its ends.
-            let near = if deep { 8.0 } else { 0.9 };
+            let near = if deep.is_some() { 16.0 } else { 0.9 };
             let mut best = (1.0e9, None, None);
             for (i, q) in b.posts.iter().enumerate() {
-                let k = dist2(q.head, p);
+                let k = dist2(q.head, p) + deep.as_ref().map_or(0.0, |w| if off(q.head, w) < 0.95 + q.side / 2.0 { 0.0 } else { 8.0 });
                 if q.stands && k < best.0 && k < near {
                     best = (k, Some(i), None);
                 }
             }
             for (i, q) in b.runs.iter().enumerate() {
                 // A beam takes what no wall or column is near enough to take.
-                let k = off(p, q) + if q.posts.is_some() { if deep { 9.0 } else { 1.0 } } else { 0.0 };
+                let k = off(p, q) + if q.posts.is_some() {
+                    if deep.is_some() { 17.0 } else { 1.0 }
+                } else {
+                    deep.as_ref().map_or(0.0, |w| if crosses(w, q) { 0.0 } else { 8.0 })
+                };
                 if q.bears && (k < best.0 && best.1.is_none() || k < 0.2) {
                     best = (k, None, Some(i));
                 }

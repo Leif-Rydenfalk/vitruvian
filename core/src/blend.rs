@@ -626,6 +626,16 @@ pub fn build(m: &mut Model, text: &str, rng: &mut Rng) -> f64 {
                     wall_high += l * rise;
                 }
                 let y = body + out - thick / 2.0;
+                // Where the wall is glass, columns stand behind it instead.
+                let glazed: f64 = opens.iter().map(|o| o.w).sum();
+                if f == 0 && !last && !c.upper && glazed > 0.75 * l {
+                    let k = max(2.0, ceil(l / 5.5) + 1.0) as usize;
+                    for j in 0..k {
+                        let x = lerp(c.x0 + 0.4, c.x1 - 0.4, j as f64 / (k - 1) as f64);
+                        m.el(Kind::Column, "column");
+                        m.drum(mat, x, y - thick / 2.0 - 0.3, 0.2, z, z + h, 14);
+                    }
+                }
                 m.wall(Kind::Wall, mat, p2(c.x1, y), p2(c.x0, y), z - if f > 0 && out == 0.0 { SLAB } else { 0.0 }, rise, thick, &opens);
             }
             if !q.held[1] && !q.ends[1] {
