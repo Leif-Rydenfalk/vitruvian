@@ -1,0 +1,385 @@
+type	rule	state	findings
+student-house	room.overlap	passed	0
+student-house	room.inside	passed	0
+student-house	room.area	passed	0
+student-house	wall.closed	passed	0
+student-house	door.wall	failed	5
+student-house	door.between	passed	0
+student-house	door.clear	failed	116
+student-house	room.reach	passed	0
+student-house	stair.ends	passed	0
+student-house	stair.head	failed	15
+student-house	floor.guard	passed	0
+student-house	window.wall	passed	0
+student-house	window.air	failed	4
+student-house	roof.over	passed	0
+student-house	furnish.room	failed	8
+student-house	part.stands	failed	2
+student-house	slab.bears	failed	5
+student-house	furnish.floor	failed	13
+student-house	furnish.clash	failed	414
+student-house	face.flicker	failed	86
+student-house	say.door	passed	0
+student-house	say.stair	failed	6
+student-house	say.corridor	not applicable	0
+student-house	say.height	passed	0
+apartments	room.overlap	passed	0
+apartments	room.inside	passed	0
+apartments	room.area	passed	0
+apartments	wall.closed	passed	0
+apartments	door.wall	passed	0
+apartments	door.between	failed	17
+apartments	door.clear	failed	300
+apartments	room.reach	passed	0
+apartments	stair.ends	failed	20
+apartments	stair.head	failed	20
+apartments	floor.guard	passed	0
+apartments	window.wall	passed	0
+apartments	window.air	passed	0
+apartments	roof.over	passed	0
+apartments	furnish.room	passed	0
+apartments	part.stands	passed	0
+apartments	slab.bears	passed	0
+apartments	furnish.floor	passed	0
+apartments	furnish.clash	failed	74
+apartments	face.flicker	failed	2406
+apartments	say.door	failed	1
+apartments	say.stair	passed	0
+apartments	say.corridor	passed	0
+apartments	say.height	passed	0
+factory	room.overlap	not applicable	0
+factory	room.inside	not applicable	0
+factory	room.area	not applicable	0
+factory	wall.closed	passed	0
+factory	door.wall	not applicable	0
+factory	door.between	not applicable	0
+factory	door.clear	not applicable	0
+factory	room.reach	not applicable	0
+factory	stair.ends	not applicable	0
+factory	stair.head	not applicable	0
+factory	floor.guard	not applicable	0
+factory	window.wall	not applicable	0
+factory	window.air	not applicable	0
+factory	roof.over	not applicable	0
+factory	furnish.room	not applicable	0
+factory	part.stands	passed	0
+factory	slab.bears	passed	0
+factory	furnish.floor	not applicable	0
+factory	furnish.clash	not applicable	0
+factory	face.flicker	passed	0
+factory	say.door	not applicable	0
+factory	say.stair	not applicable	0
+factory	say.corridor	not applicable	0
+factory	say.height	not applicable	0
+tower-diagrid	room.overlap	passed	0
+tower-diagrid	room.inside	passed	0
+tower-diagrid	room.area	passed	0
+tower-diagrid	wall.closed	passed	0
+tower-diagrid	door.wall	failed	24
+tower-diagrid	door.between	passed	0
+tower-diagrid	door.clear	failed	1525
+tower-diagrid	room.reach	passed	0
+tower-diagrid	stair.ends	failed	6
+tower-diagrid	stair.head	failed	31
+tower-diagrid	floor.guard	passed	0
+tower-diagrid	window.wall	passed	0
+tower-diagrid	window.air	passed	0
+tower-diagrid	roof.over	not applicable	0
+tower-diagrid	furnish.room	failed	3
+tower-diagrid	part.stands	passed	0
+tower-diagrid	slab.bears	passed	0
+tower-diagrid	furnish.floor	passed	0
+tower-diagrid	furnish.clash	failed	583
+tower-diagrid	face.flicker	failed	2044
+tower-diagrid	say.door	passed	0
+tower-diagrid	say.stair	passed	0
+tower-diagrid	say.corridor	not applicable	0
+tower-diagrid	say.height	passed	0
+amphitheatre	room.overlap	not applicable	0
+amphitheatre	room.inside	not applicable	0
+amphitheatre	room.area	not applicable	0
+amphitheatre	wall.closed	failed	12
+amphitheatre	door.wall	not applicable	0
+amphitheatre	door.between	not applicable	0
+amphitheatre	door.clear	not applicable	0
+amphitheatre	room.reach	not applicable	0
+amphitheatre	stair.ends	not applicable	0
+amphitheatre	stair.head	not applicable	0
+amphitheatre	floor.guard	not applicable	0
+amphitheatre	window.wall	not applicable	0
+amphitheatre	window.air	not applicable	0
+amphitheatre	roof.over	not applicable	0
+amphitheatre	furnish.room	not applicable	0
+amphitheatre	part.stands	passed	0
+amphitheatre	slab.bears	failed	6
+amphitheatre	furnish.floor	not applicable	0
+amphitheatre	furnish.clash	not applicable	0
+amphitheatre	face.flicker	failed	1604
+amphitheatre	say.door	not applicable	0
+amphitheatre	say.stair	not applicable	0
+amphitheatre	say.corridor	not applicable	0
+amphitheatre	say.height	not applicable	0
+mosque	room.overlap	not applicable	0
+mosque	room.inside	not applicable	0
+mosque	room.area	not applicable	0
+mosque	wall.closed	passed	0
+mosque	door.wall	not applicable	0
+mosque	door.between	not applicable	0
+mosque	door.clear	not applicable	0
+mosque	room.reach	not applicable	0
+mosque	stair.ends	not applicable	0
+mosque	stair.head	not applicable	0
+mosque	floor.guard	not applicable	0
+mosque	window.wall	not applicable	0
+mosque	window.air	not applicable	0
+mosque	roof.over	not applicable	0
+mosque	furnish.room	not applicable	0
+mosque	part.stands	passed	0
+mosque	slab.bears	passed	0
+mosque	furnish.floor	not applicable	0
+mosque	furnish.clash	not applicable	0
+mosque	face.flicker	failed	696
+mosque	say.door	not applicable	0
+mosque	say.stair	not applicable	0
+mosque	say.corridor	not applicable	0
+mosque	say.height	not applicable	0
+ziggurat	room.overlap	not applicable	0
+ziggurat	room.inside	not applicable	0
+ziggurat	room.area	not applicable	0
+ziggurat	wall.closed	passed	0
+ziggurat	door.wall	not applicable	0
+ziggurat	door.between	not applicable	0
+ziggurat	door.clear	not applicable	0
+ziggurat	room.reach	not applicable	0
+ziggurat	stair.ends	failed	6
+ziggurat	stair.head	passed	0
+ziggurat	floor.guard	not applicable	0
+ziggurat	window.wall	not applicable	0
+ziggurat	window.air	not applicable	0
+ziggurat	roof.over	not applicable	0
+ziggurat	furnish.room	not applicable	0
+ziggurat	part.stands	passed	0
+ziggurat	slab.bears	not applicable	0
+ziggurat	furnish.floor	not applicable	0
+ziggurat	furnish.clash	not applicable	0
+ziggurat	face.flicker	passed	0
+ziggurat	say.door	not applicable	0
+ziggurat	say.stair	not applicable	0
+ziggurat	say.corridor	not applicable	0
+ziggurat	say.height	not applicable	0
+tomb-garden	room.overlap	not applicable	0
+tomb-garden	room.inside	not applicable	0
+tomb-garden	room.area	not applicable	0
+tomb-garden	wall.closed	failed	16
+tomb-garden	door.wall	not applicable	0
+tomb-garden	door.between	not applicable	0
+tomb-garden	door.clear	not applicable	0
+tomb-garden	room.reach	not applicable	0
+tomb-garden	stair.ends	failed	4
+tomb-garden	stair.head	passed	0
+tomb-garden	floor.guard	not applicable	0
+tomb-garden	window.wall	not applicable	0
+tomb-garden	window.air	not applicable	0
+tomb-garden	roof.over	not applicable	0
+tomb-garden	furnish.room	not applicable	0
+tomb-garden	part.stands	passed	0
+tomb-garden	slab.bears	passed	0
+tomb-garden	furnish.floor	not applicable	0
+tomb-garden	furnish.clash	not applicable	0
+tomb-garden	face.flicker	failed	224
+tomb-garden	say.door	not applicable	0
+tomb-garden	say.stair	not applicable	0
+tomb-garden	say.corridor	not applicable	0
+tomb-garden	say.height	not applicable	0
+tipi	room.overlap	not applicable	0
+tipi	room.inside	not applicable	0
+tipi	room.area	not applicable	0
+tipi	wall.closed	not applicable	0
+tipi	door.wall	not applicable	0
+tipi	door.between	not applicable	0
+tipi	door.clear	not applicable	0
+tipi	room.reach	not applicable	0
+tipi	stair.ends	not applicable	0
+tipi	stair.head	not applicable	0
+tipi	floor.guard	not applicable	0
+tipi	window.wall	not applicable	0
+tipi	window.air	not applicable	0
+tipi	roof.over	not applicable	0
+tipi	furnish.room	not applicable	0
+tipi	part.stands	passed	0
+tipi	slab.bears	not applicable	0
+tipi	furnish.floor	not applicable	0
+tipi	furnish.clash	not applicable	0
+tipi	face.flicker	not applicable	0
+tipi	say.door	not applicable	0
+tipi	say.stair	not applicable	0
+tipi	say.corridor	not applicable	0
+tipi	say.height	not applicable	0
+lighthouse	room.overlap	not applicable	0
+lighthouse	room.inside	not applicable	0
+lighthouse	room.area	not applicable	0
+lighthouse	wall.closed	not applicable	0
+lighthouse	door.wall	not applicable	0
+lighthouse	door.between	not applicable	0
+lighthouse	door.clear	not applicable	0
+lighthouse	room.reach	not applicable	0
+lighthouse	stair.ends	not applicable	0
+lighthouse	stair.head	not applicable	0
+lighthouse	floor.guard	not applicable	0
+lighthouse	window.wall	not applicable	0
+lighthouse	window.air	not applicable	0
+lighthouse	roof.over	not applicable	0
+lighthouse	furnish.room	not applicable	0
+lighthouse	part.stands	passed	0
+lighthouse	slab.bears	failed	6
+lighthouse	furnish.floor	not applicable	0
+lighthouse	furnish.clash	not applicable	0
+lighthouse	face.flicker	passed	0
+lighthouse	say.door	not applicable	0
+lighthouse	say.stair	not applicable	0
+lighthouse	say.corridor	not applicable	0
+lighthouse	say.height	not applicable	0
+bridge-foot	room.overlap	not applicable	0
+bridge-foot	room.inside	not applicable	0
+bridge-foot	room.area	not applicable	0
+bridge-foot	wall.closed	not applicable	0
+bridge-foot	door.wall	not applicable	0
+bridge-foot	door.between	not applicable	0
+bridge-foot	door.clear	not applicable	0
+bridge-foot	room.reach	not applicable	0
+bridge-foot	stair.ends	not applicable	0
+bridge-foot	stair.head	not applicable	0
+bridge-foot	floor.guard	not applicable	0
+bridge-foot	window.wall	not applicable	0
+bridge-foot	window.air	not applicable	0
+bridge-foot	roof.over	not applicable	0
+bridge-foot	furnish.room	not applicable	0
+bridge-foot	part.stands	passed	0
+bridge-foot	slab.bears	passed	0
+bridge-foot	furnish.floor	not applicable	0
+bridge-foot	furnish.clash	passed	0
+bridge-foot	face.flicker	failed	32
+bridge-foot	say.door	not applicable	0
+bridge-foot	say.stair	not applicable	0
+bridge-foot	say.corridor	not applicable	0
+bridge-foot	say.height	not applicable	0
+space-colony	room.overlap	not applicable	0
+space-colony	room.inside	not applicable	0
+space-colony	room.area	not applicable	0
+space-colony	wall.closed	not applicable	0
+space-colony	door.wall	not applicable	0
+space-colony	door.between	not applicable	0
+space-colony	door.clear	not applicable	0
+space-colony	room.reach	not applicable	0
+space-colony	stair.ends	not applicable	0
+space-colony	stair.head	not applicable	0
+space-colony	floor.guard	not applicable	0
+space-colony	window.wall	not applicable	0
+space-colony	window.air	not applicable	0
+space-colony	roof.over	not applicable	0
+space-colony	furnish.room	not applicable	0
+space-colony	part.stands	passed	0
+space-colony	slab.bears	passed	0
+space-colony	furnish.floor	failed	6
+space-colony	furnish.clash	passed	0
+space-colony	face.flicker	failed	1203
+space-colony	say.door	not applicable	0
+space-colony	say.stair	not applicable	0
+space-colony	say.corridor	not applicable	0
+space-colony	say.height	not applicable	0
+interior-garden	room.overlap	passed	0
+interior-garden	room.inside	failed	5
+interior-garden	room.area	failed	11
+interior-garden	wall.closed	failed	8
+interior-garden	door.wall	not applicable	0
+interior-garden	door.between	passed	0
+interior-garden	door.clear	failed	16
+interior-garden	room.reach	passed	0
+interior-garden	stair.ends	passed	0
+interior-garden	stair.head	passed	0
+interior-garden	floor.guard	passed	0
+interior-garden	window.wall	not applicable	0
+interior-garden	window.air	not applicable	0
+interior-garden	roof.over	not applicable	0
+interior-garden	furnish.room	passed	0
+interior-garden	part.stands	passed	0
+interior-garden	slab.bears	passed	0
+interior-garden	furnish.floor	failed	1
+interior-garden	furnish.clash	failed	144
+interior-garden	face.flicker	failed	484
+interior-garden	say.door	not applicable	0
+interior-garden	say.stair	passed	0
+interior-garden	say.corridor	not applicable	0
+interior-garden	say.height	passed	0
+village-chinese	room.overlap	not applicable	0
+village-chinese	room.inside	not applicable	0
+village-chinese	room.area	not applicable	0
+village-chinese	wall.closed	not applicable	0
+village-chinese	door.wall	not applicable	0
+village-chinese	door.between	not applicable	0
+village-chinese	door.clear	not applicable	0
+village-chinese	room.reach	not applicable	0
+village-chinese	stair.ends	passed	0
+village-chinese	stair.head	passed	0
+village-chinese	floor.guard	not applicable	0
+village-chinese	window.wall	not applicable	0
+village-chinese	window.air	not applicable	0
+village-chinese	roof.over	not applicable	0
+village-chinese	furnish.room	not applicable	0
+village-chinese	part.stands	failed	48
+village-chinese	slab.bears	passed	0
+village-chinese	furnish.floor	passed	0
+village-chinese	furnish.clash	failed	4
+village-chinese	face.flicker	failed	208
+village-chinese	say.door	not applicable	0
+village-chinese	say.stair	not applicable	0
+village-chinese	say.corridor	not applicable	0
+village-chinese	say.height	not applicable	0
+dark-cathedral	room.overlap	failed	12
+dark-cathedral	room.inside	failed	6
+dark-cathedral	room.area	passed	0
+dark-cathedral	wall.closed	failed	12
+dark-cathedral	door.wall	failed	108
+dark-cathedral	door.between	failed	48
+dark-cathedral	door.clear	failed	83
+dark-cathedral	room.reach	passed	0
+dark-cathedral	stair.ends	failed	8
+dark-cathedral	stair.head	failed	4
+dark-cathedral	floor.guard	passed	0
+dark-cathedral	window.wall	not applicable	0
+dark-cathedral	window.air	not applicable	0
+dark-cathedral	roof.over	failed	2
+dark-cathedral	furnish.room	passed	0
+dark-cathedral	part.stands	passed	0
+dark-cathedral	slab.bears	passed	0
+dark-cathedral	furnish.floor	passed	0
+dark-cathedral	furnish.clash	failed	13
+dark-cathedral	face.flicker	failed	1620
+dark-cathedral	say.door	failed	238
+dark-cathedral	say.stair	passed	0
+dark-cathedral	say.corridor	not applicable	0
+dark-cathedral	say.height	passed	0
+fusion	room.overlap	passed	0
+fusion	room.inside	failed	22
+fusion	room.area	passed	0
+fusion	wall.closed	passed	0
+fusion	door.wall	failed	36
+fusion	door.between	failed	24
+fusion	door.clear	failed	264
+fusion	room.reach	passed	0
+fusion	stair.ends	failed	2
+fusion	stair.head	failed	2
+fusion	floor.guard	passed	0
+fusion	window.wall	failed	20
+fusion	window.air	failed	9
+fusion	roof.over	not applicable	0
+fusion	furnish.room	failed	1
+fusion	part.stands	passed	0
+fusion	slab.bears	passed	0
+fusion	furnish.floor	passed	0
+fusion	furnish.clash	failed	106
+fusion	face.flicker	failed	1203
+fusion	say.door	passed	0
+fusion	say.stair	passed	0
+fusion	say.corridor	not applicable	0
+fusion	say.height	passed	0

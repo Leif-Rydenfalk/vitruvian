@@ -1,0 +1,385 @@
+type	rule	state	findings
+hall-house	room.overlap	passed	0
+hall-house	room.inside	passed	0
+hall-house	room.area	passed	0
+hall-house	wall.closed	passed	0
+hall-house	door.wall	passed	0
+hall-house	door.between	passed	0
+hall-house	door.clear	failed	27
+hall-house	room.reach	passed	0
+hall-house	stair.ends	passed	0
+hall-house	stair.head	failed	4
+hall-house	floor.guard	passed	0
+hall-house	window.wall	passed	0
+hall-house	window.air	passed	0
+hall-house	roof.over	not applicable	0
+hall-house	furnish.room	passed	0
+hall-house	part.stands	passed	0
+hall-house	slab.bears	passed	0
+hall-house	furnish.floor	failed	14
+hall-house	furnish.clash	failed	180
+hall-house	face.flicker	passed	0
+hall-house	say.door	passed	0
+hall-house	say.stair	failed	4
+hall-house	say.corridor	not applicable	0
+hall-house	say.height	passed	0
+pavilion	room.overlap	not applicable	0
+pavilion	room.inside	not applicable	0
+pavilion	room.area	not applicable	0
+pavilion	wall.closed	passed	0
+pavilion	door.wall	not applicable	0
+pavilion	door.between	not applicable	0
+pavilion	door.clear	not applicable	0
+pavilion	room.reach	not applicable	0
+pavilion	stair.ends	not applicable	0
+pavilion	stair.head	not applicable	0
+pavilion	floor.guard	not applicable	0
+pavilion	window.wall	not applicable	0
+pavilion	window.air	not applicable	0
+pavilion	roof.over	not applicable	0
+pavilion	furnish.room	not applicable	0
+pavilion	part.stands	passed	0
+pavilion	slab.bears	failed	12
+pavilion	furnish.floor	not applicable	0
+pavilion	furnish.clash	not applicable	0
+pavilion	face.flicker	failed	24
+pavilion	say.door	not applicable	0
+pavilion	say.stair	not applicable	0
+pavilion	say.corridor	not applicable	0
+pavilion	say.height	passed	0
+tower	room.overlap	passed	0
+tower	room.inside	passed	0
+tower	room.area	passed	0
+tower	wall.closed	passed	0
+tower	door.wall	failed	28
+tower	door.between	passed	0
+tower	door.clear	failed	2930
+tower	room.reach	passed	0
+tower	stair.ends	failed	5
+tower	stair.head	failed	31
+tower	floor.guard	passed	0
+tower	window.wall	passed	0
+tower	window.air	failed	1
+tower	roof.over	not applicable	0
+tower	furnish.room	passed	0
+tower	part.stands	passed	0
+tower	slab.bears	passed	0
+tower	furnish.floor	passed	0
+tower	furnish.clash	failed	747
+tower	face.flicker	failed	2251
+tower	say.door	passed	0
+tower	say.stair	passed	0
+tower	say.corridor	not applicable	0
+tower	say.height	failed	1
+tower-triangle	room.overlap	passed	0
+tower-triangle	room.inside	passed	0
+tower-triangle	room.area	passed	0
+tower-triangle	wall.closed	passed	0
+tower-triangle	door.wall	failed	24
+tower-triangle	door.between	passed	0
+tower-triangle	door.clear	failed	452
+tower-triangle	room.reach	passed	0
+tower-triangle	stair.ends	failed	5
+tower-triangle	stair.head	failed	20
+tower-triangle	floor.guard	passed	0
+tower-triangle	window.wall	passed	0
+tower-triangle	window.air	passed	0
+tower-triangle	roof.over	not applicable	0
+tower-triangle	furnish.room	failed	7
+tower-triangle	part.stands	passed	0
+tower-triangle	slab.bears	passed	0
+tower-triangle	furnish.floor	passed	0
+tower-triangle	furnish.clash	failed	97
+tower-triangle	face.flicker	failed	2138
+tower-triangle	say.door	passed	0
+tower-triangle	say.stair	passed	0
+tower-triangle	say.corridor	not applicable	0
+tower-triangle	say.height	passed	0
+aqueduct	room.overlap	not applicable	0
+aqueduct	room.inside	not applicable	0
+aqueduct	room.area	not applicable	0
+aqueduct	wall.closed	passed	0
+aqueduct	door.wall	not applicable	0
+aqueduct	door.between	not applicable	0
+aqueduct	door.clear	not applicable	0
+aqueduct	room.reach	not applicable	0
+aqueduct	stair.ends	not applicable	0
+aqueduct	stair.head	not applicable	0
+aqueduct	floor.guard	not applicable	0
+aqueduct	window.wall	not applicable	0
+aqueduct	window.air	not applicable	0
+aqueduct	roof.over	not applicable	0
+aqueduct	furnish.room	not applicable	0
+aqueduct	part.stands	passed	0
+aqueduct	slab.bears	not applicable	0
+aqueduct	furnish.floor	not applicable	0
+aqueduct	furnish.clash	not applicable	0
+aqueduct	face.flicker	passed	0
+aqueduct	say.door	not applicable	0
+aqueduct	say.stair	not applicable	0
+aqueduct	say.corridor	not applicable	0
+aqueduct	say.height	not applicable	0
+shikhara	room.overlap	not applicable	0
+shikhara	room.inside	not applicable	0
+shikhara	room.area	not applicable	0
+shikhara	wall.closed	not applicable	0
+shikhara	door.wall	not applicable	0
+shikhara	door.between	not applicable	0
+shikhara	door.clear	not applicable	0
+shikhara	room.reach	not applicable	0
+shikhara	stair.ends	passed	0
+shikhara	stair.head	passed	0
+shikhara	floor.guard	not applicable	0
+shikhara	window.wall	not applicable	0
+shikhara	window.air	not applicable	0
+shikhara	roof.over	not applicable	0
+shikhara	furnish.room	not applicable	0
+shikhara	part.stands	passed	0
+shikhara	slab.bears	not applicable	0
+shikhara	furnish.floor	not applicable	0
+shikhara	furnish.clash	not applicable	0
+shikhara	face.flicker	passed	0
+shikhara	say.door	not applicable	0
+shikhara	say.stair	not applicable	0
+shikhara	say.corridor	not applicable	0
+shikhara	say.height	not applicable	0
+castle	room.overlap	not applicable	0
+castle	room.inside	not applicable	0
+castle	room.area	not applicable	0
+castle	wall.closed	passed	0
+castle	door.wall	not applicable	0
+castle	door.between	not applicable	0
+castle	door.clear	not applicable	0
+castle	room.reach	not applicable	0
+castle	stair.ends	not applicable	0
+castle	stair.head	not applicable	0
+castle	floor.guard	not applicable	0
+castle	window.wall	not applicable	0
+castle	window.air	not applicable	0
+castle	roof.over	not applicable	0
+castle	furnish.room	not applicable	0
+castle	part.stands	passed	0
+castle	slab.bears	passed	0
+castle	furnish.floor	not applicable	0
+castle	furnish.clash	not applicable	0
+castle	face.flicker	failed	1093
+castle	say.door	not applicable	0
+castle	say.stair	not applicable	0
+castle	say.corridor	not applicable	0
+castle	say.height	not applicable	0
+mosque-court	room.overlap	not applicable	0
+mosque-court	room.inside	not applicable	0
+mosque-court	room.area	not applicable	0
+mosque-court	wall.closed	failed	28
+mosque-court	door.wall	not applicable	0
+mosque-court	door.between	not applicable	0
+mosque-court	door.clear	not applicable	0
+mosque-court	room.reach	not applicable	0
+mosque-court	stair.ends	passed	0
+mosque-court	stair.head	failed	7
+mosque-court	floor.guard	not applicable	0
+mosque-court	window.wall	not applicable	0
+mosque-court	window.air	not applicable	0
+mosque-court	roof.over	not applicable	0
+mosque-court	furnish.room	not applicable	0
+mosque-court	part.stands	passed	0
+mosque-court	slab.bears	passed	0
+mosque-court	furnish.floor	passed	0
+mosque-court	furnish.clash	passed	0
+mosque-court	face.flicker	failed	170
+mosque-court	say.door	not applicable	0
+mosque-court	say.stair	not applicable	0
+mosque-court	say.corridor	not applicable	0
+mosque-court	say.height	not applicable	0
+trullo	room.overlap	not applicable	0
+trullo	room.inside	not applicable	0
+trullo	room.area	not applicable	0
+trullo	wall.closed	not applicable	0
+trullo	door.wall	not applicable	0
+trullo	door.between	not applicable	0
+trullo	door.clear	not applicable	0
+trullo	room.reach	not applicable	0
+trullo	stair.ends	not applicable	0
+trullo	stair.head	not applicable	0
+trullo	floor.guard	not applicable	0
+trullo	window.wall	not applicable	0
+trullo	window.air	not applicable	0
+trullo	roof.over	not applicable	0
+trullo	furnish.room	not applicable	0
+trullo	part.stands	passed	0
+trullo	slab.bears	not applicable	0
+trullo	furnish.floor	not applicable	0
+trullo	furnish.clash	not applicable	0
+trullo	face.flicker	not applicable	0
+trullo	say.door	not applicable	0
+trullo	say.stair	not applicable	0
+trullo	say.corridor	not applicable	0
+trullo	say.height	not applicable	0
+geodesic	room.overlap	not applicable	0
+geodesic	room.inside	not applicable	0
+geodesic	room.area	not applicable	0
+geodesic	wall.closed	not applicable	0
+geodesic	door.wall	not applicable	0
+geodesic	door.between	not applicable	0
+geodesic	door.clear	not applicable	0
+geodesic	room.reach	not applicable	0
+geodesic	stair.ends	not applicable	0
+geodesic	stair.head	not applicable	0
+geodesic	floor.guard	not applicable	0
+geodesic	window.wall	not applicable	0
+geodesic	window.air	not applicable	0
+geodesic	roof.over	not applicable	0
+geodesic	furnish.room	not applicable	0
+geodesic	part.stands	passed	0
+geodesic	slab.bears	passed	0
+geodesic	furnish.floor	not applicable	0
+geodesic	furnish.clash	not applicable	0
+geodesic	face.flicker	passed	0
+geodesic	say.door	not applicable	0
+geodesic	say.stair	not applicable	0
+geodesic	say.corridor	not applicable	0
+geodesic	say.height	not applicable	0
+bridge-city	room.overlap	not applicable	0
+bridge-city	room.inside	not applicable	0
+bridge-city	room.area	not applicable	0
+bridge-city	wall.closed	not applicable	0
+bridge-city	door.wall	not applicable	0
+bridge-city	door.between	not applicable	0
+bridge-city	door.clear	not applicable	0
+bridge-city	room.reach	not applicable	0
+bridge-city	stair.ends	not applicable	0
+bridge-city	stair.head	not applicable	0
+bridge-city	floor.guard	not applicable	0
+bridge-city	window.wall	not applicable	0
+bridge-city	window.air	not applicable	0
+bridge-city	roof.over	not applicable	0
+bridge-city	furnish.room	not applicable	0
+bridge-city	part.stands	passed	0
+bridge-city	slab.bears	passed	0
+bridge-city	furnish.floor	not applicable	0
+bridge-city	furnish.clash	passed	0
+bridge-city	face.flicker	failed	4
+bridge-city	say.door	not applicable	0
+bridge-city	say.stair	not applicable	0
+bridge-city	say.corridor	not applicable	0
+bridge-city	say.height	not applicable	0
+interior	room.overlap	passed	0
+interior	room.inside	failed	1
+interior	room.area	failed	21
+interior	wall.closed	failed	40
+interior	door.wall	not applicable	0
+interior	door.between	passed	0
+interior	door.clear	failed	11
+interior	room.reach	passed	0
+interior	stair.ends	passed	0
+interior	stair.head	passed	0
+interior	floor.guard	passed	0
+interior	window.wall	not applicable	0
+interior	window.air	not applicable	0
+interior	roof.over	not applicable	0
+interior	furnish.room	passed	0
+interior	part.stands	failed	1
+interior	slab.bears	passed	0
+interior	furnish.floor	failed	25
+interior	furnish.clash	failed	52
+interior	face.flicker	passed	0
+interior	say.door	not applicable	0
+interior	say.stair	passed	0
+interior	say.corridor	not applicable	0
+interior	say.height	passed	0
+interior-metro	room.overlap	passed	0
+interior-metro	room.inside	passed	0
+interior-metro	room.area	passed	0
+interior-metro	wall.closed	failed	40
+interior-metro	door.wall	not applicable	0
+interior-metro	door.between	passed	0
+interior-metro	door.clear	failed	11
+interior-metro	room.reach	passed	0
+interior-metro	stair.ends	not applicable	0
+interior-metro	stair.head	not applicable	0
+interior-metro	floor.guard	not applicable	0
+interior-metro	window.wall	not applicable	0
+interior-metro	window.air	not applicable	0
+interior-metro	roof.over	not applicable	0
+interior-metro	furnish.room	passed	0
+interior-metro	part.stands	passed	0
+interior-metro	slab.bears	passed	0
+interior-metro	furnish.floor	failed	6
+interior-metro	furnish.clash	passed	0
+interior-metro	face.flicker	passed	0
+interior-metro	say.door	not applicable	0
+interior-metro	say.stair	not applicable	0
+interior-metro	say.corridor	not applicable	0
+interior-metro	say.height	not applicable	0
+village-african	room.overlap	not applicable	0
+village-african	room.inside	not applicable	0
+village-african	room.area	not applicable	0
+village-african	wall.closed	not applicable	0
+village-african	door.wall	not applicable	0
+village-african	door.between	not applicable	0
+village-african	door.clear	not applicable	0
+village-african	room.reach	not applicable	0
+village-african	stair.ends	not applicable	0
+village-african	stair.head	not applicable	0
+village-african	floor.guard	not applicable	0
+village-african	window.wall	not applicable	0
+village-african	window.air	not applicable	0
+village-african	roof.over	not applicable	0
+village-african	furnish.room	not applicable	0
+village-african	part.stands	passed	0
+village-african	slab.bears	not applicable	0
+village-african	furnish.floor	not applicable	0
+village-african	furnish.clash	not applicable	0
+village-african	face.flicker	not applicable	0
+village-african	say.door	not applicable	0
+village-african	say.stair	not applicable	0
+village-african	say.corridor	not applicable	0
+village-african	say.height	not applicable	0
+dark-citadel	room.overlap	passed	0
+dark-citadel	room.inside	passed	0
+dark-citadel	room.area	passed	0
+dark-citadel	wall.closed	failed	471
+dark-citadel	door.wall	passed	0
+dark-citadel	door.between	failed	68
+dark-citadel	door.clear	failed	23
+dark-citadel	room.reach	passed	0
+dark-citadel	stair.ends	passed	0
+dark-citadel	stair.head	passed	0
+dark-citadel	floor.guard	failed	305
+dark-citadel	window.wall	failed	9
+dark-citadel	window.air	failed	101
+dark-citadel	roof.over	failed	9
+dark-citadel	furnish.room	passed	0
+dark-citadel	part.stands	failed	212
+dark-citadel	slab.bears	failed	14
+dark-citadel	furnish.floor	failed	21
+dark-citadel	furnish.clash	failed	2573
+dark-citadel	face.flicker	failed	714
+dark-citadel	say.door	passed	0
+dark-citadel	say.stair	passed	0
+dark-citadel	say.corridor	not applicable	0
+dark-citadel	say.height	passed	0
+composed	room.overlap	not applicable	0
+composed	room.inside	not applicable	0
+composed	room.area	not applicable	0
+composed	wall.closed	not applicable	0
+composed	door.wall	not applicable	0
+composed	door.between	not applicable	0
+composed	door.clear	not applicable	0
+composed	room.reach	not applicable	0
+composed	stair.ends	passed	0
+composed	stair.head	failed	2
+composed	floor.guard	not applicable	0
+composed	window.wall	not applicable	0
+composed	window.air	not applicable	0
+composed	roof.over	not applicable	0
+composed	furnish.room	not applicable	0
+composed	part.stands	failed	122
+composed	slab.bears	failed	7
+composed	furnish.floor	passed	0
+composed	furnish.clash	passed	0
+composed	face.flicker	failed	823
+composed	say.door	not applicable	0
+composed	say.stair	not applicable	0
+composed	say.corridor	not applicable	0
+composed	say.height	not applicable	0
