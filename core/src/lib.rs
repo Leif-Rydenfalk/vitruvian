@@ -15,6 +15,7 @@ pub mod crag;
 pub mod croft;
 pub mod decor;
 pub mod dread;
+pub mod dream;
 pub mod dwell;
 pub mod estate;
 pub mod examples;

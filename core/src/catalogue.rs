@@ -13,6 +13,7 @@ use crate::asks;
 use crate::crag;
 use crate::quarter;
 use crate::dread;
+use crate::dream;
 use crate::newcast;
 use crate::fuse;
 use crate::hall;
@@ -180,6 +181,7 @@ entries! {
     "dark-cathedral" "Dark cathedral" "Castles and palaces" "Designed by the engine, after the Gothic north" ("Nave bays", 4, 14, 8), ("Width, m", 26, 70, 40), "";
     "dark-citadel" "Dark citadel" "Castles and palaces" "A city-castle of spires on a cliff" ("Palace storeys", 3, 7, 5), ("Rock, m", 180, 560, 340), "";
     "new-castle" "Modern castle" "Castles and palaces" "Concrete, glass and black steel" ("Storeys", 1, 8, 3), ("Ward, m", 60, 200, 110), "";
+    "dream-city" "Dream city on the heights" "Castles and palaces" "Terraces, water and one crown, designed by the engine" ("Tiers", 3, 9, 6), ("Width, m", 140, 520, 300), "";
     "merged" "Merged rules" "Composed" "The rules of several building types merged into one building" NO, NO, "";
     "crag" "Castle and cliff villa" "Composed" "Castle, mountain villa and cliff house on one rock" ("Castle storeys", 4, 12, 7), ("Great tower, m", 50, 160, 92), "";
     "art-tower" "Tower from works of art" "Composed" "Rules of art and of real towers, merged in seven ways" ("Storeys", 12, 80, 38), ("Width", 34, 60, 46), "";
@@ -825,6 +827,7 @@ fn drawn(spec: &Spec, mend: &Mend) -> Option<Model> {
         "city-quarter" => quarter::build(m, &spec.moves, wide, fl, spec.seed, rng),
         "dark-cathedral" => dread::cathedral(m, &spec.moves, wide, fl, rng),
         "dark-citadel" => dread::citadel(m, &spec.moves, wide, fl, rng),
+        "dream-city" => dream::build(m, &spec.moves, wide, fl, rng),
         "new-castle" => newcast::build(m, &spec.moves, wide, fl, rng),
         "merged" => crate::blend::build(m, &spec.parts, rng),
         "crag" => crag::build(m, &spec.moves, wide, fl, rng),

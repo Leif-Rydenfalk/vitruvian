@@ -1,2 +1,10 @@
 # Pictures drawn on every push to a parti branch. See shots.mjs.
-house-now|kind=luxury&seed=3|0.8|0.3
+citadel|kind=dream-city&seed=11&moves=cone-hill,round-tiers,wall-stairs,spire-crown,white-pointed,one-cascade,battle-edge,rising-towers,lake-below,clear-noon|0.62|0.3
+domes|kind=dream-city&seed=12&moves=ring-isle,petal-tiers,winding-way,great-dome-crown,white-domed,twin-cascades,round-balconies,tower-wood,sea-below,clear-noon|0.62|0.28
+marble|kind=dream-city&seed=13&moves=sea-pillar,crescent-tiers,horseshoe-stairs,round-temple-crown,marble-order,veil-falls,giant-order-edge,clouds-below,gold-hour|0.6|0.22
+rockgate|kind=dream-city&seed=14&moves=cliff-face,crescent-tiers,flying-stairs,gate-crown,rock-cut,one-cascade,arch-edge,colossal-door,lake-below,gold-hour|0.6|0.14
+ice|kind=dream-city&seed=15&moves=cliff-face,shard-tiers,wall-stairs,twin-crown,dark-ice,one-cascade,arch-edge,ice-below,star-night|0.6|0.2
+honey|kind=dream-city&seed=16&moves=rock-gorge,bastion-tiers,axis-stair,stepped-crown,honey-stone-city,wall-spouts,hanging-edge,wood-below,clear-noon|0.6|0.28
+free1|kind=dream-city&seed=21|0.62|0.25
+free2|kind=dream-city&seed=22|0.62|0.25
+free3|kind=dream-city&seed=23|0.62|0.25

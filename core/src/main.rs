@@ -14,6 +14,7 @@ mod crag;
 mod croft;
 mod decor;
 mod dread;
+mod dream;
 mod dwell;
 mod estate;
 mod examples;

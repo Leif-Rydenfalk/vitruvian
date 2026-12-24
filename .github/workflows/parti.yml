@@ -14,10 +14,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal && rustup default stable && mkdir -p out
-      - run: set -o pipefail && cargo run --release -p vitruvian --example partis 400 out/partis.svg "" old 2>&1 | tee out/partis.txt
+      - run: set -o pipefail && cargo run --release -p vitruvian --example dream 120 2>&1 | tee out/dream.txt
         shell: bash
-      - if: always()
-        run: sudo apt-get install -y -qq librsvg2-bin >/dev/null 2>&1; rsvg-convert -w 2400 out/partis.svg -o out/partis.png || true
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: plans, path: out }

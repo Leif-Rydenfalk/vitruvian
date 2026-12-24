@@ -128,6 +128,11 @@ rules! {
     "roof.thatch" "Roofs" "Grass thatch at 1:1 or steeper, better 1:0.6" 1.0 "slope" false Checked "FAO, Farm structures (S1250E)";
     "roof.tile" "Roofs" "Clay tile at 4:12 or steeper on one underlay" 0.3333 "slope" false Checked "IBC minimum as given by roofonline.com";
     "roof.slate" "Roofs" "Slate at 4:12 or steeper" 0.3333 "slope" false Checked "IBC minimum as given by roofonline.com";
+    "dream.inside" "Dream cities" "Every tier lies wholly inside the tier below" 1.0 "ratio" false Convention "Ours, after pictures of terraced citadels";
+    "dream.shrink" "Dream cities" "Every tier is smaller than the tier below" 0.97 "ratio" true Convention "Ours, after pictures of terraced citadels";
+    "dream.crown" "Dream cities" "The crown stands at least a tenth higher over the lowest tier than anything else" 1.1 "ratio" false Convention "Ours: one skyline with one highest point";
+    "dream.way" "Dream cities" "The way from the bridge to the door of the crown is whole and nothing stands on it" 1.0 "ratio" false Convention "Ours; its stairs and ramps are held to the stair and ramp rules";
+    "dream.gate" "Dream cities" "The gate leaves room for people to pass both ways" 2.4 "m" false Convention "Ours";
     "gothic.nave" "Medieval" "Nave about three times as high as wide, as at Amiens" 3.0 "ratio" false Convention "Commonly said of Amiens; not checked on a survey";
     "burgage.plot" "Medieval" "Town plots narrow on the street and deep behind" 5.0 "ratio" false Convention "Shape from Wikipedia, Burgage; the ratio is ours";
     "pyramid.slope" "Ancient" "Great Pyramid slope 14 up in 11 across" 1.2727 "slope" false Convention "Commonly given as a seked of 5 1/2 palms";
