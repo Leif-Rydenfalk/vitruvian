@@ -71,6 +71,9 @@ pub struct Home {
     pub squeeze: f64,
     /// Measure against today's dwelling rules.
     pub today: bool,
+    /// A lift stands in the stair hall, as a building with many dwellings on
+    /// several storeys must have one.
+    pub lift: bool,
 }
 
 /// Rooms for a present-day house, shared out over its storeys.
@@ -226,7 +229,7 @@ fn ask(h: &Home, f: usize, mixed: usize, w: f64, d: f64, pins: Option<Pins>, wet
         }
         Shape::Free => {
             // What the rooms of this storey leave of the outline is open air.
-            let mut sum = if h.floors.len() > 1 { CORE_WIDE * (run + 2.0 * LANDING) } else { 0.0 };
+            let mut sum = if h.floors.len() > 1 { (CORE_WIDE + if h.lift { LIFT_WIDE } else { 0.0 }) * (run + 2.0 * LANDING) } else { 0.0 };
             for x in h.floors[f].iter() {
                 sum += x.area;
             }
@@ -251,6 +254,7 @@ fn ask(h: &Home, f: usize, mixed: usize, w: f64, d: f64, pins: Option<Pins>, wet
         holes,
         stair: if h.floors.len() > 1 { run } else { 0.0 },
         stair_room: if f == 0 { h.stair_room } else { "landing" },
+        lift: h.lift,
         pins,
         flow: h.flow,
         span: h.fabric.span,
@@ -274,7 +278,7 @@ pub struct Plans {
 /// rooms fit.
 pub fn plan(h: &Home, effort: usize, rng: &mut Rng) -> Plans {
     let n = h.floors.len();
-    let core = if n > 1 { CORE_WIDE * ((rules::risers(h.high, 0.19).0 - 1) as f64 * 0.255 + 2.0 * LANDING) } else { 0.0 };
+    let core = if n > 1 { (CORE_WIDE + if h.lift { LIFT_WIDE } else { 0.0 }) * ((rules::risers(h.high, 0.19).0 - 1) as f64 * 0.255 + 2.0 * LANDING) } else { 0.0 };
     let mut need: f64 = 0.0;
     for f in h.floors.iter() {
         let mut sum = core;
@@ -755,6 +759,17 @@ pub fn raise(m: &mut Model, st: &Style, h: &Home, p: &Plans, rng: &mut Rng) -> f
                 }
             }
             m.frame = keep;
+            // A residence of several storeys needs a lift, which stands in the
+            // stair hall beside the flight.
+            if h.lift && n > 1 {
+                if c.up {
+                    let x = if c.high { r[0] + 0.1 } else { r[2] - 2.43 };
+                    m.lift(x, r[1] + 0.1, z, hh, true, f == 0);
+                } else {
+                    let y = if c.high { r[1] + 0.1 } else { r[3] - 1.95 };
+                    m.lift(r[0] + 0.1, y, z, hh, c.high, f == 0);
+                }
+            }
         }
         if f == 0 {
             for g in l.gates.iter() {
@@ -1227,7 +1242,7 @@ pub fn preset(id: &str, size: f64, beds: usize, baths: usize, floors: usize, ext
     };
     let mut h = Home {
         floors: Vec::new(), shape: Shape::Block, flow: Flow::Hall, width: size, hole: 0.2, hole_name: "garden", row: false,
-        look: Look::Modern, fabric: fab, stair_room: "hall", high: 2.95, squeeze: 1.0, today: true,
+        look: Look::Modern, fabric: fab, stair_room: "hall", high: 2.95, squeeze: 1.0, today: true, lift: false,
     };
     match id {
         "luxury" => {
@@ -1332,6 +1347,7 @@ pub fn preset(id: &str, size: f64, beds: usize, baths: usize, floors: usize, ext
             h.hole = 0.2;
             h.hole_name = "terrace";
             h.high = 3.2;
+            h.lift = true;
         }
         _ => {
             h.floors = program(beds, baths, floors, extra, false);

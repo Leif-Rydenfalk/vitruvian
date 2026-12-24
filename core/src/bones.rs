@@ -720,8 +720,8 @@ fn beams(l: &mut Level) {
             }
             l.runs.push(Run { posts: Some((i, *j)), ..blank(a, b, 0.3) });
         }
-        // And one to the nearest wall.
-        let mut best = (13.0, 0, a);
+        // And one to the nearest wall on each of its four sides.
+        let mut best = [(13.0, 0, a); 4];
         for (k, r) in l.runs[..walls].iter().enumerate() {
             if !r.bears || r.l < 0.6 {
                 continue;
@@ -729,14 +729,18 @@ fn beams(l: &mut Level) {
             let d = way(r.a, r.b);
             let u = limit((a.x - r.a.x) * d.x + (a.y - r.a.y) * d.y, 0.0, r.l);
             let q = p2(r.a.x + d.x * u, r.a.y + d.y * u);
-            if dist2(a, q) < best.0 {
-                best = (dist2(a, q), k, q);
+            let (x, y) = (q.x - a.x, q.y - a.y);
+            let side = if size(x) > size(y) { if x > 0.0 { 0 } else { 1 } } else if y > 0.0 { 2 } else { 3 };
+            if dist2(a, q) < best[side].0 {
+                best[side] = (dist2(a, q), k, q);
             }
         }
-        if best.0 > 0.8 && best.0 < 13.0 {
-            let c = p2((a.x + best.2.x) / 2.0, (a.y + best.2.y) / 2.0);
-            if !near[i].iter().any(|k| dist2(l.posts[*k].head, c) < best.0 / 2.0 - 0.05) {
-                l.runs.push(Run { posts: Some((i, i)), rest: Some(best.1), ..blank(a, best.2, 0.3) });
+        for b in best {
+            if b.0 > 0.8 && b.0 < 13.0 {
+                let c = p2((a.x + b.2.x) / 2.0, (a.y + b.2.y) / 2.0);
+                if !near[i].iter().any(|k| dist2(l.posts[*k].head, c) < b.0 / 2.0 - 0.05) {
+                    l.runs.push(Run { posts: Some((i, i)), rest: Some(b.1), ..blank(a, b.2, 0.3) });
+                }
             }
         }
     }

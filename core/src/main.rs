@@ -51,6 +51,7 @@ mod plaza;
 mod plants;
 mod region;
 mod rules;
+mod services;
 mod settle;
 mod shell;
 mod site;
@@ -130,6 +131,7 @@ fn main() {
                 "rooms.csv" => exchange::rooms_csv(&model),
                 "bill.csv" => exchange::bill_csv(&model),
                 "structure.csv" => exchange::structure_csv(&model),
+                "services.csv" => exchange::services_csv(&model),
                 "report" => exchange::report(&model),
                 "living" => exchange::living_json(&model),
                 _ => continue,

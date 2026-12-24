@@ -297,6 +297,9 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
     let baths = some(spec.baths, if id == "luxury" { 4 } else { 2 }, 9);
     let fab = home::fabric(&spec.build);
     let fl = if fl < 1 { 1 } else if fl > fab.storeys { fab.storeys } else { fl };
+    // A residence that stacks four storeys of sleeping rooms may not be built
+    // of wood: the fire rules ask for walls and a frame that do not burn.
+    let fab = if id == "student-house" && fl > 3 && spec.build.is_empty() { home::fabric("concrete") } else { fab };
     let mut h = home::preset(id, wide, beds, baths, fl, &extra_rooms(&spec.rooms), fab);
     match spec.shape.as_str() {
         "free" => h.shape = home::Shape::Free,
@@ -1036,6 +1039,10 @@ fn finish(m: &mut Model, e: &Entry, spec: &Spec, height: f64, business: bool) ->
     let height = max(top, if e.group == "Settlements" { height } else { 0.0 });
     m.top = height;
     m.fact("Height", format!("{} m", (height * 10.0) as i64 as f64 / 10.0));
+    // The services know the use of the building, and need its height.
+    if e.group != "Settlements" && !spec.far && e.id != "composed" {
+        crate::services::serve(m, e.id, e.group, &spec.climate);
+    }
     m.lod = 0;
     let out = std::mem::replace(m, Model::new());
     Some(out)
