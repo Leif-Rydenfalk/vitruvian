@@ -54,6 +54,7 @@ pub mod plaza;
 pub mod plants;
 pub mod region;
 pub mod rules;
+pub mod sections;
 pub mod services;
 pub mod settle;
 pub mod shell;

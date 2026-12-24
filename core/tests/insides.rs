@@ -52,3 +52,31 @@ fn a_missing_railing_is_reported() {
     assert!(v.levels > 1);
     assert!(v.checks.iter().any(|c| c.rule == "guard.height" && !c.ok));
 }
+
+#[test]
+fn the_layout_differs_and_not_only_the_furniture() {
+    // The heights that can be stood on, on a grid over the whole room: what is left when colours and furniture are gone.
+    let plan = |seed: u64| {
+        let v = solve(&site("mall-atrium", None, 46.0, 34.0, 14.0, seed));
+        let mut out = vec![];
+        for x in 0..23 { for z in 0..17 { let (x, z) = (x as f64 * 2.0 + 1.0, z as f64 * 2.0 + 1.0); out.push(v.parts.iter().filter(|p| p.loose == 0 && p.solid && p.shape == Shape::Block && p.b[0] <= x && p.b[1] >= x && p.b[4] <= z && p.b[5] >= z).map(|p| (p.b[3] * 10.0) as i64).max().unwrap_or(0)) } }
+        out
+    };
+    let all: Vec<_> = (0..200).map(plan).collect();
+    let mut different = 0;
+    for (i, a) in all.iter().enumerate() { if all[..i].iter().all(|b| a.iter().zip(b).filter(|(x, y)| x != y).count() * 10 > a.len()) { different += 1 } }
+    assert!(different > 150, "only {different} of 200 rooms differ in more than a tenth of their floor");
+}
+
+#[test]
+fn every_section_is_used_and_is_level_somewhere() {
+    use vitruvian::{math::Rng, sections::{Mix, SECTIONS}};
+    let mut seen = vec![0; SECTIONS.len()];
+    let mut rng = Rng::new(1);
+    for _ in 0..4000 {
+        let m = Mix::throw(14.0, &mut rng);
+        seen[m.a.of] += 1;
+        for i in 0..9 { for j in 0..9 { let h = m.level(i as f64 / 4.0 - 1.0, j as f64 / 4.0 - 1.0, [23.0, 17.0]); assert!((0.0..=4.0).contains(&h), "{} gives {h}", m.say()) } }
+    }
+    assert!(seen.iter().all(|n| *n > 20), "{seen:?}");
+}

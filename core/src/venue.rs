@@ -14,6 +14,7 @@
 use crate::insides::{inside, Edge, Inside, Lay, Piece, Roof, Stuff, FAMILIES};
 use crate::math::{ceil, Rng};
 use crate::rules::{risers, rule};
+use crate::sections::Mix;
 
 /// What is asked for. Lengths in metres; x and z along the floor, y up.
 pub struct Site {
@@ -179,7 +180,7 @@ impl Plan {
 }
 
 /// Lays out the bays and their levels.
-fn levels(s: &Site, lay: Lay, a: &Agreed, rng: &mut Rng) -> Plan {
+fn levels(s: &Site, lay: Lay, a: &Agreed, calm: f64, said: &mut Vec<String>, rng: &mut Rng) -> Plan {
     let count = |l: f64| ((l / a.bay).floor() as usize).max(1);
     let (nx, nz) = (count(s.width), count(s.depth));
     let n = nx * nz;
@@ -196,7 +197,23 @@ fn levels(s: &Site, lay: Lay, a: &Agreed, rng: &mut Rng) -> Plan {
     let most = s.height - rule("air.ceiling").bound.max(2.3);
     let want = (n as f64 * a.raised).round() as usize;
     let mut set = |p: &mut Plan, i: usize, h: f64| if !p.fixed[i] && h <= most { p.h[i] = h };
+    // Most rooms take their shape from a section, or from two that share it; the rest from the way their kind is laid out.
+    // A kind that is never raised keeps to one low level.
+    let shaped = n >= 6 && most > step && lay != Lay::Pit && calm > 0.0 && rng.chance(0.72);
     match lay {
+        _ if shaped => {
+            let mix = Mix::throw(s.height, rng);
+            let cap = if a.raised < 0.02 { 1.0 } else { (4.0 * calm).round().max(1.0) };
+            // A level that people walk under is a storey; else it is a few steps.
+            let storey = ((rule("room.height").bound + 0.5) / step).ceil() * step;
+            let up = if s.height > 5.2 && rng.chance(0.5) { (storey / 3.0 / step).ceil() * step } else { rise };
+            for i in 0..n {
+                let q = p.mid(i);
+                let k = mix.level(q[0] / s.width * 2.0 - 1.0, q[1] / s.depth * 2.0 - 1.0, [s.width * 0.5, s.depth * 0.5]).min(cap);
+                if k > 0.0 { set(&mut p, i, k * up) }
+            }
+            said.push(format!("floor: {}", mix.say()));
+        }
         // Up and up towards one corner, one level for each diagonal.
         Lay::Terrace => {
             let (fx, fz) = (rng.chance(0.5), rng.chance(0.5));
@@ -718,7 +735,7 @@ fn attempt(site: &Site, n: u64) -> Venue {
     let mut argued = vec![];
     let mut a = agree(r, guest, &mut argued, &mut rng);
     a.raised *= 1.0 - n as f64 * 0.2;
-    let mut p = levels(site, r.lay, &a, &mut rng);
+    let mut p = levels(site, r.lay, &a, 1.0 - n as f64 * 0.2, &mut argued, &mut rng);
     let step = if site.step > 0.0 { site.step } else { 0.178 };
     climb(&mut p, step + 1e-6, &mut rng);
     let mut o = Hand { site, out: Venue { argued, ..Default::default() }, rng, loose: 0, y: 0.0 };
