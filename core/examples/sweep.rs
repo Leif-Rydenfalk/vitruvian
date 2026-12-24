@@ -150,8 +150,9 @@ fn main() {
                             if seen >= 2 {
                                 continue;
                             }
-                            say.push_str(&format!("    {} {} storey {} {}: {} ({} {})\n",
-                                inspect::severity_word(f.severity), f.id, f.storey, f.place, f.text, inspect::n2(f.size), f.unit));
+                            say.push_str(&format!("    {} {} storey {} {}: {} ({} {}) at {} {} {}\n",
+                                inspect::severity_word(f.severity), f.id, f.storey, f.place, f.text, inspect::n2(f.size), f.unit,
+                                inspect::n2(f.at.x), inspect::n2(f.at.y), inspect::n2(f.at.z)));
                         }
                         for note in found.notes.iter() {
                             say.push_str(&format!("    note: {}\n", note));

@@ -874,7 +874,7 @@ impl Deck {
         best
     }
     /// The lowest surface above `z`, within `reach`.
-    fn above(&self, x: f64, y: f64, z: f64, reach: f64, skip: usize) -> Option<(f64, usize)> {
+    fn above(&self, x: f64, y: f64, z: f64, least: f64, reach: f64, skip: usize) -> Option<(f64, usize)> {
         if !self.on {
             return None;
         }
@@ -889,7 +889,7 @@ impl Deck {
                     continue;
                 }
                 if let Some(h) = self.height(id, p) {
-                    if h > z + 0.15 && h < z + reach {
+                    if h > z + least && h < z + reach {
                         let take = match best {
                             Some((w, _)) => h < w,
                             None => true,
@@ -1038,7 +1038,7 @@ pub fn inspect(m: &Model) -> Report {
     stairs(m, &ls, &deck, &mut p);
     holes(m, &ls, &deck, &mut p);
     windows(m, &ls, lo, hi, &mut p);
-    roofs(m, &deck, &mut p);
+    roofs(m, &ls, lo, hi, &mut p);
     stands(m, &ls, &land, deep, lo, hi, &mut p);
     furniture(m, &ls, &bits, &runs, &mut net, &deck, lo, hi, &mut p);
     flicker(m, &ls, &mut p);
@@ -1520,9 +1520,15 @@ fn stairs(m: &Model, ls: &Vec<Lump>, deck: &Deck, p: &mut Pad) {
             while x <= l.hi.x + reach && !found {
                 let mut y = l.lo.y - reach;
                 while y <= l.hi.y + reach {
+                    // Under the flight itself only another part counts, so
+                    // that a tread is not taken for the floor it should
+                    // reach. Beyond the flight any part counts, including the
+                    // flight's own landing where it is drawn in one element.
+                    let own = x >= l.lo.x && x <= l.hi.x && y >= l.lo.y && y <= l.hi.y;
+                    let skip = if own { l.elem } else { ANY };
                     // Half a metre: a landing may lie a step below or above
                     // the last tread, and a slab is up to 0.3 m thick.
-                    if deck.floor_near(x, y, z, 0.5, true, l.elem).is_some() {
+                    if deck.floor_near(x, y, z, 0.5, true, skip).is_some() {
                         found = true;
                         break;
                     }
@@ -1558,7 +1564,11 @@ fn stairs(m: &Model, ls: &Vec<Lump>, deck: &Deck, p: &mut Pad) {
                 // The tread is read on the flight itself, not on whatever
                 // floor happens to pass over or under this point.
                 if let Some(tread) = deck.own(x, y, seat, band, l.elem) {
-                    if let Some((over, who)) = deck.above(x, y, tread + 0.1, 6.0, ANY) {
+                    // Half a metre: below that the surface over a tread is
+                    // the landing or the slab that the flight runs into, not
+                    // a ceiling over it, and no one walks under it. Whether
+                    // that joint is sound is for stair.ends and part.stands.
+                    if let Some((over, who)) = deck.above(x, y, tread, 0.5, 6.0, ANY) {
                         let clear = over - tread;
                         if clear < least {
                             least = clear;
@@ -1595,6 +1605,28 @@ fn holes(m: &Model, ls: &Vec<Lump>, deck: &Deck, p: &mut Pad) {
         if s.area < 1.5 || s.level <= ground + 0.3 {
             continue;
         }
+        let (slo, shi) = box_of(&s.corners);
+        // A shaft is not an unguarded hole. A flight or a lift standing in
+        // the room is what the room is for, and the doors of a lift and the
+        // sides of a flight hold a person back, which stair.ends and the
+        // guards of the flight itself are the tests for.
+        let mut shaft = false;
+        for g in ls.iter() {
+            if g.kind != Kind::Stair && g.kind != Kind::Elevator {
+                continue;
+            }
+            if g.hi.x < slo.x || g.lo.x > shi.x || g.hi.y < slo.y || g.lo.y > shi.y {
+                continue;
+            }
+            if g.hi.z < s.level - 0.2 || g.lo.z > s.level + s.height {
+                continue;
+            }
+            shaft = true;
+            break;
+        }
+        if shaft {
+            continue;
+        }
         let pts = spread(&s.corners, 1.0, 36);
         if pts.is_empty() {
             continue;
@@ -1609,6 +1641,22 @@ fn holes(m: &Model, ls: &Vec<Lump>, deck: &Deck, p: &mut Pad) {
         }
         p.tried(T_GUARD);
         if open * 2 <= pts.len() {
+            continue;
+        }
+        // Nobody can fall into a void that nobody can walk up to. A floor at
+        // the same level just outside the room is what makes the edge
+        // reachable, and without one there is nothing to guard.
+        let mut beside = false;
+        for k in 0..16 {
+            let a = k as f64 / 16.0 * TAU;
+            let r = max(shi.x - slo.x, shi.y - slo.y) / 2.0 + 0.7;
+            let c = mid_of(&s.corners);
+            if deck.floor_near(c.x + r * cos(a), c.y + r * sin(a), s.level, 0.35, false, ANY).is_some() {
+                beside = true;
+                break;
+            }
+        }
+        if !beside {
             continue;
         }
         // The floor is missing over most of the room, so it is a void, and a
@@ -1760,10 +1808,24 @@ fn windows(m: &Model, ls: &Vec<Lump>, lo: V2, hi: V2, p: &mut Pad) {
 }
 
 /// A roof over the rooms of the top storey.
-fn roofs(m: &Model, deck: &Deck, p: &mut Pad) {
-    if !deck.on || m.spaces.is_empty() {
+///
+/// Measured on the boxes of the parts and not on their surfaces, because a
+/// vault or a dome is often drawn inside the element of the wall it springs
+/// from, and the surfaces of a wall are not in the floor index. A box covers
+/// more than the part itself, so this errs towards saying a room is covered.
+fn roofs(m: &Model, ls: &Vec<Lump>, lo: V2, hi: V2, p: &mut Pad) {
+    if m.spaces.is_empty() {
         return;
     }
+    let n = ls.len();
+    let mut net = Net::over(lo, hi, 96, n);
+    for i in 0..n {
+        if !solid(ls[i].kind) || ls[i].kind == Kind::Furniture || ls[i].kind == Kind::Ornament {
+            continue;
+        }
+        net.put(i, p2(ls[i].lo.x, ls[i].lo.y), p2(ls[i].hi.x, ls[i].hi.y));
+    }
+    let mut got: Vec<usize> = Vec::new();
     let top = top_storey(m);
     for s in m.spaces.iter() {
         if s.storey != top || s.area < 1.5 || !s.habitable {
@@ -1776,7 +1838,18 @@ fn roofs(m: &Model, deck: &Deck, p: &mut Pad) {
         p.tried(T_ROOF);
         let mut bare = 0;
         for q in pts.iter() {
-            if deck.above(q.x, q.y, s.level + 0.2, 60.0, ANY).is_none() {
+            net.near(p2(q.x - 0.01, q.y - 0.01), p2(q.x + 0.01, q.y + 0.01), &mut got);
+            let mut cover = false;
+            for x in 0..got.len() {
+                let w = &ls[got[x]];
+                // Over the head of a person standing in the room, and no
+                // higher than a tower: a part 60 m up is a different storey.
+                if w.hi.z > s.level + 1.9 && w.lo.z < s.level + 60.0 && q.x >= w.lo.x && q.x <= w.hi.x && q.y >= w.lo.y && q.y <= w.hi.y {
+                    cover = true;
+                    break;
+                }
+            }
+            if !cover {
                 bare += 1;
             }
         }
@@ -1962,7 +2035,9 @@ fn furniture(m: &Model, ls: &Vec<Lump>, bits: &Vec<Bit>, runs: &Vec<(usize, usiz
                     stood += 1;
                     continue;
                 }
-                let drop = match deck.floor_near(mid.x, mid.y, it.lo.z - 2.0, 2.0, true, ANY) {
+                // Six metres down, so that the finding can say how far the
+                // nearest floor is and not only that there is none near.
+                let drop = match deck.floor_near(mid.x, mid.y, it.lo.z - 6.0, 6.0, true, ANY) {
                     Some((z, _)) => it.lo.z - z,
                     None => 0.0,
                 };
@@ -1975,8 +2050,12 @@ fn furniture(m: &Model, ls: &Vec<Lump>, bits: &Vec<Bit>, runs: &Vec<(usize, usiz
             // piece of many may be a shelf or a sconce drawn in the same
             // element, and the test would then be guessing.
             if stood == 0 {
-                p.fault(T_FURNISH_FLOOR, storey, name.clone(), place, worst, "m",
-                    "no piece of this stands on a floor".to_string());
+                let how = if worst > 0.0 {
+                    format!("no piece of this stands on a floor, and the nearest floor below is {} m down", n2(worst))
+                } else {
+                    "no piece of this stands on a floor, and there is none within 6 m below either".to_string()
+                };
+                p.fault(T_FURNISH_FLOOR, storey, name.clone(), place, worst, "m", how);
             }
         }
         if !m.spaces.is_empty() {
