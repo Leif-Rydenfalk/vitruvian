@@ -384,6 +384,28 @@ fn shared(a: &[V2; 4], b: &[V2; 4]) -> (f64, V2) {
 
 /// The outline of a cloud of points, by gift wrapping, which needs no sort.
 fn hull(pts: &Vec<V2>) -> Vec<V2> {
+    // One point per place. The walk below cannot step away from a point that
+    // lies on top of the one it stands on, and a tower draws thousands of
+    // lines whose ends share a few hundred places, so they are thinned to a
+    // millimetre first.
+    let mut pure: Vec<V2> = Vec::new();
+    let mut bins: Vec<Vec<usize>> = Vec::new();
+    for _ in 0..1021 {
+        bins.push(Vec::new());
+    }
+    for q in pts.iter() {
+        let (kx, ky) = ((q.x * 1000.0) as i64, (q.y * 1000.0) as i64);
+        let b = ((kx % 1021 + 1021) % 1021 * 31 + (ky % 1021 + 1021) % 1021) as usize % 1021;
+        let mut seen = false;
+        for i in bins[b].iter() {
+            seen = seen || dist2(pure[*i], *q) < 1.0e-6;
+        }
+        if !seen {
+            bins[b].push(pure.len());
+            pure.push(*q);
+        }
+    }
+    let pts = &pure;
     let n = pts.len();
     let mut out: Vec<V2> = Vec::new();
     if n < 3 {
@@ -400,6 +422,7 @@ fn hull(pts: &Vec<V2>) -> Vec<V2> {
     }
     let mut at = start;
     let mut guard = 0;
+    let mut shut = false;
     loop {
         out.push(pts[at]);
         let mut next = if at + 1 < n { at + 1 } else { 0 };
@@ -414,9 +437,24 @@ fn hull(pts: &Vec<V2>) -> Vec<V2> {
         }
         at = next;
         guard += 1;
-        if at == start || guard > 400 {
+        if at == start {
+            shut = true;
+        }
+        if shut || guard > n + 4 {
             break;
         }
+    }
+    // A walk that does not come back to where it started has not drawn an
+    // outline, and a broken chain would call rooms inside the building
+    // outside it. The box of the points is used instead, which can only say
+    // that a room lies outside everything that was drawn.
+    if !shut {
+        let (mut lo, mut hi) = (p2(1.0e18, 1.0e18), p2(-1.0e18, -1.0e18));
+        for q in pts.iter() {
+            lo = p2(min(lo.x, q.x), min(lo.y, q.y));
+            hi = p2(max(hi.x, q.x), max(hi.y, q.y));
+        }
+        out = vec![lo, p2(hi.x, lo.y), hi, p2(lo.x, hi.y)];
     }
     out
 }
