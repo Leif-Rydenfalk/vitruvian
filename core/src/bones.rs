@@ -584,8 +584,8 @@ fn posts(m: &Model, names: &[i32], cuts: &[(f64, f64)], out: &mut Vec<Vec<Post>>
         out.push(Vec::new());
     }
     for e in m.elems.iter() {
-        // A pergola or a stoa on a terrace carries only itself.
-        if e.kind != Kind::Column || e.name == "pergola" || e.name == "stoa column" {
+        // A pergola on a terrace and a column on a facade carry only themselves.
+        if e.kind != Kind::Column || e.name == "pergola" || e.name == "facade column" {
             continue;
         }
         for r in e.ranges.iter() {
@@ -1175,7 +1175,8 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             }
             checks.push(("struct.path", if lost == 0 { 1.0 } else { 0.0 }, 1.0, false));
             if lost > 0 && faults.len() < 6 {
-                faults.push(format!("{} over storey {}: no support within reach", s.name, levels[f].storey));
+                let bear = levels[f].runs.iter().filter(|r| r.bears && r.posts.is_none()).count();
+                faults.push(format!("{} over storey {}: no support within reach, where {} of {} walls bear", s.name, levels[f].storey, bear, levels[f].runs.iter().filter(|r| r.posts.is_none()).count()));
             }
             let w = match worst {
                 Some(w) => w,

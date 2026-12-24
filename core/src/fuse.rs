@@ -268,6 +268,8 @@ fn column(m: &mut Model, mat: Mat, x: f64, y: f64, z: f64, h: f64, d: f64, order
         m.lod = 1;
     }
     m.column(mat, x, y, z, h, d, order);
+    // It is hung on the floors, storey by storey, and carries nothing.
+    m.rename("facade column");
     m.lod = was;
 }
 
@@ -644,7 +646,6 @@ fn joint(m: &mut Model, g: &Gene, w: &Wear, c: &Cloth, p: &Vec<V2>, z: f64, h: f
             let ring = bays(&spread(p, out - 0.7), 4.4);
             for v in ring.iter() {
                 column(m, c.stone, v.x, v.y, z, tall - 1.3, 0.85, 3, false);
-                m.rename("stoa column");
             }
             m.el(Kind::Beam, "entablature");
             shelf(m, c.stone, p, 0.0, out - 0.1, z + tall - 1.3, z + tall - 0.7);

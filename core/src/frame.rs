@@ -212,13 +212,22 @@ pub fn frame(floors: &Vec<Plate>, g: &Grid) -> Vec<Vec<Stick>> {
         // Where the core moves over, columns pass beside the old one and the
         // new one, because no wall runs on through the floor.
         let mut past: Vec<[f64; 4]> = Vec::new();
-        if f > 0 {
-            for (i, r) in e.hold.iter().enumerate() {
-                if let Some(o) = floors[f - 1].hold.get(i) {
+        // They begin to lean storeys above, so that they need not lean far.
+        let mut ease = 0.0;
+        for g in (1..f + 1).rev() {
+            for (i, r) in floors[g].hold.iter().enumerate() {
+                if let Some(o) = floors[g - 1].hold.get(i) {
                     if max(size_of(o[0] - r[0]), size_of(o[1] - r[1])) > 0.25 {
-                        past.push([min(o[0], r[0]), min(o[1], r[1]), max(o[2], r[2]), max(o[3], r[3])]);
+                        let q = [min(o[0], r[0]) + ease, min(o[1], r[1]) + ease, max(o[2], r[2]) - ease, max(o[3], r[3]) - ease];
+                        if q[2] > q[0] && q[3] > q[1] {
+                            past.push(q);
+                        }
                     }
                 }
+            }
+            ease += 0.45 * floors[g].h;
+            if f - g > 8 {
+                break;
             }
         }
         // An outside wall that steps back comes down on the columns behind it.
