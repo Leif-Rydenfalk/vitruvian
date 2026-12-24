@@ -1264,9 +1264,7 @@ fn shaft_for(form: Form, floors: usize, width: f64, homes: bool) -> Shaft {
     let mut fill = 0.0;
     for _ in 0..14 {
         cw = gx as f64 * group + 2.0 * pass + 2.0 * shaft;
-        // The lift groups, and behind them a bay for the toilets, which every
-        // floor of a tower needs.
-        cd = gy as f64 * cd1 + BAY;
+        cd = gy as f64 * cd1;
         let span = if homes { 8.5 } else { 11.0 };
         w = max(width, cw + 2.0 * span * 0.8);
         d = min(w, cd + 2.0 * span);
@@ -1319,7 +1317,10 @@ fn shaft_for(form: Form, floors: usize, width: f64, homes: bool) -> Shaft {
     if lifts > gx * gy * 8 {
         lifts = gx * gy * 8;
     }
-    Shaft { w, d, gx, gy, lifts, cw, cd, fill }
+    // Behind the lift groups sits a bay for the toilets, which every floor of
+    // a tower needs. The rooms around the core keep the depth they had, so
+    // that the way out stays as short as it was.
+    Shaft { w, d, gx, gy, lifts, cw, cd: cd + BAY, fill }
 }
 fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes: bool, gene: Option<&tower::Gene>, rng: &mut Rng) -> f64 {
     let floors = if floors < 8 { 8 } else { floors };

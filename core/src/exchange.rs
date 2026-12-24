@@ -475,6 +475,37 @@ fn two(x: f64) -> String {
     s
 }
 
+/// The services schedule: the outdoor air each room is given, the fixtures
+/// the plumbing code asks for, and the heat the shell carries.
+pub fn services_csv(m: &Model) -> String {
+    let mut o = String::from("part,item,value,unit\r\n");
+    let (name, g) = crate::services::use_name(m.occ);
+    o.push_str(&format!("use,{},{},group\r\n", name, g));
+    let mut flow = 0.0;
+    for (i, s) in m.spaces.iter().enumerate() {
+        let f = crate::services::room_flow(m.occ, s);
+        flow += f;
+        o.push_str(&format!("air,room {} {},{},litres a second\r\n", i + 1, s.name, two(f)));
+    }
+    o.push_str(&format!("air,whole building,{},litres a second\r\n", two(flow)));
+    let w = crate::services::water(m, m.occ);
+    for (k, v) in [("people", w.people), ("water closets", w.wc), ("lavatories", w.lav), ("drinking fountains", w.fountain)] {
+        o.push_str(&format!("water,{},{},number\r\n", k, two(v)));
+    }
+    o.push_str(&format!("water,rooms with fixtures,{},number\r\n", w.wet));
+    o.push_str(&format!("water,floor in those rooms,{},m2\r\n", two(w.area)));
+    let (u, stated) = shell_u(m);
+    for (k, v) in [("wall", u[0]), ("glass", u[1]), ("roof", u[2]), ("ground floor", u[3])] {
+        o.push_str(&format!("energy,{},{},W/m2K\r\n", k, two(v)));
+    }
+    o.push_str(&format!("energy,values,{},source\r\n", if stated { "from the stated assemblies" } else { "assumed" }));
+    let e = envelope(m);
+    for (k, v) in [("wall", e[0]), ("glass", e[1]), ("roof", e[2]), ("ground floor", e[3])] {
+        o.push_str(&format!("envelope,{},{},m2\r\n", k, two(v)));
+    }
+    o
+}
+
 /// The room schedule.
 pub fn rooms_csv(m: &Model) -> String {
     let mut o = String::from("number,storey,room,area_m2,height_m,volume_m3,glazing_m2,glazing_share,doors\r\n");

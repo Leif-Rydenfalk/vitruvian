@@ -128,6 +128,7 @@ fn main() {
                 "cityjson" => exchange::cityjson(&model),
                 "rooms.csv" => exchange::rooms_csv(&model),
                 "bill.csv" => exchange::bill_csv(&model),
+                "services.csv" => exchange::services_csv(&model),
                 "report" => exchange::report(&model),
                 "living" => exchange::living_json(&model),
                 _ => continue,

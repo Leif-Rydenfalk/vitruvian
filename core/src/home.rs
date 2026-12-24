@@ -71,6 +71,9 @@ pub struct Home {
     pub squeeze: f64,
     /// Measure against today's dwelling rules.
     pub today: bool,
+    /// A lift stands in the stair hall, as a building with many dwellings on
+    /// several storeys must have one.
+    pub lift: bool,
 }
 
 /// Rooms for a present-day house, shared out over its storeys.
@@ -753,6 +756,20 @@ pub fn raise(m: &mut Model, st: &Style, h: &Home, p: &Plans, rng: &mut Rng) -> f
                 }
             }
             m.frame = keep;
+            // A residence of several storeys needs a lift, which stands in the
+            // stair hall beside the flight.
+            if h.lift && n > 1 {
+                let (hw, hd) = (r[2] - r[0], r[3] - r[1]);
+                if c.up {
+                    if hw - STAIR_WIDE > 2.6 && hd > 2.1 {
+                        let x = if c.high { r[0] + 0.1 } else { r[2] - 2.43 };
+                        m.lift(x, r[1] + 0.1, z, hh, true, f == 0);
+                    }
+                } else if hd - STAIR_WIDE > 2.1 && hw > 2.6 {
+                    let y = if c.high { r[1] + 0.1 } else { r[3] - 1.95 };
+                    m.lift(r[0] + 0.1, y, z, hh, c.high, f == 0);
+                }
+            }
         }
         if f == 0 {
             for g in l.gates.iter() {
@@ -1225,7 +1242,7 @@ pub fn preset(id: &str, size: f64, beds: usize, baths: usize, floors: usize, ext
     };
     let mut h = Home {
         floors: Vec::new(), shape: Shape::Block, flow: Flow::Hall, width: size, hole: 0.2, hole_name: "garden", row: false,
-        look: Look::Modern, fabric: fab, stair_room: "hall", high: 2.95, squeeze: 1.0, today: true,
+        look: Look::Modern, fabric: fab, stair_room: "hall", high: 2.95, squeeze: 1.0, today: true, lift: false,
     };
     match id {
         "luxury" => {
@@ -1330,6 +1347,7 @@ pub fn preset(id: &str, size: f64, beds: usize, baths: usize, floors: usize, ext
             h.hole = 0.2;
             h.hole_name = "terrace";
             h.high = 3.2;
+            h.lift = true;
         }
         _ => {
             h.floors = program(beds, baths, floors, extra, false);
