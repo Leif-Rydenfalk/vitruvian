@@ -2019,7 +2019,19 @@ fn bones(m: &mut Model, q: &Quarter, levels: &Vec<(f64, f64, usize)>, mall: usiz
                 }
             }
             // The ends of the mall, where the outline rounds off beside it.
-            let must = [q.xa + 0.8, q.xb - 0.8].iter().map(|x| p2(*x, side * (MALL / 2.0 + 0.35))).collect();
+            let mut must: Vec<V2> = [q.xa + 0.8, q.xb - 0.8].iter().map(|x| p2(*x, side * (MALL / 2.0 + 0.35))).collect();
+            if f == 0 {
+                // Only the stairs of a core come down to the cellar, so
+                // columns stand under the rest of its walls.
+                for x in q.cores.iter() {
+                    must.push(p2(*x + 3.4, side * (MALL / 2.0 + 0.35)));
+                    must.push(p2(*x + 3.4, side * (MALL / 2.0 + 6.4)));
+                }
+                for x in q.cross.iter() {
+                    must.push(p2(*x - 4.2, side * (MALL / 2.0 + 0.35)));
+                    must.push(p2(*x + 4.2, side * (MALL / 2.0 + 0.35)));
+                }
+            }
             floors.push(Plate { edge: low.clone(), hold, shun, must, z, h });
         }
         let far = least_reach(&q.out, q.xa + 1.0, q.xb - 1.0, side > 0.0) - 0.45;

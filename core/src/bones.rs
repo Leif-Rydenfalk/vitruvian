@@ -641,6 +641,10 @@ fn posts(m: &Model, names: &[i32], cuts: &[(f64, f64)], out: &mut Vec<Vec<Post>>
                         break;
                     }
                     let b = join(&solids[k - 1].2, &solids[k - 2].2);
+                    let small = b[3] - b[0] < 3.0 && b[4] - b[1] < 3.0;
+                    if solids[k - 1].1 - solids[k - 1].0 > 3 && !small {
+                        break;
+                    }
                     solids.pop();
                     solids[k - 2].1 = v;
                     solids[k - 2].2 = b;
