@@ -1241,5 +1241,170 @@
 "by": "掬茶",
 "lic": "CC BY-SA 4.0",
 "hash": "kind=interior&seed=1&moves=like:room-sendai"
+},
+{
+"id": "city-gamla-stan-air",
+"name": "Gamla stan from the air",
+"place": "Stockholm",
+"kind": "real-city",
+"thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Aerial_view_of_Gamla_Stan%2C_Stockholm.jpg/960px-Aerial_view_of_Gamla_Stan%2C_Stockholm.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:Aerial_view_of_Gamla_Stan,_Stockholm.jpg",
+"by": "Blondinrikard Fröberg",
+"lic": "CC BY 2.0",
+"hash": "kind=real-city&seed=3&moves=stockholm-gamla-stan,from-the-air,by-the-water,on-a-ridge,plot-by-plot,shops-below,patched"
+},
+{
+"id": "city-gamla-stan-street",
+"name": "Vasterlanggatan, Gamla stan",
+"place": "Stockholm",
+"kind": "real-city",
+"thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/V%C3%A4sterl%C3%A5nggatan%2C_Gamla_stan%2C_Stockholm.jpg/960px-V%C3%A4sterl%C3%A5nggatan%2C_Gamla_stan%2C_Stockholm.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:V%C3%A4sterl%C3%A5nggatan,_Gamla_stan,_Stockholm.jpg",
+"by": "CVB",
+"lic": "CC BY-SA 4.0",
+"hash": "kind=real-city&seed=7&moves=stockholm-gamla-stan,from-the-street,along-a-main-street,on-a-ridge,plot-by-plot,shops-below,patched"
+},
+{
+"id": "city-stockholm-inner-air",
+"name": "The inner city from the air",
+"place": "Stockholm",
+"kind": "real-city",
+"thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Stockholm_aerial_6.jpg/960px-Stockholm_aerial_6.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:Stockholm_aerial_6.jpg",
+"by": "kallerna",
+"lic": "CC BY-SA 4.0",
+"hash": "kind=real-city&seed=2&moves=stockholm-inner,from-the-air,plain-quarter,level-ground,one-builder,shops-below,as-first-built"
+},
+{
+"id": "city-stockholm-inner-street",
+"name": "Karlavagen",
+"place": "Stockholm",
+"kind": "real-city",
+"thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Karlav%C3%A4gen_Stockholm_2022-09-20_01.jpg/960px-Karlav%C3%A4gen_Stockholm_2022-09-20_01.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:Karlav%C3%A4gen_Stockholm_2022-09-20_01.jpg",
+"by": "Leonhard Lenz",
+"lic": "CC0",
+"hash": "kind=real-city&seed=5&moves=stockholm-inner,from-the-street,along-a-main-street,level-ground,plot-by-plot,shops-below,raised-a-storey"
+},
+{
+"id": "city-umea-air",
+"name": "Umea from the air, about 1960",
+"place": "Umea",
+"kind": "real-city",
+"thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/Ume%C3%A5_flygfoto.tif/lossy-page1-960px-Ume%C3%A5_flygfoto.tif.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:Ume%C3%A5_flygfoto.tif",
+"by": "The Swedish National Land Survey (Lantmäteriet) ( Terms of use )",
+"lic": "CC0",
+"hash": "kind=real-city&seed=4&moves=umea,from-the-air,by-the-water,falls-to-the-water,plot-by-plot,shops-below,as-first-built"
+},
+{
+"id": "city-umea-street",
+"name": "Storgatan, Umea",
+"place": "Umea",
+"kind": "real-city",
+"thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Storgatan-umea-centrum-2011-05-27.jpg/960px-Storgatan-umea-centrum-2011-05-27.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:Storgatan-umea-centrum-2011-05-27.jpg",
+"by": "MikaelLindmark",
+"lic": "CC BY-SA 3.0",
+"hash": "kind=real-city&seed=9&moves=umea,from-the-street,along-a-main-street,level-ground,plot-by-plot,shops-below,new-infill"
+},
+{
+"id": "city-umea-utopia",
+"name": "Utopia at Radhustorget, being built",
+"place": "Umea",
+"kind": "real-city",
+"thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Gallerian_Utopia_under_uppbyggnad_1.jpg/960px-Gallerian_Utopia_under_uppbyggnad_1.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:Gallerian_Utopia_under_uppbyggnad_1.jpg",
+"by": "Fredriklarssonphotography",
+"lic": "CC BY-SA 4.0",
+"hash": "kind=city-quarter&seed=1&moves=like:utopia-umea"
+},
+{
+"id": "city-paris-air",
+"name": "Over the roofs of Paris",
+"place": "Paris",
+"kind": "real-city",
+"thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Paris%2C_Schornsteine_--_2014_--_1200.jpg/960px-Paris%2C_Schornsteine_--_2014_--_1200.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:Paris,_Schornsteine_--_2014_--_1200.jpg",
+"by": "Dietmar Rabich",
+"lic": "CC BY-SA 4.0",
+"hash": "kind=real-city&seed=2&moves=paris-haussmann,from-the-air,plain-quarter,level-ground,one-builder,shops-below,as-first-built"
+},
+{
+"id": "city-paris-street",
+"name": "Boulevard Haussmann at rue Pasquier",
+"place": "Paris",
+"kind": "real-city",
+"thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/af/Haussmann_Pasquier_2.jpg/960px-Haussmann_Pasquier_2.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:Haussmann_Pasquier_2.jpg",
+"by": "Celette",
+"lic": "CC BY-SA 4.0",
+"hash": "kind=real-city&seed=6&moves=paris-haussmann,from-the-street,along-a-main-street,level-ground,one-builder,shops-below,as-first-built"
+},
+{
+"id": "city-barcelona-air",
+"name": "The Eixample from the air",
+"place": "Barcelona",
+"kind": "real-city",
+"thumb": "https://upload.wikimedia.org/wikipedia/commons/1/19/Eixample_aire_cropped.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:Eixample_aire_cropped.jpg",
+"by": "Alhzeiia",
+"lic": "CC BY-SA 2.0",
+"hash": "kind=real-city&seed=1&moves=barcelona-eixample,from-the-air,plain-quarter,level-ground,one-builder,shops-below,as-first-built"
+},
+{
+"id": "city-barcelona-street",
+"name": "Carrer de Mallorca",
+"place": "Barcelona",
+"kind": "real-city",
+"thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/Barcelona_-_Carrer_de_Mallorca_-_View_SW.jpg/960px-Barcelona_-_Carrer_de_Mallorca_-_View_SW.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:Barcelona_-_Carrer_de_Mallorca_-_View_SW.jpg",
+"by": "Txllxt TxllxT",
+"lic": "CC BY-SA 4.0",
+"hash": "kind=real-city&seed=8&moves=barcelona-eixample,from-the-street,along-a-main-street,level-ground,plot-by-plot,shops-below,as-first-built"
+},
+{
+"id": "city-amsterdam-air",
+"name": "The canal belt from the air",
+"place": "Amsterdam",
+"kind": "real-city",
+"thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Amsterdam_Aerial.jpg/960px-Amsterdam_Aerial.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:Amsterdam_Aerial.jpg",
+"by": "Swimmerguy269",
+"lic": "CC BY-SA 3.0",
+"hash": "kind=real-city&seed=2&moves=amsterdam-canals,from-the-air,by-the-water,level-ground,plot-by-plot,shops-below,as-first-built"
+},
+{
+"id": "city-amsterdam-street",
+"name": "Canal houses on a gracht",
+"place": "Amsterdam",
+"kind": "real-city",
+"thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Amsterdam_-_canal_houses_%283416157844%29.jpg/960px-Amsterdam_-_canal_houses_%283416157844%29.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:Amsterdam_-_canal_houses_(3416157844).jpg",
+"by": "Ernest McGray, Jr.",
+"lic": "CC BY-SA 2.0",
+"hash": "kind=real-city&seed=11&moves=amsterdam-canals,from-the-street,by-the-water,level-ground,plot-by-plot,homes-only,patched"
+},
+{
+"id": "city-new-york-air",
+"name": "Midtown Manhattan from the air",
+"place": "New York",
+"kind": "real-city",
+"thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Midtown_Manhattan_-_Flickr_id_4150828990.jpg/960px-Midtown_Manhattan_-_Flickr_id_4150828990.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:Midtown_Manhattan_-_Flickr_id_4150828990.jpg",
+"by": "Rebecca Wilson",
+"lic": "CC BY 2.0",
+"hash": "kind=real-city&seed=3&moves=new-york-grid,from-the-air,plain-quarter,level-ground,one-builder,offices-and-banks,as-first-built"
+},
+{
+"id": "city-new-york-street",
+"name": "Rowhouses, West 96th Street",
+"place": "New York",
+"kind": "real-city",
+"thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/34-42_West_96th_Street.jpg/960px-34-42_West_96th_Street.jpg",
+"page": "https://commons.wikimedia.org/wiki/File:34-42_West_96th_Street.jpg",
+"by": "Beyond My Ken",
+"lic": "CC BY-SA 4.0",
+"hash": "kind=real-city&seed=12&moves=new-york-grid,from-the-street,plain-quarter,level-ground,one-builder,homes-only,as-first-built"
 }
 ]

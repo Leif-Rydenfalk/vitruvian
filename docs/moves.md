@@ -1607,6 +1607,55 @@ Each comes in 10 frame materials and 5 metals.
 5. A branch library over the mall (`library-anchor`)
 6. A food hall round the upper void (`food-hall`)
 
+## Real cities: 26 moves, 5,376 designs
+
+**City**
+
+1. Stockholm, Gamla stan (`stockholm-gamla-stan`)
+2. Stockholm, the inner city (`stockholm-inner`)
+3. Umea after the fire (`umea`)
+4. Paris, Haussmann (`paris-haussmann`)
+5. Barcelona, the Eixample (`barcelona-eixample`)
+6. Amsterdam, the canal belt (`amsterdam-canals`)
+7. New York, the Manhattan grid (`new-york-grid`)
+
+**Part**
+
+1. A quarter of ordinary blocks (`plain-quarter`)
+2. Where the city meets its water (`by-the-water`)
+3. Round a square with a landmark on it (`round-a-square`)
+4. Along the widest street (`along-a-main-street`)
+
+**Seen**
+
+1. From the air, over the roofs (`from-the-air`)
+2. From the pavement, looking along a street (`from-the-street`)
+
+**Age**
+
+1. As first built, to the rule of its day (`as-first-built`)
+2. Raised by a storey, with a new roof (`raised-a-storey`)
+3. Patched: older and lower houses left between (`patched`)
+4. New buildings put in on a few plots (`new-infill`)
+
+**Ground**
+
+1. Level ground (`level-ground`)
+2. Falling to the water (`falls-to-the-water`)
+3. Rising over a ridge (`on-a-ridge`)
+
+**Trade**
+
+1. Homes only, a door to each house (`homes-only`)
+2. Shops below, homes above (`shops-below`)
+3. Workshops with yards behind (`workshops-and-yards`)
+4. Offices and banks, a tall base (`offices-and-banks`)
+
+**Grain**
+
+1. One builder, one height, one colour (`one-builder`)
+2. Plot by plot, each its own (`plot-by-plot`)
+
 ## Examples
 
 Each is a recipe of the moves above. They study the idea of a work and are not models of it. Write `moves=like:ID`, or cross two with `moves=like:ID,like:ID`.
