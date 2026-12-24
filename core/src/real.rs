@@ -50,8 +50,14 @@
 //! feet wide (Swedish Wikipedia, "Stadsbranden i Umea", after Mariann
 //! Ahnlund, Gatunamn i Umea 1758-1937, Umea University 1973). The centre is
 //! 48 blocks between the Ume river, Vastra Esplanaden, the railway and Ostra
-//! Kyrkogatan (Swedish Wikipedia, "Umea"). The width of the esplanades
-//! themselves and the size of a block are estimates from maps.
+//! Kyrkogatan (Swedish Wikipedia, "Umea"). The block here is 85 by 121 m,
+//! which is the Forsete block, the one the Utopia quarter stands on, as
+//! `quarter.rs` measured it off OpenStreetMap. The width of the esplanades
+//! is an estimate from maps.
+//!
+//! The Utopia quarter itself is not built again here. The town asks
+//! `quarter.rs` for it, so what stands in the Umea block is the same model
+//! as `kind=city-quarter;moves=like:utopia-umea` builds.
 //!
 //! Paris. Facade height has followed street width since the royal
 //! declaration of 10 April 1783 and the letters patent of 28 August 1784:
@@ -248,7 +254,7 @@ pub const BOOKS: &[Book] = &[
     // houses and brick, and low blocks between them.
     Book {
         id: "umea", name: "Umea", place: "Umea, after the fire of 1888",
-        lay: GRID, block: (60.0, 92.0), chamfer: 0.0,
+        lay: GRID, block: (85.0, 121.0), chamfer: 0.0,
         main: 36.0, street: 16.0, lane: 8.9, bend: 0.1,
         plot: (11.0, 20.0), depth: (11.0, 15.0), court: 0.68,
         storeys: (2.0, 4.0), storey: 3.0, shop: 3.6,
@@ -694,6 +700,47 @@ fn square(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) {
         }
     }
     m.place(0.0, 0.0, 0.0, 0.0);
+}
+
+/// The Utopia quarter of Umea, set into a block of the town. It is asked of
+/// the city-quarter book, not copied, so a change there shows up here. The
+/// outline that book uses for it is the Forsete block measured off
+/// OpenStreetMap, which is the block this town's blocks are sized from.
+fn utopia(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) -> f64 {
+    let mut c = p2(0.0, 0.0);
+    for q in ring.iter() {
+        c.x += q.x / ring.len() as f64;
+        c.y += q.y / ring.len() as f64;
+    }
+    // The long way of the block, with the short way across it.
+    let (mut long, mut short, mut at) = (0.0, 1.0e9, 0usize);
+    for i in 0..ring.len() {
+        let l = along(ring[i], ring[(i + 1) % ring.len()]);
+        if l.l > long {
+            long = l.l;
+            at = i;
+        }
+        short = min(short, l.l);
+    }
+    let (a, e) = (ring[at], ring[(at + 1) % ring.len()]);
+    let dir = angle(e.y - a.y, e.x - a.x);
+    let g = t.at(c);
+    // As wide as the block holds. The quarter is seven tenths as deep as it
+    // is wide, so the short way of the block sets a width of its own.
+    let wide = min(min(long - 5.0, short / 0.72), 124.0);
+    if wide < 40.0 {
+        return blockfill(m, t, ring, lift, rng) - lift;
+    }
+    let was = (m.lod, m.sash, m.leaves);
+    m.lod = 1;
+    m.leaves = 60;
+    m.place(g.x, g.y, lift, dir);
+    let out = crate::quarter::build(m, "like:utopia-umea", wide, 5, 7, rng);
+    m.place(0.0, 0.0, 0.0, 0.0);
+    m.lod = was.0;
+    m.sash = was.1;
+    m.leaves = was.2;
+    out
 }
 
 /// Houses along every street side of a block, and a court behind them.
@@ -1619,6 +1666,7 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
     let mut count = 0;
     let mut squares = 0;
     let mut marked = false;
+    let mut sited = false;
     let mut high: f64 = 0.0;
     // The block nearest the eye is a square when the part asks for one.
     let mut best = (1.0e18, 0usize);
@@ -1655,6 +1703,12 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
                     high = max(high, lift + landmark(m, &t, t.at(c), lift, rng));
                 }
             }
+            continue;
+        }
+        if b.id == "umea" && i == best.1 && !sited {
+            sited = true;
+            high = max(high, lift + utopia(m, &t, ring, lift, rng));
+            count += 1;
             continue;
         }
         high = max(high, blockfill(m, &t, ring, lift, rng));
