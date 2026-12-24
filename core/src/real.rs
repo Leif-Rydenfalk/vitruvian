@@ -1223,26 +1223,35 @@ fn mansard(m: &mut Model, cover: Mat, wall: Mat, w: f64, d: f64, z: f64, h: f64,
     ];
     let g = vec![ring(0.0, z), ring(inx, z + h), ring(inx + half, z + h + rise)];
     m.grid(cover, &g, false, 0);
-    // The ridge of the upper slope, so that the roof is closed.
+    // On a short house the upper slope stops before it meets itself, so the
+    // flat between is laid as well. On a long one the top ring is the ridge
+    // itself and nothing is left open.
     let (a, c) = (-w / 2.0 + inx + half, w / 2.0 - inx - half);
     let (lo, hi) = (min(a, c), max(a, c));
-    m.cap(cover, &[p2(lo, inx + half), p2(hi, inx + half), p2(hi, d - inx - half), p2(lo, d - inx - half)], z + h + rise, true);
+    let (y0, y1) = (inx + half, d - inx - half);
+    if hi - lo > 0.15 && y1 - y0 > 0.15 {
+        m.cap(cover, &[p2(lo, y0), p2(hi, y0), p2(hi, y1), p2(lo, y1)], z + h + rise, true);
+    }
     let top = z + h + rise;
     if !near {
         return top;
     }
-    // Dormers in the steep slope that faces the street.
-    let n = max(1.0, (w / max(bay, 2.4)).floor()) as usize;
+    // Dormers in the steep slope that faces the street. They stand proud of
+    // the facade below, as a dormer does.
+    let mut n = (w / max(bay, 2.4)) as usize;
+    if n < 1 {
+        n = 1;
+    }
     for k in 0..n {
         let x = w * (k as f64 + 0.5) / n as f64 - w / 2.0;
         if size(x) + 0.95 > w / 2.0 - 0.3 {
             continue;
         }
         m.el(Kind::Window, "dormer");
-        m.cube(wall, x - 0.72, -0.04, z + 0.3, x + 0.72, inx * 0.8 + 0.2, z + h * 0.94);
-        m.cube(Mat::Glass, x - 0.5, -0.09, z + 0.62, x + 0.5, -0.02, z + h * 0.82);
+        m.cube(wall, x - 0.72, -0.34, z + 0.3, x + 0.72, inx * 0.8 + 0.2, z + h * 0.94);
+        m.cube(Mat::Glass, x - 0.5, -0.4, z + 0.62, x + 0.5, -0.32, z + h * 0.82);
         m.el(Kind::Roof, "dormer roof");
-        m.cube(cover, x - 0.88, -0.14, z + h * 0.94, x + 0.88, inx * 0.8 + 0.2, z + h * 0.94 + 0.16);
+        m.cube(cover, x - 0.9, -0.46, z + h * 0.94, x + 0.9, inx * 0.8 + 0.2, z + h * 0.94 + 0.16);
     }
     top
 }
