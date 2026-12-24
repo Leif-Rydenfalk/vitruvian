@@ -262,6 +262,39 @@ fn main() {
                                 inspect::severity_word(f.severity), f.id, f.storey, f.place, f.text, inspect::n2(f.size), f.unit,
                                 inspect::n2(f.at.x), inspect::n2(f.at.y), inspect::n2(f.at.z)));
                         }
+                        // Two findings of a rule do not say whether a fault
+                        // is in one place or in a thousand, so each rule that
+                        // fired more than twice also gets a tally of the
+                        // places its findings name.
+                        let mut tally: Vec<(&'static str, String, usize)> = Vec::new();
+                        for f in found.findings.iter() {
+                            let mut hit = false;
+                            for t in tally.iter_mut() {
+                                if t.0 == f.id && t.1 == f.place {
+                                    t.2 += 1;
+                                    hit = true;
+                                }
+                            }
+                            if !hit {
+                                tally.push((f.id, f.place.clone(), 1));
+                            }
+                        }
+                        tally.sort_by(|a, b| b.2.cmp(&a.2));
+                        for t in shown.iter() {
+                            if t.1 < 3 {
+                                continue;
+                            }
+                            let mut line = format!("    where {} ({}):", t.0, t.1);
+                            let mut n = 0;
+                            for p in tally.iter() {
+                                if p.0 != t.0 || n >= 5 {
+                                    continue;
+                                }
+                                line.push_str(&format!(" {} x{},", p.1, p.2));
+                                n += 1;
+                            }
+                            say.push_str(&format!("{}\n", line));
+                        }
                         for note in found.notes.iter() {
                             say.push_str(&format!("    note: {}\n", note));
                         }

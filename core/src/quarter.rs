@@ -1644,15 +1644,22 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
             // the way out of every floor above the mall.
             let step = here.len();
             if step < under.len() {
-                m.link(stair, under[step].0, *x - 2.5, side * (MALL / 2.0 + 1.6), 1.25);
-                m.link(lobby, under[step].1, *x + 1.4, side * (MALL / 2.0 + 1.6), 1.3);
+                // The same turn about applies here: on the south side the
+                // flight and the lift stand at x plus these, not minus, and
+                // the link was recorded 2.8 m outside the stair it names.
+                m.link(stair, under[step].0, *x - side * 2.45, side * (MALL / 2.0 + 1.6), 1.25);
+                m.link(lobby, under[step].1, *x + side * 1.4, side * (MALL / 2.0 + 1.6), 1.3);
             }
             here.push((stair, lobby));
             // Behind the core, a goods lobby that the service corridors run
             // into, so that nobody walks the whole length of the block.
+            // `reach` is measured from the middle of the mall, and the depth
+            // a shop is cut from is measured from its edge, so the half width
+            // of the mall comes off before the band is split. Without that
+            // the lobby ran 6.6 m past the back wall of the block.
             let far = reach(&q.out, *x, side > 0.0) - 0.4;
-            let (sell, _, _) = split(far);
-            let (a, b) = (MALL / 2.0 + 6.5, MALL / 2.0 + min(sell + BACK, far));
+            let (sell, _, _) = split(max(0.0, far - MALL / 2.0));
+            let (a, b) = (MALL / 2.0 + 6.5, min(MALL / 2.0 + sell + BACK, far));
             if b - a < 2.0 {
                 continue;
             }
@@ -2140,16 +2147,24 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
                 taken.push(*e);
             }
         }
+        // The wing rounds off at both ends, where its floor and its roof stop
+        // short of the block outline, so the rooms keep as far from the ends
+        // as the stairs used to stand: a room 13 m deep at the very end would
+        // hang over the edge of the roof.
+        // A run shorter than one unit holds no unit: it used to be let
+        // through at four metres, and a six metre run between the end of a
+        // wing and its first bridge then became a flat with a bedroom 1.72 m
+        // across, which is under the 7 ft that room.side asks for.
         let mut runs: Vec<(f64, f64)> = Vec::new();
-        let mut at = r[0] + 0.2;
+        let mut at = r[0] + 3.8;
         for e in taken.iter() {
-            if *e - at >= 4.0 {
+            if *e - at >= want {
                 runs.push((at, *e));
             }
             at = max(at, *e + 3.6);
         }
-        if r[2] - 0.2 - at >= 4.0 {
-            runs.push((at, r[2] - 0.2));
+        if r[2] - 3.6 - at >= want {
+            runs.push((at, r[2] - 3.6));
         }
         for k in 0..runs.len() {
             let a = runs[k].0;
@@ -2677,7 +2692,16 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
     // The wings stand on the street edge, so that the roof of the mall is a
     // court wide enough for gardens and a row of houses.
     let deep0 = (least_reach(&q.out, q.xa, q.xb, true) + least_reach(&q.out, q.xa, q.xb, false)) / 2.0;
-    let yc = max(MALL / 2.0 + 6.9, deep0 - 17.5);
+    // Everything above the mall goes down to the street by the shafts at the
+    // mall edge, so a wing stands no further back than the escape allows: a
+    // room 13 m deep, a few metres along it, the store strip, the corridor
+    // and up to 16 m along the corridor to the nearest bridge take about 40 m
+    // of the 60 that 7 kap. 19 par. allows a sprinklered home or office, and
+    // the walk across the court has to fit in what is left. A court of 14 m
+    // leaves four metres in hand. On a block deeper than about sixty metres
+    // a side this leaves a band behind the rooms that no corridor can serve,
+    // and nothing is put in it.
+    let yc = min(max(MALL / 2.0 + 6.9, deep0 - 17.5), MALL / 2.0 + 20.9);
     m.el(Kind::Roof, "podium roof");
     plate(m, Mat::Concrete, &q.out, q.x0, q.x1, ztop - SLAB, ztop, &vec![[q.xa - 4.5, -yc, q.xb + 4.5, yc]], 0.3);
     court(m, &d, &q, ztop, yc, p[7], rng);
