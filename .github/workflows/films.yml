@@ -21,7 +21,7 @@ jobs:
         # A commit that says only:<film> renders that film alone.
         env: { MSG: '${{ github.event.head_commit.message }}' }
         run: |
-          cd films && list=$(ls -d */ | tr -d / | grep -v -e lib -e node_modules | while read f; do [ -f $f/index.html ] && echo $f; done | grep -xE "$(echo "$MSG" | grep -oE 'only:[a-z-]+' | head -1 | cut -d: -f2 | grep . || echo '.*')" | jq -Rnc '[inputs]')
+          cd films && list=$(ls -d */ | tr -d / | grep -v -e lib -e node_modules -e stills | while read f; do [ -f $f/index.html ] && echo $f; done | grep -xE "$(echo "$MSG" | grep -oE 'only:[a-z-]+' | head -1 | cut -d: -f2 | grep . || echo '.*')" | jq -Rnc '[inputs]')
           echo "films=$list" >> $GITHUB_OUTPUT
       - id: sheet
         run: |
@@ -60,6 +60,32 @@ jobs:
           done | jq -sc 'add // []' | sed 's/^/plan=/' >> $GITHUB_OUTPUT
           cat $GITHUB_OUTPUT
       - run: '! ls out/*-error.txt'
+  # The stills for the pages. Not a film: one frame each, named by the page it
+  # belongs to, and small enough to sit at the top of a page.
+  stills:
+    needs: sheet
+    if: "!contains(github.event.head_commit.message, 'no-stills')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: site, path: films/dist }
+      - run: |
+          cd films && npm i --no-audit --no-fund && npx playwright install --with-deps chromium && (npx vite preview --port 4173 & sleep 3)
+          mkdir -p ../out && node render.mjs stills ../out 0 1 2>&1 | tee ../out/stills.txt
+          cd .. && sudo apt-get install -y -q ffmpeg >/dev/null
+          i=0
+          for n in $(jq -r '.names[]' out/film.json); do
+            ffmpeg -v error -y -i "out/$(printf '%05d' $i).jpg" -q:v 4 "still-$n.jpg"
+            i=$((i + 1))
+          done
+          ls -la still-*.jpg
+          ! [ -f out/error.txt ] || (cat out/error.txt; false)
+      - uses: actions/upload-artifact@v4
+        with: { name: stills, path: 'still-*.jpg' }
+
   frames:
     needs: sheet
     if: contains(github.event.head_commit.message, '[full]')

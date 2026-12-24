@@ -1,13 +1,14 @@
 // vitruvian — rules become a building. A web loop: 1600 x 900, 14 s, muted.
 //
-// One table, one idea. Three of the design's own decisions arrive as amber
-// rules with the figures they settled on. The core's own plan of the ground
-// floor then draws itself on the table. The camera tips up off the drawing and
-// the walls rise out of it, storey by storey, until the merged building stands
-// at dusk with its lights on, still standing on the glowing rules it came from.
-// The inspector's line passes over it and the checks are marked. The same rules
-// then give four other buildings in match cuts, and the drawing erases itself
-// back to the empty table the film started on.
+// The hand never stops drawing. The film opens part way through the core's own
+// plan of the ground floor, with three of the design's decisions beside it:
+// what the castle's book asked, what the villa's book asked, and the one value
+// they settled on. The drawing finishes, the camera comes down off the table,
+// and the walls rise out of the plan, storey by storey, until the building
+// stands at dusk with its lights on. A section sweeps down through it and the
+// engine's own count of the merge is read off. The same rules then give four
+// other buildings in match cuts, and the table comes back with the drawing
+// beginning again, exactly where the first frame found it.
 //
 // Every word and figure comes out of the core. Nothing is invented.
 
@@ -18,27 +19,31 @@ import '@fontsource-variable/jetbrains-mono'
 import { building, growTo, open } from '../lib/engine.js'
 import {
   AMBER, GROUND, INK, INK2, LINE, MONO, TEXT,
-  clamp, dim, duskEnvironment, easeIn, easeInOut, easeOut, figureOf, fitOf, hair,
-  lerp, loadFonts, orbit, planOf, planRibbons, pretty, say, settle, span, tick,
+  clamp, dim, duskEnvironment, duskLights, easeIn, easeInOut, easeOut, figureOf, fitOf,
+  lerp, loadFonts, nightfall, orbit, planOf, planRibbons, pretty, say, settle, span,
 } from '../lib/look.js'
 
 const W = 1600, H = 900, FPS = 30, DUR = 14
 
 // ---------------------------------------------------------------- the clock
 const S = {
-  rules: 0.30,   // three decisions arrive as amber rules
-  plan: 2.70,    // the core's plan of the ground floor draws itself
-  rise: 5.55,    // the camera tips up and the walls rise
-  scan: 8.35,    // the inspector's line passes and marks the checks
-  cuts: 9.70,    // the same rules, four other buildings
-  back: 13.05,   // the drawing erases itself
+  rules: 0.25,    // the three decisions come up beside the drawing
+  drawn: 2.60,    // the plan is finished
+  clear: 3.70,    // the decisions clear
+  tip: 4.80,      // the camera comes down off the table
+  rise: 5.70,     // the walls rise out of the drawing
+  scan: 8.10,     // a section sweeps down through the building
+  counts: 8.70,   // the engine's own count of the merge
+  cuts: 10.10,    // the same rules, four other buildings
+  back: 13.10,    // the table, and the drawing beginning again
   out: 14.00,
 }
+const DRAW = (DUR - S.back) + S.drawn   // how long the hand takes over the plan
 const CUTS = [
-  { key: 'tower', spec: { kind: 'tower', seed: 7 } },
-  { key: 'citadel', spec: { kind: 'dark-citadel', seed: 3 } },
-  { key: 'town', spec: { kind: 'art-town', seed: 1 } },
-  { key: 'quarter', spec: { kind: 'city-quarter', seed: 1, moves: 'like:utopia-umea' } },
+  { key: 'tower', spec: { kind: 'tower', seed: 7 }, turn: -0.5, pitch: 0.20, dist: 0.88, look: 0.44, fov: 34 },
+  { key: 'citadel', spec: { kind: 'dark-citadel', seed: 3 }, turn: -0.2, pitch: 0.24, dist: 0.95, look: 0.42, fov: 30 },
+  { key: 'town', spec: { kind: 'art-town', seed: 1 }, turn: 0.3, pitch: 0.17, dist: 0.68, look: 0.30, fov: 40 },
+  { key: 'quarter', spec: { kind: 'city-quarter', seed: 1, moves: 'like:utopia-umea' }, turn: -0.84, pitch: 0.11, dist: 0.52, look: 0.20, fov: 44 },
 ]
 const EACH = (S.back - S.cuts) / CUTS.length
 
@@ -54,32 +59,26 @@ renderer.setClearColor(0x000000, 0)
 renderer.localClippingEnabled = true
 renderer.shadowMap.type = THREE.PCFShadowMap
 renderer.toneMapping = THREE.ACESFilmicToneMapping
-renderer.toneMappingExposure = 0.88
+renderer.toneMappingExposure = 0.8
 renderer.outputColorSpace = THREE.SRGBColorSpace
 
 const scene = new THREE.Scene()
 const cam = new THREE.PerspectiveCamera(30, W / H, 0.5, 40000)
+const rig = duskLights(scene)
 
-// Dusk: one low warm key, a cool fill off the sky, and a cold rim behind, so
-// that a dark building on a dark ground still has three sides to read.
-const SUN_AZ = 1.15, SUN_ALT = 0.17
-const sunDir = new THREE.Vector3(Math.cos(SUN_AZ) * Math.cos(SUN_ALT), Math.sin(SUN_ALT), Math.sin(SUN_AZ) * Math.cos(SUN_ALT)).normalize()
-const sun = new THREE.DirectionalLight(0xffc489, 3.2)
-sun.castShadow = true
-sun.shadow.mapSize.set(2048, 2048)
-sun.shadow.bias = -0.0004
-scene.add(sun, sun.target)
-const rim = new THREE.DirectionalLight(0x8fa8c6, 1.1)
-rim.position.set(-0.6, 0.45, -1).multiplyScalar(1000)
-scene.add(rim)
-scene.add(new THREE.HemisphereLight(0x2a3a4e, 0x0b0c0a, 0.75))
+// The inspector: a section that sweeps down through the building, so that it
+// is the building being read and not the frame.
+const section = new THREE.Group()
+section.visible = false
+section.renderOrder = 3
+scene.add(section)
 
 // ---------------------------------------------------------------- the build
 const MERGED = { kind: 'merged', seed: 3, parts: 'castle*1,villa*1~make*4~light*3' }
 let merged, ribbons, plan
 const F = {}
 const CACHE = new Map()
-let FIT, PLAN_D
+let FIT, PLAN_D, PLAN_PAN, HERO_PAN
 
 const halfV = ((30 * Math.PI) / 180) / 2
 const halfH = Math.atan(Math.tan(halfV) * (W / H))
@@ -90,6 +89,7 @@ async function lazy(key, spec) {
   let g = null
   try {
     g = await building(spec, { shadow: false })
+    nightfall(g)
     g.visible = false
     scene.add(g)
   } catch (e) { g = null }
@@ -97,21 +97,31 @@ async function lazy(key, spec) {
   return g
 }
 
-/** Three of the design's own decisions, with the figures they settled on. */
+/** Three decisions where both books spoke, with the value they settled on. */
 function pickRules(list) {
   const out = []
-  const take = d => {
-    const fig = figureOf(d.result)
-    if (!fig || out.some(o => o.rule === d.rule)) return
-    out.push({ rule: pretty(d.rule), fig })
+  const fits = d => d.rule.length <= 28 && figureOf(d.result) && (d.sides || []).length >= 2
+  for (const kind of ['meet', 'agree', 'move', 'one room']) {
+    for (const d of list) {
+      if (out.length >= 3 || d.kind !== kind || !fits(d) || out.some(o => o.rule === d.rule)) continue
+      out.push({ rule: pretty(d.rule), fig: figureOf(d.result), sides: d.sides.slice(0, 2).map(s => [pretty(s[0]), pretty(s[1])]) })
+      break
+    }
   }
-  for (const kind of ['meet', 'law', 'agree', 'add', 'move']) {
+  for (const d of list) {
     if (out.length >= 3) break
-    const d = list.find(x => x.kind === kind && figureOf(x.result))
-    if (d) take(d)
+    if (!fits(d) || out.some(o => o.rule === d.rule)) continue
+    out.push({ rule: pretty(d.rule), fig: figureOf(d.result), sides: d.sides.slice(0, 2).map(s => [pretty(s[0]), pretty(s[1])]) })
   }
-  for (const d of list) { if (out.length >= 3) break; take(d) }
   return out.slice(0, 3)
+}
+
+/** The engine's own line about the merge, split into its counts. */
+function mergeCounts(line) {
+  return String(line ?? '').split(/,\s*/).map(part => {
+    const m = part.match(/^\s*(\d+)\s+(.*)$/)
+    return m ? [m[1], m[2]] : null
+  }).filter(Boolean)
 }
 
 async function boot() {
@@ -119,6 +129,7 @@ async function boot() {
   scene.environment = duskEnvironment(renderer)
 
   merged = await building(MERGED)
+  nightfall(merged)
   merged.visible = false
   scene.add(merged)
   CACHE.set('merged', merged)
@@ -133,18 +144,8 @@ async function boot() {
   }
 
   const fact = n => (model.facts || []).find(f => f[0] === n)?.[1]
-  F.title = fact('Merged from') || model.title || ''
   F.rules = pickRules(model.merged || [])
-  if (F.rules.length < 3) {
-    for (const [name, value] of model.facts || []) {
-      if (F.rules.length >= 3) break
-      const fig = figureOf(value)
-      if (fig && !F.rules.some(r => r.rule === name)) F.rules.push({ rule: pretty(name), fig })
-    }
-  }
-  F.checks = model.checks || []
-  F.tested = F.checks.reduce((a, c) => a + c.tested, 0)
-  F.failed = F.checks.reduce((a, c) => a + c.failed, 0)
+  F.counts = mergeCounts(fact('Rules merged'))
   F.storey = Number((String(fact('Height of a storey') ?? '').match(/-?\d+(?:\.\d+)?/) || [])[0]) || 3.6
 
   FIT = fitOf(merged, W / H, 30)
@@ -155,22 +156,32 @@ async function boot() {
     ribbons.mesh.position.set(FIT.mid.x, 0, FIT.mid.z)
     scene.add(ribbons.mesh)
     PLAN_D = Math.max(
-      (plan.width / 2 + 2) / (Math.tan(halfH) * 0.80),
-      (plan.depth / 2 + 2) / (Math.tan(halfV) * 0.80),
+      (plan.width / 2 + 1.5) / (Math.tan(halfH) * 0.52),
+      (plan.depth / 2 + 1.5) / (Math.tan(halfV) * 0.70),
     )
   } else {
     PLAN_D = FIT.fit * 1.4
   }
+  // The drawing sits to the right of the frame, so the two books can be read
+  // down the left of it, and the building keeps a little of that room.
+  PLAN_PAN = 2 * PLAN_D * Math.tan(halfH) * 0.215
+  HERO_PAN = 2 * FIT.fit * Math.tan(halfH) * 0.13
 
-  const r = FIT.R * 1.5 + 10
-  sun.position.copy(FIT.mid).setY(0).addScaledVector(sunDir, r * 3)
-  sun.target.position.copy(FIT.mid).setY(FIT.top * 0.3)
-  sun.target.updateMatrixWorld()
-  Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: r * 7 })
-  sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.normalBias = r / 900
-  rim.position.copy(FIT.mid).addScaledVector(new THREE.Vector3(-0.72, 0.5, -0.9).normalize(), r * 4)
-  rim.target = sun.target
+  // the section the inspector sweeps down through the building
+  const r = FIT.R * 1.16
+  const fill = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ color: AMBER, transparent: true, opacity: 0.085, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, fog: false }))
+  fill.rotation.x = -Math.PI / 2
+  section.add(fill)
+  const edgeMat = new THREE.MeshBasicMaterial({ color: AMBER, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, fog: false })
+  for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const e = new THREE.Mesh(new THREE.PlaneGeometry(sx ? 0.6 : r * 2, sx ? r * 2 : 0.6), edgeMat)
+    e.rotation.x = -Math.PI / 2
+    e.position.set(sx * r, 0, sz * r)
+    section.add(e)
+  }
+  section.position.set(FIT.mid.x, 0, FIT.mid.z)
+
+  rig.aim(FIT)
   return true
 }
 
@@ -180,7 +191,7 @@ function drawTable(t) {
   bg.fillStyle = GROUND
   bg.fillRect(0, 0, W, H)
   // The ruling of the table: there while the work is drawn, gone once it stands.
-  const k = t < S.rise ? 1 : t >= S.back ? span(t, S.back, S.back + 0.45) : 1 - span(t, S.rise, S.rise + 0.55)
+  const k = t >= S.back ? 1 : t < S.tip ? 1 : 1 - span(t, S.tip, S.tip + 0.6)
   if (k <= 0.004) return
   bg.save()
   bg.globalAlpha = k
@@ -199,132 +210,109 @@ function drawTable(t) {
 }
 
 // ---------------------------------------------------------------- the stage
+/** How much of the plan the hand has drawn at time t. It never goes backwards. */
+function revealAt(t) {
+  if (t >= S.back) return Math.pow((t - S.back) / DRAW, 0.82)
+  if (t <= S.drawn) return Math.pow((t + (DUR - S.back)) / DRAW, 0.82)
+  return 1
+}
+
 function drawStage(t) {
   for (const g of CACHE.values()) if (g) g.visible = false
   if (ribbons) ribbons.mesh.visible = false
+  section.visible = false
   renderer.shadowMap.enabled = false
   renderer.clear()
-  if (t < S.plan) return
 
   // ---- the four other buildings, in match cuts
   if (t >= S.cuts && t < S.back) {
     const i = Math.min(CUTS.length - 1, Math.floor((t - S.cuts) / EACH))
-    const g = CACHE.get(CUTS[i].key)
+    const c = CUTS[i]
+    const g = CACHE.get(c.key)
     if (!g) return
     g.visible = true
-    const f = g.userData.fit ??= fitOf(g, W / H, 30)
+    const f = g.userData.fit ??= fitOf(g, W / H, c.fov)
     const u = (t - (S.cuts + i * EACH)) / EACH
-    g.position.y = 0
-    orbit(cam, f, {
-      turn: -0.34 + u * 0.1 + i * 0.07,
-      pitch: lerp(0.40, 0.30, u),
-      dist: f.fit * lerp(1.02, 0.97, u),
-      look: 0.40, fov: 30, aspect: W / H,
-    })
+    const dist = f.fit * c.dist * lerp(1.03, 0.98, u)
+    rig.aim(f, dist)
+    orbit(cam, f, { turn: c.turn + u * 0.09, pitch: c.pitch, dist, look: c.look, fov: c.fov, aspect: W / H })
     renderer.render(scene, cam)
     return
   }
 
   // ---- the drawing, and the building that rises out of it
-  const rising = t >= S.rise
-  const k = easeInOut(span(t, S.rise, S.rise + 1.95))
+  const k = t >= S.back ? 0 : easeInOut(span(t, S.tip, S.rise))
+  const drift = t >= S.back ? 0 : easeInOut(span(t, S.rise, S.cuts))
   if (ribbons) {
-    const erase = t >= S.back
-    const reveal = erase
-      ? 1 - easeInOut(span(t, S.back, S.back + 0.78))
-      : easeOut(span(t, S.plan + 0.1, S.rise - 0.1)) * 1.02
-    const alpha = erase ? 1 : lerp(1, 0.52, k)
-    ribbons.draw(reveal, alpha)
+    ribbons.draw(revealAt(t) * 1.02, lerp(1, 0.5, k))
     ribbons.mesh.visible = true
   }
-  if (rising && t < S.back) {
+  if (t >= S.rise && t < S.back) {
     merged.visible = true
     renderer.shadowMap.enabled = true
-    const gk = span(t, S.rise + 0.18, S.rise + 2.05) * F.levels
+    const gk = span(t, S.rise, S.rise + 2.2) * F.levels
     const y = ((Math.floor(gk) + settle(clamp((gk % 1) * 1.7))) / F.levels) * FIT.top * 1.06
     growTo(merged, gk >= F.levels ? FIT.top * 4 : y)
+    if (t >= S.scan && t < S.scan + 0.95) {
+      section.visible = true
+      section.position.y = lerp(FIT.top * 1.04, 0.2, easeInOut(span(t, S.scan, S.scan + 0.85)))
+    }
   }
 
-  // Straight down on the drawing, then one move off it as the walls rise. The
-  // last shot is straight down again, where the first one was, so it loops.
-  const drift = easeInOut(span(t, S.plan, S.scan + 1.1))
-  if (t >= S.back) orbit(cam, FIT, { turn: -0.52, pitch: 1.515, dist: PLAN_D, look: 0.01, fov: 30, aspect: W / H })
-  else orbit(cam, FIT, {
-    turn: lerp(-0.52, -0.12, drift),
-    pitch: lerp(lerp(1.515, 1.44, easeInOut(span(t, S.plan, S.rise))), 0.355, k),
-    dist: lerp(PLAN_D, FIT.fit * 1.0, k),
+  const dist = lerp(PLAN_D, FIT.fit * 0.95, k) * lerp(1, 0.94, drift)
+  rig.aim(FIT, dist)
+  orbit(cam, FIT, {
+    turn: lerp(-0.40, -0.30, k) + drift * 0.32,
+    pitch: lerp(1.50, 0.33, k),
+    dist,
     look: lerp(0.01, 0.40, k),
+    pan: lerp(PLAN_PAN, HERO_PAN, k),
     fov: 30, aspect: W / H,
   })
   renderer.render(scene, cam)
 }
 
-// ---------------------------------------------------------------- the rules
-const ROW_Y = [296, 470, 644]
+// ---------------------------------------------------------------- the two books
+const ROW = 182, ROW0 = 184, COL = 700
 
-function shotRules(c, t) {
-  const out = easeIn(span(t, S.plan - 0.40, S.plan + 0.10))
+function shotTable(c, t) {
+  const out = easeIn(span(t, S.clear, S.clear + 0.5))
   const al = 1 - out
   if (al <= 0.004) return
-  const up = out * 96
   F.rules.forEach((r, i) => {
-    const s = t - (S.rules + i * 0.44)
+    const s = t - (S.rules + i * 0.46)
     if (s <= 0) return
-    const y = ROW_Y[i] - up
-    c.font = `500 46px ${TEXT}`
-    const len = clamp(c.measureText(r.rule).width, 340, 700)
-    say(c, r.rule, 150, y - 32, { size: 46, weight: 500, color: INK2, font: TEXT, k: clamp(s / 0.34), alpha: al })
-    const lk = clamp((s - 0.10) / 0.42)
-    hair(c, 150, 150 + len, y, lk, dim(AMBER, al), 3)
-    tick(c, 150.5, y, 22, clamp((s - 0.10) / 0.2) * al, AMBER, 3)
-    tick(c, 150 + len, y, 22, clamp((s - 0.46) / 0.2) * al, AMBER, 3)
-    say(c, r.fig, 150 + len + 34, y + 26, { size: 74, weight: 500, color: AMBER, font: MONO, k: clamp((s - 0.40) / 0.34), alpha: al, rise: 0.3 })
+    const y = ROW0 + i * ROW - out * 80
+    say(c, r.rule, 150, y, { size: 42, weight: 500, color: INK2, k: clamp(s / 0.30), alpha: al })
+    r.sides.forEach((sd, j) => {
+      const yy = y + 54 + j * 46
+      const k = clamp((s - 0.16 - j * 0.13) / 0.30)
+      say(c, sd[0], 150, yy, { size: 40, weight: 400, color: dim(INK2, 0.72), k, alpha: al })
+      say(c, sd[1], COL, yy, { size: 40, weight: 400, color: INK, font: MONO, align: 'right', k: clamp(k - 0.12), alpha: al })
+    })
+    // the line under both books, and the one value they settled on
+    const bk = clamp((s - 0.52) / 0.32)
+    if (bk > 0) {
+      c.save()
+      c.globalAlpha = clamp(bk * 2.5) * al
+      c.fillStyle = AMBER
+      c.fillRect(150, y + 124, (COL - 150) * easeOut(bk), 2.5)
+      c.restore()
+    }
+    say(c, r.fig, COL, y + 184, { size: 64, weight: 500, color: AMBER, font: MONO, align: 'right', k: clamp((s - 0.62) / 0.34), alpha: al, rise: 0.3 })
   })
 }
 
-// ---------------------------------------------------------------- the inspector
-function shotScan(c, t) {
-  const u = span(t, S.scan, S.scan + 0.92)
-  const y = lerp(40, 884, easeInOut(u))
-  if (u > 0 && u < 1) {
-    c.save()
-    const g = c.createLinearGradient(0, y - 54, 0, y + 10)
-    g.addColorStop(0, 'rgba(245,165,36,0)')
-    g.addColorStop(1, 'rgba(245,165,36,0.20)')
-    c.fillStyle = g
-    c.fillRect(0, y - 54, W, 64)
-    c.fillStyle = AMBER
-    c.fillRect(0, y - 1.5, W, 3)
-    c.restore()
-  }
-  // one mark down the margin for every rule the inspector tested
-  const n = Math.max(1, F.checks.length)
-  F.checks.forEach((ch, i) => {
-    const at = 120 + (i + 0.5) / n * 700
-    const k = clamp((y - at) / 26) * (1 - span(t, S.cuts - 0.3, S.cuts))
+// ---------------------------------------------------------------- the merge
+function shotCounts(c, t) {
+  const gone = span(t, S.cuts - 0.35, S.cuts)
+  F.counts.forEach(([n, words], i) => {
+    const k = clamp((t - (S.counts + i * 0.16)) / 0.3) * (1 - gone)
     if (k <= 0) return
-    c.save()
-    c.globalAlpha = k
-    c.fillStyle = ch.failed ? INK : AMBER
-    c.fillRect(96, at - 1.5, 26 * easeOut(k), 3)
-    c.restore()
+    const y = 452 + i * 68
+    say(c, n, 214, y, { size: 54, weight: 500, color: AMBER, font: MONO, align: 'right', k, rise: 0.35 })
+    say(c, words, 240, y, { size: 40, weight: 400, color: INK2, k: clamp(k - 0.12) })
   })
-  const vk = clamp((u - 0.62) / 0.3) * (1 - span(t, S.cuts - 0.3, S.cuts))
-  if (vk <= 0) return
-  say(c, String(F.tested), 150, 800, { size: 92, weight: 500, color: AMBER, font: MONO, k: vk, rise: 0.3 })
-  c.font = `500 92px ${MONO}`
-  const nw = c.measureText(String(F.tested)).width
-  say(c, F.failed === 0 ? 'checks, all pass' : `checks, ${F.failed} fail`, 150 + nw + 26, 800,
-    { size: 46, weight: 500, color: INK2, font: TEXT, k: clamp((vk - 0.2) * 2) })
-}
-
-// ---------------------------------------------------------------- the cuts
-function shotCuts(c, t) {
-  const i = Math.min(CUTS.length - 1, Math.floor((t - S.cuts) / EACH))
-  const g = CACHE.get(CUTS[i].key)
-  const name = pretty(g?.userData.model?.title || '')
-  const s = t - (S.cuts + i * EACH)
-  say(c, name, 150, 820, { size: 46, weight: 500, color: INK2, font: MONO, k: clamp(s / 0.16) * (1 - clamp((s - EACH + 0.14) / 0.14)), rise: 0.3 })
 }
 
 // ---------------------------------------------------------------- draw
@@ -334,9 +322,8 @@ function drawFx(t) {
   c.clearRect(0, 0, W, H)
   c.letterSpacing = '0px'
   c.textBaseline = 'alphabetic'
-  if (t < S.plan + 0.1) shotRules(c, t)
-  else if (t >= S.scan && t < S.cuts) shotScan(c, t)
-  else if (t >= S.cuts && t < S.back) shotCuts(c, t)
+  if (t < S.tip) shotTable(c, t)
+  else if (t >= S.counts && t < S.cuts) shotCounts(c, t)
 }
 
 async function seek(t) {
@@ -350,5 +337,5 @@ async function seek(t) {
   drawFx(t)
 }
 
-window.film = { width: W, height: H, fps: FPS, duration: DUR, poster: 8.2, seek, ready: null }
+window.film = { width: W, height: H, fps: FPS, duration: DUR, poster: 8.0, seek, ready: null }
 window.film.ready = boot()

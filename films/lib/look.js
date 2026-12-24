@@ -133,12 +133,99 @@ export function fitOf(group, aspect, fov = 30) {
  * Puts the camera on a ball around a building. `pitch` is in radians from the
  * ground: pi/2 looks straight down, 0.3 is a low three-quarter view.
  */
-export function orbit(cam, f, { turn, pitch, dist, look = 0.34, fov = 30, aspect }) {
+export function orbit(cam, f, { turn, pitch, dist, look = 0.34, fov = 30, aspect, pan = 0 }) {
   cam.fov = fov
   cam.aspect = aspect
   const h = Math.sin(pitch), r = Math.cos(pitch)
-  cam.position.set(f.mid.x + Math.sin(turn) * r * dist, f.top * 0.02 + h * dist, f.mid.z + Math.cos(turn) * r * dist)
-  cam.lookAt(f.mid.x, f.top * look, f.mid.z)
+  // `pan` is how far the building moves to the right of the frame, in metres,
+  // which is the camera stepping the same distance to its own left.
+  const rx = Math.cos(turn) * pan, rz = -Math.sin(turn) * pan
+  cam.position.set(f.mid.x + Math.sin(turn) * r * dist - rx, f.top * 0.02 + h * dist, f.mid.z + Math.cos(turn) * r * dist - rz)
+  cam.lookAt(f.mid.x - rx, f.top * look, f.mid.z - rz)
+  cam.updateProjectionMatrix()
+}
+
+/**
+ * Puts a building out at dusk: the green goes out of the ground and the
+ * planting, water turns to dark glass, and the windows light up, some warm,
+ * some already dark, so the building reads by its own lights.
+ */
+const COLD_STONE = new THREE.Color(0x6e7a85)
+export function nightfall(group, { windows = true, walls = 0.66 } = {}) {
+  for (const p of group.userData.parts) {
+    const n = p.userData.name
+    const m = p.material
+    if (n === 'grass' || n === 'crop' || n === 'moss') { m.color.setHex(0x121710); m.roughness = 1 }
+    else if (n === 'leaf' || n === 'blossom') { m.color.setHex(0x1a2318); m.roughness = 1 }
+    else if (n === 'earth' || n === 'asphalt' || n === 'paving' || n === 'rubber') m.color.multiplyScalar(0.3)
+    else if (n === 'water') { m.color.setHex(0x0a131a); m.roughness = 0.04; m.metalness = 0.3 }
+    else if (n === 'snow') m.color.setHex(0x7f8c99)
+    else if (n === 'lamp' || /light$/.test(n) || n === 'lava') {
+      m.emissive = new THREE.Color(n === 'lamp' ? 0xffc78a : m.color.getHex())
+      m.emissiveIntensity = 3.4
+    } else if (windows && (n === 'glass' || n === 'glazing' || n === 'stained')) litWindows(p)
+    else {
+      // Stone at dusk is cold, and takes the warm key on one side only. Without
+      // this the fair stones of the engine read as brown clay.
+      m.color.lerp(COLD_STONE, 0.34).multiplyScalar(walls)
+    }
+  }
+}
+
+/** Every pane its own light: some warm, some out, as a street looks at dusk. */
+function litWindows(mesh) {
+  const g = mesh.geometry
+  const count = g.attributes.position.count
+  const col = new Float32Array(count * 3)
+  const warm = new THREE.Color(0xffbe77), out = new THREE.Color(0x0d151c), c = new THREE.Color()
+  for (let i = 0; i < count; i += 6) {
+    const h = hash(i * 0.37 + 11)
+    if (h < 0.52) c.copy(warm).multiplyScalar(0.5 + hash(i * 0.11 + 3) * 0.75)
+    else c.copy(out).multiplyScalar(0.6 + hash(i * 0.23 + 5) * 1.2)
+    for (let j = i; j < Math.min(i + 6, count); j++) { col[j * 3] = c.r; col[j * 3 + 1] = c.g; col[j * 3 + 2] = c.b }
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+  mesh.material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })
+  mesh.castShadow = false
+}
+
+/** One low warm key, a cold fill off the sky, and the ground fading into it. */
+export function duskLights(scene, { key = 3.0, fill = 0.9, sky = 0.4 } = {}) {
+  const az = 1.15, alt = 0.135
+  const dir = new THREE.Vector3(Math.cos(az) * Math.cos(alt), Math.sin(alt), Math.sin(az) * Math.cos(alt)).normalize()
+  const sun = new THREE.DirectionalLight(0xffb070, key)
+  sun.castShadow = true
+  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.bias = -0.0004
+  const rim = new THREE.DirectionalLight(0x7f9ec2, fill)
+  const hemi = new THREE.HemisphereLight(0x1b2736, 0x060706, sky)
+  scene.add(sun, sun.target, rim, hemi)
+  scene.fog = new THREE.Fog(0x070807, 100, 400)
+  return {
+    sun, rim, hemi,
+    /** Aims the whole rig at one building, and fades the distance into the ground. */
+    aim(f, dist = f.fit) {
+      const r = f.R * 1.5 + 10
+      sun.position.copy(f.mid).setY(0).addScaledVector(dir, r * 3)
+      sun.target.position.copy(f.mid).setY(f.top * 0.3)
+      sun.target.updateMatrixWorld()
+      Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: r * 7 })
+      sun.shadow.camera.updateProjectionMatrix()
+      sun.shadow.normalBias = r / 900
+      rim.position.copy(f.mid).addScaledVector(new THREE.Vector3(-0.78, 0.42, -0.9).normalize(), r * 4)
+      rim.target = sun.target
+      scene.fog.near = dist * 0.5
+      scene.fog.far = dist * 2.3
+    },
+  }
+}
+
+/** The camera stood in a named place, in metres, looking at a named point. */
+export function eyeAt(cam, eye, at, { fov = 36, aspect = 1.5 } = {}) {
+  cam.fov = fov
+  cam.aspect = aspect
+  cam.position.set(eye[0], eye[1], eye[2])
+  cam.lookAt(at[0], at[1], at[2])
   cam.updateProjectionMatrix()
 }
 
@@ -223,7 +310,7 @@ export function planRibbons(plan, { y = 0.05, max = 1400 } = {}) {
   const col = new Float32Array(segs.length * 18)
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
-  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false, depthWrite: false })
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false, depthWrite: false, fog: false })
   const mesh = new THREE.Mesh(geo, mat)
   mesh.renderOrder = 2
   mesh.frustumCulled = false
