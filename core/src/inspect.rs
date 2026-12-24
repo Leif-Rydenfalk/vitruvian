@@ -1809,6 +1809,14 @@ fn windows(m: &Model, ls: &Vec<Lump>, lo: V2, hi: V2, p: &mut Pad) {
                     if w.hi.z < level + 0.8 || w.lo.z > level + 2.4 {
                         continue;
                     }
+                    // A part whose box holds the window itself is the wall
+                    // the window sits in, or the envelope it belongs to. The
+                    // box of a round or folded wall covers its own floor, so
+                    // without this every window of a tower would be reported
+                    // as looking at its own building.
+                    if mid.x >= w.lo.x && mid.x <= w.hi.x && mid.y >= w.lo.y && mid.y <= w.hi.y {
+                        continue;
+                    }
                     for t in 1..6 {
                         let r = t as f64 / 5.0 * look;
                         let q2 = p2(mid.x + out.x * k * (step + r), mid.y + out.y * k * (step + r));
