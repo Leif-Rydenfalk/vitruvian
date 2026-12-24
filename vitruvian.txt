@@ -1,0 +1,1 @@
+vitruvian { width: 1600, height: 900, fps: 30, duration: 14 } 24 frames 4057 ms each

@@ -1,0 +1,1 @@
+ceml { width: 1600, height: 900, fps: 30, duration: 12 } 24 frames 98 ms each
