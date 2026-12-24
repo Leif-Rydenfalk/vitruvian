@@ -97,19 +97,22 @@
 //! Zoning Resolution held the bulk of a building under a line that steps
 //! back as it rises, and let a tower over a quarter of the lot rise without
 //! a height limit (English Wikipedia, "1916 Zoning Resolution", after Jason
-//! M. Barr). How far back the line steps for each foot of rise was not read
-//! in the resolution itself and is taken here as one in four, which is what
-//! the drawings of the time show; it is marked as an estimate.
+//! M. Barr). The height at the street line and the slope of that line are
+//! taken from this engine's own rule `zoning.plane` in `rules.rs`, which
+//! cites section 8(c) of the resolution: one and a half times the street
+//! width, then three feet up for every foot of setback. One and a half times
+//! the 60 foot street of the 1811 plan is 27.5 m, and the slope is one back
+//! in three up. The resolution set that multiplier by district, from one to
+//! two and a half; this book takes the one that `zoning.plane` names.
 //!
 //! Marked as estimates, because no authority was found for them: the plot
 //! widths, block depths and alley spacing of Gamla stan; the width of Umea's
 //! esplanades and the size of an Umea block; the width of Paris's widest
 //! streets, which the sources above give only as "over 20 m"; the width of
-//! the Amsterdam canals and their quays; the depth of a Barcelona plot; how
-//! far the New York envelope steps back for each foot of rise; and in every
-//! book the window spacing, the eaves overhang, how many trees there are and
-//! how often a block is left open as a square. Those last are read from
-//! photographs and are conventions, not law.
+//! the Amsterdam canals and their quays; and the depth of a Barcelona plot.
+//! Convention, read from photographs rather than from any authority: the
+//! window spacing, the eaves overhang, how wide a pavement is, how many
+//! trees there are, and how often a block is left open as a square.
 //!
 //! This is a design study. It is not a survey and not a reconstruction.
 
@@ -169,6 +172,8 @@ pub struct Book {
     pub roof: u8,
     /// Rise over run of the roof.
     pub pitch: f64,
+    /// The share of houses that turn their gable to the street.
+    pub front: f64,
     /// Dormers and chimneys for every ten metres of front.
     pub dormer: f64,
     pub chimney: f64,
@@ -216,14 +221,14 @@ pub const BOOKS: &[Book] = &[
     Book {
         id: "stockholm-gamla-stan", name: "Stockholm, Gamla stan", place: "Stockholm, the old town",
         lay: LANES, block: (28.0, 74.0), chamfer: 0.0,
-        main: 7.0, street: 5.0, lane: 0.9, bend: 0.85,
+        main: 9.0, street: 6.0, lane: 4.0, bend: 0.85,
         plot: (5.0, 9.5), depth: (9.0, 13.5), court: 0.18,
         storeys: (3.0, 5.0), storey: 2.85, shop: 3.3,
         cap: 19.8, setback: 0.0,
-        roof: PITCH, pitch: 1.0, dormer: 0.9, chimney: 1.1, eaves: 0.35,
+        roof: PITCH, pitch: 1.0, front: 0.45, dormer: 0.9, chimney: 1.1, eaves: 0.35,
         bay: 2.5, win: (1.0, 1.5), base: 1.0, band: 0.0, oriel: 0.05,
         wall: PLASTER_NORTH, top: SHEET_AND_TILE, sash: Mat::Whitewash,
-        water: 70.0, quay: 11.0, trees: 0.2, square: 0.1, mark: 1,
+        water: 70.0, quay: 11.0, trees: 0.0, square: 0.1, mark: 1,
     },
     // The inner city of the Lindhagen plan: closed blocks with courts, five
     // to seven storeys, eighteen metre streets, mansards and bay windows.
@@ -234,7 +239,7 @@ pub const BOOKS: &[Book] = &[
         plot: (14.0, 24.0), depth: (13.0, 16.0), court: 0.72,
         storeys: (5.0, 7.0), storey: 3.1, shop: 4.2,
         cap: 19.8, setback: 0.0,
-        roof: MANSARD, pitch: 0.9, dormer: 1.0, chimney: 0.7, eaves: 0.4,
+        roof: MANSARD, pitch: 0.9, front: 0.0, dormer: 1.0, chimney: 0.7, eaves: 0.4,
         bay: 3.2, win: (1.25, 2.0), base: 1.0, band: 0.3, oriel: 0.34,
         wall: PLASTER_CITY, top: SHEET_METAL, sash: Mat::Whitewash,
         water: 0.0, quay: 0.0, trees: 0.5, square: 0.09, mark: 3,
@@ -248,7 +253,7 @@ pub const BOOKS: &[Book] = &[
         plot: (11.0, 20.0), depth: (11.0, 15.0), court: 0.68,
         storeys: (2.0, 4.0), storey: 3.0, shop: 3.6,
         cap: 0.0, setback: 0.0,
-        roof: PITCH, pitch: 0.75, dormer: 0.5, chimney: 0.9, eaves: 0.6,
+        roof: PITCH, pitch: 0.75, front: 0.22, dormer: 0.5, chimney: 0.9, eaves: 0.6,
         bay: 2.9, win: (1.15, 1.6), base: 1.0, band: 0.07, oriel: 0.14,
         wall: TIMBER_TOWN, top: SHEET_METAL, sash: Mat::Whitewash,
         water: 320.0, quay: 14.0, trees: 1.5, square: 0.1, mark: 1,
@@ -262,7 +267,7 @@ pub const BOOKS: &[Book] = &[
         plot: (12.0, 22.0), depth: (13.0, 17.0), court: 0.5,
         storeys: (6.0, 6.0), storey: 3.0, shop: 4.3,
         cap: 20.0, setback: 0.0,
-        roof: MANSARD, pitch: 1.0, dormer: 1.1, chimney: 1.4, eaves: 0.35,
+        roof: MANSARD, pitch: 1.0, front: 0.0, dormer: 1.1, chimney: 1.4, eaves: 0.35,
         bay: 3.0, win: (1.3, 2.3), base: 1.0, band: 0.92, oriel: 0.06,
         wall: CUT_STONE, top: ZINC, sash: Mat::Whitewash,
         water: 0.0, quay: 0.0, trees: 1.6, square: 0.08, mark: 2,
@@ -276,7 +281,7 @@ pub const BOOKS: &[Book] = &[
         plot: (13.0, 24.0), depth: (17.0, 24.0), court: 0.44,
         storeys: (5.0, 7.0), storey: 3.1, shop: 4.4,
         cap: 20.0, setback: 0.0,
-        roof: FLAT, pitch: 0.2, dormer: 0.0, chimney: 0.5, eaves: 0.1,
+        roof: FLAT, pitch: 0.2, front: 0.0, dormer: 0.0, chimney: 0.5, eaves: 0.1,
         bay: 3.4, win: (1.4, 2.4), base: 1.0, band: 0.78, oriel: 0.1,
         wall: RENDER_SOUTH, top: SOUTH_TILE, sash: Mat::DarkTimber,
         water: 0.0, quay: 0.0, trees: 1.4, square: 0.07, mark: 2,
@@ -290,7 +295,7 @@ pub const BOOKS: &[Book] = &[
         plot: (5.1, 7.4), depth: (16.0, 25.0), court: 0.58,
         storeys: (4.0, 5.0), storey: 3.0, shop: 3.4,
         cap: 0.0, setback: 0.0,
-        roof: FRONT, pitch: 1.1, dormer: 0.2, chimney: 0.8, eaves: 0.12,
+        roof: FRONT, pitch: 1.1, front: 1.0, dormer: 0.2, chimney: 0.8, eaves: 0.12,
         bay: 1.85, win: (1.15, 2.0), base: 1.0, band: 0.1, oriel: 0.0,
         wall: DUTCH_BRICK, top: SOUTH_TILE, sash: Mat::Whitewash,
         water: 26.0, quay: 9.0, trees: 1.8, square: 0.05, mark: 1,
@@ -303,8 +308,8 @@ pub const BOOKS: &[Book] = &[
         main: 30.5, street: 18.3, lane: 18.3, bend: 0.0,
         plot: (7.6, 30.5), depth: (22.0, 30.5), court: 0.1,
         storeys: (6.0, 24.0), storey: 3.4, shop: 4.8,
-        cap: 42.0, setback: 0.25,
-        roof: STEPPED, pitch: 0.0, dormer: 0.0, chimney: 0.4, eaves: 0.0,
+        cap: 27.5, setback: 0.3334,
+        roof: STEPPED, pitch: 0.0, front: 0.0, dormer: 0.0, chimney: 0.4, eaves: 0.0,
         bay: 3.0, win: (1.5, 2.2), base: 1.0, band: 0.12, oriel: 0.04,
         wall: AMERICAN, top: FLAT_TOP, sash: Mat::DarkMetal,
         water: 0.0, quay: 0.0, trees: 0.7, square: 0.05, mark: 3,
@@ -349,6 +354,7 @@ pub fn blend(a: &Book, b: &Book, k: f64) -> Book {
         roof: if near { a.roof } else { b.roof },
         pitch: f(a.pitch, b.pitch),
         dormer: f(a.dormer, b.dormer),
+        front: f(a.front, b.front),
         chimney: f(a.chimney, b.chimney),
         eaves: f(a.eaves, b.eaves),
         bay: f(a.bay, b.bay),
@@ -604,7 +610,11 @@ fn arcs(t: &Town) -> (V2, f64, Vec<f64>) {
 /// Trees, lamps and kerb along the streets of one block, then its houses.
 fn pave(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) {
     m.place(0.0, 0.0, lift, 0.0);
-    let bent = t.ring(ring);
+    // The block's edge is the line the houses are built on, so the pavement
+    // is laid outside it, in the street, and the kerb stands at its far edge.
+    let walk = walk_of(t);
+    let kerb = inset(ring, -walk);
+    let bent = t.ring(if kerb.len() > 2 { &kerb } else { ring });
     m.el(Kind::Road, "pavement");
     m.cap(Mat::Paving, &bent, 0.15, true);
     m.el(Kind::Road, "kerb");
@@ -612,28 +622,36 @@ fn pave(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) {
         let l = along(bent[i], bent[(i + 1) % bent.len()]);
         m.block(Mat::Granite, &l, 0.0, l.l, -0.06, 0.16, 0.0, 0.17);
     }
-    for i in 0..ring.len() {
-        let l = along(ring[i], ring[(i + 1) % ring.len()]);
+    let edge = if kerb.len() > 2 { kerb } else { ring.clone() };
+    for i in 0..edge.len() {
+        let l = along(edge[i], edge[(i + 1) % edge.len()]);
         let n = (l.l * t.b.trees / 10.0) as usize;
         for k in 0..n {
             let u = l.l * (k as f64 + 0.5) / n as f64;
             if u < 4.0 || u > l.l - 4.0 {
                 continue;
             }
-            let q = t.at(l.flat(u, -1.6));
+            // Trees stand in the pavement, inside the kerb.
+            let q = t.at(l.flat(u, -min(1.5, walk * 0.5)));
             m.tree(q.x, q.y, 0.16, rng.range(7.0, 12.0), 0, rng);
         }
         // A lamp every twenty-five metres, facing the carriageway.
         let k = max(1.0, (l.l / 25.0).floor()) as usize;
         for j in 0..k {
             let u = l.l * (j as f64 + 0.5) / k as f64;
-            let c = t.at(l.flat(u, -1.1));
+            let c = t.at(l.flat(u, -min(0.9, walk * 0.3)));
             let o = t.at(l.flat(u, 1.4));
             let g = max(dist2(c, o), 1e-9);
             crate::site::lamp(m, c, p2((o.x - c.x) / g, (o.y - c.y) / g), if t.b.street > 20.0 { 9.0 } else { 6.2 });
         }
     }
     m.place(0.0, 0.0, 0.0, 0.0);
+}
+
+/// How wide the pavement is. It is taken out of the street, never out of the
+/// block, so that the street width of the book is the width between facades.
+fn walk_of(t: &Town) -> f64 {
+    min(3.2, max(t.b.street * 0.26, 0.6))
 }
 
 /// The ground a block is laid on. A block is one terrace, so that its houses
@@ -682,7 +700,9 @@ fn square(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) {
 /// Returns the height of the tallest house on it.
 fn blockfill(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) -> f64 {
     let b = t.b;
-    let line = inset(ring, 3.2);
+    // The ring is the building line itself: the street of the book is the
+    // width between the facades that face each other across it.
+    let line = ring.clone();
     let mut high: f64 = 0.0;
     if line.len() < 3 {
         return 0.0;
@@ -702,12 +722,16 @@ fn blockfill(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) 
         let a = line[i];
         let c = line[(i + 1) % line.len()];
         let l = along(a, c);
-        if l.l < b.plot.0 * 1.1 {
+        if l.l < 3.4 {
             continue;
         }
         let dir = angle(c.y - a.y, c.x - a.x);
+        // A cut corner is too short for a plot of its own, so one house takes
+        // the whole of it: the chamfer building of the Eixample and of the
+        // Lindhagen blocks.
+        let short = l.l < b.plot.0 * 1.1;
         let mut u = 0.0;
-        while u + b.plot.0 < l.l {
+        while u + b.plot.0 * 0.5 < l.l && (!short || u < 0.1) {
             let mut lot = if t.grain == 0 {
                 same
             } else {
@@ -729,7 +753,7 @@ fn blockfill(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) 
                 lot.sort = 2;
                 lot.floors = lot.floors + 2;
             }
-            if l.l - u - lot.w < b.plot.0 {
+            if short || l.l - u - lot.w < b.plot.0 {
                 lot.w = l.l - u;
             }
             let mid = l.flat(u + lot.w / 2.0, 0.0);
@@ -745,7 +769,7 @@ fn blockfill(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) 
     }
     m.place(0.0, 0.0, 0.0, 0.0);
     // What is left inside is a court, a garden or more building.
-    let court = inset(&line, (b.depth.0 + b.depth.1) / 2.0);
+    let court = inset(ring, (b.depth.0 + b.depth.1) / 2.0);
     if court.len() > 2 {
         let mut bent = Vec::new();
         for q in court.iter() {
@@ -1010,18 +1034,15 @@ fn roof(m: &mut Model, t: &Town, w: f64, d: f64, eave: f64, wall: Mat, cover: Ma
     match b.roof {
         MANSARD => {
             let h = min(b.storey * 1.25, 4.1);
-            high = if near {
-                m.mansard(cover, -w / 2.0, 0.0, w / 2.0, d, eave, h, max(2.6, b.bay))
-            } else {
-                plain_mansard(m, cover, w, d, eave, h)
-            };
+            high = mansard(m, cover, wall, w, d, eave, h, b.bay, near);
             let n = (w * b.chimney / 10.0 + 0.4) as usize;
             for k in 0..n {
                 m.el(Kind::Wall, "chimney");
                 let x = w * (k as f64 + 0.7) / (n as f64 + 0.4) - w / 2.0;
                 let hh = high + rng.range(0.8, 1.7);
-                m.cube(Mat::Brick, x - 0.42, d * 0.5 - 0.42, eave - 0.4, x + 0.42, d * 0.5 + 0.42, hh);
-                high = max(high, hh);
+                m.cube(wall, x - 0.42, d * 0.5 - 0.42, eave - 0.4, x + 0.42, d * 0.5 + 0.42, hh);
+                m.cube(Mat::ClayTile, x - 0.3, d * 0.5 - 0.3, hh, x + 0.3, d * 0.5 + 0.3, hh + 0.5);
+                high = max(high, hh + 0.5);
             }
         }
         FLAT => {
@@ -1066,6 +1087,9 @@ fn roof(m: &mut Model, t: &Town, w: f64, d: f64, eave: f64, wall: Mat, cover: Ma
                 high = max(high, eave + 8.6);
             }
         }
+        _ if rng.chance(b.front) => {
+            high = front_gable(m, w, d, eave, wall, cover, b.pitch, near, rng);
+        }
         _ => {
             let over = b.eaves;
             high = m.gable(cover, wall, -w / 2.0, 0.0, w / 2.0, d, eave, b.pitch, over, 0.1);
@@ -1089,24 +1113,55 @@ fn roof(m: &mut Model, t: &Town, w: f64, d: f64, eave: f64, wall: Mat, cover: Ma
                 let hh = high + rng.range(0.9, 1.9);
                 m.cube(Mat::Brick, x - 0.4, d / 2.0 - 0.42, eave - 0.4, x + 0.4, d / 2.0 + 0.42, hh);
                 m.cube(Mat::Stone, x - 0.5, d / 2.0 - 0.52, hh, x + 0.5, d / 2.0 + 0.52, hh + 0.14);
-                high = max(high, hh + 0.14);
+                m.cube(Mat::ClayTile, x - 0.16, d / 2.0 - 0.16, hh + 0.14, x + 0.16, d / 2.0 + 0.16, hh + 0.52);
+                high = max(high, hh + 0.52);
             }
         }
     }
     high
 }
 
-/// A mansard without dormers, for the houses too far off to show them.
-fn plain_mansard(m: &mut Model, cover: Mat, w: f64, d: f64, z: f64, h: f64) -> f64 {
+/// A mansard: a steep lower slope that turns over into a shallow upper one,
+/// closed at the top, with dormers in the steep part where the eye can see
+/// them. The one in the kit leaves its top open, which a block of flats does
+/// not.
+fn mansard(m: &mut Model, cover: Mat, wall: Mat, w: f64, d: f64, z: f64, h: f64, bay: f64, near: bool) -> f64 {
     m.el(Kind::Roof, "mansard");
-    let inx = h * 0.35;
+    // The break between the two slopes lies about a third of the way in.
+    let inx = min(min(d, w) * 0.3, h * 0.85);
     let half = max(min(w, d) / 2.0 - inx, 0.4);
+    let rise = min(half * 0.42, 2.2);
     let ring = |i: f64, zz: f64| vec![
-        p3(-w / 2.0 + i, i, zz), p3(w / 2.0 - i, i, zz), p3(w / 2.0 - i, d - i, zz), p3(-w / 2.0 + i, d - i, zz), p3(-w / 2.0 + i, i, zz),
+        p3(-w / 2.0 + i, i, zz),
+        p3(w / 2.0 - i, i, zz),
+        p3(w / 2.0 - i, d - i, zz),
+        p3(-w / 2.0 + i, d - i, zz),
+        p3(-w / 2.0 + i, i, zz),
     ];
-    let g = vec![ring(0.0, z), ring(inx, z + h), ring(inx + half * 0.98, z + h + half * 0.35)];
+    let g = vec![ring(0.0, z), ring(inx, z + h), ring(inx + half, z + h + rise)];
     m.grid(cover, &g, false, 0);
-    z + h + half * 0.35
+    // The ridge of the upper slope, so that the roof is closed.
+    let (a, c) = (-w / 2.0 + inx + half, w / 2.0 - inx - half);
+    let (lo, hi) = (min(a, c), max(a, c));
+    m.cap(cover, &[p2(lo, inx + half), p2(hi, inx + half), p2(hi, d - inx - half), p2(lo, d - inx - half)], z + h + rise, true);
+    let top = z + h + rise;
+    if !near {
+        return top;
+    }
+    // Dormers in the steep slope that faces the street.
+    let n = max(1.0, (w / max(bay, 2.4)).floor()) as usize;
+    for k in 0..n {
+        let x = w * (k as f64 + 0.5) / n as f64 - w / 2.0;
+        if size(x) + 0.95 > w / 2.0 - 0.3 {
+            continue;
+        }
+        m.el(Kind::Window, "dormer");
+        m.cube(wall, x - 0.72, -0.04, z + 0.3, x + 0.72, inx * 0.8 + 0.2, z + h * 0.94);
+        m.cube(Mat::Glass, x - 0.5, -0.09, z + 0.62, x + 0.5, -0.02, z + h * 0.82);
+        m.el(Kind::Roof, "dormer roof");
+        m.cube(cover, x - 0.88, -0.14, z + h * 0.94, x + 0.88, inx * 0.8 + 0.2, z + h * 0.94 + 0.16);
+    }
+    top
 }
 
 /// A roof whose ridge runs back from the street, so that the gable faces it:
@@ -1368,9 +1423,12 @@ fn blocks(t: &Town, rng: &mut Rng) -> Vec<Vec<V2>> {
             }
         }
         LANES => {
-            // Long thin blocks along the ridge, with alleys across them.
+            // Long thin blocks along the ridge, with alleys across them. The
+            // blocks never close their lanes: each corner wanders by less
+            // than half the narrowest gap between two blocks.
             let stepx = b.block.0 + b.street;
-            let stepy = b.block.1 + b.lane + 1.6;
+            let stepy = b.block.1 + b.lane;
+            let sway = min(b.street, b.lane) * 0.4;
             let nx = (t.hx * 2.0 / stepx) as i64 + 1;
             let ny = (t.hy * 2.0 / stepy) as i64 + 1;
             for i in -nx..nx + 1 {
@@ -1379,13 +1437,13 @@ fn blocks(t: &Town, rng: &mut Rng) -> Vec<Vec<V2>> {
                     if size(x) > t.hx || size(y) > t.hy {
                         continue;
                     }
-                    let w = b.block.0 * rng.range(0.82, 1.2);
-                    let d = b.block.1 * rng.range(0.7, 1.15);
+                    let w = b.block.0 * rng.range(0.84, 1.0);
+                    let d = b.block.1 * rng.range(0.66, 1.0);
                     let mut ring = boxed([x - w / 2.0, y - d / 2.0, x + w / 2.0, y + d / 2.0], 0.0);
                     // Each corner wanders, as a grown town's blocks do.
                     for q in ring.iter_mut() {
-                        q.x += rng.range(-3.4, 3.4);
-                        q.y += rng.range(-4.5, 4.5);
+                        q.x += rng.range(-sway, sway);
+                        q.y += rng.range(-sway, sway);
                     }
                     if turn(&ring) > 0.0 {
                         out.push(ring);
@@ -1541,7 +1599,7 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
 
     let was = (m.lod, m.leaves);
     m.lod = 1;
-    m.leaves = 40;
+    m.leaves = if street { 130 } else { 40 };
     m.storey = 0;
     m.el(Kind::Road, "streets");
     let n = 20;
@@ -1606,29 +1664,56 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
 
     // Where the camera stands. A street view looks along a street, with
     // houses on both sides; a view from the air looks down over the roofs.
+    let wet = part == 1 && b.water > 0.0;
     if street && !rings.is_empty() {
         let ring = &rings[best.1];
-        // The longest side of the nearest block, which is its longest street.
-        let mut side = (0.0, 0usize);
+        let mut mid = p2(0.0, 0.0);
+        for q in ring.iter() {
+            mid.x += q.x / ring.len() as f64;
+            mid.y += q.y / ring.len() as f64;
+        }
+        // By the water the camera walks the quay, so the water is in the
+        // picture: the side of the block that faces it is the one whose
+        // outward side points most nearly that way. Elsewhere it walks the
+        // longest street the block has.
+        let (wx, wy) = if !wet {
+            (0.0, 0.0)
+        } else if b.lay == ARCS {
+            let r = max(dist2(mid, p2(0.0, 0.0)), 0.001);
+            (mid.x / r, mid.y / r)
+        } else {
+            (0.0, -1.0)
+        };
+        let mut side = (-1.0e9, 0usize);
         for i in 0..ring.len() {
-            let l = along(ring[i], ring[(i + 1) % ring.len()]);
-            if l.l > side.0 {
-                side = (l.l, i);
+            let (a, c) = (ring[i], ring[(i + 1) % ring.len()]);
+            let l = along(a, c);
+            if l.l < 14.0 {
+                continue;
+            }
+            // The outside of a block that turns counter-clockwise is to the
+            // right of the way the side runs.
+            let score = if wet { (l.dy * wx - l.dx * wy) * 60.0 + l.l * 0.2 } else { l.l };
+            if score > side.0 {
+                side = (score, i);
             }
         }
         let (a, c) = (ring[side.1], ring[(side.1 + 1) % ring.len()]);
         let l = along(a, c);
-        // The outside of a block that turns counter-clockwise is to the right.
-        let gap = max(b.street, 9.0) * 0.42;
-        let from = t.at(l.flat(l.l * 0.12, gap));
-        let look = t.at(l.flat(l.l * 0.95, gap * 0.6));
+        let gap = if wet { b.quay * 0.5 } else { max(b.street * 0.5, walk_of(&t) + 0.9) };
+        let from = t.at(l.flat(l.l * 0.2, gap));
+        // Looking straight along the street, so that both sides of it frame
+        // the picture instead of one wall filling it.
+        let look = t.at(l.flat(l.l + 40.0, gap));
         let up = lift_of(&t, ring);
         m.fact(
             "Camera",
-            format!("{},{},{},{},{},{},{}", round1(from.x), round1(from.y), round1(up + 1.65), round1(look.x), round1(look.y), round1(up + min(13.0, high * 0.4)), 64),
+            format!("{},{},{},{},{},{},{}", round1(from.x), round1(from.y), round1(up + 1.65), round1(look.x), round1(look.y), round1(up + min(10.0, high * 0.3)), 64),
         );
     } else if !street {
-        let a = rng.range(0.0, TAU);
+        // By the water the view from the air comes in over the town towards
+        // the water, so that the river or the canals are in the picture.
+        let a = if wet && b.lay != ARCS { rng.range(-2.3, -0.85) } else { rng.range(0.0, TAU) };
         let back = 300.0;
         let from = p2(t.eye.x - back * cos(a), t.eye.y - back * sin(a));
         m.fact(
