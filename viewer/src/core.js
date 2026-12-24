@@ -26,6 +26,8 @@ export async function loadCore(bytes) {
       })
       return scene
     },
+    /** Has the inspector walk through the last design. Gives its facts, with the verdict. */
+    inspect: () => JSON.parse(text(x.inspect())),
     obj: () => text(x.export_as(0, 0)),
     ifc: () => text(x.export_as(1, 0)),
     plan: storey => text(x.export_as(2, storey)),

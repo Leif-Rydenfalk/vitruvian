@@ -4,7 +4,7 @@ use std::time::Instant;
 use vitruvian::catalogue;
 
 fn main() {
-    println!("{:16} {:>7} {:>7} {:>7} ms  rounds", "type", "whole", "once", "bones");
+    println!("{:16} {:>7} {:>7} {:>7} {:>7} ms  rounds", "type", "whole", "once", "bones", "inspect");
     let mut slow = 0;
     for e in catalogue::ENTRIES.iter() {
         let spec = catalogue::parse(&format!("kind={};seed=2", e.id));
@@ -19,8 +19,12 @@ fn main() {
             catalogue::again(&mut one, &spec);
         }
         let bones = t.elapsed().as_millis();
-        let mended = m.facts.iter().find(|f| f.0 == "Mended").map_or("", |f| f.1.as_str());
-        println!("{:16} {whole:>7} {full:>7} {bones:>7}     {mended}", e.id);
+        let mended = m.facts.iter().find(|f| f.0 == "Mended").map_or(String::new(), |f| f.1.clone());
+        let mut m = m;
+        let t = Instant::now();
+        let faults = catalogue::inspected(&mut m);
+        let look = t.elapsed().as_millis();
+        println!("{:16} {whole:>7} {full:>7} {bones:>7} {look:>7}     {faults} faults {mended}", e.id);
         slow += (whole > 1000) as usize;
     }
     println!("{slow} types take more than a second");

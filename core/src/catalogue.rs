@@ -16,6 +16,7 @@ use crate::dread;
 use crate::newcast;
 use crate::fuse;
 use crate::hall;
+use crate::inspect;
 use crate::dwell;
 use crate::examples;
 use crate::metro;
@@ -657,6 +658,47 @@ fn verdict(m: &mut Model) {
         format!("Concept only, not to be built: {} of {} rules are not met ({})", bad.len(), m.checks.len(), bad.join(", "))
     };
     m.fact("Status", text);
+}
+
+/// Walks through a finished design with the inspector, which measures the
+/// model and knows nothing of how it was made, and adds what it finds to what
+/// the design says about itself. Gives the number of faults.
+pub fn inspected(m: &mut Model) -> usize {
+    // A building cut open has no roof to find.
+    if m.cut < 1.0e8 || m.lod > 0 || m.facts.iter().any(|f| f.0 == "Inspector") {
+        return 0;
+    }
+    let found = inspect::inspect(m);
+    let (mut good, mut said, mut faults) = (0, 0, 0);
+    let mut text = String::new();
+    for (s, t) in found.scores.iter().zip(inspect::TESTS.iter()) {
+        if s.state == inspect::PASSED {
+            good += 1;
+        }
+        if s.state == inspect::PASSED || s.state == inspect::FAILED {
+            said += 1;
+        }
+        if s.state == inspect::FAILED && t.severity == inspect::FAULT {
+            faults += s.failed;
+            text.push_str(&format!("; not kept: {} ({} of {})", t.text, s.failed, s.tested));
+        }
+    }
+    if said == 0 {
+        return 0;
+    }
+    m.fact("Inspector", format!("{} of {} tests of the finished model passed{}", good, said, text));
+    if faults > 0 {
+        for f in m.facts.iter_mut() {
+            if f.0 == "Status" {
+                if f.1.starts_with("Meets") {
+                    f.1 = format!("Concept only, not to be built: every rule of its own is met, but the inspector finds {} faults in the finished model", faults);
+                } else {
+                    f.1.push_str(&format!(", and the inspector finds {} faults", faults));
+                }
+            }
+        }
+    }
+    faults
 }
 
 /// One drawing without mending, to measure how long each part takes.

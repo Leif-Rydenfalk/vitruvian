@@ -72,6 +72,7 @@ const calls = {
     model.meshes = model.meshes.map((m, i) => m && dress(core.catalogue.materials[i][0], m))
     return model
   },
+  inspect: () => core.inspect(),
   obj: () => core.obj(),
   ifc: () => core.ifc(),
   plan: storey => core.plan(storey),

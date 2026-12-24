@@ -127,13 +127,14 @@ fn main() {
             text.push_str(a);
         }
         let spec = catalogue::parse(&text);
-        let model = match catalogue::build(&spec) {
+        let mut model = match catalogue::build(&spec) {
             Some(m) => m,
             None => {
                 println!("no such kind: {}", args[2]);
                 std::process::exit(2);
             }
         };
+        catalogue::inspected(&mut model);
         let mut storey = 0;
         for a in args[3..].iter() {
             if let Some(v) = a.strip_prefix("storey=") {
