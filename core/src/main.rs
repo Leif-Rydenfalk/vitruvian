@@ -21,6 +21,7 @@ mod exchange;
 mod export;
 mod folk;
 mod furnish;
+mod frame;
 mod fuse;
 mod gothic;
 mod grammar;

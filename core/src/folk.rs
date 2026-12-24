@@ -513,6 +513,12 @@ pub fn riad(m: &mut Model) -> f64 {
                 m.spaces[gal].exit = true;
             }
         }
+        // The walls between the long rooms and the side rooms.
+        for s in [-1.0, 1.0] {
+            for e in [-1.0, 1.0] {
+                m.wall(Kind::Wall, Mat::Plaster, p2(s * q, e * q), p2(s * r, e * q), z, h, 0.35, &[]);
+            }
+        }
         for k in 0..4 {
             let old = quarter(m, 0.0, 0.0, k);
             // Turned, this side's outside faces the court.

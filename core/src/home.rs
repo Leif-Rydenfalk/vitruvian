@@ -495,7 +495,8 @@ pub fn raise(m: &mut Model, st: &Style, h: &Home, p: &Plans, rng: &mut Rng) -> f
     }
     let n = p.floors.len();
     let hh = h.high;
-    let slab = 0.28;
+    // Deep enough for the beams of a wide room, if the storey has the height.
+    let slab = limit(hh - 2.5, 0.28, 0.38);
     let clear = hh - slab;
     let base = if h.look == Look::Roman || h.look == Look::Medieval { 0.15 } else { 0.35 };
     let (x0, y0, x1, y1) = (-p.w / 2.0, -p.d / 2.0, p.w / 2.0, p.d / 2.0);
@@ -609,7 +610,7 @@ pub fn raise(m: &mut Model, st: &Style, h: &Home, p: &Plans, rng: &mut Rng) -> f
                 }
                 if full {
                     let (a, b) = if s.up { (p2(s.pos, s.lo), p2(s.pos, s.hi)) } else { (p2(s.lo, s.pos), p2(s.hi, s.pos)) };
-                    let t = 0.13;
+                    let t = 0.15;
                     let mat = match h.look {
                         Look::Medieval => Mat::Whitewash,
                         Look::Roman => Mat::Plaster,
@@ -792,7 +793,7 @@ fn measure(m: &mut Model, l: &Layout, p: &Plans, f: usize) {
     for r in l.rooms.iter() {
         let (x, y) = (r.r[2] - r.r[0], r.r[3] - r.r[1]);
         if r.want.zone == Zone::Pass {
-            m.check("home.hall", min(x, y) - 0.13, 0.914, false);
+            m.check("home.hall", min(x, y) - 0.15, 0.914, false);
         }
         if r.want.name == "living room" || r.want.name == "great room" {
             m.check("home.living", x * y, 11.15, false);

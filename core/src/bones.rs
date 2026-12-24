@@ -139,6 +139,8 @@ struct Run {
     solid: f64,
     long: f64,
     gap: f64,
+    /// The longest part with no support under it.
+    hang: f64,
     bears: bool,
     earth: bool,
     /// The two posts, if this is a beam between posts.
@@ -424,6 +426,14 @@ fn metal(m: Mat) -> bool {
     m == Mat::Steel || m == Mat::DarkMetal || m == Mat::Chrome || m == Mat::Bronze || m == Mat::Titanium
 }
 
+/// The side of a square concrete column for a load in kN with its factors,
+/// with a tenth to spare, in steps of 50 mm.
+pub fn side_for(load: f64, tall: bool) -> f64 {
+    let grade = if tall { 8000.0 } else { 5000.0 };
+    let hold = 0.65 * 0.8 * (0.85 * grade * PSI * 0.98 + 60000.0 * PSI * 0.02);
+    limit(ceil(root(load * 1.1 / hold) * 20.0) / 20.0, 0.4, 2.4)
+}
+
 fn post_for(trade: Trade, tall: bool, p: &Post, h: f64, work: f64, strong: f64) -> (String, f64) {
     let area = p.side * p.other;
     let mm = |x: f64| (x * 1000.0 + 0.5) as i64;
@@ -485,7 +495,7 @@ fn walls(m: &Model, storey: i32) -> Vec<Run> {
             }
         }
         if !joined {
-            out.push(Run { a: q.a, b: q.b, t: q.t, l, solid: 0.0, long: 0.0, gap: 0.0, bears: true, earth: false, posts: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
+            out.push(Run { a: q.a, b: q.b, t: q.t, l, solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
         }
         open = true;
         if let Some(r) = out.last_mut() {
@@ -609,7 +619,7 @@ fn beams(l: &mut Level) {
             if (0..n).any(|k| k != i && k != j && l.posts[k].stands && dist2(l.posts[k].at, c) < d / 2.0 - 0.05) {
                 continue;
             }
-            l.runs.push(Run { a, b, t: 0.3, l: d, solid: 0.0, long: 0.0, gap: 0.0, bears: true, earth: false, posts: Some((i, j)), dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
+            l.runs.push(Run { a, b, t: 0.3, l: d, solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: Some((i, j)), dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
         }
     }
 }
@@ -738,14 +748,35 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
             }
             let k = limit(ceil(r.l / 0.8), 3.0, 40.0) as usize;
             let mut held = 0;
+            let mut on = vec![false; k];
             for i in 0..k {
                 let u = (i as f64 + 0.5) / k as f64;
                 let p = p2(lerp(r.a.x, r.b.x, u), lerp(r.a.y, r.b.y, u));
-                if b.runs.iter().any(|q| q.bears && off(p, q) < (q.t + r.t) / 2.0 + 0.1) {
+                if b.runs.iter().any(|q| q.bears && off(p, q) < (q.t + r.t) / 2.0 + 0.1) || b.posts.iter().any(|q| q.stands && dist2(p, q.head) < 0.9 + q.side / 2.0) {
                     held += 1;
+                    on[i] = true;
                 }
             }
-            r.bears = held * 10 >= k * 7;
+            // A concrete wall as high as a storey is a beam, and spans between
+            // supports that are not further apart than twice its height. Other
+            // walls get a steel beam there, in the depth of the floor.
+            let mut gap = 0;
+            let mut most = 0;
+            let mut first = false;
+            for i in 0..k {
+                if on[i] {
+                    first = true;
+                    gap = 0;
+                } else {
+                    gap += 1;
+                    most = if gap > most { gap } else { most };
+                }
+            }
+            let ends = first && (on[0] || on[1]) && (on[k - 1] || on[k - 2]);
+            let hang = most as f64 * r.l / k as f64;
+            let spans = ends && hang <= if trade == Trade::Frame { 7.0 } else { 5.0 };
+            r.bears = held * 10 >= k * 7 || spans;
+            r.hang = if hang > 0.9 { hang } else { 0.0 };
             if !r.bears && ground {
                 r.bears = true;
                 r.earth = true;
@@ -879,6 +910,23 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
             checks.push(("struct.wall", used, 1.0, true));
             if used > 1.0 && faults.len() < 6 {
                 faults.push(format!("wall of {} mm on storey {} at {} carries {} kN on {} m", (r.t * 1000.0) as i64, storey, place, (r.dead + on) as i64, tidy(r.solid)));
+            }
+            if r.hang > 0.0 && trade != Trade::Frame {
+                let l = r.hang;
+                let w = (r.dead + on) / r.l;
+                let mut found = (String::from("nothing that fits"), 9.0);
+                for (name, d, i, s) in BEAMS.iter() {
+                    let (d, i, s) = (d * INCH, i * INCH * INCH * INCH * INCH, s * INCH * INCH * INCH);
+                    let used = max(w * l * l / 8.0 / s / (STEEL_YIELD / 1.67), 5.0 * w * l * l * l * l / (384.0 * STEEL_E * i) / (l / 240.0));
+                    if found.1 > 1.0 && d + 0.03 <= 0.38 {
+                        found = (format!("{} steel beam", name), used);
+                    }
+                }
+                checks.push(("struct.floor", found.1, 1.0, true));
+                if found.1 > 1.0 && faults.len() < 6 {
+                    faults.push(format!("a wall on storey {} at {} hangs over {} m with {} kN per m", storey, place, tidy(l), w as i64));
+                }
+                out.push(Member { storey, part: "beam", place: place.clone(), size: found.0, span: l, load: w, used: found.1 });
             }
             out.push(Member { storey, part: "wall", place, size: name, span: high, load: r.dead + on, used });
         }

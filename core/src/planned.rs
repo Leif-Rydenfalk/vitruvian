@@ -2,6 +2,8 @@
 
 use crate::fuse;
 use crate::kit::*;
+use crate::frame;
+use crate::frame::{Grid, Plate};
 use crate::math::*;
 use crate::model::*;
 use crate::rules;
@@ -1289,7 +1291,8 @@ fn shaft_for(form: Form, floors: usize, width: f64, homes: bool) -> Shaft {
 fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes: bool, gene: Option<&tower::Gene>, rng: &mut Rng) -> f64 {
     let floors = if floors < 8 { 8 } else { floors };
     let h = if homes { 3.3 } else { 4.0 };
-    let clear = h - 0.45;
+    // The ceiling hangs under beams that reach from the core to the glass.
+    let clear = h - if homes { 0.55 } else { 0.75 };
     let sw = 1.25;
     let shaft = 2.0 * sw + 0.16 + 0.24;
     let pass = 1.8;
@@ -1314,6 +1317,7 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
         m.check("exit.deadend", if gx > 0 { 1.2 } else { 0.0 }, 6.096, true);
     }
     let mut z = 0.3;
+    let mut plates: Vec<Plate> = Vec::new();
     m.storey = 0;
     m.el(Kind::Footing, "plinth");
     if gene.is_none() {
@@ -1413,6 +1417,16 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
                 hi = outline(form, w, d, t1, seed);
             }
         }
+        if m.lod == 0 {
+            let o = gene.map_or(p2(0.0, 0.0), |g| g.shift(f));
+            let mut edge: Vec<V2> = lo.iter().map(|p| p2(p.x + o.x, p.y + o.y)).collect();
+            if let Some(g) = gene {
+                if f < g.podium.0 {
+                    edge = tower::foot(g, g.podium.1, g.podium.2);
+                }
+            }
+            plates.push(Plate { edge, hold: vec![[kx0 + o.x, ky0 + o.y, kx1 + o.x, ky1 + o.y]], shun: Vec::new(), z, h });
+        }
         // The wide floors at the foot hold more than 500 people, and need more
         // than the two stairs of the core.
         let crowd = masonry && (r.2 - r.0) * (r.3 - r.1) / 13.94 > 470.0;
@@ -1510,6 +1524,9 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
                     let extra = m.space(name, x, ky0, x + shaft, ky0 + cd1, clear, 0.0, false);
                     m.spaces[extra].exit = true;
                     m.spaces[zone].area -= shaft * cd1;
+                    if let Some(p) = plates.last_mut() {
+                        p.shun.push([x, ky0, x + shaft, ky0 + cd1]);
+                    }
                     way(m, zone, extra, x + shaft, ky0 + 0.8, 1.0);
                     part(m, p2(x, ky0), p2(x + shaft, ky0), z, clear, 0.2, &[]);
                     part(m, p2(x, ky0 + cd1), p2(x + shaft, ky0 + cd1), z, clear, 0.2, &[]);
@@ -1529,7 +1546,10 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
             }
             way(m, hall, sa, kx0 + shaft, ky0 + 0.8, 1.0);
             way(m, hall, sb, kx1 - shaft, ky0 + 0.8, 1.0);
-            let t = 0.25;
+            // The walls of the core grow with the storeys they carry, and
+            // grow outwards, so the shafts stay clear.
+            let t = limit(ceil((0.15 + 0.0125 * (floors - f) as f64) * 20.0) / 20.0, 0.25, 1.1);
+            let o = (t - 0.25) / 2.0;
             let cu = cw;
             let gate = |y: f64, rev: bool| -> Vec<Open> {
                 let mut v = vec![door(shaft + pass / 2.0, 1.2, 2.15), door(cu - shaft - pass / 2.0, 1.2, 2.15)];
@@ -1537,10 +1557,10 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
                 v[0].fill = Fill::Door;
                 v
             };
-            m.wall(Kind::Wall, Mat::Interior, p2(kx0, ky0), p2(kx1, ky0), z, clear + 0.1, t, &gate(ky0, false));
-            m.wall(Kind::Wall, Mat::Interior, p2(kx1, ky1), p2(kx0, ky1), z, clear + 0.1, t, &gate(ky1, true));
-            m.wall(Kind::Wall, Mat::Interior, p2(kx1, ky0), p2(kx1, ky1), z, clear + 0.1, t, &[]);
-            m.wall(Kind::Wall, Mat::Interior, p2(kx0, ky1), p2(kx0, ky0), z, clear + 0.1, t, &[]);
+            m.wall(Kind::Wall, Mat::Interior, p2(kx0, ky0 - o), p2(kx1, ky0 - o), z, clear + 0.1, t, &gate(ky0, false));
+            m.wall(Kind::Wall, Mat::Interior, p2(kx1, ky1 + o), p2(kx0, ky1 + o), z, clear + 0.1, t, &gate(ky1, true));
+            m.wall(Kind::Wall, Mat::Interior, p2(kx1 + o, ky0), p2(kx1 + o, ky1), z, clear + 0.1, t, &[]);
+            m.wall(Kind::Wall, Mat::Interior, p2(kx0 - o, ky1), p2(kx0 - o, ky0), z, clear + 0.1, t, &[]);
             let mut toilets = Vec::new();
             if gy > 1 {
                 toilets.push(door(cd1 + 1.4, 0.95, 2.1));
@@ -1630,24 +1650,6 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
             m.prism(Mat::Partition, &slim, z - 0.3, z);
             m.cube(Mat::Interior, kx0, ky0, z, kx1, ky1, z + h);
         }
-        // Columns stand just inside the glass.
-        if m.lod == 0 && !masonry && form != Form::Diagrid {
-            m.el(Kind::Column, "column");
-            let n = lo.len();
-            for i in 0..n {
-                let j = (i + 1) % n;
-                let l = dist2(lo[i], lo[j]);
-                let k = max(1.0, (l / 9.0).floor()) as usize;
-                if n > 20 && i % 4 != 0 {
-                    continue;
-                }
-                for q in 0..k {
-                    let t = (q as f64 + 0.5) / k as f64;
-                    let at = |p: &Vec<V2>, z: f64| p3(lerp(p[i].x, p[j].x, t) * 0.95, lerp(p[i].y, p[j].y, t) * 0.95, z);
-                    m.bar(Mat::Concrete, at(&lo, z), at(&hi, z + h - 0.3), 0.7, 0.7);
-                }
-            }
-        }
         if masonry {
             let c = [p2(r.0, r.1), p2(r.2, r.1), p2(r.2, r.3), p2(r.0, r.3)];
             // The spaces are inside, so the segments carry the north zone.
@@ -1676,6 +1678,13 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
             }
         }
         z += h;
+    }
+    // The columns, from the roof down to the ground.
+    m.frame = home;
+    let grid = if homes { Grid { step: 6.5, reach: 5.6, inset: 1.0, load: 13.0 } } else { Grid { step: 8.4, reach: 7.2, inset: 1.1, load: 13.5 } };
+    for (f, row) in frame::frame(&plates, &grid).iter().enumerate() {
+        m.storey = f as i32;
+        frame::raise(m, Mat::Concrete, row, plates[f].z, plates[f].h, 0.3, floors >= 9);
     }
     // The diagrid's bars cross the whole height.
     if form == Form::Diagrid {

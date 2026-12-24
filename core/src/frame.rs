@@ -1,0 +1,300 @@
+//! Designs the columns of a building, from the roof down.
+//!
+//! A column that stands on an upper storey goes on to the ground. Where the
+//! storey below is narrower it leans in, where it meets the core it ends on
+//! the wall of the core, and where two come close they join. A storey that is
+//! wider than the one above gets new columns, along its edge first and then
+//! wherever a floor would span too far. So nothing stands on nothing.
+
+use crate::math::*;
+use crate::model::*;
+
+/// One storey, as the frame sees it.
+pub struct Plate {
+    pub edge: Vec<V2>,
+    /// Cores and walls that carry, as rectangles.
+    pub hold: Vec<[f64; 4]>,
+    /// Stairs and halls where no column may stand.
+    pub shun: Vec<[f64; 4]>,
+    pub z: f64,
+    pub h: f64,
+}
+
+/// A column through one storey, with all it carries in kN.
+pub struct Stick {
+    pub foot: V2,
+    pub head: V2,
+    pub load: f64,
+    /// It ends on a wall, or in the foot of its neighbour.
+    ends: bool,
+}
+
+/// How a frame is laid out.
+pub struct Grid {
+    /// Between columns along the edge.
+    pub step: f64,
+    /// From any point of the floor to a support.
+    pub reach: f64,
+    /// From the edge of the floor to a column.
+    pub inset: f64,
+    /// Load of a floor in kN per m2, with its factors.
+    pub load: f64,
+}
+
+fn inside(e: &Vec<V2>, p: V2) -> bool {
+    let mut odd = false;
+    let n = e.len();
+    for i in 0..n {
+        let (a, b) = (e[i], e[(i + 1) % n]);
+        if (a.y > p.y) != (b.y > p.y) && p.x < a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x) {
+            odd = !odd;
+        }
+    }
+    odd
+}
+
+/// From a point to the nearest edge.
+fn margin(e: &Vec<V2>, p: V2) -> f64 {
+    let mut best = 1.0e9;
+    let n = e.len();
+    for i in 0..n {
+        let (a, b) = (e[i], e[(i + 1) % n]);
+        let (dx, dy) = (b.x - a.x, b.y - a.y);
+        let t = limit(((p.x - a.x) * dx + (p.y - a.y) * dy) / max(dx * dx + dy * dy, 1e-9), 0.0, 1.0);
+        best = min(best, dist2(p, p2(a.x + dx * t, a.y + dy * t)));
+    }
+    best
+}
+
+fn within(r: &[f64; 4], p: V2, more: f64) -> bool {
+    p.x > r[0] - more && p.x < r[2] + more && p.y > r[1] - more && p.y < r[3] + more
+}
+
+/// The nearest point on the outline of a rectangle, moved out by `more`.
+fn rim(r: &[f64; 4], p: V2, more: f64) -> V2 {
+    let r = [r[0] - more, r[1] - more, r[2] + more, r[3] + more];
+    let q = p2(limit(p.x, r[0], r[2]), limit(p.y, r[1], r[3]));
+    let gaps = [q.x - r[0], q.y - r[1], r[2] - q.x, r[3] - q.y];
+    let mut k = 0;
+    for i in 1..4 {
+        if gaps[i] < gaps[k] {
+            k = i;
+        }
+    }
+    match k {
+        0 => p2(r[0], q.y),
+        1 => p2(q.x, r[1]),
+        2 => p2(r[2], q.y),
+        _ => p2(q.x, r[3]),
+    }
+}
+
+fn away(r: &[f64; 4], p: V2) -> f64 {
+    dist2(p, p2(limit(p.x, r[0], r[2]), limit(p.y, r[1], r[3])))
+}
+
+fn mid(e: &Plate) -> V2 {
+    if let Some(r) = e.hold.first() {
+        return p2((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
+    }
+    let mut c = p2(0.0, 0.0);
+    for p in e.edge.iter() {
+        c = p2(c.x + p.x / e.edge.len() as f64, c.y + p.y / e.edge.len() as f64);
+    }
+    c
+}
+
+/// Moves a point in until it stands clear of the edge.
+fn drawn(e: &Plate, p: V2, inset: f64) -> V2 {
+    let c = mid(e);
+    let mut q = p;
+    for i in 0..41 {
+        let t = i as f64 / 40.0;
+        q = p2(lerp(p.x, c.x, t), lerp(p.y, c.y, t));
+        if inside(&e.edge, q) && margin(&e.edge, q) >= inset - 0.01 {
+            break;
+        }
+    }
+    q
+}
+
+/// Points along the edge, a step apart. A plan with few corners is walked side
+/// by side, so its columns answer to its sides.
+fn walk(e: &Vec<V2>, step: f64) -> Vec<V2> {
+    let n = e.len();
+    let mut out = Vec::new();
+    if n <= 12 {
+        for i in 0..n {
+            let (a, b) = (e[i], e[(i + 1) % n]);
+            let k = max(1.0, ceil(dist2(a, b) / step - 0.2)) as usize;
+            for q in 0..k {
+                let t = (q as f64 + 0.5) / k as f64;
+                out.push(p2(lerp(a.x, b.x, t), lerp(a.y, b.y, t)));
+            }
+        }
+        return out;
+    }
+    let mut around = 0.0;
+    for i in 0..n {
+        around += dist2(e[i], e[(i + 1) % n]);
+    }
+    let gap = around / max(3.0, ceil(around / step));
+    let mut left = gap / 2.0;
+    for i in 0..n {
+        let (a, b) = (e[i], e[(i + 1) % n]);
+        let l = dist2(a, b);
+        while left < l {
+            let t = left / l;
+            out.push(p2(lerp(a.x, b.x, t), lerp(a.y, b.y, t)));
+            left += gap;
+        }
+        left -= l;
+    }
+    out
+}
+
+fn area(e: &Vec<V2>) -> f64 {
+    let mut a = 0.0;
+    for i in 0..e.len() {
+        let (p, q) = (e[i], e[(i + 1) % e.len()]);
+        a += (p.x * q.y - q.x * p.y) / 2.0;
+    }
+    if a < 0.0 {
+        -a
+    } else {
+        a
+    }
+}
+
+/// The columns of every storey, for storeys given from the ground up.
+pub fn frame(floors: &Vec<Plate>, g: &Grid) -> Vec<Vec<Stick>> {
+    let mut all: Vec<Vec<Stick>> = Vec::new();
+    let mut down: Vec<(V2, f64)> = Vec::new();
+    for f in (0..floors.len()).rev() {
+        let e = &floors[f];
+        let mut row: Vec<Stick> = Vec::new();
+        for (head, load) in down.iter() {
+            let mut foot = drawn(e, *head, g.inset);
+            let mut ends = false;
+            for r in e.shun.iter() {
+                if within(r, foot, 0.5) {
+                    foot = rim(r, foot, 0.55);
+                }
+            }
+            for r in e.hold.iter() {
+                if within(r, foot, 0.5) {
+                    foot = rim(r, foot, 0.0);
+                    ends = true;
+                }
+            }
+            if !ends {
+                for q in row.iter_mut() {
+                    if !ends && !q.ends && dist2(q.foot, foot) < 2.6 {
+                        q.load += *load;
+                        foot = q.foot;
+                        ends = true;
+                    }
+                }
+            }
+            row.push(Stick { foot, head: *head, load: *load, ends });
+        }
+        let mut want: Vec<(V2, f64)> = Vec::new();
+        // A core that has moved since the storey below stands on columns.
+        if f + 1 < floors.len() {
+            for r in floors[f + 1].hold.iter() {
+                let c = [p2(r[0], r[1]), p2(r[2], r[1]), p2(r[2], r[3]), p2(r[0], r[3])];
+                for i in 0..4 {
+                    let (a, b) = (c[i], c[(i + 1) % 4]);
+                    let k = max(1.0, ceil(dist2(a, b) / 6.0)) as usize;
+                    for q in 0..k {
+                        let t = q as f64 / k as f64;
+                        want.push((p2(lerp(a.x, b.x, t), lerp(a.y, b.y, t)), 0.6));
+                    }
+                }
+            }
+        }
+        for p in walk(&e.edge, g.step) {
+            want.push((drawn(e, p, g.inset), g.step * 0.62));
+        }
+        for (p, gap) in want {
+            let free = !e.hold.iter().any(|r| away(r, p) < gap) && !e.shun.iter().any(|r| within(r, p, 0.5)) && inside(&e.edge, p);
+            if free && !row.iter().any(|q| dist2(q.foot, p) < gap) {
+                row.push(Stick { foot: p, head: p, load: 0.0, ends: false });
+            }
+        }
+        // Then the points that are still too far from any support.
+        let mut b = [1.0e9, 1.0e9, -1.0e9, -1.0e9];
+        for p in e.edge.iter() {
+            b = [min(b[0], p.x), min(b[1], p.y), max(b[2], p.x), max(b[3], p.y)];
+        }
+        let mut far: Vec<(V2, f64)> = Vec::new();
+        let (nx, ny) = (ceil((b[2] - b[0]) / 1.8) as usize, ceil((b[3] - b[1]) / 1.8) as usize);
+        for i in 0..nx {
+            for j in 0..ny {
+                let p = p2(b[0] + 1.8 * (i as f64 + 0.5), b[1] + 1.8 * (j as f64 + 0.5));
+                if e.hold.iter().any(|r| within(r, p, 0.6)) || e.shun.iter().any(|r| within(r, p, 0.6)) {
+                    continue;
+                }
+                if !inside(&e.edge, p) || margin(&e.edge, p) < g.inset {
+                    continue;
+                }
+                let mut k = 1.0e9;
+                for r in e.hold.iter() {
+                    k = min(k, away(r, p));
+                }
+                for q in row.iter() {
+                    k = min(k, dist2(q.foot, p));
+                }
+                far.push((p, k));
+            }
+        }
+        for _ in 0..80 {
+            let mut best = (0, g.reach);
+            for (i, q) in far.iter().enumerate() {
+                if q.1 > best.1 {
+                    best = (i, q.1);
+                }
+            }
+            if best.1 <= g.reach {
+                break;
+            }
+            let p = far[best.0].0;
+            row.push(Stick { foot: p, head: p, load: 0.0, ends: false });
+            for q in far.iter_mut() {
+                q.1 = min(q.1, dist2(q.0, p));
+            }
+        }
+        // Every column takes an even share, and the core what is near to it.
+        let mut floor = area(&e.edge);
+        let mut takers = row.len() as f64;
+        for r in e.hold.iter() {
+            floor -= (r[2] - r[0]) * (r[3] - r[1]);
+            takers += (r[2] - r[0] + r[3] - r[1]) * 2.0 / g.step;
+        }
+        let each = max(floor, 0.0) / max(takers, 1.0) * g.load * 1.4;
+        down.clear();
+        for q in row.iter_mut() {
+            q.load += each;
+            if !q.ends {
+                down.push((q.foot, q.load));
+            }
+        }
+        all.push(row);
+    }
+    all.reverse();
+    all
+}
+
+/// Builds the columns of one storey. `slab` is the depth they stop short of
+/// the floor above.
+pub fn raise(m: &mut Model, mat: Mat, row: &Vec<Stick>, z: f64, h: f64, slab: f64, tall: bool) {
+    if row.is_empty() {
+        return;
+    }
+    m.el(Kind::Column, "column");
+    let t = (h - slab) / h;
+    for q in row.iter() {
+        let side = crate::bones::side_for(q.load, tall);
+        m.bar(mat, p3(q.foot.x, q.foot.y, z), p3(lerp(q.foot.x, q.head.x, t), lerp(q.foot.y, q.head.y, t), z + h - slab), side, side);
+    }
+}
