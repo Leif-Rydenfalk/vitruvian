@@ -600,9 +600,9 @@ struct Mend {
 /// walls, and with more columns, where the loads ask for them.
 fn one(spec: &Spec) -> Option<Model> {
     let mut mend = Mend { thick: Vec::new(), stout: Vec::new(), props: Vec::new() };
-    for round in 0..8 {
+    for round in 0..10 {
         let mut m = drawn(spec, &mend)?;
-        if m.thicker.is_empty() && m.stouter.is_empty() && m.propped.is_empty() || spec.cut > 0.0 || spec.far || round == 7 {
+        if m.thicker.is_empty() && m.stouter.is_empty() && m.propped.is_empty() || spec.cut > 0.0 || spec.far || round == 9 {
             if round > 0 {
                 m.fact("Mended", format!("{} columns and {} walls made thicker and {} columns added after {} calculations", mend.thick.len(), mend.stout.len(), mend.props.len(), round));
             }
@@ -1045,7 +1045,7 @@ fn props(m: &mut Model, e: &Entry) {
     for q in m.props.clone() {
         m.storey = q.0;
         m.el(Kind::Column, "added column");
-        let mut side: f64 = if mat == Mat::Stone { 0.5 } else { 0.3 };
+        let mut side: f64 = if mat == Mat::Stone { 0.6 } else { 0.4 };
         for k in m.thick.iter() {
             if k.0 == q.0 && dist2(k.1, q.1) < 0.4 {
                 side = max(side, k.2);

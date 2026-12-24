@@ -938,7 +938,7 @@ fn prop(m: &mut Model, levels: &[Level], f: usize, p: V2) {
                 }
                 let wild = l.rooms.iter().any(|i| {
                     let s = &m.spaces[*i];
-                    (s.name.contains("stair") || s.name.contains("lift") || s.name.contains("shaft")) && inside(q, &s.corners)
+                    (s.name.contains("stair") || s.name == "lift" || s.name.contains("shaft")) && inside(q, &s.corners)
                 });
                 let door = m.doors.iter().any(|d| dist2(d.at, q) < d.width / 2.0 + 0.7 && l.rooms.iter().any(|i| *i == d.a || *i == d.b));
                 if wild || door || g == f && l.posts.iter().any(|w| w.stands && dist2(w.at, q) < 0.8) {
@@ -1369,7 +1369,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             checks.push(("struct.wall", used, 1.0, true));
             if used > 1.0 {
                 // Drawn again, it is as thick as its load asks for.
-                m.stouter.push((storey, r.a, r.b, min(ceil(r.t * limit(used * 1.1, 1.15, 1.8) * 20.0) / 20.0, 1.6)));
+                m.stouter.push((storey, r.a, r.b, min(ceil(r.t * limit(used * 1.1, 1.15, 1.8) * 20.0) / 20.0, max(r.t, 3.2))));
             }
             if used > 1.0 && faults.len() < 6 {
                 faults.push(format!("wall of {} mm on storey {} at {} carries {} kN on {} m", (r.t * 1000.0) as i64, storey, place, (r.dead + on) as i64, tidy(r.solid)));
@@ -1381,6 +1381,9 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
                 let v = strong / r.l * r.hang / 2.0;
                 let k = 0.75 * 10.0 * root(8000.0) * PSI * r.t * 0.9 * max(high - 0.4, min(r.rise, r.hang)) * max(r.solid / r.l, 0.1);
                 checks.push(("struct.beam", v / k, 1.0, true));
+                if v > k {
+                    m.stouter.push((storey, r.a, r.b, min(ceil(r.t * limit(v / k * 1.1, 1.15, 2.0) * 20.0) / 20.0, max(r.t, 3.2))));
+                }
                 if v > k && faults.len() < 6 {
                     faults.push(format!("a wall of {} mm on storey {} at {} spans {} m as a deep beam with {} kN of shear", (r.t * 1000.0) as i64, storey, place, tidy(r.hang), v as i64));
                 }
