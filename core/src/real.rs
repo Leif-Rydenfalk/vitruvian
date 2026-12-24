@@ -1812,31 +1812,24 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
         // that faces it, among those whose camera point stands in the open:
         // inside no block and inside no yard.
         let mut pick = (-1.0e18, p2(0.0, 0.0), p2(0.0, 0.0), 0.0);
+        // A ring city's sides are the short pieces its arcs are drawn with,
+        // so the camera asks for a side that runs round the ring, not one
+        // that runs across it.
+        let ctr = if b.lay == ARCS { arcs(&t).0 } else { p2(0.0, 0.0) };
+        let least = if b.lay == ARCS { 6.0 } else { 14.0 };
         for &i in built.iter() {
             let ring = &rings[i];
-            let mut mid = p2(0.0, 0.0);
-            for q in ring.iter() {
-                mid.x += q.x / ring.len() as f64;
-                mid.y += q.y / ring.len() as f64;
-            }
-            let (wx, wy) = if !wet {
-                (0.0, 0.0)
-            } else if b.lay == ARCS {
-                let r = max(dist2(mid, p2(0.0, 0.0)), 0.001);
-                (mid.x / r, mid.y / r)
-            } else {
-                (0.0, -1.0)
-            };
-            let away = dist2(t.at(mid), t.eye);
             for k in 0..ring.len() {
                 let (a, c) = (ring[k], ring[(k + 1) % ring.len()]);
                 let l = along(a, c);
-                if l.l < 14.0 {
+                if l.l < least {
                     continue;
                 }
-                let gap = if wet { b.quay * 0.5 } else { max(b.street * 0.5, walk_of(&t) + 0.9) };
+                let mid = l.flat(l.l * 0.5, 0.0);
+                let away = dist2(t.at(mid), t.eye);
                 // The outside of a block that turns counter-clockwise is to
                 // the right of the way the side runs.
+                let gap = if wet { b.quay * 0.5 } else { max(b.street * 0.5, walk_of(&t) + 0.9) };
                 let here = l.flat(l.l * 0.3, gap);
                 let there = l.flat(l.l * 0.75, gap);
                 let mut open = true;
@@ -1852,18 +1845,34 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
                 // little past the far kerb has to fall inside another block
                 // that was built on, which rules out standing at the edge of
                 // a square, or at the edge of the town looking at nothing.
-                let far = if wet { gap + b.water + b.quay + 3.0 } else { gap + max(b.main, b.street) * 0.55 + 2.5 };
-                let probe = l.flat(l.l * 0.3, far);
-                let mut facing = false;
+                let over = l.flat(l.l * 0.3, gap + max(b.main, b.street) * 0.55 + 2.5);
+                let swim = l.flat(l.l * 0.3, gap + b.water + b.quay + 3.0);
+                let (mut facing, mut onwater) = (false, false);
                 for &j in built.iter() {
-                    if j != i && inside(&rings[j], probe) {
+                    if j == i {
+                        continue;
+                    }
+                    if inside(&rings[j], over) {
                         facing = true;
                     }
+                    if wet && inside(&rings[j], swim) {
+                        onwater = true;
+                    }
                 }
-                if !facing {
+                if !facing && !onwater {
                     continue;
                 }
-                let score = if wet { (l.dy * wx - l.dx * wy) * 80.0 + l.l * 0.2 } else { l.l } - away * 0.06;
+                // Long straight sides make the best streets. Round a ring
+                // city, the sides that follow the ring do.
+                let mut score = min(l.l, 46.0) - away * 0.06;
+                if b.lay == ARCS {
+                    let r = max(dist2(mid, ctr), 0.001);
+                    let (rx, ry) = ((mid.x - ctr.x) / r, (mid.y - ctr.y) / r);
+                    score += (1.0 - size(l.dx * rx + l.dy * ry)) * 50.0;
+                }
+                if onwater {
+                    score += 55.0;
+                }
                 if score > pick.0 {
                     pick = (score, here, l.flat(l.l + 50.0, gap), lift_of(&t, ring));
                 }
