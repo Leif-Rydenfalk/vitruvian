@@ -28,6 +28,11 @@ fn heavy(group: &str, id: &str) -> bool {
 
 struct Job {
     id: &'static str,
+    /// The place of the type in the catalogue. The work is split over the
+    /// shares by type, so that every row of the matrix is whole: a row that
+    /// holds a dash or a question mark then means that nothing in the type
+    /// answered the rule, and not that this share only built it once.
+    place: usize,
     name: String,
     text: String,
 }
@@ -55,7 +60,7 @@ fn jobs() -> Vec<Job> {
             if !style.is_empty() {
                 text.push_str(&format!(";style={}", style));
             }
-            out.push(Job { id: e.id, name: text.clone(), text });
+            out.push(Job { id: e.id, place: n, name: text.clone(), text });
         }
     }
     out
@@ -98,7 +103,7 @@ fn main() {
     let args: Vec<usize> = std::env::args().skip(1).filter_map(|a| a.parse().ok()).collect();
     let share = *args.first().unwrap_or(&0);
     if let [s, of] = args[..] {
-        all = all.into_iter().enumerate().filter(|(i, _)| i % of == s).map(|(_, j)| j).collect();
+        all = all.into_iter().filter(|j| j.place % of == s).collect();
     }
     let jobs = all;
     let (next, lines, bad) = (AtomicUsize::new(0), Mutex::new(Vec::new()), AtomicUsize::new(0));
@@ -125,13 +130,31 @@ fn main() {
                             state.push(sc.state);
                             failed.push(sc.failed);
                         }
+                        // Up to two findings of each rule, so that the log
+                        // shows every rule that fired and not only the first.
                         let mut say = String::new();
-                        for (i, f) in found.findings.iter().enumerate() {
-                            if i >= 4 {
-                                break;
+                        let mut shown: Vec<(&'static str, usize)> = Vec::new();
+                        for f in found.findings.iter() {
+                            let mut seen = 0;
+                            let mut known = false;
+                            for t in shown.iter_mut() {
+                                if t.0 == f.id {
+                                    seen = t.1;
+                                    t.1 += 1;
+                                    known = true;
+                                }
+                            }
+                            if !known {
+                                shown.push((f.id, 1));
+                            }
+                            if seen >= 2 {
+                                continue;
                             }
                             say.push_str(&format!("    {} {} storey {} {}: {} ({} {})\n",
                                 inspect::severity_word(f.severity), f.id, f.storey, f.place, f.text, inspect::n2(f.size), f.unit));
+                        }
+                        for note in found.notes.iter() {
+                            say.push_str(&format!("    note: {}\n", note));
                         }
                         rows.lock().expect("no panic while held").push((job.id, job.name.clone(), state, failed, say, ms));
                     }

@@ -482,6 +482,8 @@ fn hangs(name: &str) -> bool {
         || name.contains("wall") || name.contains("shelf") || name.contains("mirror") || name.contains("picture")
         || name.contains("clock") || name.contains("bell") || name.contains("net") || name.contains("rig")
         || name.contains("screen") || name.contains("pipe") || name.contains("organ")
+        || name.contains("craft") || name.contains("boat") || name.contains("chain") || name.contains("cable")
+        || name.contains("wire") || name.contains("flag") || name.contains("vine") || name.contains("car ")
 }
 
 pub struct Lump {
@@ -694,9 +696,15 @@ struct Deck {
     up: Vec<bool>,
     /// 0 a built floor, 1 a stair, 2 the ground.
     sort: Vec<u8>,
+    /// The element each surface belongs to, so that a finding can name what
+    /// it found, and so that a part is not measured against itself.
+    elem: Vec<usize>,
     bins: Vec<Vec<usize>>,
     wide: Vec<usize>,
 }
+
+/// Stands for "any element" where a query may skip one.
+const ANY: usize = usize::MAX;
 
 impl Deck {
     fn new(m: &Model, lo: V2, hi: V2) -> Deck {
@@ -708,7 +716,7 @@ impl Deck {
         for _ in 0..cols * rows {
             bins.push(Vec::new());
         }
-        let mut d = Deck { on: true, cell, x0: lo.x, y0: lo.y, cols, rows, tri: Vec::new(), up: Vec::new(), sort: Vec::new(), bins, wide: Vec::new() };
+        let mut d = Deck { on: true, cell, x0: lo.x, y0: lo.y, cols, rows, tri: Vec::new(), up: Vec::new(), sort: Vec::new(), elem: Vec::new(), bins, wide: Vec::new() };
         let mut seen = 0;
         for e in m.elems.iter() {
             if !floorish(e.kind) {
@@ -724,7 +732,8 @@ impl Deck {
             d.on = false;
             return d;
         }
-        for e in m.elems.iter() {
+        for n in 0..m.elems.len() {
+            let e = &m.elems[n];
             if !floorish(e.kind) {
                 continue;
             }
@@ -750,13 +759,13 @@ impl Deck {
                         let w = (v + i) * 3;
                         c[i] = p3(q[w] as f64, q[w + 1] as f64, q[w + 2] as f64);
                     }
-                    d.add(c, nz > 0.0, sort);
+                    d.add(c, nz > 0.0, sort, n);
                 }
             }
         }
         d
     }
-    fn add(&mut self, c: [V3; 3], up: bool, sort: u8) {
+    fn add(&mut self, c: [V3; 3], up: bool, sort: u8, elem: usize) {
         let id = self.tri.len();
         let (mut ax, mut ay, mut bx, mut by) = (1.0e18, 1.0e18, -1.0e18, -1.0e18);
         for q in c.iter() {
@@ -768,6 +777,7 @@ impl Deck {
         self.tri.push(c);
         self.up.push(up);
         self.sort.push(sort);
+        self.elem.push(elem);
         let i0 = limit((ax - self.x0) / self.cell, 0.0, (self.cols - 1) as f64) as usize;
         let i1 = limit((bx - self.x0) / self.cell, 0.0, (self.cols - 1) as f64) as usize;
         let j0 = limit((ay - self.y0) / self.cell, 0.0, (self.rows - 1) as f64) as usize;
@@ -803,8 +813,41 @@ impl Deck {
         }
         Some((c[2].z * d1 + c[0].z * d2 + c[1].z * d3) / w)
     }
-    /// The highest floor within `band` of `z`.
-    fn floor_near(&self, x: f64, y: f64, z: f64, band: f64, ground: bool) -> Option<f64> {
+    /// The highest floor within `band` of `z`, and the element it belongs to.
+    /// `skip` leaves one element out, so that a part is not measured against
+    /// its own surfaces.
+    fn floor_near(&self, x: f64, y: f64, z: f64, band: f64, ground: bool, skip: usize) -> Option<(f64, usize)> {
+        if !self.on {
+            return None;
+        }
+        let p = p2(x, y);
+        let b = self.cell_at(x, y);
+        let mut best: Option<(f64, usize)> = None;
+        for pass in 0..2 {
+            let list = if pass == 0 { &self.bins[b] } else { &self.wide };
+            for i in 0..list.len() {
+                let id = list[i];
+                if !self.up[id] || (!ground && self.sort[id] == 2) || self.elem[id] == skip {
+                    continue;
+                }
+                if let Some(h) = self.height(id, p) {
+                    if h <= z + band && h >= z - band {
+                        let take = match best {
+                            Some((w, _)) => h > w,
+                            None => true,
+                        };
+                        if take {
+                            best = Some((h, self.elem[id]));
+                        }
+                    }
+                }
+            }
+        }
+        best
+    }
+    /// The highest surface of one element at this point, within `band` of
+    /// `z`. Used to stand on the treads of a flight and nothing else.
+    fn own(&self, x: f64, y: f64, z: f64, band: f64, elem: usize) -> Option<f64> {
         if !self.on {
             return None;
         }
@@ -815,7 +858,7 @@ impl Deck {
             let list = if pass == 0 { &self.bins[b] } else { &self.wide };
             for i in 0..list.len() {
                 let id = list[i];
-                if !self.up[id] || (!ground && self.sort[id] == 2) {
+                if !self.up[id] || self.elem[id] != elem {
                     continue;
                 }
                 if let Some(h) = self.height(id, p) {
@@ -831,32 +874,107 @@ impl Deck {
         best
     }
     /// The lowest surface above `z`, within `reach`.
-    fn above(&self, x: f64, y: f64, z: f64, reach: f64) -> Option<f64> {
+    fn above(&self, x: f64, y: f64, z: f64, reach: f64, skip: usize) -> Option<(f64, usize)> {
         if !self.on {
             return None;
         }
         let p = p2(x, y);
         let b = self.cell_at(x, y);
-        let mut best: Option<f64> = None;
+        let mut best: Option<(f64, usize)> = None;
         for pass in 0..2 {
             let list = if pass == 0 { &self.bins[b] } else { &self.wide };
             for i in 0..list.len() {
                 let id = list[i];
-                if self.sort[id] == 2 {
+                if self.sort[id] == 2 || self.elem[id] == skip {
                     continue;
                 }
                 if let Some(h) = self.height(id, p) {
                     if h > z + 0.15 && h < z + reach {
-                        best = Some(match best {
-                            Some(w) => min(w, h),
-                            None => h,
-                        });
+                        let take = match best {
+                            Some((w, _)) => h < w,
+                            None => true,
+                        };
+                        if take {
+                            best = Some((h, self.elem[id]));
+                        }
                     }
                 }
             }
         }
         best
     }
+}
+
+/// One piece of a part: a box round a group of triangles that touch. A
+/// generator draws all the chairs of a room as one element, so the box of
+/// the element says nothing. The pieces say where the chairs are.
+struct Bit {
+    lump: usize,
+    elem: usize,
+    lo: V3,
+    hi: V3,
+}
+
+/// The pieces of the furniture and the columns, and where each part's pieces
+/// begin and end in the list.
+fn chunks(m: &Model, ls: &Vec<Lump>) -> (Vec<Bit>, Vec<(usize, usize, usize)>) {
+    let mut bits: Vec<Bit> = Vec::new();
+    let mut runs: Vec<(usize, usize, usize)> = Vec::new();
+    for i in 0..ls.len() {
+        let l = &ls[i];
+        if l.kind != Kind::Furniture && l.kind != Kind::Column {
+            continue;
+        }
+        let start = bits.len();
+        // A part drawn with more triangles than this is left as one box, and
+        // the box is all the test can say about it.
+        if l.tris > 4000 {
+            bits.push(Bit { lump: i, elem: l.elem, lo: l.lo, hi: l.hi });
+            runs.push((i, start, bits.len()));
+            continue;
+        }
+        let e = &m.elems[l.elem];
+        for r in e.ranges.iter() {
+            let q = &m.bufs[r.mat].pos;
+            let t = r.count / 3;
+            for k in 0..t {
+                let v = r.start + k * 3;
+                let (mut lo, mut hi) = (p3(1.0e18, 1.0e18, 1.0e18), p3(-1.0e18, -1.0e18, -1.0e18));
+                for c in 0..3 {
+                    let w = (v + c) * 3;
+                    let (x, y, z) = (q[w] as f64, q[w + 1] as f64, q[w + 2] as f64);
+                    lo = p3(min(lo.x, x), min(lo.y, y), min(lo.z, z));
+                    hi = p3(max(hi.x, x), max(hi.y, y), max(hi.z, z));
+                }
+                // Grown into the first piece it touches, or kept as a new
+                // one. Beyond 48 pieces the nearest one takes it, so that a
+                // part with many triangles still costs little.
+                let mut into = bits.len();
+                for b in start..bits.len() {
+                    let o = &bits[b];
+                    if lo.x <= o.hi.x + 0.06 && hi.x >= o.lo.x - 0.06 && lo.y <= o.hi.y + 0.06 && hi.y >= o.lo.y - 0.06 && lo.z <= o.hi.z + 0.06 && hi.z >= o.lo.z - 0.06 {
+                        into = b;
+                        break;
+                    }
+                }
+                if into == bits.len() && bits.len() - start >= 48 {
+                    into = start;
+                }
+                if into < bits.len() {
+                    let o = &mut bits[into];
+                    o.lo = p3(min(o.lo.x, lo.x), min(o.lo.y, lo.y), min(o.lo.z, lo.z));
+                    o.hi = p3(max(o.hi.x, hi.x), max(o.hi.y, hi.y), max(o.hi.z, hi.z));
+                } else {
+                    bits.push(Bit { lump: i, elem: l.elem, lo, hi });
+                }
+            }
+        }
+        if bits.len() == start {
+            bits.push(Bit { lump: i, elem: l.elem, lo: l.lo, hi: l.hi });
+        }
+        runs.push((i, start, bits.len()));
+    }
+    (bits, runs)
 }
 
 /// A large level face, for the test that looks for flicker.
@@ -908,16 +1026,21 @@ pub fn inspect(m: &Model) -> Report {
         p.note("the model has no doors".to_string());
     }
 
+    let (bits, runs) = chunks(m, &ls);
+    let mut net = Net::over(lo, hi, 96, bits.len());
+    for i in 0..bits.len() {
+        net.put(i, p2(bits[i].lo.x, bits[i].lo.y), p2(bits[i].hi.x, bits[i].hi.y));
+    }
     rooms(m, &mut p);
     wall_ends(m, &mut p);
-    doors(m, &ls, lo, hi, &mut p);
+    doors(m, &bits, &mut net, &mut p);
     reach(m, &ls, &mut p);
     stairs(m, &ls, &deck, &mut p);
     holes(m, &ls, &deck, &mut p);
     windows(m, &ls, lo, hi, &mut p);
     roofs(m, &deck, &mut p);
     stands(m, &ls, &land, deep, lo, hi, &mut p);
-    furniture(m, &ls, &deck, lo, hi, &mut p);
+    furniture(m, &ls, &bits, &runs, &mut net, &deck, lo, hi, &mut p);
     flicker(m, &ls, &mut p);
     agree(m, &ls, &mut p);
 
@@ -1036,6 +1159,26 @@ fn rooms(m: &Model, p: &mut Pad) {
             continue;
         }
         let edge = hull(&pts);
+        // The outline has to describe the storey before a room can be
+        // measured against it. Some generators draw a few lines only, for a
+        // lift shaft or a stair, and the outline is then far smaller than the
+        // rooms themselves. Measuring against it would call every room of the
+        // storey wrong, so the test says nothing instead.
+        let mut floor_area = 0.0;
+        let mut rooms_here = 0;
+        for i in 0..n {
+            if m.spaces[i].storey == *f {
+                floor_area += area_of(&m.spaces[i].corners);
+                rooms_here += 1;
+            }
+        }
+        if rooms_here == 0 {
+            continue;
+        }
+        if poly_area(&edge) < floor_area * 0.5 {
+            p.note(format!("the plan of storey {} covers {} m2, less than half the {} m2 of its rooms, so the rooms cannot be measured against it", f, n2(poly_area(&edge)), n2(floor_area)));
+            continue;
+        }
         // Half a wall, and half a metre more for an eaves line or a bay.
         let room = thick / 2.0 + 0.6;
         for i in 0..n {
@@ -1112,7 +1255,9 @@ fn wall_ends(m: &Model, p: &mut Pad) {
                     continue;
                 }
                 p.tried(T_CLOSED);
-                net.near(p2(q.x - 0.4, q.y - 0.4), p2(q.x + 0.4, q.y + 0.4), &mut got);
+                // Three metres, so that the finding can say how wide the gap
+                // really is instead of only that one was found.
+                net.near(p2(q.x - 3.0, q.y - 3.0), p2(q.x + 3.0, q.y + 3.0), &mut got);
                 let mut best = 1.0e18;
                 for x in 0..got.len() {
                     let j = got[x];
@@ -1127,9 +1272,13 @@ fn wall_ends(m: &Model, p: &mut Pad) {
                 // Walls that meet share a point to the millimetre, so 0.05 m
                 // is already a gap and not a rounding.
                 if best > 0.05 {
-                    let gap = if best > 1.0e17 { 0.0 } else { best };
+                    let (gap, how) = if best > 1.0e17 {
+                        (3.0, "no other wall stands within 3 m".to_string())
+                    } else {
+                        (best, format!("the nearest other wall is {} m away", n2(best)))
+                    };
                     p.fault(T_CLOSED, *f, "wall end".to_string(), p3(q.x, q.y, 0.0), gap, "m",
-                        format!("a wall ends at {} {} and the nearest other wall is {} m away", n2(q.x), n2(q.y), n2(gap)));
+                        format!("a wall ends at {} {} and {}", n2(q.x), n2(q.y), how));
                 }
             }
         }
@@ -1137,21 +1286,23 @@ fn wall_ends(m: &Model, p: &mut Pad) {
 }
 
 /// Doors: in a wall, between the rooms they name, and not blocked.
-fn doors(m: &Model, ls: &Vec<Lump>, lo: V2, hi: V2, p: &mut Pad) {
+fn doors(m: &Model, bits: &Vec<Bit>, net: &mut Net, p: &mut Pad) {
     if m.doors.is_empty() {
         return;
     }
     let n = m.spaces.len();
-    let mut furn: Vec<usize> = Vec::new();
-    for i in 0..ls.len() {
-        if ls[i].kind == Kind::Furniture || ls[i].kind == Kind::Column {
-            furn.push(i);
+    // Openings have to be drawn in the plan before a door can be measured
+    // against one. Several generators record their doors and draw no
+    // openings. That is a gap in what they report, and the test then says
+    // nothing rather than failing every door of the building.
+    let mut holes = 0;
+    for l in m.plan.iter() {
+        if l.kind == 2 || l.kind == 4 {
+            holes += 1;
         }
     }
-    let mut net = Net::over(lo, hi, 96, furn.len());
-    for i in 0..furn.len() {
-        let l = &ls[furn[i]];
-        net.put(i, p2(l.lo.x, l.lo.y), p2(l.hi.x, l.hi.y));
+    if holes == 0 {
+        p.note("no opening is drawn in the plan, so the doors cannot be measured against one".to_string());
     }
     let mut got: Vec<usize> = Vec::new();
     for d in m.doors.iter() {
@@ -1163,7 +1314,7 @@ fn doors(m: &Model, ls: &Vec<Lump>, lo: V2, hi: V2, p: &mut Pad) {
         // a wall, and the tests of the stairs look at it.
         let up = d.b < n && m.spaces[d.b].storey != sa.storey;
         let mut hold: Option<(V2, V2, f64)> = None;
-        if !m.plan.is_empty() && !up {
+        if holes > 0 && !up {
             p.tried(T_DOOR_WALL);
             let mut best = 1.0e18;
             for l in m.plan.iter() {
@@ -1213,7 +1364,7 @@ fn doors(m: &Model, ls: &Vec<Lump>, lo: V2, hi: V2, p: &mut Pad) {
             }
         }
         // Clear floor on both sides.
-        if !furn.is_empty() && !up {
+        if !bits.is_empty() && !up {
             p.tried(T_DOOR_CLEAR);
             let mut wall = p2(0.0, 1.0);
             if let Some((a, b, long)) = hold {
@@ -1224,29 +1375,32 @@ fn doors(m: &Model, ls: &Vec<Lump>, lo: V2, hi: V2, p: &mut Pad) {
             let out = p2(-wall.y, wall.x);
             let mut worst = 0.0;
             let mut place = p3(d.at.x, d.at.y, sa.level);
+            let mut what = 0;
             for side in 0..2 {
                 let k = if side == 0 { 1.0 } else { -1.0 };
                 let c = p2(d.at.x + out.x * k * 0.45, d.at.y + out.y * k * 0.45);
                 let half = max(d.width, 0.8) / 2.0;
                 net.near(p2(c.x - half, c.y - half), p2(c.x + half, c.y + half), &mut got);
                 for x in 0..got.len() {
-                    let l = &ls[furn[got[x]]];
-                    if l.hi.z < sa.level + 0.1 || l.lo.z > sa.level + 2.1 {
+                    let b = &bits[got[x]];
+                    if b.hi.z < sa.level + 0.1 || b.lo.z > sa.level + 2.1 {
                         continue;
                     }
-                    let over = min(l.hi.x, c.x + half) - max(l.lo.x, c.x - half);
-                    let deep = min(l.hi.y, c.y + half) - max(l.lo.y, c.y - half);
+                    let over = min(b.hi.x, c.x + half) - max(b.lo.x, c.x - half);
+                    let deep = min(b.hi.y, c.y + half) - max(b.lo.y, c.y - half);
                     let bite = min(over, deep);
                     if bite > worst {
                         worst = bite;
-                        place = p3((max(l.lo.x, c.x - half) + min(l.hi.x, c.x + half)) / 2.0, (max(l.lo.y, c.y - half) + min(l.hi.y, c.y + half)) / 2.0, sa.level);
+                        what = got[x];
+                        place = p3((max(b.lo.x, c.x - half) + min(b.hi.x, c.x + half)) / 2.0, (max(b.lo.y, c.y - half) + min(b.hi.y, c.y + half)) / 2.0, sa.level);
                     }
                 }
             }
             // A tenth of a metre: a skirting or a frame may reach that far.
             if worst > 0.1 {
+                let name = m.elems[bits[what].elem].name.clone();
                 p.fault(T_DOOR_CLEAR, sa.storey, format!("door from {}", sa.name), place, worst, "m",
-                    format!("something stands {} m into the floor kept clear at this door", n2(worst)));
+                    format!("{} stands {} m into the floor kept clear at this door", name, n2(worst)));
             }
         }
     }
@@ -1352,56 +1506,74 @@ fn stairs(m: &Model, ls: &Vec<Lump>, deck: &Deck, p: &mut Pad) {
         p.tried(T_STAIR_ENDS);
         let mut lost = 0;
         let mut place = p3(mid.x, mid.y, l.lo.z);
+        let mut word = String::new();
+        // The floor is looked for over the footprint of the flight and a
+        // little beyond it, and the surfaces of the flight itself are left
+        // out, so that a tread is not taken for the floor it should reach.
+        // A step of 0.4 m finds a landing 0.8 m across.
+        let reach = 1.2;
+        let step = max(max(wide, deep) / 10.0, 0.4);
         for end in 0..2 {
             let z = if end == 0 { l.lo.z } else { l.hi.z };
             let mut found = false;
-            for k in 0..12 {
-                let a = k as f64 / 12.0 * TAU;
-                let r = max(wide, deep) / 2.0 + 0.6;
-                let (x, y) = (mid.x + r * cos(a), mid.y + r * sin(a));
-                // Half a metre: a landing may lie a step below or above the
-                // last tread, and a slab is up to 0.3 m thick.
-                if deck.floor_near(x, y, z, 0.5, true).is_some() {
-                    found = true;
-                    break;
+            let mut x = l.lo.x - reach;
+            while x <= l.hi.x + reach && !found {
+                let mut y = l.lo.y - reach;
+                while y <= l.hi.y + reach {
+                    // Half a metre: a landing may lie a step below or above
+                    // the last tread, and a slab is up to 0.3 m thick.
+                    if deck.floor_near(x, y, z, 0.5, true, l.elem).is_some() {
+                        found = true;
+                        break;
+                    }
+                    y += step;
                 }
+                x += step;
             }
             if !found {
                 lost += 1;
                 place = p3(mid.x, mid.y, z);
+                if !word.is_empty() {
+                    word.push_str(" and ");
+                }
+                word.push_str(if end == 0 { "the foot" } else { "the head" });
             }
         }
         if lost > 0 {
             p.fault(T_STAIR_ENDS, storey, name.clone(), place, lost as f64, "ends",
-                format!("{} of the two ends of this flight land on nothing", lost));
+                format!("{} of this flight reaches no floor", word));
         }
         // Headroom: the lowest thing above the treads.
         p.tried(T_STAIR_HEAD);
         let mut least = 1.0e18;
         let mut worst = p3(mid.x, mid.y, l.lo.z);
-        let step = max(max(wide, deep) / 8.0, 0.3);
+        let mut over_what = String::new();
+        let fine = max(max(wide, deep) / 8.0, 0.3);
         let band = (l.hi.z - l.lo.z) / 2.0 + 0.2;
         let seat = (l.lo.z + l.hi.z) / 2.0;
-        let mut x = l.lo.x + step / 2.0;
+        let mut x = l.lo.x + fine / 2.0;
         while x < l.hi.x {
-            let mut y = l.lo.y + step / 2.0;
+            let mut y = l.lo.y + fine / 2.0;
             while y < l.hi.y {
-                if let Some(tread) = deck.floor_near(x, y, seat, band, false) {
-                    if let Some(over) = deck.above(x, y, tread + 0.1, 6.0) {
+                // The tread is read on the flight itself, not on whatever
+                // floor happens to pass over or under this point.
+                if let Some(tread) = deck.own(x, y, seat, band, l.elem) {
+                    if let Some((over, who)) = deck.above(x, y, tread + 0.1, 6.0, ANY) {
                         let clear = over - tread;
                         if clear < least {
                             least = clear;
                             worst = p3(x, y, tread);
+                            over_what = m.elems[who].name.clone();
                         }
                     }
                 }
-                y += step;
+                y += fine;
             }
-            x += step;
+            x += fine;
         }
         if least < 1.0e17 && least < 2.032 {
             p.fault(T_STAIR_HEAD, storey, name, worst, 2.032 - least, "m",
-                format!("{} m of headroom over the treads, and 2.032 m is asked for", n2(least)));
+                format!("{} m of headroom under the {} over the treads, and 2.032 m is asked for", n2(least), over_what));
         }
     }
 }
@@ -1431,7 +1603,7 @@ fn holes(m: &Model, ls: &Vec<Lump>, deck: &Deck, p: &mut Pad) {
         for q in pts.iter() {
             // A third of a metre: a floor finish or a slab may sit that far
             // from the level recorded for the room.
-            if deck.floor_near(q.x, q.y, s.level, 0.35, false).is_none() {
+            if deck.floor_near(q.x, q.y, s.level, 0.35, false, ANY).is_none() {
                 open += 1;
             }
         }
@@ -1604,7 +1776,7 @@ fn roofs(m: &Model, deck: &Deck, p: &mut Pad) {
         p.tried(T_ROOF);
         let mut bare = 0;
         for q in pts.iter() {
-            if deck.above(q.x, q.y, s.level + 0.2, 60.0).is_none() {
+            if deck.above(q.x, q.y, s.level + 0.2, 60.0, ANY).is_none() {
                 bare += 1;
             }
         }
@@ -1749,20 +1921,9 @@ fn stands(m: &Model, ls: &Vec<Lump>, land: &Land, base: f64, lo: V2, hi: V2, p: 
 }
 
 /// Furniture: on a floor, inside its room, clear of walls and of itself.
-fn furniture(m: &Model, ls: &Vec<Lump>, deck: &Deck, lo: V2, hi: V2, p: &mut Pad) {
-    let mut furn: Vec<usize> = Vec::new();
-    for i in 0..ls.len() {
-        if ls[i].kind == Kind::Furniture {
-            furn.push(i);
-        }
-    }
-    if furn.is_empty() {
+fn furniture(m: &Model, ls: &Vec<Lump>, bits: &Vec<Bit>, runs: &Vec<(usize, usize, usize)>, net: &mut Net, deck: &Deck, lo: V2, hi: V2, p: &mut Pad) {
+    if bits.is_empty() {
         return;
-    }
-    let mut net = Net::over(lo, hi, 96, furn.len());
-    for i in 0..furn.len() {
-        let l = &ls[furn[i]];
-        net.put(i, p2(l.lo.x, l.lo.y), p2(l.hi.x, l.hi.y));
     }
     let mut lines: Vec<usize> = Vec::new();
     for i in 0..m.plan.len() {
@@ -1777,84 +1938,125 @@ fn furniture(m: &Model, ls: &Vec<Lump>, deck: &Deck, lo: V2, hi: V2, p: &mut Pad
     }
     let mut got: Vec<usize> = Vec::new();
     let mut hit: Vec<usize> = Vec::new();
-    for i in 0..furn.len() {
-        let l = &ls[furn[i]];
+    for r in 0..runs.len() {
+        let (li, start, end) = runs[r];
+        let l = &ls[li];
+        if l.kind != Kind::Furniture {
+            continue;
+        }
         let name = m.elems[l.elem].name.clone();
         let storey = m.elems[l.elem].storey;
-        let mid = p2((l.lo.x + l.hi.x) / 2.0, (l.lo.y + l.hi.y) / 2.0);
+        // A part is measured piece by piece. All the chairs of a room are
+        // often one element, and the box round all of them says nothing
+        // about where any one chair stands.
         if deck.on && !hangs(&name) {
             p.tried(T_FURNISH_FLOOR);
-            // A quarter of a metre: a rug, a plinth or a thick carpet.
-            if deck.floor_near(mid.x, mid.y, l.lo.z, 0.25, true).is_none() {
-                let under = deck.floor_near(mid.x, mid.y, l.lo.z - 2.0, 2.0, true);
-                let drop = match under {
-                    Some(z) => l.lo.z - z,
+            let mut stood = 0;
+            let mut worst = 0.0;
+            let mut place = p3(l.lo.x, l.lo.y, l.lo.z);
+            for b in start..end {
+                let it = &bits[b];
+                let mid = p2((it.lo.x + it.hi.x) / 2.0, (it.lo.y + it.hi.y) / 2.0);
+                // A quarter of a metre: a rug, a plinth or a thick carpet.
+                if deck.floor_near(mid.x, mid.y, it.lo.z, 0.25, true, ANY).is_some() {
+                    stood += 1;
+                    continue;
+                }
+                let drop = match deck.floor_near(mid.x, mid.y, it.lo.z - 2.0, 2.0, true, ANY) {
+                    Some((z, _)) => it.lo.z - z,
                     None => 0.0,
                 };
-                p.fault(T_FURNISH_FLOOR, storey, name.clone(), p3(mid.x, mid.y, l.lo.z), drop, "m",
-                    "this stands on no floor".to_string());
+                if drop >= worst {
+                    worst = drop;
+                    place = p3(mid.x, mid.y, it.lo.z);
+                }
+            }
+            // Reported only when no piece of the part stands on a floor. One
+            // piece of many may be a shelf or a sconce drawn in the same
+            // element, and the test would then be guessing.
+            if stood == 0 {
+                p.fault(T_FURNISH_FLOOR, storey, name.clone(), place, worst, "m",
+                    "no piece of this stands on a floor".to_string());
             }
         }
         if !m.spaces.is_empty() {
             p.tried(T_FURNISH_ROOM);
             let mut best = 1.0e18;
-            for s in m.spaces.iter() {
-                if l.lo.z < s.level - 0.6 || l.lo.z > s.level + s.height + 0.2 {
-                    continue;
+            let mut place = p3(l.lo.x, l.lo.y, l.lo.z);
+            for b in start..end {
+                let it = &bits[b];
+                let mid = p2((it.lo.x + it.hi.x) / 2.0, (it.lo.y + it.hi.y) / 2.0);
+                let mut near = 1.0e18;
+                for s in m.spaces.iter() {
+                    if it.lo.z < s.level - 0.6 || it.lo.z > s.level + s.height + 0.2 {
+                        continue;
+                    }
+                    near = min(near, quad_dist(&s.corners, mid));
+                    if near <= 0.0 {
+                        break;
+                    }
                 }
-                best = min(best, quad_dist(&s.corners, mid));
-                if best <= 0.0 {
-                    break;
+                if near < best {
+                    best = near;
+                    place = p3(mid.x, mid.y, it.lo.z);
                 }
             }
             // A third of a metre: a bed head or a worktop may be set into a
-            // reveal and reach past the corners recorded for the room.
+            // reveal and reach past the corners recorded for the room. The
+            // nearest piece counts, for the same reason as above.
             if best > 0.35 && best < 1.0e17 {
-                p.fault(T_FURNISH_ROOM, storey, name.clone(), p3(mid.x, mid.y, l.lo.z), best, "m",
+                p.fault(T_FURNISH_ROOM, storey, name.clone(), place, best, "m",
                     format!("this stands {} m outside the nearest room", n2(best)));
             }
         }
         p.tried(T_FURNISH_CLASH);
         let mut worst = 0.0;
         let mut what = String::new();
-        net.near(p2(l.lo.x, l.lo.y), p2(l.hi.x, l.hi.y), &mut got);
-        for x in 0..got.len() {
-            let j = got[x];
-            if j <= i {
-                continue;
+        let mut place = p3(l.lo.x, l.lo.y, l.lo.z);
+        for b in start..end {
+            let it = &bits[b];
+            net.near(p2(it.lo.x, it.lo.y), p2(it.hi.x, it.hi.y), &mut got);
+            for x in 0..got.len() {
+                let o = &bits[got[x]];
+                // Pieces of one part are drawn to touch, so only other parts
+                // count, and each pair is looked at once.
+                if o.lump <= li || ls[o.lump].kind != Kind::Furniture {
+                    continue;
+                }
+                let dx = min(it.hi.x, o.hi.x) - max(it.lo.x, o.lo.x);
+                let dy = min(it.hi.y, o.hi.y) - max(it.lo.y, o.lo.y);
+                let dz = min(it.hi.z, o.hi.z) - max(it.lo.z, o.lo.z);
+                // A tenth of a metre in all three ways: less is a touch and
+                // not a clash, and a box is wider than the thing inside it.
+                let bite = min(min(dx, dy), dz);
+                if bite > 0.1 && bite > worst {
+                    worst = bite;
+                    what = m.elems[o.elem].name.clone();
+                    place = p3((max(it.lo.x, o.lo.x) + min(it.hi.x, o.hi.x)) / 2.0, (max(it.lo.y, o.lo.y) + min(it.hi.y, o.hi.y)) / 2.0, (max(it.lo.z, o.lo.z) + min(it.hi.z, o.hi.z)) / 2.0);
+                }
             }
-            let o = &ls[furn[j]];
-            let dx = min(l.hi.x, o.hi.x) - max(l.lo.x, o.lo.x);
-            let dy = min(l.hi.y, o.hi.y) - max(l.lo.y, o.lo.y);
-            let dz = min(l.hi.z, o.hi.z) - max(l.lo.z, o.lo.z);
-            // A tenth of a metre in all three ways: less is a touch and not a
-            // clash, and a box is wider than the thing inside it.
-            let bite = min(min(dx, dy), dz);
-            if bite > 0.1 && bite > worst {
-                worst = bite;
-                what = m.elems[o.elem].name.clone();
-            }
-        }
-        wallnet.near(p2(l.lo.x, l.lo.y), p2(l.hi.x, l.hi.y), &mut hit);
-        for x in 0..hit.len() {
-            let line = &m.plan[lines[hit[x]]];
-            if line.storey != storey {
-                continue;
-            }
-            let half = line.t / 2.0;
-            let away = seg_box(p2(l.lo.x, l.lo.y), p2(l.hi.x, l.hi.y), line.a, line.b);
-            if away >= half {
-                continue;
-            }
-            let bite = half - away;
-            if bite > 0.1 && bite > worst {
-                worst = bite;
-                what = "a wall".to_string();
+            wallnet.near(p2(it.lo.x, it.lo.y), p2(it.hi.x, it.hi.y), &mut hit);
+            for x in 0..hit.len() {
+                let line = &m.plan[lines[hit[x]]];
+                if line.storey != storey {
+                    continue;
+                }
+                let half = line.t / 2.0;
+                let away = seg_box(p2(it.lo.x, it.lo.y), p2(it.hi.x, it.hi.y), line.a, line.b);
+                if away >= half {
+                    continue;
+                }
+                let bite = half - away;
+                if bite > 0.1 && bite > worst {
+                    worst = bite;
+                    what = "a wall".to_string();
+                    place = p3((it.lo.x + it.hi.x) / 2.0, (it.lo.y + it.hi.y) / 2.0, it.lo.z);
+                }
             }
         }
         if worst > 0.1 {
             let into = if what.is_empty() { "something".to_string() } else { what };
-            p.fault(T_FURNISH_CLASH, storey, name, p3(mid.x, mid.y, l.lo.z), worst, "m",
+            p.fault(T_FURNISH_CLASH, storey, name, place, worst, "m",
                 format!("this cuts {} m into {}", n2(worst), into));
         }
     }
@@ -1923,7 +2125,13 @@ fn flicker(m: &Model, ls: &Vec<Lump>, p: &mut Pad) {
             }
             let dx = min(faces[i].hi.x, faces[j].hi.x) - max(faces[i].lo.x, faces[j].lo.x);
             let dy = min(faces[i].hi.y, faces[j].hi.y) - max(faces[i].lo.y, faces[j].lo.y);
-            if dx > 0.2 && dy > 0.2 {
+            // Half a metre each way and a square metre in all. Two walls that
+            // meet at a corner share the corner itself, which is as wide as
+            // the walls are thick, and that overlap is how the generator
+            // builds a corner, not a fault. Above a square metre the two
+            // faces are a floor over a floor, or a roof over a roof, and a
+            // person sees them fight.
+            if dx > 0.5 && dy > 0.5 && dx * dy > 1.0 {
                 let cx = (max(faces[i].lo.x, faces[j].lo.x) + min(faces[i].hi.x, faces[j].hi.x)) / 2.0;
                 let cy = (max(faces[i].lo.y, faces[j].lo.y) + min(faces[i].hi.y, faces[j].hi.y)) / 2.0;
                 let z = faces[i].z as f64 / 1000.0;
