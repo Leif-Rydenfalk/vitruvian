@@ -1,0 +1,28 @@
+Doric temple: 23326 triangles, 41 elements, 0 rooms
+24 tests: 6 passed, 0 failed, 18 not applicable, 0 never checked
+note: the model has no rooms, so only the tests of the solid apply
+note: the model has no doors
+room.overlap     not applicable        0 of      0 looked at   Two rooms on one storey do not share floor
+room.inside      not applicable        0 of      0 looked at   Every room lies within the walls of its storey
+room.area        not applicable        0 of      0 looked at   The area recorded for a room is the area of its corners
+wall.closed      passed                0 of     12 looked at   The outside walls close the storey
+door.wall        not applicable        0 of      0 looked at   Every door sits in a wall opening of its storey
+door.between     not applicable        0 of      0 looked at   Every door lies between the two rooms it names
+door.clear       not applicable        0 of      0 looked at   Floor is kept clear in front of a door on both sides
+room.reach       not applicable        0 of      0 looked at   Every room can be reached from outside
+stair.ends       passed                0 of      1 looked at   A stair lands on real floor at both ends
+stair.head       passed                0 of      1 looked at   Headroom over a stair is at least 2.032 m
+floor.guard      not applicable        0 of      0 looked at   A hole in a floor has a guard round it
+window.wall      not applicable        0 of      0 looked at   A window sits in an outside wall
+window.air       not applicable        0 of      0 looked at   A window looks at open air, not at a wall within 1.5 m
+roof.over        not applicable        0 of      0 looked at   Every room on the top storey has a roof over it
+furnish.room     not applicable        0 of      0 looked at   Furniture stands inside a room
+part.stands      passed                0 of     38 looked at   Every solid part rests on the ground or on another part
+slab.bears       passed                0 of      1 looked at   A slab has something under its edges and its middle
+furnish.floor    not applicable        0 of      0 looked at   Furniture that does not hang stands on a floor
+furnish.clash    not applicable        0 of      0 looked at   Furniture does not cut a wall or other furniture
+face.flicker     passed                0 of    228 looked at   No two large faces of different parts lie in one plane and overlap
+say.door         not applicable        0 of      0 looked at   The door width recorded is the opening measured in the plan
+say.stair        not applicable        0 of      0 looked at   The riser recorded is the riser measured on the treads
+say.corridor     not applicable        0 of      0 looked at   The corridor width recorded is the width of the corridor rooms
+say.height       not applicable        0 of      0 looked at   The storey height recorded is the step between storey levels

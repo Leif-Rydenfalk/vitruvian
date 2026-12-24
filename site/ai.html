@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vitruvian for AI systems</title>
+<style>
+  body { max-width: 68ch; margin: 0 auto; padding: 48px 20px 80px; font: 17px/1.55 system-ui, sans-serif; color: #14181c; background: #fff; }
+  h1 { font-size: 34px; line-height: 1.1; margin: 0 0 14px; }
+  h2 { font-size: 20px; margin: 36px 0 8px; }
+  pre { background: #eef1f3; padding: 12px 14px; overflow-x: auto; font-size: 14px; }
+  a { color: #0b57a4; }
+  dt { font-weight: 640; } dd { margin: 0 0 10px; }
+</style>
+</head>
+<body>
+<h1>Let your AI design buildings</h1>
+<p>Vitruvian designs houses, estates, towers, bridges, cities and space structures from a short request, and measures them against building rules. Any AI system that speaks MCP can use it. It needs no account.</p>
+<h2>Connect</h2>
+<p>Add this address as a remote MCP server (streamable HTTP) in Claude, ChatGPT, Cursor, Gemini CLI or another client:</p>
+<pre>https://ce-net.com/vitruvian/mcp</pre>
+<p>In Claude Code:</p>
+<pre>claude mcp add --transport http vitruvian https://ce-net.com/vitruvian/mcp</pre>
+<h2>Tools</h2>
+<dl>
+<dt>catalogue</dt><dd>Every kind of architecture, its dials and its design moves.</dd>
+<dt>design</dt><dd>One design: rooms, sizes, rule checks, a 3D link and files.</dd>
+<dt>ideas</dt><dd>Up to six designs for one request.</dd>
+<dt>living</dt><dd>A simulated day in a house. The habits are assumed.</dd>
+</dl>
+<h2>Without MCP</h2>
+<p>The same tools answer to plain web addresses, and files come in IFC, DXF, USD, gbXML, CityJSON, STL, OBJ, SVG, CSV and a report.</p>
+<pre>https://ce-net.com/vitruvian/api/design?kind=estate&amp;seed=3
+https://ce-net.com/vitruvian/api/file?kind=estate&amp;seed=3&amp;format=ifc</pre>
+<p>These are design studies. They are not permit checks. The structure is a first sizing, and a licensed engineer, a licensed architect and the authority must approve it before anything is built.</p>
+<p><a href="./">Open the generator</a>, <a href="https://github.com/Leif-Rydenfalk/vitruvian">read the code</a>, or see <a href="https://ce-net.com/mcp">the rest of ce-net for AI systems</a>.</p>
+</body>
+</html>

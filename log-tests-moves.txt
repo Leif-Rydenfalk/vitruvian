@@ -1,0 +1,1400 @@
+   Compiling vitruvian v0.1.0 (/home/runner/work/vitruvian/vitruvian/core)
+warning: unnecessary parentheses around assigned value
+   --> core/src/quarter.rs:596:29
+    |
+596 |                     let y = (1.8 + 6.0 * j as f64);
+    |                             ^                    ^
+    |
+    = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default
+help: remove these parentheses
+    |
+596 -                     let y = (1.8 + 6.0 * j as f64);
+596 +                     let y = 1.8 + 6.0 * j as f64;
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:618:36
+    |
+618 |                 m.cube(d.frame, a, (deep - 0.5), z, a + 0.2, (deep), z + clear);
+    |                                    ^          ^
+    |
+help: remove these parentheses
+    |
+618 -                 m.cube(d.frame, a, (deep - 0.5), z, a + 0.2, (deep), z + clear);
+618 +                 m.cube(d.frame, a, deep - 0.5, z, a + 0.2, (deep), z + clear);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:618:62
+    |
+618 |                 m.cube(d.frame, a, (deep - 0.5), z, a + 0.2, (deep), z + clear);
+    |                                                              ^    ^
+    |
+help: remove these parentheses
+    |
+618 -                 m.cube(d.frame, a, (deep - 0.5), z, a + 0.2, (deep), z + clear);
+618 +                 m.cube(d.frame, a, (deep - 0.5), z, a + 0.2, deep, z + clear);
+    |
+
+warning: unnecessary parentheses around assigned value
+   --> core/src/quarter.rs:625:29
+    |
+625 |                     let y = (1.6 + 1.05 * k as f64);
+    |                             ^                     ^
+    |
+help: remove these parentheses
+    |
+625 -                     let y = (1.6 + 1.05 * k as f64);
+625 +                     let y = 1.6 + 1.05 * k as f64;
+    |
+
+warning: unnecessary parentheses around assigned value
+   --> core/src/quarter.rs:647:29
+    |
+647 |                     let y = (1.6 + 4.5 * j as f64);
+    |                             ^                    ^
+    |
+help: remove these parentheses
+    |
+647 -                     let y = (1.6 + 4.5 * j as f64);
+647 +                     let y = 1.6 + 4.5 * j as f64;
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:665:43
+    |
+665 |                 m.cube(Mat::DarkMetal, x, (deep - 0.6), z + 0.07, x + 1.05, (deep - 0.1), z + 1.7);
+    |                                           ^          ^
+    |
+help: remove these parentheses
+    |
+665 -                 m.cube(Mat::DarkMetal, x, (deep - 0.6), z + 0.07, x + 1.05, (deep - 0.1), z + 1.7);
+665 +                 m.cube(Mat::DarkMetal, x, deep - 0.6, z + 0.07, x + 1.05, (deep - 0.1), z + 1.7);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:665:77
+    |
+665 |                 m.cube(Mat::DarkMetal, x, (deep - 0.6), z + 0.07, x + 1.05, (deep - 0.1), z + 1.7);
+    |                                                                             ^          ^
+    |
+help: remove these parentheses
+    |
+665 -                 m.cube(Mat::DarkMetal, x, (deep - 0.6), z + 0.07, x + 1.05, (deep - 0.1), z + 1.7);
+665 +                 m.cube(Mat::DarkMetal, x, (deep - 0.6), z + 0.07, x + 1.05, deep - 0.1, z + 1.7);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:668:54
+    |
+668 |                     m.cube(Mat::Whitewash, u - 0.05, (deep - 1.1), z + 0.07, u + 0.05, (deep - 0.9), z + 0.4);
+    |                                                      ^          ^
+    |
+help: remove these parentheses
+    |
+668 -                     m.cube(Mat::Whitewash, u - 0.05, (deep - 1.1), z + 0.07, u + 0.05, (deep - 0.9), z + 0.4);
+668 +                     m.cube(Mat::Whitewash, u - 0.05, deep - 1.1, z + 0.07, u + 0.05, (deep - 0.9), z + 0.4);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:668:88
+    |
+668 |                     m.cube(Mat::Whitewash, u - 0.05, (deep - 1.1), z + 0.07, u + 0.05, (deep - 0.9), z + 0.4);
+    |                                                                                        ^          ^
+    |
+help: remove these parentheses
+    |
+668 -                     m.cube(Mat::Whitewash, u - 0.05, (deep - 1.1), z + 0.07, u + 0.05, (deep - 0.9), z + 0.4);
+668 +                     m.cube(Mat::Whitewash, u - 0.05, (deep - 1.1), z + 0.07, u + 0.05, deep - 0.9, z + 0.4);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:674:31
+    |
+674 |                 m.sofa(x, min((1.4), (2.2)), z, 1.6);
+    |                               ^   ^
+    |
+help: remove these parentheses
+    |
+674 -                 m.sofa(x, min((1.4), (2.2)), z, 1.6);
+674 +                 m.sofa(x, min(1.4, (2.2)), z, 1.6);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:674:38
+    |
+674 |                 m.sofa(x, min((1.4), (2.2)), z, 1.6);
+    |                                      ^   ^
+    |
+help: remove these parentheses
+    |
+674 -                 m.sofa(x, min((1.4), (2.2)), z, 1.6);
+674 +                 m.sofa(x, min((1.4), 2.2), z, 1.6);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:692:65
+    |
+692 |                 m.table(lerp(x0 + 1.0, x1 - 3.0, i as f64), min((0.9), (2.3)), z, 2.4, 1.1, 4);
+    |                                                                 ^   ^
+    |
+help: remove these parentheses
+    |
+692 -                 m.table(lerp(x0 + 1.0, x1 - 3.0, i as f64), min((0.9), (2.3)), z, 2.4, 1.1, 4);
+692 +                 m.table(lerp(x0 + 1.0, x1 - 3.0, i as f64), min(0.9, (2.3)), z, 2.4, 1.1, 4);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:692:72
+    |
+692 |                 m.table(lerp(x0 + 1.0, x1 - 3.0, i as f64), min((0.9), (2.3)), z, 2.4, 1.1, 4);
+    |                                                                        ^   ^
+    |
+help: remove these parentheses
+    |
+692 -                 m.table(lerp(x0 + 1.0, x1 - 3.0, i as f64), min((0.9), (2.3)), z, 2.4, 1.1, 4);
+692 +                 m.table(lerp(x0 + 1.0, x1 - 3.0, i as f64), min((0.9), 2.3), z, 2.4, 1.1, 4);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:704:51
+    |
+704 | ...   m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+    |                                         ^          ^
+    |
+help: remove these parentheses
+    |
+704 -                 m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+704 +                 m.cube(Mat::Worktop, a + 0.1, min(deep - 3.6, (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:704:65
+    |
+704 | ...   m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+    |                                                       ^          ^
+    |
+help: remove these parentheses
+    |
+704 -                 m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+704 +                 m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), deep - 3.2), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:704:103
+    |
+704 | ...   m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+    |                                                                                             ^          ^
+    |
+help: remove these parentheses
+    |
+704 -                 m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+704 +                 m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max(deep - 3.6, (deep - 3.2)), z + 1.05);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:704:117
+    |
+704 | ...   m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+    |                                                                                                           ^          ^
+    |
+help: remove these parentheses
+    |
+704 -                 m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+704 +                 m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), deep - 3.2), z + 1.05);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:705:44
+    |
+705 |                 m.cube(Mat::Lamp, a + 0.5, (deep - 3.3), z + 2.3, b - 0.5, (deep - 3.1), z + 2.45);
+    |                                            ^          ^
+    |
+help: remove these parentheses
+    |
+705 -                 m.cube(Mat::Lamp, a + 0.5, (deep - 3.3), z + 2.3, b - 0.5, (deep - 3.1), z + 2.45);
+705 +                 m.cube(Mat::Lamp, a + 0.5, deep - 3.3, z + 2.3, b - 0.5, (deep - 3.1), z + 2.45);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:705:76
+    |
+705 |                 m.cube(Mat::Lamp, a + 0.5, (deep - 3.3), z + 2.3, b - 0.5, (deep - 3.1), z + 2.45);
+    |                                                                            ^          ^
+    |
+help: remove these parentheses
+    |
+705 -                 m.cube(Mat::Lamp, a + 0.5, (deep - 3.3), z + 2.3, b - 0.5, (deep - 3.1), z + 2.45);
+705 +                 m.cube(Mat::Lamp, a + 0.5, (deep - 3.3), z + 2.3, b - 0.5, deep - 3.1, z + 2.45);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:706:48
+    |
+706 |                 m.cube(Mat::SignBlue, a + 0.6, (deep - 3.35), z + 2.5, b - 0.6, (deep - 3.3), z + 2.85);
+    |                                                ^           ^
+    |
+help: remove these parentheses
+    |
+706 -                 m.cube(Mat::SignBlue, a + 0.6, (deep - 3.35), z + 2.5, b - 0.6, (deep - 3.3), z + 2.85);
+706 +                 m.cube(Mat::SignBlue, a + 0.6, deep - 3.35, z + 2.5, b - 0.6, (deep - 3.3), z + 2.85);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:706:81
+    |
+706 |                 m.cube(Mat::SignBlue, a + 0.6, (deep - 3.35), z + 2.5, b - 0.6, (deep - 3.3), z + 2.85);
+    |                                                                                 ^          ^
+    |
+help: remove these parentheses
+    |
+706 -                 m.cube(Mat::SignBlue, a + 0.6, (deep - 3.35), z + 2.5, b - 0.6, (deep - 3.3), z + 2.85);
+706 +                 m.cube(Mat::SignBlue, a + 0.6, (deep - 3.35), z + 2.5, b - 0.6, deep - 3.3, z + 2.85);
+    |
+
+warning: unnecessary parentheses around assigned value
+   --> core/src/quarter.rs:714:29
+    |
+714 |                     let y = (1.0 + 2.6 * j as f64);
+    |                             ^                    ^
+    |
+help: remove these parentheses
+    |
+714 -                     let y = (1.0 + 2.6 * j as f64);
+714 +                     let y = 1.0 + 2.6 * j as f64;
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:725:44
+    |
+725 |             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+    |                                            ^          ^
+    |
+help: remove these parentheses
+    |
+725 -             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+725 +             m.cube(Mat::Oak, x0 + 0.4, min(deep - 0.4, (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:725:58
+    |
+725 |             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+    |                                                          ^          ^
+    |
+help: remove these parentheses
+    |
+725 -             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+725 +             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), deep - 0.1), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:725:97
+    |
+725 |             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+    |                                                                                                 ^          ^
+    |
+help: remove these parentheses
+    |
+725 -             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+725 +             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max(deep - 0.4, (deep - 0.1)), z + 2.3);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:725:111
+    |
+725 |             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+    |                                                                                                               ^          ^
+    |
+help: remove these parentheses
+    |
+725 -             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+725 +             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), deep - 0.1), z + 2.3);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:728:52
+    |
+728 | ...   m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (de...
+    |                                          ^           ^
+    |
+help: remove these parentheses
+    |
+728 -                 m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+728 +                 m.cube(Mat::Ceramic, x0 + 0.5, min(deep - 0.55, (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:728:67
+    |
+728 | ...   m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (de...
+    |                                                         ^           ^
+    |
+help: remove these parentheses
+    |
+728 -                 m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+728 +                 m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), deep - 0.45), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:728:124
+    |
+728 | ...   m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (de...
+    |                                                                                                                  ^           ^
+    |
+help: remove these parentheses
+    |
+728 -                 m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+728 +                 m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max(deep - 0.55, (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:728:139
+    |
+728 | ... z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+    |                                                             ^           ^
+    |
+help: remove these parentheses
+    |
+728 -                 m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+728 +                 m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), deep - 0.45), z + 1.1 + 0.45 * k as f64);
+    |
+
+warning: unnecessary parentheses around assigned value
+   --> core/src/quarter.rs:737:29
+    |
+737 |                     let y = (0.9 + 2.3 * j as f64);
+    |                             ^                    ^
+    |
+help: remove these parentheses
+    |
+737 -                     let y = (0.9 + 2.3 * j as f64);
+737 +                     let y = 0.9 + 2.3 * j as f64;
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:744:39
+    |
+744 | ...   m.lathe(Mat::Lamp, x, (1.3), &[(0.0, z + clear - 1.5), (0.14, z + clear - 1.35), (0.0, z + clear - 1.3)], 8, 0.0, TAU, 1);
+    |                             ^   ^
+    |
+help: remove these parentheses
+    |
+744 -                 m.lathe(Mat::Lamp, x, (1.3), &[(0.0, z + clear - 1.5), (0.14, z + clear - 1.35), (0.0, z + clear - 1.3)], 8, 0.0, TAU, 1);
+744 +                 m.lathe(Mat::Lamp, x, 1.3, &[(0.0, z + clear - 1.5), (0.14, z + clear - 1.35), (0.0, z + clear - 1.3)], 8, 0.0, TAU, 1);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:745:43
+    |
+745 |                 m.cube(d.metal, x - 0.01, (1.29), z + clear - 1.3, x + 0.01, (1.31), z + clear - 0.22);
+    |                                           ^    ^
+    |
+help: remove these parentheses
+    |
+745 -                 m.cube(d.metal, x - 0.01, (1.29), z + clear - 1.3, x + 0.01, (1.31), z + clear - 0.22);
+745 +                 m.cube(d.metal, x - 0.01, 1.29, z + clear - 1.3, x + 0.01, (1.31), z + clear - 0.22);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:745:78
+    |
+745 |                 m.cube(d.metal, x - 0.01, (1.29), z + clear - 1.3, x + 0.01, (1.31), z + clear - 0.22);
+    |                                                                              ^    ^
+    |
+help: remove these parentheses
+    |
+745 -                 m.cube(d.metal, x - 0.01, (1.29), z + clear - 1.3, x + 0.01, (1.31), z + clear - 0.22);
+745 +                 m.cube(d.metal, x - 0.01, (1.29), z + clear - 1.3, x + 0.01, 1.31, z + clear - 0.22);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:769:51
+    |
+769 | ...   m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep -...
+    |                                         ^          ^
+    |
+help: remove these parentheses
+    |
+769 -                 m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+769 +                 m.cube(Mat::Fabric, x0 + 0.3, min(deep - 0.4, (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:769:65
+    |
+769 | ...   m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep -...
+    |                                                       ^          ^
+    |
+help: remove these parentheses
+    |
+769 -                 m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+769 +                 m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), deep - 0.3), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:769:121
+    |
+769 | ...   m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep -...
+    |                                                                                                               ^          ^
+    |
+help: remove these parentheses
+    |
+769 -                 m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+769 +                 m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max(deep - 0.4, (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:769:135
+    |
+769 | ...), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+    |                                                              ^          ^
+    |
+help: remove these parentheses
+    |
+769 -                 m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+769 +                 m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), deep - 0.3), z + 0.9 + 0.5 * k as f64);
+    |
+
+warning: unnecessary parentheses around assigned value
+   --> core/src/quarter.rs:778:29
+    |
+778 |                     let y = (2.6 + 2.8 * j as f64);
+    |                             ^                    ^
+    |
+help: remove these parentheses
+    |
+778 -                     let y = (2.6 + 2.8 * j as f64);
+778 +                     let y = 2.6 + 2.8 * j as f64;
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:806:43
+    |
+806 |             m.cube(Mat::Screen, tx + 0.6, (1.2), z + 1.02, tx + 0.95, (1.25), z + 1.35);
+    |                                           ^   ^
+    |
+help: remove these parentheses
+    |
+806 -             m.cube(Mat::Screen, tx + 0.6, (1.2), z + 1.02, tx + 0.95, (1.25), z + 1.35);
+806 +             m.cube(Mat::Screen, tx + 0.6, 1.2, z + 1.02, tx + 0.95, (1.25), z + 1.35);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:806:71
+    |
+806 |             m.cube(Mat::Screen, tx + 0.6, (1.2), z + 1.02, tx + 0.95, (1.25), z + 1.35);
+    |                                                                       ^    ^
+    |
+help: remove these parentheses
+    |
+806 -             m.cube(Mat::Screen, tx + 0.6, (1.2), z + 1.02, tx + 0.95, (1.25), z + 1.35);
+806 +             m.cube(Mat::Screen, tx + 0.6, (1.2), z + 1.02, tx + 0.95, 1.25, z + 1.35);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:812:47
+    |
+812 |                 m.cube(Mat::Plaster, x + 0.3, (0.55), z + 0.45, x + 0.5, (0.75), z + 1.9);
+    |                                               ^    ^
+    |
+help: remove these parentheses
+    |
+812 -                 m.cube(Mat::Plaster, x + 0.3, (0.55), z + 0.45, x + 0.5, (0.75), z + 1.9);
+812 +                 m.cube(Mat::Plaster, x + 0.3, 0.55, z + 0.45, x + 0.5, (0.75), z + 1.9);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:812:74
+    |
+812 |                 m.cube(Mat::Plaster, x + 0.3, (0.55), z + 0.45, x + 0.5, (0.75), z + 1.9);
+    |                                                                          ^    ^
+    |
+help: remove these parentheses
+    |
+812 -                 m.cube(Mat::Plaster, x + 0.3, (0.55), z + 0.45, x + 0.5, (0.75), z + 1.9);
+812 +                 m.cube(Mat::Plaster, x + 0.3, (0.55), z + 0.45, x + 0.5, 0.75, z + 1.9);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:814:47
+    |
+814 |                 m.cube(Mat::Fabric, x + 0.18, (0.45), z + 1.0, x + 0.62, (0.85), z + 1.65);
+    |                                               ^    ^
+    |
+help: remove these parentheses
+    |
+814 -                 m.cube(Mat::Fabric, x + 0.18, (0.45), z + 1.0, x + 0.62, (0.85), z + 1.65);
+814 +                 m.cube(Mat::Fabric, x + 0.18, 0.45, z + 1.0, x + 0.62, (0.85), z + 1.65);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:814:74
+    |
+814 |                 m.cube(Mat::Fabric, x + 0.18, (0.45), z + 1.0, x + 0.62, (0.85), z + 1.65);
+    |                                                                          ^    ^
+    |
+help: remove these parentheses
+    |
+814 -                 m.cube(Mat::Fabric, x + 0.18, (0.45), z + 1.0, x + 0.62, (0.85), z + 1.65);
+814 +                 m.cube(Mat::Fabric, x + 0.18, (0.45), z + 1.0, x + 0.62, 0.85, z + 1.65);
+    |
+
+warning: value assigned to `peak` is never read
+   --> core/src/arcology.rs:217:20
+    |
+217 |     let mut peak = (p3(0.0, 0.0, h), r * 0.2);
+    |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+275 |             peak = (p3(0.0, 0.0, h), fat * 3.0);
+    |             ----------------------------------- `peak` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `i`
+   --> core/src/chamber.rs:332:17
+    |
+332 |             for i in 0..26 {
+    |                 ^ help: if this is intentional, prefix it with an underscore: `_i`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `i`
+   --> core/src/chamber.rs:368:25
+    |
+368 |                     for i in 0..12 {
+    |                         ^ help: if this is intentional, prefix it with an underscore: `_i`
+
+warning: variable does not need to be mutable
+   --> core/src/folk.rs:177:13
+    |
+177 |     let mut inside = |m: &mut Model, a: V2, b: V2, i: usize, j: usize| {
+    |         ----^^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `x`
+   --> core/src/keep.rs:156:14
+    |
+156 |         let (x, y, r) = (x * k, y * k, r * k);
+    |              ^ help: if this is intentional, prefix it with an underscore: `_x`
+
+warning: variable does not need to be mutable
+   --> core/src/kit.rs:584:17
+    |
+584 |         let mut ring = |md: &mut Model, out: f64, z0: f64, z1: f64| {
+    |             ----^^^^
+    |             |
+    |             help: remove this `mut`
+
+warning: value assigned to `free` is never read
+   --> core/src/blend.rs:219:13
+    |
+219 |             free -= l;
+    |             ^^^^^^^^^
+    |
+    = help: maybe it is overwritten before being read?
+
+warning: value assigned to `door_x` is never read
+   --> core/src/planned.rs:905:17
+    |
+905 |                 door_x = mid;
+    |                 ^^^^^^^^^^^^
+    |
+    = help: maybe it is overwritten before being read?
+
+warning: unused variable: `d`
+   --> core/src/quarter.rs:917:24
+    |
+917 | fn core(m: &mut Model, d: &Dress, x: f64, side: f64, z: f64, clear: f64, rise: f64, top: bool, down: bool, mall: usize) -> (usize, ...
+    |                        ^ help: if this is intentional, prefix it with an underscore: `_d`
+
+warning: variable does not need to be mutable
+   --> core/src/site.rs:260:13
+    |
+260 |     let mut band = |m: &mut Model, mat: Mat, v0: f64, v1: f64, z: f64, dash: usize| {
+    |         ----^^^^
+    |         |
+    |         help: remove this `mut`
+
+warning: function `pew` is never used
+   --> core/src/court.rs:314:4
+    |
+314 | fn pew(m: &mut Model, x: f64, y: f64, z: f64, w: f64) {
+    |    ^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `DGATE` is never used
+    --> core/src/dread.rs:1170:7
+     |
+1170 | const DGATE: usize = 6;
+     |       ^^^^^
+
+warning: constant `SHAFT` is never used
+   --> core/src/quarter.rs:166:7
+    |
+166 | const SHAFT: f64 = 3.1;
+    |       ^^^^^
+
+warning: fields `room` and `back` are never read
+   --> core/src/quarter.rs:380:5
+    |
+373 | struct Unit {
+    |        ---- fields in this struct
+...
+380 |     room: usize,
+    |     ^^^^
+381 |     /// Whether a door at the back reaches the service corridor.
+382 |     back: bool,
+    |     ^^^^
+
+warning: `vitruvian` (lib test) generated 59 warnings (14 duplicates) (run `cargo fix --lib -p vitruvian --tests` to apply 45 suggestions)
+warning: `vitruvian` (lib) generated 59 warnings (45 duplicates) (run `cargo fix --lib -p vitruvian` to apply 7 suggestions)
+warning: `vitruvian` (lib) generated 59 warnings (59 duplicates)
+warning: function `once` is never used
+   --> core/src/catalogue.rs:705:8
+    |
+705 | pub fn once(spec: &Spec) -> Option<Model> {
+    |        ^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `again` is never used
+   --> core/src/catalogue.rs:710:8
+    |
+710 | pub fn again(m: &mut Model, spec: &Spec) {
+    |        ^^^^^
+
+warning: function `pew` is never used
+   --> core/src/court.rs:314:4
+    |
+314 | fn pew(m: &mut Model, x: f64, y: f64, z: f64, w: f64) {
+    |    ^^^
+
+warning: method `spent` is never used
+  --> core/src/decor.rs:84:12
+   |
+74 | impl Purse {
+   | ---------- method in this implementation
+...
+84 |     pub fn spent(&self, m: &Model) -> usize {
+   |            ^^^^^
+
+warning: function `sprig` is never used
+    --> core/src/decor.rs:1598:8
+     |
+1598 | pub fn sprig(m: &mut Model, x: f64, y: f64, z: f64, h: f64) {
+     |        ^^^^^
+
+warning: field `wf` is never read
+   --> core/src/dread.rs:145:9
+    |
+133 | pub struct Shape {
+    |            ----- field in this struct
+...
+145 |     pub wf: f64,
+    |         ^^
+
+warning: function `catalogue_json` is never used
+  --> core/src/export.rs:52:8
+   |
+52 | pub fn catalogue_json() -> String {
+   |        ^^^^^^^^^^^^^^
+
+warning: method `free` is never used
+   --> core/src/furnish.rs:207:12
+    |
+157 | impl Room {
+    | --------- method in this implementation
+...
+207 |     pub fn free(&self) -> f64 {
+    |            ^^^^
+
+warning: function `range_cooker` is never used
+    --> core/src/furnish.rs:1628:8
+     |
+1628 | pub fn range_cooker(m: &mut Model, w: f64, f: &Feel) {
+     |        ^^^^^^^^^^^^
+
+warning: function `stove` is never used
+    --> core/src/furnish.rs:1919:8
+     |
+1919 | pub fn stove(m: &mut Model, f: &Feel, h: f64) {
+     |        ^^^^^
+
+warning: function `skirting` is never used
+    --> core/src/furnish.rs:3397:8
+     |
+3397 | pub fn skirting(m: &mut Model, room: &Room, mat: Mat, h: f64) {
+     |        ^^^^^^^^
+
+warning: field `id` is never read
+  --> core/src/grammar.rs:12:9
+   |
+11 | pub struct Grammar {
+   |            ------- field in this struct
+12 |     pub id: &'static str,
+   |         ^^
+
+warning: field `source` is never read
+  --> core/src/inspect.rs:57:9
+   |
+51 | pub struct Test {
+   |            ---- field in this struct
+...
+57 |     pub source: &'static str,
+   |         ^^^^^^
+
+warning: methods `state`, `faults`, and `failed` are never used
+    --> core/src/inspect.rs:2496:12
+     |
+2495 | impl Report {
+     | ----------- methods in this implementation
+2496 |     pub fn state(&self, id: &str) -> u8 {
+     |            ^^^^^
+...
+2505 |     pub fn faults(&self) -> usize {
+     |            ^^^^^^
+...
+2514 |     pub fn failed(&self) -> usize {
+     |            ^^^^^^
+
+warning: method `area` is never used
+   --> core/src/layout.rs:217:12
+    |
+216 | impl Placed {
+    | ----------- method in this implementation
+217 |     pub fn area(&self) -> f64 {
+    |            ^^^^
+
+warning: field `elem` is never read
+   --> core/src/model.rs:101:9
+    |
+100 | pub struct Range {
+    |            ----- field in this struct
+101 |     pub elem: usize,
+    |         ^^^^
+
+warning: function `is` is never used
+   --> core/src/moves.rs:163:8
+    |
+163 | pub fn is(d: &Design, family: usize, id: &str) -> bool {
+    |        ^^
+
+warning: field `like` is never read
+   --> core/src/book.rs:364:9
+    |
+360 | pub struct Wanted {
+    |            ------ field in this struct
+...
+364 |     pub like: &'static str,
+    |         ^^^^
+
+warning: constant `IBC` is never used
+  --> core/src/rules.rs:27:7
+   |
+27 | const IBC: &str = "2021 Seattle Building Code ch. 10 (IBC 2021 with local amendments), ";
+   |       ^^^
+
+warning: constant `S` is never used
+  --> core/src/rules.rs:28:7
+   |
+28 | const S: &str = "seattle.gov 2021SBCChapter10.pdf";
+   |       ^
+
+warning: function `code_edition` is never used
+   --> core/src/rules.rs:188:8
+    |
+188 | pub fn code_edition() -> String {
+    |        ^^^^^^^^^^^^
+
+warning: field `k` is never read
+   --> core/src/services.rs:710:9
+    |
+705 | pub struct Layer {
+    |            ----- field in this struct
+...
+710 |     pub k: f64,
+    |         ^
+
+warning: `vitruvian` (bin "vitruvian" test) generated 80 warnings (80 duplicates)
+warning: `vitruvian` (bin "vitruvian") generated 80 warnings (58 duplicates)
+    Finished `release` profile [optimized] target(s) in 1m 35s
+     Running unittests src/lib.rs (target/release/build/vitruvian/0dde30039289599d/out/vitruvian-0dde30039289599d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/release/build/vitruvian/6db5b44a9ef0640e/out/vitruvian-6db5b44a9ef0640e)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/every_type.rs (target/release/build/vitruvian/de86014eb44af1b9/out/every_type-de86014eb44af1b9)
+
+running 1 test
+test every_grammar_move_builds has been running for over 60 seconds
+test every_grammar_move_builds ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 17 filtered out; finished in 230.11s
+
+     Running tests/inspector.rs (target/release/build/vitruvian/dbfa91c438ab5cd7/out/inspector-dbfa91c438ab5cd7)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s
+
+   Doc-tests vitruvian
+warning: unnecessary parentheses around assigned value
+   --> core/src/quarter.rs:596:29
+    |
+596 |                     let y = (1.8 + 6.0 * j as f64);
+    |                             ^                    ^
+    |
+    = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default
+help: remove these parentheses
+    |
+596 -                     let y = (1.8 + 6.0 * j as f64);
+596 +                     let y = 1.8 + 6.0 * j as f64;
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:618:36
+    |
+618 |                 m.cube(d.frame, a, (deep - 0.5), z, a + 0.2, (deep), z + clear);
+    |                                    ^          ^
+    |
+help: remove these parentheses
+    |
+618 -                 m.cube(d.frame, a, (deep - 0.5), z, a + 0.2, (deep), z + clear);
+618 +                 m.cube(d.frame, a, deep - 0.5, z, a + 0.2, (deep), z + clear);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:618:62
+    |
+618 |                 m.cube(d.frame, a, (deep - 0.5), z, a + 0.2, (deep), z + clear);
+    |                                                              ^    ^
+    |
+help: remove these parentheses
+    |
+618 -                 m.cube(d.frame, a, (deep - 0.5), z, a + 0.2, (deep), z + clear);
+618 +                 m.cube(d.frame, a, (deep - 0.5), z, a + 0.2, deep, z + clear);
+    |
+
+warning: unnecessary parentheses around assigned value
+   --> core/src/quarter.rs:625:29
+    |
+625 |                     let y = (1.6 + 1.05 * k as f64);
+    |                             ^                     ^
+    |
+help: remove these parentheses
+    |
+625 -                     let y = (1.6 + 1.05 * k as f64);
+625 +                     let y = 1.6 + 1.05 * k as f64;
+    |
+
+warning: unnecessary parentheses around assigned value
+   --> core/src/quarter.rs:647:29
+    |
+647 |                     let y = (1.6 + 4.5 * j as f64);
+    |                             ^                    ^
+    |
+help: remove these parentheses
+    |
+647 -                     let y = (1.6 + 4.5 * j as f64);
+647 +                     let y = 1.6 + 4.5 * j as f64;
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:665:43
+    |
+665 |                 m.cube(Mat::DarkMetal, x, (deep - 0.6), z + 0.07, x + 1.05, (deep - 0.1), z + 1.7);
+    |                                           ^          ^
+    |
+help: remove these parentheses
+    |
+665 -                 m.cube(Mat::DarkMetal, x, (deep - 0.6), z + 0.07, x + 1.05, (deep - 0.1), z + 1.7);
+665 +                 m.cube(Mat::DarkMetal, x, deep - 0.6, z + 0.07, x + 1.05, (deep - 0.1), z + 1.7);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:665:77
+    |
+665 |                 m.cube(Mat::DarkMetal, x, (deep - 0.6), z + 0.07, x + 1.05, (deep - 0.1), z + 1.7);
+    |                                                                             ^          ^
+    |
+help: remove these parentheses
+    |
+665 -                 m.cube(Mat::DarkMetal, x, (deep - 0.6), z + 0.07, x + 1.05, (deep - 0.1), z + 1.7);
+665 +                 m.cube(Mat::DarkMetal, x, (deep - 0.6), z + 0.07, x + 1.05, deep - 0.1, z + 1.7);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:668:54
+    |
+668 |                     m.cube(Mat::Whitewash, u - 0.05, (deep - 1.1), z + 0.07, u + 0.05, (deep - 0.9), z + 0.4);
+    |                                                      ^          ^
+    |
+help: remove these parentheses
+    |
+668 -                     m.cube(Mat::Whitewash, u - 0.05, (deep - 1.1), z + 0.07, u + 0.05, (deep - 0.9), z + 0.4);
+668 +                     m.cube(Mat::Whitewash, u - 0.05, deep - 1.1, z + 0.07, u + 0.05, (deep - 0.9), z + 0.4);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:668:88
+    |
+668 |                     m.cube(Mat::Whitewash, u - 0.05, (deep - 1.1), z + 0.07, u + 0.05, (deep - 0.9), z + 0.4);
+    |                                                                                        ^          ^
+    |
+help: remove these parentheses
+    |
+668 -                     m.cube(Mat::Whitewash, u - 0.05, (deep - 1.1), z + 0.07, u + 0.05, (deep - 0.9), z + 0.4);
+668 +                     m.cube(Mat::Whitewash, u - 0.05, (deep - 1.1), z + 0.07, u + 0.05, deep - 0.9, z + 0.4);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:674:31
+    |
+674 |                 m.sofa(x, min((1.4), (2.2)), z, 1.6);
+    |                               ^   ^
+    |
+help: remove these parentheses
+    |
+674 -                 m.sofa(x, min((1.4), (2.2)), z, 1.6);
+674 +                 m.sofa(x, min(1.4, (2.2)), z, 1.6);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:674:38
+    |
+674 |                 m.sofa(x, min((1.4), (2.2)), z, 1.6);
+    |                                      ^   ^
+    |
+help: remove these parentheses
+    |
+674 -                 m.sofa(x, min((1.4), (2.2)), z, 1.6);
+674 +                 m.sofa(x, min((1.4), 2.2), z, 1.6);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:692:65
+    |
+692 |                 m.table(lerp(x0 + 1.0, x1 - 3.0, i as f64), min((0.9), (2.3)), z, 2.4, 1.1, 4);
+    |                                                                 ^   ^
+    |
+help: remove these parentheses
+    |
+692 -                 m.table(lerp(x0 + 1.0, x1 - 3.0, i as f64), min((0.9), (2.3)), z, 2.4, 1.1, 4);
+692 +                 m.table(lerp(x0 + 1.0, x1 - 3.0, i as f64), min(0.9, (2.3)), z, 2.4, 1.1, 4);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:692:72
+    |
+692 |                 m.table(lerp(x0 + 1.0, x1 - 3.0, i as f64), min((0.9), (2.3)), z, 2.4, 1.1, 4);
+    |                                                                        ^   ^
+    |
+help: remove these parentheses
+    |
+692 -                 m.table(lerp(x0 + 1.0, x1 - 3.0, i as f64), min((0.9), (2.3)), z, 2.4, 1.1, 4);
+692 +                 m.table(lerp(x0 + 1.0, x1 - 3.0, i as f64), min((0.9), 2.3), z, 2.4, 1.1, 4);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:704:51
+    |
+704 | ...   m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+    |                                         ^          ^
+    |
+help: remove these parentheses
+    |
+704 -                 m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+704 +                 m.cube(Mat::Worktop, a + 0.1, min(deep - 3.6, (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:704:65
+    |
+704 | ...   m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+    |                                                       ^          ^
+    |
+help: remove these parentheses
+    |
+704 -                 m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+704 +                 m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), deep - 3.2), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:704:103
+    |
+704 | ...   m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+    |                                                                                             ^          ^
+    |
+help: remove these parentheses
+    |
+704 -                 m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+704 +                 m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max(deep - 3.6, (deep - 3.2)), z + 1.05);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:704:117
+    |
+704 | ...   m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+    |                                                                                                           ^          ^
+    |
+help: remove these parentheses
+    |
+704 -                 m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+704 +                 m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), deep - 3.2), z + 1.05);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:705:44
+    |
+705 |                 m.cube(Mat::Lamp, a + 0.5, (deep - 3.3), z + 2.3, b - 0.5, (deep - 3.1), z + 2.45);
+    |                                            ^          ^
+    |
+help: remove these parentheses
+    |
+705 -                 m.cube(Mat::Lamp, a + 0.5, (deep - 3.3), z + 2.3, b - 0.5, (deep - 3.1), z + 2.45);
+705 +                 m.cube(Mat::Lamp, a + 0.5, deep - 3.3, z + 2.3, b - 0.5, (deep - 3.1), z + 2.45);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:705:76
+    |
+705 |                 m.cube(Mat::Lamp, a + 0.5, (deep - 3.3), z + 2.3, b - 0.5, (deep - 3.1), z + 2.45);
+    |                                                                            ^          ^
+    |
+help: remove these parentheses
+    |
+705 -                 m.cube(Mat::Lamp, a + 0.5, (deep - 3.3), z + 2.3, b - 0.5, (deep - 3.1), z + 2.45);
+705 +                 m.cube(Mat::Lamp, a + 0.5, (deep - 3.3), z + 2.3, b - 0.5, deep - 3.1, z + 2.45);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:706:48
+    |
+706 |                 m.cube(Mat::SignBlue, a + 0.6, (deep - 3.35), z + 2.5, b - 0.6, (deep - 3.3), z + 2.85);
+    |                                                ^           ^
+    |
+help: remove these parentheses
+    |
+706 -                 m.cube(Mat::SignBlue, a + 0.6, (deep - 3.35), z + 2.5, b - 0.6, (deep - 3.3), z + 2.85);
+706 +                 m.cube(Mat::SignBlue, a + 0.6, deep - 3.35, z + 2.5, b - 0.6, (deep - 3.3), z + 2.85);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:706:81
+    |
+706 |                 m.cube(Mat::SignBlue, a + 0.6, (deep - 3.35), z + 2.5, b - 0.6, (deep - 3.3), z + 2.85);
+    |                                                                                 ^          ^
+    |
+help: remove these parentheses
+    |
+706 -                 m.cube(Mat::SignBlue, a + 0.6, (deep - 3.35), z + 2.5, b - 0.6, (deep - 3.3), z + 2.85);
+706 +                 m.cube(Mat::SignBlue, a + 0.6, (deep - 3.35), z + 2.5, b - 0.6, deep - 3.3, z + 2.85);
+    |
+
+warning: unnecessary parentheses around assigned value
+   --> core/src/quarter.rs:714:29
+    |
+714 |                     let y = (1.0 + 2.6 * j as f64);
+    |                             ^                    ^
+    |
+help: remove these parentheses
+    |
+714 -                     let y = (1.0 + 2.6 * j as f64);
+714 +                     let y = 1.0 + 2.6 * j as f64;
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:725:44
+    |
+725 |             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+    |                                            ^          ^
+    |
+help: remove these parentheses
+    |
+725 -             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+725 +             m.cube(Mat::Oak, x0 + 0.4, min(deep - 0.4, (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:725:58
+    |
+725 |             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+    |                                                          ^          ^
+    |
+help: remove these parentheses
+    |
+725 -             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+725 +             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), deep - 0.1), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:725:97
+    |
+725 |             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+    |                                                                                                 ^          ^
+    |
+help: remove these parentheses
+    |
+725 -             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+725 +             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max(deep - 0.4, (deep - 0.1)), z + 2.3);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:725:111
+    |
+725 |             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+    |                                                                                                               ^          ^
+    |
+help: remove these parentheses
+    |
+725 -             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+725 +             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), deep - 0.1), z + 2.3);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:728:52
+    |
+728 | ...   m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (de...
+    |                                          ^           ^
+    |
+help: remove these parentheses
+    |
+728 -                 m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+728 +                 m.cube(Mat::Ceramic, x0 + 0.5, min(deep - 0.55, (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:728:67
+    |
+728 | ...   m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (de...
+    |                                                         ^           ^
+    |
+help: remove these parentheses
+    |
+728 -                 m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+728 +                 m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), deep - 0.45), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:728:124
+    |
+728 | ...   m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (de...
+    |                                                                                                                  ^           ^
+    |
+help: remove these parentheses
+    |
+728 -                 m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+728 +                 m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max(deep - 0.55, (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:728:139
+    |
+728 | ... z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+    |                                                             ^           ^
+    |
+help: remove these parentheses
+    |
+728 -                 m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+728 +                 m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), deep - 0.45), z + 1.1 + 0.45 * k as f64);
+    |
+
+warning: unnecessary parentheses around assigned value
+   --> core/src/quarter.rs:737:29
+    |
+737 |                     let y = (0.9 + 2.3 * j as f64);
+    |                             ^                    ^
+    |
+help: remove these parentheses
+    |
+737 -                     let y = (0.9 + 2.3 * j as f64);
+737 +                     let y = 0.9 + 2.3 * j as f64;
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:744:39
+    |
+744 | ...   m.lathe(Mat::Lamp, x, (1.3), &[(0.0, z + clear - 1.5), (0.14, z + clear - 1.35), (0.0, z + clear - 1.3)], 8, 0.0, TAU, 1);
+    |                             ^   ^
+    |
+help: remove these parentheses
+    |
+744 -                 m.lathe(Mat::Lamp, x, (1.3), &[(0.0, z + clear - 1.5), (0.14, z + clear - 1.35), (0.0, z + clear - 1.3)], 8, 0.0, TAU, 1);
+744 +                 m.lathe(Mat::Lamp, x, 1.3, &[(0.0, z + clear - 1.5), (0.14, z + clear - 1.35), (0.0, z + clear - 1.3)], 8, 0.0, TAU, 1);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:745:43
+    |
+745 |                 m.cube(d.metal, x - 0.01, (1.29), z + clear - 1.3, x + 0.01, (1.31), z + clear - 0.22);
+    |                                           ^    ^
+    |
+help: remove these parentheses
+    |
+745 -                 m.cube(d.metal, x - 0.01, (1.29), z + clear - 1.3, x + 0.01, (1.31), z + clear - 0.22);
+745 +                 m.cube(d.metal, x - 0.01, 1.29, z + clear - 1.3, x + 0.01, (1.31), z + clear - 0.22);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:745:78
+    |
+745 |                 m.cube(d.metal, x - 0.01, (1.29), z + clear - 1.3, x + 0.01, (1.31), z + clear - 0.22);
+    |                                                                              ^    ^
+    |
+help: remove these parentheses
+    |
+745 -                 m.cube(d.metal, x - 0.01, (1.29), z + clear - 1.3, x + 0.01, (1.31), z + clear - 0.22);
+745 +                 m.cube(d.metal, x - 0.01, (1.29), z + clear - 1.3, x + 0.01, 1.31, z + clear - 0.22);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:769:51
+    |
+769 | ...   m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep -...
+    |                                         ^          ^
+    |
+help: remove these parentheses
+    |
+769 -                 m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+769 +                 m.cube(Mat::Fabric, x0 + 0.3, min(deep - 0.4, (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:769:65
+    |
+769 | ...   m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep -...
+    |                                                       ^          ^
+    |
+help: remove these parentheses
+    |
+769 -                 m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+769 +                 m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), deep - 0.3), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:769:121
+    |
+769 | ...   m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep -...
+    |                                                                                                               ^          ^
+    |
+help: remove these parentheses
+    |
+769 -                 m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+769 +                 m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max(deep - 0.4, (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:769:135
+    |
+769 | ...), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+    |                                                              ^          ^
+    |
+help: remove these parentheses
+    |
+769 -                 m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+769 +                 m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), deep - 0.3), z + 0.9 + 0.5 * k as f64);
+    |
+
+warning: unnecessary parentheses around assigned value
+   --> core/src/quarter.rs:778:29
+    |
+778 |                     let y = (2.6 + 2.8 * j as f64);
+    |                             ^                    ^
+    |
+help: remove these parentheses
+    |
+778 -                     let y = (2.6 + 2.8 * j as f64);
+778 +                     let y = 2.6 + 2.8 * j as f64;
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:806:43
+    |
+806 |             m.cube(Mat::Screen, tx + 0.6, (1.2), z + 1.02, tx + 0.95, (1.25), z + 1.35);
+    |                                           ^   ^
+    |
+help: remove these parentheses
+    |
+806 -             m.cube(Mat::Screen, tx + 0.6, (1.2), z + 1.02, tx + 0.95, (1.25), z + 1.35);
+806 +             m.cube(Mat::Screen, tx + 0.6, 1.2, z + 1.02, tx + 0.95, (1.25), z + 1.35);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:806:71
+    |
+806 |             m.cube(Mat::Screen, tx + 0.6, (1.2), z + 1.02, tx + 0.95, (1.25), z + 1.35);
+    |                                                                       ^    ^
+    |
+help: remove these parentheses
+    |
+806 -             m.cube(Mat::Screen, tx + 0.6, (1.2), z + 1.02, tx + 0.95, (1.25), z + 1.35);
+806 +             m.cube(Mat::Screen, tx + 0.6, (1.2), z + 1.02, tx + 0.95, 1.25, z + 1.35);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:812:47
+    |
+812 |                 m.cube(Mat::Plaster, x + 0.3, (0.55), z + 0.45, x + 0.5, (0.75), z + 1.9);
+    |                                               ^    ^
+    |
+help: remove these parentheses
+    |
+812 -                 m.cube(Mat::Plaster, x + 0.3, (0.55), z + 0.45, x + 0.5, (0.75), z + 1.9);
+812 +                 m.cube(Mat::Plaster, x + 0.3, 0.55, z + 0.45, x + 0.5, (0.75), z + 1.9);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:812:74
+    |
+812 |                 m.cube(Mat::Plaster, x + 0.3, (0.55), z + 0.45, x + 0.5, (0.75), z + 1.9);
+    |                                                                          ^    ^
+    |
+help: remove these parentheses
+    |
+812 -                 m.cube(Mat::Plaster, x + 0.3, (0.55), z + 0.45, x + 0.5, (0.75), z + 1.9);
+812 +                 m.cube(Mat::Plaster, x + 0.3, (0.55), z + 0.45, x + 0.5, 0.75, z + 1.9);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:814:47
+    |
+814 |                 m.cube(Mat::Fabric, x + 0.18, (0.45), z + 1.0, x + 0.62, (0.85), z + 1.65);
+    |                                               ^    ^
+    |
+help: remove these parentheses
+    |
+814 -                 m.cube(Mat::Fabric, x + 0.18, (0.45), z + 1.0, x + 0.62, (0.85), z + 1.65);
+814 +                 m.cube(Mat::Fabric, x + 0.18, 0.45, z + 1.0, x + 0.62, (0.85), z + 1.65);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:814:74
+    |
+814 |                 m.cube(Mat::Fabric, x + 0.18, (0.45), z + 1.0, x + 0.62, (0.85), z + 1.65);
+    |                                                                          ^    ^
+    |
+help: remove these parentheses
+    |
+814 -                 m.cube(Mat::Fabric, x + 0.18, (0.45), z + 1.0, x + 0.62, (0.85), z + 1.65);
+814 +                 m.cube(Mat::Fabric, x + 0.18, (0.45), z + 1.0, x + 0.62, 0.85, z + 1.65);
+    |
+
+warning: 45 warnings emitted
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

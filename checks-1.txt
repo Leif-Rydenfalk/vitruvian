@@ -1,0 +1,85 @@
+abbey-mount      2    154 ms   660k
+arch             2      2 ms    15k
+art-town         2    397 ms  1034k
+      Structure: 352 concrete walls, 300 concrete slabs, 87 steel beams
+      Foundation: a mat under the whole building, 175 kN per m2 on the soil
+bridge           2     12 ms    59k
+      Structure: Box truss
+bridge-suspension 2      0 ms     7k
+castle           2      3 ms    26k
+castle-japan     2    129 ms   417k
+castle-moat      2     59 ms   280k
+church           2      0 ms     6k
+city-quarter     2   1278 ms  1430k
+      Structure: 1186 concrete walls, 86 steel beams, 733 concrete slabs
+      Foundation: strips and pads, 2040 m2 on medium dense sand, 1.22 m below ground
+composed         2    435 ms   880k
+dark-cathedral   2     45 ms   274k
+      Structure: 32 stone walls, 47 brick walls, 1 timber joists
+      Foundation: piles or caissons to rock: 503 kN per m2 is more than sand takes
+domus            2     49 ms   165k unmet 0
+      Structure: 7 stud walls, 9 brick walls
+      Foundation: strips and pads, 60 m2 on medium dense sand, 1.22 m below ground
+estate           2    467 ms   476k unmet 0
+      Structure: 44 stud walls, 24 brick walls, 10 timber joists, 8 steel beams
+      Foundation: strips and pads, 154 m2 on medium dense sand, 1.22 m below ground
+factory          2      1 ms    12k
+farmhouse        2    489 ms   945k unmet 0
+      Structure: 14 stud walls, 8 brick walls, 9 timber joists, 1 steel beams
+      Foundation: strips and pads, 33 m2 on medium dense sand, 1.22 m below ground
+fort-star        2     34 ms   161k
+freeform         2      1 ms     7k
+geodesic         2      1 ms     8k
+hall-house       2     52 ms   168k unmet 0
+      Structure: 15 stud walls, 7 brick walls, 5 timber joists, 1 timber beams
+      Foundation: strips and pads, 37 m2 on medium dense sand, 1.22 m below ground
+hotel            2    354 ms   697k
+      Structure: 368 concrete walls, 651 concrete slabs, 7 steel beams
+      Foundation: strips and pads, 311 m2 on medium dense sand, 1.22 m below ground
+house            2   1026 ms   577k unmet 0
+      Structure: 12 stud walls, 8 brick walls, 6 timber joists
+      Foundation: strips and pads, 30 m2 on medium dense sand, 1.22 m below ground
+interior-library 2     17 ms   134k
+      Structure: Not calculated for a single room
+interior-metro   2      3 ms    10k
+      Structure: Not calculated for a single room
+interior-station 2     42 ms   310k
+      Structure: Not calculated for a single room
+longhouse        2      4 ms    28k
+luxury           2   1103 ms   865k unmet 0
+      Structure: 40 stud walls, 12 brick walls, 13 timber joists, 3 steel beams
+      Foundation: strips and pads, 70 m2 on medium dense sand, 1.22 m below ground
+merged           2     59 ms   337k
+      Structure: 125 concrete walls, 4 steel beams, 16 concrete slabs
+      Foundation: strips and pads, 363 m2 on medium dense sand, 1.22 m below ground
+minka            2      4 ms    28k
+      Structure: 2 stud walls
+      Foundation: strips and pads, 10 m2 on medium dense sand, 1.22 m below ground
+mosque           2     10 ms    73k
+pagoda-timber    2      3 ms    22k
+pantheon         2     10 ms    62k
+pyramid          2      0 ms     1k
+sky-city         2     43 ms   284k
+space-colony     2     53 ms   120k
+      Structure: Not calculated for a single room
+student-house    2    882 ms   715k unmet 0
+      Structure: 92 concrete walls, 45 concrete slabs
+      Foundation: strips and pads, 64 m2 on medium dense sand, 1.22 m below ground
+temple-doric     2      3 ms    23k
+terrace          2      3 ms    24k
+      Structure: 8 stud walls, 10 brick walls, 10 timber joists
+      Foundation: strips and pads, 27 m2 on medium dense sand, 1.22 m below ground
+tipi             2      0 ms     0k
+tower-box        2    533 ms  1380k
+      Structure: 304 concrete walls, 185 steel beams, 148 concrete slabs
+      Foundation: strips and pads, 1471 m2 on medium dense sand, 1.22 m below ground
+tower-taper      2    597 ms  1223k
+      Structure: 480 concrete walls, 428 concrete slabs, 103 steel beams
+      Foundation: a mat under the whole building, 174 kN per m2 on the soil
+tower-triangle   2    687 ms  1254k
+      Structure: 365 concrete walls, 132 steel beams, 273 concrete slabs
+      Foundation: a mat under the whole building, 184 kN per m2 on the soil
+town             2    130 ms   897k
+village          2    185 ms   411k
+village-japanese 2     47 ms   278k
+village-trulli   2     41 ms   224k

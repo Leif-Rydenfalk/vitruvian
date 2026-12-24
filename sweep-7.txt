@@ -1,0 +1,682 @@
+Share 7 of the sweep: 84 builds over 15 types
+
+Rules, by their number in the matrix:
+   0 room.overlap     Two rooms on one storey do not share floor
+   1 room.inside      Every room lies within the walls of its storey
+   2 room.area        The area recorded for a room is the area of its corners
+   3 wall.closed      The outside walls close the storey
+   4 door.wall        Every door sits in a wall opening of its storey
+   5 door.between     Every door lies between the two rooms it names
+   6 door.clear       Floor is kept clear in front of a door on both sides
+   7 room.reach       Every room can be reached from outside
+   8 stair.ends       A stair lands on real floor at both ends
+   9 stair.head       Headroom over a stair is at least 2.032 m
+  10 floor.guard      A hole in a floor has a guard round it
+  11 window.wall      A window sits in an outside wall
+  12 window.air       A window looks at open air, not at a wall within 1.5 m
+  13 roof.over        Every room on the top storey has a roof over it
+  14 furnish.room     Furniture stands inside a room
+  15 part.stands      Every solid part rests on the ground or on another part
+  16 slab.bears       A slab has something under its edges and its middle
+  17 furnish.floor    Furniture that does not hang stands on a floor
+  18 furnish.clash    Furniture does not cut a wall or other furniture
+  19 face.flicker     No two large faces of different parts lie in one plane and overlap
+  20 say.door         The door width recorded is the opening measured in the plan
+  21 say.stair        The riser recorded is the riser measured on the treads
+  22 say.corridor     The corridor width recorded is the width of the corridor rooms
+  23 say.height       The storey height recorded is the step between storey levels
+
+. passed   F failed, a fault   w failed, a warning   n failed, a note
+- not applicable   ? never checked   'ran' counts the rules that said anything
+
+                                11111111112222  ran
+                      012345678901234567890123
+byre-house            ......w.---..-....w..---   17  48 ms built, 5 ms measured
+city-lot              ...w..w.....w....wwn.w-.   23  14 ms built, 6 ms measured
+tower-box             ....F.w.Fw..--....wn..-.   21  491 ms built, 827 ms measured
+tower-homes           ....F.w.Fw..w-....wn..-.   22  1579 ms built, 463 ms measured
+villa                 ---.----..-----..--.----    6  4 ms built, 5 ms measured
+pagoda-timber         ---.----..-----..--.----    6  2 ms built, 2 ms measured
+castle-hill           ---w----Fw-----...wn----    8  129 ms built, 22 ms measured
+palace-hill           ---w----Fw-----.n--n----    6  134 ms built, 19 ms measured
+longhouse             ---------------.-.w.----    4  3 ms built, 2 ms measured
+sails                 --------F.-----.---.----    4  1 ms built, 3 ms measured
+landmark              --------Fw-----.n.wn----    7  33 ms built, 21 ms measured
+interior-library      .Fww-.w....---.Fn.wn-.-.   18  204 ms built, 86 ms measured
+room                  ....-------..-w.nww.----   12  2 ms built, 0 ms measured
+camp-steppe           ---------------.---.----    2  6 ms built, 4 ms measured
+merged                ...wF.w....ww...nwwn..-.   23  36 ms built, 20 ms measured
+
+The inspector took 4 ms in the middle and 827 ms at worst, 3654 ms over 84 builds
+
+Rule                 types passed  failed  not applicable  never checked  findings
+room.overlap                7       0               8              0         0
+room.inside                 6       1               8              0         1
+room.area                   6       1               8              0        22
+wall.closed                 6       5               4              0       183
+door.wall                   2       3              10              0        93
+door.between                6       0               9              0         0
+door.clear                  0       6               9              0      2959
+room.reach                  6       0               9              0         0
+stair.ends                  5       6               4              0        74
+stair.head                  6       5               4              0       221
+floor.guard                 5       0              10              0         0
+window.wall                 5       1               9              0        65
+window.air                  2       3              10              0        62
+roof.over                   2       0              13              0         0
+furnish.room                6       1               8              0         2
+part.stands                14       1               0              0         1
+slab.bears                  7       5               3              0        35
+furnish.floor               7       3               5              0        51
+furnish.clash               0      10               5              0      8663
+face.flicker                7       8               0              0      9141
+say.door                    5       0              10              0         0
+say.stair                   4       1              10              0         1
+say.corridor                0       0              15              0         0
+say.height                  5       0              10              0         0
+
+Findings:
+  kind=byre-house;seed=1
+    warn door.clear storey 0 door from cross passage: ceiling light stands 0.81 m into the floor kept clear at this door (0.81 m) at 0.45 -1.92 0.15
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into plant (0.11 m) at -0.37 -2.41 1.15
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into curtains (0.11 m) at -8.43 -2.41 1.15
+  kind=byre-house;seed=2;width=14
+    warn door.clear storey 0 door from hearth room: curtains stands 0.11 m into the floor kept clear at this door (0.11 m) at -1.35 -2.49 0.15
+    warn door.clear storey 0 door from byre: curtains stands 0.11 m into the floor kept clear at this door (0.11 m) at 2.78 2.49 0.15
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into chest (0.11 m) at 2.76 -2.49 0.46
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into dresser (0.11 m) at -1.33 2.49 1.15
+  kind=byre-house;seed=3;width=26
+    warn door.clear storey 0 door from byre: curtains stands 0.11 m into the floor kept clear at this door (0.11 m) at -4.08 2.41 0.15
+    warn door.clear storey 0 door from chamber: ceiling light stands 0.34 m into the floor kept clear at this door (0.34 m) at 5.72 -1.50 0.15
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into curtains (0.11 m) at 8.43 -2.41 1.15
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into chest (0.11 m) at 8.43 -2.32 0.46
+  kind=byre-house;seed=4;style=victorian
+    warn door.clear storey 0 door from cross passage: ceiling light stands 0.81 m into the floor kept clear at this door (0.81 m) at -0.45 -1.92 0.15
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into plant (0.11 m) at -1.26 -2.41 1.15
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into curtains (0.11 m) at 8.43 -2.41 1.15
+  kind=byre-house;seed=5;width=14
+    warn door.clear storey 0 door from hearth room: curtains stands 0.11 m into the floor kept clear at this door (0.11 m) at -1.35 -2.49 0.15
+    warn door.clear storey 0 door from byre: curtains stands 0.11 m into the floor kept clear at this door (0.11 m) at 2.78 2.49 0.15
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into chest (0.11 m) at 2.76 -2.49 0.46
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into dresser (0.11 m) at -1.33 2.49 1.15
+  kind=byre-house;seed=6;width=26
+    warn door.clear storey 0 door from byre: curtains stands 0.11 m into the floor kept clear at this door (0.11 m) at 3.54 2.41 0.15
+    warn door.clear storey 0 door from chamber: ceiling light stands 0.46 m into the floor kept clear at this door (0.46 m) at -4.97 -1.50 0.15
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into curtains (0.11 m) at -8.43 -2.41 1.15
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into chest (0.11 m) at -8.43 -1.17 0.46
+  kind=camp-steppe;seed=1
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=camp-steppe;seed=2;floors=8
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=camp-steppe;seed=3;floors=40
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=castle-hill;seed=1
+    warn wall.closed storey 0 wall end: a wall ends at -3.33 -43.31 and the nearest other wall is 1.60 m away (1.60 m) at -3.33 -43.31 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 3.47 -43.44 and the nearest other wall is 1.60 m away (1.60 m) at 3.47 -43.44 0.00
+    warn stair.head storey 0 newel stair: 0.66 m of headroom under the deck over the treads, and 2.032 m is asked for (1.37 m) at -5.04 -42.87 18.20
+    warn stair.head storey 0 newel stair: 0.66 m of headroom under the deck over the treads, and 2.032 m is asked for (1.37 m) at 5.66 -43.08 18.20
+    FAULT stair.ends storey 0 newel stair: the foot of this flight reaches no floor (1.00 ends) at -14.82 -22.14 10.87
+    FAULT stair.ends storey 0 newel stair: the foot of this flight reaches no floor (1.00 ends) at -29.08 0.00 10.95
+    warn furnish.clash storey 0 stores: this cuts 0.31 m into stores (0.31 m) at 5.84 -10.85 12.45
+    note face.flicker storey 0 wall and wall: two faces lie at one height, 1.38 m2 of them over each other (1.38 m2) at 50.52 0.00 13.19
+    note face.flicker storey 0 wall and wall: two faces lie at one height, 1.38 m2 of them over each other (1.38 m2) at 48.90 0.00 13.19
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=castle-hill;seed=2;floors=2;width=60
+    warn wall.closed storey 0 wall end: a wall ends at -3.44 -22.59 and the nearest other wall is 1.60 m away (1.60 m) at -3.44 -22.59 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 3.36 -22.42 and the nearest other wall is 1.60 m away (1.60 m) at 3.36 -22.42 0.00
+    FAULT stair.ends storey 0 newel stair: the foot of this flight reaches no floor (1.00 ends) at -4.92 -21.23 19.33
+    warn stair.head storey 0 newel stair: 0.66 m of headroom under the deck over the treads, and 2.032 m is asked for (1.38 m) at -4.71 -22.22 30.73
+    FAULT stair.ends storey 0 newel stair: the foot of this flight reaches no floor (1.00 ends) at 4.78 -20.99 19.33
+    warn stair.head storey 0 newel stair: 0.66 m of headroom under the deck over the treads, and 2.032 m is asked for (1.38 m) at 4.98 -21.99 30.73
+    note face.flicker storey 0 road wall and road wall: two faces lie at one height, 1.44 m2 of them over each other (1.44 m2) at 33.09 39.56 3.38
+    note face.flicker storey 0 road wall and road wall: two faces lie at one height, 1.56 m2 of them over each other (1.56 m2) at 33.39 39.56 3.67
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=castle-hill;seed=3;floors=9;width=200
+    warn wall.closed storey 0 wall end: a wall ends at -4.39 -93.11 and the nearest other wall is 0.20 m away (0.20 m) at -4.39 -93.11 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 4.41 -93.06 and the nearest other wall is 0.20 m away (0.20 m) at 4.41 -93.06 0.00
+    warn stair.head storey 0 newel stair: 0.57 m of headroom under the deck over the treads, and 2.032 m is asked for (1.46 m) at -6.40 -80.22 34.07
+    warn stair.head storey 0 newel stair: 0.57 m of headroom under the deck over the treads, and 2.032 m is asked for (1.46 m) at 6.10 -80.15 34.07
+    FAULT stair.ends storey 0 newel stair: the foot of this flight reaches no floor (1.00 ends) at -28.33 -42.30 22.62
+    FAULT stair.ends storey 0 newel stair: the foot of this flight reaches no floor (1.00 ends) at 28.88 -43.12 22.46
+    warn furnish.clash storey 0 stores: this cuts 0.28 m into stores (0.28 m) at -15.20 -31.26 23.96
+    note face.flicker storey 0 wall and wall: two faces lie at one height, 2.26 m2 of them over each other (2.26 m2) at -99.22 0.02 29.05
+    note face.flicker storey 0 wall and wall: two faces lie at one height, 2.27 m2 of them over each other (2.27 m2) at -97.79 0.02 29.05
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=castle-hill;seed=4
+    warn wall.closed storey 0 wall end: a wall ends at -2.40 -39.41 and the nearest other wall is 1.60 m away (1.60 m) at -2.40 -39.41 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 4.29 -40.63 and the nearest other wall is 1.60 m away (1.60 m) at 4.29 -40.63 0.00
+    FAULT stair.ends storey 0 newel stair: the foot of this flight reaches no floor (1.00 ends) at -4.06 -37.68 37.11
+    warn stair.head storey 0 newel stair: 0.66 m of headroom under the deck over the treads, and 2.032 m is asked for (1.37 m) at -4.16 -38.67 48.51
+    FAULT stair.ends storey 0 newel stair: the foot of this flight reaches no floor (1.00 ends) at 6.46 -39.60 37.11
+    warn stair.head storey 0 newel stair: 0.66 m of headroom under the deck over the treads, and 2.032 m is asked for (1.37 m) at 6.36 -40.59 48.51
+    note face.flicker storey 0 road wall and road wall: two faces lie at one height, 1.24 m2 of them over each other (1.24 m2) at 48.63 57.53 13.45
+    note face.flicker storey 0 road wall and road wall: two faces lie at one height, 1.31 m2 of them over each other (1.31 m2) at 48.92 57.53 13.74
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=castle-hill;seed=5;floors=4;width=60
+    warn wall.closed storey 0 wall end: a wall ends at -3.95 -37.29 and the nearest other wall is 0.20 m away (0.20 m) at -3.95 -37.29 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 4.84 -36.87 and the nearest other wall is 0.20 m away (0.20 m) at 4.84 -36.87 0.00
+    FAULT stair.ends storey 0 newel stair: the foot of this flight reaches no floor (1.00 ends) at -4.96 -25.53 19.46
+    warn stair.head storey 0 newel stair: 0.66 m of headroom under the deck over the treads, and 2.032 m is asked for (1.38 m) at -4.76 -26.52 30.86
+    FAULT stair.ends storey 0 newel stair: the foot of this flight reaches no floor (1.00 ends) at 4.73 -25.07 19.46
+    warn stair.head storey 0 newel stair: 0.66 m of headroom under the deck over the treads, and 2.032 m is asked for (1.38 m) at 4.93 -26.06 30.86
+    warn furnish.clash storey 0 stores: this cuts 0.58 m into stores (0.58 m) at -3.52 -5.46 24.45
+    warn furnish.clash storey 0 stores: this cuts 0.48 m into a wall (0.48 m) at 5.31 -8.53 23.84
+    note face.flicker storey 0 road wall and road wall: two faces lie at one height, 1.34 m2 of them over each other (1.34 m2) at 36.04 36.55 3.52
+    note face.flicker storey 0 road wall and road wall: two faces lie at one height, 1.38 m2 of them over each other (1.38 m2) at 36.33 36.55 3.81
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=castle-hill;seed=6;floors=2;width=200
+    warn wall.closed storey 0 wall end: a wall ends at -4.43 -90.28 and the nearest other wall is 0.20 m away (0.20 m) at -4.43 -90.28 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 4.37 -90.46 and the nearest other wall is 0.20 m away (0.20 m) at 4.37 -90.46 0.00
+    warn stair.head storey 0 newel stair: 0.56 m of headroom under the deck over the treads, and 2.032 m is asked for (1.48 m) at -5.83 -77.34 34.09
+    warn stair.head storey 0 newel stair: 0.56 m of headroom under the deck over the treads, and 2.032 m is asked for (1.48 m) at 6.67 -77.60 34.09
+    FAULT stair.ends storey 0 newel stair: the foot of this flight reaches no floor (1.00 ends) at -27.86 -41.60 22.53
+    FAULT stair.ends storey 0 newel stair: the foot of this flight reaches no floor (1.00 ends) at 30.08 -44.91 22.09
+    warn furnish.clash storey 0 stores: this cuts 0.50 m into stores (0.50 m) at -9.24 -15.06 24.45
+    note face.flicker storey 0 wall and wall: two faces lie at one height, 2.50 m2 of them over each other (2.50 m2) at 100.02 -0.01 29.06
+    note face.flicker storey 0 wall and wall: two faces lie at one height, 2.50 m2 of them over each other (2.50 m2) at 98.36 -0.01 29.06
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=city-lot;seed=1
+    warn door.clear storey 0 door from entrance hall: sanitary ware stands 0.38 m into the floor kept clear at this door (0.38 m) at -2.01 -8.43 0.03
+    warn door.clear storey 1 door from entrance hall: sanitary ware stands 0.38 m into the floor kept clear at this door (0.38 m) at -2.01 -8.43 3.08
+    warn furnish.floor storey 0 letter boxes: no piece of this stands on a floor, and the nearest floor below is 1.70 m down (1.70 m) at 5.88 -10.34 1.73
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 2.69 m2 of them over each other (2.69 m2) at -4.76 -4.46 3.08
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 2.69 m2 of them over each other (2.69 m2) at -4.76 -4.46 3.08
+  kind=city-lot;seed=2
+    warn wall.closed storey 0 wall end: a wall ends at -3.71 -4.29 and the nearest other wall is 0.10 m away (0.10 m) at -3.71 -4.29 0.00
+    warn wall.closed storey 0 wall end: a wall ends at -3.71 -9.04 and the nearest other wall is 0.10 m away (0.10 m) at -3.71 -9.04 0.00
+    warn furnish.clash storey 0 kitchen units: this cuts 0.15 m into sink (0.15 m) at 2.31 -6.32 0.82
+    warn furnish.clash storey 0 wall units: this cuts 0.20 m into wall light (0.20 m) at 1.91 -6.51 1.66
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 2.69 m2 of them over each other (2.69 m2) at -2.47 -8.36 3.08
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 2.69 m2 of them over each other (2.69 m2) at -2.47 -8.36 3.08
+  kind=city-lot;seed=3
+    warn door.clear storey 0 door from entrance hall: sanitary ware stands 0.37 m into the floor kept clear at this door (0.37 m) at -2.01 -8.03 0.03
+    warn door.clear storey 1 door from entrance hall: sanitary ware stands 0.37 m into the floor kept clear at this door (0.37 m) at -2.01 -8.03 3.08
+    warn furnish.floor storey 0 letter boxes: no piece of this stands on a floor, and the nearest floor below is 1.70 m down (1.70 m) at 5.88 -10.14 1.73
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 2.69 m2 of them over each other (2.69 m2) at -4.76 -4.06 3.08
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 2.69 m2 of them over each other (2.69 m2) at -4.76 -4.06 3.08
+  kind=city-lot;seed=4
+    warn window.air storey 0 window: a wall stands about 1.20 m in front of this window (0.30 m) at 5.85 -7.34 0.35
+    warn window.air storey 0 window: a wall stands about 1.20 m in front of this window (0.30 m) at 5.85 -1.19 0.35
+    warn say.stair storey 0 steps: 0.19 m of riser recorded, 0.17 m measured on the treads (0.01 m) at 0.00 -10.92 0.35
+  kind=city-lot;seed=5
+    warn door.clear storey 0 door from entrance hall: sanitary ware stands 0.38 m into the floor kept clear at this door (0.38 m) at -2.01 -8.43 0.03
+    warn door.clear storey 1 door from entrance hall: sanitary ware stands 0.38 m into the floor kept clear at this door (0.38 m) at -2.01 -8.43 3.08
+    warn furnish.floor storey 0 letter boxes: no piece of this stands on a floor, and the nearest floor below is 1.70 m down (1.70 m) at 5.88 -10.34 1.73
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 2.69 m2 of them over each other (2.69 m2) at -4.76 -4.46 3.08
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 2.69 m2 of them over each other (2.69 m2) at -4.76 -4.46 3.08
+  kind=city-lot;seed=6
+    warn wall.closed storey 0 wall end: a wall ends at -3.71 -1.24 and the nearest other wall is 0.08 m away (0.08 m) at -3.71 -1.24 0.00
+    warn wall.closed storey 0 wall end: a wall ends at -3.71 -5.99 and the nearest other wall is 0.08 m away (0.08 m) at -3.71 -5.99 0.00
+    warn furnish.clash storey 0 kitchen units: this cuts 0.15 m into sink (0.15 m) at 2.31 -3.27 0.82
+    warn furnish.clash storey 0 worktop: this cuts 0.13 m into a wall (0.13 m) at 3.14 -3.25 0.90
+  kind=interior-library;seed=1
+    warn wall.closed storey 0 wall end: a wall ends at -16.95 -23.19 and the nearest other wall is 0.07 m away (0.07 m) at -16.95 -23.19 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 16.95 -23.19 and the nearest other wall is 0.07 m away (0.07 m) at 16.95 -23.19 0.00
+    warn door.clear storey 0 door from Library: column that flares stands 0.69 m into the floor kept clear at this door (0.69 m) at -1.19 -22.63 0.00
+    warn door.clear storey 0 door from Library: column that flares stands 1.09 m into the floor kept clear at this door (1.09 m) at 16.25 -10.84 0.00
+    FAULT part.stands storey 0 roof: this part floats 0.38 m above anything under it (0.38 m) at 0.00 0.00 8.28
+    note: no opening is drawn in the plan, so the doors cannot be measured against one
+  kind=interior-library;seed=2;floors=1;width=8
+    warn room.area storey 0 Library: 398.34 m2 recorded, 457.19 m2 between the corners (58.85 m2) at 0.00 0.00 0.00
+    warn room.area storey 1 Gallery 1: 38.25 m2 recorded, 457.19 m2 between the corners (418.94 m2) at 0.00 0.00 2.45
+    FAULT room.inside storey 0 Library: a corner lies 3.43 m outside the walls of the storey, the room from -9.00 -12.70 to 9.00 12.70 and the walls from -9.00 -12.70 to 9.00 12.70 (2.68 m) at 0.00 0.00 0.00
+    note: no opening is drawn in the plan, so the doors cannot be measured against one
+  kind=interior-library;seed=3;floors=20;width=80
+    warn room.area storey 1 Gallery 1: 2045.01 m2 recorded, 8193.42 m2 between the corners (6148.41 m2) at 0.00 0.00 4.20
+    warn room.area storey 2 Gallery 2: 2045.01 m2 recorded, 8193.42 m2 between the corners (6148.41 m2) at 0.00 0.00 8.40
+    warn door.clear storey 0 door from Library: bookshelves stands 0.32 m into the floor kept clear at this door (0.32 m) at -0.95 -51.05 0.00
+    warn door.clear storey 0 door from Library: bookshelves stands 0.32 m into the floor kept clear at this door (0.32 m) at 39.84 -26.49 0.00
+    note slab.bears storey 1 gallery floor: 4 of five places under this slab have nothing beneath them (4.00 places) at 39.80 0.00 3.78
+    note slab.bears storey 2 gallery floor: 4 of five places under this slab have nothing beneath them (4.00 places) at 39.80 0.00 7.98
+    warn furnish.clash storey 0 bookshelves: this cuts 0.27 m into bookshelves (0.27 m) at -39.82 -51.05 1.89
+    warn furnish.clash storey 0 bookshelves: this cuts 0.15 m into a wall (0.15 m) at -38.31 -51.05 0.00
+    note: no opening is drawn in the plan, so the doors cannot be measured against one
+  kind=interior-library;seed=4
+    warn wall.closed storey 0 wall end: a wall ends at -16.95 -41.17 and the nearest other wall is 0.07 m away (0.07 m) at -16.95 -41.17 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 16.95 -41.17 and the nearest other wall is 0.07 m away (0.07 m) at 16.95 -41.17 0.00
+    warn door.clear storey 0 door from Library: bookshelves stands 0.32 m into the floor kept clear at this door (0.32 m) at -1.86 -41.01 0.00
+    warn door.clear storey 0 door from Library: bookshelves stands 0.32 m into the floor kept clear at this door (0.32 m) at 16.84 -20.68 0.00
+    warn furnish.clash storey 0 bookshelves: this cuts 0.27 m into bookshelves (0.27 m) at -16.82 -41.01 7.98
+    warn furnish.clash storey 0 bookshelves: this cuts 0.15 m into a wall (0.15 m) at -15.31 -41.01 0.00
+    note: no opening is drawn in the plan, so the doors cannot be measured against one
+  kind=interior-library;seed=5;floors=4;width=8
+    warn wall.closed storey 0 wall end: a wall ends at -3.95 -5.31 and the nearest other wall is 0.07 m away (0.07 m) at -3.95 -5.31 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 3.95 -5.31 and the nearest other wall is 0.07 m away (0.07 m) at 3.95 -5.31 0.00
+    note face.flicker storey 0 causeway and floor: two faces lie at one height, 8.82 m2 of them over each other (8.82 m2) at -1.58 -2.66 0.00
+    note face.flicker storey 0 causeway and floor: two faces lie at one height, 4.41 m2 of them over each other (4.41 m2) at -0.79 -2.66 0.00
+    note: no opening is drawn in the plan, so the doors cannot be measured against one
+  kind=interior-library;seed=6;floors=1;width=80
+    warn wall.closed storey 0 wall end: a wall ends at -39.95 -53.07 and the nearest other wall is 0.07 m away (0.07 m) at -39.95 -53.07 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 39.95 -53.07 and the nearest other wall is 0.07 m away (0.07 m) at 39.95 -53.07 0.00
+    note face.flicker storey 0 causeway and floor: two faces lie at one height, 89.46 m2 of them over each other (89.46 m2) at -15.98 -26.54 0.00
+    note face.flicker storey 0 causeway and floor: two faces lie at one height, 84.99 m2 of them over each other (84.99 m2) at -15.18 -26.54 0.00
+    note: no opening is drawn in the plan, so the doors cannot be measured against one
+  kind=landmark;seed=1
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=landmark;seed=2;floors=10;width=30
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=landmark;seed=3;floors=240;width=400
+    FAULT stair.ends storey 0 seating: the foot and the head of this flight reaches no floor (2.00 ends) at 0.00 0.00 51.60
+    FAULT stair.ends storey 0 seating: the foot and the head of this flight reaches no floor (2.00 ends) at 0.00 0.00 111.60
+    warn stair.head storey 0 steps: 1.68 m of headroom under the podium over the treads, and 2.032 m is asked for (0.35 m) at 4.25 -185.38 1.80
+    note slab.bears storey 0 tier: 5 of five places under this slab have nothing beneath them (5.00 places) at 0.00 0.00 67.35
+    note slab.bears storey 0 tier: 5 of five places under this slab have nothing beneath them (5.00 places) at 0.00 0.00 122.55
+    note face.flicker storey 0 podium and glass passage: two faces lie at one height, 76.14 m2 of them over each other (76.14 m2) at 192.44 -52.77 3.60
+    note face.flicker storey 0 podium and glass passage: two faces lie at one height, 76.14 m2 of them over each other (76.14 m2) at 192.44 -52.77 3.60
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=landmark;seed=4
+    warn furnish.clash storey 0 table: this cuts 0.18 m into parasol (0.18 m) at 39.01 -93.04 0.79
+    warn furnish.clash storey 0 table: this cuts 0.18 m into parasol (0.18 m) at 45.07 -93.04 0.79
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=landmark;seed=5;floors=42;width=30
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=landmark;seed=6;floors=10;width=400
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=longhouse;seed=1
+    warn furnish.clash storey 0 wood stack: this cuts 0.25 m into hearth (0.25 m) at 0.00 0.00 0.13
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=longhouse;seed=2
+    warn furnish.clash storey 0 wood stack: this cuts 0.25 m into hearth (0.25 m) at 0.00 0.00 0.13
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=longhouse;seed=3
+    warn furnish.clash storey 0 wood stack: this cuts 0.25 m into hearth (0.25 m) at 0.00 0.00 0.13
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=longhouse;seed=4
+    warn furnish.clash storey 0 wood stack: this cuts 0.25 m into hearth (0.25 m) at 0.00 0.00 0.13
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=longhouse;seed=5
+    warn furnish.clash storey 0 wood stack: this cuts 0.25 m into hearth (0.25 m) at 0.00 0.00 0.13
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=longhouse;seed=6
+    warn furnish.clash storey 0 wood stack: this cuts 0.25 m into hearth (0.25 m) at 0.00 0.00 0.13
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=merged;seed=1
+    warn wall.closed storey 0 wall end: a wall ends at -16.22 16.31 and the nearest other wall is 0.35 m away (0.35 m) at -16.22 16.31 0.00
+    warn wall.closed storey 0 wall end: a wall ends at -13.62 16.31 and the nearest other wall is 0.36 m away (0.36 m) at -13.62 16.31 0.00
+    warn door.clear storey 0 door from gallery: bench stands 0.30 m into the floor kept clear at this door (0.30 m) at -10.80 8.69 0.70
+    FAULT door.wall storey 0 door from gallery: the nearest opening in the plan is 2.86 m away (2.86 m) at 1.19 4.63 0.70
+    FAULT door.wall storey 0 door from gallery: the nearest opening in the plan is 4.51 m away (4.51 m) at -7.14 1.16 0.70
+    warn door.clear storey 0 door from gallery: kitchenware stands 0.21 m into the floor kept clear at this door (0.21 m) at -10.17 4.36 0.70
+    warn window.air storey 0 window: a wall stands about 0.30 m in front of this window (1.20 m) at 2.06 15.81 0.70
+    warn window.air storey 0 window: a wall stands about 0.30 m in front of this window (1.20 m) at -1.37 15.81 0.70
+    warn window.wall storey 1 window: this window has a room on both sides (1.00 window) at -16.44 7.51 4.95
+    warn window.wall storey 1 window: this window has a room on both sides (1.00 window) at -16.64 6.94 4.95
+    note slab.bears storey 1 tower floor: 3 of five places under this slab have nothing beneath them (3.00 places) at -16.64 12.32 24.23
+    note slab.bears storey 1 tower floor: 3 of five places under this slab have nothing beneath them (3.00 places) at 16.64 12.32 14.89
+    warn furnish.floor storey 0 washbasin: no piece of this stands on a floor, and the nearest floor below is 0.61 m down (0.61 m) at 15.67 11.34 1.31
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into chest (0.11 m) at -13.32 15.01 1.01
+    warn furnish.clash storey 0 high table: this cuts 0.17 m into candelabra (0.17 m) at -5.98 10.62 1.93
+    warn furnish.floor storey 0 weights: no piece of this stands on a floor, and the nearest floor below is 0.29 m down (0.29 m) at 13.36 11.34 1.00
+    note face.flicker storey 0 floor slab and exit stair: two faces lie at one height, 2.69 m2 of them over each other (2.69 m2) at -17.50 8.17 0.70
+    note face.flicker storey 0 floor slab and exit stair: two faces lie at one height, 2.69 m2 of them over each other (2.69 m2) at -17.50 8.17 0.70
+  kind=merged;seed=2
+    warn wall.closed storey 0 wall end: a wall ends at -14.78 17.73 and the nearest other wall is 0.35 m away (0.35 m) at -14.78 17.73 0.00
+    warn wall.closed storey 0 wall end: a wall ends at -12.18 17.73 and the nearest other wall is 0.36 m away (0.36 m) at -12.18 17.73 0.00
+    warn door.clear storey 0 door from gallery: bench stands 0.34 m into the floor kept clear at this door (0.34 m) at -9.47 10.32 0.70
+    warn door.clear storey 0 door from gallery: lounger stands 0.27 m into the floor kept clear at this door (0.27 m) at 6.00 10.45 0.70
+    FAULT door.wall storey 0 door from gallery: the nearest opening in the plan is 2.60 m away (2.60 m) at 0.00 6.93 0.70
+    FAULT door.wall storey 0 door from gallery: the nearest opening in the plan is 2.32 m away (2.32 m) at -6.58 1.15 0.70
+    warn window.air storey 0 window: a wall stands about 0.30 m in front of this window (1.20 m) at 1.80 17.23 0.70
+    warn window.air storey 0 window: a wall stands about 0.30 m in front of this window (1.20 m) at -3.69 17.23 0.70
+    warn window.wall storey 1 window: this window has a room on both sides (1.00 window) at -15.01 9.26 5.04
+    warn window.wall storey 1 window: this window has a room on both sides (1.00 window) at -15.21 8.69 5.04
+    note slab.bears storey 1 tower floor: 3 of five places under this slab have nothing beneath them (3.00 places) at -15.21 13.91 18.38
+    note slab.bears storey 1 tower floor: 3 of five places under this slab have nothing beneath them (3.00 places) at 15.21 13.91 12.61
+    warn furnish.floor storey 0 washbasin: no piece of this stands on a floor, and the nearest floor below is 0.61 m down (0.61 m) at 14.23 12.98 1.31
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into chest (0.11 m) at -11.88 16.43 1.01
+    warn furnish.clash storey 0 high table: this cuts 0.17 m into candelabra (0.17 m) at -4.87 12.20 1.93
+    warn furnish.floor storey 0 washbasin: no piece of this stands on a floor, and the nearest floor below is 0.61 m down (0.61 m) at 11.63 12.86 1.31
+    note face.flicker storey 0 floor slab and exit stair: two faces lie at one height, 2.69 m2 of them over each other (2.69 m2) at -16.06 9.92 0.70
+    note face.flicker storey 0 floor slab and exit stair: two faces lie at one height, 2.69 m2 of them over each other (2.69 m2) at -16.06 9.92 0.70
+  kind=merged;seed=3
+    warn wall.closed storey 0 wall end: a wall ends at -15.79 16.46 and the nearest other wall is 0.35 m away (0.35 m) at -15.79 16.46 0.00
+    warn wall.closed storey 0 wall end: a wall ends at -13.19 16.46 and the nearest other wall is 0.36 m away (0.36 m) at -13.19 16.46 0.00
+    warn door.clear storey 0 door from gallery: lounger stands 0.28 m into the floor kept clear at this door (0.28 m) at 6.95 8.27 0.70
+    FAULT door.wall storey 0 door from gallery: the nearest opening in the plan is 2.85 m away (2.85 m) at 0.00 4.87 0.70
+    FAULT door.wall storey 0 door from gallery: the nearest opening in the plan is 2.19 m away (2.19 m) at -6.79 1.22 0.70
+    warn door.clear storey 0 door from gallery: plant stands 0.37 m into the floor kept clear at this door (0.37 m) at -9.07 4.55 0.70
+    warn window.wall storey 1 window: this window has a room on both sides (1.00 window) at -16.01 7.08 5.01
+    warn window.wall storey 1 window: this window has a room on both sides (1.00 window) at -16.21 6.51 5.01
+    warn window.air storey 1 window: a wall stands about 0.30 m in front of this window (1.20 m) at 12.64 16.73 5.01
+    warn window.air storey 1 window: a wall stands about 0.30 m in front of this window (1.20 m) at 12.64 -16.73 5.01
+    note slab.bears storey 1 tower floor: 3 of five places under this slab have nothing beneath them (3.00 places) at -16.21 12.19 28.80
+    note slab.bears storey 1 tower floor: 3 of five places under this slab have nothing beneath them (3.00 places) at 16.21 12.19 17.24
+    warn furnish.floor storey 0 washbasin: no piece of this stands on a floor, and the nearest floor below is 0.61 m down (0.61 m) at 15.24 11.26 1.31
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into chest (0.11 m) at -12.89 15.16 1.01
+    warn furnish.clash storey 0 high table: this cuts 0.17 m into candelabra (0.17 m) at -4.90 10.48 1.93
+    warn furnish.floor storey 0 weights: no piece of this stands on a floor, and the nearest floor below is 0.29 m down (0.29 m) at -13.07 -0.07 1.00
+    note face.flicker storey 0 floor slab and exit stair: two faces lie at one height, 2.69 m2 of them over each other (2.69 m2) at -17.07 7.74 0.70
+    note face.flicker storey 0 floor slab and exit stair: two faces lie at one height, 2.69 m2 of them over each other (2.69 m2) at -17.07 7.74 0.70
+  kind=pagoda-timber;seed=1
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=pagoda-timber;seed=2;floors=3
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=pagoda-timber;seed=3;floors=7
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=pagoda-timber;seed=4
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=pagoda-timber;seed=5;floors=5
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=pagoda-timber;seed=6;floors=3
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=palace-hill;seed=1
+    warn stair.head storey 0 hill stair: 1.10 m of headroom under the hill stair over the treads, and 2.032 m is asked for (0.93 m) at -18.97 -35.16 60.50
+    warn stair.head storey 0 hill stair: 1.10 m of headroom under the hill stair over the treads, and 2.032 m is asked for (0.93 m) at -19.02 -34.04 60.50
+    FAULT stair.ends storey 0 hill stair: the head of this flight reaches no floor (1.00 ends) at -33.28 -10.62 75.53
+    FAULT stair.ends storey 0 hill stair: the head of this flight reaches no floor (1.00 ends) at 33.28 -10.62 75.53
+    note face.flicker storey 0 road wall and road wall: two faces lie at one height, 2.96 m2 of them over each other (2.96 m2) at -112.46 -51.22 44.37
+    note face.flicker storey 0 road wall and road wall: two faces lie at one height, 2.73 m2 of them over each other (2.73 m2) at -112.23 -51.22 44.70
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=palace-hill;seed=2;floors=3;width=100
+    warn stair.head storey 0 hill stair: 1.10 m of headroom under the hill stair over the treads, and 2.032 m is asked for (0.93 m) at -10.42 -20.51 6.50
+    warn stair.head storey 0 hill stair: 1.50 m of headroom under the hill stair over the treads, and 2.032 m is asked for (0.53 m) at -26.58 -16.71 6.84
+    FAULT stair.ends storey 0 hill stair: the head of this flight reaches no floor (1.00 ends) at -18.48 -5.90 15.71
+    FAULT stair.ends storey 0 hill stair: the head of this flight reaches no floor (1.00 ends) at 18.48 -5.90 15.71
+    note slab.bears storey 0 gate floor: 3 of five places under this slab have nothing beneath them (3.00 places) at 0.00 -25.00 11.60
+    note face.flicker storey 0 stair footing and stair footing: two faces lie at one height, 1.13 m2 of them over each other (1.13 m2) at -9.75 -19.20 6.10
+    note face.flicker storey 0 stair footing and stair footing: two faces lie at one height, 1.23 m2 of them over each other (1.23 m2) at -9.75 -19.30 6.10
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=palace-hill;seed=3;floors=9;width=240
+    warn stair.head storey 0 hill stair: 0.58 m of headroom under the hill stair over the treads, and 2.032 m is asked for (1.45 m) at -63.41 -37.03 47.92
+    FAULT stair.ends storey 0 hill stair: the head of this flight reaches no floor (1.00 ends) at -44.38 -32.40 51.41
+    warn stair.head storey 0 hill stair: 0.75 m of headroom under the hill stair over the treads, and 2.032 m is asked for (1.29 m) at -17.79 -27.91 49.87
+    FAULT stair.ends storey 0 hill stair: the foot of this flight reaches no floor (1.00 ends) at -44.42 -23.28 49.96
+    note face.flicker storey 0 road wall and road wall: two faces lie at one height, 2.19 m2 of them over each other (2.19 m2) at 146.67 -66.88 25.41
+    note face.flicker storey 0 road wall and road wall: two faces lie at one height, 2.50 m2 of them over each other (2.50 m2) at 146.67 -67.17 25.70
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=palace-hill;seed=4
+    warn stair.head storey 0 hill stair: 1.10 m of headroom under the hill stair over the treads, and 2.032 m is asked for (0.93 m) at -18.97 -35.16 60.50
+    warn stair.head storey 0 hill stair: 1.10 m of headroom under the hill stair over the treads, and 2.032 m is asked for (0.93 m) at -19.02 -34.04 60.50
+    FAULT stair.ends storey 0 hill stair: the head of this flight reaches no floor (1.00 ends) at -33.28 -10.62 75.53
+    FAULT stair.ends storey 0 hill stair: the head of this flight reaches no floor (1.00 ends) at 33.28 -10.62 75.53
+    note face.flicker storey 0 road wall and road wall: two faces lie at one height, 2.22 m2 of them over each other (2.22 m2) at 112.41 -51.34 44.70
+    note face.flicker storey 0 stair footing and stair footing: two faces lie at one height, 1.20 m2 of them over each other (1.20 m2) at -23.43 -34.86 60.10
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=palace-hill;seed=5;floors=6;width=100
+    warn wall.closed storey 0 wall end: a wall ends at -4.60 -29.00 and the nearest other wall is 2.80 m away (2.80 m) at -4.60 -29.00 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 4.60 -29.00 and the nearest other wall is 2.80 m away (2.80 m) at 4.60 -29.00 0.00
+    warn stair.head storey 0 hill stair: 1.10 m of headroom under the hill stair over the treads, and 2.032 m is asked for (0.93 m) at -10.42 -20.51 36.50
+    warn stair.head storey 0 hill stair: 1.50 m of headroom under the hill stair over the treads, and 2.032 m is asked for (0.53 m) at -26.58 -16.71 36.84
+    FAULT stair.ends storey 0 hill stair: the head of this flight reaches no floor (1.00 ends) at -18.48 -5.90 45.71
+    FAULT stair.ends storey 0 hill stair: the head of this flight reaches no floor (1.00 ends) at 18.48 -5.90 45.71
+    note face.flicker storey 0 road wall and road wall: two faces lie at one height, 2.50 m2 of them over each other (2.50 m2) at 68.80 -28.36 26.54
+    note face.flicker storey 0 road wall and road wall: two faces lie at one height, 2.88 m2 of them over each other (2.88 m2) at 68.80 -28.66 26.84
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=palace-hill;seed=6;floors=3;width=240
+    warn wall.closed storey 0 wall end: a wall ends at -4.60 -64.00 and the nearest other wall is 2.80 m away (2.80 m) at -4.60 -64.00 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 4.60 -64.00 and the nearest other wall is 2.80 m away (2.80 m) at 4.60 -64.00 0.00
+    warn stair.head storey 0 hill stair: 0.58 m of headroom under the hill stair over the treads, and 2.032 m is asked for (1.45 m) at -63.41 -37.03 47.92
+    FAULT stair.ends storey 0 hill stair: the head of this flight reaches no floor (1.00 ends) at -44.38 -32.40 51.41
+    warn stair.head storey 0 hill stair: 0.75 m of headroom under the hill stair over the treads, and 2.032 m is asked for (1.29 m) at -17.79 -27.91 49.87
+    FAULT stair.ends storey 0 hill stair: the foot of this flight reaches no floor (1.00 ends) at -44.42 -23.28 49.96
+    note face.flicker storey 0 road wall and road wall: two faces lie at one height, 2.43 m2 of them over each other (2.43 m2) at -146.73 -67.09 25.41
+    note face.flicker storey 0 road wall and road wall: two faces lie at one height, 1.85 m2 of them over each other (1.85 m2) at -146.47 -67.09 25.70
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=room;seed=1
+    note slab.bears storey 0 floor: 4 of five places under this slab have nothing beneath them (4.00 places) at 7.50 3.50 -0.30
+    warn furnish.floor storey 0 tapestry: no piece of this stands on a floor, and the nearest floor below is 4.34 m down (4.34 m) at 5.57 0.11 4.35
+    warn furnish.floor storey 0 tapestry: no piece of this stands on a floor, and the nearest floor below is 6.22 m down (6.22 m) at 5.57 0.12 6.23
+    note: the model has no doors
+  kind=room;seed=2;width=3
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into bath (0.11 m) at 0.67 2.70 0.40
+    warn furnish.floor storey 0 washbasin: no piece of this stands on a floor, and the nearest floor below is 0.44 m down (0.44 m) at 2.70 1.50 0.45
+    note: the model has no doors
+  kind=room;seed=3;width=20
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into chains (0.11 m) at 8.11 29.70 1.29
+    warn furnish.clash storey 0 pallet: this cuts 0.13 m into bucket (0.13 m) at 14.00 29.42 0.11
+    note: the model has no doors
+  kind=room;seed=4
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into pallet (0.11 m) at 9.53 5.02 0.13
+    warn furnish.clash storey 0 pallet: this cuts 0.13 m into bucket (0.13 m) at 9.41 4.74 0.11
+    warn furnish.floor storey 0 torch: no piece of this stands on a floor, and the nearest floor below is 1.89 m down (1.89 m) at 2.08 0.11 1.90
+    warn furnish.floor storey 0 torch: no piece of this stands on a floor, and the nearest floor below is 1.89 m down (1.89 m) at 7.72 0.11 1.90
+    note: the model has no doors
+  kind=room;seed=5;width=3
+    warn furnish.clash storey 0 curtains: this cuts 0.29 m into a wall (0.29 m) at 3.01 2.70 0.04
+    warn furnish.clash storey 0 curtains: this cuts 0.29 m into a wall (0.29 m) at -0.01 2.70 0.04
+    note: the model has no doors
+  kind=room;seed=6;width=20
+    warn furnish.room storey 0 curtains: this stands 1.43 m outside the nearest room (1.43 m) at 21.43 19.70 0.04
+    warn furnish.clash storey 0 curtains: this cuts 0.35 m into a wall (0.35 m) at 20.17 19.70 0.04
+    warn furnish.clash storey 0 curtains: this cuts 0.35 m into a wall (0.35 m) at -0.17 19.70 0.04
+    warn furnish.room storey 0 curtains: this stands 1.43 m outside the nearest room (1.43 m) at -1.43 19.70 0.04
+    warn furnish.floor storey 0 pot rack: no piece of this stands on a floor, and the nearest floor below is 3.48 m down (3.48 m) at 10.15 10.09 3.49
+    warn furnish.floor storey 0 torch: no piece of this stands on a floor, and the nearest floor below is 1.96 m down (1.96 m) at 1.60 0.11 1.97
+    note: the model has no doors
+  kind=sails;seed=1
+    FAULT stair.ends storey 0 steps: the head of this flight reaches no floor (1.00 ends) at 0.00 -62.60 0.55
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=sails;seed=2
+    FAULT stair.ends storey 0 steps: the head of this flight reaches no floor (1.00 ends) at 0.00 -62.60 0.55
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=sails;seed=3
+    FAULT stair.ends storey 0 steps: the head of this flight reaches no floor (1.00 ends) at 0.00 -62.60 0.55
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=sails;seed=4
+    FAULT stair.ends storey 0 steps: the head of this flight reaches no floor (1.00 ends) at 0.00 -62.60 0.55
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=sails;seed=5
+    FAULT stair.ends storey 0 steps: the head of this flight reaches no floor (1.00 ends) at 0.00 -62.60 0.55
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=sails;seed=6
+    FAULT stair.ends storey 0 steps: the head of this flight reaches no floor (1.00 ends) at 0.00 -62.60 0.55
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=tower-box;seed=1
+    warn door.clear storey 0 door from lobby: column stands 1.20 m into the floor kept clear at this door (1.20 m) at 17.84 3.76 0.30
+    warn door.clear storey 0 door from lobby: column stands 1.20 m into the floor kept clear at this door (1.20 m) at 17.84 -3.76 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.64 m away (19.64 m) at 0.00 -27.20 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.64 m away (19.64 m) at 0.00 27.20 0.30
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at -7.47 -5.41 3.60
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at 8.30 -5.41 3.60
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -8.87 5.90 4.91
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at 7.95 5.90 4.91
+    note face.flicker storey 0 vehicle and vehicle: two faces lie at one height, 7.78 m2 of them over each other (7.78 m2) at 66.89 96.85 3.10
+    note face.flicker storey 0 vehicle and vehicle: two faces lie at one height, 8.65 m2 of them over each other (8.65 m2) at 66.89 96.70 3.10
+  kind=tower-box;seed=2;floors=10;width=30
+    warn door.clear storey 0 door from lobby: column stands 0.60 m into the floor kept clear at this door (0.60 m) at 13.20 11.57 0.30
+    warn door.clear storey 0 door from lobby: column stands 0.60 m into the floor kept clear at this door (0.60 m) at 13.20 -11.57 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.81 m away (19.81 m) at 0.00 -23.90 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.81 m away (19.81 m) at 0.00 23.90 0.30
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at -7.47 -2.11 3.60
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at 9.00 -2.11 3.60
+    FAULT stair.ends storey 0 stair: the head of this flight reaches no floor (1.00 ends) at 43.45 -0.54 6.68
+    FAULT stair.ends storey 0 stair: the head of this flight reaches no floor (1.00 ends) at -20.12 -93.30 6.68
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -8.87 2.60 4.91
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at 7.95 2.60 4.91
+    note face.flicker storey 0 vehicle and vehicle: two faces lie at one height, 9.23 m2 of them over each other (9.23 m2) at 41.20 127.65 3.10
+    note face.flicker storey 0 vehicle and vehicle: two faces lie at one height, 4.16 m2 of them over each other (4.16 m2) at 18.54 -71.52 3.10
+  kind=tower-box;seed=3;floors=90;width=70
+    warn door.clear storey 0 door from lobby: column stands 1.80 m into the floor kept clear at this door (1.80 m) at 17.82 11.98 0.30
+    warn door.clear storey 0 door from lobby: column stands 1.80 m into the floor kept clear at this door (1.80 m) at 17.82 -11.98 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 21.10 m away (21.10 m) at 0.00 -27.20 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 21.10 m away (21.10 m) at 0.00 27.20 0.30
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at -12.13 -5.41 3.60
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at 12.96 -5.41 3.60
+    warn furnish.clash storey 2 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -13.53 5.90 8.91
+    warn furnish.clash storey 2 sanitary ware: this cuts 0.38 m into desks (0.38 m) at 12.61 5.90 8.91
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -12.54 -7.25 4.30
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -12.54 -7.25 4.30
+  kind=tower-box;seed=4
+    warn door.clear storey 0 door from lobby: column stands 1.20 m into the floor kept clear at this door (1.20 m) at 17.84 3.76 0.30
+    warn door.clear storey 0 door from lobby: column stands 1.20 m into the floor kept clear at this door (1.20 m) at 17.84 -3.76 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.64 m away (19.64 m) at 0.00 -27.20 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.64 m away (19.64 m) at 0.00 27.20 0.30
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at -7.47 -5.41 3.60
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at 8.30 -5.41 3.60
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -8.87 5.90 4.91
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at 7.95 5.90 4.91
+    note face.flicker storey 0 vehicle and vehicle: two faces lie at one height, 8.46 m2 of them over each other (8.46 m2) at 61.56 180.32 3.10
+    note face.flicker storey 0 vehicle and vehicle: two faces lie at one height, 1.79 m2 of them over each other (1.79 m2) at 60.54 180.32 3.10
+  kind=tower-box;seed=5;floors=38;width=30
+    warn door.clear storey 0 door from lobby: column stands 1.15 m into the floor kept clear at this door (1.15 m) at 13.20 11.57 0.30
+    warn door.clear storey 0 door from lobby: column stands 1.15 m into the floor kept clear at this door (1.15 m) at 13.20 -11.57 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.64 m away (19.64 m) at 0.00 -23.90 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.64 m away (19.64 m) at 0.00 23.90 0.30
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at -7.47 -2.11 3.60
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at 9.00 -2.11 3.60
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -8.87 2.60 4.91
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at 7.95 2.60 4.91
+    note face.flicker storey 0 vehicle and vehicle: two faces lie at one height, 12.50 m2 of them over each other (12.50 m2) at 64.27 -118.09 3.10
+    note face.flicker storey 0 vehicle and vehicle: two faces lie at one height, 13.68 m2 of them over each other (13.68 m2) at 64.27 -117.90 3.10
+  kind=tower-box;seed=6;floors=10;width=70
+    warn door.clear storey 0 door from lobby: column stands 0.70 m into the floor kept clear at this door (0.70 m) at 14.54 11.79 0.30
+    warn door.clear storey 0 door from lobby: column stands 0.70 m into the floor kept clear at this door (0.70 m) at 14.54 -11.79 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.81 m away (19.81 m) at 0.00 -23.90 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.81 m away (19.81 m) at 0.00 23.90 0.30
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at -7.47 -2.11 3.60
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at 9.00 -2.11 3.60
+    FAULT stair.ends storey 0 stair: the head of this flight reaches no floor (1.00 ends) at 62.20 -21.71 6.68
+    FAULT stair.ends storey 0 stair: the head of this flight reaches no floor (1.00 ends) at -2.03 -107.98 6.68
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -8.87 2.60 4.91
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at 7.95 2.60 4.91
+    note face.flicker storey 0 vehicle and vehicle: two faces lie at one height, 1.60 m2 of them over each other (1.60 m2) at 131.56 -177.29 3.10
+    note face.flicker storey 0 vehicle and vehicle: two faces lie at one height, 1.99 m2 of them over each other (1.99 m2) at 130.33 -177.29 3.10
+  kind=tower-homes;seed=1
+    warn door.clear storey 0 door from lobby: column stands 0.90 m into the floor kept clear at this door (0.90 m) at 13.75 4.25 0.30
+    warn door.clear storey 0 door from lobby: column stands 0.90 m into the floor kept clear at this door (0.90 m) at 10.54 -8.71 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.64 m away (19.64 m) at 0.00 -27.20 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.64 m away (19.64 m) at 0.00 27.20 0.30
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.35 m) at -7.64 -5.65 3.10
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.35 m) at 8.13 -5.65 3.10
+    warn window.air storey 6 window: a wall stands about 0.30 m in front of this window (1.20 m) at -10.55 10.68 21.30
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -8.87 5.90 4.41
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at 7.95 5.90 4.41
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -7.88 -7.25 3.80
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -7.88 -7.25 3.80
+  kind=tower-homes;seed=2;floors=10;width=30
+    warn door.clear storey 0 door from lobby: column stands 0.50 m into the floor kept clear at this door (0.50 m) at 14.74 2.93 0.30
+    warn door.clear storey 0 door from lobby: column stands 0.50 m into the floor kept clear at this door (0.50 m) at 14.74 2.93 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.81 m away (19.81 m) at 0.00 -23.90 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.81 m away (19.81 m) at 0.00 23.90 0.30
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.35 m) at -7.64 -2.35 3.10
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.35 m) at 8.13 -2.35 3.10
+    FAULT stair.ends storey 0 stair: the head of this flight reaches no floor (1.00 ends) at 43.96 14.62 6.68
+    FAULT stair.ends storey 0 stair: the head of this flight reaches no floor (1.00 ends) at 93.93 40.04 6.68
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -8.87 2.60 4.41
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at 7.95 2.60 4.41
+    note face.flicker storey 0 vehicle and vehicle: two faces lie at one height, 2.36 m2 of them over each other (2.36 m2) at -143.98 -80.31 3.10
+    note face.flicker storey 0 vehicle and vehicle: two faces lie at one height, 2.49 m2 of them over each other (2.49 m2) at -143.86 -80.31 3.10
+  kind=tower-homes;seed=3;floors=90;width=60
+    warn door.clear storey 0 door from lobby: column stands 2.60 m into the floor kept clear at this door (2.60 m) at 16.26 10.57 0.30
+    warn door.clear storey 0 door from lobby: column stands 2.40 m into the floor kept clear at this door (2.40 m) at 18.25 0.31 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 21.10 m away (21.10 m) at 0.61 -26.68 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 21.10 m away (21.10 m) at 0.61 27.72 0.30
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.35 m) at -11.69 -5.14 3.10
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.35 m) at 13.40 -5.14 3.10
+    warn furnish.clash storey 2 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -12.92 6.42 7.91
+    warn furnish.clash storey 2 sanitary ware: this cuts 0.38 m into desks (0.38 m) at 13.22 6.42 7.91
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -11.93 -6.73 3.80
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -11.93 -6.73 3.80
+  kind=tower-homes;seed=4
+    warn door.clear storey 0 door from lobby: column stands 0.85 m into the floor kept clear at this door (0.85 m) at 16.22 2.24 0.30
+    warn door.clear storey 0 door from lobby: column stands 0.95 m into the floor kept clear at this door (0.95 m) at 15.95 -3.48 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.64 m away (19.64 m) at 0.00 -27.20 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.64 m away (19.64 m) at 0.00 27.20 0.30
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.35 m) at -7.64 -5.65 3.10
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.35 m) at 8.13 -5.65 3.10
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -8.87 5.90 4.41
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at 7.95 5.90 4.41
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -7.88 -7.25 3.80
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -7.88 -7.25 3.80
+  kind=tower-homes;seed=5;floors=40;width=30
+    warn door.clear storey 0 door from lobby: column stands 0.85 m into the floor kept clear at this door (0.85 m) at 11.80 -1.39 0.30
+    warn door.clear storey 0 door from lobby: column stands 0.90 m into the floor kept clear at this door (0.90 m) at 10.40 -5.43 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.64 m away (19.64 m) at 0.00 -23.90 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.64 m away (19.64 m) at 0.00 23.90 0.30
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.35 m) at -7.64 -2.35 3.10
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.35 m) at 8.13 -2.35 3.10
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -8.87 2.60 4.41
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at 7.95 2.60 4.41
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -7.88 -3.95 3.80
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -7.88 -3.95 3.80
+  kind=tower-homes;seed=6;floors=10;width=60
+    warn door.clear storey 0 door from lobby: column stands 0.55 m into the floor kept clear at this door (0.55 m) at 13.55 0.00 0.30
+    warn door.clear storey 0 door from lobby: column stands 0.55 m into the floor kept clear at this door (0.55 m) at 13.61 -9.68 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.81 m away (19.81 m) at 0.00 -23.90 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.81 m away (19.81 m) at 0.00 23.90 0.30
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.35 m) at -7.01 -2.35 3.10
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.35 m) at 8.13 -2.35 3.10
+    FAULT stair.ends storey 0 stair: the head of this flight reaches no floor (1.00 ends) at 55.02 14.85 6.68
+    FAULT stair.ends storey 0 stair: the head of this flight reaches no floor (1.00 ends) at 104.40 0.08 6.68
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -8.87 2.60 4.41
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at 7.95 2.60 4.41
+    note face.flicker storey 0 vehicle and vehicle: two faces lie at one height, 5.19 m2 of them over each other (5.19 m2) at 37.32 -83.14 3.10
+    note face.flicker storey 0 vehicle and vehicle: two faces lie at one height, 6.06 m2 of them over each other (6.06 m2) at 37.32 -82.84 3.10
+  kind=villa;seed=1
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=villa;seed=2
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=villa;seed=3
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=villa;seed=4
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=villa;seed=5
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=villa;seed=6
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
