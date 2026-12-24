@@ -912,9 +912,12 @@ fn bridge(m: &mut Model, d: &Dress, x: f64, w: f64, z: f64, y0: f64, y1: f64) {
 
 // ------------------------------------------------------------------ the core
 
-/// A stair and lift core in one band, with its door on to the mall. Returns
-/// the space of the stair, which is an exit.
-fn core(m: &mut Model, d: &Dress, x: f64, side: f64, z: f64, clear: f64, rise: f64, top: bool, down: bool, mall: usize) -> (usize, usize) {
+/// A stair and lift core in one band. `front` puts its doors on the mall
+/// side, which is where they belong on the storeys of the mall itself; the
+/// same shaft carried up past the mall has its door at the back instead,
+/// facing the wing it serves, and the stair is then reached through the lift
+/// lobby. Returns the space of the stair, which is an exit, and the lobby.
+fn core(m: &mut Model, d: &Dress, x: f64, side: f64, z: f64, clear: f64, rise: f64, top: bool, down: bool, front: bool, mall: usize) -> (usize, usize) {
     let w = 6.8;
     let dep = 6.6;
     let (y0, y1) = if side > 0.0 { (MALL / 2.0, MALL / 2.0 + dep) } else { (-MALL / 2.0 - dep, -MALL / 2.0) };
@@ -923,14 +926,19 @@ fn core(m: &mut Model, d: &Dress, x: f64, side: f64, z: f64, clear: f64, rise: f
     let stair = m.space("exit stair", -w / 2.0, 0.1, -w / 2.0 + 3.1, dep - 0.2, clear, 0.0, false);
     m.spaces[stair].exit = true;
     let lobby = m.space("lift lobby", -w / 2.0 + 3.3, 0.1, w / 2.0, dep - 0.2, clear, 0.0, false);
+    if !front {
+        // The stair is behind the lobby, so it is entered from it.
+        m.link(stair, lobby, -w / 2.0 + 3.2, dep / 2.0, 1.1);
+    }
     if m.lod == 0 {
         m.el(Kind::Partition, "core wall");
-        m.wall(Kind::Partition, Mat::Interior, p2(-w / 2.0, 0.0), p2(w / 2.0, 0.0), z, clear, 0.25, &[
-            door(0.95, 1.25, 2.1),
-            door(w / 2.0 + 1.9, 1.3, 2.2),
-        ]);
-        m.wall(Kind::Partition, Mat::Interior, p2(-w / 2.0 + 3.2, 0.0), p2(-w / 2.0 + 3.2, dep - 0.1), z, clear, 0.2, &[]);
-        m.wall(Kind::Partition, Mat::Interior, p2(-w / 2.0, dep - 0.1), p2(w / 2.0, dep - 0.1), z, clear, 0.2, &[]);
+        let gates = vec![door(0.95, 1.25, 2.1), door(w / 2.0 + 1.9, 1.3, 2.2)];
+        let shut: Vec<Open> = Vec::new();
+        let back = vec![door(w / 2.0 + 1.9, 1.3, 2.2)];
+        let through = vec![door(dep / 2.0, 1.1, 2.1)];
+        m.wall(Kind::Partition, Mat::Interior, p2(-w / 2.0, 0.0), p2(w / 2.0, 0.0), z, clear, 0.25, if front { &gates } else { &shut });
+        m.wall(Kind::Partition, Mat::Interior, p2(-w / 2.0 + 3.2, 0.0), p2(-w / 2.0 + 3.2, dep - 0.1), z, clear, 0.2, if front { &shut } else { &through });
+        m.wall(Kind::Partition, Mat::Interior, p2(-w / 2.0, dep - 0.1), p2(w / 2.0, dep - 0.1), z, clear, 0.2, if front { &shut } else { &back });
         m.wall(Kind::Partition, Mat::Interior, p2(-w / 2.0, 0.0), p2(-w / 2.0, dep - 0.1), z, clear, 0.2, &[]);
         m.wall(Kind::Partition, Mat::Interior, p2(w / 2.0, 0.0), p2(w / 2.0, dep - 0.1), z, clear, 0.2, &[]);
         if !top {
@@ -938,7 +946,11 @@ fn core(m: &mut Model, d: &Dress, x: f64, side: f64, z: f64, clear: f64, rise: f
         }
         m.lift(-w / 2.0 + 3.6, 0.3, z, rise, true, true);
         m.el(Kind::Ornament, "exit sign");
-        m.cube(Mat::GreenLight, -w / 2.0 + 0.55, -0.16, z + 2.2, -w / 2.0 + 1.25, -0.12, z + 2.42);
+        if front {
+            m.cube(Mat::GreenLight, -w / 2.0 + 0.55, -0.16, z + 2.2, -w / 2.0 + 1.25, -0.12, z + 2.42);
+        } else {
+            m.cube(Mat::GreenLight, -w / 2.0 + 3.4, dep + 0.02, z + 2.2, -w / 2.0 + 4.1, dep + 0.06, z + 2.42);
+        }
     }
     let _ = mall;
     m.frame = was;
@@ -1578,7 +1590,7 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
         // The cores and the toilets, which no shop may take.
         let mut svc: Vec<(f64, f64, usize)> = Vec::new();
         for x in q.cores.iter() {
-            let (stair, lobby) = core(m, d, *x, side, z, clear, RISE, last, f == 0, q.mall);
+            let (stair, lobby) = core(m, d, *x, side, z, clear, RISE, last, f == 0, true, q.mall);
             way(m, hall, stair, *x - 2.5, side * MALL / 2.0, 1.25);
             way(m, hall, lobby, *x + 1.4, side * MALL / 2.0, 1.3);
             m.check("se.exit.door", 1.25, 1.15, false);
@@ -1946,7 +1958,7 @@ fn office_room(m: &mut Model, d: &Dress, across: f64, deep: f64, z: f64, clear: 
 /// One floor of a wing or a tower: a corridor down the middle, with flats,
 /// guest rooms or offices each side, and stairs and lifts along it. `kind` is
 /// 0 for offices, 1 for a hotel and 2 for homes.
-fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: f64, kind: usize, top: bool, down: bool, under: &mut Vec<(usize, usize)>, rng: &mut Rng) {
+fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: f64, kind: usize, top: bool, down: bool, cores: &Vec<(f64, usize)>, under: &mut Vec<(usize, usize)>, rng: &mut Rng) {
     let deep = r[3] - r[1];
     let long = r[2] - r[0];
     if deep < 9.5 || long < 12.0 {
@@ -1963,6 +1975,38 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
     let (edge, sgn) = if two { (cy0, -1.0) } else { (cy1, 1.0) };
     let (sa, sb) = (min(edge + sgn * 0.1, edge + sgn * 5.4), max(edge + sgn * 0.1, edge + sgn * 5.4));
     let hall = m.space("corridor", r[0] + 0.2, cy0, r[2] - 0.2, cy1, clear, 0.0, false);
+    // The shafts of the mall cores come up at the court edge. A bridge over
+    // the court joins each of them to this corridor, so that every flat and
+    // every office above the mall has a stair and a lift down to the street.
+    // The door of the shaft is 1.9 m to the right of its middle, so the
+    // bridge is set there and not on the middle of the shaft.
+    for (cx, lobby) in cores.iter() {
+        if *cx < r[0] + 2.0 || *cx > r[2] - 4.4 {
+            continue;
+        }
+        let (ba, bb) = (*cx + 0.6, *cx + 3.2);
+        let shaft = MALL / 2.0 + 6.5;
+        if cy0 - shaft < 0.4 {
+            m.link(hall, *lobby, *cx + 1.9, cy0, 1.3);
+            continue;
+        }
+        let br = m.space("bridge", ba, shaft, bb, cy0, clear, 0.0, false);
+        m.link(br, *lobby, *cx + 1.9, shaft, 1.3);
+        m.link(hall, br, *cx + 1.9, cy0, bb - ba);
+        m.check("se.exit.passage", bb - ba, 1.2, false);
+        if m.lod == 0 {
+            m.el(Kind::Slab, "bridge deck");
+            m.cube(Mat::Concrete, ba, shaft, z - 0.42, bb, cy0, z - 0.02);
+            m.cube(d.floor, ba, shaft, z - 0.02, bb, cy0, z);
+            m.el(Kind::Railing, "bridge rail");
+            for e in [ba, bb] {
+                m.rail(d.metal, p2(e, shaft), p2(e, cy0), z, 1.1, 0.1);
+            }
+            // The bridge is open at the corridor for its whole width, and
+            // the door at the shaft is drawn in the wall of the shaft.
+            m.line(4, p2(ba, cy0), p2(bb, cy0), 0.0);
+        }
+    }
     if kind == 2 {
         m.check("se.lift.homes", 1.0, 1.0, false);
     }
@@ -2273,7 +2317,29 @@ fn court(m: &mut Model, d: &Dress, q: &Quarter, z: f64, yc: f64, kind: usize, rn
                     }
                 }
                 m.el(Kind::Roof, "winter garden roof");
-                m.cube(Mat::Glass, q.xa, min(s * half, s * yc), z + 3.4, q.xb, max(s * half, s * yc), z + 3.46);
+                // The roof is glazed between the shafts of the cores, which
+                // go on up through the court to the wings.
+                let mut runs: Vec<(f64, f64)> = vec![(q.xa, q.xb)];
+                for cx in q.cores.iter() {
+                    let (ca, cb) = (cx - 3.6, cx + 3.6);
+                    let mut cut: Vec<(f64, f64)> = Vec::new();
+                    for sp in runs.iter() {
+                        if cb <= sp.0 || ca >= sp.1 {
+                            cut.push(*sp);
+                            continue;
+                        }
+                        if sp.0 < ca {
+                            cut.push((sp.0, ca));
+                        }
+                        if cb < sp.1 {
+                            cut.push((cb, sp.1));
+                        }
+                    }
+                    runs = cut;
+                }
+                for sp in runs.iter() {
+                    m.cube(Mat::Glass, sp.0, min(s * half, s * yc), z + 3.4, sp.1, max(s * half, s * yc), z + 3.46);
+                }
                 for i in 0..n {
                     let x = lerp(q.xa, q.xb, (i as f64 + 0.5) / n as f64);
                     m.shrub([x - 1.2, mid - 1.2, x + 1.2, mid + 1.2], z + 0.14, 1.9, 0.6, Some(Mat::Blossom), rng);
@@ -2324,6 +2390,15 @@ fn townhouses(m: &mut Model, d: &Dress, q: &Quarter, z: f64, yc: f64, storeys: u
         let y0 = s * (half + 1.0);
         for i in 0..n {
             let x = q.xa + 8.0 + w * i as f64;
+            // The shafts of the cores come up through the court to the wings,
+            // so the row of houses has a gap where each of them stands.
+            let mut taken = false;
+            for cx in q.cores.iter() {
+                taken = taken || (x < cx + 3.8 && x + w > cx - 3.8);
+            }
+            if taken {
+                continue;
+            }
             let was = m.seat(x, y0, 0.0, if s > 0.0 { 0 } else { 2 });
             m.tint = ((i % 3) as f64 * 9.0 - 9.0) as i8;
             let mut below = NONE;
@@ -2537,6 +2612,19 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
     // the court, so that every floor has a way down its own stair.
     let mut north_under: Vec<(usize, usize)> = Vec::new();
     let mut south_under: Vec<(usize, usize)> = Vec::new();
+    // The cores of the mall are carried up past its roof to serve the wings.
+    // `under` holds the cores of the top storey of the mall, the north side
+    // first and the south side after it, so the shafts above go on where
+    // those leave off and every floor of a wing has a way down to the street.
+    let mut north_core: Vec<(usize, usize)> = Vec::new();
+    let mut south_core: Vec<(usize, usize)> = Vec::new();
+    for i in 0..under.len() {
+        if i < q.cores.len() {
+            north_core.push(under[i]);
+        } else {
+            south_core.push(under[i]);
+        }
+    }
     for (u, lv) in levels.iter().enumerate() {
         m.storey = (mall + 1 + u) as i32;
         m.storeys.push(Storey { level: lv.0, height: lv.1 });
@@ -2553,6 +2641,28 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                 wing_deck(m, Mat::Concrete, &q.out, q.x0, q.x1, yc, side > 0.0, lv.0 - 0.42, lv.0 - 0.02);
                 wing_deck(m, if lv.2 == 2 { Mat::FloorWood } else { d.floor }, &q.out, q.x0, q.x1, yc, side > 0.0, lv.0 - 0.02, lv.0);
             }
+            // The shaft of each core, one more storey of it, with its door at
+            // the back where the wing is. It is built before the wing is
+            // seated, because the core seats itself.
+            let mut mine: Vec<(f64, usize)> = Vec::new();
+            {
+                let below = if side > 0.0 { north_core.clone() } else { south_core.clone() };
+                let mut here: Vec<(usize, usize)> = Vec::new();
+                for (k, cx) in q.cores.iter().enumerate() {
+                    let (stair, lobby) = core(m, &d, *cx, side, lv.0, clear, lv.1, last, true, false, mall);
+                    if k < below.len() {
+                        m.link(stair, below[k].0, *cx - 2.45, side * (MALL / 2.0 + 3.3), 1.1);
+                        m.link(lobby, below[k].1, *cx + 1.9, side * (MALL / 2.0 + 3.3), 1.3);
+                    }
+                    here.push((stair, lobby));
+                    mine.push((*cx, lobby));
+                }
+                if side > 0.0 {
+                    north_core = here;
+                } else {
+                    south_core = here;
+                }
+            }
             let was = m.seat(0.0, if side > 0.0 { 0.0 } else { 0.0 }, 0.0, if side > 0.0 { 0 } else { 2 });
             if m.lod == 0 {
                 // The wall that faces the court, with the gallery behind it.
@@ -2560,7 +2670,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                 let _ = fr;
             }
             let under = if side > 0.0 { &mut north_under } else { &mut south_under };
-            block_floor(m, &d, [q.xa - 3.0, a, q.xb + 3.0, b], lv.0, clear, lv.1, lv.2, last, u > 0, under, rng);
+            block_floor(m, &d, [q.xa - 3.0, a, q.xb + 3.0, b], lv.0, clear, lv.1, lv.2, last, u > 0, &mine, under, rng);
             m.frame = was;
         }
     }
@@ -2767,7 +2877,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                 m.cube(Mat::Concrete, r[0], r[1], zz - 0.42, r[2], r[3], zz - 0.02);
                 m.cube(d.floor, r[0], r[1], zz - 0.02, r[2], r[3], zz);
             }
-            block_floor(m, &d, r, zz, rise - 0.34, rise, if hotel { 1 } else { 0 }, f + 1 == high, f > 0, &mut tall_under, rng);
+            block_floor(m, &d, r, zz, rise - 0.34, rise, if hotel { 1 } else { 0 }, f + 1 == high, f > 0, &Vec::new(), &mut tall_under, rng);
             let e = [p2(r[0], r[1]), p2(r[2], r[1]), p2(r[2], r[3]), p2(r[0], r[3])];
             for i in 0..4 {
                 for run in perimeter(&vec![e[i], e[(i + 1) % 4]], 6.5).iter() {
