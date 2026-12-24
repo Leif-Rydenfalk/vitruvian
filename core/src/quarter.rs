@@ -1964,7 +1964,7 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
     let deep = r[3] - r[1];
     let long = r[2] - r[0];
     if deep < 9.5 || long < 12.0 {
-        return;
+        return 0.0;
     }
     let corr = 2.3;
     // A deep wing has rooms on both sides of its corridor. A shallow one has
