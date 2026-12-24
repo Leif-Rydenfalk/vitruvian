@@ -338,7 +338,8 @@ fn partitions(o: &mut Hand, r: &Inside, maze: bool) {
         st.push(j);
     }
     let high = if !maze || o.rng.chance(0.3) { o.site.height } else { (o.site.height - 0.8).clamp(2.2, 3.5) };
-    let half = if maze { 0.25 } else { 0.12 };
+    // A builder with coarse steps has coarse walls as well.
+    let half = if maze || o.site.step > 0.3 { 0.25 } else { 0.12 };
     let t = Turn { c: [0.0, 0.0], d: DIRS[0] };
     let door = (rule("se.door.clear").bound * 0.5 + 0.2).max(0.6);
     for i in 0..n {
@@ -500,7 +501,7 @@ fn piece(o: &mut Hand, what: Piece, t: &Turn, e: f64, h: f64, r: &Inside) {
     let z = [0.0; 2];
     match what {
         Tower => { // posts, a deck, a pointed roof, a slide, and steps so that it can be climbed
-            let (g, p) = ((e * 0.5).min(1.2), 1.5);
+            let (g, p): (f64, f64) = ((e * 0.5).min(1.2), 1.5);
             if h < 3.3 { return piece(o, Blocks, t, e, h, r) }
             for (i, j) in [(-g, -g), (g, -g), (-g, g), (g, g)] { o.form(Post, t, (i - 0.12, i + 0.12), (0.0, (p + 2.0).min(h)), (j - 0.12, j + 0.12), z, Blue); }
             o.block(t, (-g, g), (p - 0.25, p), (-g, g), Steel);
