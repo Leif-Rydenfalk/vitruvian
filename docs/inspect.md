@@ -105,3 +105,17 @@ about that type.
 
 The sweep fails if a build panics, or if a type fails a rule of severity
 FAULT that `docs/known-faults.md` does not list. That list only shrinks.
+
+## How long it takes
+
+The sweep times each build and each inspection, and prints the middle and the
+worst of them. In CI run 51618907979 the inspector took 6 to 19 ms on the
+middle build of each share, and 16 ms on the middle type against 42 ms to
+build it. The worst are the towers and the citadel, where the index of what
+lies above and below a point is built over hundreds of thousands of surfaces:
+`tower` 2 496 ms, `tower-joined` 2 078 ms, `tower-box` 1 380 ms,
+`tower-triangle` 1 357 ms, `crag` 1 035 ms. Measuring a model is cheaper than
+building it for every type but `tower-box` and `tower-triangle`, where the
+plain repeats make the build cheap and the surfaces stay. For a design's own
+status the verdict on one model is a tenth of a second or less, except for a
+tower, where it is a second or two.
