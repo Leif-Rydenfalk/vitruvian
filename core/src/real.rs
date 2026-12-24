@@ -113,12 +113,19 @@
 //!
 //! Marked as estimates, because no authority was found for them: the plot
 //! widths, block depths and alley spacing of Gamla stan; the width of Umea's
-//! esplanades and the size of an Umea block; the width of Paris's widest
-//! streets, which the sources above give only as "over 20 m"; the width of
-//! the Amsterdam canals and their quays; and the depth of a Barcelona plot.
+//! esplanades; the width of Paris's widest streets, which the sources above
+//! give only as "over 20 m"; the width of the Amsterdam canals and their
+//! quays; and the depth of a Barcelona plot.
+//!
 //! Convention, read from photographs rather than from any authority: the
 //! window spacing, the eaves overhang, how wide a pavement is, how many
-//! trees there are, and how often a block is left open as a square.
+//! trees there are, how often a block is left open as a square, what share
+//! of the houses turn a gable to the street, and the back wings that stand
+//! in the yards.
+//!
+//! Every street width in the books is the width between the facades that
+//! face each other across it, which is how the ordinances measure it. The
+//! pavement is taken out of that width, never out of the block.
 //!
 //! This is a design study. It is not a survey and not a reconstruction.
 
