@@ -20,7 +20,9 @@ const frames = sheet ? Array.from({ length: 24 }, (_, i) => Math.floor((i + 0.5)
 const t0 = Date.now()
 for (const f of frames) {
   await page.evaluate(async t => { await film.seek(t) }, f / fps).catch(e => fail(`seek(${f / fps}): ${e}`))
-  await page.screenshot({ path: `${out}/${String(f).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 94 })
+  // Big frames of heavy scenes take a while to read back out of software GL,
+  // and the thirty seconds Playwright allows by default is not always enough.
+  await page.screenshot({ path: `${out}/${String(f).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 94, timeout: 180000 })
 }
 fs.writeFileSync(`${out}/film.json`, JSON.stringify({ width, height, fps, duration }))
 console.log(film, { width, height, fps, duration }, frames.length, 'frames', Math.round((Date.now() - t0) / frames.length), 'ms each')

@@ -70,19 +70,23 @@ const STILLS = [
   },
 ]
 
-const CACHE = new Map()
-async function lazy(i) {
-  if (CACHE.has(i)) return CACHE.get(i)
-  const s = STILLS[i]
-  let g = null
+// One building at a time: six of them at once is more than a software
+// renderer at this size will hold.
+let shown = -1, group = null
+async function only(i) {
+  if (shown === i) return group
+  if (group) {
+    scene.remove(group)
+    group.traverse(o => { o.geometry?.dispose(); o.material?.dispose() })
+    group = null
+  }
+  shown = i
   try {
-    g = await building(s.spec, { shadow: !s.inside })
-    nightfall(g)
-    g.visible = false
-    scene.add(g)
-  } catch (e) { g = null }
-  CACHE.set(i, g)
-  return g
+    group = await building(STILLS[i].spec, { shadow: !STILLS[i].inside })
+    nightfall(group)
+    scene.add(group)
+  } catch (e) { group = null }
+  return group
 }
 
 async function boot() {
@@ -93,17 +97,16 @@ async function boot() {
 async function seek(t) {
   const i = clamp(Math.round(t * FPS), 0, STILLS.length - 1)
   const s = STILLS[i]
-  const g = await lazy(i)
+  const g = await only(i)
   bg.setTransform(1, 0, 0, 1, 0, 0)
   bg.fillStyle = GROUND
   bg.fillRect(0, 0, W, H)
-  for (const x of CACHE.values()) if (x) x.visible = false
   for (const p of lamps) p.visible = false
   renderer.shadowMap.enabled = false
   renderer.clear()
   if (!g) return
   g.visible = true
-  const f = g.userData.fit ??= fitOf(g, W / H, 36)
+  const f = g.userData.fit ??= fitOf(g, W / H, 36, true)
   const { eye, at, fov } = s.shot(f)
   const dist = Math.hypot(eye[0] - f.mid.x, eye[1] - f.mid.y, eye[2] - f.mid.z)
   rig.aim(f, dist)

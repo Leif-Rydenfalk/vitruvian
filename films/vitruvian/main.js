@@ -40,10 +40,10 @@ const S = {
 }
 const DRAW = (DUR - S.back) + S.drawn   // how long the hand takes over the plan
 const CUTS = [
-  { key: 'tower', spec: { kind: 'tower', seed: 7 }, turn: -0.5, pitch: 0.20, dist: 0.88, look: 0.44, fov: 34 },
-  { key: 'citadel', spec: { kind: 'dark-citadel', seed: 3 }, turn: -0.2, pitch: 0.24, dist: 0.95, look: 0.42, fov: 30 },
-  { key: 'town', spec: { kind: 'art-town', seed: 1 }, turn: 0.3, pitch: 0.17, dist: 0.68, look: 0.30, fov: 40 },
-  { key: 'quarter', spec: { kind: 'city-quarter', seed: 1, moves: 'like:utopia-umea' }, turn: -0.84, pitch: 0.11, dist: 0.52, look: 0.20, fov: 44 },
+  { key: 'tower', spec: { kind: 'tower', seed: 7 }, turn: -0.5, pitch: 0.22, dist: 1.02, look: 0.50, fov: 34 },
+  { key: 'citadel', spec: { kind: 'dark-citadel', seed: 3 }, turn: -0.2, pitch: 0.24, dist: 1.0, look: 0.44, fov: 30 },
+  { key: 'town', spec: { kind: 'art-town', seed: 1 }, turn: 0.3, pitch: 0.17, dist: 0.80, look: 0.30, fov: 40 },
+  { key: 'quarter', spec: { kind: 'city-quarter', seed: 1, moves: 'like:utopia-umea' }, turn: -0.84, pitch: 0.22, dist: 1.05, look: 0.34, fov: 40 },
 ]
 const EACH = (S.back - S.cuts) / CUTS.length
 
@@ -148,7 +148,7 @@ async function boot() {
   F.counts = mergeCounts(fact('Rules merged'))
   F.storey = Number((String(fact('Height of a storey') ?? '').match(/-?\d+(?:\.\d+)?/) || [])[0]) || 3.6
 
-  FIT = fitOf(merged, W / H, 30)
+  FIT = fitOf(merged, W / H, 30, true)
   F.levels = Math.max(4, Math.round(FIT.top / Math.max(2.4, F.storey)))
 
   if (plan) {
@@ -156,8 +156,8 @@ async function boot() {
     ribbons.mesh.position.set(FIT.mid.x, 0, FIT.mid.z)
     scene.add(ribbons.mesh)
     PLAN_D = Math.max(
-      (plan.width / 2 + 1.5) / (Math.tan(halfH) * 0.52),
-      (plan.depth / 2 + 1.5) / (Math.tan(halfV) * 0.70),
+      (plan.width / 2 + 1.5) / (Math.tan(halfH) * 0.54),
+      (plan.depth / 2 + 1.5) / (Math.tan(halfV) * 0.72),
     )
   } else {
     PLAN_D = FIT.fit * 1.4
@@ -165,11 +165,11 @@ async function boot() {
   // The drawing sits to the right of the frame, so the two books can be read
   // down the left of it, and the building keeps a little of that room.
   PLAN_PAN = 2 * PLAN_D * Math.tan(halfH) * 0.215
-  HERO_PAN = 2 * FIT.fit * Math.tan(halfH) * 0.13
+  HERO_PAN = 2 * FIT.fit * Math.tan(halfH) * 0.12
 
   // the section the inspector sweeps down through the building
-  const r = FIT.R * 1.16
-  const fill = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ color: AMBER, transparent: true, opacity: 0.085, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, fog: false }))
+  const r = FIT.R * 1.1
+  const fill = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ color: AMBER, transparent: true, opacity: 0.045, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, fog: false }))
   fill.rotation.x = -Math.PI / 2
   section.add(fill)
   const edgeMat = new THREE.MeshBasicMaterial({ color: AMBER, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, fog: false })
@@ -210,11 +210,17 @@ function drawTable(t) {
 }
 
 // ---------------------------------------------------------------- the stage
-/** How much of the plan the hand has drawn at time t. It never goes backwards. */
+/**
+ * How much of the plan the hand has drawn at time t. It only ever goes
+ * forwards, and it runs straight over the end of the film into its beginning,
+ * which is what makes the loop a loop. The table is never empty: the cut back
+ * to it finds a third of the plan already down.
+ */
+const FROM = 0.34
 function revealAt(t) {
-  if (t >= S.back) return Math.pow((t - S.back) / DRAW, 0.82)
-  if (t <= S.drawn) return Math.pow((t + (DUR - S.back)) / DRAW, 0.82)
-  return 1
+  if (t > S.drawn && t < S.back) return 1
+  const u = t >= S.back ? t - S.back : t + (DUR - S.back)
+  return FROM + (1 - FROM) * Math.pow(clamp(u / DRAW), 0.85)
 }
 
 function drawStage(t) {
@@ -231,7 +237,7 @@ function drawStage(t) {
     const g = CACHE.get(c.key)
     if (!g) return
     g.visible = true
-    const f = g.userData.fit ??= fitOf(g, W / H, c.fov)
+    const f = g.userData.fit ??= fitOf(g, W / H, c.fov, true)
     const u = (t - (S.cuts + i * EACH)) / EACH
     const dist = f.fit * c.dist * lerp(1.03, 0.98, u)
     rig.aim(f, dist)
@@ -273,7 +279,7 @@ function drawStage(t) {
 }
 
 // ---------------------------------------------------------------- the two books
-const ROW = 182, ROW0 = 184, COL = 700
+const ROW = 224, ROW0 = 148, COL = 660
 
 function shotTable(c, t) {
   const out = easeIn(span(t, S.clear, S.clear + 0.5))
@@ -296,20 +302,21 @@ function shotTable(c, t) {
       c.save()
       c.globalAlpha = clamp(bk * 2.5) * al
       c.fillStyle = AMBER
-      c.fillRect(150, y + 124, (COL - 150) * easeOut(bk), 2.5)
+      c.fillRect(150, y + 118, (COL - 150) * easeOut(bk), 2.5)
       c.restore()
     }
-    say(c, r.fig, COL, y + 184, { size: 64, weight: 500, color: AMBER, font: MONO, align: 'right', k: clamp((s - 0.62) / 0.34), alpha: al, rise: 0.3 })
+    say(c, r.fig, COL, y + 176, { size: 64, weight: 500, color: AMBER, font: MONO, align: 'right', k: clamp((s - 0.62) / 0.34), alpha: al, rise: 0.3 })
   })
 }
 
 // ---------------------------------------------------------------- the merge
 function shotCounts(c, t) {
   const gone = span(t, S.cuts - 0.35, S.cuts)
+  // Down the left of the frame, clear of the building, which keeps the right.
   F.counts.forEach(([n, words], i) => {
-    const k = clamp((t - (S.counts + i * 0.16)) / 0.3) * (1 - gone)
+    const k = clamp((t - (S.counts + i * 0.15)) / 0.3) * (1 - gone)
     if (k <= 0) return
-    const y = 452 + i * 68
+    const y = 448 + i * 68
     say(c, n, 214, y, { size: 54, weight: 500, color: AMBER, font: MONO, align: 'right', k, rise: 0.35 })
     say(c, words, 240, y, { size: 40, weight: 400, color: INK2, k: clamp(k - 0.12) })
   })

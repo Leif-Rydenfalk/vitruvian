@@ -7,7 +7,7 @@ export const GROUND = '#070807'
 export const INK = '#f2f3ef'
 export const INK2 = '#8a8f87'
 export const AMBER = '#f5a524'
-export const LINE = '#161813'     // the faint ruling of the drafting table
+export const LINE = '#1a1d16'     // the faint ruling of the drafting table
 
 export const DISPLAY = '"Michroma", "Geist Variable", Geist, sans-serif'
 export const TEXT = '"Geist Variable", Geist, "Helvetica Neue", sans-serif'
@@ -117,9 +117,27 @@ export function figureOf(result) {
 }
 
 // ---------------------------------------------------------------- the stage
+const GROUNDISH = new Set(['grass', 'earth', 'asphalt', 'paving', 'water', 'leaf', 'crop', 'moss', 'snow', 'blossom', 'rubber'])
+/**
+ * The box of the building itself, without the ground it stands on, the water
+ * round it and the planting. The engine's own focus box takes in the whole
+ * site, which in a frame leaves the building small and far away.
+ */
+export function massOf(group) {
+  group.updateMatrixWorld(true)
+  const box = new THREE.Box3(), b = new THREE.Box3()
+  for (const p of group.userData.parts) {
+    if (GROUNDISH.has(p.userData.name)) continue
+    if (!p.geometry.boundingBox) p.geometry.computeBoundingBox()
+    if (!p.geometry.boundingBox) continue
+    box.union(b.copy(p.geometry.boundingBox).applyMatrix4(p.matrixWorld))
+  }
+  return box.isEmpty() ? group.userData.box : box
+}
+
 /** Where a building has to stand to be held whole in a frame of this shape. */
-export function fitOf(group, aspect, fov = 30) {
-  const box = group.userData.box
+export function fitOf(group, aspect, fov = 30, mass = false) {
+  const box = mass ? massOf(group) : group.userData.box
   const size = box.getSize(new THREE.Vector3())
   const mid = box.getCenter(new THREE.Vector3())
   const top = Math.max(box.max.y, 1)
@@ -150,8 +168,8 @@ export function orbit(cam, f, { turn, pitch, dist, look = 0.34, fov = 30, aspect
  * planting, water turns to dark glass, and the windows light up, some warm,
  * some already dark, so the building reads by its own lights.
  */
-const COLD_STONE = new THREE.Color(0x6e7a85)
-export function nightfall(group, { windows = true, walls = 0.66 } = {}) {
+const COLD_STONE = new THREE.Color(0x76848f)
+export function nightfall(group, { windows = true, walls = 0.6 } = {}) {
   for (const p of group.userData.parts) {
     const n = p.userData.name
     const m = p.material
@@ -167,7 +185,7 @@ export function nightfall(group, { windows = true, walls = 0.66 } = {}) {
     else {
       // Stone at dusk is cold, and takes the warm key on one side only. Without
       // this the fair stones of the engine read as brown clay.
-      m.color.lerp(COLD_STONE, 0.34).multiplyScalar(walls)
+      m.color.lerp(COLD_STONE, 0.52).multiplyScalar(walls)
     }
   }
 }
@@ -190,15 +208,15 @@ function litWindows(mesh) {
 }
 
 /** One low warm key, a cold fill off the sky, and the ground fading into it. */
-export function duskLights(scene, { key = 3.0, fill = 0.9, sky = 0.4 } = {}) {
+export function duskLights(scene, { key = 3.4, fill = 1.5, sky = 0.5 } = {}) {
   const az = 1.15, alt = 0.135
   const dir = new THREE.Vector3(Math.cos(az) * Math.cos(alt), Math.sin(alt), Math.sin(az) * Math.cos(alt)).normalize()
-  const sun = new THREE.DirectionalLight(0xffb070, key)
+  const sun = new THREE.DirectionalLight(0xffd2a6, key)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.bias = -0.0004
-  const rim = new THREE.DirectionalLight(0x7f9ec2, fill)
-  const hemi = new THREE.HemisphereLight(0x1b2736, 0x060706, sky)
+  const rim = new THREE.DirectionalLight(0x8fb0d8, fill)
+  const hemi = new THREE.HemisphereLight(0x24334a, 0x07090a, sky)
   scene.add(sun, sun.target, rim, hemi)
   scene.fog = new THREE.Fog(0x070807, 100, 400)
   return {
