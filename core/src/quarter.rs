@@ -2511,8 +2511,10 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
     // further than BFS 2024:7 allows. The two end cores stand 7 m from the
     // end of the mall and not 10 m: with 10 m a shop at the end of a wedge
     // block walks 40.49 m to a stair, and 40 m is all that 7 kap. 19 par.
-    // allows a shop with sprinklers.
-    let n = max(2.0, ceil((xb - xa - 20.0) / 30.0) + 1.0) as usize;
+    // allows a shop with sprinklers. The cores between them are then no more
+    // than 28 m apart, measured so that the 40 m holds in the middle of the
+    // mall as well as at its ends.
+    let n = max(2.0, ceil((xb - xa - 14.0) / 28.0) + 1.0) as usize;
     let mut cores: Vec<f64> = Vec::new();
     for i in 0..n {
         cores.push(lerp(xa + 7.0, xb - 7.0, if n < 2 { 0.5 } else { i as f64 / (n as f64 - 1.0) }));
