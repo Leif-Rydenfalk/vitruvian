@@ -141,6 +141,47 @@ pub struct Storey {
     pub height: f64,
 }
 
+/// What a building is used for, named as the occupancy groups of the building
+/// code name it. Rules of fire, water, air and access follow from it.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Occ {
+    /// Not stated yet.
+    None,
+    /// A-3: worship, libraries, galleries, halls and other gatherings.
+    Assembly,
+    /// B: offices and services over a counter.
+    Business,
+    /// E: schools below college age.
+    School,
+    /// F-1: making things.
+    Factory,
+    /// I-2: care for people who stay the night.
+    Care,
+    /// M: shops.
+    Shop,
+    /// R-1: hotels and other beds for a night.
+    Hotel,
+    /// R-2: flats and other homes of more than two households.
+    Flats,
+    /// R-3: one or two households.
+    House,
+    /// S-1: storage.
+    Store,
+    /// U: nobody lives or works in it.
+    Utility,
+}
+
+/// How far a model is measured against the codes of a new building.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Stage {
+    /// As a new building.
+    New,
+    /// Existing or historic: not checked as new.
+    Historic,
+    /// A study of form, or of one room, and not a whole building with services.
+    Study,
+}
+
 pub struct Check {
     pub rule: &'static str,
     pub tested: usize,
@@ -191,6 +232,13 @@ pub struct Frame {
 
 pub struct Model {
     pub title: String,
+    /// What the building is used for.
+    pub occ: Occ,
+    /// How far it is measured against the codes of a new building.
+    pub stage: Stage,
+    /// Heat let through the shell, in W/m2K: wall, glass, roof, floor.
+    /// Zero where the services module has not worked it out.
+    pub shell_u: [f64; 4],
     pub bufs: Vec<Buf>,
     pub elems: Vec<Elem>,
     pub spaces: Vec<Space>,
@@ -242,7 +290,8 @@ impl Model {
             marks.push(0);
         }
         Model {
-            title: String::new(), bufs, elems: Vec::new(), spaces: Vec::new(), doors: Vec::new(),
+            title: String::new(), occ: Occ::None, stage: Stage::New, shell_u: [0.0; 4],
+            bufs, elems: Vec::new(), spaces: Vec::new(), doors: Vec::new(),
             storeys: Vec::new(), checks: Vec::new(), asked: Vec::new(), merged: Vec::new(), top: 0.0, plan: Vec::new(), facts: Vec::new(),
             frame: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 },
             storey: 0, tint: 0, lod: 0, leaves: 0, sash: Mat::Timber, lining: None, cut: 1.0e9, axis: Vec::new(), base: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 }, deck: None, spots: Vec::new(), focus: None, walks: Vec::new(), lot: None, marks,

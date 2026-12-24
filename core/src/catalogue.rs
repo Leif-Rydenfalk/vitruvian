@@ -970,6 +970,7 @@ fn finish(m: &mut Model, e: &Entry, spec: &Spec, height: f64, business: bool) ->
         m.checks.clear();
     } else if !spec.far && e.id != "composed" {
         audit(m, business, spec.kind == "city-quarter");
+        crate::services::serve(m, e.id, e.group);
         if e.group == "Houses" {
             living::note(m);
         }

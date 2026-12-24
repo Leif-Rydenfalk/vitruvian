@@ -99,3 +99,4 @@
 | `furnish.bedside` | Interiors | Clear floor along one side of a bed | convention | Design habit; no authority found |
 | `furnish.reach` | Interiors | Clear floor in front of a drawer or a cupboard door | convention | Design habit; no authority found |
 | `furnish.talk` | Interiors | Seats that face one another stand no further apart than this | convention | Common advice on seating groups; no authority found |
+| `use.group` | Services | Every building states the use it is put to, as the occupancy groups of the building code name it | measured | IBC 2021 302.1 and ch. 3, read in the Illinois adoption of the IBC 2021 on up.codes |

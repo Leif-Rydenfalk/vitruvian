@@ -49,6 +49,7 @@ mod plaza;
 mod plants;
 mod region;
 mod rules;
+mod services;
 mod settle;
 mod shell;
 mod site;
