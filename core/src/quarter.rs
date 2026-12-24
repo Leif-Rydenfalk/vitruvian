@@ -1399,6 +1399,16 @@ fn cellar(m: &mut Model, d: &Dress, q: &Quarter, rng: &mut Rng) {
             if wide > 9.0 {
                 way(m, hall, s, x + wide * 0.75, edge, 3.2);
             }
+            // A bay has no wall along the aisle. The plan records each way
+            // into it as an opening of its own width, so that the ways can
+            // be measured; the rest of the front has nothing built on it and
+            // so has no line.
+            if m.lod == 0 {
+                m.line(4, p2(x + wide * 0.25 - 1.6, edge), p2(x + wide * 0.25 + 1.6, edge), 0.0);
+                if wide > 9.0 {
+                    m.line(4, p2(x + wide * 0.75 - 1.6, edge), p2(x + wide * 0.75 + 1.6, edge), 0.0);
+                }
+            }
             if m.lod == 0 && name == "parking" {
                 m.el(Kind::Road, "bay markings");
                 let n = max(1.0, (wide / 2.6).floor()) as usize;
@@ -1447,7 +1457,7 @@ fn cellar(m: &mut Model, d: &Dress, q: &Quarter, rng: &mut Rng) {
 
 /// One floor of the mall: the concourse, the units each side with their
 /// shopfronts and interiors, the service corridors, the cores and the toilets.
-fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, used: &mut Vec<usize>, rng: &mut Rng) -> usize {
+fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, used: &mut Vec<usize>, under: &mut Vec<(usize, usize)>, rng: &mut Rng) -> usize {
     let z = f as f64 * RISE;
     let clear = RISE - SLAB;
     let last = f + 1 == q.mall;
@@ -1496,6 +1506,8 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
             way(m, hall, OUTSIDE, x, 2.4, 3.6);
         }
     }
+    // The cores of this storey, to join to the ones below.
+    let mut here: Vec<(usize, usize)> = Vec::new();
     for side in [1.0, -1.0] {
         // The cores and the toilets, which no shop may take.
         let mut svc: Vec<(f64, f64, usize)> = Vec::new();
@@ -1504,6 +1516,14 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
             way(m, hall, stair, *x - 2.5, side * MALL / 2.0, 1.25);
             way(m, hall, lobby, *x + 1.4, side * MALL / 2.0, 1.3);
             m.check("se.exit.door", 1.25, 1.15, false);
+            // The flight and the lift go down to the storey below, which is
+            // the way out of every floor above the mall.
+            let step = here.len();
+            if step < under.len() {
+                m.link(stair, under[step].0, *x - 2.5, side * (MALL / 2.0 + 1.6), 1.25);
+                m.link(lobby, under[step].1, *x + 1.4, side * (MALL / 2.0 + 1.6), 1.3);
+            }
+            here.push((stair, lobby));
             // Behind the core, a goods lobby that the service corridors run
             // into, so that nobody walks the whole length of the block.
             let far = reach(&q.out, *x, side > 0.0) - 0.4;
@@ -1706,6 +1726,7 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
             }
         }
     }
+    *under = here;
     hall
 }
 
@@ -1859,7 +1880,7 @@ fn office_room(m: &mut Model, d: &Dress, across: f64, deep: f64, z: f64, clear: 
 /// One floor of a wing or a tower: a corridor down the middle, with flats,
 /// guest rooms or offices each side, and stairs and lifts along it. `kind` is
 /// 0 for offices, 1 for a hotel and 2 for homes.
-fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: f64, kind: usize, top: bool, down: bool, rng: &mut Rng) {
+fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: f64, kind: usize, top: bool, down: bool, under: &mut Vec<(usize, usize)>, rng: &mut Rng) {
     let deep = r[3] - r[1];
     let long = r[2] - r[0];
     if deep < 9.5 || long < 12.0 {
@@ -1887,6 +1908,7 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
     for i in 0..stops {
         ends.push(lerp(r[0] + 0.2, r[2] - 3.6, i as f64 / max(1.0, stops as f64 - 1.0)));
     }
+    let mut here: Vec<(usize, usize)> = Vec::new();
     for (i, x) in ends.iter().enumerate() {
         let s = m.space("exit stair", *x, sa, *x + 3.4, sb, clear, 0.0, false);
         m.spaces[s].exit = true;
@@ -1903,7 +1925,15 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
         }
         let lb = m.space("lift lobby", *x + 3.5, sa + 0.2, *x + 6.2, sb - 2.1, clear, 0.0, false);
         way(m, hall, lb, *x + 4.8, edge, 1.25);
-        let _ = i;
+        // The flight and the lift join this floor to the one below it. On the
+        // lowest floor of the block the stair is the way out.
+        if i < under.len() {
+            m.link(s, under[i].0, *x + 1.7, (sa + sb) / 2.0, 1.25);
+            m.link(lb, under[i].1, *x + 4.8, (sa + sb) / 2.0, 1.25);
+        } else if !down {
+            m.link(s, OUTSIDE, *x + 1.7, sa, 1.25);
+        }
+        here.push((s, lb));
     }
     // The units each side, between the stairs.
     let want = match kind {
@@ -1977,6 +2007,7 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
             m.cube(Mat::Lamp, x - 0.5, (cy0 + cy1) / 2.0 - 0.12, z + clear - 0.44, x + 0.5, (cy0 + cy1) / 2.0 + 0.12, z + clear - 0.4);
         }
     }
+    *under = here;
 }
 
 /// The columns of the block, one frame for each side of the mall. They run
@@ -2368,8 +2399,10 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
     cellar(m, &d, &q, rng);
     let mut halls: Vec<usize> = Vec::new();
     let mut used: Vec<usize> = Vec::new();
+    // The cores of the storey below, so that each storey has a way down.
+    let mut under: Vec<(usize, usize)> = Vec::new();
     for f in 0..mall {
-        let hall = mall_floor(m, &d, &q, f, p[11], &mut used, rng);
+        let hall = mall_floor(m, &d, &q, f, p[11], &mut used, &mut under, rng);
         halls.push(hall);
     }
     // The passages that cut from street to street through the bands.
@@ -2433,6 +2466,10 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
         levels.push((z, rise, if homes { 2 } else { 0 }));
         z += rise;
     }
+    // The cores of the floor below each wing floor, one list for each side of
+    // the court, so that every floor has a way down its own stair.
+    let mut north_under: Vec<(usize, usize)> = Vec::new();
+    let mut south_under: Vec<(usize, usize)> = Vec::new();
     for (u, lv) in levels.iter().enumerate() {
         m.storey = (mall + 1 + u) as i32;
         m.storeys.push(Storey { level: lv.0, height: lv.1 });
@@ -2455,7 +2492,8 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                 let fr = skin(m, &d, p2(q.xb + 3.0, a), p2(q.xa - 3.0, a), lv.0, lv.1, mall + u, false, rng);
                 let _ = fr;
             }
-            block_floor(m, &d, [q.xa - 3.0, a, q.xb + 3.0, b], lv.0, clear, lv.1, lv.2, last, u > 0, rng);
+            let under = if side > 0.0 { &mut north_under } else { &mut south_under };
+            block_floor(m, &d, [q.xa - 3.0, a, q.xb + 3.0, b], lv.0, clear, lv.1, lv.2, last, u > 0, under, rng);
             m.frame = was;
         }
     }
@@ -2632,6 +2670,8 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
         _ => Vec::new(),
     };
     for (k, s) in spots.iter().enumerate() {
+        // As in the wings: each floor of the tower is joined to the one below.
+        let mut tall_under: Vec<(usize, usize)> = Vec::new();
         let hotel = p[6] != 1;
         let half = if p[6] == 1 { 13.0 } else { 11.5 };
         let far = least_reach(&q.out, s.0 - half, s.0 + half, s.1 > 0.0) - 0.5;
@@ -2660,7 +2700,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                 m.cube(Mat::Concrete, r[0], r[1], zz - 0.42, r[2], r[3], zz - 0.02);
                 m.cube(d.floor, r[0], r[1], zz - 0.02, r[2], r[3], zz);
             }
-            block_floor(m, &d, r, zz, rise - 0.34, rise, if hotel { 1 } else { 0 }, f + 1 == high, f > 0, rng);
+            block_floor(m, &d, r, zz, rise - 0.34, rise, if hotel { 1 } else { 0 }, f + 1 == high, f > 0, &mut tall_under, rng);
             let e = [p2(r[0], r[1]), p2(r[2], r[1]), p2(r[2], r[3]), p2(r[0], r[3])];
             for i in 0..4 {
                 for run in perimeter(&vec![e[i], e[(i + 1) % 4]], 6.5).iter() {

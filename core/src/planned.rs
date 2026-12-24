@@ -808,12 +808,6 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
             deck(m, Mat::Concrete, [x0, y0, x1, y1], z - slab, z - 0.02, &holes);
             deck(m, if prog == Program::Homes || prog == Program::Hotel { Mat::FloorWood } else { Mat::FloorStone }, [x0, y0, x1, y1], z - 0.02, z, &holes);
         }
-        let corridor = m.space("corridor", x0, c0, x1, c1, clear, passage, false);
-        let sa = m.space("exit stair A", x0, c1, x0 + shaft, y1, clear, 0.0, false);
-        let sb = m.space("exit stair B", x1 - shaft, c1, x1, y1, clear, 0.0, false);
-        m.spaces[sa].exit = true;
-        m.spaces[sb].exit = true;
-
         // Room lines: (start, end, north).
         let mut bays: Vec<(f64, f64, bool)> = Vec::new();
         let spans = [
@@ -838,17 +832,61 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
                 bays.push((s.0 + len * i as f64 / n as f64, s.0 + len * (i + 1) as f64 / n as f64, s.2));
             }
         }
+        // A room is held as four corners. Where the building follows a bent
+        // axis the corridor bends with it, and one rectangle from end to end
+        // would be a chord that cuts into the rooms along it, so the
+        // corridor is then recorded bay by bay. A straight building keeps
+        // one corridor.
+        let mut cuts: Vec<f64> = vec![x0, x1];
+        if !m.axis.is_empty() {
+            for b in bays.iter() {
+                cuts.push(b.0);
+                cuts.push(b.1);
+            }
+            for i in 1..cuts.len() {
+                let mut j = i;
+                while j > 0 && cuts[j - 1] > cuts[j] {
+                    let keep = cuts[j - 1];
+                    cuts[j - 1] = cuts[j];
+                    cuts[j] = keep;
+                    j -= 1;
+                }
+            }
+        }
+        let mut halls: Vec<(f64, f64, usize)> = Vec::new();
+        for i in 0..cuts.len() - 1 {
+            if cuts[i + 1] - cuts[i] < 0.5 {
+                continue;
+            }
+            let part = m.space("corridor", cuts[i], c0, cuts[i + 1], c1, clear, passage, false);
+            if let Some(p) = halls.last() {
+                let before = p.2;
+                m.link(before, part, cuts[i], 0.0, cw);
+                // Nothing stands between two pieces of one corridor, and the
+                // plan says that the whole width is open.
+                if m.lod == 0 {
+                    m.line(4, p2(cuts[i], c0), p2(cuts[i], c1), 0.0);
+                }
+            }
+            halls.push((cuts[i], cuts[i + 1], part));
+        }
+        let corridor = halls[0].2;
+        let far_hall = halls[halls.len() - 1].2;
+        let sa = m.space("exit stair A", x0, c1, x0 + shaft, y1, clear, 0.0, false);
+        let sb = m.space("exit stair B", x1 - shaft, c1, x1, y1, clear, 0.0, false);
+        m.spaces[sa].exit = true;
+        m.spaces[sb].exit = true;
         let mut south_doors: Vec<Open> = Vec::new();
         let mut north_doors: Vec<Open> = vec![door(shaft / 2.0 - 0.6, 1.0, 2.1)];
-        way(m, corridor, sa, x0 + shaft / 2.0, c1, 1.0);
-        way(m, corridor, sb, x1 - shaft / 2.0, c1, 1.0);
+        way(m, hall_at(&halls, x0 + shaft / 2.0), sa, x0 + shaft / 2.0, c1, 1.0);
+        way(m, hall_at(&halls, x1 - shaft / 2.0), sb, x1 - shaft / 2.0, c1, 1.0);
         let mut stair_c = None;
         let mut south: Vec<(f64, f64, usize)> = Vec::new();
         let mut north: Vec<(f64, f64, usize)> = vec![(0.0, shaft, sa)];
         if third {
             let sc = m.space("exit stair C", xc, c1, xc + shaft, y1, clear, 0.0, false);
             m.spaces[sc].exit = true;
-            way(m, corridor, sc, xc + shaft / 2.0, c1, 1.0);
+            way(m, hall_at(&halls, xc + shaft / 2.0), sc, xc + shaft / 2.0, c1, 1.0);
             north_doors.push(door(xc + shaft / 2.0 - x0, 1.0, 2.1));
             stair_c = Some((xc - x0, xc + shaft - x0, sc));
         }
@@ -866,7 +904,7 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
                 let s = m.space("lobby", a, y0, b, c0, clear, passage, false);
                 door_x = mid;
                 south_doors.push(void(mid - x0, 1.8, 0.0, 2.3, Top::Flat));
-                m.link(s, corridor, mid, c0, 1.8);
+                m.link(s, hall_at(&halls, mid), mid, c0, 1.8);
                 way(m, s, OUTSIDE, mid, y0, 1.5);
                 entry = mid - x0;
                 facade_room = vec![(a, b, s)];
@@ -878,9 +916,9 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
             } else {
                 let (rooms, dx) = if wc {
                     wc_done = true;
-                    toilet_bay(m, a, b, c1, y1, z, clear, corridor)
+                    toilet_bay(m, a, b, c1, y1, z, clear, hall_at(&halls, mid))
                 } else {
-                    unit_plan(m, prog, a, b, up, c0, c1, y0, y1, z, clear, load, corridor, rng)
+                    unit_plan(m, prog, a, b, up, c0, c1, y0, y1, z, clear, load, hall_at(&halls, mid), rng)
                 };
                 facade_room = rooms;
                 door_x = dx;
@@ -966,12 +1004,13 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
         facade(m, st, p2(x1, y1), p2(x0, y1), z, h, &back, -1.0, f, last, light);
         let side = n_deep;
         let e = if f == 0 { side + cw / 2.0 } else { -1.0 };
-        let mid = [(side + 0.1, side + cw - 0.1, corridor)];
+        let mid = [(side + 0.1, side + cw - 0.1, far_hall)];
+        let mid0 = [(side + 0.1, side + cw - 0.1, corridor)];
         facade(m, st, p2(x1, y0), p2(x1, y1), z, h, &mid, e, f, last, light);
-        facade(m, st, p2(x0, y1), p2(x0, y0), z, h, &mid, e, f, last, light);
+        facade(m, st, p2(x0, y1), p2(x0, y0), z, h, &mid0, e, f, last, light);
         if f == 0 {
             way(m, corridor, OUTSIDE, x0, 0.0, 1.05);
-            way(m, corridor, OUTSIDE, x1, 0.0, 1.05);
+            way(m, far_hall, OUTSIDE, x1, 0.0, 1.05);
             // The way in is level, by a ramp.
             m.el(Kind::Slab, "entrance ramp");
             let run = base * 12.5;
@@ -994,6 +1033,17 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
         m.cube(mat, -bank / 2.0 - 1.5, c0 - 1.0, z + 0.3, bank / 2.0 + 1.5, c1 + 3.0, z + 3.2);
     }
     top
+}
+
+/// The piece of a corridor that holds a point along the building.
+fn hall_at(halls: &Vec<(f64, f64, usize)>, x: f64) -> usize {
+    let mut out = halls[0].2;
+    for h in halls.iter() {
+        if x >= h.0 - 0.05 && x <= h.1 + 0.05 {
+            out = h.2;
+        }
+    }
+    out
 }
 
 /// One bay of toilets, two rooms side by side off the corridor, which the
@@ -1063,8 +1113,15 @@ pub fn unit_plan(m: &mut Model, prog: Program, a: f64, b: f64, up: bool, c0: f64
             let room = sp(m, "guest room", 0.0, bw, strip, deep, true);
             let dx = a + (bw - bath_w) / 2.0;
             way(m, corridor, lobby, dx, edge, 1.0);
-            m.link(lobby, room, dx, y(strip), 1.2);
+            // The entry opens into the room for the whole width beside the
+            // bathroom. Nothing is built across it, and the plan says so,
+            // with the width that is really open. On a bent building the
+            // frame stretches a little, so the width is measured where the
+            // opening is built and not in the local plan.
+            let gap = (p2(a, y(strip)), p2(a + bw - bath_w, y(strip)));
+            m.link(lobby, room, dx, y(strip), dist2(m.world(gap.0), m.world(gap.1)));
             if full {
+                m.line(4, gap.0, gap.1, 0.0);
                 part(m, p2(a + bw - bath_w, y(strip)), p2(b, y(strip)), z, h, 0.12, &[]);
                 part(m, p2(a + bw - bath_w, y(0.0)), p2(a + bw - bath_w, y(strip)), z, h, 0.12, &[door(strip / 2.0 + 0.2, 0.95, 2.05)]);
                 way(m, lobby, bath, a + bw - bath_w, y(strip / 2.0 + 0.2), 0.95);
