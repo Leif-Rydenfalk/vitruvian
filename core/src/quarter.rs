@@ -1399,6 +1399,16 @@ fn cellar(m: &mut Model, d: &Dress, q: &Quarter, rng: &mut Rng) {
             if wide > 9.0 {
                 way(m, hall, s, x + wide * 0.75, edge, 3.2);
             }
+            // A bay has no wall along the aisle. The plan records each way
+            // into it as an opening of its own width, so that the ways can
+            // be measured; the rest of the front has nothing built on it and
+            // so has no line.
+            if m.lod == 0 {
+                m.line(4, p2(x + wide * 0.25 - 1.6, edge), p2(x + wide * 0.25 + 1.6, edge), 0.0);
+                if wide > 9.0 {
+                    m.line(4, p2(x + wide * 0.75 - 1.6, edge), p2(x + wide * 0.75 + 1.6, edge), 0.0);
+                }
+            }
             if m.lod == 0 && name == "parking" {
                 m.el(Kind::Road, "bay markings");
                 let n = max(1.0, (wide / 2.6).floor()) as usize;

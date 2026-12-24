@@ -1063,8 +1063,12 @@ pub fn unit_plan(m: &mut Model, prog: Program, a: f64, b: f64, up: bool, c0: f64
             let room = sp(m, "guest room", 0.0, bw, strip, deep, true);
             let dx = a + (bw - bath_w) / 2.0;
             way(m, corridor, lobby, dx, edge, 1.0);
-            m.link(lobby, room, dx, y(strip), 1.2);
+            // The entry opens into the room for the whole width beside the
+            // bathroom. Nothing is built across it, and the plan says so,
+            // with the width that is really open.
+            m.link(lobby, room, dx, y(strip), bw - bath_w);
             if full {
+                m.line(4, p2(a, y(strip)), p2(a + bw - bath_w, y(strip)), 0.0);
                 part(m, p2(a + bw - bath_w, y(strip)), p2(b, y(strip)), z, h, 0.12, &[]);
                 part(m, p2(a + bw - bath_w, y(0.0)), p2(a + bw - bath_w, y(strip)), z, h, 0.12, &[door(strip / 2.0 + 0.2, 0.95, 2.05)]);
                 way(m, lobby, bath, a + bw - bath_w, y(strip / 2.0 + 0.2), 0.95);
