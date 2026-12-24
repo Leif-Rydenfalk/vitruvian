@@ -395,6 +395,10 @@ fn floor_for(trade: Trade, span: f64, reach: bool, extra: f64, top: f64, roof: b
         }
     }
     }
+    // A thicker slab, where no beam has room.
+    if slab <= 0.32 && slab <= room {
+        return Some(Pick { name: format!("concrete slab {} mm", (slab * 1000.0 + 0.5) as i64), depth: slab, dead: extra + slab * 23.6 });
+    }
     if roof {
         return truss(l, extra, top, room);
     }
