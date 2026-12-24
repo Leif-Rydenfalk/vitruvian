@@ -120,8 +120,9 @@
 //! Convention, read from photographs rather than from any authority: the
 //! window spacing, the eaves overhang, how wide a pavement is, how many
 //! trees there are, how often a block is left open as a square, what share
-//! of the houses turn a gable to the street, and the back wings that stand
-//! in the yards.
+//! of the houses turn a gable to the street, the back wings that stand in
+//! the yards, and how much of a main street the planted strip down the
+//! middle of it takes.
 //!
 //! Every street width in the books is the width between the facades that
 //! face each other across it, which is how the ordinances measure it. The
@@ -139,6 +140,14 @@ pub const GRID: u8 = 0;
 pub const LANES: u8 = 1;
 pub const ARCS: u8 = 2;
 pub const RADIAL: u8 = 3;
+
+/// How far past the half size of the drawn quarter the ground, the water and
+/// the plainer far blocks are carried, so that the town reaches the horizon
+/// and has no rim.
+pub const REACH: f64 = 2.5;
+
+/// How far the bed lies below the surface of the water.
+pub const DEEP: f64 = -3.6;
 
 /// How a house is covered.
 pub const PITCH: u8 = 0;
@@ -270,7 +279,7 @@ pub const BOOKS: &[Book] = &[
         roof: PITCH, pitch: 0.75, front: 0.22, dormer: 0.5, chimney: 0.9, eaves: 0.6,
         bay: 2.9, win: (1.15, 1.6), base: 1.0, band: 0.07, oriel: 0.14,
         wall: TIMBER_TOWN, top: SHEET_METAL, sash: Mat::Whitewash,
-        water: 320.0, quay: 14.0, trees: 1.5, square: 0.1, mark: 1,
+        water: 320.0, quay: 14.0, trees: 1.5, square: 0.06, mark: 1,
     },
     // Haussmann's Paris: cut stone to a flat cornice line, running balconies,
     // a mansard of slate, and avenues that meet at a place.
@@ -637,6 +646,56 @@ fn arcs(t: &Town) -> (V2, f64, Vec<f64>) {
     (p2(0.0, -r0), span, out)
 }
 
+/// The half angle at radius `r` that reaches `out` to each side across the
+/// plan. Near the middle of the circles that is the whole turn.
+fn fan(out: f64, r: f64) -> f64 {
+    if r <= out * 1.02 {
+        PI
+    } else {
+        angle(out, root(r * r - out * out))
+    }
+}
+
+/// The near bank of the river, as a line across the plan. The water lies
+/// on the low side of it.
+fn river(t: &Town, x: f64) -> f64 {
+    -t.hy - 6.0 + 9.0 * sin(x * 0.0035)
+}
+
+/// True where the water of this book lies. The ground is not laid here, so
+/// that no slab covers the water and makes it read as a road.
+fn wet(t: &Town, p: V2) -> bool {
+    let b = t.b;
+    if b.water < 1.0 {
+        return false;
+    }
+    if b.lay == ARCS {
+        let (mid, span, bands) = arcs(t);
+        let r = dist2(p, mid);
+        // Which band of the belt this point falls in, and how far it is
+        // from the middle of that band.
+        let k = ((r - bands[0]) / span + 0.5).floor();
+        return size(r - (bands[0] + k * span)) < b.water / 2.0;
+    }
+    p.y < river(t, p.x) && p.y > river(t, p.x) - b.water
+}
+
+/// How many leaves a tree at `p` is given. A count over a thousand is what
+/// makes the tree builder draw a tree twig by twig, with leaves of a hand's
+/// width; under it the crown is a cheap spray of leaves as wide as the tree
+/// is tall, which is only right far from the eye. So the count falls with
+/// the distance, and the tree builder's own crowd rule keeps the total down.
+fn leafage(t: &Town, p: V2) -> usize {
+    let off = dist2(p, t.eye);
+    if off < t.detail * 0.3 {
+        2200
+    } else if off < t.detail * 0.7 {
+        1200
+    } else {
+        40
+    }
+}
+
 /// Trees, lamps and kerb along the streets of one block, then its houses.
 fn pave(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) {
     m.place(0.0, 0.0, lift, 0.0);
@@ -645,8 +704,19 @@ fn pave(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) {
     let walk = walk_of(t);
     let kerb = inset(ring, -walk);
     let bent = t.ring(if kerb.len() > 2 { &kerb } else { ring });
+    let inner = t.ring(ring);
     m.el(Kind::Road, "pavement");
-    m.cap(Mat::Paving, &bent, 0.15, true);
+    // The pavement is a band between the building line and the kerb, not a
+    // slab over the whole block. Paving the block over showed through as
+    // bare stone wherever a house did not cover it.
+    if kerb.len() > 2 && bent.len() == inner.len() {
+        for i in 0..bent.len() {
+            let j = (i + 1) % bent.len();
+            m.quad(Mat::Paving, p3(bent[i].x, bent[i].y, 0.15), p3(bent[j].x, bent[j].y, 0.15), p3(inner[j].x, inner[j].y, 0.15), p3(inner[i].x, inner[i].y, 0.15));
+        }
+    } else {
+        m.cap(Mat::Paving, &bent, 0.15, true);
+    }
     m.el(Kind::Road, "kerb");
     for i in 0..bent.len() {
         let l = along(bent[i], bent[(i + 1) % bent.len()]);
@@ -663,6 +733,7 @@ fn pave(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) {
             }
             // Trees stand in the pavement, inside the kerb.
             let q = t.at(l.flat(u, -min(1.5, walk * 0.5)));
+            m.leaves = leafage(t, q);
             m.tree(q.x, q.y, 0.16, rng.range(7.0, 12.0), 0, rng);
         }
         // A lamp every twenty-five metres, facing the carriageway.
@@ -676,6 +747,43 @@ fn pave(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) {
         }
     }
     m.place(0.0, 0.0, 0.0, 0.0);
+}
+
+/// A planted strip down the middle of a main street, with trees in it.
+/// Umea's esplanades were laid out after the fire of 1888 as wide planted
+/// streets that fire could not cross, and the birches in them are what the
+/// town is known for. The width of the street is the book's; how much of it
+/// the strip takes was read from photographs.
+fn esplanade(m: &mut Model, t: &Town, a: V2, c: V2, wide: f64, rng: &mut Rng) {
+    let b = t.b;
+    if b.trees < 0.3 || wide < 20.0 {
+        return;
+    }
+    let strip = min(wide * 0.3, 9.0);
+    let l = along(a, c);
+    let n = 40;
+    m.el(Kind::Road, "esplanade");
+    for i in 0..n {
+        let (u0, u1) = (l.l * i as f64 / n as f64, l.l * (i + 1) as f64 / n as f64);
+        let q = |u: f64, v: f64| {
+            let p = l.flat(u, v);
+            let g = t.at(p);
+            p3(g.x, g.y, t.rise(p) + 0.16)
+        };
+        m.quad(Mat::Grass, q(u0, -strip / 2.0), q(u1, -strip / 2.0), q(u1, strip / 2.0), q(u0, strip / 2.0));
+    }
+    // Two rows of birches down it, at the spacing the book gives.
+    let step = 10.0 / max(b.trees, 0.1);
+    let mut u = step;
+    while u < l.l - 4.0 {
+        for s in [-1.0, 1.0] {
+            let p = l.flat(u, s * strip * 0.28);
+            let g = t.at(p);
+            m.leaves = leafage(t, g);
+            m.tree(g.x, g.y, t.rise(p) + 0.16, rng.range(9.0, 14.0), 0, rng);
+        }
+        u += step;
+    }
 }
 
 /// How wide the pavement is. It is taken out of the street, never out of the
@@ -719,6 +827,7 @@ fn square(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) {
         for q in inner.iter() {
             if rng.chance(0.6) {
                 let c = t.at(*q);
+                m.leaves = leafage(t, c);
                 m.tree(c.x, c.y, 0.16, rng.range(8.0, 13.0), 0, rng);
             }
         }
@@ -761,7 +870,13 @@ fn utopia(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) -> 
     m.lod = 1;
     m.leaves = 60;
     m.place(g.x, g.y, lift, dir);
-    let out = crate::quarter::build(m, "like:utopia-umea", wide, 5, 7, rng);
+    // The moves of the Utopia work, read out in full. The quarter reads
+    // single words, so `like:` has to be expanded before it is handed on,
+    // or none of the work's moves would be heard at all. The one word
+    // changed is the season: the work is drawn in deep winter, and a block
+    // under snow in the middle of a summer town would be wrong.
+    let text = crate::examples::expand("city-quarter", "like:utopia-umea,white-night", 7);
+    let out = crate::quarter::build(m, &text, wide, 5, 7, rng);
     m.place(0.0, 0.0, 0.0, 0.0);
     m.lod = was.0;
     m.sash = was.1;
@@ -790,6 +905,7 @@ fn blockfill(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) 
         cover: t.top_of(rng),
         tint: rng.range(-18.0, 14.0) as i8,
         sort: 0,
+        ends: (false, false),
     };
     for i in 0..line.len() {
         let a = line[i];
@@ -816,6 +932,7 @@ fn blockfill(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) 
                     cover: t.top_of(rng),
                     tint: rng.range(-30.0, 22.0) as i8,
                     sort: 0,
+                    ends: (false, false),
                 }
             };
             // An older house left standing, or a new one put in on one plot.
@@ -829,9 +946,29 @@ fn blockfill(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) 
             if short || l.l - u - lot.w < b.plot.0 {
                 lot.w = l.l - u;
             }
+            // Even where one builder laid the whole block, no two houses
+            // weather or burn alike, which is what gives a street of brick
+            // its grain.
+            lot.tint = rng.range(-30.0, 22.0) as i8;
             let mid = l.flat(u + lot.w / 2.0, 0.0);
+            // A house may be no deeper than the block is wide at this
+            // point. On a wedge cut by an avenue the two sides would
+            // otherwise build through one another, and the backs and
+            // flanks that came through would stand bare in the far street.
+            let mut room = lot.d;
+            while room > 3.5 && !inside(&line, l.flat(u + lot.w / 2.0, -room)) {
+                room -= 1.0;
+            }
+            lot.d = max(3.5, room);
             let g = t.at(mid);
-            let near = dist2(g, t.eye) < t.detail;
+            let off = dist2(g, t.eye);
+            let near = off < t.detail;
+            // The first and last house of a run turns its flank to the
+            // street that crosses at the corner. A corner house in any of
+            // these cities carries its front round that corner, so the
+            // flank that will never be built against gets its windows.
+            let turns = off < t.detail * 2.0;
+            lot.ends = (turns && u < 0.1, turns && u + lot.w > l.l - 0.1);
             let was = m.lod;
             m.lod = if near { 0 } else { 1 };
             m.place(g.x, g.y, lift, dir + turnage(t, mid));
@@ -841,9 +978,12 @@ fn blockfill(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) 
         }
     }
     m.place(0.0, 0.0, 0.0, 0.0);
-    // What is left inside is a court, a garden or more building.
+    // What is left inside is a court, a garden or more building. A block
+    // too narrow to hold one is solid, as the wedges between Haussmann's
+    // avenues are: the offset would turn itself inside out there, so the
+    // way it turns is asked before anything is laid in it.
     let court = inset(ring, (b.depth.0 + b.depth.1) / 2.0);
-    if court.len() > 2 {
+    if court.len() > 2 && turn(&court) > 60.0 {
         let mut bent = Vec::new();
         for q in court.iter() {
             let g = t.at(*q);
@@ -906,6 +1046,7 @@ fn blockfill(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) 
             for q in court.iter() {
                 if n < 9 && rng.chance(b.court) {
                     let c = t.at(*q);
+                    m.leaves = leafage(t, c);
                     m.tree(c.x, c.y, lift + 0.2, rng.range(5.0, 9.0), 0, rng);
                     n += 1;
                 }
@@ -928,6 +1069,9 @@ struct Plot {
     tint: i8,
     /// 0 as the book says, 1 an older and lower house, 2 a new building.
     sort: u8,
+    /// Whether the left and the right flank of the house stand open to a
+    /// street, which is so at the two ends of a run along a block side.
+    ends: (bool, bool),
 }
 
 /// How many storeys a house on this plot has, within the book and the request.
@@ -1020,15 +1164,36 @@ fn house(m: &mut Model, t: &Town, lot: &Plot, near: bool, rng: &mut Rng) -> f64 
         }
         m.wall(Kind::Wall, wall, p2(-w / 2.0, 0.0), p2(w / 2.0, 0.0), z, h, th, &opens);
         // A sill course and a lintel band over the openings of this storey.
-        if near && f >= base {
+        // Near the eye they follow each window; further off the same two
+        // courses are drawn right across the front, because that is what
+        // they read as, and a wall without them is a flat sheet. They are
+        // what gives a Paris street its horizontal lines at any distance.
+        if f >= base && !opens.is_empty() {
             m.el(Kind::Ornament, "string course");
-            for o in opens.iter() {
-                let x = o.u - w / 2.0;
-                m.cube(Mat::Limestone, x - o.w / 2.0 - 0.14, -0.4, z + o.sill - 0.09, x + o.w / 2.0 + 0.14, -0.2, z + o.sill);
-                m.cube(Mat::Limestone, x - o.w / 2.0 - 0.16, -0.34, z + o.head, x + o.w / 2.0 + 0.16, -0.2, z + o.head + 0.14);
+            if near {
+                for o in opens.iter() {
+                    let x = o.u - w / 2.0;
+                    m.cube(Mat::Limestone, x - o.w / 2.0 - 0.14, -0.4, z + o.sill - 0.09, x + o.w / 2.0 + 0.14, -0.2, z + o.sill);
+                    m.cube(Mat::Limestone, x - o.w / 2.0 - 0.16, -0.34, z + o.head, x + o.w / 2.0 + 0.16, -0.2, z + o.head + 0.14);
+                }
+            } else {
+                let (s, hd) = (opens[0].sill, opens[0].head);
+                m.cube(Mat::Limestone, -w / 2.0, -0.36, z + s - 0.1, w / 2.0, -0.2, z + s);
+                if z + hd + 0.16 < eave {
+                    m.cube(Mat::Limestone, -w / 2.0, -0.32, z + hd, w / 2.0, -0.2, z + hd + 0.14);
+                }
             }
         }
         z += h;
+    }
+    // Where a flank stands open to the street it is given the windows of a
+    // corner house, rather than the blank party wall that waits for a
+    // neighbour that is never going to be built.
+    for s in [-1.0, 1.0] {
+        if (s < 0.0 && !lot.ends.0) || (s > 0.0 && !lot.ends.1) {
+            continue;
+        }
+        flank(m, t, lot, s, gh, sh, eave, wall);
     }
     // The fascia over the shop, and a sign hung from it.
     if base > 0 && b.base > 0.0 && w > 5.0 && t.trade == 1 {
@@ -1036,7 +1201,12 @@ fn house(m: &mut Model, t: &Town, lot: &Plot, near: bool, rng: &mut Rng) -> f64 
         m.cube(Mat::DarkTimber, -w / 2.0, -0.44, gh - 0.85, w / 2.0, -0.2, gh - 0.1);
         if near && rng.chance(0.5) {
             let s = [Mat::Gold, Mat::DarkMetal, Mat::RedPaint, Mat::SignBlue][rng.below(4)];
-            m.cube(s, -0.9, -0.95, gh - 0.8, 0.9, -0.42, gh - 0.18);
+            // An iron bracket out of the wall, with a thin board hung from
+            // it. A shop sign is a board, never a box.
+            m.el(Kind::Ornament, "hanging sign");
+            m.cube(Mat::DarkMetal, -0.05, -1.02, gh - 0.22, 0.05, -0.2, gh - 0.14);
+            m.cube(Mat::DarkMetal, -0.05, -1.02, gh - 0.9, 0.05, -0.96, gh - 0.14);
+            m.cube(s, -0.66, -1.0, gh - 0.88, 0.66, -0.96, gh - 0.2);
         }
     }
     // Running balconies, on the same storeys all along the block.
@@ -1112,6 +1282,57 @@ fn house(m: &mut Model, t: &Town, lot: &Plot, near: bool, rng: &mut Rng) -> f64 
     m.tint = 0;
     m.sash = was;
     high
+}
+
+/// The windows down one flank of a corner house, at the frame of the house
+/// itself. `side` is -1 for the left flank and 1 for the right.
+fn flank(m: &mut Model, t: &Town, lot: &Plot, side: f64, gh: f64, sh: f64, eave: f64, wall: Mat) {
+    let b = t.b;
+    let (w, d) = (lot.w, lot.d);
+    if d < 5.0 || w < 3.0 {
+        return;
+    }
+    let run = d - 2.2;
+    let n = max(1.0, (run / b.bay).floor()) as usize;
+    let ww = min(b.win.0, run / n as f64 - 0.8);
+    if ww < 0.4 {
+        return;
+    }
+    let face = side * w / 2.0;
+    let (xa, xb) = (min(face, face + side * 0.07), max(face, face + side * 0.07));
+    let (sa, sb) = (min(face, face + side * 0.17), max(face, face + side * 0.17));
+    for pass in 0..2 {
+        if pass == 0 {
+            m.el(Kind::Window, "flank windows");
+        } else {
+            m.el(Kind::Ornament, "flank courses");
+        }
+        let mut z = 0.0;
+        let mut f = 0;
+        while z + 1.6 < eave {
+            let h = if f == 0 { gh } else { sh };
+            let wh = min(b.win.1, h - 1.3);
+            let sill = z + if f == 0 { 0.95 } else { max(0.72, h - wh - 0.75) };
+            if wh > 0.7 && sill + wh + 0.2 < eave {
+                for i in 0..n {
+                    let y = 1.1 + run * (i as f64 + 0.5) / n as f64;
+                    if pass == 0 {
+                        m.cube(Mat::Glass, xa, y - ww / 2.0, sill, xb, y + ww / 2.0, sill + wh);
+                    } else {
+                        m.cube(Mat::Limestone, sa, y - ww / 2.0 - 0.14, sill - 0.1, sb, y + ww / 2.0 + 0.14, sill);
+                        m.cube(Mat::Limestone, sa, y - ww / 2.0 - 0.16, sill + wh, sb, y + ww / 2.0 + 0.16, sill + wh + 0.14);
+                    }
+                }
+            }
+            z += h;
+            f += 1;
+        }
+    }
+    // The cornice carries on round the corner too.
+    m.el(Kind::Ornament, "flank cornice");
+    let stone = if wall == Mat::Limestone || wall == Mat::Stone { wall } else { Mat::Limestone };
+    let (ca, cb) = (min(face, face + side * 0.34), max(face, face + side * 0.34));
+    m.cube(stone, ca, -0.1, eave - 0.62, cb, d, eave - 0.3);
 }
 
 /// Flat panes of glass in a row along a wall, for parts seen from far off.
@@ -1421,11 +1642,30 @@ fn water(m: &mut Model, t: &Town, rng: &mut Rng) {
     let face = 0.17;
     let low = -1.45;
     if b.lay == ARCS {
-        // Canals between the bands of houses.
-        let (mid, _, rings) = arcs(t);
-        for r in rings.iter() {
-            let half = angle(t.hx * 1.12, *r);
-            let n = 44;
+        // Canals between the bands of houses, carried on past the blocks
+        // that are drawn in full so that the belt leaves the picture.
+        let (mid, span, near) = arcs(t);
+        let mut rings: Vec<f64> = Vec::new();
+        let mut r = near[0] - span;
+        while r > near[0] - t.hx * (REACH - 1.0) && r > span * 0.6 {
+            rings.push(r);
+            r -= span;
+        }
+        let mut r = near[near.len() - 1] + span;
+        while r < near[near.len() - 1] + t.hx * (REACH - 1.0) {
+            rings.push(r);
+            r += span;
+        }
+        let drawn = rings.len();
+        for r in near.iter() {
+            rings.push(*r);
+        }
+        for (k, r) in rings.iter().enumerate() {
+            // The near canals carry walls, quays, bridges and boats; the
+            // far ones are water and bed only, which costs almost nothing.
+            let full = k >= drawn;
+            let half = if full { angle(t.hx * 1.12, *r) } else { fan(t.hx * REACH, *r) };
+            let n = if full { 44 } else { 20 };
             let q = |a: f64, rr: f64, z: f64| p3(mid.x + rr * sin(a), mid.y + rr * cos(a), z);
             let (i0, i1) = (r - b.water / 2.0, r + b.water / 2.0);
             for i in 0..n {
@@ -1433,6 +1673,11 @@ fn water(m: &mut Model, t: &Town, rng: &mut Rng) {
                 let a1 = -half + 2.0 * half * (i + 1) as f64 / n as f64;
                 m.el(Kind::Terrain, "canal");
                 m.quad(Mat::Water, q(a0, i0, low), q(a1, i0, low), q(a1, i1, low), q(a0, i1, low));
+                m.el(Kind::Terrain, "canal bed");
+                m.quad(Mat::Earth, q(a0, i0, DEEP), q(a1, i0, DEEP), q(a1, i1, DEEP), q(a0, i1, DEEP));
+                if !full {
+                    continue;
+                }
                 m.el(Kind::Wall, "canal wall");
                 for e in [i0, i1] {
                     let (u, v) = (q(a0, e, low), q(a1, e, low));
@@ -1446,6 +1691,9 @@ fn water(m: &mut Model, t: &Town, rng: &mut Rng) {
                 }
             }
             // Bridges over the canal, and boats moored along it.
+            if !full {
+                continue;
+            }
             let mut a = -half + rng.range(0.04, 0.1);
             while a < half {
                 m.el(Kind::Bridge, "bridge");
@@ -1469,18 +1717,33 @@ fn water(m: &mut Model, t: &Town, rng: &mut Rng) {
         return;
     }
     // A river or a strait along the low edge of the land, with a quay wall.
-    let y = -t.hy - 6.0;
-    let n = 26;
-    let edge = |x: f64| y + 9.0 * sin(x * 0.0035);
+    // It runs right across the plan, well past the blocks that are drawn in
+    // full, so that it leaves the picture rather than ending in the middle.
+    let n = 44;
+    let wide = t.hx * REACH;
+    let edge = |x: f64| river(t, x);
     m.el(Kind::Terrain, "water");
     for i in 0..n {
-        let x0 = -t.hx * 1.6 + t.hx * 3.2 * i as f64 / n as f64;
-        let x1 = -t.hx * 1.6 + t.hx * 3.2 * (i + 1) as f64 / n as f64;
+        let x0 = -wide + wide * 2.0 * i as f64 / n as f64;
+        let x1 = -wide + wide * 2.0 * (i + 1) as f64 / n as f64;
         m.quad(Mat::Water, p3(x0, edge(x0) - b.water, low), p3(x1, edge(x1) - b.water, low), p3(x1, edge(x1), low), p3(x0, edge(x0), low));
     }
+    // The bed under it. Without something to look at through the water it
+    // shows nothing at all and reads as a slab of road.
+    m.el(Kind::Terrain, "river bed");
     for i in 0..n {
-        let x0 = -t.hx * 1.6 + t.hx * 3.2 * i as f64 / n as f64;
-        let x1 = -t.hx * 1.6 + t.hx * 3.2 * (i + 1) as f64 / n as f64;
+        let x0 = -wide + wide * 2.0 * i as f64 / n as f64;
+        let x1 = -wide + wide * 2.0 * (i + 1) as f64 / n as f64;
+        m.quad(Mat::Earth, p3(x0, edge(x0) - b.water, DEEP), p3(x1, edge(x1) - b.water, DEEP), p3(x1, edge(x1), DEEP), p3(x0, edge(x0), DEEP));
+    }
+    // The quay wall only where the town stands. Past the town the bank is
+    // open ground, which the land lays.
+    for i in 0..n {
+        let x0 = -wide + wide * 2.0 * i as f64 / n as f64;
+        let x1 = -wide + wide * 2.0 * (i + 1) as f64 / n as f64;
+        if x1 < -t.hx * 1.12 || x0 > t.hx * 1.12 {
+            continue;
+        }
         m.el(Kind::Wall, "quay wall");
         m.quad(Mat::Granite, p3(x0, edge(x0), low), p3(x1, edge(x1), low), p3(x1, edge(x1), face), p3(x0, edge(x0), face));
         m.el(Kind::Road, "quay");
@@ -1499,17 +1762,260 @@ fn water(m: &mut Model, t: &Town, rng: &mut Rng) {
             m.cube(Mat::Whitewash, x - 1.3, yb - 2.4, low + 0.5, x + 1.3, yb + 3.4, low + 1.6);
         }
         if rng.chance(0.5) && b.trees > 0.3 {
-            let c = edge(x) + b.quay - 2.0;
+            let c = river(t, x) + b.quay - 2.0;
+            m.leaves = leafage(t, p2(x, c));
             m.tree(x, c, face, rng.range(8.0, 13.0), 0, rng);
         }
         x += rng.range(13.0, 26.0);
     }
 }
 
-/// Where the blocks of a city lie, as rings that turn counter-clockwise.
-fn blocks(t: &Town, rng: &mut Rng) -> Vec<Vec<V2>> {
+/// The ground. Where the town stands it is the road surface the blocks sit
+/// in; past the last blocks it is open land, with the last row mixed so that
+/// the town does not end at a straight rim. Nothing is laid over the water.
+fn land(m: &mut Model, t: &Town, rng: &mut Rng) {
+    let b = t.b;
+    let out = t.hx * REACH;
+    // The road surface reaches as far as the far blocks do, and the last
+    // row of it is mixed with open land so the edge is not a straight line.
+    // The open land lies a hand below the road, where the viewer's own
+    // ground is, so that the two greens meet without a seam or a rim.
+    let town = t.hx * (REACH - 0.7);
+    let q = |a: f64, c: f64, drop: f64| {
+        let p = p2(a, c);
+        let g = t.at(p);
+        p3(g.x, g.y, t.rise(p) - drop)
+    };
+    if b.lay == ARCS && b.water >= 1.0 {
+        // A belt of canals: the ground is laid as the strips between them,
+        // which leaves the water uncovered without any ragged edge.
+        let (mid, span, near) = arcs(t);
+        // The innermost band to lay. The belt is carried inwards as far as
+        // the view needs, but never past the middle of its own circles.
+        let mut r = near[0];
+        while r - span > span * 0.6 && near[0] - r < t.hx * (REACH - 1.0) {
+            r -= span;
+        }
+        let mut edges: Vec<f64> = Vec::new();
+        edges.push(1.0);
+        edges.push(r - b.water / 2.0);
+        while r < near[near.len() - 1] + t.hx * REACH {
+            edges.push(r + b.water / 2.0);
+            edges.push(r + span - b.water / 2.0);
+            r += span;
+        }
+        let n = 48;
+        // Two passes, so that all the road is one element and all the open
+        // land another, however many pieces each is cut into.
+        for pass in 0..2 {
+            if pass == 0 {
+                m.el(Kind::Road, "streets");
+            } else {
+                m.el(Kind::Terrain, "open land");
+            }
+            for k in 0..edges.len() / 2 {
+                let (r0, r1) = (edges[k * 2], edges[k * 2 + 1]);
+                if r1 - r0 < 0.5 {
+                    continue;
+                }
+                let rm = (r0 + r1) / 2.0;
+                let half = fan(out, rm);
+                let far = size(rm - (near[0] + near[near.len() - 1]) / 2.0) > town;
+                for i in 0..n {
+                    let a0 = -half + 2.0 * half * i as f64 / n as f64;
+                    let a1 = -half + 2.0 * half * (i + 1) as f64 / n as f64;
+                    let road = !far && size(a0) * rm < town;
+                    if road != (pass == 0) {
+                        continue;
+                    }
+                    let drop = if road { 0.0 } else { 0.1 };
+                    let w = |a: f64, rr: f64| {
+                        let p = p2(mid.x + rr * sin(a), mid.y + rr * cos(a));
+                        let g = t.at(p);
+                        p3(g.x, g.y, t.rise(p) - drop)
+                    };
+                    m.quad(if road { Mat::Asphalt } else { Mat::Grass }, w(a0, r0), w(a1, r0), w(a1, r1), w(a0, r1));
+                }
+            }
+        }
+        return;
+    }
+    // Everywhere else the ground is a plain grid, trimmed to the banks of
+    // the river where there is one, so that no slab lies over the water.
+    let n = 60;
+    let step = out * 2.0 / n as f64;
+    let hi = |x: f64| river(t, x);
+    let lo = |x: f64| river(t, x) - b.water;
+    // Which cells are street and which are open land is settled once, so
+    // that the two passes below agree with one another.
+    let mut road: Vec<bool> = Vec::new();
+    for i in 0..n {
+        for j in 0..n {
+            let c = p2(-out + step * (i as f64 + 0.5), -out + step * (j as f64 + 0.5));
+            let off = max(size(c.x), size(c.y) / 0.78);
+            road.push(off < town - step * 1.6 || (off < town + step * 0.8 && rng.chance(0.45)));
+        }
+    }
+    for pass in 0..2 {
+        if pass == 0 {
+            m.el(Kind::Road, "streets");
+        } else {
+            m.el(Kind::Terrain, "open land");
+        }
+        for i in 0..n {
+            for j in 0..n {
+                let on = road[i * n + j];
+                let (x0, x1) = (-out + step * i as f64, -out + step * (i + 1) as f64);
+                let (y0, y1) = (-out + step * j as f64, -out + step * (j + 1) as f64);
+                let drop = if on { 0.0 } else { 0.1 };
+                let mat = if on { Mat::Asphalt } else { Mat::Grass };
+                if b.water < 1.0 {
+                    if on == (pass == 0) {
+                        m.quad(mat, q(x0, y0, drop), q(x1, y0, drop), q(x1, y1, drop), q(x0, y1, drop));
+                    }
+                    continue;
+                }
+                // The piece of this cell on the town's side of the near
+                // bank, trimmed to the bank itself so that no ground is
+                // laid over the water.
+                let (a0, a1) = (max(y0, hi(x0)), max(y0, hi(x1)));
+                if on == (pass == 0) && y1 > a0 + 0.1 && y1 > a1 + 0.1 {
+                    m.quad(mat, q(x0, a0, drop), q(x1, a1, drop), q(x1, y1, drop), q(x0, y1, drop));
+                }
+                // And the piece beyond the far bank, which is open country
+                // on the other side of the river whatever this cell is.
+                let (c0, c1) = (min(y1, lo(x0)), min(y1, lo(x1)));
+                if pass == 1 && c0 > y0 + 0.1 && c1 > y0 + 0.1 {
+                    m.quad(Mat::Grass, q(x0, y0, 0.1), q(x1, y0, 0.1), q(x1, c1, 0.1), q(x0, c0, 0.1));
+                }
+            }
+        }
+    }
+}
+
+/// The town does not stop where the blocks that are drawn in full stop. The
+/// same book lays plainer blocks past them, roof and wall only, which carry
+/// the fabric of the city out to the horizon at almost no cost.
+fn afar(m: &mut Model, t: &Town, rng: &mut Rng) {
+    let b = t.b;
+    let out = t.hx * (REACH - 0.7);
+    let was = m.lod;
+    m.lod = 1;
+    if b.lay == ARCS {
+        let (mid, span, near) = arcs(t);
+        let mut rings: Vec<f64> = Vec::new();
+        let mut r = near[0] - span;
+        while r > near[0] - t.hx * (REACH - 1.0) && r > span * 0.6 {
+            rings.push(r);
+            r -= span;
+        }
+        let mut r = near[near.len() - 1] + span;
+        while r < near[near.len() - 1] + t.hx * (REACH - 1.0) {
+            rings.push(r);
+            r += span;
+        }
+        for r in rings.iter() {
+            // One block fills the band between one canal and the next, as
+            // it does in the quarter that is drawn in full.
+            let (i0, i1) = (r + b.water / 2.0 + b.quay, r + span - b.water / 2.0 - b.quay);
+            if i1 - i0 < 20.0 {
+                continue;
+            }
+            let rr = (i0 + i1) / 2.0;
+            let half = fan(out, rr);
+            let step = (b.block.1 + b.lane) / rr;
+            let k = (2.0 * half / step) as usize;
+            for i in 0..k {
+                let a = -half + step * (i as f64 + 0.5);
+                let c = p2(mid.x + rr * sin(a), mid.y + rr * cos(a));
+                // The fabric thins as it goes out, the way a town's edge
+                // does, so that the built ground has no rim of its own.
+                let off = max(size(c.x), size(c.y) / 0.78);
+                if !rng.chance(limit((out - off) / (out * 0.45), 0.15, 1.0)) {
+                    continue;
+                }
+                far_block(m, t, c, 1.5708 - a, (i1 - i0) / 2.0, b.block.1 / 2.0, rng);
+            }
+        }
+        m.lod = was;
+        return;
+    }
+    let (sx, sy) = (b.block.0 + b.street, b.block.1 + b.street);
+    let nx = (out / sx) as i64 + 1;
+    let ny = (out / sy) as i64 + 1;
+    for i in -nx..nx + 1 {
+        for j in -ny..ny + 1 {
+            let p = p2(i as f64 * sx, j as f64 * sy);
+            // Inside the quarter that is drawn in full, nothing is added.
+            if size(p.x) < t.hx + sx && size(p.y) < t.hy + sy {
+                continue;
+            }
+            if size(p.x) > out || size(p.y) > out {
+                continue;
+            }
+            // Nothing is laid in the water, and a block is wider than the
+            // point that stands for it, so both its ends are asked too.
+            if wet(t, p) || wet(t, p2(p.x, p.y - sy / 2.0)) || wet(t, p2(p.x, p.y + sy / 2.0)) {
+                continue;
+            }
+            // The fabric thins as it goes out, the way a town's edge does,
+            // so that the built ground has no rim of its own either.
+            let off = max(size(p.x), size(p.y) / 0.78);
+            if !rng.chance(limit((out - off) / (out * 0.45), 0.15, 1.0)) {
+                continue;
+            }
+            far_block(m, t, p, 0.0, b.block.0 / 2.0, b.block.1 / 2.0, rng);
+        }
+    }
+    m.lod = was;
+}
+
+/// One plain block far from the eye: four ranges of wall under four ranges
+/// of roof, with no plots, windows or yard.
+fn far_block(m: &mut Model, t: &Town, p: V2, lie: f64, w: f64, d: f64, rng: &mut Rng) {
+    let b = t.b;
+    let g = t.at(p);
+    let lift = t.rise(p);
+    let n = max(1.0, min(rng.range(b.storeys.0, b.storeys.1 + 0.99).floor(), t.cap));
+    let h = b.shop + (n - 1.0) * b.storey;
+    let h = max(3.0, if b.cap > 0.0 { min(h, b.cap) } else { h });
+    let deep = min(b.depth.1, min(w, d) * 0.7);
+    if deep < 3.0 {
+        return;
+    }
+    let rise = if b.roof == FLAT || b.roof == STEPPED { 0.3 } else { min(deep * 0.45 * b.pitch, 4.6) };
+    // The foot is sunk well in, so that a far block never stands proud of
+    // the ground, which is laid in cells far wider than a block and so does
+    // not follow a slope as closely.
+    let foot = -1.6;
+    m.tint = rng.range(-26.0, 16.0) as i8;
+    let (wa, tp) = (t.wall_of(rng), t.top_of(rng));
+    m.place(g.x, g.y, lift, lie);
+    // The two ranges across take the corners, and the two along butt into
+    // them rather than lying through them, so that no two faces fall on
+    // one another.
+    let (y0, y1) = (-d + deep / 2.0, d - deep / 2.0);
+    m.el(Kind::Wall, "far block");
+    for s in [-1.0, 1.0] {
+        m.cube(wa, -w, s * d - deep / 2.0, foot, w, s * d + deep / 2.0, h);
+        m.cube(wa, s * w - deep / 2.0, y0, foot, s * w + deep / 2.0, y1, h);
+    }
+    m.el(Kind::Roof, "far roof");
+    for s in [-1.0, 1.0] {
+        m.cube(tp, -w - 0.3, s * d - deep / 2.0 - 0.3, h, w + 0.3, s * d + deep / 2.0 + 0.3, h + rise);
+        m.cube(tp, s * w - deep / 2.0 - 0.3, y0, h, s * w + deep / 2.0 + 0.3, y1, h + rise);
+    }
+    m.place(0.0, 0.0, 0.0, 0.0);
+    m.tint = 0;
+}
+
+/// Where the blocks of a city lie, as rings that turn counter-clockwise,
+/// and the middle line of every main street, so that the main streets can
+/// be planted down the middle where the book asks for it.
+fn blocks(t: &Town, rng: &mut Rng) -> (Vec<Vec<V2>>, Vec<(V2, V2, f64)>) {
     let b = t.b;
     let mut out: Vec<Vec<V2>> = Vec::new();
+    let mut mains: Vec<(V2, V2, f64)> = Vec::new();
     match b.lay {
         ARCS => {
             // Bands between the canals, cut by lanes that run outward.
@@ -1579,6 +2085,12 @@ fn blocks(t: &Town, rng: &mut Rng) -> Vec<Vec<V2>> {
             let mainx = (rng.range(-0.34, 0.34) * nx as f64) as i64;
             let mainy = (rng.range(-0.34, 0.34) * ny as f64) as i64;
             let grow = b.main - b.street;
+            // The middle of each of those two streets, which is where the
+            // planted strip of an esplanade goes.
+            let cx = mainx as f64 * stepx + b.block.0 / 2.0 + b.main / 2.0;
+            let cy = mainy as f64 * stepy + b.block.1 / 2.0 + b.main / 2.0;
+            mains.push((p2(cx, -t.hy), p2(cx, t.hy), b.main));
+            mains.push((p2(-t.hx, cy), p2(t.hx, cy), b.main));
             for i in -nx..nx + 1 {
                 for j in -ny..ny + 1 {
                     let x = i as f64 * stepx + if i > mainx { grow } else { 0.0 };
@@ -1617,10 +2129,13 @@ fn blocks(t: &Town, rng: &mut Rng) -> Vec<Vec<V2>> {
                     }
                 }
                 out = cut;
+                // An avenue cut through the grid is not planted down the
+                // middle, so the esplanades of a grid town do not apply.
+                mains.truncate(0);
             }
         }
     }
-    out
+    (out, mains)
 }
 
 /// A city from its book. Returns the height of the tallest building.
@@ -1717,28 +2232,27 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
 
     let was = (m.lod, m.leaves);
     m.lod = 1;
-    m.leaves = if street { 130 } else { 40 };
+    m.leaves = 40;
     m.storey = 0;
-    m.el(Kind::Road, "streets");
-    let n = 20;
-    for i in 0..n {
-        for j in 0..n {
-            let q = |a: usize, c: usize| {
-                let p = p2(-t.hx * 1.3 + t.hx * 2.6 * a as f64 / n as f64, -t.hy * 1.3 + t.hy * 2.6 * c as f64 / n as f64);
-                let g = t.at(p);
-                p3(g.x, g.y, t.rise(p))
-            };
-            m.quad(Mat::Asphalt, q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1));
-        }
-    }
+    land(m, &t, rng);
     water(m, &t, rng);
+    afar(m, &t, rng);
 
-    let rings = blocks(&t, rng);
+    let (rings, mains) = blocks(&t, rng);
+    for (a, c, across) in mains.iter() {
+        esplanade(m, &t, *a, *c, *across, rng);
+    }
     let mut count = 0;
     let mut squares = 0;
     let mut marked = false;
     let mut sited = false;
     let mut high: f64 = 0.0;
+    // Which blocks were built on, so that a sight line is only stopped by
+    // a block that has houses on it. A square is seen across, not into.
+    let mut solid: Vec<bool> = Vec::new();
+    for _ in rings.iter() {
+        solid.push(false);
+    }
     // The block nearest the eye is a square when the part asks for one.
     let mut best = (1.0e18, 0usize);
     for (i, ring) in rings.iter().enumerate() {
@@ -1790,11 +2304,13 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
         // from the air without filling the street view.
         if b.id == "umea" && !sited && off > 110.0 && off < 260.0 {
             sited = true;
+            solid[i] = true;
             high = max(high, lift + utopia(m, &t, ring, lift, rng));
             count += 1;
             continue;
         }
         high = max(high, blockfill(m, &t, ring, lift, rng));
+        solid[i] = true;
         built.push(i);
         if off < shot.0 {
             shot = (off, i, true);
@@ -1806,7 +2322,72 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
     // Where the camera stands. A street view looks along a street, with
     // houses on both sides; a view from the air looks down over the roofs.
     let wet = part == 1 && b.water > 0.0;
-    if street && shot.2 {
+    // A box round every block, so that the sight line below can pass over
+    // most of them without looking at their corners one by one.
+    let mut boxes: Vec<[f64; 4]> = Vec::new();
+    for ring in rings.iter() {
+        let mut r = [1.0e18, 1.0e18, -1.0e18, -1.0e18];
+        for q in ring.iter() {
+            r[0] = min(r[0], q.x);
+            r[1] = min(r[1], q.y);
+            r[2] = max(r[2], q.x);
+            r[3] = max(r[3], q.y);
+        }
+        boxes.push(r);
+    }
+    // How far a sight line from `a` towards `c` runs before it meets a
+    // block. This is what tells the camera whether it can see down a
+    // street at all, or whether the flank of the next block is in the way.
+    let run = |a: V2, c: V2| {
+        let l = along(a, c);
+        let mut clear = 0.0;
+        let mut s = 5.0;
+        while s < 230.0 {
+            let p = l.flat(s, 0.0);
+            let mut hit = false;
+            for (k, r) in boxes.iter().enumerate() {
+                if !solid[k] || p.x < r[0] || p.y < r[1] || p.x > r[2] || p.y > r[3] {
+                    continue;
+                }
+                if inside(&rings[k], p) {
+                    hit = true;
+                }
+            }
+            if hit {
+                break;
+            }
+            clear = s;
+            s += 5.0;
+        }
+        clear
+    };
+    // A ring city on water is seen from its quay, looking along the canal.
+    // The canal's own geometry says where that is, so the camera does not
+    // have to go looking for it.
+    let onquay = street && b.lay == ARCS && b.water > 1.0;
+    if onquay {
+        let (mid, _, bands) = arcs(&t);
+        let er = dist2(t.eye, mid);
+        let mut rr = bands[0];
+        for r in bands.iter() {
+            if size(r - er) < size(rr - er) {
+                rr = *r;
+            }
+        }
+        // On the quay of the near bank, a step back from the canal wall.
+        let stand = rr - b.water / 2.0 - b.quay * 0.45;
+        let ea = angle(t.eye.x - mid.x, t.eye.y - mid.y);
+        let at = |a: f64, r: f64| p2(mid.x + r * sin(a), mid.y + r * cos(a));
+        let from = t.at(at(ea, stand));
+        // Along the canal, and a little across it, so that the water and
+        // the houses on the far bank are both in the picture.
+        let look = t.at(at(ea + 0.14, stand + b.water * 0.55));
+        m.fact(
+            "Camera",
+            format!("{},{},{},{},{},{},{}", round1(from.x), round1(from.y), round1(1.65), round1(look.x), round1(look.y), round1(max(7.0, min(high * 0.5, 20.0))), 64),
+        );
+    }
+    if street && shot.2 && !onquay {
         // Every side of every block that houses were built on is a candidate
         // street. The one that wins is the longest, or by the water the one
         // that faces it, among those whose camera point stands in the open:
@@ -1862,9 +2443,18 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
                         onwater = true;
                     }
                 }
-                // Long straight sides make the best streets. Round a ring
-                // city, the sides that follow the ring do.
-                let mut score = min(l.l, 46.0) - away * 0.06;
+                // The sight line has to be clear. A side may be long and
+                // have houses facing it and still be useless, because round
+                // the corner the flank of the next block stands square in
+                // the view. This is what that costs, measured.
+                let clear = run(here, l.flat(l.l * 0.3 + 10.0, gap));
+                if clear < max(40.0, b.street * 2.0) {
+                    continue;
+                }
+                // Long straight sides make the best streets, and a long
+                // clear view down one is worth more than either. Round a
+                // ring city, the sides that follow the ring win.
+                let mut score = min(l.l, 46.0) + min(clear, 170.0) * 0.5 - away * 0.06;
                 if b.lay == ARCS {
                     let r = max(dist2(mid, ctr), 0.001);
                     let (rx, ry) = ((mid.x - ctr.x) / r, (mid.y - ctr.y) / r);
@@ -1873,7 +2463,9 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
                 if onwater {
                     score += 55.0;
                 }
-                let shot = (score, here, l.flat(l.l + 50.0, gap), lift_of(&t, ring));
+                // The camera looks down the length that is clear, never
+                // past its end into whatever closes it.
+                let shot = (score, here, l.flat(l.l * 0.3 + max(clear, 60.0), gap), lift_of(&t, ring));
                 if score > loose.0 {
                     loose = shot;
                 }
