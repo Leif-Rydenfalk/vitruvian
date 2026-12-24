@@ -28,6 +28,7 @@ pub mod grammar;
 pub mod hall;
 pub mod landmark;
 pub mod historic;
+pub mod inspect;
 pub mod home;
 pub mod keep;
 pub mod kit;

@@ -1,0 +1,283 @@
+//! Builds every type in the catalogue over many seeds, sizes, styles and
+//! numbers of storeys, inspects each finished model, and prints a matrix of
+//! type against rule: passed, failed, not applicable, never checked.
+//!
+//! The matrix is the point. It shows at a glance which types are barely
+//! looked at, because a column of dashes and question marks is a type whose
+//! rooms, doors or surfaces the inspector could not read at all.
+//!
+//! `sweep 1 8` takes the second of eight shares of the work, so that one
+//! share runs in about a minute in the CI matrix.
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
+use std::time::Instant;
+use vitruvian::inspect::{FAILED, FAULT, NEVER, PASSED, SKIP, TESTS, WARN};
+use vitruvian::planned::STYLES;
+use vitruvian::{catalogue, inspect};
+
+/// Pairs of type and rule that are known to fail, with the reason given in
+/// `docs/known-faults.md`. A fault outside this list fails the sweep, so the
+/// list is a ratchet: it only ever shrinks.
+const KNOWN: &[(&str, &str)] = &[];
+
+/// Types that take a long time to build get fewer variations.
+fn heavy(group: &str, id: &str) -> bool {
+    group == "Settlements" || group == "Megastructures" || group == "Composed" || group == "Space"
+        || id == "metropolis" || id == "city-quarter" || id == "arcology"
+}
+
+struct Job {
+    id: &'static str,
+    name: String,
+    text: String,
+}
+
+fn jobs() -> Vec<Job> {
+    let mut out = Vec::new();
+    for (n, e) in catalogue::ENTRIES.iter().enumerate() {
+        let (f, w) = (e.floors, e.width);
+        // Least, usual and most of whatever the type calls its two numbers.
+        let mut set: Vec<(u32, i32, i32, &str)> = vec![(1, 0, 0, ""), (2, f.1, w.1, ""), (3, f.2, w.2, "")];
+        if !heavy(e.group, e.id) {
+            let alt = if e.style.is_empty() { "" } else { STYLES[n % STYLES.len()].name };
+            set.push((4, 0, 0, alt));
+            set.push((5, f.3, w.1, ""));
+            set.push((6, f.1, w.2, ""));
+        }
+        for (seed, floors, width, style) in set.iter() {
+            let mut text = format!("kind={};seed={}", e.id, seed);
+            if *floors > 0 {
+                text.push_str(&format!(";floors={}", floors));
+            }
+            if *width > 0 {
+                text.push_str(&format!(";width={}", width));
+            }
+            if !style.is_empty() {
+                text.push_str(&format!(";style={}", style));
+            }
+            out.push(Job { id: e.id, name: text.clone(), text });
+        }
+    }
+    out
+}
+
+/// The worse of two states wins, so that one failure in twenty seeds shows.
+fn rank(s: u8) -> u8 {
+    if s == FAILED {
+        3
+    } else if s == PASSED {
+        2
+    } else if s == SKIP {
+        1
+    } else {
+        0
+    }
+}
+
+fn mark(state: u8, severity: u8) -> char {
+    if state == FAILED {
+        if severity == FAULT {
+            'F'
+        } else if severity == WARN {
+            'w'
+        } else {
+            'n'
+        }
+    } else if state == PASSED {
+        '.'
+    } else if state == SKIP {
+        '-'
+    } else {
+        '?'
+    }
+}
+
+fn main() {
+    std::fs::create_dir_all("out").expect("out/ can be made");
+    let mut all = jobs();
+    let args: Vec<usize> = std::env::args().skip(1).filter_map(|a| a.parse().ok()).collect();
+    let share = *args.first().unwrap_or(&0);
+    if let [s, of] = args[..] {
+        all = all.into_iter().enumerate().filter(|(i, _)| i % of == s).map(|(_, j)| j).collect();
+    }
+    let jobs = all;
+    let (next, lines, bad) = (AtomicUsize::new(0), Mutex::new(Vec::new()), AtomicUsize::new(0));
+    // Per job: the type, the request, the state of every test, and the first
+    // findings, so that the log says what went wrong and where.
+    let rows: Mutex<Vec<(&'static str, String, Vec<u8>, Vec<usize>, String, u128)>> = Mutex::new(Vec::new());
+    std::thread::scope(|s| {
+        for _ in 0..std::thread::available_parallelism().map_or(2, |n| n.get()) {
+            s.spawn(|| loop {
+                let Some(job) = jobs.get(next.fetch_add(1, Ordering::Relaxed)) else { break };
+                let start = Instant::now();
+                let made = std::panic::catch_unwind(|| catalogue::build(&catalogue::parse(&job.text)).expect("known type"));
+                let ms = start.elapsed().as_millis();
+                match made {
+                    Err(_) => {
+                        bad.fetch_add(1, Ordering::Relaxed);
+                        lines.lock().expect("no panic while held").push(format!("{} PANIC", job.name));
+                    }
+                    Ok(m) => {
+                        let found = inspect::inspect(&m);
+                        let mut state = Vec::new();
+                        let mut failed = Vec::new();
+                        for sc in found.scores.iter() {
+                            state.push(sc.state);
+                            failed.push(sc.failed);
+                        }
+                        let mut say = String::new();
+                        for (i, f) in found.findings.iter().enumerate() {
+                            if i >= 4 {
+                                break;
+                            }
+                            say.push_str(&format!("    {} {} storey {} {}: {} ({} {})\n",
+                                inspect::severity_word(f.severity), f.id, f.storey, f.place, f.text, inspect::n2(f.size), f.unit));
+                        }
+                        rows.lock().expect("no panic while held").push((job.id, job.name.clone(), state, failed, say, ms));
+                    }
+                }
+            });
+        }
+    });
+
+    let rows = rows.into_inner().expect("threads are done");
+    // One line per type, worst state of all its variations.
+    let mut types: Vec<&'static str> = Vec::new();
+    for r in rows.iter() {
+        if !types.contains(&r.0) {
+            types.push(r.0);
+        }
+    }
+    let mut grid: Vec<Vec<u8>> = Vec::new();
+    let mut counts: Vec<Vec<usize>> = Vec::new();
+    let mut spent: Vec<u128> = Vec::new();
+    for t in types.iter() {
+        let mut state = vec![NEVER; TESTS.len()];
+        let mut count = vec![0; TESTS.len()];
+        let mut ms = 0;
+        for r in rows.iter() {
+            if r.0 != *t {
+                continue;
+            }
+            if r.5 > ms {
+                ms = r.5;
+            }
+            for i in 0..TESTS.len() {
+                if rank(r.2[i]) > rank(state[i]) {
+                    state[i] = r.2[i];
+                }
+                count[i] += r.3[i];
+            }
+        }
+        grid.push(state);
+        counts.push(count);
+        spent.push(ms);
+    }
+
+    let mut o = String::new();
+    o.push_str(&format!("Share {} of the sweep: {} builds over {} types\n\n", share, rows.len(), types.len()));
+    o.push_str("Rules, by their number in the matrix:\n");
+    for (i, t) in TESTS.iter().enumerate() {
+        o.push_str(&format!("  {:>2} {:16} {}\n", i, t.id, t.text));
+    }
+    o.push_str("\n. passed   F failed, a fault   w failed, a warning   n failed, a note\n");
+    o.push_str("- not applicable   ? never checked   'ran' counts the rules that said anything\n\n");
+    let mut head1 = String::from("                      ");
+    let mut head2 = String::from("                      ");
+    for i in 0..TESTS.len() {
+        head1.push(if i >= 10 { (b'0' + (i / 10) as u8) as char } else { ' ' });
+        head2.push((b'0' + (i % 10) as u8) as char);
+    }
+    o.push_str(&format!("{}  ran\n{}\n", head1, head2));
+    for (n, t) in types.iter().enumerate() {
+        let mut row = format!("{:22}", t);
+        let mut ran = 0;
+        for i in 0..TESTS.len() {
+            row.push(mark(grid[n][i], TESTS[i].severity));
+            if grid[n][i] == PASSED || grid[n][i] == FAILED {
+                ran += 1;
+            }
+        }
+        o.push_str(&format!("{} {:>4}  {} ms\n", row, ran, spent[n]));
+    }
+
+    // How much each rule was looked at, over the types of this share.
+    o.push_str("\nRule                 types passed  failed  not applicable  never checked  findings\n");
+    for i in 0..TESTS.len() {
+        let (mut pass, mut fail, mut skip, mut never, mut found) = (0, 0, 0, 0, 0);
+        for n in 0..types.len() {
+            if grid[n][i] == PASSED {
+                pass += 1;
+            } else if grid[n][i] == FAILED {
+                fail += 1;
+            } else if grid[n][i] == SKIP {
+                skip += 1;
+            } else {
+                never += 1;
+            }
+            found += counts[n][i];
+        }
+        o.push_str(&format!("{:16} {:>12} {:>7} {:>15} {:>14} {:>9}\n", TESTS[i].id, pass, fail, skip, never, found));
+    }
+
+    // Every failure, by type, so that the log names the place.
+    o.push_str("\nFindings:\n");
+    let mut say: Vec<String> = Vec::new();
+    for r in rows.iter() {
+        if !r.4.is_empty() {
+            say.push(format!("  {}\n{}", r.1, r.4));
+        }
+    }
+    say.sort();
+    for s in say.iter() {
+        o.push_str(s);
+    }
+
+    let mut lines = lines.into_inner().expect("threads are done");
+    lines.sort();
+    if !lines.is_empty() {
+        o.push_str("\nBuilds that panicked:\n");
+        for l in lines.iter() {
+            o.push_str(&format!("  {}\n", l));
+        }
+    }
+
+    // A row for each type and rule, which a later job can merge.
+    let mut tsv = String::from("type\trule\tstate\tfindings\n");
+    for (n, t) in types.iter().enumerate() {
+        for i in 0..TESTS.len() {
+            tsv.push_str(&format!("{}\t{}\t{}\t{}\n", t, TESTS[i].id, inspect::state_word(grid[n][i]), counts[n][i]));
+        }
+    }
+    std::fs::write(format!("out/sweep-{}.tsv", share), tsv).expect("rows are written");
+    std::fs::write(format!("out/sweep-{}.txt", share), &o).expect("matrix is written");
+    print!("{}", o);
+
+    // What the sweep calls a failure of its own.
+    let mut news: Vec<String> = Vec::new();
+    for (n, t) in types.iter().enumerate() {
+        for i in 0..TESTS.len() {
+            if grid[n][i] != FAILED || TESTS[i].severity != FAULT {
+                continue;
+            }
+            let mut known = false;
+            for k in KNOWN.iter() {
+                if k.0 == *t && k.1 == TESTS[i].id {
+                    known = true;
+                }
+            }
+            if !known {
+                news.push(format!("{} fails {} ({} findings)", t, TESTS[i].id, counts[n][i]));
+            }
+        }
+    }
+    if !news.is_empty() {
+        println!("\nFaults that docs/known-faults.md does not list:");
+        for s in news.iter() {
+            println!("  {}", s);
+        }
+    }
+    if bad.into_inner() > 0 || !news.is_empty() {
+        std::process::exit(1);
+    }
+}
