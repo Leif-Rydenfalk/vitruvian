@@ -64,12 +64,6 @@ const STILLS = [
     inside: true,
     shot: f => corner(f, 0.14, 1.7, 0.26, 0.5, 56),
   },
-  {
-    name: 'atrium',
-    spec: { kind: 'interior-atrium', seed: 2 },
-    inside: true,
-    shot: f => corner(f, 0.18, 3.6, 0.30, 0.85, 48),
-  },
 ]
 
 function corner(f, into, eyeY, across, up, fov) {

@@ -13,6 +13,19 @@ encodes H.264 (yuv420p, faststart, crf 23, no audio) and cuts a poster from the
 frame the film names in `window.film.poster`. Where the rest of this brief
 speaks of upright films, end cards or sound, that is the old ad work.
 
+The films, and what each page gets:
+- `vitruvian` (14 s) rules become a building: two books of rules meet over a
+  drafting table, the plan draws itself, the walls rise out of it, the engine's
+  own count of the merge is read off, four other buildings follow from the same
+  rules, and the table starts again.
+- `lab` (9 s) the Lab page: one line, and six different things growing out of
+  it one at a time, back into the line, ending calm under the headline.
+- `ceml` (12 s) the ce-ml page: a prompt is typed, cut into tokens, attention
+  draws what each token looks back at, the cache fills and is squeezed, and the
+  next word lands.
+- `stills` is not a film: one 1920 x 1280 frame per second, each a picture for
+  the page, encoded separately by the stills job as `still-<name>.jpg`.
+
 Vitruvian is an open source engine that designs whole buildings from rules. Its newest idea: a building type is not a shape, it is a **book of rules with reasons**. A castle wants thick walls and one gate; a modern villa wants glass from wall to wall. Merge the two *books*, not the two buildings, and a new kind of building comes out.
 
 How two rules merge (this is the thing the films explain):

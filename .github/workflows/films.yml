@@ -122,7 +122,10 @@ jobs:
           # These films play muted, looping and inline on a web page, so there is
           # no sound track at all and the file has to stay small and start fast.
           ffmpeg -v error -y -framerate $FPS -i f/%05d.jpg \
-            -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p -an -movflags +faststart $F.mp4
+            -vf 'scale=in_range=full:out_range=tv' \
+            -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p \
+            -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
+            -an -movflags +faststart $F.mp4
           # The poster is the frame the film itself names as its best one.
           N=$(jq -rn --argjson p "$(jq '.poster // (.duration / 2)' f/film.json)" --argjson r "$FPS" '($p * $r) | floor')
           cp "f/$(printf '%05d' "$N").jpg" "$F-poster.jpg"

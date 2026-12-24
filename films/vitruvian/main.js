@@ -230,21 +230,24 @@ function drawStage(t) {
     ribbons.draw(revealAt(t) * 1.02, lerp(1, 0.5, k))
     ribbons.mesh.visible = true
   }
-  if (t >= S.rise && t < S.back) {
+  // The walls start up while the camera is still coming down: a plan seen
+  // edge-on is almost nothing, and the frame would be empty for a second.
+  const GROW = S.tip + 0.3
+  if (t >= GROW && t < S.back) {
     merged.visible = true
     renderer.shadowMap.enabled = true
-    const gk = span(t, S.rise, S.rise + 2.2) * F.levels
+    const gk = span(t, GROW, GROW + 2.6) * F.levels
     const y = ((Math.floor(gk) + settle(clamp((gk % 1) * 1.7))) / F.levels) * FIT.top * 1.06
     growTo(merged, gk >= F.levels ? FIT.top * 4 : y)
   }
 
-  const dist = lerp(PLAN_D, FIT.fit * 0.80, k) * lerp(1, 0.94, drift)
+  const dist = lerp(PLAN_D, FIT.fit * 0.86, k) * lerp(1, 0.94, drift)
   rig.aim(FIT, dist)
   orbit(cam, FIT, {
     turn: lerp(-0.40, -0.30, k) + drift * 0.32,
     pitch: lerp(1.50, 0.26, k),
     dist,
-    look: lerp(0.01, 0.44, k),
+    look: lerp(0.01, 0.40, k),
     pan: lerp(PLAN_PAN, HERO_PAN, k),
     fov: 30, aspect: W / H,
   })
