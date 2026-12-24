@@ -910,9 +910,14 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
             if lifts > 0 {
                 let (mut lw, mut rw) = (Vec::new(), Vec::new());
                 for o in north_doors.iter() {
-                    if o.u + x0 < 0.0 {
+                    // Each opening goes to the wall that holds the whole of
+                    // it. Splitting at the middle instead put an opening
+                    // whose place lay over the lift bank beyond the end of
+                    // the left wall, where the hole was drawn in nothing.
+                    let (u0, u1) = (o.u + x0 - o.w / 2.0, o.u + x0 + o.w / 2.0);
+                    if u1 < -bank / 2.0 {
                         lw.push(*o);
-                    } else {
+                    } else if u0 > bank / 2.0 {
                         rw.push(Open { u: o.u - (bank / 2.0 - x0), ..*o });
                     }
                 }
@@ -1138,6 +1143,10 @@ fn curtain(m: &mut Model, lo: &Vec<V2>, hi: &Vec<V2>, z: f64, h: f64, diagrid: b
                 m.bar(Mat::Steel, a, d, 0.07, 0.14);
             }
         }
+        // In the plan this wall is a window the whole way along. Without it
+        // the plan of a tower showed the core alone, and nothing could be
+        // measured against the outline of the storey.
+        m.line(1, lo[i], lo[j], 0.1);
         // The edge of the floor, seen as a band.
         let out = |p: V2, k: f64| p2(p.x * k, p.y * k);
         let (a, b) = (out(lo[i], 1.004), out(lo[j], 1.004));
