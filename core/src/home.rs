@@ -229,7 +229,7 @@ fn ask(h: &Home, f: usize, mixed: usize, w: f64, d: f64, pins: Option<Pins>, wet
         }
         Shape::Free => {
             // What the rooms of this storey leave of the outline is open air.
-            let mut sum = if h.floors.len() > 1 { CORE_WIDE * (run + 2.0 * LANDING) } else { 0.0 };
+            let mut sum = if h.floors.len() > 1 { (CORE_WIDE + if h.lift { LIFT_WIDE } else { 0.0 }) * (run + 2.0 * LANDING) } else { 0.0 };
             for x in h.floors[f].iter() {
                 sum += x.area;
             }
@@ -254,6 +254,7 @@ fn ask(h: &Home, f: usize, mixed: usize, w: f64, d: f64, pins: Option<Pins>, wet
         holes,
         stair: if h.floors.len() > 1 { run } else { 0.0 },
         stair_room: if f == 0 { h.stair_room } else { "landing" },
+        lift: h.lift,
         pins,
         flow: h.flow,
         span: h.fabric.span,
@@ -277,7 +278,7 @@ pub struct Plans {
 /// rooms fit.
 pub fn plan(h: &Home, effort: usize, rng: &mut Rng) -> Plans {
     let n = h.floors.len();
-    let core = if n > 1 { CORE_WIDE * ((rules::risers(h.high, 0.19).0 - 1) as f64 * 0.255 + 2.0 * LANDING) } else { 0.0 };
+    let core = if n > 1 { (CORE_WIDE + if h.lift { LIFT_WIDE } else { 0.0 }) * ((rules::risers(h.high, 0.19).0 - 1) as f64 * 0.255 + 2.0 * LANDING) } else { 0.0 };
     let mut need: f64 = 0.0;
     for f in h.floors.iter() {
         let mut sum = core;
@@ -759,13 +760,10 @@ pub fn raise(m: &mut Model, st: &Style, h: &Home, p: &Plans, rng: &mut Rng) -> f
             // A residence of several storeys needs a lift, which stands in the
             // stair hall beside the flight.
             if h.lift && n > 1 {
-                let (hw, hd) = (r[2] - r[0], r[3] - r[1]);
                 if c.up {
-                    if hw - STAIR_WIDE > 2.6 && hd > 2.1 {
-                        let x = if c.high { r[0] + 0.1 } else { r[2] - 2.43 };
-                        m.lift(x, r[1] + 0.1, z, hh, true, f == 0);
-                    }
-                } else if hd - STAIR_WIDE > 2.1 && hw > 2.6 {
+                    let x = if c.high { r[0] + 0.1 } else { r[2] - 2.43 };
+                    m.lift(x, r[1] + 0.1, z, hh, true, f == 0);
+                } else {
                     let y = if c.high { r[1] + 0.1 } else { r[3] - 1.95 };
                     m.lift(r[0] + 0.1, y, z, hh, c.high, f == 0);
                 }
