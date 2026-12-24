@@ -478,6 +478,11 @@ fn footbridge(m: &mut Model, p: &Plan, r: &Road, s: f64, rng: &mut Rng) {
             let l = along(a, b);
             m.block(Mat::Granite, &l, 0.0, l.l, -0.17, 0.17, rise - 0.22, rise);
         }
+        // The rails are a railing and not part of the flight. They were
+        // drawn in the same element as the treads, so the top of the flight
+        // was read as the top of the handrail, a metre above the deck, and
+        // the head of the flight reached no floor.
+        m.el(Kind::Railing, "stair rail");
         for w in [reach - 1.6, reach + 1.4] {
             let (a, b) = (point(dir * half, e * w), point(dir * (half + n as f64 * 0.31 + 1.4), e * w));
             m.bar(Mat::Steel, p3(a.x, a.y, z + 1.05), p3(b.x, b.y, 1.05), 0.07, 0.07);

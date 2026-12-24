@@ -2190,6 +2190,10 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
                     m.exit_stair(*x + 0.1, sa + 0.2, z, rise, 1.2, down);
                 }
                 m.wall(Kind::Partition, Mat::Interior, p2(*x, edge), p2(*x + 3.4, edge), z, clear, 0.2, &[door(1.7, 1.25, 2.1)]);
+                // The front of the lift lobby beside it, with the way in
+                // that the corridor door is recorded at. It was not drawn,
+                // so that door named the stair's opening 3.1 m away.
+                m.wall(Kind::Partition, Mat::Interior, p2(*x + 3.5, edge), p2(*x + 6.2, edge), z, clear, 0.2, &[door(1.3, 1.25, 2.1)]);
                 m.wall(Kind::Partition, Mat::Interior, p2(*x, sa), p2(*x, sb), z, clear, 0.2, &[]);
                 m.wall(Kind::Partition, Mat::Interior, p2(*x + 3.4, sa), p2(*x + 3.4, sb), z, clear, 0.2, &[]);
                 m.lift(*x + 3.6, sa + 0.3, z, rise, false, true);
@@ -2782,6 +2786,13 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                 for s in [-1.0, 1.0] {
                     m.wall(Kind::Partition, Mat::Interior, p2(x + s * 3.6, y0), p2(x + s * 3.6, y1), 0.0, RISE - SLAB, 0.2, &[]);
                 }
+                // The screens at the two ends, one on the mall and one on the
+                // street, with the way through drawn in each of them. The
+                // passage had neither, so both of its doors named openings
+                // the plan did not have.
+                let (ym, ys) = if side > 0.0 { (y0, y1) } else { (y1, y0) };
+                m.wall(Kind::CurtainWall, Mat::Glass, p2(x - 3.6, ym), p2(x + 3.6, ym), 0.0, RISE - SLAB, 0.15, &[door(3.6, 3.6, 2.6)]);
+                m.wall(Kind::CurtainWall, Mat::Glass, p2(x - 3.6, ys), p2(x + 3.6, ys), 0.0, RISE - SLAB, 0.15, &[door(3.6, 3.2, 2.6)]);
                 m.el(Kind::Ornament, "passage lights");
                 let k = max(2.0, ((y1 - y0) / 3.4).floor()) as usize;
                 for i in 0..k {
@@ -2933,7 +2944,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                     if *bx < q.xa - 1.0 || *bx > q.xb - 1.4 {
                         continue;
                     }
-                    gaps.push((q.xb + 3.0 - (*bx + 3.3), q.xb + 3.0 - (*bx + 0.5)));
+                    gaps.push((q.xb + 3.0 - (*bx + 3.2), q.xb + 3.0 - (*bx + 0.6)));
                 }
                 let fr = skin(m, &d, p2(q.xb + 3.0, a), p2(q.xa - 3.0, a), lv.0, lv.1, mall + u, false, &gaps, rng);
                 let _ = fr;
