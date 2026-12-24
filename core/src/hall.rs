@@ -755,12 +755,16 @@ impl Hall {
             m.block(Mat::Chrome, &l, l.l * 0.5 + 0.06, l.l * 0.5 + 0.1, d - 0.1, d - 0.05, 0.9, 1.3);
         }
         let ends = if self.p[0] == 1 { 1 } else { 2 };
+        // The landings of each flight, so that the one above can be joined
+        // to it and every gallery has a way down to the hall and out.
+        let mut below: Vec<usize> = Vec::new();
         for k in 1..self.n + 1 {
             m.storey = k as i32;
             m.storeys.push(Storey { level: k as f64 * self.fl, height: self.fl });
             let g = m.space(&format!("Gallery {}", k), -a, -b, a, b, self.fl - 0.42, 9.3, false);
             let d = self.deep;
             m.spaces[g].area = 4.0 * a * b - 4.0 * (a - d) * (b - d);
+            let mut here: Vec<usize> = Vec::new();
             for end in 0..ends {
                 for side in 0..2 {
                     m.place(0.0, 0.0, 0.0, if end == 0 { PI } else { 0.0 });
@@ -770,6 +774,15 @@ impl Hall {
                     let s = m.space("Exit stair", x, y, x + 2.46, y + dep, self.fl, 0.0, false);
                     m.spaces[s].exit = true;
                     m.link(g, s, x + 1.2, b, 1.0);
+                    // The flight goes down to the landing below it, and at
+                    // the foot to the floor of the hall.
+                    let step = here.len();
+                    if k == 1 {
+                        m.link(s, hall, x + 1.2, b, 1.0);
+                    } else if step < below.len() {
+                        m.link(s, below[step], x + 1.2, y + dep / 2.0, 1.15);
+                    }
+                    here.push(s);
                     m.el(Kind::Wall, "stair shaft");
                     let (lo, hi) = ((k - 1) as f64 * self.fl, k as f64 * self.fl + if k == self.n { 2.6 } else { 0.0 });
                     m.cube(Mat::Concrete, x - 0.2, y - 0.2, lo, x, y + dep + 0.2, hi);
@@ -781,6 +794,7 @@ impl Hall {
                 }
             }
             m.place(0.0, 0.0, 0.0, 0.0);
+            below = here;
         }
         m.storey = 0;
     }

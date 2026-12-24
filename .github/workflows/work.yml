@@ -31,6 +31,8 @@ jobs:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo run --release -p vitruvian --example check ${{ matrix.share }} 6
+      - if: matrix.share == 0
+        run: cargo run --release -p vitruvian --example speed | tee out/speed.txt
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'part-plans-${{ matrix.share }}', path: out }
@@ -41,6 +43,26 @@ jobs:
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo check -p vitruvian --all-targets --message-format short 2>&1 | grep -v warning
         shell: bash
+  # Every type, many seeds and sizes, measured again on the finished model.
+  sweep:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { share: [0, 1, 2, 3, 4, 5, 6, 7] }
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: mkdir -p out
+      # The command itself, on one share, so that the text and the JSON of a
+      # report are known to come out.
+      - if: matrix.share == 0
+        run: cargo run --release -p vitruvian -- inspect house seed=3 json=out/inspect-house.json | tee out/inspect-house.txt && cargo run --release -p vitruvian -- inspect temple-doric | tee out/inspect-temple.txt
+        shell: bash
+      - run: set -o pipefail && cargo run --release -p vitruvian --example sweep ${{ matrix.share }} 8 2>&1 | tee out/log-sweep-${{ matrix.share }}.txt
+        shell: bash
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'part-sweep-${{ matrix.share }}', path: out }
   tests:
     runs-on: ubuntu-latest
     strategy:
@@ -127,7 +149,7 @@ jobs:
         with: { name: 'part-pairs-${{ matrix.part }}', path: out }
   # Results go to a branch of their own, which plain git can read.
   collect:
-    needs: [viewer, plans, tests, rattle, land, edge, pairs]
+    needs: [viewer, plans, tests, rattle, land, edge, pairs, sweep]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -138,7 +160,7 @@ jobs:
       - env: { OUT: "${{ github.ref_name == 'work' && 'work-out' || format('out-{0}', github.ref_name) }}" }
         run: |
           cd all
-          echo "viewer ${{ needs.viewer.result }}, plans ${{ needs.plans.result }}, tests ${{ needs.tests.result }}, rattle ${{ needs.rattle.result }}, land ${{ needs.land.result }}, edge ${{ needs.edge.result }}" > jobs.txt
+          echo "viewer ${{ needs.viewer.result }}, plans ${{ needs.plans.result }}, tests ${{ needs.tests.result }}, rattle ${{ needs.rattle.result }}, land ${{ needs.land.result }}, edge ${{ needs.edge.result }}, sweep ${{ needs.sweep.result }}" > jobs.txt
           echo "${{ github.sha }}" > sha.txt
           git init -q -b "$OUT" && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "Results"

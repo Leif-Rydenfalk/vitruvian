@@ -10,3 +10,4 @@ edge/site/
 edge/core.wasm
 edge/.wrangler/
 viewer/public/pairs/
+.claude/

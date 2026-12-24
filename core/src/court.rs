@@ -96,7 +96,7 @@ pub const RISE: f64 = 4.8;
 pub const GALLERY: f64 = 3.1;
 pub const DEEP: f64 = 9.6;
 const SHAFT: f64 = 2.9;
-const SLAB: f64 = 0.4;
+const SLAB: f64 = 0.55;
 
 struct Cell {
     want: usize,
@@ -586,7 +586,7 @@ fn suite(m: &mut Model, r: [f64; 4], z: f64, clear: f64, gallery: usize, flip: b
     way(m, entry, bath, at(3.0), r[1] + 1.6, 0.95);
     way(m, entry, robe, at(5.0), r[1] + 1.6, 0.95);
     doors.push(door(me - u0, 1.0, 2.2));
-    let part = |m: &mut Model, a: V2, b: V2, o: &[Open]| m.wall(Kind::Partition, Mat::Partition, a, b, z, clear, 0.16, o);
+    let part = |m: &mut Model, a: V2, b: V2, o: &[Open]| m.wall(Kind::Partition, Mat::Partition, a, b, z, clear, 0.12, o);
     part(m, p2(r[0], ym), p2(r[2], ym), &[door(me - r[0], 0.95, 2.15)]);
     for t in [3.0, 5.0] {
         part(m, p2(at(t), r[1]), p2(at(t), ym), &[door(1.6 , 0.95, 2.15)]);
@@ -717,7 +717,7 @@ pub fn range(m: &mut Model, g: &Range, used: &mut Vec<usize>, rng: &mut Rng) -> 
                     }
                 }
             }
-            if near && q.from > 0 {
+            if (near || m.plain) && q.from > 0 {
                 m.wall(Kind::Partition, c.trim, p2(r0, 0.0), p2(r0, DEEP - 0.45), z, high, 0.4, &[]);
             }
             for i in q.from..q.to {
@@ -725,7 +725,7 @@ pub fn range(m: &mut Model, g: &Range, used: &mut Vec<usize>, rng: &mut Rng) -> 
             }
         }
         // Halls look into the gallery above them, over a guard.
-        if near {
+        if near || m.plain {
             for i in 0..n {
                 if !open[f][i] {
                     let x = a + step * (i as f64 + 0.5);
@@ -758,7 +758,7 @@ pub fn range(m: &mut Model, g: &Range, used: &mut Vec<usize>, rng: &mut Rng) -> 
                 m.wall(Kind::Partition, Mat::Interior, p2(x, 0.0), p2(x, DEEP - 0.45), z, clear, 0.25, &[]);
             }
             for x in [x0, x1 - SHAFT] {
-                m.wall(Kind::Partition, Mat::Interior, p2(x + 0.2, 6.4), p2(x + SHAFT - 0.1, 6.4), z, clear, 0.2, &[]);
+                m.wall(Kind::Partition, Mat::Interior, p2(x + 0.2, 6.4), p2(x + SHAFT - 0.1, 6.4), z, clear, 0.3, &[]);
                 if !last {
                     m.exit_stair(x + 0.2, 0.18, z, RISE, 1.18, false);
                 }
@@ -783,7 +783,17 @@ pub fn range(m: &mut Model, g: &Range, used: &mut Vec<usize>, rng: &mut Rng) -> 
             let xe = a + step * (i + 1) as f64;
             let l = along(p2(xe, DEEP), p2(xe - step, DEEP));
             let h = if tall > 1 { 2.0 * RISE } else { RISE };
+            let mark = m.plan.len();
             let glass = bay(m, c, &l, z, h, lit, tall > 1 || i % 3 == 0 && f < 2, rng);
+            // The wall of a hall of two storeys is in both their plans.
+            if tall > 1 {
+                for k in mark..m.plan.len() {
+                    let mut q = m.plan[k].clone();
+                    q.storey += 1;
+                    q.z += RISE;
+                    m.plan.push(q);
+                }
+            }
             if id < NONE {
                 m.spaces[id].glazing += glass;
             }
@@ -1012,6 +1022,13 @@ pub fn corner(m: &mut Model, c: &Coat, at: V3, half: V2, floors: usize, doors: &
         }
         if let Some(s) = id {
             m.spaces[s].glazing = glass;
+            // Four piers carry the vault and the floor above it.
+            if near || m.plain {
+                for (x, y) in [(-0.4, -0.4), (0.4, -0.4), (0.4, 0.4), (-0.4, 0.4)] {
+                    m.el(Kind::Column, "pier");
+                    m.drum(c.trim, half.x * x, half.y * y, 0.42, z, z + RISE - SLAB, 12);
+                }
+            }
             if near {
                 let h = RISE - SLAB;
                 vault(m, c, -half.x + 0.5, half.x - 0.5, -half.y + 0.5, half.y - 0.5, 3, z + h * 0.42, z + h - 0.1);

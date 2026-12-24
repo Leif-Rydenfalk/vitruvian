@@ -2,6 +2,7 @@
 
 use crate::arcology;
 use crate::audit::audit;
+use crate::bones;
 use crate::bridge;
 use crate::chamber;
 use crate::city;
@@ -15,6 +16,7 @@ use crate::dread;
 use crate::newcast;
 use crate::fuse;
 use crate::hall;
+use crate::inspect;
 use crate::dwell;
 use crate::examples;
 use crate::metro;
@@ -296,6 +298,10 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
     let baths = some(spec.baths, if id == "luxury" { 4 } else { 2 }, 9);
     let fab = home::fabric(&spec.build);
     let fl = if fl < 1 { 1 } else if fl > fab.storeys { fab.storeys } else { fl };
+    // A residence that stacks four storeys of sleeping rooms may not be built
+    // of wood: the fire rules ask for walls and a frame that do not burn.
+    let fab = if id == "student-house" && fl > 3 && spec.build.is_empty() { home::fabric("concrete") } else { fab };
+    m.cast = fab.name == "concrete";
     let mut h = home::preset(id, wide, beds, baths, fl, &extra_rooms(&spec.rooms), fab);
     match spec.shape.as_str() {
         "free" => h.shape = home::Shape::Free,
@@ -470,8 +476,10 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
     if m.lod > 0 {
         return t;
     }
-    // Neighbours, each designed in its turn, seen from outside.
+    // Neighbours, each designed in its turn, seen from outside. The lot
+    // itself is taken, so that nothing is built over the house.
     let mut taken: Vec<[f64; 4]> = Vec::new();
+    taken.push([s.west - 1.0, s.street, s.east + 1.0, s.north + 1.0]);
     let mut left = s.west - 9.0;
     let mut right = s.east + 9.0;
     for i in 0..5 {
@@ -490,7 +498,24 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
             right += q.w;
         }
         let set = rng.range(6.0, 10.0) + q.d / 2.0 + 6.2;
-        let y = if up { s.road(x) + set } else { s.road(x) - set };
+        let mut x = x;
+        let mut y = if up { s.road(x) + set } else { s.road(x) - set };
+        // No neighbour may stand where another one stands. The offsets of
+        // the street used to put two houses in one place, where their roofs
+        // and walls ran through each other. Each is moved along the street
+        // until its lot is free, with 1.5 m between.
+        for _ in 0..10 {
+            let mut clash = false;
+            for r in taken.iter() {
+                clash = clash || (x - q.w / 2.0 < r[2] + 1.5 && r[0] - 1.5 < x + q.w / 2.0
+                    && y - q.d / 2.0 < r[3] + 1.5 && r[1] - 1.5 < y + q.d / 2.0);
+            }
+            if !clash {
+                break;
+            }
+            x += q.w + 3.0;
+            y = if up { s.road(x) + set } else { s.road(x) - set };
+        }
         m.place(x, y, 0.0, if up { rng.range(-0.05, 0.05) } else { PI + rng.range(-0.05, 0.05) });
         m.tint = rng.range(-60.0, 60.0) as i8;
         far_house(m, &look, &nb, &q, rng);
@@ -584,13 +609,120 @@ pub fn build(spec: &Spec) -> Option<Model> {
     asks::solve(&spec.rules, first, open(spec.floors, e.floors), open(spec.width, e.width), &make)
 }
 
+/// What the calculation of a design asks for, so that it stands.
+struct Mend {
+    thick: Vec<(i32, V2, f64)>,
+    stout: Vec<(i32, V2, V2, f64)>,
+    props: Vec<(i32, V2, f64, f64)>,
+}
+
+/// Draws a design, calculates it, and draws it again with thicker columns and
+/// walls, and with more columns, where the loads ask for them.
 fn one(spec: &Spec) -> Option<Model> {
+    let mut mend = Mend { thick: Vec::new(), stout: Vec::new(), props: Vec::new() };
+    for round in 0..12 {
+        let mut m = drawn(spec, &mend)?;
+        if m.thicker.is_empty() && m.stouter.is_empty() && m.propped.is_empty() || spec.cut > 0.0 || spec.far || round == 11 {
+            if round > 0 {
+                m.fact("Mended", format!("{} columns and {} walls made thicker and {} columns added after {} calculations", mend.thick.len(), mend.stout.len(), mend.props.len(), round));
+            }
+            verdict(&mut m);
+            return Some(m);
+        }
+        for k in m.thicker.drain(..) {
+            match mend.thick.iter_mut().find(|t| t.0 == k.0 && dist2(t.1, k.1) < 0.3) {
+                Some(t) => t.2 = max(t.2, k.2),
+                None => mend.thick.push(k),
+            }
+        }
+        for k in m.stouter.drain(..) {
+            match mend.stout.iter_mut().find(|t| t.0 == k.0 && dist2(t.1, k.1) < 0.3 && dist2(t.2, k.2) < 0.3) {
+                Some(t) => t.3 = max(t.3, k.3),
+                None => mend.stout.push(k),
+            }
+        }
+        mend.props.extend(m.propped.drain(..));
+    }
+    None
+}
+
+/// Says whether a design meets every rule that was measured on it.
+fn verdict(m: &mut Model) {
+    if m.checks.is_empty() {
+        return;
+    }
+    let bad: Vec<&str> = m.checks.iter().filter(|c| c.failed > 0).map(|c| c.rule).collect();
+    let text = if bad.is_empty() {
+        format!("Meets all {} rules that could be measured on it. An engineer, an architect and the authority must still approve it", m.checks.len())
+    } else {
+        format!("Concept only, not to be built: {} of {} rules are not met ({})", bad.len(), m.checks.len(), bad.join(", "))
+    };
+    m.fact("Status", text);
+}
+
+/// Walks through a finished design with the inspector, which measures the
+/// model and knows nothing of how it was made, and adds what it finds to what
+/// the design says about itself. Gives the number of faults.
+pub fn inspected(m: &mut Model) -> usize {
+    // A building cut open has no roof to find.
+    if m.cut < 1.0e8 || m.lod > 0 || m.facts.iter().any(|f| f.0 == "Inspector") {
+        return 0;
+    }
+    let found = inspect::inspect(m);
+    let (mut good, mut said, mut faults) = (0, 0, 0);
+    let mut text = String::new();
+    for (s, t) in found.scores.iter().zip(inspect::TESTS.iter()) {
+        if s.state == inspect::PASSED {
+            good += 1;
+        }
+        if s.state == inspect::PASSED || s.state == inspect::FAILED {
+            said += 1;
+        }
+        if s.state == inspect::FAILED && t.severity == inspect::FAULT {
+            faults += s.failed;
+            text.push_str(&format!("; not kept: {} ({} of {})", t.text, s.failed, s.tested));
+        }
+    }
+    if said == 0 {
+        return 0;
+    }
+    m.fact("Inspector", format!("{} of {} tests of the finished model passed{}", good, said, text));
+    if faults > 0 {
+        for f in m.facts.iter_mut() {
+            if f.0 == "Status" {
+                if f.1.starts_with("Meets") {
+                    f.1 = format!("Concept only, not to be built: every rule of its own is met, but the inspector finds {} faults in the finished model", faults);
+                } else {
+                    f.1.push_str(&format!(", and the inspector finds {} faults", faults));
+                }
+            }
+        }
+    }
+    faults
+}
+
+/// One drawing without mending, to measure how long each part takes.
+pub fn once(spec: &Spec) -> Option<Model> {
+    drawn(spec, &Mend { thick: Vec::new(), stout: Vec::new(), props: Vec::new() })
+}
+
+/// Calculates the structure once more, to measure how long that takes.
+pub fn again(m: &mut Model, spec: &Spec) {
+    if let Some(e) = entry(&spec.kind) {
+        structure(m, e);
+    }
+}
+
+fn drawn(spec: &Spec, mend: &Mend) -> Option<Model> {
     let e = entry(&spec.kind)?;
     // Examples become the moves that they stand for.
     let words = examples::expand(&spec.kind, &spec.moves, spec.seed);
     let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), rules: String::new(), ..*spec };
     let spec = &whole;
     let mut m = Model::new();
+    m.thick = mend.thick.clone();
+    m.stout = mend.stout.clone();
+    m.props = mend.props.clone();
     let m = &mut m;
     if spec.cut > 0.0 {
         m.cut = spec.cut;
@@ -958,6 +1090,45 @@ fn one(spec: &Spec) -> Option<Model> {
     finish(m, e, spec, height, business)
 }
 
+/// Sizes the structure, by the ways of building that the type allows.
+fn structure(m: &mut Model, e: &Entry) {
+    let old = ["Classical", "Sacred", "Ancient", "Castles and palaces", "Vernacular"].contains(&e.group)
+        && e.id != "new-castle"
+        || ["hall-house", "burgess-house", "byre-house", "domus", "siheyuan"].contains(&e.id);
+    let light = !m.cast && e.group == "Houses" || e.id == "terrace" || e.id == "pavilion";
+    let trade = if old { bones::Trade::Old } else if light { bones::Trade::Light } else { bones::Trade::Frame };
+    let alone = ["Houses", "Homes", "Work and public", "Towers"].contains(&e.group) && e.id != "estate" && e.id != "tower-joined" && e.id != "city-lot";
+    // A room without the building round it, and places off the Earth, have no
+    // structure to follow.
+    if e.group == "Interiors" || e.group == "Space" || e.id == "room-merge" {
+        m.fact("Structure", "Not calculated for a single room".to_string());
+        return;
+    }
+    bones::stand(m, trade, light || old, alone);
+}
+
+/// Columns that the last calculation asked for, where a floor or a wall found
+/// no support.
+fn props(m: &mut Model, e: &Entry) {
+    if m.props.is_empty() || !m.axis.is_empty() {
+        return;
+    }
+    m.place(0.0, 0.0, 0.0, 0.0);
+    let mat = if ["Classical", "Sacred", "Ancient", "Castles and palaces"].contains(&e.group) { Mat::Stone } else { Mat::Concrete };
+    for q in m.props.clone() {
+        m.storey = q.0;
+        m.el(Kind::Column, "added column");
+        let mut side: f64 = if mat == Mat::Stone { 0.6 } else { 0.4 };
+        for k in m.thick.iter() {
+            if k.0 == q.0 && dist2(k.1, q.1) < 0.4 {
+                side = max(side, k.2);
+            }
+        }
+        m.bar(mat, p3(q.1.x, q.1.y, q.2), p3(q.1.x, q.1.y, q.2 + q.3 - 0.3), side, side);
+    }
+    m.close();
+}
+
 /// Checks and measures what was built, and hands it over.
 fn finish(m: &mut Model, e: &Entry, spec: &Spec, height: f64, business: bool) -> Option<Model> {
     m.close();
@@ -969,7 +1140,9 @@ fn finish(m: &mut Model, e: &Entry, spec: &Spec, height: f64, business: bool) ->
         m.plan.clear();
         m.checks.clear();
     } else if !spec.far && e.id != "composed" {
+        props(m, e);
         audit(m, business, spec.kind == "city-quarter");
+        structure(m, e);
         if e.group == "Houses" {
             living::note(m);
         }
@@ -997,6 +1170,10 @@ fn finish(m: &mut Model, e: &Entry, spec: &Spec, height: f64, business: bool) ->
     let height = max(top, if e.group == "Settlements" { height } else { 0.0 });
     m.top = height;
     m.fact("Height", format!("{} m", (height * 10.0) as i64 as f64 / 10.0));
+    // The services know the use of the building, and need its height.
+    if e.group != "Settlements" && !spec.far && e.id != "composed" {
+        crate::services::serve(m, e.id, e.group, &spec.climate);
+    }
     m.lod = 0;
     let out = std::mem::replace(m, Model::new());
     Some(out)

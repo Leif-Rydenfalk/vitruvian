@@ -13,6 +13,8 @@ const FORMATS = [
   ['cityjson', 'CityJSON', 'Buildings on a terrain, for GIS', 'city.json', 8, true],
   ['rooms', 'Room schedule', 'Every room with its area, CSV', 'rooms.csv', 9, true],
   ['bill', 'Quantities', 'Material by volume and area, CSV', 'quantities.csv', 10],
+  ['structure', 'Structure', 'Floors, walls, columns and footings with sizes, CSV', 'structure.csv', 13, true],
+  ['services', 'Services', 'Use, fresh air, fixtures and insulation, CSV', 'services.csv', 14, true],
   ['report', 'Report', 'The design with its rules, to print', 'report.html', 11],
   ['svg', 'Floor plan', 'The storey you are reading, SVG', 'svg', null, true],
   ['png', 'Picture', 'What the view shows now, PNG', 'png'],

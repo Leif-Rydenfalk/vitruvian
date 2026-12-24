@@ -11,7 +11,7 @@ use crate::math::*;
 use crate::model::*;
 use crate::planned::{deck, way};
 
-const SLAB: f64 = 0.32;
+const SLAB: f64 = 0.6;
 /// A stair and a lift or washrooms side by side.
 const TOWER: f64 = 5.2;
 
@@ -537,6 +537,16 @@ pub fn build(m: &mut Model, text: &str, rng: &mut Rng) -> f64 {
                     }
                     id
                 };
+                // A room too wide for one span has columns down its middle.
+                let deep = edge - pass;
+                if f == 0 && !last && !c.open && min(l, deep) > 7.4 && m.spaces[id].height < rise {
+                    let k = max(1.0, ceil(l / 6.5) - 1.0) as usize;
+                    for j in 0..k {
+                        let x = c.x0 + l * (j as f64 + 1.0) / (k + 1) as f64;
+                        m.el(Kind::Column, "column");
+                        m.drum(mat, x, pass + deep * 0.5, 0.24, z, z + h, 14);
+                    }
+                }
                 if !c.upper {
                     // Large rooms have two ways out.
                     let many = m.spaces[id].load > 0.0 && m.spaces[id].area / m.spaces[id].load > 49.0 || l > 14.0;
@@ -616,6 +626,16 @@ pub fn build(m: &mut Model, text: &str, rng: &mut Rng) -> f64 {
                     wall_high += l * rise;
                 }
                 let y = body + out - thick / 2.0;
+                // Where the wall is glass, columns stand behind it instead.
+                let glazed: f64 = opens.iter().map(|o| o.w).sum();
+                if f == 0 && !last && !c.upper && glazed > 0.75 * l {
+                    let k = max(2.0, ceil(l / 5.5) + 1.0) as usize;
+                    for j in 0..k {
+                        let x = lerp(c.x0 + 0.4, c.x1 - 0.4, j as f64 / (k - 1) as f64);
+                        m.el(Kind::Column, "column");
+                        m.drum(mat, x, y - thick / 2.0 - 0.3, 0.2, z, z + h, 14);
+                    }
+                }
                 m.wall(Kind::Wall, mat, p2(c.x1, y), p2(c.x0, y), z - if f > 0 && out == 0.0 { SLAB } else { 0.0 }, rise, thick, &opens);
             }
             if !q.held[1] && !q.ends[1] {

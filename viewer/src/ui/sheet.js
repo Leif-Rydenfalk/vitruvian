@@ -147,12 +147,13 @@ export function initSheet(app) {
     const fact = n => model.facts.find(f => f[0] === n)?.[1]
     const failed = model.checks.reduce((n, c) => n + c.failed, 0)
     const tested = model.checks.reduce((n, c) => n + c.tested, 0)
+    const seen = Number(/finds (\d+) fault/.exec(fact('Status') ?? '')?.[1] ?? 0)
     const unmet = (model.asked ?? []).filter(a => !a.ok).length
     const stamp = el('button', {
       type: 'button',
-      className: `stamp${failed || unmet ? ' bad' : ''}`,
+      className: `stamp${failed || unmet || seen ? ' bad' : ''}`,
       onclick: () => show('rules'),
-    }, unmet ? `${count(unmet)} of yours unmet` : failed ? `${count(failed)} of ${count(tested)} fail` : tested ? `all ${count(tested)} pass` : 'none to check')
+    }, unmet ? `${count(unmet)} of yours unmet` : failed ? `concept, ${count(failed)} of ${count(tested)} fail` : seen ? `concept, ${count(seen)} faults seen` : tested ? `all ${count(tested)} pass` : 'none to check')
     const cells = [cell('Type', app.entry.name), cell('Seed', String(app.spec.seed))]
     const size = SIZE.find(n => fact(n))
     if (size) cells.push(cell(size, fact(size)))

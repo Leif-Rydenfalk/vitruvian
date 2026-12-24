@@ -136,9 +136,55 @@ pub struct DoorLink {
 }
 pub const OUTSIDE: usize = 999_999_999;
 
+/// One storey of the building. `level` is the top of its finished floor.
+/// `height` is floor to floor: the step up to the level of the storey above,
+/// and for the topmost storey the height of its own room. The inspector
+/// measures the steps between the levels against these heights, so a storey
+/// that records a clear height instead will be reported as a disagreement.
 pub struct Storey {
     pub level: f64,
     pub height: f64,
+}
+
+/// What a building is used for, named as the occupancy groups of the building
+/// code name it. Rules of fire, water, air and access follow from it.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Occ {
+    /// Not stated yet.
+    None,
+    /// A-3: worship, libraries, galleries, halls and other gatherings.
+    Assembly,
+    /// B: offices and services over a counter.
+    Business,
+    /// E: schools below college age.
+    School,
+    /// F-1: making things.
+    Factory,
+    /// I-2: care for people who stay the night.
+    Care,
+    /// M: shops.
+    Shop,
+    /// R-1: hotels and other beds for a night.
+    Hotel,
+    /// R-2: flats and other homes of more than two households.
+    Flats,
+    /// R-3: one or two households.
+    House,
+    /// S-1: storage.
+    Store,
+    /// U: nobody lives or works in it.
+    Utility,
+}
+
+/// How far a model is measured against the codes of a new building.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Stage {
+    /// As a new building.
+    New,
+    /// Existing or historic: not checked as new.
+    Historic,
+    /// A study of form, or of one room, and not a whole building with services.
+    Study,
 }
 
 pub struct Check {
@@ -171,6 +217,7 @@ pub struct Verdict {
     pub built: String,
 }
 
+#[derive(Clone)]
 pub struct PlanLine {
     pub storey: i32,
     /// 0 solid wall, 1 window, 2 door, 3 stair or lift line, 4 open arch.
@@ -178,6 +225,10 @@ pub struct PlanLine {
     pub a: V2,
     pub b: V2,
     pub t: f64,
+    /// Glass, or too low to carry a floor.
+    pub veil: bool,
+    /// Height of the floor it stands on.
+    pub z: f64,
 }
 
 #[derive(Clone, Copy)]
@@ -191,6 +242,13 @@ pub struct Frame {
 
 pub struct Model {
     pub title: String,
+    /// What the building is used for.
+    pub occ: Occ,
+    /// How far it is measured against the codes of a new building.
+    pub stage: Stage,
+    /// Heat let through the shell, in W/m2K: wall, glass, roof, floor.
+    /// Zero where the services module has not worked it out.
+    pub shell_u: [f64; 4],
     pub bufs: Vec<Buf>,
     pub elems: Vec<Elem>,
     pub spaces: Vec<Space>,
@@ -202,6 +260,10 @@ pub struct Model {
     /// The highest point that was built.
     pub top: f64,
     pub plan: Vec<PlanLine>,
+    /// What it is built of, member by member.
+    pub bones: Vec<crate::bones::Member>,
+    /// The wall being drawn carries nothing.
+    pub veil: bool,
     pub facts: Vec<(String, String)>,
     pub frame: Frame,
     pub storey: i32,
@@ -230,6 +292,25 @@ pub struct Model {
     /// Land that belongs to the building, for setting it among others.
     pub lot: Option<[f64; 4]>,
     pub walks: Vec<(&'static str, Vec<V2>)>,
+    /// Firm ground above the street: four corners, a height, and 1 where
+    /// a building of its own stands there, or 2 for a house.
+    pub firm: Vec<([V2; 4], f64, u8)>,
+    /// Columns that must be at least so thick: storey, foot and side.
+    pub thick: Vec<(i32, V2, f64)>,
+    /// The same, as the last calculation asks for it.
+    pub thicker: Vec<(i32, V2, f64)>,
+    /// Holes in the floor of a storey that a room reaches across.
+    pub voids: Vec<(i32, [V2; 4])>,
+    /// Walls that must be at least so thick: storey, ends and thickness.
+    pub stout: Vec<(i32, V2, V2, f64)>,
+    pub stouter: Vec<(i32, V2, V2, f64)>,
+    /// Columns to add: storey, place, height of the floor and of the storey.
+    pub props: Vec<(i32, V2, f64, f64)>,
+    pub propped: Vec<(i32, V2, f64, f64)>,
+    /// Its walls, frame and floors are of cast concrete throughout.
+    pub cast: bool,
+    /// Keep the plan where the details are left out.
+    pub plain: bool,
     marks: Vec<usize>,
 }
 
@@ -242,8 +323,8 @@ impl Model {
             marks.push(0);
         }
         Model {
-            title: String::new(), bufs, elems: Vec::new(), spaces: Vec::new(), doors: Vec::new(),
-            storeys: Vec::new(), checks: Vec::new(), asked: Vec::new(), merged: Vec::new(), top: 0.0, plan: Vec::new(), facts: Vec::new(),
+            stout: Vec::new(), stouter: Vec::new(), props: Vec::new(), propped: Vec::new(), cast: false, firm: Vec::new(), voids: Vec::new(), thick: Vec::new(), thicker: Vec::new(), plain: false, title: String::new(), occ: Occ::None, stage: Stage::New, shell_u: [0.0; 4], bufs, elems: Vec::new(), spaces: Vec::new(), doors: Vec::new(),
+            storeys: Vec::new(), checks: Vec::new(), asked: Vec::new(), merged: Vec::new(), top: 0.0, plan: Vec::new(), bones: Vec::new(), veil: false, facts: Vec::new(),
             frame: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 },
             storey: 0, tint: 0, lod: 0, leaves: 0, sash: Mat::Timber, lining: None, cut: 1.0e9, axis: Vec::new(), base: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 }, deck: None, spots: Vec::new(), focus: None, walks: Vec::new(), lot: None, marks,
         }
@@ -309,6 +390,40 @@ impl Model {
     pub fn el(&mut self, kind: Kind, name: &str) {
         self.close();
         self.elems.push(Elem { kind, name: name.to_string(), storey: self.storey, ranges: Vec::new() });
+    }
+
+    /// The thickness of a wall, after what the last calculation asked for.
+    pub fn stouten(&self, a: V2, b: V2, t: f64) -> f64 {
+        let mut t = t;
+        if self.stout.is_empty() {
+            return t;
+        }
+        let (a, b) = (self.world(a), self.world(b));
+        let c = p2((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
+        for s in self.stout.iter() {
+            if s.0 != self.storey {
+                continue;
+            }
+            let l = dist2(s.1, s.2);
+            if l < 1e-6 {
+                continue;
+            }
+            let (dx, dy) = ((s.2.x - s.1.x) / l, (s.2.y - s.1.y) / l);
+            let off = |p: V2| (p.x - s.1.x) * -dy + (p.y - s.1.y) * dx;
+            let u = (c.x - s.1.x) * dx + (c.y - s.1.y) * dy;
+            let near = |p: V2| off(p) < 0.3 && off(p) > -0.3;
+            if near(a) && near(b) && u > -0.2 && u < l + 0.2 {
+                t = max(t, s.3);
+            }
+        }
+        t
+    }
+
+    /// Gives the element being built another name.
+    pub fn rename(&mut self, name: &str) {
+        if let Some(e) = self.elems.last_mut() {
+            e.name = name.to_string();
+        }
     }
 
     pub fn close(&mut self) {
@@ -544,6 +659,23 @@ impl Model {
     }
     /// A bar of rectangular section between two points.
     pub fn bar(&mut self, m: Mat, a: V3, b: V3, w: f64, h: f64) {
+        let (mut w, mut h) = (w, h);
+        if !self.thick.is_empty() && max(a.z - b.z, b.z - a.z) > 1.4 && self.elems.last().map_or(false, |e| e.kind == Kind::Column) {
+            // A column as thick as the last calculation asks for, wherever on
+            // its way down it was measured.
+            let (p, q) = (self.world(p2(a.x, a.y)), self.world(p2(b.x, b.y)));
+            let l = dist2(p, q);
+            let tall = max(a.z - b.z, b.z - a.z) > 6.0;
+            for k in self.thick.iter() {
+                let u = if l < 1e-6 { 0.0 } else { ((k.1.x - p.x) * (q.x - p.x) + (k.1.y - p.y) * (q.y - p.y)) / (l * l) };
+                let u = if u < 0.0 { 0.0 } else if u > 1.0 { 1.0 } else { u };
+                let near = dist2(k.1, p2(p.x + (q.x - p.x) * u, p.y + (q.y - p.y) * u));
+                if near < 0.45 && (tall || k.0 == self.storey) {
+                    w = max(w, k.2);
+                    h = max(h, k.2);
+                }
+            }
+        }
         let d = unit(sub(b, a));
         let mut side = cross(d, p3(0.0, 0.0, 1.0));
         if len(side) < 1e-6 {
@@ -635,9 +767,26 @@ impl Model {
 
     /// Turns a profile of (radius, height) about a vertical axis.
     pub fn lathe(&mut self, m: Mat, cx: f64, cy: f64, prof: &[(f64, f64)], seg: usize, a0: f64, a1: f64, mode: u8) {
+        // A round column swells with what the last calculation asks for.
+        let mut swell = 1.0;
+        if !self.thick.is_empty() && a1 - a0 > 6.2 && self.elems.last().map_or(false, |e| e.kind == Kind::Column) {
+            let (mut lo, mut hi, mut wide) = (1.0e9, -1.0e9, 0.0);
+            for q in prof.iter() {
+                lo = min(lo, q.1);
+                hi = max(hi, q.1);
+                wide = max(wide, q.0);
+            }
+            let p = self.world(p2(cx, cy));
+            for k in self.thick.iter() {
+                if hi - lo > 1.4 && wide > 0.05 && dist2(k.1, p) < 0.2 && (hi - lo > 6.0 || k.0 == self.storey) {
+                    swell = min(max(swell, k.2 / (2.0 * wide)), 3.0);
+                }
+            }
+        }
         let mut g = Vec::new();
         for i in 0..prof.len() {
             let (r, z) = prof[i];
+            let r = r * swell;
             let mut row = Vec::new();
             for k in 0..seg + 1 {
                 let a = lerp(a0, a1, k as f64 / seg as f64);
@@ -726,24 +875,58 @@ impl Model {
             area += (a.x * b.y - b.x * a.y) / 2.0;
         }
         let area = if self.axis.is_empty() { (x1 - x0) * (y1 - y0) } else { area };
-        let listed = if self.storey >= 0 && (self.storey as usize) < self.storeys.len() { self.storeys[self.storey as usize].level } else { 0.0 };
-        let level = match self.deck {
-            Some((s, z)) if s == self.storey => z,
-            _ => listed,
-        };
+        let level = self.floor();
         self.spaces.push(Space {
             name: name.to_string(), storey: self.storey, level, corners: c, area,
             height, glazing: 0.0, habitable, load, exit: false,
         });
         self.spaces.len() - 1
     }
+    /// The height of the floor that is being built.
+    fn floor(&self) -> f64 {
+        let listed = if self.storey >= 0 && (self.storey as usize) < self.storeys.len() { self.storeys[self.storey as usize].level } else { 0.0 };
+        match self.deck {
+            Some((s, z)) if s == self.storey => z,
+            _ => listed,
+        }
+    }
+    /// Marks a hole in the floor of this storey.
+    pub fn void(&mut self, r: &[f64; 4]) {
+        let c = [self.world(p2(r[0], r[1])), self.world(p2(r[2], r[1])), self.world(p2(r[2], r[3])), self.world(p2(r[0], r[3]))];
+        self.voids.push((self.storey, c));
+    }
+    /// Firm ground above the street, such as a terrace cut in rock.
+    pub fn bedrock(&mut self, x0: f64, y0: f64, x1: f64, y1: f64, z: f64, own: u8) {
+        let c = [self.world(p2(x0, y0)), self.world(p2(x1, y0)), self.world(p2(x1, y1)), self.world(p2(x0, y1))];
+        self.firm.push((c, self.base.z + z, own));
+    }
     pub fn link(&mut self, a: usize, b: usize, x: f64, y: f64, width: f64) {
         let at = self.world(p2(x, y));
         self.doors.push(DoorLink { a, b, at, width });
     }
+    /// The width of the opening that was drawn for a door recorded earlier,
+    /// so that the record and the hole in the wall say the same thing. The
+    /// hole is the truth: a door is recorded before the wall round it is
+    /// drawn, and the wall may give it a wider opening than was asked for.
+    pub fn fit(&mut self, at: V2, width: f64) {
+        let q = self.world(at);
+        let mut best = 0.6 * 0.6;
+        let mut found = self.doors.len();
+        for i in 0..self.doors.len() {
+            let d = self.doors[i].at;
+            let away = (d.x - q.x) * (d.x - q.x) + (d.y - q.y) * (d.y - q.y);
+            if away < best {
+                best = away;
+                found = i;
+            }
+        }
+        if found < self.doors.len() {
+            self.doors[found].width = width;
+        }
+    }
     pub fn line(&mut self, kind: u8, a: V2, b: V2, t: f64) {
-        if self.lod == 0 {
-            let l = PlanLine { storey: self.storey, kind, a: self.world(a), b: self.world(b), t };
+        if self.lod == 0 || self.plain {
+            let l = PlanLine { z: self.floor(), storey: self.storey, kind, a: self.world(a), b: self.world(b), t, veil: self.veil };
             self.plan.push(l);
         }
     }

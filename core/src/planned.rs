@@ -2,6 +2,8 @@
 
 use crate::fuse;
 use crate::kit::*;
+use crate::frame;
+use crate::frame::{Grid, Plate};
 use crate::math::*;
 use crate::model::*;
 use crate::rules;
@@ -68,7 +70,7 @@ pub const STYLES: [Style; 20] = [
     Style { name: "renaissance", wall: Mat::Limestone, trim: Mat::Stone, ground: Mat::Stone, bay: 3.2, ratio: 0.4, sill: 0.6, head: 2.55, top: Top::Round, across: 2, up: 2, cover: Cover::Hip(Mat::ClayTile, 0.4), cornice: true, band: true, quoins: true, ..PLAIN },
     Style { name: "venetian", wall: Mat::Plaster, trim: Mat::Marble, ground: Mat::Limestone, bay: 2.2, ratio: 0.5, sill: 0.3, head: 2.65, top: Top::Ogee, across: 2, up: 1, cover: Cover::Hip(Mat::ClayTile, 0.4), balcony: 1, cornice: true, band: true, ..PLAIN },
     Style { name: "moorish", wall: Mat::Whitewash, trim: Mat::GlazedTile, ground: Mat::Whitewash, bay: 2.8, ratio: 0.38, sill: 0.6, head: 2.5, top: Top::Pointed, across: 2, up: 2, cover: Cover::Flat, cornice: true, band: true, ..PLAIN },
-    Style { name: "half-timbered", wall: Mat::Plaster, trim: Mat::DarkTimber, ground: Mat::Stone, bay: 2.2, ratio: 0.42, sill: 0.95, head: 2.2, across: 3, up: 3, cover: Cover::Gable(Mat::ClayTile, 1.3), frame: true, ..PLAIN },
+    Style { name: "half-timbered", wall: Mat::Plaster, trim: Mat::DarkTimber, ground: Mat::Stone, bay: 3.4, ratio: 0.38, sill: 0.95, head: 2.2, across: 3, up: 3, cover: Cover::Gable(Mat::ClayTile, 1.3), frame: true, ..PLAIN },
     Style { name: "nordic", wall: Mat::RedPaint, trim: Mat::Whitewash, ground: Mat::Granite, bay: 2.8, ratio: 0.36, sill: 0.85, head: 2.2, across: 2, up: 3, cover: Cover::Gable(Mat::ClayTile, 0.9), quoins: true, ..PLAIN },
     Style { name: "cottage", wall: Mat::Whitewash, trim: Mat::DarkTimber, ground: Mat::Stone, bay: 2.8, ratio: 0.34, sill: 0.9, head: 2.05, across: 2, up: 2, cover: Cover::Gable(Mat::Thatch, 1.2), shutters: false, ..PLAIN },
     Style { name: "mediterranean", wall: Mat::Whitewash, trim: Mat::Timber, ground: Mat::Whitewash, bay: 3.0, ratio: 0.34, sill: 0.8, head: 2.25, across: 2, up: 2, cover: Cover::Hip(Mat::ClayTile, 0.42), shutters: true, ..PLAIN },
@@ -203,6 +205,9 @@ pub fn screen(m: &mut Model, mat: Mat, sort: u8, a: V2, b: V2, z: f64, h: f64) {
 
 pub const NONE: usize = 888_888_888;
 
+/// Depth of the bay behind the lifts of a tower, which holds the toilets.
+pub const BAY: f64 = 2.8;
+
 /// One storey of outside wall. Each segment is a stretch that belongs to one
 /// room, and gets windows of its own that never cross a partition.
 /// Curtains drawn back at both sides of the larger windows.
@@ -236,7 +241,11 @@ pub fn facade(m: &mut Model, st: &Style, a: V2, b: V2, z: f64, h: f64, segs: &[(
         let (u0, u1, room) = *s;
         let wide = u1 - u0;
         if entry > u0 && entry < u1 {
-            opens.push(door(entry, if wide > 3.0 { 1.5 } else { 1.05 }, 2.25));
+            let leaf = if wide > 3.0 { 1.5 } else { 1.05 };
+            opens.push(door(entry, leaf, 2.25));
+            // The door was recorded before this wall was drawn, and a wide
+            // front gets a wider opening, so the record is put right.
+            m.fit(l.flat(entry, 0.0), leaf);
             if wide > 5.2 {
                 let w = min(1.4, (wide - 2.6) / 2.0 - 0.5);
                 let k = Open { u: (u0 + entry - 0.75) / 2.0, w, sill: st.sill, head, top: st.top, fill: Fill::Window(st.across, st.up) };
@@ -571,8 +580,8 @@ fn chimney(m: &mut Model, x: f64, y: f64, z0: f64, z1: f64) {
 /// A dwelling. Wide ones have a stair hall in the middle with rooms on both
 /// sides, and narrow ones have a hall and one room behind.
 pub fn house(m: &mut Model, st: &Style, w: f64, d: f64, floors: usize, rng: &mut Rng) -> f64 {
-    let h = 2.95;
-    let slab = 0.25;
+    let h = 3.0;
+    let slab = 0.36;
     let clear = h - slab;
     let base = 0.35;
     let d = max(d, 7.2);
@@ -731,7 +740,7 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
     let shaft = 2.0 * sw + 0.16 + 0.24;
     let w = max(w, shaft * 2.0 + unit_w * 2.0 + 5.0);
     let d = 2.0 * deep + cw;
-    let slab = 0.3;
+    let slab = 0.5;
     let base = 0.3;
     let (x0, y0, x1, y1) = (-w / 2.0, -d / 2.0, w / 2.0, d / 2.0);
     let (c0, c1) = (-cw / 2.0, cw / 2.0);
@@ -799,12 +808,6 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
             deck(m, Mat::Concrete, [x0, y0, x1, y1], z - slab, z - 0.02, &holes);
             deck(m, if prog == Program::Homes || prog == Program::Hotel { Mat::FloorWood } else { Mat::FloorStone }, [x0, y0, x1, y1], z - 0.02, z, &holes);
         }
-        let corridor = m.space("corridor", x0, c0, x1, c1, clear, passage, false);
-        let sa = m.space("exit stair A", x0, c1, x0 + shaft, y1, clear, 0.0, false);
-        let sb = m.space("exit stair B", x1 - shaft, c1, x1, y1, clear, 0.0, false);
-        m.spaces[sa].exit = true;
-        m.spaces[sb].exit = true;
-
         // Room lines: (start, end, north).
         let mut bays: Vec<(f64, f64, bool)> = Vec::new();
         let spans = [
@@ -829,32 +832,79 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
                 bays.push((s.0 + len * i as f64 / n as f64, s.0 + len * (i + 1) as f64 / n as f64, s.2));
             }
         }
+        // A room is held as four corners. Where the building follows a bent
+        // axis the corridor bends with it, and one rectangle from end to end
+        // would be a chord that cuts into the rooms along it, so the
+        // corridor is then recorded bay by bay. A straight building keeps
+        // one corridor.
+        let mut cuts: Vec<f64> = vec![x0, x1];
+        if !m.axis.is_empty() {
+            for b in bays.iter() {
+                cuts.push(b.0);
+                cuts.push(b.1);
+            }
+            for i in 1..cuts.len() {
+                let mut j = i;
+                while j > 0 && cuts[j - 1] > cuts[j] {
+                    let keep = cuts[j - 1];
+                    cuts[j - 1] = cuts[j];
+                    cuts[j] = keep;
+                    j -= 1;
+                }
+            }
+        }
+        let mut halls: Vec<(f64, f64, usize)> = Vec::new();
+        for i in 0..cuts.len() - 1 {
+            if cuts[i + 1] - cuts[i] < 0.5 {
+                continue;
+            }
+            let part = m.space("corridor", cuts[i], c0, cuts[i + 1], c1, clear, passage, false);
+            if let Some(p) = halls.last() {
+                let before = p.2;
+                m.link(before, part, cuts[i], 0.0, cw);
+                // Nothing stands between two pieces of one corridor, and the
+                // plan says that the whole width is open.
+                if m.lod == 0 {
+                    m.line(4, p2(cuts[i], c0), p2(cuts[i], c1), 0.0);
+                }
+            }
+            halls.push((cuts[i], cuts[i + 1], part));
+        }
+        let corridor = halls[0].2;
+        let far_hall = halls[halls.len() - 1].2;
+        let sa = m.space("exit stair A", x0, c1, x0 + shaft, y1, clear, 0.0, false);
+        let sb = m.space("exit stair B", x1 - shaft, c1, x1, y1, clear, 0.0, false);
+        m.spaces[sa].exit = true;
+        m.spaces[sb].exit = true;
         let mut south_doors: Vec<Open> = Vec::new();
         let mut north_doors: Vec<Open> = vec![door(shaft / 2.0 - 0.6, 1.0, 2.1)];
-        way(m, corridor, sa, x0 + shaft / 2.0, c1, 1.0);
-        way(m, corridor, sb, x1 - shaft / 2.0, c1, 1.0);
+        way(m, hall_at(&halls, x0 + shaft / 2.0), sa, x0 + shaft / 2.0, c1, 1.0);
+        way(m, hall_at(&halls, x1 - shaft / 2.0), sb, x1 - shaft / 2.0, c1, 1.0);
         let mut stair_c = None;
         let mut south: Vec<(f64, f64, usize)> = Vec::new();
         let mut north: Vec<(f64, f64, usize)> = vec![(0.0, shaft, sa)];
         if third {
             let sc = m.space("exit stair C", xc, c1, xc + shaft, y1, clear, 0.0, false);
             m.spaces[sc].exit = true;
-            way(m, corridor, sc, xc + shaft / 2.0, c1, 1.0);
+            way(m, hall_at(&halls, xc + shaft / 2.0), sc, xc + shaft / 2.0, c1, 1.0);
             north_doors.push(door(xc + shaft / 2.0 - x0, 1.0, 2.1));
             stair_c = Some((xc - x0, xc + shaft - x0, sc));
         }
         let mut entry = -1.0;
+        let mut wc_done = false;
         for i in 0..bays.len() {
             let (a, b, up) = bays[i];
             let mid = (a + b) / 2.0;
             let lobby = f == 0 && !up && a < 0.0 && b > 0.0;
+            // Every storey where people work or learn gets its toilets.
+            let wc = up && !wc_done && b - a > 4.0 && (prog == Program::Offices || prog == Program::School || prog == Program::Hospital);
             let facade_room;
             let door_x;
             if lobby {
                 let s = m.space("lobby", a, y0, b, c0, clear, passage, false);
                 door_x = mid;
                 south_doors.push(void(mid - x0, 1.8, 0.0, 2.3, Top::Flat));
-                m.link(s, corridor, mid, c0, 1.8);
+                m.link(s, hall_at(&halls, mid), mid, c0, 1.8);
                 way(m, s, OUTSIDE, mid, y0, 1.5);
                 entry = mid - x0;
                 facade_room = vec![(a, b, s)];
@@ -864,11 +914,19 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
                     m.cube(Mat::Granite, b - 2.6, y0 + 2.4, z, b - 0.9, y0 + 3.0, z + 1.1);
                 }
             } else {
-                let (rooms, dx) = unit_plan(m, prog, a, b, up, c0, c1, y0, y1, z, clear, load, corridor, rng);
+                let (rooms, dx) = if wc {
+                    wc_done = true;
+                    toilet_bay(m, a, b, c1, y1, z, clear, hall_at(&halls, mid))
+                } else {
+                    unit_plan(m, prog, a, b, up, c0, c1, y0, y1, z, clear, load, hall_at(&halls, mid), rng)
+                };
                 facade_room = rooms;
                 door_x = dx;
                 if up {
                     north_doors.push(door(door_x - x0, 1.0, 2.1));
+                    if wc {
+                        north_doors.push(door(b - 0.9 - x0, 1.0, 2.1));
+                    }
                 } else {
                     south_doors.push(door(door_x - x0, 1.0, 2.1));
                 }
@@ -906,9 +964,14 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
             if lifts > 0 {
                 let (mut lw, mut rw) = (Vec::new(), Vec::new());
                 for o in north_doors.iter() {
-                    if o.u + x0 < 0.0 {
+                    // Each opening goes to the wall that holds the whole of
+                    // it. Splitting at the middle instead put an opening
+                    // whose place lay over the lift bank beyond the end of
+                    // the left wall, where the hole was drawn in nothing.
+                    let (u0, u1) = (o.u + x0 - o.w / 2.0, o.u + x0 + o.w / 2.0);
+                    if u1 < -bank / 2.0 {
                         lw.push(*o);
-                    } else {
+                    } else if u0 > bank / 2.0 {
                         rw.push(Open { u: o.u - (bank / 2.0 - x0), ..*o });
                     }
                 }
@@ -941,12 +1004,13 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
         facade(m, st, p2(x1, y1), p2(x0, y1), z, h, &back, -1.0, f, last, light);
         let side = n_deep;
         let e = if f == 0 { side + cw / 2.0 } else { -1.0 };
-        let mid = [(side + 0.1, side + cw - 0.1, corridor)];
+        let mid = [(side + 0.1, side + cw - 0.1, far_hall)];
+        let mid0 = [(side + 0.1, side + cw - 0.1, corridor)];
         facade(m, st, p2(x1, y0), p2(x1, y1), z, h, &mid, e, f, last, light);
-        facade(m, st, p2(x0, y1), p2(x0, y0), z, h, &mid, e, f, last, light);
+        facade(m, st, p2(x0, y1), p2(x0, y0), z, h, &mid0, e, f, last, light);
         if f == 0 {
             way(m, corridor, OUTSIDE, x0, 0.0, 1.05);
-            way(m, corridor, OUTSIDE, x1, 0.0, 1.05);
+            way(m, far_hall, OUTSIDE, x1, 0.0, 1.05);
             // The way in is level, by a ramp.
             m.el(Kind::Slab, "entrance ramp");
             let run = base * 12.5;
@@ -969,6 +1033,36 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
         m.cube(mat, -bank / 2.0 - 1.5, c0 - 1.0, z + 0.3, bank / 2.0 + 1.5, c1 + 3.0, z + 3.2);
     }
     top
+}
+
+/// The piece of a corridor that holds a point along the building.
+fn hall_at(halls: &Vec<(f64, f64, usize)>, x: f64) -> usize {
+    let mut out = halls[0].2;
+    for h in halls.iter() {
+        if x >= h.0 - 0.05 && x <= h.1 + 0.05 {
+            out = h.2;
+        }
+    }
+    out
+}
+
+/// One bay of toilets, two rooms side by side off the corridor, which the
+/// plumbing code asks for in a building where people work or learn.
+pub fn toilet_bay(m: &mut Model, a: f64, b: f64, c1: f64, y1: f64, z: f64, h: f64, corridor: usize) -> (Vec<(f64, f64, usize)>, f64) {
+    let mid = (a + b) / 2.0;
+    let ta = m.space("toilets", a, c1, mid, y1, h, 0.0, false);
+    let tb = m.space("toilets", mid, c1, b, y1, h, 0.0, false);
+    way(m, corridor, ta, a + 0.9, c1, 1.0);
+    way(m, corridor, tb, b - 0.9, c1, 1.0);
+    if m.lod == 0 {
+        part(m, p2(mid, c1), p2(mid, y1), z, h, 0.12, &[]);
+        let n = max(2.0, min(6.0, ((mid - a - 0.6) / 1.4).floor())) as usize;
+        for k in 0..n {
+            m.bath(a + 0.3, c1 + 1.9 + k as f64 * 1.4, z);
+            m.bath(b - 1.6, c1 + 1.9 + k as f64 * 1.4, z);
+        }
+    }
+    (vec![(a, mid, ta), (mid, b, tb)], a + 0.9)
 }
 
 /// Splits one bay into rooms. Returns the stretches of outside wall with the
@@ -1019,8 +1113,15 @@ pub fn unit_plan(m: &mut Model, prog: Program, a: f64, b: f64, up: bool, c0: f64
             let room = sp(m, "guest room", 0.0, bw, strip, deep, true);
             let dx = a + (bw - bath_w) / 2.0;
             way(m, corridor, lobby, dx, edge, 1.0);
-            m.link(lobby, room, dx, y(strip), 1.2);
+            // The entry opens into the room for the whole width beside the
+            // bathroom. Nothing is built across it, and the plan says so,
+            // with the width that is really open. On a bent building the
+            // frame stretches a little, so the width is measured where the
+            // opening is built and not in the local plan.
+            let gap = (p2(a, y(strip)), p2(a + bw - bath_w, y(strip)));
+            m.link(lobby, room, dx, y(strip), dist2(m.world(gap.0), m.world(gap.1)));
             if full {
+                m.line(4, gap.0, gap.1, 0.0);
                 part(m, p2(a + bw - bath_w, y(strip)), p2(b, y(strip)), z, h, 0.12, &[]);
                 part(m, p2(a + bw - bath_w, y(0.0)), p2(a + bw - bath_w, y(strip)), z, h, 0.12, &[door(strip / 2.0 + 0.2, 0.95, 2.05)]);
                 way(m, lobby, bath, a + bw - bath_w, y(strip / 2.0 + 0.2), 0.95);
@@ -1169,7 +1270,7 @@ pub fn made(m: &mut Model, wish: &tower::Wish, rng: &mut Rng) -> f64 {
 pub fn dressed(m: &mut Model, wish: &tower::Wish, rng: &mut Rng, dress: &mut dyn FnMut(&mut Vec<tower::Gene>)) -> (f64, Vec<tower::Gene>) {
     let floors = if wish.floors < 8 { 8 } else { wish.floors };
     let wish = tower::Wish { floors, ..*wish };
-    let h = if wish.homes { 3.3 } else { 4.0 };
+    let h = if wish.homes { 3.5 } else { 4.0 };
     let sizes = |width: f64, floors: usize| -> (f64, V2) {
         let c = shaft_for(Form::Made, floors, width, wish.homes);
         (c.w, p2(c.cw / 2.0, c.cd / 2.0))
@@ -1284,12 +1385,16 @@ fn shaft_for(form: Form, floors: usize, width: f64, homes: bool) -> Shaft {
     if lifts > gx * gy * 8 {
         lifts = gx * gy * 8;
     }
-    Shaft { w, d, gx, gy, lifts, cw, cd, fill }
+    // Behind the lift groups sits a bay for the toilets, which every floor of
+    // a tower needs. The rooms around the core keep the depth they had, so
+    // that the way out stays as short as it was.
+    Shaft { w, d, gx, gy, lifts, cw, cd: cd + BAY, fill }
 }
 fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes: bool, gene: Option<&tower::Gene>, rng: &mut Rng) -> f64 {
     let floors = if floors < 8 { 8 } else { floors };
-    let h = if homes { 3.3 } else { 4.0 };
-    let clear = h - 0.45;
+    let h = if homes { 3.5 } else { 4.0 };
+    // The ceiling hangs under beams that reach from the core to the glass.
+    let clear = h - 0.75;
     let sw = 1.25;
     let shaft = 2.0 * sw + 0.16 + 0.24;
     let pass = 1.8;
@@ -1314,6 +1419,7 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
         m.check("exit.deadend", if gx > 0 { 1.2 } else { 0.0 }, 6.096, true);
     }
     let mut z = 0.3;
+    let mut plates: Vec<Plate> = Vec::new();
     m.storey = 0;
     m.el(Kind::Footing, "plinth");
     if gene.is_none() {
@@ -1336,6 +1442,9 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
         }
         let (t0, t1) = (f as f64 / floors as f64, (f + 1) as f64 / floors as f64);
         let mut r = (-w / 2.0, -d / 2.0, w / 2.0, d / 2.0);
+        // The edge of this storey where it is not the plate of the tower,
+        // as on a podium, which is wider.
+        let mut face: Option<Vec<V2>> = None;
         let (lo, hi);
         if masonry {
             // The 1916 rule, taken in steps of four storeys.
@@ -1401,6 +1510,10 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
                     for v in base.iter_mut() {
                         *v = p2(v.x - o.x, v.y - o.y);
                     }
+                    // This storey is the podium, so the podium is its floor
+                    // and its wall, and the rooms of it are held to the
+                    // podium and not to the plate of the tower above.
+                    face = Some(base.clone());
                     m.el(Kind::Slab, "podium slab");
                     m.prism(Mat::Partition, &base, z - 0.3, z - 0.02);
                     tower::skin(m, g, &base, &base, z, h, f);
@@ -1413,11 +1526,31 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
                 hi = outline(form, w, d, t1, seed);
             }
         }
+        if m.lod == 0 {
+            let o = gene.map_or(p2(0.0, 0.0), |g| g.shift(f));
+            let mut edge: Vec<V2> = lo.iter().map(|p| p2(p.x + o.x, p.y + o.y)).collect();
+            if let Some(g) = gene {
+                if f < g.podium.0 {
+                    edge = tower::foot(g, g.podium.1, g.podium.2);
+                }
+            }
+            plates.push(Plate { edge, hold: vec![[kx0 + o.x, ky0 + o.y, kx1 + o.x, ky1 + o.y]], shun: Vec::new(), must: Vec::new(), z, h });
+        }
         // The wide floors at the foot hold more than 500 people, and need more
         // than the two stairs of the core.
         let crowd = masonry && (r.2 - r.0) * (r.3 - r.1) / 13.94 > 470.0;
         // Floors.
         if m.lod == 0 {
+            // The outline of the storey, as a glazed wall in the plan. The
+            // plan of a tower held the core alone before this, and nothing
+            // could be measured against the edge of the storey.
+            let seen = match &face {
+                Some(v) => v.clone(),
+                None => lo.clone(),
+            };
+            for i in 0..seen.len() {
+                m.line(1, seen[i], seen[(i + 1) % seen.len()], 0.1);
+            }
             m.el(Kind::Slab, "floor slab");
             let mut slim = Vec::new();
             for p in lo.iter() {
@@ -1483,10 +1616,19 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
             };
             ex = max(w / 2.0 * k, kx1 + 1.0);
             ey = max(d / 2.0 * k, ky1 + 1.0);
+            // The rooms may not reach past the floor they stand on. The
+            // share above is what each shape usually allows; this holds it
+            // to what the plate of this storey really is.
+            let q = match &face {
+                Some(v) => tower::within(v, p2(kx1, ky1)),
+                None => tower::within(&lo, p2(kx1, ky1)),
+            };
             if form == Form::Made {
-                let q = tower::within(&lo, p2(kx1, ky1));
                 ex = q.x;
                 ey = q.y;
+            } else {
+                ex = min(ex, q.x);
+                ey = min(ey, q.y);
             }
         }
         if m.lod == 0 {
@@ -1500,6 +1642,14 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
             m.link(s, e, (kx1 + ex) / 2.0, ky0, ex - kx1);
             m.link(n, o, (kx0 - ex) / 2.0, ky1, ex - kx1);
             m.link(s, o, (kx0 - ex) / 2.0, ky0, ex - kx1);
+            // The four zones are parts of one open plate. Where two of them
+            // meet there is no wall, so the plan records the boundary as
+            // open for its whole width. Thickness is none, because nothing
+            // is built there and nothing can be carried on it.
+            for (u0, u1) in [(kx1, ex), (-ex, kx0)] {
+                m.line(4, p2(u0, ky1), p2(u1, ky1), 0.0);
+                m.line(4, p2(u0, ky0), p2(u1, ky0), 0.0);
+            }
             let hall = m.space("lift hall", kx0 + shaft, ky0, kx1 - shaft, ky1, clear, 0.0, false);
             let sa = m.space("exit stair A", kx0, ky0, kx0 + shaft, ky0 + cd1, clear, 0.0, false);
             let sb = m.space("exit stair B", kx1 - shaft, ky0, kx1, ky0 + cd1, clear, 0.0, false);
@@ -1510,6 +1660,9 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
                     let extra = m.space(name, x, ky0, x + shaft, ky0 + cd1, clear, 0.0, false);
                     m.spaces[extra].exit = true;
                     m.spaces[zone].area -= shaft * cd1;
+                    if let Some(p) = plates.last_mut() {
+                        p.shun.push([x, ky0, x + shaft, ky0 + cd1]);
+                    }
                     way(m, zone, extra, x + shaft, ky0 + 0.8, 1.0);
                     part(m, p2(x, ky0), p2(x + shaft, ky0), z, clear, 0.2, &[]);
                     part(m, p2(x, ky0 + cd1), p2(x + shaft, ky0 + cd1), z, clear, 0.2, &[]);
@@ -1529,7 +1682,13 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
             }
             way(m, hall, sa, kx0 + shaft, ky0 + 0.8, 1.0);
             way(m, hall, sb, kx1 - shaft, ky0 + 0.8, 1.0);
-            let t = 0.25;
+            // The walls of the core grow with the storeys they carry, and
+            // grow outwards, so the shafts stay clear.
+            let t = limit(ceil((0.15 + 0.0125 * (floors - f) as f64) * 20.0) / 20.0, 0.25, 1.1);
+            let grow = (t - 0.25) / 2.0;
+            // The walls inside it grow too, away from the stairs.
+            let t2 = limit(ceil((0.18 + 0.005 * (floors - f) as f64) * 20.0) / 20.0, 0.2, 0.5);
+            let thin = (t2 - 0.2) / 2.0;
             let cu = cw;
             let gate = |y: f64, rev: bool| -> Vec<Open> {
                 let mut v = vec![door(shaft + pass / 2.0, 1.2, 2.15), door(cu - shaft - pass / 2.0, 1.2, 2.15)];
@@ -1537,30 +1696,33 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
                 v[0].fill = Fill::Door;
                 v
             };
-            m.wall(Kind::Wall, Mat::Interior, p2(kx0, ky0), p2(kx1, ky0), z, clear + 0.1, t, &gate(ky0, false));
-            m.wall(Kind::Wall, Mat::Interior, p2(kx1, ky1), p2(kx0, ky1), z, clear + 0.1, t, &gate(ky1, true));
-            m.wall(Kind::Wall, Mat::Interior, p2(kx1, ky0), p2(kx1, ky1), z, clear + 0.1, t, &[]);
-            m.wall(Kind::Wall, Mat::Interior, p2(kx0, ky1), p2(kx0, ky0), z, clear + 0.1, t, &[]);
+            m.wall(Kind::Wall, Mat::Interior, p2(kx0, ky0 - grow), p2(kx1, ky0 - grow), z, clear + 0.1, t, &gate(ky0, false));
+            m.wall(Kind::Wall, Mat::Interior, p2(kx1, ky1 + grow), p2(kx0, ky1 + grow), z, clear + 0.1, t, &gate(ky1, true));
+            m.wall(Kind::Wall, Mat::Interior, p2(kx1 + grow, ky0), p2(kx1 + grow, ky1), z, clear + 0.1, t, &[]);
+            m.wall(Kind::Wall, Mat::Interior, p2(kx0 - grow, ky1), p2(kx0 - grow, ky0), z, clear + 0.1, t, &[]);
+            // The toilets fill the bay behind the lifts, on both sides of the
+            // hall, on every floor.
             let mut toilets = Vec::new();
-            if gy > 1 {
-                toilets.push(door(cd1 + 1.4, 0.95, 2.1));
-                let ta = m.space("toilets", kx0, ky0 + cd1, kx0 + shaft, ky1, clear, 0.0, false);
-                let tb = m.space("toilets", kx1 - shaft, ky0 + cd1, kx1, ky1, clear, 0.0, false);
-                way(m, hall, ta, kx0 + shaft, ky0 + cd1 + 1.4, 0.95);
-                way(m, hall, tb, kx1 - shaft, ky0 + cd1 + 1.4, 0.95);
-                part(m, p2(kx0, ky0 + cd1), p2(kx0 + shaft, ky0 + cd1), z, clear, 0.2, &[]);
-                part(m, p2(kx1 - shaft, ky0 + cd1), p2(kx1, ky0 + cd1), z, clear, 0.2, &[]);
-                for k in 0..4 {
-                    m.bath(kx0 + 0.3, ky0 + cd1 + 0.4 + k as f64 * 1.4, z);
-                    m.bath(kx1 - 1.6, ky0 + cd1 + 0.4 + k as f64 * 1.4, z);
+            let ty = ky1 - BAY;
+            if ty > ky0 + 1.4 {
+                toilets.push(door(ty - ky0 + 1.4, 0.95, 2.1));
+                let ta = m.space("toilets", kx0, ty, kx0 + shaft, ky1, clear, 0.0, false);
+                let tb = m.space("toilets", kx1 - shaft, ty, kx1, ky1, clear, 0.0, false);
+                way(m, hall, ta, kx0 + shaft, ty + 1.4, 0.95);
+                way(m, hall, tb, kx1 - shaft, ty + 1.4, 0.95);
+                part(m, p2(kx0, ty), p2(kx0 + shaft, ty), z, clear, 0.2, &[]);
+                part(m, p2(kx1 - shaft, ty), p2(kx1, ty), z, clear, 0.2, &[]);
+                for k in 0..2 {
+                    m.bath(kx0 + 0.3, ty + 0.4 + k as f64 * 1.4, z);
+                    m.bath(kx1 - 1.6, ty + 0.4 + k as f64 * 1.4, z);
                 }
             }
             let mut sd = vec![door(0.8, 1.0, 2.1)];
             for q in toilets.iter() {
                 sd.push(*q);
             }
-            part(m, p2(kx0 + shaft, ky0), p2(kx0 + shaft, ky1), z, clear, 0.2, &sd);
-            part(m, p2(kx1 - shaft, ky0), p2(kx1 - shaft, ky1), z, clear, 0.2, &sd);
+            part(m, p2(kx0 + shaft + thin, ky0), p2(kx0 + shaft + thin, ky1), z, clear, t2, &sd);
+            part(m, p2(kx1 - shaft - thin, ky0), p2(kx1 - shaft - thin, ky1), z, clear, t2, &sd);
             if f + 1 < floors {
                 m.exit_stair(kx0 + 0.15, ky0 + 0.15, z, h, sw, false);
                 m.exit_stair(kx1 - shaft + 0.1, ky0 + 0.15, z, h, sw, false);
@@ -1630,24 +1792,6 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
             m.prism(Mat::Partition, &slim, z - 0.3, z);
             m.cube(Mat::Interior, kx0, ky0, z, kx1, ky1, z + h);
         }
-        // Columns stand just inside the glass.
-        if m.lod == 0 && !masonry && form != Form::Diagrid {
-            m.el(Kind::Column, "column");
-            let n = lo.len();
-            for i in 0..n {
-                let j = (i + 1) % n;
-                let l = dist2(lo[i], lo[j]);
-                let k = max(1.0, (l / 9.0).floor()) as usize;
-                if n > 20 && i % 4 != 0 {
-                    continue;
-                }
-                for q in 0..k {
-                    let t = (q as f64 + 0.5) / k as f64;
-                    let at = |p: &Vec<V2>, z: f64| p3(lerp(p[i].x, p[j].x, t) * 0.95, lerp(p[i].y, p[j].y, t) * 0.95, z);
-                    m.bar(Mat::Concrete, at(&lo, z), at(&hi, z + h - 0.3), 0.7, 0.7);
-                }
-            }
-        }
         if masonry {
             let c = [p2(r.0, r.1), p2(r.2, r.1), p2(r.2, r.3), p2(r.0, r.3)];
             // The spaces are inside, so the segments carry the north zone.
@@ -1676,6 +1820,13 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
             }
         }
         z += h;
+    }
+    // The columns, from the roof down to the ground.
+    m.frame = home;
+    let grid = if homes { Grid { step: 6.5, reach: 5.6, inset: 1.0, load: 13.0, skin: 0.0 } } else { Grid { step: 8.4, reach: 7.2, inset: if masonry { 0.6 } else { 1.1 }, load: 13.5, skin: if masonry { 34.0 } else { 0.0 } } };
+    for (f, row) in frame::frame(&plates, &grid).iter().enumerate() {
+        m.storey = f as i32;
+        frame::raise(m, Mat::Concrete, row, plates[f].z, plates[f].h, 0.3, floors >= 9);
     }
     // The diagrid's bars cross the whole height.
     if form == Form::Diagrid {

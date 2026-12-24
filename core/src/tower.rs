@@ -375,7 +375,7 @@ fn gather(d: &Design, w: &Wish, sizes: &dyn Fn(f64, usize) -> (f64, V2), fine: u
 fn judge(group: &Group, w: &Wish) -> f64 {
     let g = &group.genes[0];
     let mut score = harmony(&group.design);
-    let high = g.floors as f64 * if w.homes { 3.3 } else { 4.0 };
+    let high = g.floors as f64 * if w.homes { 3.5 } else { 4.0 };
     let n = 12;
     let mut sum = 0.0;
     let mut last: Vec<V2> = Vec::new();
@@ -575,7 +575,6 @@ pub fn stilts(m: &mut Model, g: &Gene, z: f64, h: f64) {
     if c != 9 && c != 10 {
         return;
     }
-    m.el(Kind::Column, "column");
     let n = g.angles.len();
     let every = if m.lod == 0 { 4 } else { 3 };
     for i in 0..n {
@@ -593,6 +592,7 @@ pub fn stilts(m: &mut Model, g: &Gene, z: f64, h: f64) {
             let foot = p2(lerp(p.x, q.x, 0.5) * 0.93, lerp(p.y, q.y, 0.5) * 0.93);
             // Raked pairs that meet at the ground.
             for t in [p, q] {
+                m.el(Kind::Column, "column");
                 m.bar(Mat::Concrete, p3(foot.x, foot.y, z - 0.5), p3(t.x * 0.95, t.y * 0.95, z + f as f64 * h), 0.8, 0.8);
             }
         }
@@ -1284,7 +1284,15 @@ pub fn within(p: &Vec<V2>, core: V2) -> V2 {
             if x * y <= most {
                 continue;
             }
+            // Each corner of the rectangle must stand inside the plate and
+            // a little clear of its edge. The corners decide it: an edge of
+            // the plate can cut a rectangle that holds no corner of the
+            // plate, which a test on the plate's corners alone would miss.
             let mut fits = true;
+            for k in 0..4 {
+                let c = p2(if k < 2 { -x } else { x }, if k % 2 == 0 { -y } else { y });
+                fits = fits && held(p, c, 0.3);
+            }
             for q in p.iter() {
                 fits = fits && !(size_of(q.x) < x + 0.3 && size_of(q.y) < y + 0.3);
             }
@@ -1295,4 +1303,28 @@ pub fn within(p: &Vec<V2>, core: V2) -> V2 {
         }
     }
     best
+}
+
+/// Does this point stand inside the outline, and `edge` clear of every side
+/// of it?
+fn held(p: &Vec<V2>, q: V2, edge: f64) -> bool {
+    let n = p.len();
+    if n < 3 {
+        return false;
+    }
+    let mut odd = false;
+    for i in 0..n {
+        let (a, b) = (p[i], p[(i + 1) % n]);
+        if (a.y > q.y) != (b.y > q.y) && q.x < a.x + (q.y - a.y) / (b.y - a.y) * (b.x - a.x) {
+            odd = !odd;
+        }
+        let (dx, dy) = (b.x - a.x, b.y - a.y);
+        let long = dx * dx + dy * dy;
+        let t = if long < 1.0e-9 { 0.0 } else { limit(((q.x - a.x) * dx + (q.y - a.y) * dy) / long, 0.0, 1.0) };
+        let (ax, ay) = (a.x + dx * t - q.x, a.y + dy * t - q.y);
+        if ax * ax + ay * ay < edge * edge {
+            return false;
+        }
+    }
+    odd
 }
