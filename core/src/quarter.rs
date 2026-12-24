@@ -1362,6 +1362,35 @@ fn cellar(m: &mut Model, d: &Dress, q: &Quarter, rng: &mut Rng) {
     let (xa, xb) = (q.xa, q.xb);
     m.el(Kind::Slab, "cellar slab");
     plate(m, Mat::Concrete, &q.out, q.x0, q.x1, z - 0.45, z, &Vec::new(), 0.3);
+    // The wall that holds the earth back and carries the ground floor at the
+    // edge of the block. It follows the floor, step by step, as the slab does.
+    if m.lod == 0 {
+        m.el(Kind::Wall, "retaining wall");
+        let n = max(2.0, ((q.x1 - q.x0) / 1.1).floor()) as usize;
+        let (mut first, mut last) = ((0.0, 0.0), (0.0, 0.0));
+        for i in 0..n {
+            let a = lerp(q.x0, q.x1, i as f64 / n as f64);
+            let b = lerp(q.x0, q.x1, (i + 1) as f64 / n as f64);
+            let mid = (a + b) / 2.0;
+            let up = reach(&q.out, mid, true) - 0.3;
+            let dn = reach(&q.out, mid, false) - 0.3;
+            if up + dn < 1.0 {
+                continue;
+            }
+            if first.0 == 0.0 && first.1 == 0.0 {
+                first = (a, up);
+                m.wall(Kind::Wall, Mat::Concrete, p2(a, -dn), p2(a, up), z, CELLAR, 0.35, &[]);
+            }
+            last = (b, up);
+            m.wall(Kind::Wall, Mat::Concrete, p2(a, up), p2(b, up), z, CELLAR, 0.35, &[]);
+            m.wall(Kind::Wall, Mat::Concrete, p2(b, -dn), p2(a, -dn), z, CELLAR, 0.35, &[]);
+            let _ = first;
+        }
+        if last.0 != 0.0 {
+            let dn = reach(&q.out, last.0 - 0.6, false) - 0.3;
+            m.wall(Kind::Wall, Mat::Concrete, p2(last.0, last.1), p2(last.0, -dn), z, CELLAR, 0.35, &[]);
+        }
+    }
     let hall = m.space("parking aisle", xa, -MALL / 2.0 - 1.0, xb, MALL / 2.0 + 1.0, clear, 0.0, false);
     // The stairs of the cores come down to here, and each is a way out.
     for x in q.cores.iter() {

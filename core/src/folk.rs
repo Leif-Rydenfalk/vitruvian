@@ -479,6 +479,10 @@ pub fn longhouse(m: &mut Model) -> f64 {
 pub fn riad(m: &mut Model) -> f64 {
     let (r, c) = (11.0, 5.2);
     let h = 3.9;
+    // The stair stands in the west room and rises to the room above it, so
+    // the floor of that room is laid round the well it comes up through.
+    let well = [-10.6, -2.7, -9.3, 2.7];
+    let mut upper: Option<usize> = None;
     for f in 0..2 {
         m.storey = f;
         let z = f as f64 * h;
@@ -492,7 +496,18 @@ pub fn riad(m: &mut Model) -> f64 {
         m.el(Kind::Slab, "floor");
         let q = c + 1.6;
         for b in [[-r, -r, r, -q], [-r, q, r, r], [-r, -q, -q, q], [q, -q, r, q]] {
+            if f == 1 && b[0] == -r && b[1] == -q {
+                // The west room, with the well of the stair left out of it.
+                m.cube(Mat::FloorStone, b[0], b[1], z - 0.2, well[0], b[3], z);
+                m.cube(Mat::FloorStone, well[2], b[1], z - 0.2, b[2], b[3], z);
+                m.cube(Mat::FloorStone, well[0], b[1], z - 0.2, well[2], well[1], z);
+                m.cube(Mat::FloorStone, well[0], well[3], z - 0.2, well[2], b[3], z);
+                continue;
+            }
             m.cube(Mat::FloorStone, b[0], b[1], z - 0.2, b[2], b[3], z);
+        }
+        if f == 0 && m.lod == 0 {
+            m.home_stair(well[0] + 0.05, well[1] + 0.1, z, h, well[2] - well[0] - 0.1);
         }
         let gal = m.space("arcade", -q, -q, q, -c, h - 0.3, 18.58, false);
         let gb = m.space("arcade", -q, c, q, q, h - 0.3, 18.58, false);
@@ -522,6 +537,13 @@ pub fn riad(m: &mut Model) -> f64 {
             let at = [(0.0, -q), (0.0, q), (-q, 0.0), (q, 0.0)][i];
             m.link(s, g, at.0, at.1, 1.7);
             m.check("door.clear", 1.6, 0.815, false);
+            if i == 2 {
+                // The stair in this room is the way up from the storey below.
+                if let Some(low) = upper {
+                    m.link(low, s, (well[0] + well[2]) / 2.0, well[3], 1.0);
+                }
+                upper = Some(s);
+            }
             if f == 0 && i == 0 {
                 m.link(s, OUTSIDE, 0.0, -r, 1.6);
             }
