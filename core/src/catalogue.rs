@@ -619,16 +619,10 @@ struct Mend {
 /// walls, and with more columns, where the loads ask for them.
 fn one(spec: &Spec) -> Option<Model> {
     let mut mend = Mend { thick: Vec::new(), stout: Vec::new(), props: Vec::new() };
-    // The rounds draw only what the calculation reads, and the last one all.
-    let mut trial = !(spec.cut > 0.0 || spec.far);
-    for round in 0..14 {
-        let mut m = drawn(spec, &mend, trial)?;
-        if trial && (m.thicker.is_empty() && m.stouter.is_empty() && m.propped.is_empty() || round == 11) {
-            trial = false;
-            continue;
-        }
-        if m.thicker.is_empty() && m.stouter.is_empty() && m.propped.is_empty() || spec.cut > 0.0 || spec.far || round == 13 {
-            if !(mend.thick.is_empty() && mend.stout.is_empty() && mend.props.is_empty()) {
+    for round in 0..12 {
+        let mut m = drawn(spec, &mend)?;
+        if m.thicker.is_empty() && m.stouter.is_empty() && m.propped.is_empty() || spec.cut > 0.0 || spec.far || round == 11 {
+            if round > 0 {
                 m.fact("Mended", format!("{} columns and {} walls made thicker and {} columns added after {} calculations", mend.thick.len(), mend.stout.len(), mend.props.len(), round));
             }
             verdict(&mut m);
@@ -666,8 +660,8 @@ fn verdict(m: &mut Model) {
 }
 
 /// One drawing without mending, to measure how long each part takes.
-pub fn once(spec: &Spec, trial: bool) -> Option<Model> {
-    drawn(spec, &Mend { thick: Vec::new(), stout: Vec::new(), props: Vec::new() }, trial)
+pub fn once(spec: &Spec) -> Option<Model> {
+    drawn(spec, &Mend { thick: Vec::new(), stout: Vec::new(), props: Vec::new() })
 }
 
 /// Calculates the structure once more, to measure how long that takes.
@@ -677,14 +671,13 @@ pub fn again(m: &mut Model, spec: &Spec) {
     }
 }
 
-fn drawn(spec: &Spec, mend: &Mend, trial: bool) -> Option<Model> {
+fn drawn(spec: &Spec, mend: &Mend) -> Option<Model> {
     let e = entry(&spec.kind)?;
     // Examples become the moves that they stand for.
     let words = examples::expand(&spec.kind, &spec.moves, spec.seed);
     let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), rules: String::new(), ..*spec };
     let spec = &whole;
     let mut m = Model::new();
-    m.trial = trial;
     m.thick = mend.thick.clone();
     m.stout = mend.stout.clone();
     m.props = mend.props.clone();

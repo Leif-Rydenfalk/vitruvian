@@ -197,6 +197,7 @@ struct Bay {
     to: [(usize, f64, f64); 2],
 }
 
+/// How far along `d` a run is met, backwards below zero, and where on it.
 fn meet(p: V2, d: V2, r: &Run) -> Option<(f64, f64)> {
     let (ex, ey) = (r.b.x - r.a.x, r.b.y - r.a.y);
     let k = d.x * ey - d.y * ex;
@@ -207,26 +208,25 @@ fn meet(p: V2, d: V2, r: &Run) -> Option<(f64, f64)> {
     let along = (qx * ey - qy * ex) / k;
     let u = (qx * d.y - qy * d.x) / k;
     let slack = 0.2 / r.l;
-    if along < -0.05 || u < -slack || u > 1.0 + slack {
+    if u < -slack || u > 1.0 + slack {
         return None;
     }
-    Some((max(along, 0.0), limit(u, 0.0, 1.0)))
+    Some((along, limit(u, 0.0, 1.0)))
 }
 
 /// The nearest support each way along `d`.
 fn between(p: V2, d: V2, runs: &[Run]) -> [Option<(usize, f64, f64)>; 2] {
     let mut out = [None, None];
-    for side in 0..2 {
-        let way = if side == 0 { d } else { p2(-d.x, -d.y) };
-        let mut best: f64 = 1.0e9;
-        for (i, r) in runs.iter().enumerate() {
-            if !r.bears {
-                continue;
-            }
-            if let Some((l, u)) = meet(p, way, r) {
-                if l < best {
-                    best = l;
-                    out[side] = Some((i, u, l));
+    let mut best = [1.0e9, 1.0e9];
+    for (i, r) in runs.iter().enumerate() {
+        if !r.bears {
+            continue;
+        }
+        if let Some((l, u)) = meet(p, d, r) {
+            for (side, l) in [(0, l), (1, -l)] {
+                if l >= -0.05 && max(l, 0.0) < best[side] {
+                    best[side] = max(l, 0.0);
+                    out[side] = Some((i, u, max(l, 0.0)));
                 }
             }
         }
@@ -240,8 +240,10 @@ fn bay(p: V2, u: V2, v: V2, skew: bool, runs: &[Run]) -> Option<Bay> {
     let k = 0.7071067811865476;
     let all = [u, v, p2((u.x + v.x) * k, (u.y + v.y) * k), p2((u.x - v.x) * k, (u.y - v.y) * k)];
     let ways = if skew { &all[..] } else { &all[..2] };
-    for d in ways.iter().copied() {
-        if let [Some(a), Some(b)] = between(p, d, runs) {
+    let mut seen = [[None; 2]; 4];
+    for (i, d) in ways.iter().enumerate() {
+        seen[i] = between(p, *d, runs);
+        if let [Some(a), Some(b)] = seen[i] {
             let span = a.2 + b.2;
             if best.as_ref().map_or(true, |x| span < x.span) {
                 let k = if span > 0.01 { b.2 / span } else { 0.5 };
@@ -250,8 +252,8 @@ fn bay(p: V2, u: V2, v: V2, skew: bool, runs: &[Run]) -> Option<Bay> {
         }
     }
     // An end that reaches out over the last support, where that is shorter.
-    for d in ways.iter().copied() {
-        for s in between(p, d, runs) {
+    for d in seen {
+        for s in d {
             if let Some(a) = s {
                 if best.as_ref().map_or(true, |x| if x.reach { a.2 < x.span } else { x.span > 9.0 && a.2 * 2.4 < x.span }) {
                     best = Some(Bay { span: a.2, reach: true, to: [(a.0, a.1, 1.0), (a.0, a.1, 0.0)] });
@@ -783,6 +785,19 @@ fn off(p: V2, r: &Run) -> f64 {
     dist2(p, p2(r.a.x + d.x * u, r.a.y + d.y * u))
 }
 
+/// At most the distance from a point to a run, found from its box alone, to
+/// pass over those that are far.
+fn apart(p: V2, r: &Run) -> f64 {
+    let x = max(min(r.a.x, r.b.x) - p.x, p.x - max(r.a.x, r.b.x));
+    let y = max(min(r.a.y, r.b.y) - p.y, p.y - max(r.a.y, r.b.y));
+    max(max(x, y) - 0.01, 0.0)
+}
+
+/// Whether a point is closer to a run than `d`.
+fn near(p: V2, r: &Run, d: f64) -> bool {
+    apart(p, r) < d && off(p, r) < d
+}
+
 /// A line of support with nothing on it yet.
 fn blank(a: V2, b: V2, t: f64) -> Run {
     Run { most: (0.0, "nothing", p2(0.0, 0.0)), rise: 0.0, z: 1.0e9, a, b, t, l: dist2(a, b), solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, rest: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 }
@@ -791,7 +806,7 @@ fn blank(a: V2, b: V2, t: f64) -> Run {
 /// Whether two walls meet or cross.
 fn crosses(a: &Run, b: &Run) -> bool {
     let reach = (a.t + b.t) / 2.0 + 0.2;
-    if off(a.a, b) < reach || off(a.b, b) < reach || off(b.a, a) < reach || off(b.b, a) < reach {
+    if near(a.a, b, reach) || near(a.b, b, reach) || near(b.a, a, reach) || near(b.b, a, reach) {
         return true;
     }
     let side = |p: V2, r: &Run| (r.b.x - r.a.x) * (p.y - r.a.y) - (r.b.y - r.a.y) * (p.x - r.a.x) > 0.0;
@@ -845,7 +860,7 @@ fn share(runs: &mut Vec<Run>) {
             }
             let reach = (runs[i].t + runs[j].t) / 2.0 + 0.1;
             let (a, b) = (&runs[i], &runs[j]);
-            if off(a.a, b) < reach || off(a.b, b) < reach || off(b.a, a) < reach || off(b.b, a) < reach {
+            if near(a.a, b, reach) || near(a.b, b, reach) || near(b.a, a, reach) || near(b.b, a, reach) {
                 let (from, to) = (set[i], set[j]);
                 for k in set.iter_mut() {
                     if *k == from {
@@ -935,7 +950,7 @@ fn prop(m: &mut Model, levels: &[Level], f: usize, p: V2, load: f64) {
             let mut free = true;
             for g in (0..f + 1).rev() {
                 let l = &levels[g];
-                if g < f && (l.runs.iter().any(|w| w.bears && w.posts.is_none() && off(q, w) < 0.3) || l.posts.iter().any(|w| w.stands && dist2(w.head, q) < 0.7)) {
+                if g < f && (l.runs.iter().any(|w| w.bears && w.posts.is_none() && near(q, w, 0.3)) || l.posts.iter().any(|w| w.stands && dist2(w.head, q) < 0.7)) {
                     break;
                 }
                 let wild = l.rooms.iter().any(|i| {
@@ -1109,7 +1124,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             let mut more = 0.0;
             if let Some(o) = over.first() {
                 for q in o.runs.iter() {
-                    if q.bears && off(r.a, q) < 0.3 && off(r.b, q) < 0.3 {
+                    if q.bears && near(r.a, q, 0.3) && near(r.b, q, 0.3) {
                         more = max(more, q.rise);
                     }
                 }
@@ -1138,7 +1153,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             for i in 0..k {
                 let u = (i as f64 + 0.5) / k as f64;
                 let p = p2(lerp(r.a.x, r.b.x, u), lerp(r.a.y, r.b.y, u));
-                if b.runs.iter().any(|q| q.bears && off(p, q) < (q.t + r.t) / 2.0 + 0.1) || b.posts.iter().any(|q| q.stands && dist2(p, q.head) < 0.9 + q.side / 2.0) {
+                if b.runs.iter().any(|q| q.bears && near(p, q, (q.t + r.t) / 2.0 + 0.1)) || b.posts.iter().any(|q| q.stands && dist2(p, q.head) < 0.9 + q.side / 2.0) {
                     held += 1;
                     on[i] = true;
                 }
@@ -1184,7 +1199,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
                 if r.bears {
                     continue;
                 }
-                let on = |p: V2| l.runs.iter().enumerate().any(|(j, q)| j != *i && q.bears && q.t >= 0.2 && off(p, q) < (q.t + r.t) / 2.0 + 0.1);
+                let on = |p: V2| l.runs.iter().enumerate().any(|(j, q)| j != *i && q.bears && q.t >= 0.2 && near(p, q, (q.t + r.t) / 2.0 + 0.1));
                 if on(r.a) && on(r.b) {
                     let r = &mut l.runs[*i];
                     r.bears = true;
@@ -1194,7 +1209,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
         }
         for p in l.posts.iter_mut() {
             p.stands = b.posts.iter().any(|q| q.stands && dist2(p.at, q.head) < 0.5 + q.side / 2.0)
-                || b.runs.iter().any(|q| q.bears && off(p.at, q) < (q.t + p.side) / 2.0 + 0.15);
+                || b.runs.iter().any(|q| q.bears && near(p.at, q, (q.t + p.side) / 2.0 + 0.15));
             if !p.stands && (ground || firm(m, p.at, p.z)) {
                 p.stands = true;
                 p.earth = true;
@@ -1479,20 +1494,23 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
 
             let mut best = (1.0e9, None, None);
             for (i, q) in b.posts.iter().enumerate() {
-                let k = dist2(q.head, p) + deep.as_ref().map_or(0.0, |w| if off(q.head, w) < 0.95 + q.side / 2.0 { 0.0 } else { 8.0 });
+                let k = dist2(q.head, p) + deep.as_ref().map_or(0.0, |w| if near(q.head, w, 0.95 + q.side / 2.0) { 0.0 } else { 8.0 });
                 let near = if deep.is_some() { 50.0 } else { max(0.9, 0.5 + q.side / 2.0) };
                 if q.stands && k < best.0 && k < near {
                     best = (k, Some(i), None);
                 }
             }
             for (i, q) in b.runs.iter().enumerate() {
+                if !q.bears || apart(p, q) >= if best.1.is_none() { max(best.0, 0.2) } else { 0.2 } {
+                    continue;
+                }
                 // A beam takes what no wall or column is near enough to take.
                 let k = off(p, q) + if q.posts.is_some() {
                     if deep.is_some() { 60.0 } else { 3.0 }
                 } else {
                     deep.as_ref().map_or(0.0, |w| if crosses(w, q) { 0.0 } else { 8.0 })
                 };
-                if q.bears && (k < best.0 && best.1.is_none() || k < 0.2) {
+                if k < best.0 && best.1.is_none() || k < 0.2 {
                     best = (k, None, Some(i));
                 }
             }
