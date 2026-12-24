@@ -498,7 +498,8 @@ pub fn minster(m: &mut Model, k: &Kit, s: &Shape, p: &Vec<usize>, rooms: bool, r
     let mut top: f64 = 0.0;
     m.storey = 1;
     if rooms {
-        m.storeys.push(Storey { level: -s.ah * 0.62 - 1.2, height: s.ah * 0.62 });
+        // Floor to floor, so the crypt's own 1.2 m of structure is in it.
+        m.storeys.push(Storey { level: -s.ah * 0.62 - 1.2, height: s.ah * 0.62 + 1.2 });
         m.storeys.push(Storey { level: 0.0, height: s.h });
     }
     let half = s.nw / 2.0 + s.aw;

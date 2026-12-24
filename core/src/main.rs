@@ -28,6 +28,7 @@ mod grammar;
 mod hall;
 mod landmark;
 mod historic;
+mod inspect;
 mod home;
 mod keep;
 mod kit;
@@ -64,6 +65,8 @@ vitruvian moves
 vitruvian prints [seed=N]                 a fingerprint of every type
 vitruvian build KIND [style=S] [seed=N] [floors=N] [width=N]
           [obj=FILE] [mtl=FILE] [ifc=FILE] [json=FILE] [svg=FILE] [storey=N]
+vitruvian inspect KIND [style=S] [seed=N] [floors=N] [width=N] [json=FILE]
+          measures the finished model again, without trusting the generator
 ";
 
 fn main() {
@@ -91,6 +94,30 @@ fn main() {
                     }
                 }
                 println!("{} {} triangles={} elements={} checks={} failed={}", e.id, export::fingerprint(&m), m.triangles(), m.elems.len(), tested, if failed.is_empty() { " none" } else { &failed });
+            }
+        }
+    } else if what == "inspect" && args.len() > 2 {
+        let mut text = format!("kind={}", args[2]);
+        for a in args[3..].iter() {
+            text.push(';');
+            text.push_str(a);
+        }
+        let model = match catalogue::build(&catalogue::parse(&text)) {
+            Some(m) => m,
+            None => {
+                println!("no such kind: {}", args[2]);
+                std::process::exit(2);
+            }
+        };
+        let found = inspect::inspect(&model);
+        println!("{}: {} triangles, {} elements, {} rooms", model.title, model.triangles(), model.elems.len(), model.spaces.len());
+        print!("{}", found.text());
+        for a in args[3..].iter() {
+            if let Some(path) = a.strip_prefix("json=") {
+                if std::fs::write(path, found.json().into_bytes()).is_err() {
+                    println!("could not write {}", path);
+                    std::process::exit(1);
+                }
             }
         }
     } else if what == "build" && args.len() > 2 {

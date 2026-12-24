@@ -136,6 +136,11 @@ pub struct DoorLink {
 }
 pub const OUTSIDE: usize = 999_999_999;
 
+/// One storey of the building. `level` is the top of its finished floor.
+/// `height` is floor to floor: the step up to the level of the storey above,
+/// and for the topmost storey the height of its own room. The inspector
+/// measures the steps between the levels against these heights, so a storey
+/// that records a clear height instead will be reported as a disagreement.
 pub struct Storey {
     pub level: f64,
     pub height: f64,
@@ -831,6 +836,26 @@ impl Model {
     pub fn link(&mut self, a: usize, b: usize, x: f64, y: f64, width: f64) {
         let at = self.world(p2(x, y));
         self.doors.push(DoorLink { a, b, at, width });
+    }
+    /// The width of the opening that was drawn for a door recorded earlier,
+    /// so that the record and the hole in the wall say the same thing. The
+    /// hole is the truth: a door is recorded before the wall round it is
+    /// drawn, and the wall may give it a wider opening than was asked for.
+    pub fn fit(&mut self, at: V2, width: f64) {
+        let q = self.world(at);
+        let mut best = 0.6 * 0.6;
+        let mut found = self.doors.len();
+        for i in 0..self.doors.len() {
+            let d = self.doors[i].at;
+            let away = (d.x - q.x) * (d.x - q.x) + (d.y - q.y) * (d.y - q.y);
+            if away < best {
+                best = away;
+                found = i;
+            }
+        }
+        if found < self.doors.len() {
+            self.doors[found].width = width;
+        }
     }
     pub fn line(&mut self, kind: u8, a: V2, b: V2, t: f64) {
         if self.lod == 0 || self.plain {

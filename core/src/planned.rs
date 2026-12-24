@@ -241,7 +241,11 @@ pub fn facade(m: &mut Model, st: &Style, a: V2, b: V2, z: f64, h: f64, segs: &[(
         let (u0, u1, room) = *s;
         let wide = u1 - u0;
         if entry > u0 && entry < u1 {
-            opens.push(door(entry, if wide > 3.0 { 1.5 } else { 1.05 }, 2.25));
+            let leaf = if wide > 3.0 { 1.5 } else { 1.05 };
+            opens.push(door(entry, leaf, 2.25));
+            // The door was recorded before this wall was drawn, and a wide
+            // front gets a wider opening, so the record is put right.
+            m.fit(l.flat(entry, 0.0), leaf);
             if wide > 5.2 {
                 let w = min(1.4, (wide - 2.6) / 2.0 - 0.5);
                 let k = Open { u: (u0 + entry - 0.75) / 2.0, w, sill: st.sill, head, top: st.top, fill: Fill::Window(st.across, st.up) };
@@ -922,9 +926,14 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
             if lifts > 0 {
                 let (mut lw, mut rw) = (Vec::new(), Vec::new());
                 for o in north_doors.iter() {
-                    if o.u + x0 < 0.0 {
+                    // Each opening goes to the wall that holds the whole of
+                    // it. Splitting at the middle instead put an opening
+                    // whose place lay over the lift bank beyond the end of
+                    // the left wall, where the hole was drawn in nothing.
+                    let (u0, u1) = (o.u + x0 - o.w / 2.0, o.u + x0 + o.w / 2.0);
+                    if u1 < -bank / 2.0 {
                         lw.push(*o);
-                    } else {
+                    } else if u0 > bank / 2.0 {
                         rw.push(Open { u: o.u - (bank / 2.0 - x0), ..*o });
                     }
                 }
@@ -1468,6 +1477,12 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
         let crowd = masonry && (r.2 - r.0) * (r.3 - r.1) / 13.94 > 470.0;
         // Floors.
         if m.lod == 0 {
+            // The outline of the storey, as a glazed wall in the plan. The
+            // plan of a tower held the core alone before this, and nothing
+            // could be measured against the edge of the storey.
+            for i in 0..lo.len() {
+                m.line(1, lo[i], lo[(i + 1) % lo.len()], 0.1);
+            }
             m.el(Kind::Slab, "floor slab");
             let mut slim = Vec::new();
             for p in lo.iter() {
@@ -1533,10 +1548,16 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
             };
             ex = max(w / 2.0 * k, kx1 + 1.0);
             ey = max(d / 2.0 * k, ky1 + 1.0);
+            // The rooms may not reach past the floor they stand on. The
+            // share above is what each shape usually allows; this holds it
+            // to what the plate of this storey really is.
+            let q = tower::within(&lo, p2(kx1, ky1));
             if form == Form::Made {
-                let q = tower::within(&lo, p2(kx1, ky1));
                 ex = q.x;
                 ey = q.y;
+            } else {
+                ex = min(ex, q.x);
+                ey = min(ey, q.y);
             }
         }
         if m.lod == 0 {
