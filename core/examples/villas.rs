@@ -49,7 +49,7 @@ fn main() {
                 }
                 let fact = |n: &str| m.facts.iter().find(|f| f.0 == n).map(|f| f.1.clone()).unwrap_or_default();
                 let idea = format!("{} + {} / {} / {} / {}", fact("Idea"), fact("Second idea"), fact("Storeys"), fact("Edge"), fact("Roof"));
-                let found: Vec<String> = r.findings.iter().filter(|f| f.severity != vitruvian::inspect::NOTE).take(6).map(|f| format!("{}: {}", f.test, f.text)).collect();
+                let found: Vec<String> = r.findings.iter().filter(|f| f.severity != vitruvian::inspect::NOTE).take(6).map(|f| format!("{}: {}", f.id, f.text)).collect();
                 lines.lock().unwrap().insert(seed, format!("{seed}: {idea} | {} triangles, {ms} ms | {} | {} | {}", m.triangles(), said.join(", "), fact("Structure unsolved").chars().take(300).collect::<String>(), found.join(" ;; ").chars().take(700).collect::<String>()));
             });
         }

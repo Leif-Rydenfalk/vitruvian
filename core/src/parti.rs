@@ -1015,11 +1015,11 @@ fn draw(pick: &Vec<usize>, ask: &Program, high: f64, calm: f64, rng: &mut Rng, l
         }
         let l = dist2(e.p, e.q);
         let d = p2((e.q.x - e.p.x) / l, (e.q.y - e.p.y) / l);
-        let n = max(1.0, ceil(l / 4.2)) as usize;
+        let n = max(1.0, ceil(l / 5.4)) as usize;
         for k in 0..n + 1 {
             // A little inside the wall line.
             let p = step(step(e.p, d, limit(l * k as f64 / n as f64, min(0.2, l / 2.0), max(l - 0.2, l / 2.0))), left(d), 0.0);
-            if cells.iter().any(|o| o.storey + 1 == f && within(&o.c, p) > -0.25) || posts.iter().any(|o| o.0 == f && dist2(o.1, p) < 1.7) {
+            if cells.iter().any(|o| o.storey + 1 == f && within(&o.c, p) > -0.25) || posts.iter().any(|o| o.0 == f && dist2(o.1, p) < 2.7) {
                 continue;
             }
             posts.push((f, p));

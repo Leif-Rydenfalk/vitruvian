@@ -69,6 +69,8 @@ struct Bay {
     cells: Vec<usize>,
     /// Sides that lie in open air from end to end.
     out: [bool; 4],
+    /// Straight lengths before it on its arm.
+    turn: usize,
 }
 
 /// How far a point lies to the left of the line through two others.
@@ -97,7 +99,7 @@ fn bays(cells: &Vec<Cell>, edges: &Vec<Edge>) -> Vec<Bay> {
             }
         }
         if !found {
-            out.push(Bay { c: c.c, u: c.u, knee: c.knee, wide: 1.0, arm: c.arm, storey: c.storey, cells: vec![i], out: [false; 4] });
+            out.push(Bay { c: c.c, u: c.u, knee: c.knee, wide: 1.0, arm: c.arm, storey: c.storey, cells: vec![i], out: [false; 4], turn: 0 });
         }
     }
     for b in out.iter_mut() {
@@ -112,7 +114,17 @@ fn bays(cells: &Vec<Cell>, edges: &Vec<Edge>) -> Vec<Bay> {
         }
         b.c = [cells[lo].c[0], cells[lo].c[1], cells[hi].c[2], cells[hi].c[3]];
         b.wide = if b.knee != 0 { dist2(b.c[3], b.c[0]) } else { off(b.c[0], b.c[1], b.c[3]) / max(cells[hi].v[1] - cells[lo].v[0], 0.1) };
+        b.turn = 0;
         b.out = [bare(lo, 0), b.cells.iter().all(|i| bare(*i, 1)), bare(hi, 2), b.cells.iter().all(|i| bare(*i, 3))];
+    }
+    for i in 0..out.len() {
+        let mut k = 0;
+        for o in out.iter() {
+            if o.arm == out[i].arm && o.knee == 0 && o.u[1] < out[i].u[0] + 0.01 {
+                k += 1;
+            }
+        }
+        out[i].turn = k;
     }
     out
 }
@@ -144,6 +156,9 @@ struct Form {
 fn flat(kind: usize) -> bool {
     kind == 0 || kind == 1 || kind == 2 || kind == 9
 }
+
+/// Low and high corners of a folded roof.
+const CREASE: (f64, f64) = (0.12, 1.55);
 
 /// Teeth of a saw-tooth roof on one bay.
 fn teeth(b: &Bay) -> f64 {
@@ -186,10 +201,17 @@ fn lift(f: &Form, b: &Bay, low: f64, p: V2) -> f64 {
             0.05 + min(2.1, 0.6 * w / 2.0 + 0.3) * k
         }
         _ => {
-            // A crease that runs slantwise from bay to bay.
-            let t = (u + (a - w / 2.0) * 0.7) / 7.2 + f.phase;
-            let t = t - t.floor();
-            0.1 + 1.25 * if t < 0.5 { 2.0 * t } else { 2.0 - 2.0 * t }
+            // Each length is folded along a diagonal, and the next one along
+            // the other, so that the folds zigzag down the arm.
+            let (s, t) = (limit((u - b.u[0]) / max(b.u[1] - b.u[0], 1e-6), 0.0, 1.0), limit(a / w, 0.0, 1.0));
+            let (x, y) = if b.turn % 2 == 0 { (CREASE.0, CREASE.1) } else { (CREASE.1, CREASE.0) };
+            if b.knee != 0 {
+                return lerp(x, y, t);
+            }
+            // Corners: x at the start and y over it, then the other way.
+            let low = min(x, y);
+            let up = max(x, y) - low;
+            if x < y { low + up * if s + t < 1.0 { s + t } else { 2.0 - s - t } } else { low + up * if s > t { 1.0 - s + t } else { 1.0 - t + s } }
         }
     }
 }
@@ -225,14 +247,24 @@ fn at(p: V2, z: f64) -> V3 {
 }
 
 /// A bent plate over a quad: its top, its underside and its open edges.
-fn sheet(m: &mut Model, mats: (Mat, Mat, Mat), q: &[V2; 4], n: (usize, usize), t: f64, open: [bool; 4], h: &dyn Fn(V2) -> f64) {
+fn sheet(m: &mut Model, mats: (Mat, Mat, Mat), q: &[V2; 4], n: (usize, usize), t: f64, open: [bool; 4], smooth: bool, h: &dyn Fn(V2) -> f64) {
     let (top, under, rim) = mats;
     let pt = |i: usize, j: usize| blend(q, i as f64 / n.0 as f64, j as f64 / n.1 as f64);
     for i in 0..n.0 {
         for j in 0..n.1 {
             let p = [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)];
             let z = [h(p[0]), h(p[1]), h(p[2]), h(p[3])];
-            m.quad(top, at(p[0], z[0] + t), at(p[1], z[1] + t), at(p[2], z[2] + t), at(p[3], z[3] + t));
+            if smooth {
+                let up = |q: V2| {
+                    let e = 0.05;
+                    unit(p3((h(p2(q.x - e, q.y)) - h(p2(q.x + e, q.y))) / (2.0 * e), (h(p2(q.x, q.y - e)) - h(p2(q.x, q.y + e))) / (2.0 * e), 1.0))
+                };
+                let g = [up(p[0]), up(p[1]), up(p[2]), up(p[3])];
+                m.tri_n(top, at(p[0], z[0] + t), at(p[1], z[1] + t), at(p[2], z[2] + t), g[0], g[1], g[2]);
+                m.tri_n(top, at(p[0], z[0] + t), at(p[2], z[2] + t), at(p[3], z[3] + t), g[0], g[2], g[3]);
+            } else {
+                m.quad(top, at(p[0], z[0] + t), at(p[1], z[1] + t), at(p[2], z[2] + t), at(p[3], z[3] + t));
+            }
             m.quad(under, at(p[3], z[3]), at(p[2], z[2]), at(p[1], z[1]), at(p[0], z[0]));
         }
     }
@@ -676,13 +708,13 @@ fn raise(m: &mut Model, p: &Plan, hh: f64, rng: &mut Rng) -> f64 {
         }
         m.storey = *f as i32 - 1;
         m.el(Kind::Column, "post");
-        let mut side: f64 = if c.wall == Mat::Concrete || c.wall == Mat::Stone { 0.28 } else { 0.18 };
+        let mut side: f64 = if c.wall == Mat::Concrete || c.wall == Mat::Stone { 0.32 } else { 0.24 };
         for t in m.thick.iter() {
             if dist2(t.1, m.world(*q)) < 0.4 {
                 side = max(side, t.2);
             }
         }
-        let mat = if side > 0.2 { Mat::Concrete } else { Mat::DarkMetal };
+        let mat = if side > 0.25 { Mat::Concrete } else { Mat::DarkMetal };
         m.bar(mat, at(*q, foot), at(*q, level(*f) - SLAB), side, side);
     }
 
@@ -756,15 +788,15 @@ fn roof(m: &mut Model, f: &Form, b: &Bay, low: f64, c: &Cloth, z: f64, full: boo
     let h = |p: V2| z + lift(f, b, low, p);
     let long = b.u[1] - b.u[0];
     let under = if f.kind == 1 || f.kind == 2 { Mat::Ceiling } else if c.wall == Mat::Concrete { Mat::Concrete } else { Mat::Timber };
-    let metal = match f.kind { 6 | 10 if c.wall == Mat::Brick => Mat::ClayTile, 6 | 10 => Mat::Slate, 8 if c.wall == Mat::Concrete || c.wall == Mat::Whitewash => c.wall, _ => Mat::DarkMetal };
+    let metal = match f.kind { 6 | 10 if c.wall == Mat::Brick => Mat::ClayTile, 6 | 10 => Mat::Slate, 8 | 11 if c.wall == Mat::Concrete || c.wall == Mat::Whitewash => c.wall, 7 | 5 if c.wall == Mat::Whitewash || c.wall == Mat::Limestone => Mat::Titanium, 3 | 7 | 11 if c.wall == Mat::Mudbrick || c.wall == Mat::Stone || c.wall == Mat::Bronze => Mat::Bronze, _ => Mat::DarkMetal };
     let mut top = z;
     for k in 0..25 {
         top = max(top, h(blend(&b.c, (k % 5) as f64 / 4.0, (k / 5) as f64 / 4.0)));
     }
     if hub || flat(f.kind) {
         let t = match f.kind { 0 => 0.24, 1 => 0.1, 2 => 0.34, 9 => 0.2, _ => 0.2 };
-        let skin = match f.kind { 1 => Mat::Paving, 2 => Mat::Grass, _ => Mat::DarkMetal };
-        sheet(m, (skin, under, c.rim), &q, (1, 1), t, open, &h);
+        let skin = match f.kind { 1 => Mat::Paving, 2 => Mat::Grass, _ => match c.wall { Mat::Whitewash => Mat::Whitewash, Mat::Limestone | Mat::Concrete => Mat::Concrete, Mat::Mudbrick | Mat::Stone => Mat::Paving, _ => Mat::DarkMetal } };
+        sheet(m, (skin, under, c.rim), &q, (1, 1), t, open, false, &h);
         if f.kind == 1 || f.kind == 2 {
             for s in 0..4 {
                 if b.out[s] {
@@ -796,6 +828,24 @@ fn roof(m: &mut Model, f: &Form, b: &Bay, low: f64, c: &Cloth, z: f64, full: boo
         }
         return top + t;
     }
+    if f.kind == 11 && b.knee == 0 {
+        // The fold runs between the two high corners.
+        let first = h(b.c[1]) > h(b.c[0]);
+        let i = if first { 1 } else { 0 };
+        let v = [q[i], q[(i + 1) % 4], q[(i + 2) % 4], q[(i + 3) % 4]];
+        let z4 = [h(b.c[i]), h(b.c[(i + 1) % 4]), h(b.c[(i + 2) % 4]), h(b.c[(i + 3) % 4])];
+        for (x, y, w) in [(0, 1, 2), (0, 2, 3)] {
+            m.tri(metal, at(v[x], z4[x] + t), at(v[y], z4[y] + t), at(v[w], z4[w] + t));
+            m.tri(under, at(v[w], z4[w]), at(v[y], z4[y]), at(v[x], z4[x]));
+        }
+        for j in 0..4 {
+            let k = (j + 1) % 4;
+            if open[(j + i) % 4] {
+                m.quad(c.rim, at(v[j], z4[j] - 0.03), at(v[k], z4[k] - 0.03), at(v[k], z4[k] + t + 0.03), at(v[j], z4[j] + t + 0.03));
+            }
+        }
+        return top + t;
+    }
     if f.kind == 4 && b.knee == 0 {
         let k = teeth(b) as usize;
         for i in 0..k {
@@ -807,7 +857,7 @@ fn roof(m: &mut Model, f: &Form, b: &Bay, low: f64, c: &Cloth, z: f64, full: boo
                 let r = d0 / max(d0 + d1, 1e-6);
                 z + 0.12 + 1.15 * if f.hand < 0.0 { 1.0 - r } else { r }
             };
-            sheet(m, (metal, Mat::Ceiling, c.rim), &part, (1, 1), 0.12, [true, true, true, true], &rise);
+            sheet(m, (metal, Mat::Ceiling, c.rim), &part, (1, 1), 0.12, [true, true, true, true], false, &rise);
             let (a, e) = if f.hand < 0.0 { (part[3], part[0]) } else { (part[1], part[2]) };
             if (f.hand < 0.0 && i > 0) || (f.hand > 0.0 && i + 1 < k) {
                 let l = along(a, e);
@@ -827,10 +877,10 @@ fn roof(m: &mut Model, f: &Form, b: &Bay, low: f64, c: &Cloth, z: f64, full: boo
         5 | 6 => if b.knee != 0 { (12, 12) } else { (1, 2) },
         7 => (along_(0.55), 6),
         8 => if b.knee != 0 { (14, 14) } else { (1, 16) },
-        _ => (along_(0.45), 6),
+        _ => (6, 6),
     };
     let n = if full { n } else { (min(n.0 as f64, 6.0) as usize, min(n.1 as f64, 6.0) as usize) };
-    sheet(m, (metal, under, c.rim), &q, n, t, open, &h);
+    sheet(m, (metal, under, c.rim), &q, n, t, open, f.kind == 7, &h);
     top + t
 }
 
