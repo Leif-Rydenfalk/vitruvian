@@ -291,9 +291,10 @@ pub fn raise(m: &mut Model, mat: Mat, row: &Vec<Stick>, z: f64, h: f64, slab: f6
     if row.is_empty() {
         return;
     }
-    m.el(Kind::Column, "column");
     let t = (h - slab) / h;
     for q in row.iter() {
+        // Each is an element of its own, so that a model for engineers has it.
+        m.el(Kind::Column, "column");
         let side = crate::bones::side_for(q.load, tall);
         m.bar(mat, p3(q.foot.x, q.foot.y, z), p3(lerp(q.foot.x, q.head.x, t), lerp(q.foot.y, q.head.y, t), z + h - slab), side, side);
     }

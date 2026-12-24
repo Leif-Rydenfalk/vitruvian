@@ -1550,6 +1550,9 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
             // grow outwards, so the shafts stay clear.
             let t = limit(ceil((0.15 + 0.0125 * (floors - f) as f64) * 20.0) / 20.0, 0.25, 1.1);
             let grow = (t - 0.25) / 2.0;
+            // The walls inside it grow too, away from the stairs.
+            let t2 = limit(ceil((0.18 + 0.005 * (floors - f) as f64) * 20.0) / 20.0, 0.2, 0.5);
+            let thin = (t2 - 0.2) / 2.0;
             let cu = cw;
             let gate = |y: f64, rev: bool| -> Vec<Open> {
                 let mut v = vec![door(shaft + pass / 2.0, 1.2, 2.15), door(cu - shaft - pass / 2.0, 1.2, 2.15)];
@@ -1568,8 +1571,8 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
                 let tb = m.space("toilets", kx1 - shaft, ky0 + cd1, kx1, ky1, clear, 0.0, false);
                 way(m, hall, ta, kx0 + shaft, ky0 + cd1 + 1.4, 0.95);
                 way(m, hall, tb, kx1 - shaft, ky0 + cd1 + 1.4, 0.95);
-                part(m, p2(kx0, ky0 + cd1), p2(kx0 + shaft, ky0 + cd1), z, clear, 0.2, &[]);
-                part(m, p2(kx1 - shaft, ky0 + cd1), p2(kx1, ky0 + cd1), z, clear, 0.2, &[]);
+                part(m, p2(kx0, ky0 + cd1 + thin), p2(kx0 + shaft, ky0 + cd1 + thin), z, clear, t2, &[]);
+                part(m, p2(kx1 - shaft, ky0 + cd1 + thin), p2(kx1, ky0 + cd1 + thin), z, clear, t2, &[]);
                 for k in 0..4 {
                     m.bath(kx0 + 0.3, ky0 + cd1 + 0.4 + k as f64 * 1.4, z);
                     m.bath(kx1 - 1.6, ky0 + cd1 + 0.4 + k as f64 * 1.4, z);
@@ -1579,8 +1582,8 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
             for q in toilets.iter() {
                 sd.push(*q);
             }
-            part(m, p2(kx0 + shaft, ky0), p2(kx0 + shaft, ky1), z, clear, 0.2, &sd);
-            part(m, p2(kx1 - shaft, ky0), p2(kx1 - shaft, ky1), z, clear, 0.2, &sd);
+            part(m, p2(kx0 + shaft + thin, ky0), p2(kx0 + shaft + thin, ky1), z, clear, t2, &sd);
+            part(m, p2(kx1 - shaft - thin, ky0), p2(kx1 - shaft - thin, ky1), z, clear, t2, &sd);
             if f + 1 < floors {
                 m.exit_stair(kx0 + 0.15, ky0 + 0.15, z, h, sw, false);
                 m.exit_stair(kx1 - shaft + 0.1, ky0 + 0.15, z, h, sw, false);

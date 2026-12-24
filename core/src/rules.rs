@@ -38,6 +38,7 @@ macro_rules! rules {
 
 rules! {
     "struct.floor" "Structure" "A floor that spans from support to support fits between the ceiling below and the floor above, by strength and by L/360 for live load and L/240 in all" 1.0 "ratio" true Checked "NYC Building Code 2022 table 1604.3, table 1607.1; ACI 318-19 table 7.3.1.1 as quoted by ideCAD; Hem-Fir No. 2 values of the NDS as quoted by Purdue CE 479";
+    "struct.beam" "Structure" "Each beam carries its load by strength, and bends less than L/360 under live load and L/240 in all" 1.0 "ratio" true Checked "NYC Building Code 2022 table 1604.3, table 1607.1; ACI 318-19 table 7.3.1.1 as quoted by ideCAD; Hem-Fir No. 2 values of the NDS as quoted by Purdue CE 479";
     "struct.roof" "Structure" "The same for the roof, at 20 psf, L/240 and L/180" 1.0 "ratio" true Checked "NYC Building Code 2022 table 1604.3, table 1607.1";
     "struct.wall" "Structure" "Each bearing wall can be built in the thickness it was drawn with, for the weight that reaches it" 1.0 "ratio" true Checked "Brick Industry Association Technical Note 42 tables 2 and 3 (ACI 530 chapter 9); ACI 318 section 14.5 as quoted by StructurePoint; NDS column formula as quoted by Purdue CE 479";
     "struct.column" "Structure" "Each column can carry the weight that reaches it" 1.0 "ratio" true Checked "ACI 318 table 22.4.2 as quoted by the University of Michigan; AISC 360 section E3 as quoted by bgstructuralengineering.com";

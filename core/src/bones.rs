@@ -145,6 +145,8 @@ struct Run {
     earth: bool,
     /// The two posts, if this is a beam between posts.
     posts: Option<(usize, usize)>,
+    /// The wall that the far end of a beam rests on, if not a post.
+    rest: Option<usize>,
     dead: f64,
     live: f64,
     /// Live load that may not be reduced.
@@ -234,13 +236,11 @@ fn bay(p: V2, u: V2, v: V2, runs: &[Run]) -> Option<Bay> {
             }
         }
     }
-    if best.is_some() {
-        return best;
-    }
+    // An end that reaches out over the last support, where that is shorter.
     for d in [u, v] {
         for s in between(p, d, runs) {
             if let Some(a) = s {
-                if best.as_ref().map_or(true, |x| a.2 < x.span) {
+                if best.as_ref().map_or(true, |x| a.2 * 2.4 < if x.reach { x.span * 2.4 } else { x.span }) {
                     best = Some(Bay { span: a.2, reach: true, to: [(a.0, a.1, 1.0), (a.0, a.1, 0.0)] });
                 }
             }
@@ -397,6 +397,21 @@ fn truss(l: f64, extra: f64, top: f64, deep: f64) -> Option<Pick> {
     None
 }
 
+/// A steel beam on two supports, for an even load in kN, of which `live` kN
+/// come and go, in a depth of `room`.
+fn beam_for(l: f64, all: f64, live: f64, room: f64) -> (String, f64) {
+    let mut best = (String::from("nothing that fits"), 9.0);
+    for (name, d, i, s) in BEAMS.iter() {
+        let (d, i, s) = (d * INCH, i * INCH * INCH * INCH * INCH, s * INCH * INCH * INCH);
+        let bow = |w: f64| 5.0 * w * l * l * l / (384.0 * STEEL_E * i);
+        let used = max(all * l / 8.0 / s / (STEEL_YIELD / 1.67), max(bow(live) / (l / 360.0), bow(all) / (l / 240.0)));
+        if best.1 > 1.0 && d <= room && used < best.1 {
+            best = (format!("{} steel beam", name), used);
+        }
+    }
+    best
+}
+
 /// What a wall can be built as, with its use from 0 to 1, for a load in kN.
 fn wall_for(trade: Trade, tall: bool, r: &Run, h: f64, work: f64, strong: f64) -> (String, f64) {
     let solid = max(r.solid, 0.05);
@@ -520,7 +535,7 @@ fn walls(m: &Model, storey: i32) -> Vec<Run> {
             }
         }
         if !joined {
-            out.push(Run { a: q.a, b: q.b, t: q.t, l, solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
+            out.push(Run { a: q.a, b: q.b, t: q.t, l, solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, rest: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
         }
         open = true;
         if let Some(r) = out.last_mut() {
@@ -630,21 +645,56 @@ fn stack(q: [f64; 4], head: V2, mat: Mat, out: &mut Vec<Post>) {
 /// Beams between neighbouring posts, where no third post stands in the way.
 fn beams(l: &mut Level) {
     let n = l.posts.len();
-    if n < 2 || n > 160 {
+    if n > 1200 {
         return;
     }
+    let mut near: Vec<Vec<usize>> = Vec::new();
     for i in 0..n {
-        for j in 0..i {
-            let (a, b) = (l.posts[i].at, l.posts[j].at);
+        let mut v = Vec::new();
+        for j in 0..n {
+            if j != i && l.posts[i].stands && l.posts[j].stands && dist2(l.posts[i].at, l.posts[j].at) < 13.0 {
+                v.push(j);
+            }
+        }
+        near.push(v);
+    }
+    let blank = |a: V2, b: V2| Run { a, b, t: 0.3, l: dist2(a, b), solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, rest: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 };
+    let walls = l.runs.len();
+    for i in 0..n {
+        if !l.posts[i].stands {
+            continue;
+        }
+        let a = l.posts[i].at;
+        for j in near[i].iter() {
+            let b = l.posts[*j].at;
             let d = dist2(a, b);
-            if d > 13.0 || d < 0.8 || !l.posts[i].stands || !l.posts[j].stands {
+            if *j > i || d < 0.8 {
                 continue;
             }
             let c = p2((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
-            if (0..n).any(|k| k != i && k != j && l.posts[k].stands && dist2(l.posts[k].at, c) < d / 2.0 - 0.05) {
+            if near[i].iter().any(|k| k != j && dist2(l.posts[*k].at, c) < d / 2.0 - 0.05) {
                 continue;
             }
-            l.runs.push(Run { a, b, t: 0.3, l: d, solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: Some((i, j)), dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
+            l.runs.push(Run { posts: Some((i, *j)), ..blank(a, b) });
+        }
+        // And one to the nearest wall.
+        let mut best = (13.0, 0, a);
+        for (k, r) in l.runs[..walls].iter().enumerate() {
+            if !r.bears || r.l < 0.6 {
+                continue;
+            }
+            let d = way(r.a, r.b);
+            let u = limit((a.x - r.a.x) * d.x + (a.y - r.a.y) * d.y, 0.0, r.l);
+            let q = p2(r.a.x + d.x * u, r.a.y + d.y * u);
+            if dist2(a, q) < best.0 {
+                best = (dist2(a, q), k, q);
+            }
+        }
+        if best.0 > 0.8 && best.0 < 13.0 {
+            let c = p2((a.x + best.2.x) / 2.0, (a.y + best.2.y) / 2.0);
+            if !near[i].iter().any(|k| dist2(l.posts[*k].at, c) < best.0 / 2.0 - 0.05) {
+                l.runs.push(Run { posts: Some((i, i)), rest: Some(best.1), ..blank(a, best.2) });
+            }
         }
     }
 }
@@ -659,7 +709,23 @@ fn off(p: V2, r: &Run) -> f64 {
 fn give(l: &mut Level, to: (usize, f64, f64), dead: f64, live: f64, fixed: f64, area: f64) {
     let (i, u, k) = to;
     if let Some((a, b)) = l.runs[i].posts {
-        for (p, s) in [(a, 1.0 - u), (b, u)] {
+        // The beam keeps count of its own load, to be sized for it.
+        let r = &mut l.runs[i];
+        r.dead += dead * k;
+        r.live += live * k;
+        r.fixed += fixed * k;
+        r.area += area * k;
+        let far = if let Some(w) = r.rest {
+            let q = &mut l.runs[w];
+            q.dead += dead * k * u;
+            q.live += live * k * u;
+            q.fixed += fixed * k * u;
+            q.area += area * k * u;
+            0.0
+        } else {
+            u
+        };
+        for (p, s) in [(a, 1.0 - u), (b, far)] {
             l.posts[p].dead += dead * k * s;
             l.posts[p].live += live * k * s;
             l.posts[p].fixed += fixed * k * s;
@@ -744,7 +810,8 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
         l.posts = p.into_iter().filter(|p| p.at.x > b[0] - out && p.at.y > b[1] - out && p.at.x < b[2] + out && p.at.y < b[3] + out).collect();
         // Which walls may carry: a thin one in a frame building is a partition.
         for r in l.runs.iter_mut() {
-            r.bears = r.t >= if trade == Trade::Light { 0.1 } else if trade == Trade::Frame { 0.15 } else { 0.11 };
+            // And one that is all openings is a screen.
+            r.bears = r.solid > 0.12 * r.l && r.t >= if trade == Trade::Light { 0.1 } else if trade == Trade::Frame { 0.15 } else { 0.11 };
         }
     }
     for r in levels[0].runs.iter_mut() {
@@ -917,7 +984,23 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
         let mut pass: Vec<(V2, f64, f64, f64, f64)> = Vec::new();
         for i in 0..levels[f].runs.len() {
             let r = &mut levels[f].runs[i];
-            if r.posts.is_some() || !r.bears {
+            if r.posts.is_some() {
+                if r.dead <= 0.0 {
+                    continue;
+                }
+                // A beam may show under the ceiling, if 2.3 m stay clear.
+                let on = eased(r.live, r.fixed, 2.0, r.area);
+                let (l, d) = (r.l, r.dead);
+                let (name, used) = beam_for(l, d + on, on, max(high - 2.3, 0.3));
+                let place = format!("{}, {} to {}, {}", tidy(r.a.x), tidy(r.a.y), tidy(r.b.x), tidy(r.b.y));
+                checks.push(("struct.beam", used, 1.0, true));
+                if used > 1.0 && faults.len() < 6 {
+                    faults.push(format!("beam of {} m on storey {} at {} carries {} kN", tidy(l), storey, place, (d + on) as i64));
+                }
+                out.push(Member { storey, part: "beam", place, size: name, span: l, load: d + on, used });
+                continue;
+            }
+            if !r.bears {
                 continue;
             }
             let heavy = if trade == Trade::Light && r.t < 0.2 { 0.6 / r.t } else if trade == Trade::Frame { 23.6 } else { 19.0 };
@@ -939,15 +1022,14 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
             if r.hang > 0.0 && trade != Trade::Frame {
                 let l = r.hang;
                 let w = (r.dead + on) / r.l;
-                let mut found = (String::from("nothing that fits"), 9.0);
-                for (name, d, i, s) in BEAMS.iter() {
-                    let (d, i, s) = (d * INCH, i * INCH * INCH * INCH * INCH, s * INCH * INCH * INCH);
-                    let used = max(w * l * l / 8.0 / s / (STEEL_YIELD / 1.67), 5.0 * w * l * l * l * l / (384.0 * STEEL_E * i) / (l / 240.0));
-                    if found.1 > 1.0 && d + 0.03 <= 0.38 {
-                        found = (format!("{} steel beam", name), used);
-                    }
-                }
-                checks.push(("struct.floor", found.1, 1.0, true));
+                // A thick old wall stands on an arch: half a circle at least,
+                // with a ring an eighth of the span deep, in limestone.
+                let found = if trade == Trade::Old && r.t >= 0.5 {
+                    (format!("stone arch, ring {} mm", (l * 125.0) as i64), 0.56 * w * l / (r.t * l / 8.0) / (450.0 * PSI))
+                } else {
+                    beam_for(l, w * l, on / r.l * l, 0.38)
+                };
+                checks.push(("struct.beam", found.1, 1.0, true));
                 if found.1 > 1.0 && faults.len() < 6 {
                     faults.push(format!("a wall on storey {} at {} hangs over {} m with {} kN per m", storey, place, tidy(l), w as i64));
                 }
