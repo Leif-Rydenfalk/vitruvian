@@ -241,6 +241,9 @@ fn frame_mix(m: &Model) -> [f64; 3] {
 /// Walls and floors that burn make it a type V; a frame of steel or concrete
 /// makes it a type I; masonry walls with floors of neither make it a type III.
 pub fn build_type(m: &Model) -> usize {
+    if m.cast {
+        return 0;
+    }
     let mix = frame_mix(m);
     let all = mix[0] + mix[1] + mix[2];
     if all < 1.0e-6 {

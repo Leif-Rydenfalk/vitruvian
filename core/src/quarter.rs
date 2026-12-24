@@ -157,7 +157,7 @@ pub const RISE: f64 = 4.7;
 const OFFICE: f64 = 3.9;
 const HOME: f64 = 3.05;
 const CELLAR: f64 = 4.4;
-const SLAB: f64 = 0.7;
+const SLAB: f64 = 0.85;
 /// The clear width of the mall between the shopfronts.
 const MALL: f64 = 14.0;
 /// The width of the void over the lower floors of the mall.

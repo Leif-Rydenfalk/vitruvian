@@ -300,6 +300,7 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
     // A residence that stacks four storeys of sleeping rooms may not be built
     // of wood: the fire rules ask for walls and a frame that do not burn.
     let fab = if id == "student-house" && fl > 3 && spec.build.is_empty() { home::fabric("concrete") } else { fab };
+    m.cast = fab.name == "concrete";
     let mut h = home::preset(id, wide, beds, baths, fl, &extra_rooms(&spec.rooms), fab);
     match spec.shape.as_str() {
         "free" => h.shape = home::Shape::Free,
@@ -987,7 +988,7 @@ fn structure(m: &mut Model, e: &Entry) {
     let old = ["Classical", "Sacred", "Ancient", "Castles and palaces", "Vernacular"].contains(&e.group)
         && e.id != "new-castle"
         || ["hall-house", "burgess-house", "byre-house", "domus", "siheyuan"].contains(&e.id);
-    let light = e.group == "Houses" || e.id == "terrace" || e.id == "pavilion";
+    let light = !m.cast && e.group == "Houses" || e.id == "terrace" || e.id == "pavilion";
     let trade = if old { bones::Trade::Old } else if light { bones::Trade::Light } else { bones::Trade::Frame };
     let alone = ["Houses", "Homes", "Work and public", "Towers"].contains(&e.group) && e.id != "estate" && e.id != "tower-joined" && e.id != "city-lot";
     // A room without the building round it, and places off the Earth, have no

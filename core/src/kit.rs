@@ -705,7 +705,7 @@ impl Model {
         self.check("lift.door", 1.07, 1.065, false);
         let front = if flip { along(p2(x + w, y + d), p2(x, y + d)) } else { along(p2(x, y), p2(x + w, y)) };
         self.el(Kind::Elevator, "lift");
-        let t = 0.1;
+        let t = 0.15;
         let c = w / 2.0;
         self.block(Mat::Interior, &front, 0.0, c - 0.535, -t, 0.0, z, z + h);
         self.block(Mat::Interior, &front, c + 0.535, w, -t, 0.0, z, z + h);
@@ -721,7 +721,7 @@ impl Model {
         }
         let q = [front.flat(0.0, 0.0), front.flat(w, 0.0), front.flat(w, -d), front.flat(0.0, -d)];
         for i in 0..4 {
-            self.line(0, q[i], q[(i + 1) % 4], 0.1);
+            self.line(0, q[i], q[(i + 1) % 4], 0.15);
         }
         self.line(3, q[0], q[2], 0.0);
         self.line(3, q[1], q[3], 0.0);

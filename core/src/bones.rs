@@ -59,11 +59,11 @@ const JOISTS: [(&str, f64, f64); 4] = [
     ("2x6", 1.5, 5.5), ("2x8", 1.5, 7.25), ("2x10", 1.5, 9.25), ("2x12", 1.5, 11.25),
 ];
 /// Steel beams: name, depth, second moment, section modulus, in inches.
-const BEAMS: [(&str, f64, f64, f64); 10] = [
+const BEAMS: [(&str, f64, f64, f64); 11] = [
     ("W8x10", 7.89, 30.8, 7.8), ("W8x18", 8.14, 61.9, 15.2), ("W10x22", 10.17, 118.0, 23.2),
     ("W12x26", 12.22, 204.0, 33.4), ("W14x30", 13.84, 291.0, 42.0), ("W16x36", 15.86, 448.0, 56.5),
     ("W18x50", 18.0, 800.0, 88.9), ("W21x62", 21.0, 1330.0, 127.0), ("W24x76", 23.9, 2100.0, 176.0),
-    ("W27x94", 26.9, 3270.0, 243.0),
+    ("W27x94", 26.9, 3270.0, 243.0), ("W30x108", 29.8, 4470.0, 299.0),
 ];
 
 /// `x` to a power that is not negative, by square roots alone.
@@ -432,6 +432,26 @@ fn beam_for(l: f64, all: f64, live: f64, room: f64) -> (String, f64) {
         // Two of them side by side.
         if best.1 > 1.0 && *name == "W27x94" && d <= room {
             best = (format!("two {} steel beams side by side", name), used / 2.0);
+        }
+    }
+    // A transfer girder of concrete, by ACI 318-19: strength in bending with
+    // 1.5 percent of steel (22.2), shear with stirrups (22.5.1.2), and the
+    // least depth of table 9.3.1.1.
+    if best.1 > 1.0 {
+        for (b, d) in [(0.6, 0.9), (0.8, 1.2), (1.0, 1.4), (1.2, 1.7)] {
+            if d > room || best.1 <= 1.0 {
+                continue;
+            }
+            let e = d - 0.1;
+            let strong = 1.4 * (all + b * d * 23.6 * l);
+            let ratio = 0.015 * 60000.0 / 6000.0;
+            let bend = 0.9 * 0.015 * 60000.0 * PSI * b * e * e * (1.0 - 0.59 * ratio);
+            // Seven tenths of the load at one end, for a load that sits near it.
+            let shear = 0.75 * 10.0 * root(6000.0) * PSI * b * e;
+            let used = max(max(strong * l / 8.0 / bend, strong * 0.7 / shear), l / 16.0 / d);
+            if used < best.1 {
+                best = (format!("concrete girder {} x {} mm", (b * 1000.0 + 0.5) as i64, (d * 1000.0 + 0.5) as i64), used);
+            }
         }
     }
     best
