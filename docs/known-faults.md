@@ -3,7 +3,7 @@
 The inspector in `core/src/inspect.rs` measures a finished model and reports
 what it finds there, whatever the generator said about itself. This file
 lists what it still finds, by rule and by type. It is written from the sweep
-in CI run 51656957883 on branch `work-inspect`, and it is a ratchet: the same
+in CI run 51662315872 on branch `work-inspect`, and it is a ratchet: the same
 list stands in `core/examples/sweep.rs` as `KNOWN`, and a type that fails a
 rule of severity FAULT without being listed there makes the sweep fail.
 Entries leave this file when the fault is mended. Nothing is added to it to
@@ -27,7 +27,7 @@ size of the fault, so it can be found in the model.
 ## The faults
 
 Eight rules have severity FAULT. These are the types that fail them, with the
-number of findings. Counts are from CI run 51656957883 on this branch.
+number of findings. Counts are from CI run 51662315872 on this branch.
 
 ### `room.reach`, a room with no way in from open air (1 type, 9 findings)
 
@@ -44,12 +44,12 @@ tower over a wing stands on it and comes down its own stair into the corridor
 below, which is how the rooms in a tower reach the street. What is left is
 nine rooms in `tower-organic`.
 
-### `door.wall`, a door that sits in no opening (23 types, 913 findings)
+### `door.wall`, a door that sits in no opening (23 types, 642 findings)
 
-`city-quarter` 277, `dark-cathedral` 108, `art-town` 74, `merged` 45,
-`tower-joined` 44, `fusion` 36, `estate` 34, `new-castle` 30, `tower` 28,
-then each of the other grown towers 24, `crag` 12, `art-tower` 12,
-`farmhouse` 7, `luxury` 6, `student-house` 5, `house` 3.
+`dark-cathedral` 108, `art-town` 74, `merged` 45, `tower-joined` 44,
+`fusion` 36, `estate` 34, `new-castle` 30, `tower` 28, then each of the other
+grown towers 24, `crag` 12, `art-tower` 12, `farmhouse` 7, `luxury` 6,
+`city-quarter` 6, `student-house` 5, `house` 3.
 
 A door is recorded at a point, and no opening is drawn in the plan of that
 storey within half a metre of it. Four causes were mended in this branch: the
@@ -57,11 +57,14 @@ four quadrants of a tower floor are one open plate and now say so in the
 plan, a door in a dwelling is recorded where the wall between the two rooms
 now runs, the pieces of a corridor that follows a bend are joined by open
 lines, and the ways into a hotel room, a parking bay and a riad arcade are in
-the plan. The quarter went from 1 485 to 277 with three more: a shopfront
-draws a way in at each of the doors recorded in it, instead of one in the
-middle for all of them; the two ends of the mall have the glazed screens
-their main doors stand in; and a shop on the street has a front on the
-street. What is left is mostly doors into rooms whose wall is drawn as
+the plan. The quarter went from 1 485 to 6 with six more: a shopfront draws
+a way in at each of the doors recorded in it, instead of one in the middle
+for all of them; the two ends of the mall have the glazed screens their main
+doors stand in; a shop on the street has a front on the street; the service
+corridor behind the shops has its two long walls, with the doors the shop and
+the stock room are recorded with; a passage through the block has a screen at
+the mall and another on the street; and the toilets off the mall are recorded
+at the door that is drawn, not 3.85 m from it. What is left is mostly doors into rooms whose wall is drawn as
 geometry but not as a plan line: a lift front, a lobby screen, a curtain
 wall.
 
@@ -91,21 +94,24 @@ roof, a fascia or a landing deck whose box touches nothing below it. The
 counts are a floor, not a ceiling: parts are compared by their boxes, so this
 rule misses more than it invents.
 
-### `stair.ends`, a flight that reaches no floor (37 types, 383 findings)
+### `stair.ends`, a flight that reaches no floor (19 types, 218 findings)
 
-`abbey-mount` 46, `palace-hill` 30, `step-pyramid` 24, `school` 23,
-`castle-hill` 23, `hotel` 21, `hospital` 21, `apartments` 20,
-`castle-japan` 18, `office` 16, `castle-ridge` 13, and 26 types with 9 or
-fewer.
+`abbey-mount` 46, `palace-hill` 30, `step-pyramid` 24, `castle-hill` 23,
+`castle-japan` 18, `castle-ridge` 13, `walled-city` 9, `dark-cathedral` 8,
+`castle-moat` 7, and 10 types with 6 or fewer.
 
 Castles and hill towns held most of it. A wall stair now beds its first step
 in the ward, a ward stair its steps in the ground, a newel stair gets a
 landing at its head where no tower floor is within 0.55 m, and the part of a
 hill stair below the rock is a footing and not a flight: `walled-city`,
 `castle-ridge`, `castle-moat`, `keep`, `chateau` and `mosque-court` left this
-list. What is left in the slab buildings is the stair of the footbridge in
-the city around them, whose top step stands beside the deck rather than under
-it.
+list. The footbridge of the city around the slab buildings held the rest of
+it: its handrails were drawn in the same element as its treads, so the head
+of the flight was read a metre above the deck, where there is no floor. The
+rails are now a railing of their own, and the deck widens into a landing over
+the head of the flight. Eighteen types left this list with that one change:
+`school`, `hotel`, `hospital`, `apartments`, `office`, `city`, `shenzhen`,
+`fusion`, `tower` and every grown tower.
 
 ### `floor.guard`, an open floor with no guard at its edge (2 types, 309)
 
@@ -163,8 +169,8 @@ in the sweep output, `out/sweep-N.txt`, under the per-rule tally.
 | `furnish.floor` | warn | 28 | 665 | A piece standing on neither floor nor furniture |
 | `furnish.room` | warn | 17 | 421 | A piece inside the building but outside every room |
 | `slab.bears` | note | 27 | 657 | A slab with nothing under its edges or middle. Reported only |
-| `window.wall` | warn | 9 | 382 | A window with a room on both sides |
-| `say.door` | warn | 9 | 370 | A door width recorded that is not the opening drawn. `dark-cathedral` 238 of it: two arches side by side read as one opening |
+| `window.wall` | warn | 8 | 346 | A window with a room on both sides. `city-quarter` left this list: the wall of a wing that faces the court is cut where a bridge crosses it |
+| `say.door` | warn | 8 | 262 | A door width recorded that is not the opening drawn. `dark-cathedral` 238 of it: two arches side by side read as one opening |
 | `window.air` | warn | 11 | 273 | A window with a wall within 1.5 m in front of it |
 | `room.area` | warn | 9 | 185 | An area recorded that is not the area of the corners. The interiors and `crag` write a measured area over a rectangle |
 | `say.stair` | warn | 11 | 47 | A riser recorded that is a centimetre from the treads |
