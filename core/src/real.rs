@@ -540,6 +540,22 @@ fn turn(poly: &Vec<V2>) -> f64 {
 
 /// A ring moved inward by `d`. The ring must turn counter-clockwise, so that
 /// inward is to the left of travel. An empty answer means nothing is left.
+/// True when a point lies inside a ring. Counts how often a ray from the
+/// point crosses the ring's sides.
+fn inside(poly: &Vec<V2>, p: V2) -> bool {
+    let mut n = false;
+    for i in 0..poly.len() {
+        let (a, c) = (poly[i], poly[(i + 1) % poly.len()]);
+        if (a.y > p.y) != (c.y > p.y) {
+            let x = a.x + (p.y - a.y) / (c.y - a.y) * (c.x - a.x);
+            if p.x < x {
+                n = !n;
+            }
+        }
+    }
+    n
+}
+
 fn inset(poly: &Vec<V2>, d: f64) -> Vec<V2> {
     let n = poly.len();
     if n < 3 {
@@ -1737,6 +1753,7 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
     // The nearest block that houses were built on. The camera stands beside
     // that one, never beside a square or a sliver that nothing was built on.
     let mut shot = (1.0e18, 0usize, false);
+    let mut built: Vec<usize> = Vec::new();
     for (i, ring) in rings.iter().enumerate() {
         if turn(ring) < 200.0 {
             continue;
@@ -1775,6 +1792,7 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
             continue;
         }
         high = max(high, blockfill(m, &t, ring, lift, rng));
+        built.push(i);
         if off < shot.0 {
             shot = (off, i, true);
         }
@@ -1786,50 +1804,62 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
     // houses on both sides; a view from the air looks down over the roofs.
     let wet = part == 1 && b.water > 0.0;
     if street && shot.2 {
-        let ring = &rings[shot.1];
-        let mut mid = p2(0.0, 0.0);
-        for q in ring.iter() {
-            mid.x += q.x / ring.len() as f64;
-            mid.y += q.y / ring.len() as f64;
-        }
-        // By the water the camera walks the quay, so the water is in the
-        // picture: the side of the block that faces it is the one whose
-        // outward side points most nearly that way. Elsewhere it walks the
-        // longest street the block has.
-        let (wx, wy) = if !wet {
-            (0.0, 0.0)
-        } else if b.lay == ARCS {
-            let r = max(dist2(mid, p2(0.0, 0.0)), 0.001);
-            (mid.x / r, mid.y / r)
-        } else {
-            (0.0, -1.0)
-        };
-        let mut side = (-1.0e9, 0usize);
-        for i in 0..ring.len() {
-            let (a, c) = (ring[i], ring[(i + 1) % ring.len()]);
-            let l = along(a, c);
-            if l.l < 14.0 {
-                continue;
+        // Every side of every block that houses were built on is a candidate
+        // street. The one that wins is the longest, or by the water the one
+        // that faces it, among those whose camera point stands in the open:
+        // inside no block and inside no yard.
+        let mut pick = (-1.0e18, p2(0.0, 0.0), p2(0.0, 0.0), 0.0);
+        for &i in built.iter() {
+            let ring = &rings[i];
+            let mut mid = p2(0.0, 0.0);
+            for q in ring.iter() {
+                mid.x += q.x / ring.len() as f64;
+                mid.y += q.y / ring.len() as f64;
             }
-            // The outside of a block that turns counter-clockwise is to the
-            // right of the way the side runs.
-            let score = if wet { (l.dy * wx - l.dx * wy) * 60.0 + l.l * 0.2 } else { l.l };
-            if score > side.0 {
-                side = (score, i);
+            let (wx, wy) = if !wet {
+                (0.0, 0.0)
+            } else if b.lay == ARCS {
+                let r = max(dist2(mid, p2(0.0, 0.0)), 0.001);
+                (mid.x / r, mid.y / r)
+            } else {
+                (0.0, -1.0)
+            };
+            let away = dist2(t.at(mid), t.eye);
+            for k in 0..ring.len() {
+                let (a, c) = (ring[k], ring[(k + 1) % ring.len()]);
+                let l = along(a, c);
+                if l.l < 14.0 {
+                    continue;
+                }
+                let gap = if wet { b.quay * 0.5 } else { max(b.street * 0.5, walk_of(&t) + 0.9) };
+                // The outside of a block that turns counter-clockwise is to
+                // the right of the way the side runs.
+                let here = l.flat(l.l * 0.3, gap);
+                let there = l.flat(l.l * 0.75, gap);
+                let mut open = true;
+                for other in rings.iter() {
+                    if inside(other, here) || inside(other, there) {
+                        open = false;
+                    }
+                }
+                if !open {
+                    continue;
+                }
+                let score = if wet { (l.dy * wx - l.dx * wy) * 80.0 + l.l * 0.2 } else { l.l } - away * 0.06;
+                if score > pick.0 {
+                    pick = (score, here, l.flat(l.l + 50.0, gap), lift_of(&t, ring));
+                }
             }
         }
-        let (a, c) = (ring[side.1], ring[(side.1 + 1) % ring.len()]);
-        let l = along(a, c);
-        let gap = if wet { b.quay * 0.5 } else { max(b.street * 0.5, walk_of(&t) + 0.9) };
-        let from = t.at(l.flat(l.l * 0.2, gap));
-        // Looking straight along the street, so that both sides of it frame
-        // the picture instead of one wall filling it.
-        let look = t.at(l.flat(l.l + 40.0, gap));
-        let up = lift_of(&t, ring);
-        m.fact(
-            "Camera",
-            format!("{},{},{},{},{},{},{}", round1(from.x), round1(from.y), round1(up + 1.65), round1(look.x), round1(look.y), round1(up + min(10.0, high * 0.3)), 64),
-        );
+        if pick.0 > -1.0e17 {
+            let from = t.at(pick.1);
+            let look = t.at(pick.2);
+            let up = pick.3;
+            m.fact(
+                "Camera",
+                format!("{},{},{},{},{},{},{}", round1(from.x), round1(from.y), round1(up + 1.65), round1(look.x), round1(look.y), round1(up + min(10.0, high * 0.3)), 64),
+            );
+        }
     } else if !street {
         // By the water the view from the air comes in over the town towards
         // the water, so that the river or the canals are in the picture.
