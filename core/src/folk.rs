@@ -496,13 +496,30 @@ pub fn riad(m: &mut Model) -> f64 {
         }
         let gal = m.space("arcade", -q, -q, q, -c, h - 0.3, 18.58, false);
         let gb = m.space("arcade", -q, c, q, q, h - 0.3, 18.58, false);
-        m.link(gal, gb, q - 0.8, 0.0, 1.6);
+        // The arcade runs right round the court. The near and far sides are
+        // joined by the strips east and west of it, not across the water, and
+        // nothing stands where the four strips meet, so the plan records
+        // those corners as open for their whole width.
+        let gw = m.space("arcade", -q, -c, -c, c, h - 0.3, 18.58, false);
+        let ge = m.space("arcade", c, -c, q, c, h - 0.3, 18.58, false);
+        for (sd, g) in [(-1.0, gw), (1.0, ge)] {
+            let x = sd * (q + c) / 2.0;
+            m.link(gal, g, x, -c, q - c);
+            m.link(g, gb, x, c, q - c);
+            if m.lod == 0 {
+                m.line(4, p2(sd * q, -c), p2(sd * c, -c), 0.0);
+                m.line(4, p2(sd * q, c), p2(sd * c, c), 0.0);
+            }
+        }
         for (i, b) in [[-r, -r, r, -q], [-r, q, r, r], [-r, -q, -q, q], [q, -q, r, q]].iter().enumerate() {
             let name = if f == 1 { "bedroom" } else { ["entrance and salon", "reception hall", "kitchen", "library"][i] };
             let s = m.space(name, b[0], b[1], b[2], b[3], h - 0.3, 18.58, f == 1 || i != 2);
             m.spaces[s].glazing = 1.7 * 2.6 * 3.0;
-            let g = if i == 1 { gb } else { gal };
-            let at = [(0.0, -q), (0.0, q), (-q, -q + 0.7), (q, -q + 0.7)][i];
+            // Each room opens on to the strip of the arcade in front of it,
+            // through the middle arch of the wall between them, which is the
+            // one that is left open.
+            let g = [gal, gb, gw, ge][i];
+            let at = [(0.0, -q), (0.0, q), (-q, 0.0), (q, 0.0)][i];
             m.link(s, g, at.0, at.1, 1.7);
             m.check("door.clear", 1.6, 0.815, false);
             if f == 0 && i == 0 {
