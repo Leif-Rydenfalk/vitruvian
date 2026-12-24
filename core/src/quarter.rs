@@ -2508,11 +2508,14 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
     let (xa, xb) = (x0 + 5.5, x1 - 5.5);
     // Cores far enough apart to be useful and near enough to be reached.
     // A core at least every thirty metres, so that nobody in a shop walks
-    // further than BFS 2024:7 allows.
+    // further than BFS 2024:7 allows. The two end cores stand 7 m from the
+    // end of the mall and not 10 m: with 10 m a shop at the end of a wedge
+    // block walks 40.49 m to a stair, and 40 m is all that 7 kap. 19 par.
+    // allows a shop with sprinklers.
     let n = max(2.0, ceil((xb - xa - 20.0) / 30.0) + 1.0) as usize;
     let mut cores: Vec<f64> = Vec::new();
     for i in 0..n {
-        cores.push(lerp(xa + 10.0, xb - 10.0, if n < 2 { 0.5 } else { i as f64 / (n as f64 - 1.0) }));
+        cores.push(lerp(xa + 7.0, xb - 7.0, if n < 2 { 0.5 } else { i as f64 / (n as f64 - 1.0) }));
     }
     for i in 0..cores.len() - 1 {
         m.check("se.exit.apart", cores[i + 1] - cores[i], 5.0, false);
