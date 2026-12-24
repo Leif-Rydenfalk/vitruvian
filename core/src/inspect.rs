@@ -2257,7 +2257,9 @@ fn flicker(m: &Model, ls: &Vec<Lump>, p: &mut Pad) {
     if faces.len() < 2 {
         return;
     }
-    p.tried(T_FLICKER);
+    for _ in 0..faces.len() {
+        p.tried(T_FLICKER);
+    }
     faces.sort_by(|a, b| a.z.cmp(&b.z));
     let n = faces.len();
     for i in 0..n {
@@ -2477,7 +2479,7 @@ impl Report {
         }
         for i in 0..TESTS.len() {
             let s = &self.scores[i];
-            o.push_str(&format!("{:16} {:16} {:5} of {:5} failed   {}\n", s.id, state_word(s.state), s.failed, s.tested, TESTS[i].text));
+            o.push_str(&format!("{:16} {:16} {:6} of {:6} looked at   {}\n", s.id, state_word(s.state), s.failed, s.tested, TESTS[i].text));
         }
         for f in self.findings.iter() {
             o.push_str(&format!("{} {} storey {} {} at {} {} {}: {} ({} {})\n",
