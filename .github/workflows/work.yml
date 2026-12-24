@@ -50,7 +50,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - run: mkdir -p out && set -o pipefail && cargo run --release -p vitruvian --example sweep ${{ matrix.share }} 8 2>&1 | tee out/log-sweep-${{ matrix.share }}.txt
+      - run: mkdir -p out
+      # The command itself, on one share, so that the text and the JSON of a
+      # report are known to come out.
+      - if: matrix.share == 0
+        run: cargo run --release -p vitruvian -- inspect house seed=3 json=out/inspect-house.json | tee out/inspect-house.txt && cargo run --release -p vitruvian -- inspect temple-doric | tee out/inspect-temple.txt
+        shell: bash
+      - run: set -o pipefail && cargo run --release -p vitruvian --example sweep ${{ matrix.share }} 8 2>&1 | tee out/log-sweep-${{ matrix.share }}.txt
         shell: bash
       - if: always()
         uses: actions/upload-artifact@v4
