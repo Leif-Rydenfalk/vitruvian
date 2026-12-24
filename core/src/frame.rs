@@ -137,18 +137,25 @@ fn fits(floors: &Vec<Plate>, f: usize, p: V2, inset: f64) -> bool {
     true
 }
 
-/// Moves a point in until it stands clear of the edge.
+/// The nearest point where a column may stand.
 fn drawn(floors: &Vec<Plate>, f: usize, p: V2, inset: f64) -> V2 {
+    if fits(floors, f, p, inset) {
+        return p;
+    }
     let c = mid(&floors[f]);
-    let mut q = p;
-    for i in 0..41 {
-        let t = i as f64 / 40.0;
-        q = p2(lerp(p.x, c.x, t), lerp(p.y, c.y, t));
-        if fits(floors, f, q, inset) {
-            break;
+    let from = angle(c.y - p.y, c.x - p.x);
+    for i in 1..70 {
+        let r = 0.3 * i as f64;
+        // Towards the middle first, and then to both sides of that way.
+        for k in 0..12 {
+            let a = from + TAU / 12.0 * (if k % 2 == 0 { k / 2 } else { 11 - k / 2 }) as f64;
+            let q = p2(p.x + r * cos(a), p.y + r * sin(a));
+            if fits(floors, f, q, inset) {
+                return q;
+            }
         }
     }
-    q
+    c
 }
 
 /// Points along the edge, a step apart. A plan with few corners is walked side
@@ -292,10 +299,13 @@ pub fn frame(floors: &Vec<Plate>, g: &Grid) -> Vec<Vec<Stick>> {
                 }
             }
         }
-        // The corners of a plain plan reach out furthest.
-        if e.edge.len() <= 12 {
-            for p in e.edge.iter() {
-                want.push((drawn(floors, f, *p, g.inset), 2.4, 0.0));
+        // Sharp corners reach out furthest.
+        let n = e.edge.len();
+        for i in 0..n {
+            let (a, b, c) = (e.edge[(i + n - 1) % n], e.edge[i], e.edge[(i + 1) % n]);
+            let turn = ((b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y)) / max(dist2(a, b) * dist2(b, c), 1e-9);
+            if turn < 0.64 {
+                want.push((drawn(floors, f, b, g.inset), 2.4, 0.0));
             }
         }
         for p in walk(&e.edge, g.step) {

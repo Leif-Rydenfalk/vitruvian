@@ -615,14 +615,14 @@ fn posts(m: &Model, names: &[i32], cuts: &[(f64, f64)], out: &mut Vec<Vec<Post>>
                             // A column of one storey is cut where it stands,
                             // because parts on a slope have storeys of their own.
                             let short = b[5] - b[2] < 1.4 * (z.1 - z.0 + 1.2);
-                            let own = (lerp(b[2], b[5], 0.3), lerp(b[2], b[5], 0.66));
+                            let own = (lerp(b[2], b[5], 0.46), lerp(b[2], b[5], 0.55));
                             let z = if short { &own } else { z };
                             if if short { names[i] == e.storey } else { z.0 > b[2] && z.0 < b[5] } {
                                 if let Some(p) = slice(&at, from, v, z.0) {
                                     let top = if z.1 < b[5] { slice(&at, from, v, z.1) } else { None };
                                     // Carried on to the floor below and the floor above.
                                     let t = top.map_or(p2(p[0], p[1]), |t| p2(t[0], t[1]));
-                                    let k = if short { 1.0 } else { 0.6 / max(z.1 - z.0, 0.1) };
+                                    let k = if short { 5.3 } else { 0.6 / max(z.1 - z.0, 0.1) };
                                     let (dx, dy) = ((t.x - p[0]) * k, (t.y - p[1]) * k);
                                     stack([p[0] - dx, p[1] - dy, p[2], p[3]], p2(t.x + dx, t.y + dy), if short || z.0 - b[2] < 1.5 { b[2] } else { 1.0e9 }, what, mat, &mut out[i]);
                                 }
@@ -1346,7 +1346,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             let mut best = (1.0e9, None, None);
             for (i, q) in b.posts.iter().enumerate() {
                 let k = dist2(q.head, p) + deep.as_ref().map_or(0.0, |w| if off(q.head, w) < 0.95 + q.side / 2.0 { 0.0 } else { 8.0 });
-                let near = if deep.is_some() { 16.0 } else { max(0.9, 0.5 + q.side / 2.0) };
+                let near = if deep.is_some() { 50.0 } else { max(0.9, 0.5 + q.side / 2.0) };
                 if q.stands && k < best.0 && k < near {
                     best = (k, Some(i), None);
                 }
@@ -1354,7 +1354,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             for (i, q) in b.runs.iter().enumerate() {
                 // A beam takes what no wall or column is near enough to take.
                 let k = off(p, q) + if q.posts.is_some() {
-                    if deep.is_some() { 17.0 } else { 3.0 }
+                    if deep.is_some() { 60.0 } else { 3.0 }
                 } else {
                     deep.as_ref().map_or(0.0, |w| if crosses(w, q) { 0.0 } else { 8.0 })
                 };
