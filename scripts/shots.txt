@@ -1,0 +1,2 @@
+# Pictures drawn on every push to a parti branch. See shots.mjs.
+house-now|kind=luxury&seed=3|0.8|0.3
