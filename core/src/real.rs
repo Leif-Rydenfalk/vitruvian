@@ -1857,7 +1857,7 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
             let up = pick.3;
             m.fact(
                 "Camera",
-                format!("{},{},{},{},{},{},{}", round1(from.x), round1(from.y), round1(up + 1.65), round1(look.x), round1(look.y), round1(up + min(10.0, high * 0.3)), 64),
+                format!("{},{},{},{},{},{},{}", round1(from.x), round1(from.y), round1(up + 1.65), round1(look.x), round1(look.y), round1(up + max(7.0, min(high * 0.62, 26.0))), 64),
             );
         }
     } else if !street {
