@@ -1495,7 +1495,7 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
     set(&mut lock, moves::PLAN, [0, 0, 2, 3, 4, 7, 8, 8, 10, 12, 1][rng.below(11)]);
     let c = cloth(p[8]);
     let homes = rng.chance(0.35);
-    let h = if homes { 3.3 } else { 4.0 };
+    let h = if homes { 3.5 } else { 4.0 };
     let wish = tower::Wish { floors, width: wide, homes, lock, reach: wide * 1.35 + 12.0, podium: (if p[0] == 6 { 3 } else { 0 }, wide * 0.5 + 15.0, wide * 0.5 + 13.0) };
     // What a recipe plants, or what the seed does.
     let mut wants = parts.to_string();

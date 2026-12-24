@@ -375,7 +375,7 @@ fn gather(d: &Design, w: &Wish, sizes: &dyn Fn(f64, usize) -> (f64, V2), fine: u
 fn judge(group: &Group, w: &Wish) -> f64 {
     let g = &group.genes[0];
     let mut score = harmony(&group.design);
-    let high = g.floors as f64 * if w.homes { 3.3 } else { 4.0 };
+    let high = g.floors as f64 * if w.homes { 3.5 } else { 4.0 };
     let n = 12;
     let mut sum = 0.0;
     let mut last: Vec<V2> = Vec::new();

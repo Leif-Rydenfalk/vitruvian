@@ -940,8 +940,9 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
             }
             if !p.stands && faults.len() < 6 {
                 let near = b.posts.iter().map(|q| dist2(p.at, q.head)).fold(99.0, min);
+                let foot = b.posts.iter().map(|q| dist2(p.at, q.at)).fold(99.0, min);
                 let wall = b.runs.iter().map(|q| off(p.at, q)).fold(99.0, min);
-                faults.push(format!("a column on storey {} at {}, {} has nothing below it: the next column is {} m away and the next wall {} m", l.storey, tidy(p.at.x), tidy(p.at.y), tidy(near), tidy(wall)));
+                faults.push(format!("a column on storey {} at {}, {} has nothing below it: the next column is {} m away at its head and {} m at its foot, and the next wall {} m", l.storey, tidy(p.at.x), tidy(p.at.y), tidy(near), tidy(foot), tidy(wall)));
             }
             checks.push(("struct.path", if p.stands { 1.0 } else { 0.0 }, 1.0, false));
         }
@@ -1043,7 +1044,7 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
             share(&mut levels[f].runs);
         }
         // Each support, with its own weight.
-        let mut pass: Vec<(V2, f64, f64, f64, f64)> = Vec::new();
+        let mut pass: Vec<(V2, f64, f64, f64, f64, bool)> = Vec::new();
         for i in 0..levels[f].runs.len() {
             let r = &mut levels[f].runs[i];
             if r.posts.is_some() {
@@ -1133,27 +1134,29 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
             for i in 0..k {
                 let u = (i as f64 + 0.5) / k as f64;
                 let q = k as f64;
-                pass.push((p2(lerp(r.a.x, r.b.x, u), lerp(r.a.y, r.b.y, u)), r.dead / q, r.live / q, r.fixed / q, r.area / q));
+                pass.push((p2(lerp(r.a.x, r.b.x, u), lerp(r.a.y, r.b.y, u)), r.dead / q, r.live / q, r.fixed / q, r.area / q, r.hang > 0.0 && trade == Trade::Frame));
             }
         }
         for p in levels[f].posts.iter() {
             if p.earth {
                 continue;
             }
-            pass.push((p.at, p.dead, p.live, p.fixed, p.area));
+            pass.push((p.at, p.dead, p.live, p.fixed, p.area, false));
         }
         let b = &mut levels[f - 1];
-        for (p, d, l, x, a) in pass {
+        for (p, d, l, x, a, deep) in pass {
+            // A wall that spans rests on the columns and walls at its ends.
+            let near = if deep { 5.0 } else { 0.9 };
             let mut best = (1.0e9, None, None);
             for (i, q) in b.posts.iter().enumerate() {
                 let k = dist2(q.head, p);
-                if q.stands && k < best.0 && k < 0.9 {
+                if q.stands && k < best.0 && k < near {
                     best = (k, Some(i), None);
                 }
             }
             for (i, q) in b.runs.iter().enumerate() {
                 // A beam takes what no wall or column is near enough to take.
-                let k = off(p, q) + if q.posts.is_some() { 1.0 } else { 0.0 };
+                let k = off(p, q) + if q.posts.is_some() { if deep { 9.0 } else { 1.0 } } else { 0.0 };
                 if q.bears && (k < best.0 && best.1.is_none() || k < 0.2) {
                     best = (k, None, Some(i));
                 }

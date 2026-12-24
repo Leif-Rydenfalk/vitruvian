@@ -573,8 +573,8 @@ fn chimney(m: &mut Model, x: f64, y: f64, z0: f64, z1: f64) {
 /// A dwelling. Wide ones have a stair hall in the middle with rooms on both
 /// sides, and narrow ones have a hall and one room behind.
 pub fn house(m: &mut Model, st: &Style, w: f64, d: f64, floors: usize, rng: &mut Rng) -> f64 {
-    let h = 2.95;
-    let slab = 0.25;
+    let h = 3.0;
+    let slab = 0.36;
     let clear = h - slab;
     let base = 0.35;
     let d = max(d, 7.2);
@@ -733,7 +733,7 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
     let shaft = 2.0 * sw + 0.16 + 0.24;
     let w = max(w, shaft * 2.0 + unit_w * 2.0 + 5.0);
     let d = 2.0 * deep + cw;
-    let slab = 0.3;
+    let slab = 0.5;
     let base = 0.3;
     let (x0, y0, x1, y1) = (-w / 2.0, -d / 2.0, w / 2.0, d / 2.0);
     let (c0, c1) = (-cw / 2.0, cw / 2.0);
@@ -1171,7 +1171,7 @@ pub fn made(m: &mut Model, wish: &tower::Wish, rng: &mut Rng) -> f64 {
 pub fn dressed(m: &mut Model, wish: &tower::Wish, rng: &mut Rng, dress: &mut dyn FnMut(&mut Vec<tower::Gene>)) -> (f64, Vec<tower::Gene>) {
     let floors = if wish.floors < 8 { 8 } else { wish.floors };
     let wish = tower::Wish { floors, ..*wish };
-    let h = if wish.homes { 3.3 } else { 4.0 };
+    let h = if wish.homes { 3.5 } else { 4.0 };
     let sizes = |width: f64, floors: usize| -> (f64, V2) {
         let c = shaft_for(Form::Made, floors, width, wish.homes);
         (c.w, p2(c.cw / 2.0, c.cd / 2.0))
@@ -1290,9 +1290,9 @@ fn shaft_for(form: Form, floors: usize, width: f64, homes: bool) -> Shaft {
 }
 fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes: bool, gene: Option<&tower::Gene>, rng: &mut Rng) -> f64 {
     let floors = if floors < 8 { 8 } else { floors };
-    let h = if homes { 3.3 } else { 4.0 };
+    let h = if homes { 3.5 } else { 4.0 };
     // The ceiling hangs under beams that reach from the core to the glass.
-    let clear = h - if homes { 0.55 } else { 0.75 };
+    let clear = h - 0.75;
     let sw = 1.25;
     let shaft = 2.0 * sw + 0.16 + 0.24;
     let pass = 1.8;
