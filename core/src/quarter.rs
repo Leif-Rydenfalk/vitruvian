@@ -11,6 +11,8 @@
 
 use crate::furnish::{furnish, Look, Room};
 use crate::grammar::{Grammar, Move};
+use crate::frame;
+use crate::frame::{Grid, Plate};
 use crate::kit::*;
 use crate::math::*;
 use crate::model::*;
@@ -155,7 +157,7 @@ pub const RISE: f64 = 4.7;
 const OFFICE: f64 = 3.9;
 const HOME: f64 = 3.05;
 const CELLAR: f64 = 4.4;
-const SLAB: f64 = 0.42;
+const SLAB: f64 = 0.7;
 /// The clear width of the mall between the shopfronts.
 const MALL: f64 = 14.0;
 /// The width of the void over the lower floors of the mall.
@@ -1425,14 +1427,6 @@ fn cellar(m: &mut Model, d: &Dress, q: &Quarter, rng: &mut Rng) {
         }
     }
     if m.lod == 0 {
-        m.el(Kind::Column, "cellar columns");
-        let n = max(3.0, ((xb - xa) / 8.1).floor()) as usize;
-        for i in 0..n + 1 {
-            let x = lerp(xa, xb, i as f64 / n as f64);
-            for s in [-1.0, 1.0] {
-                m.cube(Mat::Concrete, x - 0.3, s * (MALL / 2.0 + 0.7) - 0.3, z, x + 0.3, s * (MALL / 2.0 + 0.7) + 0.3, z + clear);
-            }
-        }
         m.el(Kind::Slab, "cellar deck");
         plate(m, Mat::Asphalt, &q.out, q.x0, q.x1, z, z + 0.02, &Vec::new(), 0.35);
     }
@@ -1984,6 +1978,65 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
     }
 }
 
+/// The columns of the block, one frame for each side of the mall. They run
+/// from the roof of the wings through the shops to the cellar.
+fn bones(m: &mut Model, q: &Quarter, levels: &Vec<(f64, f64, usize)>, mall: usize, yc: f64) {
+    for side in [1.0, -1.0] {
+        let half = |inner: f64| -> Vec<V2> {
+            let n = max(3.0, ceil((q.x1 - q.x0) / 3.0)) as usize;
+            let mut out = Vec::new();
+            for i in 0..n + 1 {
+                let x = lerp(q.x0 + 0.6, q.x1 - 0.6, i as f64 / n as f64);
+                let y = reach(&q.out, x, side > 0.0) - 0.4;
+                if y > inner + 2.5 {
+                    out.push(p2(x, side * y));
+                }
+            }
+            if out.len() > 1 {
+                let (a, b) = (out[0].x, out[out.len() - 1].x);
+                out.push(p2(b, side * inner));
+                out.push(p2(a, side * inner));
+            }
+            out
+        };
+        let rect = |x0: f64, x1: f64, y0: f64, y1: f64| [x0, min(side * y0, side * y1), x1, max(side * y0, side * y1)];
+        let low = half(MALL / 2.0 + 0.1);
+        if low.len() < 4 {
+            continue;
+        }
+        let mut floors: Vec<Plate> = Vec::new();
+        for f in 0..mall + 1 {
+            let (z, h) = if f == 0 { (-CELLAR, CELLAR) } else { ((f - 1) as f64 * RISE, RISE) };
+            let mut hold = Vec::new();
+            for x in q.cores.iter() {
+                hold.push(if f == 0 { rect(*x - 3.4, *x - 0.3, MALL / 2.0 + 0.2, MALL / 2.0 + 5.5) } else { rect(*x - 3.4, *x + 3.4, MALL / 2.0, MALL / 2.0 + 6.5) });
+            }
+            let mut shun = Vec::new();
+            if f == 1 {
+                for x in q.cross.iter() {
+                    shun.push(rect(*x - 3.6, *x + 3.6, MALL / 2.0, 90.0));
+                }
+            }
+            floors.push(Plate { edge: low.clone(), hold, shun, z, h });
+        }
+        let far = least_reach(&q.out, q.xa + 1.0, q.xb - 1.0, side > 0.0) - 0.45;
+        let high = half(yc);
+        if far - yc >= 9.5 && high.len() > 3 {
+            for lv in levels.iter() {
+                let (deep, corr) = (far - yc, 2.3);
+                let unit = if deep > 2.0 * 9.5 + corr { min((deep - corr) / 2.0, 13.0) } else { 0.0 };
+                let shun = vec![rect(q.xa - 3.0, q.xb + 3.0, yc + unit, yc + unit + corr)];
+                floors.push(Plate { edge: high.clone(), hold: Vec::new(), shun, z: lv.0, h: lv.1 });
+            }
+        }
+        let grid = Grid { step: 7.8, reach: 5.8, inset: 0.75, load: 14.0 };
+        for (f, row) in frame::frame(&floors, &grid).iter().enumerate() {
+            m.storey = f as i32;
+            frame::raise(m, Mat::Concrete, row, floors[f].z, floors[f].h, 0.3, floors.len() >= 9);
+        }
+    }
+}
+
 // -------------------------------------------------------------- the ground
 
 /// A birch: a white trunk with dark scars, and leaves unless it is winter.
@@ -2364,7 +2417,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
     for (u, lv) in levels.iter().enumerate() {
         m.storey = (mall + 1 + u) as i32;
         m.storeys.push(Storey { level: lv.0, height: lv.1 });
-        let clear = lv.1 - 0.34;
+        let clear = lv.1 - if lv.2 == 2 { 0.44 } else { 0.64 };
         let last = u + 1 == up;
         for side in [1.0, -1.0] {
             let far = least_reach(&q.out, q.xa + 1.0, q.xb - 1.0, side > 0.0) - 0.45;
@@ -2374,7 +2427,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
             let (a, b) = (yc, far);
             if m.lod == 0 {
                 m.el(Kind::Slab, "floor slab");
-                wing_deck(m, Mat::Concrete, &q.out, q.x0, q.x1, yc, side > 0.0, lv.0 - SLAB, lv.0 - 0.02);
+                wing_deck(m, Mat::Concrete, &q.out, q.x0, q.x1, yc, side > 0.0, lv.0 - 0.42, lv.0 - 0.02);
                 wing_deck(m, if lv.2 == 2 { Mat::FloorWood } else { d.floor }, &q.out, q.x0, q.x1, yc, side > 0.0, lv.0 - 0.02, lv.0);
             }
             let was = m.seat(0.0, if side > 0.0 { 0.0 } else { 0.0 }, 0.0, if side > 0.0 { 0 } else { 2 });
@@ -2397,7 +2450,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
             if far - yc < 9.5 {
                 continue;
             }
-            roofed += wing_deck(m, Mat::Concrete, &q.out, q.x0, q.x1, yc, side > 0.0, z - SLAB, z - 0.08);
+            roofed += wing_deck(m, Mat::Concrete, &q.out, q.x0, q.x1, yc, side > 0.0, z - 0.42, z - 0.08);
             wing_deck(m, d.roof, &q.out, q.x0, q.x1, yc, side > 0.0, z - 0.08, z);
             // A parapet, so the roof is not a bare edge.
             for e in perimeter(&q.out, 6.5).iter() {
@@ -2422,6 +2475,9 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
         if under > 1.0 {
             m.check("roof.covers", roofed / under, 1.0, false);
         }
+    }
+    if m.lod == 0 {
+        bones(m, &q, &levels, mall, yc);
     }
     // The outside wall, storey by storey, all the way round.
     let runs = perimeter(&q.out, 6.5);
@@ -2582,7 +2638,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
             }
             if m.lod == 0 {
                 m.el(Kind::Slab, "tower slab");
-                m.cube(Mat::Concrete, r[0], r[1], zz - SLAB, r[2], r[3], zz - 0.02);
+                m.cube(Mat::Concrete, r[0], r[1], zz - 0.42, r[2], r[3], zz - 0.02);
                 m.cube(d.floor, r[0], r[1], zz - 0.02, r[2], r[3], zz);
             }
             block_floor(m, &d, r, zz, rise - 0.34, rise, if hotel { 1 } else { 0 }, f + 1 == high, f > 0, rng);

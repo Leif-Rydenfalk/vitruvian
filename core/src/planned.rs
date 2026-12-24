@@ -1549,7 +1549,7 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
             // The walls of the core grow with the storeys they carry, and
             // grow outwards, so the shafts stay clear.
             let t = limit(ceil((0.15 + 0.0125 * (floors - f) as f64) * 20.0) / 20.0, 0.25, 1.1);
-            let o = (t - 0.25) / 2.0;
+            let grow = (t - 0.25) / 2.0;
             let cu = cw;
             let gate = |y: f64, rev: bool| -> Vec<Open> {
                 let mut v = vec![door(shaft + pass / 2.0, 1.2, 2.15), door(cu - shaft - pass / 2.0, 1.2, 2.15)];
@@ -1557,10 +1557,10 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
                 v[0].fill = Fill::Door;
                 v
             };
-            m.wall(Kind::Wall, Mat::Interior, p2(kx0, ky0 - o), p2(kx1, ky0 - o), z, clear + 0.1, t, &gate(ky0, false));
-            m.wall(Kind::Wall, Mat::Interior, p2(kx1, ky1 + o), p2(kx0, ky1 + o), z, clear + 0.1, t, &gate(ky1, true));
-            m.wall(Kind::Wall, Mat::Interior, p2(kx1 + o, ky0), p2(kx1 + o, ky1), z, clear + 0.1, t, &[]);
-            m.wall(Kind::Wall, Mat::Interior, p2(kx0 - o, ky1), p2(kx0 - o, ky0), z, clear + 0.1, t, &[]);
+            m.wall(Kind::Wall, Mat::Interior, p2(kx0, ky0 - grow), p2(kx1, ky0 - grow), z, clear + 0.1, t, &gate(ky0, false));
+            m.wall(Kind::Wall, Mat::Interior, p2(kx1, ky1 + grow), p2(kx0, ky1 + grow), z, clear + 0.1, t, &gate(ky1, true));
+            m.wall(Kind::Wall, Mat::Interior, p2(kx1 + grow, ky0), p2(kx1 + grow, ky1), z, clear + 0.1, t, &[]);
+            m.wall(Kind::Wall, Mat::Interior, p2(kx0 - grow, ky1), p2(kx0 - grow, ky0), z, clear + 0.1, t, &[]);
             let mut toilets = Vec::new();
             if gy > 1 {
                 toilets.push(door(cd1 + 1.4, 0.95, 2.1));

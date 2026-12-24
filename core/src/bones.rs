@@ -336,7 +336,7 @@ fn floor_for(trade: Trade, span: f64, reach: bool, extra: f64, top: f64, roof: b
             }
         }
     }
-    if trade == Trade::Old {
+    if trade == Trade::Old && l <= 9.0 {
         // Squared beams at 1.2 m with boards across.
         for (b, d) in [(0.2, 0.25), (0.25, 0.3), (0.3, 0.35), (0.3, 0.45), (0.35, 0.5)] {
             let dead = extra + 0.35 + b * d * 5.0 / 1.2;
@@ -351,7 +351,12 @@ fn floor_for(trade: Trade, span: f64, reach: bool, extra: f64, top: f64, roof: b
                 return Some(Pick { name: format!("timber beams {} x {} mm at 1.2 m", (b * 1000.0) as i64, (d * 1000.0) as i64), depth: d + 0.05, dead });
             }
         }
-        return None;
+        if !roof {
+            return None;
+        }
+    }
+    if trade == Trade::Old {
+        return truss(l, extra, top, max(l / 6.0, room));
     }
     // A one-way slab by the least thickness of ACI 318-19 table 7.3.1.1.
     let slab = max(if reach { span / 10.0 } else { span / 24.0 }, 0.1);
@@ -367,6 +372,26 @@ fn floor_for(trade: Trade, span: f64, reach: bool, extra: f64, top: f64, roof: b
         let bow = |w: f64| 5.0 * w * l * l * l * l / (384.0 * STEEL_E * i);
         if w * l * l / 8.0 / s <= STEEL_YIELD / 1.67 && bow(wl) <= l / limits.0 && bow(w) <= l / limits.1 && d + 0.13 <= room {
             return Some(Pick { name: format!("{} steel beams at 3 m under a 130 mm deck slab", name), depth: d + 0.13, dead });
+        }
+    }
+    if roof {
+        return truss(l, extra, top, room);
+    }
+    None
+}
+
+/// Steel trusses at 3 m for a wide roof: two chords, `deep` apart, that carry
+/// the bending as a pair of forces. The chords are held at every purlin.
+fn truss(l: f64, extra: f64, top: f64, deep: f64) -> Option<Pick> {
+    let d = deep - 0.05;
+    for chord in [1000, 2000, 4000, 8000, 16000] {
+        let a = chord as f64 * 1e-6;
+        let dead = extra + 0.35 + 2.4 * a * 78.5 / 3.0;
+        let (w, wl) = ((dead + top) * 3.0, top * 3.0);
+        let i = a * d * d / 2.0;
+        let bow = |w: f64| 5.0 * w * l * l * l * l / (384.0 * STEEL_E * i);
+        if d > 0.3 && w * l * l / 8.0 / d / a <= 0.6 * STEEL_YIELD / 1.67 && bow(wl) <= l / 240.0 && bow(w) <= l / 180.0 {
+            return Some(Pick { name: format!("steel trusses at 3 m, {} mm deep, chords of {} mm2", (d * 1000.0) as i64, chord), depth: deep, dead });
         }
     }
     None
