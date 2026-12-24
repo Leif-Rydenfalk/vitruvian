@@ -140,6 +140,7 @@ struct Run {
     long: f64,
     gap: f64,
     bears: bool,
+    earth: bool,
     /// The two posts, if this is a beam between posts.
     posts: Option<(usize, usize)>,
     dead: f64,
@@ -152,6 +153,10 @@ struct Run {
 
 struct Post {
     at: V2,
+    /// Where it meets the floor above.
+    head: V2,
+    /// It stands on the ground, not on the storey below.
+    earth: bool,
     side: f64,
     other: f64,
     mat: Mat,
@@ -315,6 +320,20 @@ fn floor_for(trade: Trade, span: f64, reach: bool, extra: f64, top: f64, roof: b
             return joist;
         }
     }
+    if trade == Trade::Light {
+        // Steel beams in the depth of the floor, with joists between them.
+        for (name, d, i, s) in BEAMS.iter() {
+            let (d, i, s) = (d * INCH, i * INCH * INCH * INCH * INCH, s * INCH * INCH * INCH);
+            for gap in [3.0, 2.0] {
+                let dead = extra + 0.5;
+                let (w, wl) = ((dead + top) * gap, top * gap);
+                let bow = |w: f64| 5.0 * w * l * l * l * l / (384.0 * STEEL_E * i);
+                if w * l * l / 8.0 / s <= STEEL_YIELD / 1.67 && bow(wl) <= l / limits.0 && bow(w) <= l / limits.1 && d + 0.03 <= room {
+                    return Some(Pick { name: format!("{} steel beams at {} m with joists between", name, gap as i64), depth: d + 0.03, dead });
+                }
+            }
+        }
+    }
     if trade == Trade::Old {
         // Squared beams at 1.2 m with boards across.
         for (b, d) in [(0.2, 0.25), (0.25, 0.3), (0.3, 0.35), (0.3, 0.45), (0.35, 0.5)] {
@@ -360,7 +379,7 @@ fn wall_for(trade: Trade, tall: bool, r: &Run, h: f64, work: f64, strong: f64) -
             best = (name, used);
         }
     };
-    if trade == Trade::Light {
+    if trade != Trade::Frame && r.t < 0.3 {
         for (name, d, least) in [("2x4", 3.5, 0.1), ("2x6", 5.5, 0.15)] {
             if r.t < least {
                 continue;
@@ -376,7 +395,7 @@ fn wall_for(trade: Trade, tall: bool, r: &Run, h: f64, work: f64, strong: f64) -
                 let k = (1.0 + ratio) / 1.6;
                 let cp = k - root(k * k - ratio / 0.8);
                 let each = press * cp * 1.5 * INCH * d;
-                offer(format!("{} Hem-Fir No. 2 studs at {} mm", name, if gap > 0.35 { 406 } else { 305 }), work / (each * solid / gap));
+                offer(format!("{} {} at {} mm", name, if trade == Trade::Old { "timber studs" } else { "Hem-Fir No. 2 studs" }, if gap > 0.35 { 406 } else { 305 }), work / (each * solid / gap));
             }
         }
     }
@@ -466,7 +485,7 @@ fn walls(m: &Model, storey: i32) -> Vec<Run> {
             }
         }
         if !joined {
-            out.push(Run { a: q.a, b: q.b, t: q.t, l, solid: 0.0, long: 0.0, gap: 0.0, bears: true, posts: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
+            out.push(Run { a: q.a, b: q.b, t: q.t, l, solid: 0.0, long: 0.0, gap: 0.0, bears: true, earth: false, posts: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
         }
         open = true;
         if let Some(r) = out.last_mut() {
@@ -484,7 +503,7 @@ fn walls(m: &Model, storey: i32) -> Vec<Run> {
 }
 
 /// Reads the columns back from the triangles, cut a little above each floor.
-fn posts(m: &Model, cuts: &[f64], out: &mut Vec<Vec<Post>>) {
+fn posts(m: &Model, cuts: &[(f64, f64)], out: &mut Vec<Vec<Post>>) {
     for _ in cuts.iter() {
         out.push(Vec::new());
     }
@@ -514,8 +533,11 @@ fn posts(m: &Model, cuts: &[f64], out: &mut Vec<Vec<Post>>) {
                 if !near {
                     if v > from && b[5] - b[2] > 1.4 {
                         for (i, z) in cuts.iter().enumerate() {
-                            if *z > b[2] && *z < b[5] {
-                                slice(&at, from, v, *z, mat, &mut out[i]);
+                            if z.0 > b[2] && z.0 < b[5] {
+                                if let Some(p) = slice(&at, from, v, z.0) {
+                                    let top = if z.1 < b[5] { slice(&at, from, v, z.1) } else { None };
+                                    stack(p, top.map_or(p2(p[0], p[1]), |t| p2(t[0], t[1])), mat, &mut out[i]);
+                                }
                             }
                         }
                     }
@@ -533,8 +555,8 @@ fn posts(m: &Model, cuts: &[f64], out: &mut Vec<Vec<Post>>) {
     }
 }
 
-/// The section of one solid at height `z`.
-fn slice(at: &dyn Fn(usize) -> V3, from: usize, to: usize, z: f64, mat: Mat, out: &mut Vec<Post>) {
+/// The section of one solid at height `z`: its middle and its two sides.
+fn slice(at: &dyn Fn(usize) -> V3, from: usize, to: usize, z: f64) -> Option<[f64; 4]> {
     let mut b = [1.0e9, 1.0e9, -1.0e9, -1.0e9];
     let mut v = from;
     while v + 3 <= to {
@@ -550,9 +572,13 @@ fn slice(at: &dyn Fn(usize) -> V3, from: usize, to: usize, z: f64, mat: Mat, out
     }
     let (w, d) = (b[2] - b[0], b[3] - b[1]);
     if w < 0.05 || d < 0.05 || w > 8.0 || d > 8.0 {
-        return;
+        return None;
     }
-    let p = p2((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
+    Some([(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0, w, d])
+}
+
+fn stack(q: [f64; 4], head: V2, mat: Mat, out: &mut Vec<Post>) {
+    let (p, w, d) = (p2(q[0], q[1]), q[2], q[3]);
     // Shafts and cores drawn as several solids count once, at the widest.
     for o in out.iter_mut() {
         if dist2(o.at, p) < 0.3 {
@@ -563,7 +589,7 @@ fn slice(at: &dyn Fn(usize) -> V3, from: usize, to: usize, z: f64, mat: Mat, out
             return;
         }
     }
-    out.push(Post { at: p, side: min(w, d), other: max(w, d), mat, stands: true, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
+    out.push(Post { at: p, head, earth: false, side: min(w, d), other: max(w, d), mat, stands: true, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
 }
 
 /// Beams between neighbouring posts, where no third post stands in the way.
@@ -583,7 +609,7 @@ fn beams(l: &mut Level) {
             if (0..n).any(|k| k != i && k != j && l.posts[k].stands && dist2(l.posts[k].at, c) < d / 2.0 - 0.05) {
                 continue;
             }
-            l.runs.push(Run { a, b, t: 0.3, l: d, solid: 0.0, long: 0.0, gap: 0.0, bears: true, posts: Some((i, j)), dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
+            l.runs.push(Run { a, b, t: 0.3, l: d, solid: 0.0, long: 0.0, gap: 0.0, bears: true, earth: false, posts: Some((i, j)), dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
         }
     }
 }
@@ -665,13 +691,32 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
         }
     }
     let mut cuts = Vec::new();
-    for l in levels.iter() {
-        cuts.push(l.z + 1.3);
+    for (i, l) in levels.iter().enumerate() {
+        let high = if i + 1 < levels.len() { levels[i + 1].z - l.z } else { 3.0 };
+        cuts.push((l.z + 0.6, l.z + max(high - 0.6, 0.7)));
     }
     let mut found = Vec::new();
     posts(m, &cuts, &mut found);
     for (l, p) in levels.iter_mut().zip(found) {
-        l.posts = p;
+        // Columns of neighbours and of the grounds carry nothing here.
+        let mut b = [1.0e9, 1.0e9, -1.0e9, -1.0e9];
+        for i in l.rooms.iter() {
+            for c in m.spaces[*i].corners.iter() {
+                b = [min(b[0], c.x), min(b[1], c.y), max(b[2], c.x), max(b[3], c.y)];
+            }
+        }
+        let out = max(3.0, 0.4 * max(b[2] - b[0], b[3] - b[1]));
+        l.posts = p.into_iter().filter(|p| p.at.x > b[0] - out && p.at.y > b[1] - out && p.at.x < b[2] + out && p.at.y < b[3] + out).collect();
+        // Which walls may carry: a thin one in a frame building is a partition.
+        for r in l.runs.iter_mut() {
+            r.bears = r.t >= if trade == Trade::Light { 0.1 } else if trade == Trade::Frame { 0.15 } else { 0.11 };
+        }
+    }
+    for r in levels[0].runs.iter_mut() {
+        r.earth = true;
+    }
+    for p in levels[0].posts.iter_mut() {
+        p.earth = true;
     }
     if levels[0].runs.is_empty() && levels[0].posts.is_empty() {
         m.fact("Structure", "Not calculated: this building has no walls or columns in its plan".to_string());
@@ -686,7 +731,11 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
     for f in 1..n {
         let (under, here) = levels.split_at_mut(f);
         let (b, l) = (&under[f - 1], &mut here[0]);
+        let ground = l.z < 0.7;
         for r in l.runs.iter_mut() {
+            if !r.bears {
+                continue;
+            }
             let k = limit(ceil(r.l / 0.8), 3.0, 40.0) as usize;
             let mut held = 0;
             for i in 0..k {
@@ -697,10 +746,18 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
                 }
             }
             r.bears = held * 10 >= k * 7;
+            if !r.bears && ground {
+                r.bears = true;
+                r.earth = true;
+            }
         }
         for p in l.posts.iter_mut() {
-            p.stands = b.posts.iter().any(|q| q.stands && dist2(p.at, q.at) < 0.9)
+            p.stands = b.posts.iter().any(|q| q.stands && dist2(p.at, q.head) < 0.5 + q.side / 2.0)
                 || b.runs.iter().any(|q| q.bears && off(p.at, q) < (q.t + p.side) / 2.0 + 0.15);
+            if !p.stands && ground {
+                p.stands = true;
+                p.earth = true;
+            }
             if !p.stands && faults.len() < 6 {
                 faults.push(format!("a column on storey {} at {}, {} has nothing below it", l.storey, tidy(p.at.x), tidy(p.at.y)));
             }
@@ -848,7 +905,7 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
         }
         // Down to the storey below.
         for r in levels[f].runs.iter() {
-            if r.posts.is_some() || !r.bears {
+            if r.posts.is_some() || !r.bears || r.earth {
                 continue;
             }
             let k = limit(ceil(r.l / 1.2), 1.0, 40.0) as usize;
@@ -859,13 +916,16 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
             }
         }
         for p in levels[f].posts.iter() {
+            if p.earth {
+                continue;
+            }
             pass.push((p.at, p.dead, p.live, p.fixed, p.area));
         }
         let b = &mut levels[f - 1];
         for (p, d, l, x, a) in pass {
             let mut best = (1.0e9, None, None);
             for (i, q) in b.posts.iter().enumerate() {
-                let k = dist2(q.at, p);
+                let k = dist2(q.head, p);
                 if q.stands && k < best.0 && k < 0.9 {
                     best = (k, Some(i), None);
                 }
@@ -899,8 +959,8 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
         plot += m.spaces[*r].area;
     }
     let long = 0.4572;
-    for r in g.runs.iter() {
-        if r.posts.is_some() {
+    for (r, storey) in levels.iter().flat_map(|l| l.runs.iter().map(move |r| (r, l.storey))) {
+        if r.posts.is_some() || !r.earth || !r.bears {
             continue;
         }
         let load = r.dead + eased(r.live, r.fixed, 1.0, r.area);
@@ -910,17 +970,20 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
         total += load;
         plot += r.t * r.l;
         marks.push(Member {
-            storey: g.storey, part: "footing", place: format!("{}, {} to {}, {}", tidy(r.a.x), tidy(r.a.y), tidy(r.b.x), tidy(r.b.y)),
+            storey, part: "footing", place: format!("{}, {} to {}, {}", tidy(r.a.x), tidy(r.a.y), tidy(r.b.x), tidy(r.b.y)),
             size: format!("strip {} mm wide, 1220 mm below ground", (wide * 1000.0 + 0.5) as i64), span: r.l, load, used: load / r.l / wide / SOIL,
         });
     }
-    for p in g.posts.iter() {
+    for (p, storey) in levels.iter().flat_map(|l| l.posts.iter().map(move |p| (p, l.storey))) {
+        if !p.earth {
+            continue;
+        }
         let load = p.dead + eased(p.live, p.fixed, 4.0, p.area);
         let side = ceil(max(max(root(load / SOIL), long), p.other + 0.1) * 20.0) / 20.0;
         feet += side * side;
         total += load;
         marks.push(Member {
-            storey: g.storey, part: "footing", place: format!("{}, {}", tidy(p.at.x), tidy(p.at.y)),
+            storey, part: "footing", place: format!("{}, {}", tidy(p.at.x), tidy(p.at.y)),
             size: format!("pad {} x {} mm, 1220 mm below ground", (side * 1000.0 + 0.5) as i64, (side * 1000.0 + 0.5) as i64), span: side, load, used: load / side / side / SOIL,
         });
     }
