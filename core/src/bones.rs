@@ -489,11 +489,11 @@ fn metal(m: Mat) -> bool {
 }
 
 /// The side of a square concrete column for a load in kN with its factors,
-/// with a tenth to spare, in steps of 50 mm.
+/// with a quarter to spare, in steps of 50 mm.
 pub fn side_for(load: f64, tall: bool) -> f64 {
     let grade = if tall { 8000.0 } else { 5000.0 };
     let hold = 0.65 * 0.8 * (0.85 * grade * PSI * 0.98 + 60000.0 * PSI * 0.02);
-    limit(ceil(root(load * 1.1 / hold) * 20.0) / 20.0, 0.4, 2.4)
+    limit(ceil(root(load * 1.25 / hold) * 20.0) / 20.0, 0.4, 2.4)
 }
 
 fn post_for(trade: Trade, tall: bool, p: &Post, h: f64, work: f64, strong: f64) -> (String, f64) {
@@ -522,9 +522,12 @@ fn post_for(trade: Trade, tall: bool, p: &Post, h: f64, work: f64, strong: f64) 
     }
     let mut best = (String::new(), 9.0);
     for grade in if tall { [5000.0, 8000.0] } else { [4000.0, 5000.0] } {
-        let hold = 0.65 * 0.8 * (0.85 * grade * PSI * 0.98 + 60000.0 * PSI * 0.02) * area;
-        if best.1 > 1.0 {
-            best = (format!("concrete column {} x {} mm, {} psi, 2 percent steel", mm(p.side), mm(p.other), grade as i64), strong / hold);
+        // Up to 6 percent of steel, where ACI 318-19 (10.6.1.1) allows 8.
+        for steel in [0.02, 0.04, 0.06] {
+            let hold = 0.65 * 0.8 * (0.85 * grade * PSI * (1.0 - steel) + 60000.0 * PSI * steel) * area;
+            if best.1 > 1.0 {
+                best = (format!("concrete column {} x {} mm, {} psi, {} percent steel", mm(p.side), mm(p.other), grade as i64, (steel * 100.0 + 0.5) as i64), strong / hold);
+            }
         }
     }
     best
@@ -576,7 +579,7 @@ fn walls(m: &Model, storey: i32) -> Vec<Run> {
 }
 
 /// Reads the columns back from the triangles, cut a little above each floor.
-fn posts(m: &Model, cuts: &[(f64, f64)], out: &mut Vec<Vec<Post>>) {
+fn posts(m: &Model, names: &[i32], cuts: &[(f64, f64)], out: &mut Vec<Vec<Post>>) {
     for _ in cuts.iter() {
         out.push(Vec::new());
     }
@@ -607,7 +610,12 @@ fn posts(m: &Model, cuts: &[(f64, f64)], out: &mut Vec<Vec<Post>>) {
                 if !near {
                     if v > from && b[5] - b[2] > 1.4 {
                         for (i, z) in cuts.iter().enumerate() {
-                            if z.0 > b[2] && z.0 < b[5] {
+                            // A column of one storey is cut where it stands,
+                            // because parts on a slope have storeys of their own.
+                            let short = b[5] - b[2] < 1.4 * (z.1 - z.0 + 1.2);
+                            let own = (b[2] + 0.6, b[5] - 0.3);
+                            let z = if short { &own } else { z };
+                            if if short { names[i] == e.storey } else { z.0 > b[2] && z.0 < b[5] } {
                                 if let Some(p) = slice(&at, from, v, z.0) {
                                     let top = if z.1 < b[5] { slice(&at, from, v, z.1) } else { None };
                                     // Carried on to the floor below and the floor above.
@@ -873,7 +881,8 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
         cuts.push((l.z + 0.6, l.z + max(high - 0.6, 0.7)));
     }
     let mut found = Vec::new();
-    posts(m, &cuts, &mut found);
+    let names: Vec<i32> = levels.iter().map(|l| l.storey).collect();
+    posts(m, &names, &cuts, &mut found);
     // Columns of neighbours and of the grounds carry nothing here.
     let mut b = [1.0e9, 1.0e9, -1.0e9, -1.0e9];
     for l in levels.iter() {
@@ -1316,7 +1325,8 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
                 b = [min(b[0], x), min(b[1], y), max(b[2], x), max(b[3], y)];
             }
         }
-        let (w, d) = (b[2] - b[0] + 0.6, b[3] - b[1] + 0.6);
+        let skin = levels[0].runs.iter().map(|r| r.t).fold(0.1, max);
+        let (w, d) = (b[2] - b[0] + 2.0 * skin, b[3] - b[1] + 2.0 * skin);
         let high = levels[n - 1].z + m.storeys.last().map_or(3.0, |s| s.height) - levels[0].z;
         let (sx, mx) = wind(high, d);
         let (sy, my) = wind(high, w);

@@ -287,7 +287,7 @@ pub fn plan(h: &Home, effort: usize, rng: &mut Rng) -> Plans {
     let mut w = h.width;
     let mut d = gross / w;
     // A plan can be neither a corridor nor deeper than a row house.
-    let most = if h.row { if h.today { 3.2 } else { 2.2 } } else { 1.7 };
+    let most = if h.row { if h.today { 3.2 } else { 1.5 } } else { 1.7 };
     if d > w * most {
         w = root(gross / most);
         d = gross / w;

@@ -1684,7 +1684,7 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
     }
     // The columns, from the roof down to the ground.
     m.frame = home;
-    let grid = if homes { Grid { step: 6.5, reach: 5.6, inset: 1.0, load: 13.0 } } else { Grid { step: 8.4, reach: 7.2, inset: if masonry { 0.6 } else { 1.1 }, load: 13.5 } };
+    let grid = if homes { Grid { step: 6.5, reach: 5.6, inset: 1.0, load: 13.0, skin: 0.0 } } else { Grid { step: 8.4, reach: 7.2, inset: if masonry { 0.6 } else { 1.1 }, load: 13.5, skin: if masonry { 34.0 } else { 0.0 } } };
     for (f, row) in frame::frame(&plates, &grid).iter().enumerate() {
         m.storey = f as i32;
         frame::raise(m, Mat::Concrete, row, plates[f].z, plates[f].h, 0.3, floors >= 9);

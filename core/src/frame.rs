@@ -39,6 +39,9 @@ pub struct Grid {
     pub inset: f64,
     /// Load of a floor in kN per m2, with its factors.
     pub load: f64,
+    /// Load of one storey of the outside wall in kN per m, if it stands on
+    /// the floors and steps back with them.
+    pub skin: f64,
 }
 
 fn size_of(v: f64) -> f64 {
@@ -112,14 +115,36 @@ fn mid(e: &Plate) -> V2 {
     c
 }
 
+/// Whether a column may stand at `p` on storey `f`: clear of the edge there,
+/// and near enough to the storeys below to reach them with half a metre of
+/// lean for each metre of height.
+fn fits(floors: &Vec<Plate>, f: usize, p: V2, inset: f64) -> bool {
+    let mut give = 0.0;
+    for j in 0..9 {
+        if j > f {
+            break;
+        }
+        let e = &floors[f - j];
+        if j > 0 {
+            give += 0.5 * e.h;
+        }
+        let d = margin(&e.edge, p);
+        let d = if inside(&e.edge, p) { d } else { -d };
+        if d + give < inset - 0.01 {
+            return false;
+        }
+    }
+    true
+}
+
 /// Moves a point in until it stands clear of the edge.
-fn drawn(e: &Plate, p: V2, inset: f64) -> V2 {
-    let c = mid(e);
+fn drawn(floors: &Vec<Plate>, f: usize, p: V2, inset: f64) -> V2 {
+    let c = mid(&floors[f]);
     let mut q = p;
     for i in 0..41 {
         let t = i as f64 / 40.0;
         q = p2(lerp(p.x, c.x, t), lerp(p.y, c.y, t));
-        if inside(&e.edge, q) && margin(&e.edge, q) >= inset - 0.01 {
+        if fits(floors, f, q, inset) {
             break;
         }
     }
@@ -180,6 +205,7 @@ pub fn frame(floors: &Vec<Plate>, g: &Grid) -> Vec<Vec<Stick>> {
     let mut down: Vec<(V2, f64)> = Vec::new();
     // What the core carries by itself, with its own walls.
     let mut core = 0.0;
+    let mut skin = 0.0;
     for f in (0..floors.len()).rev() {
         let e = &floors[f];
         let mut row: Vec<Stick> = Vec::new();
@@ -195,8 +221,24 @@ pub fn frame(floors: &Vec<Plate>, g: &Grid) -> Vec<Vec<Stick>> {
                 }
             }
         }
+        // An outside wall that steps back comes down on the columns behind it.
+        if g.skin > 0.0 && f + 1 < floors.len() {
+            let o = &floors[f + 1].edge;
+            if area(o) < 0.98 * area(&e.edge) {
+                let mut around = 0.0;
+                for i in 0..o.len() {
+                    around += dist2(o[i], o[(i + 1) % o.len()]);
+                }
+                let near: Vec<usize> = (0..down.len()).filter(|i| margin(o, down[*i].0) < g.inset + 0.4).collect();
+                for i in near.iter() {
+                    down[*i].1 += skin * around / near.len() as f64 * 1.4;
+                }
+                skin = 0.0;
+            }
+        }
+        skin += g.skin;
         for (head, load) in down.iter() {
-            let mut foot = drawn(e, *head, g.inset);
+            let mut foot = drawn(floors, f, *head, g.inset);
             let mut ends = false;
             for r in e.shun.iter() {
                 if within(r, foot, 0.5) {
@@ -244,11 +286,11 @@ pub fn frame(floors: &Vec<Plate>, g: &Grid) -> Vec<Vec<Stick>> {
         // The corners of a plain plan reach out furthest.
         if e.edge.len() <= 12 {
             for p in e.edge.iter() {
-                want.push((drawn(e, *p, g.inset), 2.4, 0.0));
+                want.push((drawn(floors, f, *p, g.inset), 2.4, 0.0));
             }
         }
         for p in walk(&e.edge, g.step) {
-            want.push((drawn(e, p, g.inset), g.step * 0.62, 0.0));
+            want.push((drawn(floors, f, p, g.inset), g.step * 0.62, 0.0));
         }
         for (p, gap, load) in want {
             let free = !past.iter().any(|r| within(r, p, 0.5)) && !e.hold.iter().any(|r| away(r, p) < gap) && !e.shun.iter().any(|r| within(r, p, 0.5)) && inside(&e.edge, p);
@@ -269,7 +311,7 @@ pub fn frame(floors: &Vec<Plate>, g: &Grid) -> Vec<Vec<Stick>> {
                 if e.hold.iter().any(|r| within(r, p, 0.6)) || past.iter().any(|r| within(r, p, 0.6)) || e.shun.iter().any(|r| within(r, p, 0.6)) {
                     continue;
                 }
-                if !inside(&e.edge, p) || margin(&e.edge, p) < g.inset {
+                if !fits(floors, f, p, g.inset) {
                     continue;
                 }
                 let mut k = 1.0e9;
