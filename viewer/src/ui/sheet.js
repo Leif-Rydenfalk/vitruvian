@@ -152,7 +152,7 @@ export function initSheet(app) {
       type: 'button',
       className: `stamp${failed || unmet ? ' bad' : ''}`,
       onclick: () => show('rules'),
-    }, unmet ? `${count(unmet)} of yours unmet` : failed ? `${count(failed)} of ${count(tested)} fail` : tested ? `all ${count(tested)} pass` : 'none to check')
+    }, unmet ? `${count(unmet)} of yours unmet` : failed ? `concept, ${count(failed)} of ${count(tested)} fail` : tested ? `all ${count(tested)} pass` : 'none to check')
     const cells = [cell('Type', app.entry.name), cell('Seed', String(app.spec.seed))]
     const size = SIZE.find(n => fact(n))
     if (size) cells.push(cell(size, fact(size)))

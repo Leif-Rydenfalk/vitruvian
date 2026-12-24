@@ -1142,7 +1142,7 @@ fn level(m: &mut Model, st: &Style, h: &Home, p: &Plans, f: usize, z: f64, slab:
         if h.fabric.span > 5.2 {
             m.drum(if st.ratio > 0.5 { Mat::DarkMetal } else { st.trim }, q.x, q.y, 0.08, foot, z - slab, 14);
         } else {
-            m.cube(Mat::Timber, q.x - 0.1, q.y - 0.1, foot, q.x + 0.1, q.y + 0.1, z - slab);
+            m.bar(Mat::Timber, p3(q.x, q.y, foot), p3(q.x, q.y, z - slab), 0.2, 0.2);
         }
     }
 }

@@ -18,6 +18,7 @@ const FORMATS = {
   rooms: [9, 'rooms.csv', 'text/csv'],
   quantities: [10, 'quantities.csv', 'text/csv'],
   structure: [13, 'structure.csv', 'text/csv'],
+  services: [14, 'services.csv', 'text/csv'],
   report: [11, 'html', 'text/html'],
   living: [12, 'living.json', 'application/json'],
 }

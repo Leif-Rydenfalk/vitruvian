@@ -80,6 +80,7 @@ pub extern "C" fn export_as(kind: u32, storey: i32) -> usize {
             11 => exchange::report(&m),
             12 => exchange::living_json(&m),
             13 => exchange::structure_csv(&m),
+            14 => exchange::services_csv(&m),
             _ => export::mtl(),
         })
     })

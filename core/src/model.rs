@@ -659,6 +659,23 @@ impl Model {
     }
     /// A bar of rectangular section between two points.
     pub fn bar(&mut self, m: Mat, a: V3, b: V3, w: f64, h: f64) {
+        let (mut w, mut h) = (w, h);
+        if !self.thick.is_empty() && max(a.z - b.z, b.z - a.z) > 1.4 && self.elems.last().map_or(false, |e| e.kind == Kind::Column) {
+            // A column as thick as the last calculation asks for, wherever on
+            // its way down it was measured.
+            let (p, q) = (self.world(p2(a.x, a.y)), self.world(p2(b.x, b.y)));
+            let l = dist2(p, q);
+            let tall = max(a.z - b.z, b.z - a.z) > 6.0;
+            for k in self.thick.iter() {
+                let u = if l < 1e-6 { 0.0 } else { ((k.1.x - p.x) * (q.x - p.x) + (k.1.y - p.y) * (q.y - p.y)) / (l * l) };
+                let u = if u < 0.0 { 0.0 } else if u > 1.0 { 1.0 } else { u };
+                let near = dist2(k.1, p2(p.x + (q.x - p.x) * u, p.y + (q.y - p.y) * u));
+                if near < 0.45 && (tall || k.0 == self.storey) {
+                    w = max(w, k.2);
+                    h = max(h, k.2);
+                }
+            }
+        }
         let d = unit(sub(b, a));
         let mut side = cross(d, p3(0.0, 0.0, 1.0));
         if len(side) < 1e-6 {
@@ -750,9 +767,26 @@ impl Model {
 
     /// Turns a profile of (radius, height) about a vertical axis.
     pub fn lathe(&mut self, m: Mat, cx: f64, cy: f64, prof: &[(f64, f64)], seg: usize, a0: f64, a1: f64, mode: u8) {
+        // A round column swells with what the last calculation asks for.
+        let mut swell = 1.0;
+        if !self.thick.is_empty() && a1 - a0 > 6.2 && self.elems.last().map_or(false, |e| e.kind == Kind::Column) {
+            let (mut lo, mut hi, mut wide) = (1.0e9, -1.0e9, 0.0);
+            for q in prof.iter() {
+                lo = min(lo, q.1);
+                hi = max(hi, q.1);
+                wide = max(wide, q.0);
+            }
+            let p = self.world(p2(cx, cy));
+            for k in self.thick.iter() {
+                if hi - lo > 1.4 && wide > 0.05 && dist2(k.1, p) < 0.2 && (hi - lo > 6.0 || k.0 == self.storey) {
+                    swell = min(max(swell, k.2 / (2.0 * wide)), 3.0);
+                }
+            }
+        }
         let mut g = Vec::new();
         for i in 0..prof.len() {
             let (r, z) = prof[i];
+            let r = r * swell;
             let mut row = Vec::new();
             for k in 0..seg + 1 {
                 let a = lerp(a0, a1, k as f64 / seg as f64);

@@ -619,9 +619,9 @@ struct Mend {
 /// walls, and with more columns, where the loads ask for them.
 fn one(spec: &Spec) -> Option<Model> {
     let mut mend = Mend { thick: Vec::new(), stout: Vec::new(), props: Vec::new() };
-    for round in 0..6 {
+    for round in 0..12 {
         let mut m = drawn(spec, &mend)?;
-        if m.thicker.is_empty() && m.stouter.is_empty() && m.propped.is_empty() || spec.cut > 0.0 || spec.far || round == 5 {
+        if m.thicker.is_empty() && m.stouter.is_empty() && m.propped.is_empty() || spec.cut > 0.0 || spec.far || round == 11 {
             if round > 0 {
                 m.fact("Mended", format!("{} columns and {} walls made thicker and {} columns added after {} calculations", mend.thick.len(), mend.stout.len(), mend.props.len(), round));
             }
@@ -657,6 +657,18 @@ fn verdict(m: &mut Model) {
         format!("Concept only, not to be built: {} of {} rules are not met ({})", bad.len(), m.checks.len(), bad.join(", "))
     };
     m.fact("Status", text);
+}
+
+/// One drawing without mending, to measure how long each part takes.
+pub fn once(spec: &Spec) -> Option<Model> {
+    drawn(spec, &Mend { thick: Vec::new(), stout: Vec::new(), props: Vec::new() })
+}
+
+/// Calculates the structure once more, to measure how long that takes.
+pub fn again(m: &mut Model, spec: &Spec) {
+    if let Some(e) = entry(&spec.kind) {
+        structure(m, e);
+    }
 }
 
 fn drawn(spec: &Spec, mend: &Mend) -> Option<Model> {
@@ -1064,7 +1076,7 @@ fn props(m: &mut Model, e: &Entry) {
     for q in m.props.clone() {
         m.storey = q.0;
         m.el(Kind::Column, "added column");
-        let mut side: f64 = if mat == Mat::Stone { 0.5 } else { 0.3 };
+        let mut side: f64 = if mat == Mat::Stone { 0.6 } else { 0.4 };
         for k in m.thick.iter() {
             if k.0 == q.0 && dist2(k.1, q.1) < 0.4 {
                 side = max(side, k.2);

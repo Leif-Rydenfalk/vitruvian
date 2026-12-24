@@ -1,5 +1,14 @@
 | Rule | Topic | Says | Use | Source |
 |---|---|---|---|---|
+| `struct.floor` | Structure | A floor that spans from support to support fits between the ceiling below and the floor above, by strength and by L/360 for live load and L/240 in all | measured | NYC Building Code 2022 table 1604.3, table 1607.1; ACI 318-19 table 7.3.1.1 as quoted by ideCAD; Hem-Fir No. 2 values of the NDS as quoted by Purdue CE 479 |
+| `struct.beam` | Structure | Each beam carries its load by strength, and bends less than L/360 under live load and L/240 in all | measured | NYC Building Code 2022 table 1604.3, table 1607.1; ACI 318-19 table 7.3.1.1 as quoted by ideCAD; Hem-Fir No. 2 values of the NDS as quoted by Purdue CE 479; deep beams span at most four times their height by ACI 318-19 section 9.9.1.1 as quoted on eng-tips.com; their shear limit of 10 root f'c (9.9.2.1) and the bending of concrete girders are from memory and still to be confirmed; the ring of a stone arch is ours |
+| `struct.roof` | Structure | The same for the roof, at 20 psf, L/240 and L/180 | measured | NYC Building Code 2022 table 1604.3, table 1607.1 |
+| `struct.wall` | Structure | Each bearing wall can be built in the thickness it was drawn with, for the weight that reaches it | measured | Brick Industry Association Technical Note 42 tables 2 and 3 (ACI 530 chapter 9); ACI 318 section 14.5 as quoted by StructurePoint; NDS column formula as quoted by Purdue CE 479 |
+| `struct.column` | Structure | Each column can carry the weight that reaches it | measured | ACI 318 table 22.4.2 as quoted by the University of Michigan; AISC 360 section E3 as quoted by bgstructuralengineering.com; steel at most 6 percent, inside the 8 percent of ACI 318-19 as quoted by ideCAD |
+| `struct.path` | Structure | Every floor finds a support and every column stands on something, down to the ground | measured | NYC Building Code 2022 section 1609.1.4, continuous load paths |
+| `struct.brace` | Structure | Bracing walls each way are at least 40 percent of the long side of the building, on every storey, or steel portals carry the whole push; for timber walls this is our convention | measured | Brick Industry Association Technical Note 42 (ACI 530 section 9.3); timber panels at least 48 in long by the California Building Code section 2308.6.4 as amended by Palo Alto |
+| `struct.overturn` | Structure | Six tenths of the weight holds the building down against the wind | measured | NYC Building Code 2022 equation 16-19, table 1609.3, section 1609.1.3; ASCE 7-16 chapter 27 as quoted by SkyCiv |
+| `struct.drift` | Structure | Sway in the wind at most 1/400 of the height | convention | Ours, after common practice; no authority was read |
 | `stair.riser` | Stairs | Riser at most 7 in | measured | IBC 2021 1011.5.2 |
 | `stair.riser.min` | Stairs | Riser at least 4 in | measured | IBC 2021 1011.5.2 |
 | `stair.tread` | Stairs | Tread at least 11 in | measured | IBC 2021 1011.5.2 |

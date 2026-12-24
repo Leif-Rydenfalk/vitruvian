@@ -207,7 +207,7 @@ pub fn japanese_house(m: &mut Model) -> f64 {
                 m.el(Kind::Column, "post");
                 let (x, y) = (lerp(x0 - v + 0.1, -x0 + v - 0.1, i as f64 / 5.0), lerp(y0 - v + 0.1, -y0 + v - 0.1, j as f64 / 4.0));
                 m.cube(Mat::Stone, x - 0.18, y - 0.18, 0.0, x + 0.18, y + 0.18, 0.2);
-                m.cube(Mat::Timber, x - 0.065, y - 0.065, 0.2, x + 0.065, y + 0.065, z + h);
+                m.bar(Mat::Timber, p3(x, y, 0.2), p3(x, y, z + h), 0.13, 0.13);
             }
         }
     }
