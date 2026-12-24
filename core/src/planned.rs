@@ -1498,10 +1498,16 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
             };
             ex = max(w / 2.0 * k, kx1 + 1.0);
             ey = max(d / 2.0 * k, ky1 + 1.0);
+            // The rooms may not reach past the floor they stand on. The
+            // share above is what each shape usually allows; this holds it
+            // to what the plate of this storey really is.
+            let q = tower::within(&lo, p2(kx1, ky1));
             if form == Form::Made {
-                let q = tower::within(&lo, p2(kx1, ky1));
                 ex = q.x;
                 ey = q.y;
+            } else {
+                ex = min(ex, q.x);
+                ey = min(ey, q.y);
             }
         }
         if m.lod == 0 {
