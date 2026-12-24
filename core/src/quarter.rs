@@ -1366,7 +1366,10 @@ fn cellar(m: &mut Model, d: &Dress, q: &Quarter, rng: &mut Rng) {
     // The stairs of the cores come down to here, and each is a way out.
     for x in q.cores.iter() {
         for t in [1.0, -1.0] {
-            let (a, b) = (t * (MALL / 2.0 + 0.2), t * (MALL / 2.0 + 5.5));
+            // The front wall of the stair stands on the edge of the aisle, not
+            // 0.8 m inside it: the door is in that wall, and the stair must not
+            // take floor that the aisle already has. The stair keeps its depth.
+            let (a, b) = (t * (MALL / 2.0 + 1.0), t * (MALL / 2.0 + 6.3));
             let s = m.space("exit stair", *x - 3.4, min(a, b), *x - 0.3, max(a, b), clear, 0.0, false);
             m.spaces[s].exit = true;
             way(m, hall, s, *x - 1.85, t * (MALL / 2.0 + 1.0), 1.25);
