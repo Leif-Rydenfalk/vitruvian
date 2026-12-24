@@ -210,7 +210,7 @@ export function initSheet(app) {
     el('h3', {}, 'Keys'),
     el('dl', {}, ...KEYS.flatMap(([k, what]) => [el('dt', {}, k), el('dd', {}, what)])),
     el('h3', {}, 'Honest wording'),
-    el('p', {}, 'This is a design study, not a permit check. Rules carry the source they come from; nothing here is a structural calculation.'),
+    el('p', {}, 'This is a design study, not a permit check. Rules carry the source they come from, and the structure is a first sizing. A licensed engineer, a licensed architect and the authority must approve it before anything is built.'),
   )
   $('#helps').onclick = () => $('#help').showModal()
 
