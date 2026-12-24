@@ -178,6 +178,8 @@ pub struct PlanLine {
     pub a: V2,
     pub b: V2,
     pub t: f64,
+    /// Glass, or too low to carry a floor.
+    pub veil: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -202,6 +204,10 @@ pub struct Model {
     /// The highest point that was built.
     pub top: f64,
     pub plan: Vec<PlanLine>,
+    /// What it is built of, member by member.
+    pub bones: Vec<crate::bones::Member>,
+    /// The wall being drawn carries nothing.
+    pub veil: bool,
     pub facts: Vec<(String, String)>,
     pub frame: Frame,
     pub storey: i32,
@@ -243,7 +249,7 @@ impl Model {
         }
         Model {
             title: String::new(), bufs, elems: Vec::new(), spaces: Vec::new(), doors: Vec::new(),
-            storeys: Vec::new(), checks: Vec::new(), asked: Vec::new(), merged: Vec::new(), top: 0.0, plan: Vec::new(), facts: Vec::new(),
+            storeys: Vec::new(), checks: Vec::new(), asked: Vec::new(), merged: Vec::new(), top: 0.0, plan: Vec::new(), bones: Vec::new(), veil: false, facts: Vec::new(),
             frame: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 },
             storey: 0, tint: 0, lod: 0, leaves: 0, sash: Mat::Timber, lining: None, cut: 1.0e9, axis: Vec::new(), base: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 }, deck: None, spots: Vec::new(), focus: None, walks: Vec::new(), lot: None, marks,
         }
@@ -743,7 +749,7 @@ impl Model {
     }
     pub fn line(&mut self, kind: u8, a: V2, b: V2, t: f64) {
         if self.lod == 0 {
-            let l = PlanLine { storey: self.storey, kind, a: self.world(a), b: self.world(b), t };
+            let l = PlanLine { storey: self.storey, kind, a: self.world(a), b: self.world(b), t, veil: self.veil };
             self.plan.push(l);
         }
     }

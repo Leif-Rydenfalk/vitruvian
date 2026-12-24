@@ -41,6 +41,7 @@ pub mod modern;
 pub mod art;
 pub mod blend;
 pub mod bloom;
+pub mod bones;
 pub mod book;
 pub mod newcast;
 pub mod parcel;

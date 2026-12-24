@@ -40,6 +40,7 @@ mod modern;
 mod art;
 mod blend;
 mod bloom;
+mod bones;
 mod book;
 mod newcast;
 mod parcel;

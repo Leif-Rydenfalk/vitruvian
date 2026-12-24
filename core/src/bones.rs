@@ -1,0 +1,1057 @@
+//! Follows the weight of a finished building down to the ground.
+//!
+//! The walls and columns that were drawn are read back, not the ones that were
+//! meant. Every floor and roof is laid between them, every load is passed to
+//! the support that would take it, and from there to whatever stands below. For
+//! each floor, wall, column and footing a buildable member is then chosen from
+//! published sizes, and the building fails where none fits the space it has.
+//!
+//! Loads are those of New York City (2022 Building Code, chapter 16) on medium
+//! dense sand. This is a first sizing for a design study. It does not replace a
+//! structural engineer: joints, reinforcement, uplift, progressive collapse and
+//! the real soil are not in it.
+
+use crate::math::*;
+use crate::model::*;
+
+/// One member that the building needs.
+pub struct Member {
+    pub storey: i32,
+    /// floor, roof, wall, column or footing.
+    pub part: &'static str,
+    pub place: String,
+    pub size: String,
+    /// Span or height in metres.
+    pub span: f64,
+    /// Load in kN per m2 for floors, in kN for the rest.
+    pub load: f64,
+    /// Demand as a share of what the member can take.
+    pub used: f64,
+}
+
+/// What a building may be made of.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Trade {
+    /// Timber floors and studs first, then masonry, concrete and steel.
+    Light,
+    /// Concrete or steel throughout.
+    Frame,
+    /// Before steel: stone, brick and heavy timber only.
+    Old,
+}
+
+// Units: metres, kN, kN per m2.
+const PSF: f64 = 0.04788;
+const PSI: f64 = 6.894757;
+const INCH: f64 = 0.0254;
+/// Hem-Fir No. 2, NDS supplement table 4A.
+const WOOD_BEND: f64 = 850.0 * PSI;
+const WOOD_SHEAR: f64 = 150.0 * PSI;
+const WOOD_PRESS: f64 = 1300.0 * PSI;
+const WOOD_E: f64 = 1.3e6 * PSI;
+const STEEL_E: f64 = 29.0e6 * PSI;
+const STEEL_YIELD: f64 = 50.0e3 * PSI;
+/// Medium dense sand, class 3b.
+const SOIL: f64 = 287.0;
+
+/// Joists: name, width and depth.
+const JOISTS: [(&str, f64, f64); 4] = [
+    ("2x6", 1.5, 5.5), ("2x8", 1.5, 7.25), ("2x10", 1.5, 9.25), ("2x12", 1.5, 11.25),
+];
+/// Steel beams: name, depth, second moment, section modulus, in inches.
+const BEAMS: [(&str, f64, f64, f64); 10] = [
+    ("W8x10", 7.89, 30.8, 7.8), ("W8x18", 8.14, 61.9, 15.2), ("W10x22", 10.17, 118.0, 23.2),
+    ("W12x26", 12.22, 204.0, 33.4), ("W14x30", 13.84, 291.0, 42.0), ("W16x36", 15.86, 448.0, 56.5),
+    ("W18x50", 18.0, 800.0, 88.9), ("W21x62", 21.0, 1330.0, 127.0), ("W24x76", 23.9, 2100.0, 176.0),
+    ("W27x94", 26.9, 3270.0, 243.0),
+];
+
+/// `x` to a power that is not negative, by square roots alone.
+pub fn power(x: f64, e: f64) -> f64 {
+    let mut out = 1.0;
+    let mut whole = e.floor();
+    let mut rest = e - whole;
+    while whole > 0.5 {
+        out *= x;
+        whole -= 1.0;
+    }
+    let mut s = x;
+    for _ in 0..40 {
+        s = root(s);
+        rest *= 2.0;
+        if rest >= 1.0 {
+            out *= s;
+            rest -= 1.0;
+        }
+    }
+    out
+}
+
+fn tidy(x: f64) -> f64 {
+    (x * 100.0).round() / 100.0
+}
+fn size(x: f64) -> f64 {
+    if x < 0.0 { -x } else { x }
+}
+
+/// Live load of a room in kN per m2, by what it is used for.
+pub fn live(name: &str, home: bool, first: bool) -> f64 {
+    let has = |w: &str| name.contains(w);
+    let psf = if home {
+        if has("bedroom") || has("nursery") || has("cubiculum") || has("chamber") || has("solar") {
+            30.0
+        } else {
+            40.0
+        }
+    } else if has("plant") {
+        75.0
+    } else if has("stock") || has("store") {
+        125.0
+    } else if has("stack") {
+        150.0
+    } else if has("parking") || has("garage") || has("bicycle") {
+        40.0
+    } else if has("bedroom") || has("guest room") || has("living") || has("bathroom") || has("en suite") || has("kitchen") || has("wardrobe") || has("ward") || has("patient") {
+        40.0
+    } else if has("classroom") {
+        40.0
+    } else if has("operating") || has("reading") || has("treatment") || has("laborator") {
+        60.0
+    } else if has("corridor") || has("passage") || has("landing") || has("lift") {
+        if first { 100.0 } else { 80.0 }
+    } else if has("office") || has("meeting") || has("study") || has("toilet") || has("washroom") || has("cloak") || has("consult") || has("reception") {
+        50.0
+    } else {
+        // Stairs, shops, lobbies, halls and all other places of assembly.
+        100.0
+    };
+    psf * PSF
+}
+
+/// A wall as it was drawn, from corner to corner.
+struct Run {
+    a: V2,
+    b: V2,
+    t: f64,
+    l: f64,
+    /// Length without openings, and the part of it in pieces long enough to
+    /// brace the building.
+    solid: f64,
+    long: f64,
+    gap: f64,
+    bears: bool,
+    /// The two posts, if this is a beam between posts.
+    posts: Option<(usize, usize)>,
+    dead: f64,
+    live: f64,
+    /// Live load that may not be reduced.
+    fixed: f64,
+    /// Floor area carried.
+    area: f64,
+}
+
+struct Post {
+    at: V2,
+    side: f64,
+    other: f64,
+    mat: Mat,
+    stands: bool,
+    dead: f64,
+    live: f64,
+    fixed: f64,
+    area: f64,
+}
+
+/// One storey with what holds it up.
+struct Level {
+    storey: i32,
+    z: f64,
+    runs: Vec<Run>,
+    posts: Vec<Post>,
+    rooms: Vec<usize>,
+}
+
+/// How a point of floor is carried: by two supports, or by one and a cantilever.
+struct Bay {
+    span: f64,
+    reach: bool,
+    /// Support, place along it, and share of the load.
+    to: [(usize, f64, f64); 2],
+}
+
+fn meet(p: V2, d: V2, r: &Run) -> Option<(f64, f64)> {
+    let (ex, ey) = (r.b.x - r.a.x, r.b.y - r.a.y);
+    let k = d.x * ey - d.y * ex;
+    if size(k) < 0.25 * r.l {
+        return None;
+    }
+    let (qx, qy) = (r.a.x - p.x, r.a.y - p.y);
+    let along = (qx * ey - qy * ex) / k;
+    let u = (qx * d.y - qy * d.x) / k;
+    let slack = 0.2 / r.l;
+    if along < -0.05 || u < -slack || u > 1.0 + slack {
+        return None;
+    }
+    Some((max(along, 0.0), limit(u, 0.0, 1.0)))
+}
+
+/// The nearest support each way along `d`.
+fn between(p: V2, d: V2, runs: &[Run]) -> [Option<(usize, f64, f64)>; 2] {
+    let mut out = [None, None];
+    for side in 0..2 {
+        let way = if side == 0 { d } else { p2(-d.x, -d.y) };
+        let mut best: f64 = 1.0e9;
+        for (i, r) in runs.iter().enumerate() {
+            if !r.bears {
+                continue;
+            }
+            if let Some((l, u)) = meet(p, way, r) {
+                if l < best {
+                    best = l;
+                    out[side] = Some((i, u, l));
+                }
+            }
+        }
+    }
+    out
+}
+
+fn bay(p: V2, u: V2, v: V2, runs: &[Run]) -> Option<Bay> {
+    let mut best: Option<Bay> = None;
+    for d in [u, v] {
+        if let [Some(a), Some(b)] = between(p, d, runs) {
+            let span = a.2 + b.2;
+            if best.as_ref().map_or(true, |x| span < x.span) {
+                let k = if span > 0.01 { b.2 / span } else { 0.5 };
+                best = Some(Bay { span, reach: false, to: [(a.0, a.1, k), (b.0, b.1, 1.0 - k)] });
+            }
+        }
+    }
+    if best.is_some() {
+        return best;
+    }
+    for d in [u, v] {
+        for s in between(p, d, runs) {
+            if let Some(a) = s {
+                if best.as_ref().map_or(true, |x| a.2 < x.span) {
+                    best = Some(Bay { span: a.2, reach: true, to: [(a.0, a.1, 1.0), (a.0, a.1, 0.0)] });
+                }
+            }
+        }
+    }
+    best
+}
+
+fn inside(p: V2, c: &[V2; 4]) -> bool {
+    let mut sign = 0.0;
+    for i in 0..4 {
+        let (a, b) = (c[i], c[(i + 1) % 4]);
+        let k = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+        if size(k) < 1e-9 {
+            continue;
+        }
+        if k * sign < 0.0 {
+            return false;
+        }
+        sign = k;
+    }
+    true
+}
+
+fn way(a: V2, b: V2) -> V2 {
+    let l = max(dist2(a, b), 1e-9);
+    p2((b.x - a.x) / l, (b.y - a.y) / l)
+}
+
+/// The points of a room that stand for equal shares of its floor.
+fn grid(s: &Space) -> Vec<V2> {
+    let c = &s.corners;
+    let n = |l: f64| limit(ceil(l / 2.0), 2.0, 7.0) as usize;
+    let (nu, nv) = (n(dist2(c[0], c[1])), n(dist2(c[1], c[2])));
+    let mut out = Vec::new();
+    for i in 0..nu {
+        for j in 0..nv {
+            let (u, v) = ((i as f64 + 0.5) / nu as f64, (j as f64 + 0.5) / nv as f64);
+            let (px, py) = (lerp(c[0].x, c[1].x, u), lerp(c[0].y, c[1].y, u));
+            let (qx, qy) = (lerp(c[3].x, c[2].x, u), lerp(c[3].y, c[2].y, u));
+            out.push(p2(lerp(px, qx, v), lerp(py, qy, v)));
+        }
+    }
+    out
+}
+
+/// A floor or roof chosen for a span.
+struct Pick {
+    name: String,
+    depth: f64,
+    dead: f64,
+}
+
+/// The shallowest usual floor that spans `span` under `top` kN per m2 of live
+/// load and `extra` of finishes, in the order that the trade prefers.
+fn floor_for(trade: Trade, span: f64, reach: bool, extra: f64, top: f64, roof: bool, room: f64) -> Option<Pick> {
+    // A cantilever counts as twice its length (table 1604.3, note i).
+    let l = if reach { span * 2.0 } else { span };
+    let mut joist: Option<Pick> = None;
+    let limits = if roof { (240.0, 180.0) } else { (360.0, 240.0) };
+    if trade != Trade::Frame {
+        for (name, b, d) in JOISTS.iter() {
+            for gap in [0.406, 0.305] {
+                let (b, d) = (b * INCH, d * INCH);
+                let dead = extra + 0.35;
+                let (w, wl) = ((dead + top) * gap, top * gap);
+                let bend = w * l * l / 8.0 / (b * d * d / 6.0);
+                let shear = 1.5 * w * l / 2.0 / (b * d);
+                let i = b * d * d * d / 12.0;
+                let bow = |w: f64| 5.0 * w * l * l * l * l / (384.0 * WOOD_E * i);
+                let fits = bend <= WOOD_BEND * 1.15 && shear <= WOOD_SHEAR && bow(wl) <= l / limits.0 && bow(wl + 0.5 * dead * gap) <= l / limits.1;
+                if fits && joist.is_none() && d + 0.03 <= room {
+                    let how = if trade == Trade::Old { "timber joists" } else { "Hem-Fir No. 2 joists" };
+                    joist = Some(Pick { name: format!("{} {} at {} mm", name, how, if gap > 0.35 { 406 } else { 305 }), depth: d + 0.03, dead });
+                }
+            }
+        }
+        if joist.is_some() {
+            return joist;
+        }
+    }
+    if trade == Trade::Old {
+        // Squared beams at 1.2 m with boards across.
+        for (b, d) in [(0.2, 0.25), (0.25, 0.3), (0.3, 0.35), (0.3, 0.45), (0.35, 0.5)] {
+            let dead = extra + 0.35 + b * d * 5.0 / 1.2;
+            let (w, wl) = ((dead + top) * 1.2, top * 1.2);
+            let i = b * d * d * d / 12.0;
+            let bow = |w: f64| 5.0 * w * l * l * l * l / (384.0 * WOOD_E * i);
+            // The size factor for deep timbers: (12 in / d) to the 1/9.
+            let deep = if d > 0.305 { 1.0 / power(d / 0.305, 1.0 / 9.0) } else { 1.0 };
+            let fits = w * l * l / 8.0 / (b * d * d / 6.0) <= WOOD_BEND * deep && 1.5 * w * l / 2.0 / (b * d) <= WOOD_SHEAR
+                && bow(wl) <= l / limits.0 && bow(wl + 0.5 * dead * 1.2) <= l / limits.1;
+            if fits && d + 0.05 <= room {
+                return Some(Pick { name: format!("timber beams {} x {} mm at 1.2 m", (b * 1000.0) as i64, (d * 1000.0) as i64), depth: d + 0.05, dead });
+            }
+        }
+        return None;
+    }
+    // A one-way slab by the least thickness of ACI 318-19 table 7.3.1.1.
+    let slab = max(if reach { span / 10.0 } else { span / 24.0 }, 0.1);
+    let slab = ceil(slab * 100.0) / 100.0;
+    if slab <= 0.25 && slab <= room {
+        return Some(Pick { name: format!("concrete slab {} mm", (slab * 1000.0 + 0.5) as i64), depth: slab, dead: extra + slab * 23.6 });
+    }
+    // Steel beams at 3 m with a slab of 130 mm on steel deck.
+    for (name, d, i, s) in BEAMS.iter() {
+        let (d, i, s) = (d * INCH, i * INCH * INCH * INCH * INCH, s * INCH * INCH * INCH);
+        let dead = extra + 2.6;
+        let (w, wl) = ((dead + top) * 3.0, top * 3.0);
+        let bow = |w: f64| 5.0 * w * l * l * l * l / (384.0 * STEEL_E * i);
+        if w * l * l / 8.0 / s <= STEEL_YIELD / 1.67 && bow(wl) <= l / limits.0 && bow(w) <= l / limits.1 && d + 0.13 <= room {
+            return Some(Pick { name: format!("{} steel beams at 3 m under a 130 mm deck slab", name), depth: d + 0.13, dead });
+        }
+    }
+    None
+}
+
+/// What a wall can be built as, with its use from 0 to 1, for a load in kN.
+fn wall_for(trade: Trade, tall: bool, r: &Run, h: f64, work: f64, strong: f64) -> (String, f64) {
+    let solid = max(r.solid, 0.05);
+    let mut best = (String::from("nothing that fits"), 9.0);
+    let mut offer = |name: String, used: f64| {
+        if best.1 > 1.0 && used < best.1 {
+            best = (name, used);
+        }
+    };
+    if trade == Trade::Light {
+        for (name, d, least) in [("2x4", 3.5, 0.1), ("2x6", 5.5, 0.15)] {
+            if r.t < least {
+                continue;
+            }
+            for gap in [0.406, 0.305] {
+                let d = d * INCH;
+                let slim = h / d;
+                if slim > 50.0 {
+                    continue;
+                }
+                let press = WOOD_PRESS * 1.1;
+                let ratio = 0.3 * WOOD_E / (slim * slim) / press;
+                let k = (1.0 + ratio) / 1.6;
+                let cp = k - root(k * k - ratio / 0.8);
+                let each = press * cp * 1.5 * INCH * d;
+                offer(format!("{} Hem-Fir No. 2 studs at {} mm", name, if gap > 0.35 { 406 } else { 305 }), work / (each * solid / gap));
+            }
+        }
+    }
+    if trade != Trade::Frame && r.t >= 0.15 && h / r.t <= 20.0 {
+        offer(format!("solid brick {} mm", (r.t * 1000.0 + 0.5) as i64), work / (160.0 * PSI * r.t * solid));
+        if trade == Trade::Old && r.t >= 0.3 {
+            offer(format!("limestone ashlar {} mm", (r.t * 1000.0 + 0.5) as i64), work / (450.0 * PSI * r.t * solid));
+        }
+    }
+    if trade != Trade::Old && r.t >= 0.1 {
+        for grade in if tall { [4000.0, 8000.0] } else { [4000.0, 5000.0] } {
+            let k = h / (32.0 * r.t);
+            if k < 1.0 {
+                let hold = 0.65 * 0.55 * grade * PSI * r.t * solid * (1.0 - k * k);
+                offer(format!("concrete {} mm, {} psi", (r.t * 1000.0 + 0.5) as i64, grade as i64), strong / hold);
+            }
+        }
+    }
+    best
+}
+
+fn wooden(m: Mat) -> bool {
+    m == Mat::Timber || m == Mat::DarkTimber || m == Mat::Oak || m == Mat::RedPaint || m == Mat::FloorWood || m == Mat::DoorWood
+}
+fn metal(m: Mat) -> bool {
+    m == Mat::Steel || m == Mat::DarkMetal || m == Mat::Chrome || m == Mat::Bronze || m == Mat::Titanium
+}
+
+fn post_for(trade: Trade, tall: bool, p: &Post, h: f64, work: f64, strong: f64) -> (String, f64) {
+    let area = p.side * p.other;
+    let mm = |x: f64| (x * 1000.0 + 0.5) as i64;
+    if wooden(p.mat) {
+        let slim = h / p.side;
+        if slim > 50.0 {
+            return (String::from("too slender for timber"), 9.0);
+        }
+        let ratio = 0.3 * WOOD_E / (slim * slim) / WOOD_PRESS;
+        let k = (1.0 + ratio) / 1.6;
+        let cp = k - root(k * k - ratio / 0.8);
+        return (format!("timber post {} x {} mm", mm(p.side), mm(p.other)), work / (WOOD_PRESS * cp * area));
+    }
+    if metal(p.mat) && trade != Trade::Old {
+        // A square tube with walls a sixteenth of its side.
+        let slim = h / (0.39 * p.side);
+        let press = 9.8696 * STEEL_E / (slim * slim);
+        let k = STEEL_YIELD / press;
+        let hold = if k <= 2.25 { STEEL_YIELD * power(0.658, k) } else { 0.877 * press };
+        return (format!("steel tube {} x {} x {} mm", mm(p.side), mm(p.other), mm(p.side / 16.0)), work / (hold / 1.67 * area * 0.234));
+    }
+    if trade == Trade::Old {
+        return (format!("stone pier {} x {} mm", mm(p.side), mm(p.other)), work / (450.0 * PSI * area));
+    }
+    let mut best = (String::new(), 9.0);
+    for grade in if tall { [5000.0, 8000.0] } else { [4000.0, 5000.0] } {
+        let hold = 0.65 * 0.8 * (0.85 * grade * PSI * 0.98 + 60000.0 * PSI * 0.02) * area;
+        if best.1 > 1.0 {
+            best = (format!("concrete column {} x {} mm, {} psi, 2 percent steel", mm(p.side), mm(p.other), grade as i64), strong / hold);
+        }
+    }
+    best
+}
+
+/// Reads the walls of a storey back from the plan.
+fn walls(m: &Model, storey: i32) -> Vec<Run> {
+    let mut out: Vec<Run> = Vec::new();
+    let mut open = false;
+    let tall = m.storeys.get(storey.max(0) as usize).map_or(3.0, |s| s.height);
+    for q in m.plan.iter() {
+        if q.storey != storey || q.kind == 3 || q.veil || q.t < 0.08 {
+            open = false;
+            continue;
+        }
+        let l = dist2(q.a, q.b);
+        if l < 1e-3 {
+            continue;
+        }
+        let d = way(q.a, q.b);
+        let mut joined = false;
+        if open {
+            if let Some(r) = out.last_mut() {
+                let e = way(r.a, r.b);
+                if dist2(r.b, q.a) < 0.02 && size(e.x * d.y - e.y * d.x) < 0.01 && e.x * d.x + e.y * d.y > 0.0 && size(r.t - q.t) < 1e-6 {
+                    r.b = q.b;
+                    r.l += l;
+                    joined = true;
+                }
+            }
+        }
+        if !joined {
+            out.push(Run { a: q.a, b: q.b, t: q.t, l, solid: 0.0, long: 0.0, gap: 0.0, bears: true, posts: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
+        }
+        open = true;
+        if let Some(r) = out.last_mut() {
+            if q.kind == 0 {
+                r.solid += l;
+                if l >= tall / 2.0 {
+                    r.long += l;
+                }
+            } else {
+                r.gap = max(r.gap, l);
+            }
+        }
+    }
+    out
+}
+
+/// Reads the columns back from the triangles, cut a little above each floor.
+fn posts(m: &Model, cuts: &[f64], out: &mut Vec<Vec<Post>>) {
+    for _ in cuts.iter() {
+        out.push(Vec::new());
+    }
+    for e in m.elems.iter() {
+        if e.kind != Kind::Column {
+            continue;
+        }
+        for r in e.ranges.iter() {
+            let q = &m.bufs[r.mat].pos;
+            let mat = MATS[r.mat].0;
+            let at = |v: usize| p3(q[v * 3] as f64, q[v * 3 + 1] as f64, q[v * 3 + 2] as f64);
+            // Triangles of one solid follow each other, so a solid ends where
+            // the next triangle does not touch the box so far.
+            let mut from = r.start;
+            let mut b = [1.0e9, 1.0e9, 1.0e9, -1.0e9, -1.0e9, -1.0e9];
+            let mut v = r.start;
+            while v <= r.start + r.count {
+                let last = v + 3 > r.start + r.count;
+                let mut t = [1.0e9, 1.0e9, 1.0e9, -1.0e9, -1.0e9, -1.0e9];
+                if !last {
+                    for k in 0..3 {
+                        let p = at(v + k);
+                        t = [min(t[0], p.x), min(t[1], p.y), min(t[2], p.z), max(t[3], p.x), max(t[4], p.y), max(t[5], p.z)];
+                    }
+                }
+                let near = !last && (v == from || (0..3).all(|k| t[k] <= b[k + 3] + 0.02 && t[k + 3] >= b[k] - 0.02));
+                if !near {
+                    if v > from && b[5] - b[2] > 1.4 {
+                        for (i, z) in cuts.iter().enumerate() {
+                            if *z > b[2] && *z < b[5] {
+                                slice(&at, from, v, *z, mat, &mut out[i]);
+                            }
+                        }
+                    }
+                    if last {
+                        break;
+                    }
+                    from = v;
+                    b = t;
+                } else {
+                    b = [min(b[0], t[0]), min(b[1], t[1]), min(b[2], t[2]), max(b[3], t[3]), max(b[4], t[4]), max(b[5], t[5])];
+                }
+                v += 3;
+            }
+        }
+    }
+}
+
+/// The section of one solid at height `z`.
+fn slice(at: &dyn Fn(usize) -> V3, from: usize, to: usize, z: f64, mat: Mat, out: &mut Vec<Post>) {
+    let mut b = [1.0e9, 1.0e9, -1.0e9, -1.0e9];
+    let mut v = from;
+    while v + 3 <= to {
+        for k in 0..3 {
+            let (p, q) = (at(v + k), at(v + (k + 1) % 3));
+            if (p.z <= z) != (q.z <= z) {
+                let t = (z - p.z) / (q.z - p.z);
+                let (x, y) = (lerp(p.x, q.x, t), lerp(p.y, q.y, t));
+                b = [min(b[0], x), min(b[1], y), max(b[2], x), max(b[3], y)];
+            }
+        }
+        v += 3;
+    }
+    let (w, d) = (b[2] - b[0], b[3] - b[1]);
+    if w < 0.05 || d < 0.05 || w > 8.0 || d > 8.0 {
+        return;
+    }
+    let p = p2((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
+    // Shafts and cores drawn as several solids count once, at the widest.
+    for o in out.iter_mut() {
+        if dist2(o.at, p) < 0.3 {
+            if min(w, d) > o.side {
+                o.side = min(w, d);
+                o.other = max(w, d);
+            }
+            return;
+        }
+    }
+    out.push(Post { at: p, side: min(w, d), other: max(w, d), mat, stands: true, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
+}
+
+/// Beams between neighbouring posts, where no third post stands in the way.
+fn beams(l: &mut Level) {
+    let n = l.posts.len();
+    if n < 2 || n > 160 {
+        return;
+    }
+    for i in 0..n {
+        for j in 0..i {
+            let (a, b) = (l.posts[i].at, l.posts[j].at);
+            let d = dist2(a, b);
+            if d > 13.0 || d < 0.8 || !l.posts[i].stands || !l.posts[j].stands {
+                continue;
+            }
+            let c = p2((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
+            if (0..n).any(|k| k != i && k != j && l.posts[k].stands && dist2(l.posts[k].at, c) < d / 2.0 - 0.05) {
+                continue;
+            }
+            l.runs.push(Run { a, b, t: 0.3, l: d, solid: 0.0, long: 0.0, gap: 0.0, bears: true, posts: Some((i, j)), dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
+        }
+    }
+}
+
+/// Distance from a point to a run.
+fn off(p: V2, r: &Run) -> f64 {
+    let d = way(r.a, r.b);
+    let u = limit((p.x - r.a.x) * d.x + (p.y - r.a.y) * d.y, 0.0, r.l);
+    dist2(p, p2(r.a.x + d.x * u, r.a.y + d.y * u))
+}
+
+fn give(l: &mut Level, to: (usize, f64, f64), dead: f64, live: f64, fixed: f64, area: f64) {
+    let (i, u, k) = to;
+    if let Some((a, b)) = l.runs[i].posts {
+        for (p, s) in [(a, 1.0 - u), (b, u)] {
+            l.posts[p].dead += dead * k * s;
+            l.posts[p].live += live * k * s;
+            l.posts[p].fixed += fixed * k * s;
+            l.posts[p].area += area * k * s;
+        }
+    } else {
+        let r = &mut l.runs[i];
+        r.dead += dead * k;
+        r.live += live * k;
+        r.fixed += fixed * k;
+        r.area += area * k;
+    }
+}
+
+/// Live load after reduction for the area it comes from (1607.11.1).
+fn eased(live: f64, fixed: f64, k: f64, area: f64) -> f64 {
+    let ka = k * area;
+    let f = if ka >= 37.16 { max(0.4, 0.25 + 4.57 / root(ka)) } else { 1.0 };
+    live * min(f, 1.0) + fixed
+}
+
+/// Wind on one side of a building: shear at the ground in kN, moment in kNm.
+pub fn wind(high: f64, wide: f64) -> (f64, f64) {
+    // 117 mph for risk category II in exposure B.
+    let v = 117.0 * 0.44704;
+    let press = |z: f64| 0.613 * 2.01 * power(max(z, 4.6) / 365.76, 2.0 / 7.0) * 0.85 * v * v / 1000.0;
+    let lee = press(high) * 0.85 * 0.5;
+    let (mut shear, mut moment) = (0.0, 0.0);
+    let n = 24;
+    for i in 0..n {
+        let z = (i as f64 + 0.5) / n as f64 * high;
+        let p = max(press(z) * 0.85 * 0.8 + lee, 16.0 * PSF);
+        let f = p * wide * high / n as f64;
+        shear += f;
+        moment += f * z;
+    }
+    (shear, moment)
+}
+
+/// Sizes the structure of a finished building and checks it.
+pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
+    let rooms = m.spaces.len();
+    if rooms == 0 || m.plan.is_empty() {
+        return;
+    }
+    let (mut lo, mut hi) = (i32::MAX, i32::MIN);
+    for s in m.spaces.iter() {
+        lo = lo.min(s.storey);
+        hi = hi.max(s.storey);
+    }
+    let tall = hi - lo >= 9;
+    let mut levels: Vec<Level> = Vec::new();
+    for f in lo..hi + 1 {
+        let mut z = 1.0e9;
+        let mut list = Vec::new();
+        for (i, s) in m.spaces.iter().enumerate() {
+            if s.storey == f {
+                z = min(z, s.level);
+                list.push(i);
+            }
+        }
+        if !list.is_empty() {
+            levels.push(Level { storey: f, z, runs: walls(m, f), posts: Vec::new(), rooms: list });
+        }
+    }
+    let mut cuts = Vec::new();
+    for l in levels.iter() {
+        cuts.push(l.z + 1.3);
+    }
+    let mut found = Vec::new();
+    posts(m, &cuts, &mut found);
+    for (l, p) in levels.iter_mut().zip(found) {
+        l.posts = p;
+    }
+    if levels[0].runs.is_empty() && levels[0].posts.is_empty() {
+        m.fact("Structure", "Not calculated: this building has no walls or columns in its plan".to_string());
+        return;
+    }
+    let n = levels.len();
+    let mut out: Vec<Member> = Vec::new();
+    let mut checks: Vec<(&'static str, f64, f64, bool)> = Vec::new();
+    let mut faults: Vec<String> = Vec::new();
+    // From the ground up: only what stands on something can carry.
+    beams(&mut levels[0]);
+    for f in 1..n {
+        let (under, here) = levels.split_at_mut(f);
+        let (b, l) = (&under[f - 1], &mut here[0]);
+        for r in l.runs.iter_mut() {
+            let k = limit(ceil(r.l / 0.8), 3.0, 40.0) as usize;
+            let mut held = 0;
+            for i in 0..k {
+                let u = (i as f64 + 0.5) / k as f64;
+                let p = p2(lerp(r.a.x, r.b.x, u), lerp(r.a.y, r.b.y, u));
+                if b.runs.iter().any(|q| q.bears && off(p, q) < (q.t + r.t) / 2.0 + 0.1) {
+                    held += 1;
+                }
+            }
+            r.bears = held * 10 >= k * 7;
+        }
+        for p in l.posts.iter_mut() {
+            p.stands = b.posts.iter().any(|q| q.stands && dist2(p.at, q.at) < 0.9)
+                || b.runs.iter().any(|q| q.bears && off(p.at, q) < (q.t + p.side) / 2.0 + 0.15);
+            if !p.stands && faults.len() < 6 {
+                faults.push(format!("a column on storey {} at {}, {} has nothing below it", l.storey, tidy(p.at.x), tidy(p.at.y)));
+            }
+            checks.push(("struct.path", if p.stands { 1.0 } else { 0.0 }, 1.0, false));
+        }
+        beams(l);
+    }
+    // From the top down.
+    let mut weight = 0.0;
+    for f in (0..n).rev() {
+        let high = if f + 1 < n { levels[f + 1].z - levels[f].z } else { m.storeys.last().map_or(3.0, |s| s.height) };
+        // The floor above, and the roof over rooms with nothing above them.
+        let mut jobs: Vec<(usize, bool)> = Vec::new();
+        if f + 1 < n {
+            for r in levels[f + 1].rooms.iter() {
+                jobs.push((*r, false));
+            }
+        }
+        for r in levels[f].rooms.iter() {
+            jobs.push((*r, true));
+        }
+        for (id, roof) in jobs {
+            let s = &m.spaces[id];
+            let c = s.corners;
+            let (u, v) = (way(c[0], c[1]), way(c[1], c[2]));
+            let points = grid(s);
+            let share = s.area / points.len() as f64;
+            let mut worst: Option<Bay> = None;
+            let mut zone = if roof { 1.2 } else { 1.0 };
+            let mut lay: Vec<Bay> = Vec::new();
+            let mut lost = 0;
+            for p in points.iter() {
+                if roof {
+                    if f + 1 < n && levels[f + 1].rooms.iter().any(|q| inside(*p, &m.spaces[*q].corners)) {
+                        continue;
+                    }
+                } else if let Some(q) = levels[f].rooms.iter().find(|q| inside(*p, &m.spaces[**q].corners)) {
+                    let q = &m.spaces[*q];
+                    let left = s.level - q.level - q.height;
+                    if left < -0.05 {
+                        // Open to the room below: no floor here.
+                        continue;
+                    }
+                    zone = min(zone, left);
+                }
+                match bay(*p, u, v, &levels[f].runs) {
+                    Some(b) => {
+                        let hard = |b: &Bay| if b.reach { b.span * 2.4 } else { b.span };
+                        if worst.as_ref().map_or(true, |w| hard(&b) > hard(w)) {
+                            worst = Some(Bay { span: b.span, reach: b.reach, to: b.to });
+                        }
+                        lay.push(b);
+                    }
+                    None => lost += 1,
+                }
+            }
+            if lay.is_empty() && lost == 0 {
+                continue;
+            }
+            checks.push(("struct.path", if lost == 0 { 1.0 } else { 0.0 }, 1.0, false));
+            if lost > 0 && faults.len() < 6 {
+                faults.push(format!("{} over storey {}: no support within reach", s.name, levels[f].storey));
+            }
+            let w = match worst {
+                Some(w) => w,
+                None => continue,
+            };
+            let first = levels[f].storey < 0;
+            let on = if roof { 20.0 * PSF } else { live(&s.name, home, first) };
+            // Finishes, services and light partitions (15 psf, 1607.5).
+            let extra = if roof { 0.7 } else if on >= 80.0 * PSF { 0.5 } else { 0.5 + 15.0 * PSF };
+            let pick = floor_for(trade, w.span, w.reach, extra, on, roof, max(zone, 0.0));
+            let part = if roof { "roof" } else { "floor" };
+            let (name, dead, used) = match &pick {
+                Some(p) => (p.name.clone(), p.dead, p.depth / max(zone, 0.01)),
+                None => {
+                    // What it would take with no limit on depth.
+                    let need = floor_for(trade, w.span, w.reach, extra, on, roof, 9.0);
+                    let deep = need.as_ref().map_or(9.0, |p| p.depth);
+                    if faults.len() < 6 {
+                        faults.push(format!("{} over storey {}: spans {} m{} with {} m for the {}", s.name, levels[f].storey, tidy(w.span), if w.reach { " from one side" } else { "" }, tidy(zone), part));
+                    }
+                    (need.map_or("nothing that fits".to_string(), |p| p.name), extra + 3.0, min(deep / max(zone, 0.05), 9.0))
+                }
+            };
+            checks.push((if roof { "struct.roof" } else { "struct.floor" }, used, 1.0, true));
+            out.push(Member { storey: levels[f].storey, part, place: s.name.clone(), size: name, span: w.span, load: dead + on, used });
+            // Partitions are in the finishes, so each point carries its share.
+            for b in lay.iter() {
+                let (l, x) = if on >= 100.0 * PSF - 1e-6 { (0.0, on * share) } else { (on * share, 0.0) };
+                for t in b.to.iter() {
+                    if t.2 > 0.0 {
+                        give(&mut levels[f], *t, dead * share, l, x, if roof { 0.0 } else { share });
+                    }
+                }
+                weight += dead * share;
+            }
+        }
+        // Each support, with its own weight.
+        let mut pass: Vec<(V2, f64, f64, f64, f64)> = Vec::new();
+        for i in 0..levels[f].runs.len() {
+            let r = &mut levels[f].runs[i];
+            if r.posts.is_some() || !r.bears {
+                continue;
+            }
+            let heavy = if trade == Trade::Light && r.t < 0.2 { 0.6 / r.t } else if trade == Trade::Frame { 23.6 } else { 19.0 };
+            let own = heavy * r.t * high * (r.solid + (r.l - r.solid) * 0.35);
+            r.dead += own;
+            weight += own;
+            if r.area <= 0.0 && r.dead <= own {
+                // A wall that carries only itself.
+                continue;
+            }
+            let on = eased(r.live, r.fixed, 1.0, r.area);
+            let strong = max(1.2 * r.dead + 1.6 * on, 1.4 * r.dead);
+            let (name, used) = wall_for(trade, tall, r, high, r.dead + on, strong);
+            let place = format!("{}, {} to {}, {}", tidy(r.a.x), tidy(r.a.y), tidy(r.b.x), tidy(r.b.y));
+            checks.push(("struct.wall", used, 1.0, true));
+            if used > 1.0 && faults.len() < 6 {
+                faults.push(format!("wall of {} mm on storey {} at {} carries {} kN on {} m", (r.t * 1000.0) as i64, levels[f].storey, place, (r.dead + on) as i64, tidy(r.solid)));
+            }
+            out.push(Member { storey: levels[f].storey, part: "wall", place, size: name, span: high, load: r.dead + on, used });
+        }
+        for i in 0..levels[f].posts.len() {
+            let p = &mut levels[f].posts[i];
+            let own = p.side * p.other * high * if wooden(p.mat) { 5.0 } else { 23.6 };
+            p.dead += own;
+            weight += own;
+            if p.area <= 0.0 && p.dead <= own {
+                continue;
+            }
+            let on = eased(p.live, p.fixed, 4.0, p.area);
+            let strong = max(1.2 * p.dead + 1.6 * on, 1.4 * p.dead);
+            let (name, used) = post_for(trade, tall, p, high, p.dead + on, strong);
+            let place = format!("{}, {}", tidy(p.at.x), tidy(p.at.y));
+            checks.push(("struct.column", used, 1.0, true));
+            if used > 1.0 && faults.len() < 6 {
+                faults.push(format!("{} on storey {} at {} carries {} kN", name, levels[f].storey, place, (p.dead + on) as i64));
+            }
+            out.push(Member { storey: levels[f].storey, part: "column", place, size: name, span: high, load: p.dead + on, used });
+        }
+        if f == 0 {
+            break;
+        }
+        // Down to the storey below.
+        for r in levels[f].runs.iter() {
+            if r.posts.is_some() || !r.bears {
+                continue;
+            }
+            let k = limit(ceil(r.l / 1.2), 1.0, 40.0) as usize;
+            for i in 0..k {
+                let u = (i as f64 + 0.5) / k as f64;
+                let q = k as f64;
+                pass.push((p2(lerp(r.a.x, r.b.x, u), lerp(r.a.y, r.b.y, u)), r.dead / q, r.live / q, r.fixed / q, r.area / q));
+            }
+        }
+        for p in levels[f].posts.iter() {
+            pass.push((p.at, p.dead, p.live, p.fixed, p.area));
+        }
+        let b = &mut levels[f - 1];
+        for (p, d, l, x, a) in pass {
+            let mut best = (1.0e9, None, None);
+            for (i, q) in b.posts.iter().enumerate() {
+                let k = dist2(q.at, p);
+                if q.stands && k < best.0 && k < 0.9 {
+                    best = (k, Some(i), None);
+                }
+            }
+            for (i, q) in b.runs.iter().enumerate() {
+                let k = off(p, q);
+                if q.bears && k < best.0 {
+                    best = (k, None, Some(i));
+                }
+            }
+            if let Some(i) = best.1 {
+                b.posts[i].dead += d;
+                b.posts[i].live += l;
+                b.posts[i].fixed += x;
+                b.posts[i].area += a;
+            } else if let Some(i) = best.2 {
+                let q = &b.runs[i];
+                let w = way(q.a, q.b);
+                let u = limit(((p.x - q.a.x) * w.x + (p.y - q.a.y) * w.y) / max(q.l, 1e-6), 0.0, 1.0);
+                give(b, (i, u, 1.0), d, l, x, a);
+            }
+        }
+    }
+    // What the ground takes.
+    let g = &levels[0];
+    let mut feet = 0.0;
+    let mut total = 0.0;
+    let mut marks: Vec<Member> = Vec::new();
+    let mut plot = 0.0;
+    for r in g.rooms.iter() {
+        plot += m.spaces[*r].area;
+    }
+    let long = 0.4572;
+    for r in g.runs.iter() {
+        if r.posts.is_some() {
+            continue;
+        }
+        let load = r.dead + eased(r.live, r.fixed, 1.0, r.area);
+        let wide = max(max(load / r.l / SOIL, long), r.t + 0.1);
+        let wide = ceil(wide * 20.0) / 20.0;
+        feet += wide * r.l;
+        total += load;
+        plot += r.t * r.l;
+        marks.push(Member {
+            storey: g.storey, part: "footing", place: format!("{}, {} to {}, {}", tidy(r.a.x), tidy(r.a.y), tidy(r.b.x), tidy(r.b.y)),
+            size: format!("strip {} mm wide, 1220 mm below ground", (wide * 1000.0 + 0.5) as i64), span: r.l, load, used: load / r.l / wide / SOIL,
+        });
+    }
+    for p in g.posts.iter() {
+        let load = p.dead + eased(p.live, p.fixed, 4.0, p.area);
+        let side = ceil(max(max(root(load / SOIL), long), p.other + 0.1) * 20.0) / 20.0;
+        feet += side * side;
+        total += load;
+        marks.push(Member {
+            storey: g.storey, part: "footing", place: format!("{}, {}", tidy(p.at.x), tidy(p.at.y)),
+            size: format!("pad {} x {} mm, 1220 mm below ground", (side * 1000.0 + 0.5) as i64, (side * 1000.0 + 0.5) as i64), span: side, load, used: load / side / side / SOIL,
+        });
+    }
+    let press = total / max(plot, 1.0);
+    let ground = if press > SOIL {
+        marks.clear();
+        marks.push(Member { storey: g.storey, part: "footing", place: "whole plan".to_string(), size: "piles or caissons to rock under a mat".to_string(), span: 0.0, load: total, used: 1.0 });
+        format!("piles or caissons to rock: {} kN per m2 is more than sand takes", press as i64)
+    } else if feet > plot * 0.5 {
+        marks.clear();
+        marks.push(Member { storey: g.storey, part: "footing", place: "whole plan".to_string(), size: "mat under the whole building".to_string(), span: 0.0, load: total, used: press / SOIL });
+        format!("a mat under the whole building, {} kN per m2 on the soil", press as i64)
+    } else {
+        format!("strips and pads, {} m2 on medium dense sand, 1.22 m below ground", feet as i64)
+    };
+    // Wind and earthquake, for a building that stands by itself.
+    if alone {
+        let c = m.spaces[levels[0].rooms[0]].corners;
+        let (u, v) = (way(c[0], c[1]), way(c[1], c[2]));
+        let mut b = [1.0e9, 1.0e9, -1.0e9, -1.0e9];
+        for i in levels[0].rooms.iter() {
+            for p in m.spaces[*i].corners.iter() {
+                let (x, y) = (p.x * u.x + p.y * u.y, p.x * v.x + p.y * v.y);
+                b = [min(b[0], x), min(b[1], y), max(b[2], x), max(b[3], y)];
+            }
+        }
+        let (w, d) = (b[2] - b[0] + 0.6, b[3] - b[1] + 0.6);
+        let high = levels[n - 1].z + m.storeys.last().map_or(3.0, |s| s.height) - levels[0].z;
+        let (sx, mx) = wind(high, d);
+        let (sy, my) = wind(high, w);
+        // Overturning by 0.6 dead and 0.6 wind (equation 16-19).
+        let safe = min(weight * w / 2.0 / max(mx, 1.0), weight * d / 2.0 / max(my, 1.0));
+        checks.push(("struct.overturn", safe, 1.0, false));
+        // Earthquake: New York's map values on site class D.
+        let sds = 2.0 / 3.0 * 1.57 * 0.296;
+        let sd1 = 2.0 / 3.0 * 2.40 * 0.061;
+        let r = match trade {
+            Trade::Light => 6.5,
+            Trade::Frame => 4.0,
+            Trade::Old => 1.5,
+        };
+        let beat = 0.016 * power(high / 0.3048, 0.9);
+        let cs = max(min(sds / r, sd1 / (beat * r)), max(0.044 * sds, 0.01));
+        let quake = cs * weight;
+        m.fact("Wind and earthquake", format!("wind {} kN on the long side, earthquake {} kN: {} governs", max(sx, sy) as i64, quake as i64, if max(sx, sy) >= quake { "wind" } else { "earthquake" }));
+        if !tall && trade != Trade::Frame {
+            // Bracing walls each way, on every storey.
+            let need = 0.4 * max(w, d);
+            for l in levels.iter() {
+                let mut sum = [0.0, 0.0];
+                for r in l.runs.iter() {
+                    if r.posts.is_some() || !r.bears || r.t < 0.1 {
+                        continue;
+                    }
+                    let e = way(r.a, r.b);
+                    let along = size(e.x * u.x + e.y * u.y);
+                    sum[if along > 0.7 { 0 } else { 1 }] += r.long;
+                }
+                for s in sum {
+                    checks.push(("struct.brace", s / need, 1.0, false));
+                    if s < need && faults.len() < 6 {
+                        faults.push(format!("storey {} has {} m of bracing wall one way and needs {} m", l.storey, tidy(s), tidy(need)));
+                    }
+                }
+            }
+        }
+        if tall {
+            // Sway of the walls and columns together, as one cantilever.
+            let mut sway: f64 = 0.0;
+            for (axis, base) in [(u, mx), (v, my)] {
+                let (mut a, mut first) = (0.0, 0.0);
+                let mut parts = Vec::new();
+                for r in levels[0].runs.iter() {
+                    if r.posts.is_none() && r.bears {
+                        let c = p2((r.a.x + r.b.x) / 2.0, (r.a.y + r.b.y) / 2.0);
+                        let e = way(r.a, r.b);
+                        let along = (e.x * axis.x + e.y * axis.y) * r.l;
+                        parts.push((c.x * axis.x + c.y * axis.y, r.t * r.solid, r.t * r.solid * along * along / 12.0));
+                    }
+                }
+                for p in levels[0].posts.iter() {
+                    parts.push((p.at.x * axis.x + p.at.y * axis.y, p.side * p.other, 0.0));
+                }
+                for p in parts.iter() {
+                    a += p.1;
+                    first += p.0 * p.1;
+                }
+                let mid = first / max(a, 1e-6);
+                let mut i = 0.0;
+                for p in parts.iter() {
+                    i += p.2 + p.1 * (p.0 - mid) * (p.0 - mid);
+                }
+                // Cracked concrete keeps 0.7 of its stiffness, and service wind
+                // is 0.42 of the strength wind.
+                let e = 57000.0 * root(8000.0) * PSI * 0.7;
+                let even = base * 0.42 * 2.0 / (high * high);
+                sway = max(sway, even * high * high * high * high / (8.0 * e * max(i, 1e-6)) / high);
+            }
+            checks.push(("struct.drift", sway, 0.0025, true));
+        }
+    }
+    let mut kinds: Vec<(String, usize)> = Vec::new();
+    for p in out.iter() {
+        if p.part == "floor" || p.part == "wall" {
+            let word = if p.size.contains("steel beam") { "steel beams" } else if p.size.contains("concrete slab") { "concrete slabs" } else if p.size.contains("joist") { "timber joists" }
+                else if p.size.contains("timber beam") { "timber beams" } else if p.size.contains("stud") { "stud walls" } else if p.size.contains("brick") { "brick walls" }
+                else if p.size.contains("ashlar") { "stone walls" } else if p.size.contains("concrete") { "concrete walls" } else { "unsolved parts" };
+            match kinds.iter().position(|k| k.0 == word) {
+                Some(i) => kinds[i].1 += 1,
+                None => kinds.push((word.to_string(), 1)),
+            }
+        }
+    }
+    let mut text = String::new();
+    for (k, c) in kinds.iter() {
+        if !text.is_empty() {
+            text.push_str(", ");
+        }
+        text.push_str(&format!("{} {}", c, k));
+    }
+    if text.is_empty() {
+        text = "one storey on its walls and columns".to_string();
+    }
+    m.fact("Structure", text);
+    m.fact("Foundation", ground);
+    m.fact("Weight", format!("{} tonnes", (weight / 9.81) as i64));
+    if !faults.is_empty() {
+        m.fact("Structure unsolved", faults.join("; "));
+    }
+    for (rule, value, bound, low) in checks {
+        m.check(rule, value, bound, low);
+    }
+    out.append(&mut marks);
+    m.bones = out;
+}

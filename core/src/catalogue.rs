@@ -2,6 +2,7 @@
 
 use crate::arcology;
 use crate::audit::audit;
+use crate::bones;
 use crate::bridge;
 use crate::chamber;
 use crate::city;
@@ -958,6 +959,23 @@ fn one(spec: &Spec) -> Option<Model> {
     finish(m, e, spec, height, business)
 }
 
+/// Sizes the structure, by the ways of building that the type allows.
+fn structure(m: &mut Model, e: &Entry) {
+    let old = ["Classical", "Sacred", "Ancient", "Castles and palaces", "Vernacular"].contains(&e.group)
+        && e.id != "new-castle"
+        || ["hall-house", "burgess-house", "byre-house", "domus", "siheyuan"].contains(&e.id);
+    let light = e.group == "Houses" || e.id == "terrace" || e.id == "pavilion";
+    let trade = if old { bones::Trade::Old } else if light { bones::Trade::Light } else { bones::Trade::Frame };
+    let alone = ["Houses", "Homes", "Work and public", "Towers"].contains(&e.group) && e.id != "estate" && e.id != "tower-joined" && e.id != "city-lot";
+    // A room without the building round it, and places off the Earth, have no
+    // structure to follow.
+    if e.group == "Interiors" || e.group == "Space" || e.id == "room-merge" {
+        m.fact("Structure", "Not calculated for a single room".to_string());
+        return;
+    }
+    bones::stand(m, trade, light || old, alone);
+}
+
 /// Checks and measures what was built, and hands it over.
 fn finish(m: &mut Model, e: &Entry, spec: &Spec, height: f64, business: bool) -> Option<Model> {
     m.close();
@@ -970,6 +988,7 @@ fn finish(m: &mut Model, e: &Entry, spec: &Spec, height: f64, business: bool) ->
         m.checks.clear();
     } else if !spec.far && e.id != "composed" {
         audit(m, business, spec.kind == "city-quarter");
+        structure(m, e);
         if e.group == "Houses" {
             living::note(m);
         }

@@ -137,6 +137,7 @@ impl Model {
             }
             return;
         }
+        self.veil = kind == Kind::CurtainWall || m == Mat::Glass || h < 1.9;
         let mut layers = vec![(m, v0, v1)];
         if let (Some(inner), Kind::Wall) = (self.lining, kind) {
             layers = vec![(m, 0.0, v1), (inner, v0, 0.0)];
@@ -180,6 +181,7 @@ impl Model {
             self.block(*m, &l, u, l.l, *v0, *v1, z0, z1);
         }
         self.line(0, l.flat(u, 0.0), l.flat(l.l, 0.0), t);
+        self.veil = false;
         for o in opens.iter() {
             self.fill(&l, z0, o, t);
         }
