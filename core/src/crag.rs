@@ -1106,8 +1106,8 @@ pub fn build(m: &mut Model, words: &str, tall: f64, floors: usize, rng: &mut Rng
     };
     rock(m, &land, &c, rng);
     m.place(0.0, 0.0, 0.0, 0.0);
-    for q in land.pads.iter() {
-        m.bedrock(q.at.x - q.half.x, q.at.y - q.half.y, q.at.x + q.half.x, q.at.y + q.half.y, q.z);
+    for (i, q) in land.pads.iter().enumerate() {
+        m.bedrock(q.at.x - q.half.x, q.at.y - q.half.y, q.at.x + q.half.x, q.at.y + q.half.y, q.z, i > 0);
     }
 
     // The castle: a range at the back, one on each side, and a pavilion at

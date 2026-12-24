@@ -293,7 +293,9 @@ pub fn frame(floors: &Vec<Plate>, g: &Grid) -> Vec<Vec<Stick>> {
             want.push((drawn(floors, f, p, g.inset), g.step * 0.62, 0.0));
         }
         for (p, gap, load) in want {
-            let free = !past.iter().any(|r| within(r, p, 0.5)) && !e.hold.iter().any(|r| away(r, p) < gap) && !e.shun.iter().any(|r| within(r, p, 0.5)) && inside(&e.edge, p);
+            // Behind a heavy wall that steps back, columns stand near the core too.
+            let clear = if g.skin > 0.0 { min(gap, 2.0) } else { gap };
+            let free = !past.iter().any(|r| within(r, p, 0.5)) && !e.hold.iter().any(|r| away(r, p) < clear) && !e.shun.iter().any(|r| within(r, p, 0.5)) && inside(&e.edge, p);
             if free && !row.iter().any(|q| dist2(q.foot, p) < gap) {
                 row.push(Stick { foot: p, head: p, load, ends: false });
             }

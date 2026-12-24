@@ -863,14 +863,91 @@ pub fn wind(high: f64, wide: f64) -> (f64, f64) {
     (shear, moment)
 }
 
-/// Sizes the structure of a finished building and checks it.
+/// The terrace that a point belongs to, counted from 1, or 0 for the rest.
+fn site(m: &Model, p: V2, z: f64) -> usize {
+    let mut best = (0, -1.0e9);
+    for (i, g) in m.firm.iter().enumerate() {
+        if g.2 && z > g.1 - 0.7 && g.1 > best.1 && inside(p, &g.0) {
+            best = (i + 1, g.1);
+        }
+    }
+    best.0
+}
+
+fn centre(s: &Space) -> V2 {
+    p2((s.corners[0].x + s.corners[2].x) / 2.0, (s.corners[0].y + s.corners[2].y) / 2.0)
+}
+
+/// What the structure of one building came to.
+struct Report {
+    kinds: Vec<(String, usize)>,
+    ground: String,
+    weight: f64,
+    faults: Vec<String>,
+}
+
+/// Sizes the structure of a finished building and checks it. Buildings on
+/// terraces of their own are taken one by one.
 pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
-    let rooms = m.spaces.len();
-    if rooms == 0 || m.plan.is_empty() {
+    if m.spaces.is_empty() || m.plan.is_empty() {
         return;
     }
+    let mut sites: Vec<usize> = Vec::new();
+    for s in m.spaces.iter() {
+        let k = site(m, centre(s), s.level);
+        if !sites.contains(&k) {
+            sites.push(k);
+        }
+    }
+    let one = sites.len() == 1;
+    let mut all = Report { kinds: Vec::new(), ground: String::new(), weight: 0.0, faults: Vec::new() };
+    for k in sites {
+        let r = match single(m, trade, home, alone && one, if one { None } else { Some(k) }) {
+            Some(r) => r,
+            None => continue,
+        };
+        for q in r.kinds {
+            match all.kinds.iter().position(|x| x.0 == q.0) {
+                Some(i) => all.kinds[i].1 += q.1,
+                None => all.kinds.push(q),
+            }
+        }
+        if !all.ground.is_empty() {
+            all.ground.push_str("; ");
+        }
+        all.ground.push_str(&r.ground);
+        all.weight += r.weight;
+        all.faults.extend(r.faults);
+    }
+    if all.ground.is_empty() {
+        m.fact("Structure", "Not calculated: this building has no walls or columns in its plan".to_string());
+        return;
+    }
+    let mut text = String::new();
+    for (k, c) in all.kinds.iter() {
+        if !text.is_empty() {
+            text.push_str(", ");
+        }
+        text.push_str(&format!("{} {}", c, k));
+    }
+    if text.is_empty() {
+        text = "one storey on its walls and columns".to_string();
+    }
+    m.fact("Structure", text);
+    m.fact("Foundation", all.ground);
+    m.fact("Weight", format!("{} tonnes", (all.weight / 9.81) as i64));
+    if !all.faults.is_empty() {
+        m.fact("Structure unsolved", all.faults.join("; "));
+    }
+}
+
+fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usize>) -> Option<Report> {
+    let mine = |p: V2, z: f64| part.map_or(true, |k| site(m, p, z) == k);
     let (mut lo, mut hi) = (i32::MAX, i32::MIN);
     for s in m.spaces.iter() {
+        if !mine(centre(s), s.level) {
+            continue;
+        }
         lo = lo.min(s.storey);
         hi = hi.max(s.storey);
     }
@@ -880,13 +957,15 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
         let mut z = 1.0e9;
         let mut list = Vec::new();
         for (i, s) in m.spaces.iter().enumerate() {
-            if s.storey == f {
+            if s.storey == f && mine(centre(s), s.level) {
                 z = min(z, s.level);
                 list.push(i);
             }
         }
         if !list.is_empty() {
-            levels.push(Level { storey: f, z, runs: walls(m, f), posts: Vec::new(), rooms: list });
+            let mut runs = walls(m, f);
+            runs.retain(|r| mine(p2((r.a.x + r.b.x) / 2.0, (r.a.y + r.b.y) / 2.0), r.z + 0.1));
+            levels.push(Level { storey: f, z, runs, posts: Vec::new(), rooms: list });
         }
     }
     let mut cuts = Vec::new();
@@ -908,7 +987,7 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
     }
     for (l, p) in levels.iter_mut().zip(found) {
         let out = max(3.0, 0.4 * max(b[2] - b[0], b[3] - b[1]));
-        l.posts = p.into_iter().filter(|p| p.at.x > b[0] - out && p.at.y > b[1] - out && p.at.x < b[2] + out && p.at.y < b[3] + out).collect();
+        l.posts = p.into_iter().filter(|p| p.at.x > b[0] - out && p.at.y > b[1] - out && p.at.x < b[2] + out && p.at.y < b[3] + out && mine(p.at, p.z + 0.1)).collect();
         // A fin on the face is not a column.
         l.posts.retain(|p| p.side >= 0.12 || trade != Trade::Frame || metal(p.mat));
         // Which walls may carry: a thin one in a frame building is a partition.
@@ -924,8 +1003,7 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
         p.earth = true;
     }
     if levels[0].runs.is_empty() && levels[0].posts.is_empty() {
-        m.fact("Structure", "Not calculated: this building has no walls or columns in its plan".to_string());
-        return;
+        return None;
     }
     let n = levels.len();
     let mut out: Vec<Member> = Vec::new();
@@ -1251,10 +1329,11 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
         let b = &mut levels[f - 1];
         for (p, d, l, x, a, deep) in pass {
             // A wall that spans rests on the columns and walls at its ends.
-            let near = if deep.is_some() { 16.0 } else { 0.9 };
+
             let mut best = (1.0e9, None, None);
             for (i, q) in b.posts.iter().enumerate() {
                 let k = dist2(q.head, p) + deep.as_ref().map_or(0.0, |w| if off(q.head, w) < 0.95 + q.side / 2.0 { 0.0 } else { 8.0 });
+                let near = if deep.is_some() { 16.0 } else { max(0.9, 0.5 + q.side / 2.0) };
                 if q.stands && k < best.0 && k < near {
                     best = (k, Some(i), None);
                 }
@@ -1456,25 +1535,10 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
             }
         }
     }
-    let mut text = String::new();
-    for (k, c) in kinds.iter() {
-        if !text.is_empty() {
-            text.push_str(", ");
-        }
-        text.push_str(&format!("{} {}", c, k));
-    }
-    if text.is_empty() {
-        text = "one storey on its walls and columns".to_string();
-    }
-    m.fact("Structure", text);
-    m.fact("Foundation", ground);
-    m.fact("Weight", format!("{} tonnes", (weight / 9.81) as i64));
-    if !faults.is_empty() {
-        m.fact("Structure unsolved", faults.join("; "));
-    }
     for (rule, value, bound, low) in checks {
         m.check(rule, value, bound, low);
     }
     out.append(&mut marks);
-    m.bones = out;
+    m.bones.append(&mut out);
+    Some(Report { kinds, ground, weight, faults })
 }

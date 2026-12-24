@@ -2029,7 +2029,7 @@ fn bones(m: &mut Model, q: &Quarter, levels: &Vec<(f64, f64, usize)>, mall: usiz
                 floors.push(Plate { edge: high.clone(), hold: Vec::new(), shun, z: lv.0, h: lv.1 });
             }
         }
-        let grid = Grid { step: 7.8, reach: 4.8, inset: 0.75, load: 14.0, skin: 0.0 };
+        let grid = Grid { step: 7.8, reach: 4.8, inset: 0.75, load: 19.0, skin: 0.0 };
         for (f, row) in frame::frame(&floors, &grid).iter().enumerate() {
             m.storey = f as i32;
             frame::raise(m, Mat::Concrete, row, floors[f].z, floors[f].h, 0.3, floors.len() >= 9);

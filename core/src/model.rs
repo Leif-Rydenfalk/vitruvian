@@ -239,8 +239,9 @@ pub struct Model {
     /// Land that belongs to the building, for setting it among others.
     pub lot: Option<[f64; 4]>,
     pub walks: Vec<(&'static str, Vec<V2>)>,
-    /// Firm ground above the street: four corners and a height.
-    pub firm: Vec<([V2; 4], f64)>,
+    /// Firm ground above the street: four corners, a height, and whether what
+    /// stands there is a building of its own.
+    pub firm: Vec<([V2; 4], f64, bool)>,
     /// Keep the plan where the details are left out.
     pub plain: bool,
     marks: Vec<usize>,
@@ -755,9 +756,9 @@ impl Model {
         }
     }
     /// Firm ground above the street, such as a terrace cut in rock.
-    pub fn bedrock(&mut self, x0: f64, y0: f64, x1: f64, y1: f64, z: f64) {
+    pub fn bedrock(&mut self, x0: f64, y0: f64, x1: f64, y1: f64, z: f64, own: bool) {
         let c = [self.world(p2(x0, y0)), self.world(p2(x1, y0)), self.world(p2(x1, y1)), self.world(p2(x0, y1))];
-        self.firm.push((c, self.base.z + z));
+        self.firm.push((c, self.base.z + z, own));
     }
     pub fn link(&mut self, a: usize, b: usize, x: f64, y: f64, width: f64) {
         let at = self.world(p2(x, y));
