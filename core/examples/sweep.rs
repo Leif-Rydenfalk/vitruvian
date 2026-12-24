@@ -438,6 +438,27 @@ fn main() {
             println!("  {}", s);
         }
     }
+    // Entries that have been mended. The list is meant to shrink, so they are
+    // named here for the next hand to take out of it.
+    let mut gone: Vec<String> = Vec::new();
+    for k in KNOWN.iter() {
+        for (n, t) in types.iter().enumerate() {
+            if k.0 != *t {
+                continue;
+            }
+            for i in 0..TESTS.len() {
+                if TESTS[i].id == k.1 && grid[n][i] != FAILED {
+                    gone.push(format!("(\"{}\", \"{}\"), now {}", k.0, k.1, inspect::state_word(grid[n][i])));
+                }
+            }
+        }
+    }
+    if !gone.is_empty() {
+        println!("\nListed faults that this share no longer finds, to take out of the list:");
+        for s in gone.iter() {
+            println!("  {}", s);
+        }
+    }
     if bad.into_inner() > 0 || !news.is_empty() {
         std::process::exit(1);
     }

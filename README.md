@@ -82,6 +82,7 @@ It leaves out special districts, split zones, historic districts, parking, shops
 - **Cities**: a Shenzhen district with viaducts, traffic lights, footbridges, urban villages and parks. There are also villages, a walled town and a modern city.
 - **Other types**: apartments, offices, hotels, schools, hospitals, medieval, Roman and Chinese houses, temples, a cathedral, castles, yurts, domes and a stadium. Seven types come in any of 20 historical styles.
 - **Rules**: [rules with their sources](docs/rules.md), measured on the finished model. A few are marked as conventions, because I found no primary source.
+- **A second opinion**: [the inspector](docs/inspect.md) does not trust the generator. It reads the finished model alone and measures the plan, the solid and every number the generator reported about itself, with a place and a size for each finding: `vitruvian inspect house seed=1`. What it still finds is listed, by name and count, in [known faults](docs/known-faults.md).
 - **Living**: a simulated day in a house. People sleep, cook, work and swim, and walk between rooms through the doors and stairs of the plan. Their habits are assumed.
 - **Ideas**: a wall of variations that keeps whatever you have fixed.
 - **Photo mode**: when the view rests, a path tracer renders it with real light. It needs a browser with WebGPU.
