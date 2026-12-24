@@ -1812,6 +1812,9 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
         // that faces it, among those whose camera point stands in the open:
         // inside no block and inside no yard.
         let mut pick = (-1.0e18, p2(0.0, 0.0), p2(0.0, 0.0), 0.0);
+        // Standing in the open is the one rule that cannot be given up. If
+        // no side has houses across the way, the best open side is used.
+        let mut loose = (-1.0e18, p2(0.0, 0.0), p2(0.0, 0.0), 0.0);
         // A ring city's sides are the short pieces its arcs are drawn with,
         // so the camera asks for a side that runs round the ring, not one
         // that runs across it.
@@ -1846,7 +1849,7 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
                 // that was built on, which rules out standing at the edge of
                 // a square, or at the edge of the town looking at nothing.
                 let over = l.flat(l.l * 0.3, gap + max(b.main, b.street) * 0.55 + 2.5);
-                let swim = l.flat(l.l * 0.3, gap + b.water + b.quay + 3.0);
+                let swim = l.flat(l.l * 0.3, gap + b.water + b.quay * 1.6 + 4.0);
                 let (mut facing, mut onwater) = (false, false);
                 for &j in built.iter() {
                     if j == i {
@@ -1859,9 +1862,6 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
                         onwater = true;
                     }
                 }
-                if !facing && !onwater {
-                    continue;
-                }
                 // Long straight sides make the best streets. Round a ring
                 // city, the sides that follow the ring do.
                 let mut score = min(l.l, 46.0) - away * 0.06;
@@ -1873,15 +1873,20 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
                 if onwater {
                     score += 55.0;
                 }
-                if score > pick.0 {
-                    pick = (score, here, l.flat(l.l + 50.0, gap), lift_of(&t, ring));
+                let shot = (score, here, l.flat(l.l + 50.0, gap), lift_of(&t, ring));
+                if score > loose.0 {
+                    loose = shot;
+                }
+                if (facing || onwater) && score > pick.0 {
+                    pick = shot;
                 }
             }
         }
-        if pick.0 > -1.0e17 {
-            let from = t.at(pick.1);
-            let look = t.at(pick.2);
-            let up = pick.3;
+        let won = if pick.0 > -1.0e17 { pick } else { loose };
+        if won.0 > -1.0e17 {
+            let from = t.at(won.1);
+            let look = t.at(won.2);
+            let up = won.3;
             m.fact(
                 "Camera",
                 format!("{},{},{},{},{},{},{}", round1(from.x), round1(from.y), round1(up + 1.65), round1(look.x), round1(look.y), round1(up + max(7.0, min(high * 0.62, 26.0))), 64),
