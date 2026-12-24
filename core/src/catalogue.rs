@@ -475,8 +475,10 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
     if m.lod > 0 {
         return t;
     }
-    // Neighbours, each designed in its turn, seen from outside.
+    // Neighbours, each designed in its turn, seen from outside. The lot
+    // itself is taken, so that nothing is built over the house.
     let mut taken: Vec<[f64; 4]> = Vec::new();
+    taken.push([s.west - 1.0, s.street, s.east + 1.0, s.north + 1.0]);
     let mut left = s.west - 9.0;
     let mut right = s.east + 9.0;
     for i in 0..5 {
@@ -495,7 +497,24 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
             right += q.w;
         }
         let set = rng.range(6.0, 10.0) + q.d / 2.0 + 6.2;
-        let y = if up { s.road(x) + set } else { s.road(x) - set };
+        let mut x = x;
+        let mut y = if up { s.road(x) + set } else { s.road(x) - set };
+        // No neighbour may stand where another one stands. The offsets of
+        // the street used to put two houses in one place, where their roofs
+        // and walls ran through each other. Each is moved along the street
+        // until its lot is free, with 1.5 m between.
+        for _ in 0..10 {
+            let mut clash = false;
+            for r in taken.iter() {
+                clash = clash || (x - q.w / 2.0 < r[2] + 1.5 && r[0] - 1.5 < x + q.w / 2.0
+                    && y - q.d / 2.0 < r[3] + 1.5 && r[1] - 1.5 < y + q.d / 2.0);
+            }
+            if !clash {
+                break;
+            }
+            x += q.w + 3.0;
+            y = if up { s.road(x) + set } else { s.road(x) - set };
+        }
         m.place(x, y, 0.0, if up { rng.range(-0.05, 0.05) } else { PI + rng.range(-0.05, 0.05) });
         m.tint = rng.range(-60.0, 60.0) as i8;
         far_house(m, &look, &nb, &q, rng);

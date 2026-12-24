@@ -246,7 +246,8 @@ fn main() {
     let (next, lines, bad) = (AtomicUsize::new(0), Mutex::new(Vec::new()), AtomicUsize::new(0));
     // Per job: the type, the request, the state of every test, and the first
     // findings, so that the log says what went wrong and where.
-    let rows: Mutex<Vec<(&'static str, String, Vec<u8>, Vec<usize>, String, u128)>> = Mutex::new(Vec::new());
+    // The last two are the milliseconds spent building and inspecting.
+    let rows: Mutex<Vec<(&'static str, String, Vec<u8>, Vec<usize>, String, u128, u128)>> = Mutex::new(Vec::new());
     std::thread::scope(|s| {
         for _ in 0..std::thread::available_parallelism().map_or(2, |n| n.get()) {
             s.spawn(|| loop {
@@ -260,7 +261,9 @@ fn main() {
                         lines.lock().expect("no panic while held").push(format!("{} PANIC", job.name));
                     }
                     Ok(m) => {
+                        let look = Instant::now();
                         let found = inspect::inspect(&m);
+                        let look = look.elapsed().as_millis();
                         let mut state = Vec::new();
                         let mut failed = Vec::new();
                         for sc in found.scores.iter() {
@@ -294,7 +297,7 @@ fn main() {
                         for note in found.notes.iter() {
                             say.push_str(&format!("    note: {}\n", note));
                         }
-                        rows.lock().expect("no panic while held").push((job.id, job.name.clone(), state, failed, say, ms));
+                        rows.lock().expect("no panic while held").push((job.id, job.name.clone(), state, failed, say, ms, look));
                     }
                 }
             });
@@ -312,10 +315,15 @@ fn main() {
     let mut grid: Vec<Vec<u8>> = Vec::new();
     let mut counts: Vec<Vec<usize>> = Vec::new();
     let mut spent: Vec<u128> = Vec::new();
+    // What the inspector itself took on each build, to say how much the
+    // measuring costs beside the designing.
+    let mut looks: Vec<u128> = Vec::new();
+    let mut every: Vec<u128> = Vec::new();
     for t in types.iter() {
         let mut state = vec![NEVER; TESTS.len()];
         let mut count = vec![0; TESTS.len()];
         let mut ms = 0;
+        let mut look = 0;
         for r in rows.iter() {
             if r.0 != *t {
                 continue;
@@ -323,6 +331,10 @@ fn main() {
             if r.5 > ms {
                 ms = r.5;
             }
+            if r.6 > look {
+                look = r.6;
+            }
+            every.push(r.6);
             for i in 0..TESTS.len() {
                 if rank(r.2[i]) > rank(state[i]) {
                     state[i] = r.2[i];
@@ -333,6 +345,7 @@ fn main() {
         grid.push(state);
         counts.push(count);
         spent.push(ms);
+        looks.push(look);
     }
 
     let mut o = String::new();
@@ -359,7 +372,28 @@ fn main() {
                 ran += 1;
             }
         }
-        o.push_str(&format!("{} {:>4}  {} ms\n", row, ran, spent[n]));
+        o.push_str(&format!("{} {:>4}  {} ms built, {} ms measured\n", row, ran, spent[n], looks[n]));
+    }
+
+    // What the measuring cost: the middle and the worst of every build.
+    for x in 1..every.len() {
+        let mut y = x;
+        while y > 0 && every[y - 1] > every[y] {
+            let keep = every[y - 1];
+            every[y - 1] = every[y];
+            every[y] = keep;
+            y -= 1;
+        }
+    }
+    if !every.is_empty() {
+        let mid = every[every.len() / 2];
+        let worst = every[every.len() - 1];
+        let mut whole = 0;
+        for v in every.iter() {
+            whole += *v;
+        }
+        o.push_str(&format!("\nThe inspector took {} ms in the middle and {} ms at worst, {} ms over {} builds\n",
+            mid, worst, whole, every.len()));
     }
 
     // How much each rule was looked at, over the types of this share.
