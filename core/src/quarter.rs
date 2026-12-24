@@ -1620,11 +1620,19 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
     let hall = m.space("mall", q.xa, -MALL / 2.0, q.xb, MALL / 2.0, clear, 0.0, false);
     m.check("se.exit.passage", MALL / 2.0 - VOID / 2.0, 1.2, false);
     m.check("corridor.width", MALL / 2.0 - VOID / 2.0, 1.118, false);
-    // The two ends of the mall are its main doors.
+    // The two ends of the mall are its main doors: a glazed screen with two
+    // pairs of doors in it. The doors used to be recorded 2.4 m apart with
+    // nothing drawn at the end of the mall at all, so each of them named an
+    // opening that the plan did not have, and two openings 3.6 m wide 2.4 m
+    // apart would have run into one another.
     if f == 0 {
-        for (x, _) in [(q.xa, 0), (q.xb, 1)] {
-            way(m, hall, OUTSIDE, x, 0.0, 3.6);
-            way(m, hall, OUTSIDE, x, 2.4, 3.6);
+        for x in [q.xa, q.xb] {
+            way(m, hall, OUTSIDE, x, -2.6, 3.6);
+            way(m, hall, OUTSIDE, x, 2.6, 3.6);
+            if m.lod == 0 {
+                let gates = vec![door(MALL / 2.0 - 2.6, 3.6, 2.6), door(MALL / 2.0 + 2.6, 3.6, 2.6)];
+                m.wall(Kind::CurtainWall, Mat::Glass, p2(x, -MALL / 2.0), p2(x, MALL / 2.0), z, clear, 0.2, &gates);
+            }
         }
     }
     // The cores of this storey, to join to the ones below.
@@ -2136,11 +2144,20 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
             // through the mall to the street, which is a fault of its own and is
             // not covered up here with a door to the open air five floors up.
             if i < under.len() {
-                m.link(s, under[i].0, *x + 1.7, (sa + sb) / 2.0, 1.25);
-                m.link(lb, under[i].1, *x + 4.8, (sa + sb) / 2.0, 1.25);
+                // At the door of the stair and not in the middle of it: the
+                // floor below is laid out the same way, so a point on the
+                // door line lies in the room below as well as in this one.
+                m.link(s, under[i].0, *x + 1.7, edge, 1.25);
+                m.link(lb, under[i].1, *x + 4.8, edge, 1.25);
             }
             here.push((s, lb));
         }
+    } else {
+        // A floor that leans on the shafts has no stair of its own to hand to
+        // the floor above it, so it hands it the corridor: a tower standing
+        // on this floor comes down its own stair into that corridor, and out
+        // over a bridge from there.
+        here.push((hall, hall));
     }
     // The units, in the runs that the stairs or the bridges leave free. A
     // bridge only breaks the court side, so the band behind the corridor
@@ -2512,6 +2529,13 @@ fn townhouses(m: &mut Model, d: &Dress, q: &Quarter, z: f64, yc: f64, storeys: u
     let n = max(2.0, (long / 7.4).floor()) as usize;
     let w = long / n as f64;
     let mut top = z;
+    // The houses have a storey of their own for each of their floors. They
+    // used to share the last storey of the block, which put every upper floor
+    // in the same place as the ground floor under it.
+    let first = m.storeys.len() as i32;
+    for f in 0..storeys {
+        m.storeys.push(Storey { level: z + 0.14 + HOME * f as f64, height: HOME });
+    }
     for s in [-1.0, 1.0] {
         let y0 = s * (half + 1.0);
         for i in 0..n {
@@ -2529,7 +2553,7 @@ fn townhouses(m: &mut Model, d: &Dress, q: &Quarter, z: f64, yc: f64, storeys: u
             m.tint = ((i % 3) as f64 * 9.0 - 9.0) as i8;
             let mut below = NONE;
             for f in 0..storeys {
-                m.storey = m.storeys.len() as i32 - 1;
+                m.storey = first + f as i32;
                 let zz = z + 0.14 + HOME * f as f64;
                 let clear = HOME - 0.3;
                 let hall = m.space("hall", 0.2, 0.0, 1.8, deep - 0.2, clear, 0.0, false);
@@ -2838,53 +2862,15 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                 }
             }
             let was = m.seat(0.0, if side > 0.0 { 0.0 } else { 0.0 }, 0.0, if side > 0.0 { 0 } else { 2 });
-            // The stretches of this wing that no tower stands in. A wing is
-            // seated in its own frame, which is turned about on the south
-            // side, so a tower's place is turned about with it.
-            let mut hold: Vec<(f64, f64)> = Vec::new();
-            for sp in spots.iter() {
-                if sp.1 * side <= 0.0 {
-                    continue;
-                }
-                let (h0, h1) = (side * (sp.0 - tower_half), side * (sp.0 + tower_half));
-                hold.push((min(h0, h1) - 0.6, max(h0, h1) + 0.6));
-            }
-            for i in 1..hold.len() {
-                let mut j = i;
-                while j > 0 && hold[j - 1].0 > hold[j].0 {
-                    let swap = hold[j - 1];
-                    hold[j - 1] = hold[j];
-                    hold[j] = swap;
-                    j -= 1;
-                }
-            }
-            let mut spans: Vec<(f64, f64)> = Vec::new();
-            let mut at = q.xa - 3.0;
-            for h in hold.iter() {
-                if h.0 - at > 12.0 {
-                    spans.push((at, h.0));
-                }
-                at = max(at, h.1);
-            }
-            if q.xb + 3.0 - at > 12.0 {
-                spans.push((at, q.xb + 3.0));
-            }
             if m.lod == 0 {
                 // The wall that faces the court, with the gallery behind it.
                 // It is cut where a bridge crosses it to a core shaft: the
                 // bands are measured from the end the wall starts at, and
-                // only the shafts that a stretch of this wing bridges are
-                // counted, so that the wall is not opened where no bridge
-                // comes.
+                // only the shafts that the floor bridges are counted, so that
+                // the wall is not opened where no bridge comes.
                 let mut gaps: Vec<(f64, f64)> = Vec::new();
                 for (bx, _) in mine.iter() {
-                    let mut served = false;
-                    for sp in spans.iter() {
-                        if *bx >= sp.0 + 2.0 && *bx <= sp.1 - 4.4 {
-                            served = true;
-                        }
-                    }
-                    if !served {
+                    if *bx < q.xa - 1.0 || *bx > q.xb - 1.4 {
                         continue;
                     }
                     gaps.push((q.xb + 3.0 - (*bx + 3.3), q.xb + 3.0 - (*bx + 0.5)));
@@ -2893,9 +2879,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                 let _ = fr;
             }
             let under = if side > 0.0 { &mut north_under } else { &mut south_under };
-            for sp in spans.iter() {
-                capped += block_floor(m, &d, [sp.0, a, sp.1, b], lv.0, clear, lv.1, lv.2, last, u > 0, &mine, under, rng);
-            }
+            capped += block_floor(m, &d, [q.xa - 3.0, a, q.xb + 3.0, b], lv.0, clear, lv.1, lv.2, last, u > 0, &mine, under, rng);
             m.frame = was;
         }
     }
@@ -3067,24 +3051,36 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
         let mut tall_under: Vec<(usize, usize)> = Vec::new();
         let hotel = p[6] != 1;
         let half = tower_half;
-        let far = least_reach(&q.out, s.0 - half, s.0 + half, s.1 > 0.0) - 0.5;
-        let (ya, yb) = if s.1 > 0.0 {
-            (max(yc, far - 22.0), far)
-        } else if s.1 < 0.0 {
-            (-far, -max(yc, far - 22.0))
+        let wing = s.1 != 0.0;
+        // A tower on a wing stands on top of it and in the same band, so that
+        // its corridor sits over the corridor below and its own stair comes
+        // down into it: that corridor is the way out of the tower, over a
+        // bridge to a core shaft. It is seated like the wing, turned about on
+        // the south side. A tower over the court stands on its own: no deeper
+        // than two rooms and a corridor, or its far rooms sit a plant room
+        // away from a stair.
+        let (tx, ya, yb) = if wing {
+            let wf = least_reach(&q.out, q.xa + 1.0, q.xb - 1.0, s.1 > 0.0) - 0.45;
+            (s.1 * s.0, yc, min(wf, serve))
         } else {
-            // A tower over the court is a tower: no deeper than two rooms and
-            // a corridor, or its far rooms sit a plant room away from a stair.
             let h = min(yc - 1.0, 11.0);
-            (-h, h)
+            (s.0, -h, h)
         };
+        if wing {
+            tall_under = if s.1 > 0.0 { north_under.clone() } else { south_under.clone() };
+        }
+        let seat = m.seat(0.0, 0.0, 0.0, if s.1 < 0.0 { 2 } else { 0 });
         let mut zz = z;
         let high = max(2.0, floors as f64 / 3.0) as usize;
         for f in 0..high {
             let rise = OFFICE;
-            m.storey = m.storeys.len() as i32 - 1;
+            // Each floor of a tower is a storey of its own. They used to
+            // share the last one, which made every room of every floor stand
+            // in the same place as the rooms of all the others.
+            m.storey = m.storeys.len() as i32;
+            m.storeys.push(Storey { level: zz, height: rise });
             let shrink = if p[6] == 3 { (f / 4) as f64 * 1.6 } else { 0.0 };
-            let r = [s.0 - half + shrink, ya + shrink * 0.5, s.0 + half - shrink, yb - shrink * 0.5];
+            let r = [tx - half + shrink, ya + shrink * 0.5, tx + half - shrink, yb - shrink * 0.5];
             if r[2] - r[0] < 12.0 || r[3] - r[1] < 10.0 {
                 break;
             }
@@ -3107,10 +3103,11 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
         }
         if m.lod == 0 {
             m.el(Kind::Roof, "tower roof");
-            m.cube(d.roof, s.0 - half, ya, zz - 0.3, s.0 + half, yb, zz);
+            m.cube(d.roof, tx - half, ya, zz - 0.3, tx + half, yb, zz);
             m.el(Kind::Ornament, "plant screen");
-            m.rail(d.metal, p2(s.0 - half, ya), p2(s.0 + half, ya), zz, 2.2, 0.5);
+            m.rail(d.metal, p2(tx - half, ya), p2(tx + half, ya), zz, 2.2, 0.5);
         }
+        m.frame = seat;
         top = max(top, zz);
         let _ = k;
     }
