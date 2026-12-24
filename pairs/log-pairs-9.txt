@@ -1,0 +1,20 @@
+canton 46686 ms 
+marina-bay 90365 ms 
+bodiam 53671 ms 
+harbin 22661 ms 
+brasilia 22168 ms 
+disney 31605 ms 
+room-changi 32342 ms 
+room-seattle 26220 ms 
+room-kimbell 26546 ms 
+room-leeza-atrium 22231 ms 
+room-arctic 24901 ms 
+city-umea-utopia 59374 ms struct.path,struct.beam,struct.floor
+merge-0-1 71521 ms 
+merge-1-4 34529 ms 
+merge-3-0 35444 ms 
+merge-4-3 31449 ms 
+merge-5-6 35844 ms 
+merge-8-1 58079 ms 
+merge-9-7 53892 ms 
+merge-11-5 36427 ms 

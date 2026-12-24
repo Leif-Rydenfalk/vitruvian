@@ -1,0 +1,3 @@
+tower-joined 2600 ms
+rules 1280 ms
+worker ok

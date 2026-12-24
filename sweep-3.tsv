@@ -1,0 +1,385 @@
+type	rule	state	findings
+farmhouse	room.overlap	passed	0
+farmhouse	room.inside	passed	0
+farmhouse	room.area	passed	0
+farmhouse	wall.closed	passed	0
+farmhouse	door.wall	failed	7
+farmhouse	door.between	passed	0
+farmhouse	door.clear	failed	50
+farmhouse	room.reach	passed	0
+farmhouse	stair.ends	passed	0
+farmhouse	stair.head	failed	5
+farmhouse	floor.guard	passed	0
+farmhouse	window.wall	passed	0
+farmhouse	window.air	passed	0
+farmhouse	roof.over	passed	0
+farmhouse	furnish.room	failed	6
+farmhouse	part.stands	failed	9
+farmhouse	slab.bears	failed	6
+farmhouse	furnish.floor	failed	1
+farmhouse	furnish.clash	failed	261
+farmhouse	face.flicker	failed	304
+farmhouse	say.door	failed	2
+farmhouse	say.stair	failed	4
+farmhouse	say.corridor	not applicable	0
+farmhouse	say.height	passed	0
+terrace	room.overlap	passed	0
+terrace	room.inside	passed	0
+terrace	room.area	passed	0
+terrace	wall.closed	passed	0
+terrace	door.wall	passed	0
+terrace	door.between	passed	0
+terrace	door.clear	passed	0
+terrace	room.reach	passed	0
+terrace	stair.ends	passed	0
+terrace	stair.head	passed	0
+terrace	floor.guard	passed	0
+terrace	window.wall	passed	0
+terrace	window.air	passed	0
+terrace	roof.over	passed	0
+terrace	furnish.room	passed	0
+terrace	part.stands	passed	0
+terrace	slab.bears	passed	0
+terrace	furnish.floor	passed	0
+terrace	furnish.clash	passed	0
+terrace	face.flicker	passed	0
+terrace	say.door	passed	0
+terrace	say.stair	failed	6
+terrace	say.corridor	not applicable	0
+terrace	say.height	passed	0
+hospital	room.overlap	passed	0
+hospital	room.inside	passed	0
+hospital	room.area	passed	0
+hospital	wall.closed	passed	0
+hospital	door.wall	passed	0
+hospital	door.between	failed	10
+hospital	door.clear	passed	0
+hospital	room.reach	passed	0
+hospital	stair.ends	passed	0
+hospital	stair.head	failed	14
+hospital	floor.guard	passed	0
+hospital	window.wall	passed	0
+hospital	window.air	passed	0
+hospital	roof.over	not applicable	0
+hospital	furnish.room	passed	0
+hospital	part.stands	passed	0
+hospital	slab.bears	passed	0
+hospital	furnish.floor	passed	0
+hospital	furnish.clash	failed	58
+hospital	face.flicker	failed	2406
+hospital	say.door	failed	1
+hospital	say.stair	passed	0
+hospital	say.corridor	failed	1
+hospital	say.height	passed	0
+tower-round	room.overlap	passed	0
+tower-round	room.inside	passed	0
+tower-round	room.area	passed	0
+tower-round	wall.closed	passed	0
+tower-round	door.wall	failed	24
+tower-round	door.between	passed	0
+tower-round	door.clear	failed	833
+tower-round	room.reach	passed	0
+tower-round	stair.ends	passed	0
+tower-round	stair.head	failed	31
+tower-round	floor.guard	passed	0
+tower-round	window.wall	passed	0
+tower-round	window.air	passed	0
+tower-round	roof.over	not applicable	0
+tower-round	furnish.room	failed	2
+tower-round	part.stands	passed	0
+tower-round	slab.bears	passed	0
+tower-round	furnish.floor	passed	0
+tower-round	furnish.clash	failed	171
+tower-round	face.flicker	failed	2125
+tower-round	say.door	passed	0
+tower-round	say.stair	passed	0
+tower-round	say.corridor	not applicable	0
+tower-round	say.height	passed	0
+pantheon	room.overlap	not applicable	0
+pantheon	room.inside	not applicable	0
+pantheon	room.area	not applicable	0
+pantheon	wall.closed	not applicable	0
+pantheon	door.wall	not applicable	0
+pantheon	door.between	not applicable	0
+pantheon	door.clear	not applicable	0
+pantheon	room.reach	not applicable	0
+pantheon	stair.ends	not applicable	0
+pantheon	stair.head	not applicable	0
+pantheon	floor.guard	not applicable	0
+pantheon	window.wall	not applicable	0
+pantheon	window.air	not applicable	0
+pantheon	roof.over	not applicable	0
+pantheon	furnish.room	not applicable	0
+pantheon	part.stands	passed	0
+pantheon	slab.bears	passed	0
+pantheon	furnish.floor	not applicable	0
+pantheon	furnish.clash	not applicable	0
+pantheon	face.flicker	failed	2406
+pantheon	say.door	not applicable	0
+pantheon	say.stair	not applicable	0
+pantheon	say.corridor	not applicable	0
+pantheon	say.height	not applicable	0
+byzantine	room.overlap	not applicable	0
+byzantine	room.inside	not applicable	0
+byzantine	room.area	not applicable	0
+byzantine	wall.closed	passed	0
+byzantine	door.wall	not applicable	0
+byzantine	door.between	not applicable	0
+byzantine	door.clear	not applicable	0
+byzantine	room.reach	not applicable	0
+byzantine	stair.ends	not applicable	0
+byzantine	stair.head	not applicable	0
+byzantine	floor.guard	not applicable	0
+byzantine	window.wall	not applicable	0
+byzantine	window.air	not applicable	0
+byzantine	roof.over	not applicable	0
+byzantine	furnish.room	not applicable	0
+byzantine	part.stands	passed	0
+byzantine	slab.bears	passed	0
+byzantine	furnish.floor	not applicable	0
+byzantine	furnish.clash	not applicable	0
+byzantine	face.flicker	passed	0
+byzantine	say.door	not applicable	0
+byzantine	say.stair	not applicable	0
+byzantine	say.corridor	not applicable	0
+byzantine	say.height	not applicable	0
+step-pyramid	room.overlap	not applicable	0
+step-pyramid	room.inside	not applicable	0
+step-pyramid	room.area	not applicable	0
+step-pyramid	wall.closed	passed	0
+step-pyramid	door.wall	not applicable	0
+step-pyramid	door.between	not applicable	0
+step-pyramid	door.clear	not applicable	0
+step-pyramid	room.reach	not applicable	0
+step-pyramid	stair.ends	failed	24
+step-pyramid	stair.head	passed	0
+step-pyramid	floor.guard	not applicable	0
+step-pyramid	window.wall	not applicable	0
+step-pyramid	window.air	not applicable	0
+step-pyramid	roof.over	not applicable	0
+step-pyramid	furnish.room	not applicable	0
+step-pyramid	part.stands	passed	0
+step-pyramid	slab.bears	not applicable	0
+step-pyramid	furnish.floor	not applicable	0
+step-pyramid	furnish.clash	not applicable	0
+step-pyramid	face.flicker	passed	0
+step-pyramid	say.door	not applicable	0
+step-pyramid	say.stair	not applicable	0
+step-pyramid	say.corridor	not applicable	0
+step-pyramid	say.height	not applicable	0
+castle-japan	room.overlap	not applicable	0
+castle-japan	room.inside	not applicable	0
+castle-japan	room.area	not applicable	0
+castle-japan	wall.closed	failed	12
+castle-japan	door.wall	not applicable	0
+castle-japan	door.between	not applicable	0
+castle-japan	door.clear	not applicable	0
+castle-japan	room.reach	not applicable	0
+castle-japan	stair.ends	failed	18
+castle-japan	stair.head	failed	2
+castle-japan	floor.guard	not applicable	0
+castle-japan	window.wall	not applicable	0
+castle-japan	window.air	not applicable	0
+castle-japan	roof.over	not applicable	0
+castle-japan	furnish.room	not applicable	0
+castle-japan	part.stands	passed	0
+castle-japan	slab.bears	failed	12
+castle-japan	furnish.floor	not applicable	0
+castle-japan	furnish.clash	not applicable	0
+castle-japan	face.flicker	failed	784
+castle-japan	say.door	not applicable	0
+castle-japan	say.stair	not applicable	0
+castle-japan	say.corridor	not applicable	0
+castle-japan	say.height	not applicable	0
+igloo	room.overlap	not applicable	0
+igloo	room.inside	not applicable	0
+igloo	room.area	not applicable	0
+igloo	wall.closed	not applicable	0
+igloo	door.wall	not applicable	0
+igloo	door.between	not applicable	0
+igloo	door.clear	not applicable	0
+igloo	room.reach	not applicable	0
+igloo	stair.ends	not applicable	0
+igloo	stair.head	not applicable	0
+igloo	floor.guard	not applicable	0
+igloo	window.wall	not applicable	0
+igloo	window.air	not applicable	0
+igloo	roof.over	not applicable	0
+igloo	furnish.room	not applicable	0
+igloo	part.stands	passed	0
+igloo	slab.bears	not applicable	0
+igloo	furnish.floor	not applicable	0
+igloo	furnish.clash	not applicable	0
+igloo	face.flicker	not applicable	0
+igloo	say.door	not applicable	0
+igloo	say.stair	not applicable	0
+igloo	say.corridor	not applicable	0
+igloo	say.height	not applicable	0
+windmill	room.overlap	not applicable	0
+windmill	room.inside	not applicable	0
+windmill	room.area	not applicable	0
+windmill	wall.closed	not applicable	0
+windmill	door.wall	not applicable	0
+windmill	door.between	not applicable	0
+windmill	door.clear	not applicable	0
+windmill	room.reach	not applicable	0
+windmill	stair.ends	not applicable	0
+windmill	stair.head	not applicable	0
+windmill	floor.guard	not applicable	0
+windmill	window.wall	not applicable	0
+windmill	window.air	not applicable	0
+windmill	roof.over	not applicable	0
+windmill	furnish.room	not applicable	0
+windmill	part.stands	passed	0
+windmill	slab.bears	failed	6
+windmill	furnish.floor	passed	0
+windmill	furnish.clash	passed	0
+windmill	face.flicker	passed	0
+windmill	say.door	not applicable	0
+windmill	say.stair	not applicable	0
+windmill	say.corridor	not applicable	0
+windmill	say.height	not applicable	0
+bridge	room.overlap	not applicable	0
+bridge	room.inside	not applicable	0
+bridge	room.area	not applicable	0
+bridge	wall.closed	not applicable	0
+bridge	door.wall	not applicable	0
+bridge	door.between	not applicable	0
+bridge	door.clear	not applicable	0
+bridge	room.reach	not applicable	0
+bridge	stair.ends	not applicable	0
+bridge	stair.head	not applicable	0
+bridge	floor.guard	not applicable	0
+bridge	window.wall	not applicable	0
+bridge	window.air	not applicable	0
+bridge	roof.over	not applicable	0
+bridge	furnish.room	not applicable	0
+bridge	part.stands	passed	0
+bridge	slab.bears	passed	0
+bridge	furnish.floor	not applicable	0
+bridge	furnish.clash	passed	0
+bridge	face.flicker	failed	106
+bridge	say.door	not applicable	0
+bridge	say.stair	not applicable	0
+bridge	say.corridor	not applicable	0
+bridge	say.height	not applicable	0
+space-station	room.overlap	not applicable	0
+space-station	room.inside	not applicable	0
+space-station	room.area	not applicable	0
+space-station	wall.closed	not applicable	0
+space-station	door.wall	not applicable	0
+space-station	door.between	not applicable	0
+space-station	door.clear	not applicable	0
+space-station	room.reach	not applicable	0
+space-station	stair.ends	not applicable	0
+space-station	stair.head	not applicable	0
+space-station	floor.guard	not applicable	0
+space-station	window.wall	not applicable	0
+space-station	window.air	not applicable	0
+space-station	roof.over	not applicable	0
+space-station	furnish.room	not applicable	0
+space-station	part.stands	passed	0
+space-station	slab.bears	not applicable	0
+space-station	furnish.floor	not applicable	0
+space-station	furnish.clash	passed	0
+space-station	face.flicker	passed	0
+space-station	say.door	not applicable	0
+space-station	say.stair	not applicable	0
+space-station	say.corridor	not applicable	0
+space-station	say.height	not applicable	0
+interior-chapel	room.overlap	passed	0
+interior-chapel	room.inside	failed	1
+interior-chapel	room.area	failed	2
+interior-chapel	wall.closed	failed	16
+interior-chapel	door.wall	not applicable	0
+interior-chapel	door.between	passed	0
+interior-chapel	door.clear	failed	8
+interior-chapel	room.reach	passed	0
+interior-chapel	stair.ends	not applicable	0
+interior-chapel	stair.head	not applicable	0
+interior-chapel	floor.guard	not applicable	0
+interior-chapel	window.wall	not applicable	0
+interior-chapel	window.air	not applicable	0
+interior-chapel	roof.over	not applicable	0
+interior-chapel	furnish.room	passed	0
+interior-chapel	part.stands	passed	0
+interior-chapel	slab.bears	passed	0
+interior-chapel	furnish.floor	failed	8
+interior-chapel	furnish.clash	failed	4
+interior-chapel	face.flicker	failed	561
+interior-chapel	say.door	not applicable	0
+interior-chapel	say.stair	not applicable	0
+interior-chapel	say.corridor	not applicable	0
+interior-chapel	say.height	not applicable	0
+village-japanese	room.overlap	not applicable	0
+village-japanese	room.inside	not applicable	0
+village-japanese	room.area	not applicable	0
+village-japanese	wall.closed	not applicable	0
+village-japanese	door.wall	not applicable	0
+village-japanese	door.between	not applicable	0
+village-japanese	door.clear	not applicable	0
+village-japanese	room.reach	not applicable	0
+village-japanese	stair.ends	passed	0
+village-japanese	stair.head	passed	0
+village-japanese	floor.guard	not applicable	0
+village-japanese	window.wall	not applicable	0
+village-japanese	window.air	not applicable	0
+village-japanese	roof.over	not applicable	0
+village-japanese	furnish.room	not applicable	0
+village-japanese	part.stands	failed	48
+village-japanese	slab.bears	passed	0
+village-japanese	furnish.floor	passed	0
+village-japanese	furnish.clash	failed	3
+village-japanese	face.flicker	failed	1029
+village-japanese	say.door	not applicable	0
+village-japanese	say.stair	not applicable	0
+village-japanese	say.corridor	not applicable	0
+village-japanese	say.height	not applicable	0
+city	room.overlap	not applicable	0
+city	room.inside	not applicable	0
+city	room.area	not applicable	0
+city	wall.closed	not applicable	0
+city	door.wall	not applicable	0
+city	door.between	not applicable	0
+city	door.clear	not applicable	0
+city	room.reach	not applicable	0
+city	stair.ends	passed	0
+city	stair.head	failed	3
+city	floor.guard	not applicable	0
+city	window.wall	not applicable	0
+city	window.air	not applicable	0
+city	roof.over	not applicable	0
+city	furnish.room	not applicable	0
+city	part.stands	passed	0
+city	slab.bears	passed	0
+city	furnish.floor	passed	0
+city	furnish.clash	failed	99
+city	face.flicker	failed	1203
+city	say.door	not applicable	0
+city	say.stair	not applicable	0
+city	say.corridor	not applicable	0
+city	say.height	not applicable	0
+room-merge	room.overlap	passed	0
+room-merge	room.inside	passed	0
+room-merge	room.area	passed	0
+room-merge	wall.closed	passed	0
+room-merge	door.wall	not applicable	0
+room-merge	door.between	not applicable	0
+room-merge	door.clear	not applicable	0
+room-merge	room.reach	not applicable	0
+room-merge	stair.ends	not applicable	0
+room-merge	stair.head	not applicable	0
+room-merge	floor.guard	not applicable	0
+room-merge	window.wall	passed	0
+room-merge	window.air	passed	0
+room-merge	roof.over	not applicable	0
+room-merge	furnish.room	failed	8
+room-merge	part.stands	passed	0
+room-merge	slab.bears	passed	0
+room-merge	furnish.floor	failed	1
+room-merge	furnish.clash	failed	6
+room-merge	face.flicker	passed	0
+room-merge	say.door	not applicable	0
+room-merge	say.stair	not applicable	0
+room-merge	say.corridor	not applicable	0
+room-merge	say.height	not applicable	0

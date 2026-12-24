@@ -1,0 +1,20 @@
+helix-bridge 20126 ms 
+burj-khalifa 62494 ms 
+himeji 49785 ms 
+saint-basil 25900 ms 
+eden 33421 ms 
+tenerife 29331 ms 
+wangjing 38507 ms 
+room-barajas 37127 ms 
+room-grundtvig 31848 ms 
+room-mercedes 31773 ms 
+room-great-court 36237 ms 
+city-gamla-stan-street 61297 ms 
+city-amsterdam-air 89631 ms 
+merge-0-6 63131 ms 
+merge-2-2 43826 ms 
+merge-3-5 46684 ms 
+merge-5-1 46094 ms 
+merge-6-4 56460 ms 
+merge-9-2 46764 ms 
+merge-11-0 62634 ms struct.path,struct.beam,struct.floor
