@@ -1368,6 +1368,7 @@ fn cellar(m: &mut Model, d: &Dress, q: &Quarter, rng: &mut Rng) {
         m.el(Kind::Wall, "retaining wall");
         let n = max(2.0, ((q.x1 - q.x0) / 1.1).floor()) as usize;
         let (mut first, mut last) = ((0.0, 0.0), (0.0, 0.0));
+        let mut step = (0.0, 0.0);
         for i in 0..n {
             let a = lerp(q.x0, q.x1, i as f64 / n as f64);
             let b = lerp(q.x0, q.x1, (i + 1) as f64 / n as f64);
@@ -1380,15 +1381,25 @@ fn cellar(m: &mut Model, d: &Dress, q: &Quarter, rng: &mut Rng) {
             if first.0 == 0.0 && first.1 == 0.0 {
                 first = (a, up);
                 m.wall(Kind::Wall, Mat::Concrete, p2(a, -dn), p2(a, up), z, CELLAR, 0.35, &[]);
+            } else {
+                // Where the block is wider or narrower than the step before,
+                // the wall turns the corner, so that it closes all the way
+                // round and leaves no open end in the plan.
+                if up != step.0 {
+                    m.wall(Kind::Wall, Mat::Concrete, p2(a, step.0), p2(a, up), z, CELLAR, 0.35, &[]);
+                }
+                if dn != step.1 {
+                    m.wall(Kind::Wall, Mat::Concrete, p2(a, -step.1), p2(a, -dn), z, CELLAR, 0.35, &[]);
+                }
             }
+            step = (up, dn);
             last = (b, up);
             m.wall(Kind::Wall, Mat::Concrete, p2(a, up), p2(b, up), z, CELLAR, 0.35, &[]);
             m.wall(Kind::Wall, Mat::Concrete, p2(b, -dn), p2(a, -dn), z, CELLAR, 0.35, &[]);
             let _ = first;
         }
         if last.0 != 0.0 {
-            let dn = reach(&q.out, last.0 - 0.6, false) - 0.3;
-            m.wall(Kind::Wall, Mat::Concrete, p2(last.0, last.1), p2(last.0, -dn), z, CELLAR, 0.35, &[]);
+            m.wall(Kind::Wall, Mat::Concrete, p2(last.0, last.1), p2(last.0, -step.1), z, CELLAR, 0.35, &[]);
         }
     }
     let hall = m.space("parking aisle", xa, -MALL / 2.0 - 1.0, xb, MALL / 2.0 + 1.0, clear, 0.0, false);
@@ -1980,13 +1991,14 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
         }
         let lb = m.space("lift lobby", *x + 3.5, sa + 0.2, *x + 6.2, sb - 2.1, clear, 0.0, false);
         way(m, hall, lb, *x + 4.8, edge, 1.25);
-        // The flight and the lift join this floor to the one below it. On the
-        // lowest floor of the block the stair is the way out.
+        // The flight and the lift join this floor to the one below it. The
+        // lowest floor of a block above the mall is joined to nothing: its
+        // stairs stand over the mall roof and are not drawn going down
+        // through the mall to the street, which is a fault of its own and is
+        // not covered up here with a door to the open air five floors up.
         if i < under.len() {
             m.link(s, under[i].0, *x + 1.7, (sa + sb) / 2.0, 1.25);
             m.link(lb, under[i].1, *x + 4.8, (sa + sb) / 2.0, 1.25);
-        } else if !down {
-            m.link(s, OUTSIDE, *x + 1.7, sa, 1.25);
         }
         here.push((s, lb));
     }
