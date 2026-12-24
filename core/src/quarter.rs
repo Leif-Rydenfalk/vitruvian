@@ -1591,8 +1591,11 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
         let mut svc: Vec<(f64, f64, usize)> = Vec::new();
         for x in q.cores.iter() {
             let (stair, lobby) = core(m, d, *x, side, z, clear, RISE, last, f == 0, true, q.mall);
-            way(m, hall, stair, *x - 2.5, side * MALL / 2.0, 1.25);
-            way(m, hall, lobby, *x + 1.4, side * MALL / 2.0, 1.3);
+            // The core is seated in its own frame, which is turned about on
+            // the south side of the mall, so its two doors are at x minus or
+            // plus these, with the side, and not always to the same hand.
+            way(m, hall, stair, *x - side * 2.45, side * MALL / 2.0, 1.25);
+            way(m, hall, lobby, *x + side * 1.9, side * MALL / 2.0, 1.3);
             m.check("se.exit.door", 1.25, 1.15, false);
             // The flight and the lift go down to the storey below, which is
             // the way out of every floor above the mall.
@@ -1612,7 +1615,7 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
             }
             let (y0, y1) = if side > 0.0 { (a, b) } else { (-b, -a) };
             let gl = m.space("goods lobby", *x - 3.4, y0, *x + 3.4, y1, clear, 0.0, false);
-            way(m, lobby, gl, *x + 1.4, side * a, 1.4);
+            way(m, lobby, gl, *x + side * 1.4, side * a, 1.4);
             m.check("se.exit.passage", 1.4, 1.2, false);
             svc.push((*x - 3.4, *x + 3.4, gl));
             if m.lod == 0 {
@@ -2667,8 +2670,8 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                 for (k, cx) in q.cores.iter().enumerate() {
                     let (stair, lobby) = core(m, &d, *cx, side, lv.0, clear, lv.1, last, true, false, mall);
                     if k < below.len() {
-                        m.link(stair, below[k].0, *cx - 2.45, side * (MALL / 2.0 + 3.3), 1.1);
-                        m.link(lobby, below[k].1, *cx + 1.9, side * (MALL / 2.0 + 3.3), 1.3);
+                        m.link(stair, below[k].0, *cx - side * 2.45, side * (MALL / 2.0 + 3.3), 1.1);
+                        m.link(lobby, below[k].1, *cx + side * 1.9, side * (MALL / 2.0 + 3.3), 1.3);
                     }
                     if last {
                         // The top of the shaft is roofed over, since there is
@@ -2682,7 +2685,9 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                         }
                     }
                     here.push((stair, lobby));
-                    mine.push((*cx, lobby));
+                    // In the frame of the wing the shaft stands at this x,
+                    // which is the far side of the court on the south.
+                    mine.push((side * *cx, lobby));
                 }
                 if side > 0.0 {
                     north_core = here;
