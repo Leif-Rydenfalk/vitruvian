@@ -496,7 +496,7 @@ pub fn raise(m: &mut Model, st: &Style, h: &Home, p: &Plans, rng: &mut Rng) -> f
     let n = p.floors.len();
     let hh = h.high;
     // Deep enough for the beams of a wide room, if the storey has the height.
-    let slab = limit(hh - 2.5, 0.28, 0.38);
+    let slab = limit(hh - 2.4, 0.28, 0.38);
     let clear = hh - slab;
     let base = if h.look == Look::Roman || h.look == Look::Medieval { 0.15 } else { 0.35 };
     let (x0, y0, x1, y1) = (-p.w / 2.0, -p.d / 2.0, p.w / 2.0, p.d / 2.0);

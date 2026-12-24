@@ -171,7 +171,7 @@ pub fn shape(wide: f64, bays: usize, plan: usize) -> Shape {
     Shape {
         bays, choir, nw, aw, bay, h,
         ah: if hall { h * 0.94 } else { h * 0.38 },
-        arc: h * 0.44, tri: h * 0.13, spr: h * 0.72, wall: limit(max(nw * 0.07, h / 17.0), 0.9, 2.4), wf,
+        arc: h * 0.44, tri: h * 0.13, spr: h * 0.72, wall: limit(max(nw * 0.07, h / 14.0), 0.9, 2.4), wf,
         xn0, xn1, xc1, xq1,
         arm: nw * 0.95,
         chapels: if plan == 4 { 7 } else { 5 },

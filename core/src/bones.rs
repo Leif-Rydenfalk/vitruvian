@@ -240,7 +240,7 @@ fn bay(p: V2, u: V2, v: V2, runs: &[Run]) -> Option<Bay> {
     for d in [u, v] {
         for s in between(p, d, runs) {
             if let Some(a) = s {
-                if best.as_ref().map_or(true, |x| a.2 * 2.4 < if x.reach { x.span * 2.4 } else { x.span }) {
+                if best.as_ref().map_or(true, |x| if x.reach { a.2 < x.span } else { x.span > 9.0 && a.2 * 2.4 < x.span }) {
                     best = Some(Bay { span: a.2, reach: true, to: [(a.0, a.1, 1.0), (a.0, a.1, 0.0)] });
                 }
             }
@@ -273,7 +273,7 @@ fn way(a: V2, b: V2) -> V2 {
 /// The points of a room that stand for equal shares of its floor.
 fn grid(s: &Space) -> Vec<V2> {
     let c = &s.corners;
-    let n = |l: f64| limit(ceil(l / 2.0), 2.0, 7.0) as usize;
+    let n = |l: f64| limit(ceil(l / 2.2), 2.0, 40.0) as usize;
     let (nu, nv) = (n(dist2(c[0], c[1])), n(dist2(c[1], c[2])));
     let mut out = Vec::new();
     for i in 0..nu {
@@ -745,6 +745,54 @@ fn give(l: &mut Level, to: (usize, f64, f64), dead: f64, live: f64, fixed: f64, 
     }
 }
 
+/// Concrete walls that touch are cast as one, as in a core, and squeeze
+/// together: each takes load by its own section.
+fn share(runs: &mut Vec<Run>) {
+    let n = runs.len();
+    let mut set: Vec<usize> = (0..n).collect();
+    let solid = |r: &Run| r.posts.is_none() && r.bears;
+    for i in 0..n {
+        for j in 0..i {
+            if !solid(&runs[i]) || !solid(&runs[j]) || set[i] == set[j] {
+                continue;
+            }
+            let reach = (runs[i].t + runs[j].t) / 2.0 + 0.1;
+            let (a, b) = (&runs[i], &runs[j]);
+            if off(a.a, b) < reach || off(a.b, b) < reach || off(b.a, a) < reach || off(b.b, a) < reach {
+                let (from, to) = (set[i], set[j]);
+                for k in set.iter_mut() {
+                    if *k == from {
+                        *k = to;
+                    }
+                }
+            }
+        }
+    }
+    for k in 0..n {
+        let mut sum = [0.0; 5];
+        for i in 0..n {
+            if set[i] == k && solid(&runs[i]) {
+                let r = &runs[i];
+                let s = r.t * max(r.solid, 0.05);
+                sum = [sum[0] + r.dead, sum[1] + r.live, sum[2] + r.fixed, sum[3] + r.area, sum[4] + s];
+            }
+        }
+        if sum[4] <= 0.0 {
+            continue;
+        }
+        for i in 0..n {
+            if set[i] == k && solid(&runs[i]) {
+                let s = runs[i].t * max(runs[i].solid, 0.05) / sum[4];
+                let r = &mut runs[i];
+                r.dead = sum[0] * s;
+                r.live = sum[1] * s;
+                r.fixed = sum[2] * s;
+                r.area = sum[3] * s;
+            }
+        }
+    }
+}
+
 /// Live load after reduction for the area it comes from (1607.11.1).
 fn eased(live: f64, fixed: f64, k: f64, area: f64) -> f64 {
     let ka = k * area;
@@ -803,16 +851,20 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
     }
     let mut found = Vec::new();
     posts(m, &cuts, &mut found);
-    for (l, p) in levels.iter_mut().zip(found) {
-        // Columns of neighbours and of the grounds carry nothing here.
-        let mut b = [1.0e9, 1.0e9, -1.0e9, -1.0e9];
+    // Columns of neighbours and of the grounds carry nothing here.
+    let mut b = [1.0e9, 1.0e9, -1.0e9, -1.0e9];
+    for l in levels.iter() {
         for i in l.rooms.iter() {
             for c in m.spaces[*i].corners.iter() {
                 b = [min(b[0], c.x), min(b[1], c.y), max(b[2], c.x), max(b[3], c.y)];
             }
         }
+    }
+    for (l, p) in levels.iter_mut().zip(found) {
         let out = max(3.0, 0.4 * max(b[2] - b[0], b[3] - b[1]));
         l.posts = p.into_iter().filter(|p| p.at.x > b[0] - out && p.at.y > b[1] - out && p.at.x < b[2] + out && p.at.y < b[3] + out).collect();
+        // A fin on the face is not a column.
+        l.posts.retain(|p| p.side >= 0.15 || trade != Trade::Frame || metal(p.mat));
         // Which walls may carry: a thin one in a frame building is a partition.
         for r in l.runs.iter_mut() {
             // And one that is all openings is a screen.
@@ -887,7 +939,9 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
                 p.earth = true;
             }
             if !p.stands && faults.len() < 6 {
-                faults.push(format!("a column on storey {} at {}, {} has nothing below it", l.storey, tidy(p.at.x), tidy(p.at.y)));
+                let near = b.posts.iter().map(|q| dist2(p.at, q.head)).fold(99.0, min);
+                let wall = b.runs.iter().map(|q| off(p.at, q)).fold(99.0, min);
+                faults.push(format!("a column on storey {} at {}, {} has nothing below it: the next column is {} m away and the next wall {} m", l.storey, tidy(p.at.x), tidy(p.at.y), tidy(near), tidy(wall)));
             }
             checks.push(("struct.path", if p.stands { 1.0 } else { 0.0 }, 1.0, false));
         }
@@ -985,6 +1039,9 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
             }
         }
         let storey = levels[f].storey;
+        if trade == Trade::Frame {
+            share(&mut levels[f].runs);
+        }
         // Each support, with its own weight.
         let mut pass: Vec<(V2, f64, f64, f64, f64)> = Vec::new();
         for i in 0..levels[f].runs.len() {
