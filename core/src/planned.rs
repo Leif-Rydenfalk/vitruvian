@@ -236,7 +236,11 @@ pub fn facade(m: &mut Model, st: &Style, a: V2, b: V2, z: f64, h: f64, segs: &[(
         let (u0, u1, room) = *s;
         let wide = u1 - u0;
         if entry > u0 && entry < u1 {
-            opens.push(door(entry, if wide > 3.0 { 1.5 } else { 1.05 }, 2.25));
+            let leaf = if wide > 3.0 { 1.5 } else { 1.05 };
+            opens.push(door(entry, leaf, 2.25));
+            // The door was recorded before this wall was drawn, and a wide
+            // front gets a wider opening, so the record is put right.
+            m.fit(l.flat(entry, 0.0), leaf);
             if wide > 5.2 {
                 let w = min(1.4, (wide - 2.6) / 2.0 - 0.5);
                 let k = Open { u: (u0 + entry - 0.75) / 2.0, w, sill: st.sill, head, top: st.top, fill: Fill::Window(st.across, st.up) };

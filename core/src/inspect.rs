@@ -2009,6 +2009,19 @@ fn furniture(m: &Model, ls: &Vec<Lump>, bits: &Vec<Bit>, runs: &Vec<(usize, usiz
         let l = &m.plan[lines[i]];
         wallnet.put(i, p2(min(l.a.x, l.b.x), min(l.a.y, l.b.y)), p2(max(l.a.x, l.b.x), max(l.a.y, l.b.y)));
     }
+    // The outline of the building, from all its wall lines. Anything well
+    // outside it stands in the open air, not in a room.
+    let mut pts: Vec<V2> = Vec::new();
+    for i in 0..m.plan.len() {
+        if m.plan[i].kind != 3 {
+            pts.push(m.plan[i].a);
+            pts.push(m.plan[i].b);
+        }
+        if pts.len() > 20_000 {
+            break;
+        }
+    }
+    let shell = if pts.len() >= 6 { hull(&pts) } else { Vec::new() };
     let mut got: Vec<usize> = Vec::new();
     let mut hit: Vec<usize> = Vec::new();
     for r in 0..runs.len() {
@@ -2032,6 +2045,24 @@ fn furniture(m: &Model, ls: &Vec<Lump>, bits: &Vec<Bit>, runs: &Vec<(usize, usiz
                 let mid = p2((it.lo.x + it.hi.x) / 2.0, (it.lo.y + it.hi.y) / 2.0);
                 // A quarter of a metre: a rug, a plinth or a thick carpet.
                 if deck.floor_near(mid.x, mid.y, it.lo.z, 0.25, true, ANY).is_some() {
+                    stood += 1;
+                    continue;
+                }
+                // Or on another piece of furniture: a plate stands on a
+                // table, a worktop on its cupboards, a pot on a shelf.
+                net.near(p2(it.lo.x, it.lo.y), p2(it.hi.x, it.hi.y), &mut got);
+                let mut held = false;
+                for x in 0..got.len() {
+                    let o = &bits[got[x]];
+                    if o.lump == li {
+                        continue;
+                    }
+                    if o.hi.z <= it.lo.z + 0.05 && o.hi.z >= it.lo.z - 0.25 {
+                        held = true;
+                        break;
+                    }
+                }
+                if held {
                     stood += 1;
                     continue;
                 }
@@ -2065,6 +2096,12 @@ fn furniture(m: &Model, ls: &Vec<Lump>, bits: &Vec<Bit>, runs: &Vec<(usize, usiz
             for b in start..end {
                 let it = &bits[b];
                 let mid = p2((it.lo.x + it.hi.x) / 2.0, (it.lo.y + it.hi.y) / 2.0);
+                // A bench, a lamp or a tree in the garden stands outside the
+                // building on purpose, and no room holds it. A metre of slack
+                // keeps a seat in a window reveal inside.
+                if !shell.is_empty() && out_dist(&shell, mid) > 1.0 {
+                    continue;
+                }
                 let mut near = 1.0e18;
                 for s in m.spaces.iter() {
                     if it.lo.z < s.level - 0.6 || it.lo.z > s.level + s.height + 0.2 {
