@@ -1522,6 +1522,9 @@ pub fn citadel(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rn
     // visitor comes into is built in full; the repeats are built plain, which
     // is most of the weight of the model for none of the picture.
     let was_lod = m.lod;
+    m.plain = was_lod == 0;
+    let far = q + court::DEEP + 4.0;
+    m.ground(ox - far, -far, ox + far, far, plat);
     for i in 0..ranges {
         m.lod = if i == 0 { was_lod } else { max(was_lod as f64, 1.0) as u8 };
         let a = i as f64 / 4.0 * TAU;
@@ -1557,6 +1560,7 @@ pub fn citadel(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rn
         m.lod = was_lod;
         top = max(top, t);
     }
+    m.plain = false;
     m.place(0.0, 0.0, 0.0, 0.0);
 
     // -------------------------------------------------------- the summit

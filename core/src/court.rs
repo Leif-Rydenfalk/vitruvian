@@ -717,7 +717,7 @@ pub fn range(m: &mut Model, g: &Range, used: &mut Vec<usize>, rng: &mut Rng) -> 
                     }
                 }
             }
-            if near && q.from > 0 {
+            if (near || m.plain) && q.from > 0 {
                 m.wall(Kind::Partition, c.trim, p2(r0, 0.0), p2(r0, DEEP - 0.45), z, high, 0.4, &[]);
             }
             for i in q.from..q.to {
@@ -725,7 +725,7 @@ pub fn range(m: &mut Model, g: &Range, used: &mut Vec<usize>, rng: &mut Rng) -> 
             }
         }
         // Halls look into the gallery above them, over a guard.
-        if near {
+        if near || m.plain {
             for i in 0..n {
                 if !open[f][i] {
                     let x = a + step * (i as f64 + 0.5);
@@ -783,7 +783,17 @@ pub fn range(m: &mut Model, g: &Range, used: &mut Vec<usize>, rng: &mut Rng) -> 
             let xe = a + step * (i + 1) as f64;
             let l = along(p2(xe, DEEP), p2(xe - step, DEEP));
             let h = if tall > 1 { 2.0 * RISE } else { RISE };
+            let mark = m.plan.len();
             let glass = bay(m, c, &l, z, h, lit, tall > 1 || i % 3 == 0 && f < 2, rng);
+            // The wall of a hall of two storeys is in both their plans.
+            if tall > 1 {
+                for k in mark..m.plan.len() {
+                    let mut q = m.plan[k].clone();
+                    q.storey += 1;
+                    q.z += RISE;
+                    m.plan.push(q);
+                }
+            }
             if id < NONE {
                 m.spaces[id].glazing += glass;
             }

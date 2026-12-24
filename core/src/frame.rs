@@ -41,6 +41,14 @@ pub struct Grid {
     pub load: f64,
 }
 
+fn size_of(v: f64) -> f64 {
+    if v < 0.0 {
+        -v
+    } else {
+        v
+    }
+}
+
 fn inside(e: &Vec<V2>, p: V2) -> bool {
     let mut odd = false;
     let n = e.len();
@@ -173,12 +181,29 @@ pub fn frame(floors: &Vec<Plate>, g: &Grid) -> Vec<Vec<Stick>> {
     for f in (0..floors.len()).rev() {
         let e = &floors[f];
         let mut row: Vec<Stick> = Vec::new();
+        // Where the core moves over, columns pass beside the old one and the
+        // new one, because no wall runs on through the floor.
+        let mut past: Vec<[f64; 4]> = Vec::new();
+        if f > 0 {
+            for (i, r) in e.hold.iter().enumerate() {
+                if let Some(o) = floors[f - 1].hold.get(i) {
+                    if max(size_of(o[0] - r[0]), size_of(o[1] - r[1])) > 0.25 {
+                        past.push([min(o[0], r[0]), min(o[1], r[1]), max(o[2], r[2]), max(o[3], r[3])]);
+                    }
+                }
+            }
+        }
         for (head, load) in down.iter() {
             let mut foot = drawn(e, *head, g.inset);
             let mut ends = false;
             for r in e.shun.iter() {
                 if within(r, foot, 0.5) {
                     foot = rim(r, foot, 0.55);
+                }
+            }
+            for r in past.iter() {
+                if within(r, foot, 0.5) {
+                    foot = rim(r, foot, 0.6);
                 }
             }
             for r in e.hold.iter() {
@@ -217,7 +242,7 @@ pub fn frame(floors: &Vec<Plate>, g: &Grid) -> Vec<Vec<Stick>> {
             want.push((drawn(e, p, g.inset), g.step * 0.62));
         }
         for (p, gap) in want {
-            let free = !e.hold.iter().any(|r| away(r, p) < gap) && !e.shun.iter().any(|r| within(r, p, 0.5)) && inside(&e.edge, p);
+            let free = !past.iter().any(|r| within(r, p, 0.5)) && !e.hold.iter().any(|r| away(r, p) < gap) && !e.shun.iter().any(|r| within(r, p, 0.5)) && inside(&e.edge, p);
             if free && !row.iter().any(|q| dist2(q.foot, p) < gap) {
                 row.push(Stick { foot: p, head: p, load: 0.0, ends: false });
             }
@@ -232,7 +257,7 @@ pub fn frame(floors: &Vec<Plate>, g: &Grid) -> Vec<Vec<Stick>> {
         for i in 0..nx {
             for j in 0..ny {
                 let p = p2(b[0] + 1.8 * (i as f64 + 0.5), b[1] + 1.8 * (j as f64 + 0.5));
-                if e.hold.iter().any(|r| within(r, p, 0.6)) || e.shun.iter().any(|r| within(r, p, 0.6)) {
+                if e.hold.iter().any(|r| within(r, p, 0.6)) || past.iter().any(|r| within(r, p, 0.6)) || e.shun.iter().any(|r| within(r, p, 0.6)) {
                     continue;
                 }
                 if !inside(&e.edge, p) || margin(&e.edge, p) < g.inset {

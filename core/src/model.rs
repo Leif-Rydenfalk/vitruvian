@@ -180,6 +180,8 @@ pub struct PlanLine {
     pub t: f64,
     /// Glass, or too low to carry a floor.
     pub veil: bool,
+    /// Height of the floor it stands on.
+    pub z: f64,
 }
 
 #[derive(Clone, Copy)]
@@ -236,6 +238,10 @@ pub struct Model {
     /// Land that belongs to the building, for setting it among others.
     pub lot: Option<[f64; 4]>,
     pub walks: Vec<(&'static str, Vec<V2>)>,
+    /// Firm ground above the street: four corners and a height.
+    pub firm: Vec<([V2; 4], f64)>,
+    /// Keep the plan where the details are left out.
+    pub plain: bool,
     marks: Vec<usize>,
 }
 
@@ -248,7 +254,7 @@ impl Model {
             marks.push(0);
         }
         Model {
-            title: String::new(), bufs, elems: Vec::new(), spaces: Vec::new(), doors: Vec::new(),
+            firm: Vec::new(), plain: false, title: String::new(), bufs, elems: Vec::new(), spaces: Vec::new(), doors: Vec::new(),
             storeys: Vec::new(), checks: Vec::new(), asked: Vec::new(), merged: Vec::new(), top: 0.0, plan: Vec::new(), bones: Vec::new(), veil: false, facts: Vec::new(),
             frame: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 },
             storey: 0, tint: 0, lod: 0, leaves: 0, sash: Mat::Timber, lining: None, cut: 1.0e9, axis: Vec::new(), base: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 }, deck: None, spots: Vec::new(), focus: None, walks: Vec::new(), lot: None, marks,
@@ -732,24 +738,33 @@ impl Model {
             area += (a.x * b.y - b.x * a.y) / 2.0;
         }
         let area = if self.axis.is_empty() { (x1 - x0) * (y1 - y0) } else { area };
-        let listed = if self.storey >= 0 && (self.storey as usize) < self.storeys.len() { self.storeys[self.storey as usize].level } else { 0.0 };
-        let level = match self.deck {
-            Some((s, z)) if s == self.storey => z,
-            _ => listed,
-        };
+        let level = self.floor();
         self.spaces.push(Space {
             name: name.to_string(), storey: self.storey, level, corners: c, area,
             height, glazing: 0.0, habitable, load, exit: false,
         });
         self.spaces.len() - 1
     }
+    /// The height of the floor that is being built.
+    fn floor(&self) -> f64 {
+        let listed = if self.storey >= 0 && (self.storey as usize) < self.storeys.len() { self.storeys[self.storey as usize].level } else { 0.0 };
+        match self.deck {
+            Some((s, z)) if s == self.storey => z,
+            _ => listed,
+        }
+    }
+    /// Firm ground above the street, such as a terrace cut in rock.
+    pub fn ground(&mut self, x0: f64, y0: f64, x1: f64, y1: f64, z: f64) {
+        let c = [self.world(p2(x0, y0)), self.world(p2(x1, y0)), self.world(p2(x1, y1)), self.world(p2(x0, y1))];
+        self.firm.push((c, self.base.z + z));
+    }
     pub fn link(&mut self, a: usize, b: usize, x: f64, y: f64, width: f64) {
         let at = self.world(p2(x, y));
         self.doors.push(DoorLink { a, b, at, width });
     }
     pub fn line(&mut self, kind: u8, a: V2, b: V2, t: f64) {
-        if self.lod == 0 {
-            let l = PlanLine { storey: self.storey, kind, a: self.world(a), b: self.world(b), t, veil: self.veil };
+        if self.lod == 0 || self.plain {
+            let l = PlanLine { z: self.floor(), storey: self.storey, kind, a: self.world(a), b: self.world(b), t, veil: self.veil };
             self.plan.push(l);
         }
     }

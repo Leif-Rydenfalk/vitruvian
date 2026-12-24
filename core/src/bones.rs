@@ -143,6 +143,8 @@ struct Run {
     hang: f64,
     bears: bool,
     earth: bool,
+    /// Height of its foot.
+    z: f64,
     /// The two posts, if this is a beam between posts.
     posts: Option<(usize, usize)>,
     /// The wall that the far end of a beam rests on, if not a post.
@@ -159,6 +161,7 @@ struct Post {
     at: V2,
     /// Where it meets the floor above.
     head: V2,
+    z: f64,
     /// It stands on the ground, not on the storey below.
     earth: bool,
     side: f64,
@@ -247,6 +250,11 @@ fn bay(p: V2, u: V2, v: V2, runs: &[Run]) -> Option<Bay> {
         }
     }
     best
+}
+
+/// Whether the ground is there, at the street or on a terrace.
+fn firm(m: &Model, p: V2, z: f64) -> bool {
+    z < 0.7 || m.firm.iter().any(|g| size(z - g.1) < 0.7 && inside(p, &g.0))
 }
 
 fn inside(p: V2, c: &[V2; 4]) -> bool {
@@ -364,15 +372,18 @@ fn floor_for(trade: Trade, span: f64, reach: bool, extra: f64, top: f64, roof: b
     if slab <= 0.25 && slab <= room {
         return Some(Pick { name: format!("concrete slab {} mm", (slab * 1000.0 + 0.5) as i64), depth: slab, dead: extra + slab * 23.6 });
     }
-    // Steel beams at 3 m with a slab of 130 mm on steel deck.
+    // Steel beams at 3 m, or closer where the floor is shallow, with a slab of
+    // 130 mm on steel deck.
+    for gap in [3.0, 2.0, 1.5] {
     for (name, d, i, s) in BEAMS.iter() {
         let (d, i, s) = (d * INCH, i * INCH * INCH * INCH * INCH, s * INCH * INCH * INCH);
         let dead = extra + 2.6;
-        let (w, wl) = ((dead + top) * 3.0, top * 3.0);
+        let (w, wl) = ((dead + top) * gap, top * gap);
         let bow = |w: f64| 5.0 * w * l * l * l * l / (384.0 * STEEL_E * i);
         if w * l * l / 8.0 / s <= STEEL_YIELD / 1.67 && bow(wl) <= l / limits.0 && bow(w) <= l / limits.1 && d + 0.13 <= room {
-            return Some(Pick { name: format!("{} steel beams at 3 m under a 130 mm deck slab", name), depth: d + 0.13, dead });
+            return Some(Pick { name: format!("{} steel beams at {} m under a 130 mm deck slab", name, tidy(gap)), depth: d + 0.13, dead });
         }
+    }
     }
     if roof {
         return truss(l, extra, top, room);
@@ -536,7 +547,7 @@ fn walls(m: &Model, storey: i32) -> Vec<Run> {
             }
         }
         if !joined {
-            out.push(Run { a: q.a, b: q.b, t: q.t, l, solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, rest: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
+            out.push(Run { z: q.z, a: q.a, b: q.b, t: q.t, l, solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, rest: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
         }
         open = true;
         if let Some(r) = out.last_mut() {
@@ -591,7 +602,7 @@ fn posts(m: &Model, cuts: &[(f64, f64)], out: &mut Vec<Vec<Post>>) {
                                     let t = top.map_or(p2(p[0], p[1]), |t| p2(t[0], t[1]));
                                     let k = 0.6 / max(z.1 - z.0, 0.1);
                                     let (dx, dy) = ((t.x - p[0]) * k, (t.y - p[1]) * k);
-                                    stack([p[0] - dx, p[1] - dy, p[2], p[3]], p2(t.x + dx, t.y + dy), mat, &mut out[i]);
+                                    stack([p[0] - dx, p[1] - dy, p[2], p[3]], p2(t.x + dx, t.y + dy), if z.0 - b[2] < 1.5 { b[2] } else { 1.0e9 }, mat, &mut out[i]);
                                 }
                             }
                         }
@@ -632,7 +643,7 @@ fn slice(at: &dyn Fn(usize) -> V3, from: usize, to: usize, z: f64) -> Option<[f6
     Some([(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0, w, d])
 }
 
-fn stack(q: [f64; 4], head: V2, mat: Mat, out: &mut Vec<Post>) {
+fn stack(q: [f64; 4], head: V2, z: f64, mat: Mat, out: &mut Vec<Post>) {
     let (p, w, d) = (p2(q[0], q[1]), q[2], q[3]);
     // Shafts and cores drawn as several solids count once, at the widest.
     for o in out.iter_mut() {
@@ -644,7 +655,7 @@ fn stack(q: [f64; 4], head: V2, mat: Mat, out: &mut Vec<Post>) {
             return;
         }
     }
-    out.push(Post { at: p, head, earth: false, side: min(w, d), other: max(w, d), mat, stands: true, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
+    out.push(Post { at: p, head, z, earth: false, side: min(w, d), other: max(w, d), mat, stands: true, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
 }
 
 /// Beams between neighbouring posts, where no third post stands in the way.
@@ -864,7 +875,7 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
         let out = max(3.0, 0.4 * max(b[2] - b[0], b[3] - b[1]));
         l.posts = p.into_iter().filter(|p| p.at.x > b[0] - out && p.at.y > b[1] - out && p.at.x < b[2] + out && p.at.y < b[3] + out).collect();
         // A fin on the face is not a column.
-        l.posts.retain(|p| p.side >= 0.15 || trade != Trade::Frame || metal(p.mat));
+        l.posts.retain(|p| p.side >= 0.12 || trade != Trade::Frame || metal(p.mat));
         // Which walls may carry: a thin one in a frame building is a partition.
         for r in l.runs.iter_mut() {
             // And one that is all openings is a screen.
@@ -891,6 +902,7 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
         let (under, here) = levels.split_at_mut(f);
         let (b, l) = (&under[f - 1], &mut here[0]);
         let ground = l.z < 0.7;
+        let deep = 4.0 * (cuts[f].1 - cuts[f].0 + 0.8);
         for r in l.runs.iter_mut() {
             if !r.bears {
                 continue;
@@ -907,7 +919,8 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
                 }
             }
             // A concrete wall as high as a storey is a beam, and spans between
-            // supports that are not further apart than twice its height. Other
+            // supports not further apart than four times its height (ACI 318-19,
+            // 9.9.1.1). Other
             // walls get a steel beam there, in the depth of the floor.
             let mut gap = 0;
             let mut most = 0;
@@ -923,10 +936,10 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
             }
             let ends = first && (on[0] || on[1]) && (on[k - 1] || on[k - 2]);
             let hang = most as f64 * r.l / k as f64;
-            let spans = ends && hang <= if trade == Trade::Frame { 7.0 } else { 5.0 };
+            let spans = ends && hang <= if trade == Trade::Frame { deep } else { 5.0 };
             r.bears = held * 10 >= k * 7 || spans;
             r.hang = if hang > 0.9 { hang } else { 0.0 };
-            if !r.bears && ground {
+            if !r.bears && (ground || firm(m, r.a, r.z) && firm(m, r.b, r.z)) {
                 r.bears = true;
                 r.earth = true;
             }
@@ -934,7 +947,7 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
         for p in l.posts.iter_mut() {
             p.stands = b.posts.iter().any(|q| q.stands && dist2(p.at, q.head) < 0.5 + q.side / 2.0)
                 || b.runs.iter().any(|q| q.bears && off(p.at, q) < (q.t + p.side) / 2.0 + 0.15);
-            if !p.stands && ground {
+            if !p.stands && (ground || firm(m, p.at, p.z)) {
                 p.stands = true;
                 p.earth = true;
             }
@@ -973,6 +986,10 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
             let mut lay: Vec<Bay> = Vec::new();
             let mut lost = 0;
             for p in points.iter() {
+                if !roof && firm(m, *p, s.level) && !levels[f].rooms.iter().any(|q| inside(*p, &m.spaces[*q].corners)) {
+                    // A slab on the ground.
+                    continue;
+                }
                 if roof {
                     if f + 1 < n && levels[f + 1].rooms.iter().any(|q| inside(*p, &m.spaces[*q].corners)) {
                         continue;
@@ -1082,6 +1099,17 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
             if used > 1.0 && faults.len() < 6 {
                 faults.push(format!("wall of {} mm on storey {} at {} carries {} kN on {} m", (r.t * 1000.0) as i64, storey, place, (r.dead + on) as i64, tidy(r.solid)));
             }
+            if r.hang > 0.0 && trade == Trade::Frame {
+                // The shear that a deep beam may take (ACI 318-19, 9.9.2.1), in
+                // the strongest usual concrete for walls.
+                let v = strong / r.l * r.hang / 2.0;
+                let k = 0.75 * 10.0 * root(8000.0) * PSI * r.t * 0.9 * (high - 0.4) * max(r.solid / r.l, 0.1);
+                checks.push(("struct.beam", v / k, 1.0, true));
+                if v > k && faults.len() < 6 {
+                    faults.push(format!("a wall of {} mm on storey {} at {} spans {} m as a deep beam with {} kN of shear", (r.t * 1000.0) as i64, storey, place, tidy(r.hang), v as i64));
+                }
+                out.push(Member { storey, part: "beam", place: place.clone(), size: format!("concrete deep beam {} mm", (r.t * 1000.0) as i64), span: r.hang, load: v, used: v / k });
+            }
             if r.hang > 0.0 && trade != Trade::Frame {
                 let l = r.hang;
                 let w = (r.dead + on) / r.l;
@@ -1146,7 +1174,7 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
         let b = &mut levels[f - 1];
         for (p, d, l, x, a, deep) in pass {
             // A wall that spans rests on the columns and walls at its ends.
-            let near = if deep { 5.0 } else { 0.9 };
+            let near = if deep { 8.0 } else { 0.9 };
             let mut best = (1.0e9, None, None);
             for (i, q) in b.posts.iter().enumerate() {
                 let k = dist2(q.head, p);
