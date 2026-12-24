@@ -496,14 +496,30 @@ fn glass_rail(m: &mut Model, d: &Dress, a: V2, b: V2, z: f64, h: f64) {
 
 /// The front of one unit: glass between slim mullions, a way in, a lit
 /// fascia with the name on it, and a bulkhead above.
-fn shopfront(m: &mut Model, d: &Dress, a: V2, b: V2, z: f64, clear: f64, wide: f64, rng: &mut Rng) -> f64 {
+fn shopfront(m: &mut Model, d: &Dress, a: V2, b: V2, z: f64, clear: f64, wide: f64, ats: &Vec<f64>, rng: &mut Rng) -> f64 {
     let l = along(a, b);
     let head = min(clear - 0.95, 4.0);
     let mid = l.l / 2.0;
-    let gap = min(wide, l.l - 2.2);
+    let gap = min(wide, (l.l - 2.2) / max(1.0, ats.len() as f64));
     m.el(Kind::CurtainWall, "shopfront");
-    // The glazed cheeks each side of the way in.
-    for (u0, u1) in [(0.1, mid - gap / 2.0), (mid + gap / 2.0, l.l - 0.1)] {
+    // A way in at each of the places a door is recorded, and the glazed
+    // cheeks between them. A wide unit records a door at each end of its
+    // front as well as in the middle, and all of them used to name the one
+    // way in that was drawn in the middle.
+    let mut cuts: Vec<(f64, f64)> = Vec::new();
+    for t in ats.iter() {
+        let c = min(max(*t * l.l, gap / 2.0 + 0.2), l.l - gap / 2.0 - 0.2);
+        cuts.push((c - gap / 2.0, c + gap / 2.0));
+    }
+    let mut cheeks: Vec<(f64, f64)> = Vec::new();
+    let mut at = 0.1;
+    for c in cuts.iter() {
+        cheeks.push((at, c.0));
+        at = c.1;
+    }
+    cheeks.push((at, l.l - 0.1));
+    for ch in cheeks.iter() {
+        let (u0, u1) = (ch.0, ch.1);
         if u1 - u0 < 0.2 {
             continue;
         }
@@ -524,9 +540,13 @@ fn shopfront(m: &mut Model, d: &Dress, a: V2, b: V2, z: f64, clear: f64, wide: f
     m.block(sign, &l, mid - sw / 2.0, mid + sw / 2.0, 0.16, 0.21, z + head + 0.22, z + clear - 0.26);
     m.el(Kind::Ornament, "shop lighting");
     m.block(Mat::Lamp, &l, 0.25, l.l - 0.25, 0.1, 0.14, z + head - 0.1, z + head - 0.02);
-    // The threshold, and the bulkhead that hides the shutter.
+    // The threshold of each way in, and the line in the plan that says the
+    // front is open there.
     m.el(Kind::Slab, "threshold");
-    m.block(Mat::Granite, &l, mid - gap / 2.0, mid + gap / 2.0, -0.25, 0.14, z - 0.02, z + 0.015);
+    for c in cuts.iter() {
+        m.block(Mat::Granite, &l, c.0, c.1, -0.25, 0.14, z - 0.02, z + 0.015);
+        m.line(2, l.flat(c.0, 0.0), l.flat(c.1, 0.0), 0.1);
+    }
     m.check("se.door.clear", gap, 0.8, false);
     m.check("door.clear", gap, 0.815, false);
     gap
@@ -1728,15 +1748,18 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
                     (-MALL / 2.0 - sell, -MALL / 2.0)
                 };
                 let id = m.space(u.name, u.a, y0, u.b, y1, clear, u.load, false);
+                // A unit wider than three doors has a way in near each end
+                // as well as in the middle, so that nobody in a deep store
+                // walks the length of it to leave. The same places along the
+                // front whichever way the run is drawn.
+                let ats = if u.b - u.a > 9.0 { vec![0.2, 0.5, 0.8] } else { vec![0.5] };
                 let gap = if near {
-                    shopfront(m, d, if side > 0.0 { p2(u.a, MALL / 2.0) } else { p2(u.b, -MALL / 2.0) }, if side > 0.0 { p2(u.b, MALL / 2.0) } else { p2(u.a, -MALL / 2.0) }, z, clear, min(4.6, (u.b - u.a) * 0.42), rng)
+                    shopfront(m, d, if side > 0.0 { p2(u.a, MALL / 2.0) } else { p2(u.b, -MALL / 2.0) }, if side > 0.0 { p2(u.b, MALL / 2.0) } else { p2(u.a, -MALL / 2.0) }, z, clear, min(4.6, (u.b - u.a) * 0.42), &ats, rng)
                 } else {
                     3.0
                 };
-                way(m, hall, id, (u.a + u.b) / 2.0, side * MALL / 2.0, gap);
-                if u.b - u.a > 9.0 {
-                    way(m, hall, id, lerp(u.a, u.b, 0.2), side * MALL / 2.0, gap);
-                    way(m, hall, id, lerp(u.a, u.b, 0.8), side * MALL / 2.0, gap);
+                for t in ats.iter() {
+                    way(m, hall, id, lerp(u.a, u.b, *t), side * MALL / 2.0, gap);
                 }
                 // How far a shopper is from the first fork in the way out.
                 let shared = min(sell, (u.b - u.a) / 2.0 + 1.0) + if has_back { 1.5 } else { sell * 0.6 };
@@ -1758,12 +1781,15 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
                     let ch = m.space("service corridor", u.a, c0, u.b, c1, clear, 0.0, false);
                     way(m, id, ch, (u.a + u.b) / 2.0 - 1.4, side * (MALL / 2.0 + sell), 1.2);
                     m.check("se.exit.door", 1.2, 1.15, false);
+                    m.check("corridor.width", BACK, 1.118, false);
+                    // 2.4 m, which is the width of the opening drawn in the
+                    // wall between one length of the corridor and the next.
                     if lane < NONE {
-                        way(m, lane, ch, u.a, side * (MALL / 2.0 + sell + BACK / 2.0), 2.6);
+                        way(m, lane, ch, u.a, side * (MALL / 2.0 + sell + BACK / 2.0), 2.4);
                     } else {
                         for g in svc.iter() {
                             if g.1 < u.a + 4.0 && g.1 > u.a - 4.0 {
-                                way(m, g.2, ch, u.a, side * (MALL / 2.0 + sell + BACK / 2.0), 2.6);
+                                way(m, g.2, ch, u.a, side * (MALL / 2.0 + sell + BACK / 2.0), 2.4);
                             }
                         }
                     }
@@ -1777,14 +1803,27 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
                     }
                     if outer > 7.0 {
                         // Shallow enough that nobody walks too far to a door.
+                        // A shop opens on the street only where this band
+                        // reaches the street. Where the band is deeper than
+                        // the room is allowed to be, the room stops short of
+                        // the street wall, and a door to the street would
+                        // stand inside the block.
+                        let street = f == 0 && outer <= 11.5;
                         let outer = min(outer, 11.5);
                         let (o0, o1) = if side > 0.0 { (c1, c1 + outer) } else { (c0 - outer, c0) };
-                        let street = f == 0;
                         let back = m.space(if street { "street shop" } else { "stock room" }, u.a, o0, u.b, o1, clear, if street { u.load } else { 0.0 }, false);
                         way(m, ch, back, (u.a + u.b) / 2.0, side * (MALL / 2.0 + sell + BACK), 1.2);
                         if street {
-                            way(m, back, OUTSIDE, (u.a + u.b) / 2.0, side * (MALL / 2.0 + sell + BACK + outer), 1.4);
-                            m.check("se.exit.door", 1.4, 1.15, false);
+                            // The front of the shop on the street, so that
+                            // the way out is drawn where it is recorded.
+                            let gap = if near {
+                                let (fa, fb) = if side > 0.0 { (p2(u.a, o1), p2(u.b, o1)) } else { (p2(u.b, o0), p2(u.a, o0)) };
+                                shopfront(m, d, fa, fb, z, clear, min(4.6, (u.b - u.a) * 0.42), &vec![0.5], rng)
+                            } else {
+                                1.4
+                            };
+                            way(m, back, OUTSIDE, (u.a + u.b) / 2.0, side * (MALL / 2.0 + sell + BACK + outer), gap);
+                            m.check("se.exit.door", gap, 1.15, false);
                             if near {
                                 let (sx, sq) = if side > 0.0 { (u.a, 2) } else { (u.b, 0) };
                                 let was = m.seat(sx, side * (MALL / 2.0 + sell + BACK + outer), 0.0, sq);
@@ -1898,7 +1937,10 @@ fn flat(m: &mut Model, d: &Dress, across: f64, deep: f64, z: f64, clear: f64, lo
     let live = m.space("living room", 0.0, back, cut, deep - 0.25, clear, 18.58, true);
     way(m, hall, live, (h0 + h1) / 2.0, back, 1.2);
     let bed = m.space("main bedroom", cut, back, w, deep - 0.25, clear, 18.58, true);
-    way(m, hall, bed, cut, back + 0.95, 0.95);
+    // The door of the bedroom is in the wall between it and the living room,
+    // which is where it is drawn. It was recorded as a door from the hall,
+    // a metre away from the hall it named.
+    way(m, live, bed, cut, back + 0.95, 0.95);
     // The window wall is the outside one, and it lights both rooms.
     let tall = min(clear - 1.0, 1.85);
     m.spaces[live].glazing = cut * tall * 0.72;
@@ -2199,7 +2241,9 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
             if *e - at >= want {
                 runs.push((at, *e));
             }
-            at = max(at, *e + 3.6);
+            // The stair is 3.4 m across and the lift lobby beside it reaches
+            // 6.2 m: a run that began at 3.6 m put a bedroom in the lobby.
+            at = max(at, *e + 6.4);
         }
         if r[2] - 3.6 - at >= want {
             runs.push((at, r[2] - 3.6));
