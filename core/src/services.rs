@@ -48,10 +48,10 @@ fn rooms_say(m: &Model) -> Occ {
         if n.contains("bedroom") || n == "chamber" || n == "cubiculum" || n == "loft chamber" {
             beds += 1;
         }
-        if n == "entrance hall" || n == "study bedroom" {
+        if n == "entrance hall" || n == "study bedroom" || n == "apartments" {
             flats += 1;
         }
-        if n == "office" || n == "meeting room" {
+        if n == "office" || n == "meeting room" || n == "open office" {
             desks += 1;
         }
         if n == "classroom" || n == "study room" {
@@ -77,7 +77,7 @@ fn rooms_say(m: &Model) -> Occ {
         Occ::Business
     } else if shop > 2 {
         Occ::Shop
-    } else if flats > 3 || beds > 8 {
+    } else if flats > 2 || beds > 8 {
         Occ::Flats
     } else if beds > 0 {
         Occ::House
@@ -105,7 +105,8 @@ pub fn stated(kind: &str, group: &str, m: &Model) -> (Occ, Stage) {
         _ => {}
     }
     match group {
-        "Towers" => (Occ::Business, Stage::New),
+        // A tower may hold homes or offices, so its rooms say which.
+        "Towers" => (if rooms_say(m) == Occ::Flats { Occ::Flats } else { Occ::Business }, Stage::New),
         "Houses" | "Homes" | "Mixed use" => (Occ::House, Stage::New),
         "Work and public" => (Occ::Business, Stage::New),
         "Vernacular" => (Occ::House, Stage::Historic),
@@ -214,14 +215,17 @@ fn frame_mix(m: &Model) -> [f64; 3] {
     let mut mix = [0.0; 3];
     for e in m.elems.iter() {
         let holds = e.kind == Kind::Wall || e.kind == Kind::CurtainWall || e.kind == Kind::Column || e.kind == Kind::Beam || e.kind == Kind::Slab;
-        if !holds {
+        // What stands next door is not this building.
+        if !holds || e.name.contains("neighbour") || e.name.contains("next door") {
             continue;
         }
         for r in e.ranges.iter() {
+            // Glass, plaster, partitions and finishes say nothing about what
+            // carries the building, so they are left out.
             let k = match MATS[r.mat].0 {
-                Mat::Concrete | Mat::Steel | Mat::Glass | Mat::Glazing | Mat::Titanium | Mat::Chrome | Mat::DarkMetal | Mat::Bronze | Mat::Stained | Mat::Mirror => 0,
-                Mat::Stone | Mat::Limestone | Mat::Marble | Mat::Brick | Mat::Granite | Mat::Mudbrick | Mat::Plaster | Mat::Whitewash | Mat::Interior | Mat::Partition | Mat::GlazedTile | Mat::Mosaic | Mat::WetStone | Mat::Tile | Mat::Earth => 1,
-                Mat::Timber | Mat::DarkTimber | Mat::Oak | Mat::Thatch | Mat::DoorWood | Mat::Felt | Mat::Fabric | Mat::Curtain | Mat::Linen => 2,
+                Mat::Concrete | Mat::Steel | Mat::Titanium | Mat::DarkMetal | Mat::Bronze | Mat::Chrome => 0,
+                Mat::Stone | Mat::Limestone | Mat::Marble | Mat::Brick | Mat::Granite | Mat::Mudbrick | Mat::WetStone | Mat::Earth => 1,
+                Mat::Timber | Mat::DarkTimber | Mat::Oak | Mat::Thatch => 2,
                 _ => 3,
             };
             if k < 3 {
@@ -241,9 +245,9 @@ pub fn build_type(m: &Model) -> usize {
     if all < 1.0e-6 {
         return 7;
     }
-    if mix[2] > all * 0.5 {
+    if mix[2] > mix[0] && mix[2] > mix[1] {
         7
-    } else if mix[0] > all * 0.2 {
+    } else if mix[0] >= mix[1] {
         0
     } else {
         3
@@ -491,6 +495,9 @@ pub struct Water {
     pub units: usize,
     /// True where the row of table 403.1 for this use was read.
     pub known: bool,
+    /// True where the dwellings are drawn as open zones, not as rooms, so
+    /// their own fixtures cannot be counted.
+    pub open: bool,
 }
 
 /// True of a room that holds fixtures.
@@ -509,6 +516,7 @@ pub fn water(m: &Model, o: Occ) -> Water {
         people += *p;
     }
     let (mut wet, mut area, mut units) = (0, 0.0, 0);
+    let mut open = false;
     for s in m.spaces.iter() {
         if wet_room(&s.name) {
             wet += 1;
@@ -516,6 +524,9 @@ pub fn water(m: &Model, o: Occ) -> Water {
         }
         if s.name == "entrance hall" || s.name == "guest room" {
             units += 1;
+        }
+        if s.name == "apartments" {
+            open = true;
         }
     }
     if homes(o) || o == Occ::Hotel {
@@ -534,7 +545,7 @@ pub fn water(m: &Model, o: Occ) -> Water {
         Occ::Hotel | Occ::Flats | Occ::House => (units as f64, units as f64, 0.0, true),
         _ => (0.0, 0.0, 0.0, false),
     };
-    Water { people, wc: ceil(wc), lav: ceil(lav), fountain: ceil(fountain), wet, area, units, known }
+    Water { people, wc: ceil(wc), lav: ceil(lav), fountain: ceil(fountain), wet, area, units, known, open }
 }
 
 /// Water: fixtures by use and by the number of people, against the wet rooms
@@ -553,6 +564,10 @@ fn plumbing(m: &mut Model) {
         if m.occ != Occ::Utility {
             m.fact("Fixtures", format!("the row of table 403.1 for group {} was not read, so the number of toilets is not checked", g));
         }
+        return;
+    }
+    if w.open {
+        m.fact("Fixtures", "the dwellings of this model are drawn as open floors, not as rooms, so their toilets and basins are not counted".to_string());
         return;
     }
     if homes(m.occ) || m.occ == Occ::Hotel {
@@ -647,8 +662,146 @@ fn air(m: &mut Model) {
     }
 }
 
+/// One layer of an assembly: how thick it is, and how well it carries heat.
+pub struct Layer {
+    pub name: &'static str,
+    /// Thickness in metres.
+    pub d: f64,
+    /// Conductivity in W/mK.
+    pub k: f64,
+}
+
+/// A part of the shell, stated layer by layer, with the heat it lets through.
+pub struct Build {
+    pub part: &'static str,
+    pub layers: Vec<Layer>,
+    pub u: f64,
+}
+
+/// A Btu per hour per square foot per degree Fahrenheit, in W/m2K.
+const BTU: f64 = 5.678;
+
+/// The climate zone of the energy code, from the climate the request asked
+/// for. Zone 5 stands for a cold temperate place.
+pub fn climate_zone(climate: &str) -> usize {
+    match climate {
+        "cold" => 7,
+        "mild" => 4,
+        "dry" => 2,
+        _ => 5,
+    }
+}
+
+/// Greatest heat that the energy code lets a wall, roof, floor or window
+/// carry, in W/m2K: glass, roof, wall, floor. Zero where the row was not read.
+pub fn energy_bound(zone: usize, home: bool) -> [f64; 4] {
+    let btu = if home {
+        match zone {
+            0 | 1 => [0.50, 0.035, 0.084, 0.0],
+            2 => [0.40, 0.026, 0.084, 0.0],
+            3 => [0.30, 0.026, 0.060, 0.047],
+            4 => [0.30, 0.024, 0.045, 0.047],
+            5 => [0.30, 0.024, 0.045, 0.033],
+            6 => [0.30, 0.024, 0.045, 0.033],
+            _ => [0.30, 0.024, 0.045, 0.028],
+        }
+    } else {
+        // The table was read for zones 3 to 6, so colder and warmer places
+        // take the nearest row that was read.
+        match zone {
+            0 | 1 | 2 | 3 => [0.38, 0.039, 0.064, 0.033],
+            4 => [0.34, 0.032, 0.064, 0.033],
+            5 => [0.34, 0.032, 0.055, 0.033],
+            _ => [0.34, 0.032, 0.049, 0.027],
+        }
+    };
+    [btu[0] * BTU, btu[1] * BTU, btu[2] * BTU, btu[3] * BTU]
+}
+
+/// Builds an assembly that carries no more heat than `want`, by giving it as
+/// much mineral wool as it needs, in whole centimetres.
+pub fn assembly(part: &'static str, face: f64, back: f64, solid: &[(&'static str, f64, f64)], want: f64) -> Build {
+    let mut layers: Vec<Layer> = Vec::new();
+    let mut rest = face + back;
+    for s in solid.iter() {
+        layers.push(Layer { name: s.0, d: s.1, k: s.2 });
+        rest += s.1 / s.2;
+    }
+    let wool = 0.035;
+    let mut d = 0.0;
+    if want > 0.0 {
+        let need = 1.0 / want - rest;
+        if need > 0.0 {
+            d = ceil(need * wool * 100.0) / 100.0;
+        }
+    }
+    if d < 0.05 {
+        d = 0.05;
+    }
+    layers.push(Layer { name: "mineral wool", d, k: wool });
+    let u = 1.0 / (rest + d / wool);
+    Build { part, layers, u }
+}
+
+/// The shell of the model, stated layer by layer, for the climate zone.
+pub fn shell(m: &Model, zone: usize) -> Vec<Build> {
+    let home = homes(m.occ) || m.occ == Occ::Hotel;
+    let want = energy_bound(zone, home);
+    let heavy = build_type(m) != 7;
+    let mut out = Vec::new();
+    if heavy {
+        out.push(assembly("wall", 0.13, 0.04, &[("plaster", 0.015, 0.57), ("concrete or masonry", 0.2, 1.15)], want[2]));
+    } else {
+        out.push(assembly("wall", 0.13, 0.04, &[("plaster board", 0.013, 0.25), ("timber frame", 0.012, 0.13), ("boarding", 0.022, 0.13)], want[2]));
+    }
+    out.push(assembly("roof", 0.10, 0.04, &[("deck", 0.025, 0.13), ("covering", 0.01, 0.23)], want[1]));
+    out.push(assembly("ground floor", 0.17, 0.04, &[("screed", 0.06, 1.15), ("slab", 0.2, 1.75)], want[3]));
+    out
+}
+
+/// Energy: assemblies whose heat is worked out layer by layer, the glass of
+/// the climate zone, and the share of the outside wall that is glass.
+fn energy(m: &mut Model, climate: &str) {
+    if m.stage != Stage::New || m.spaces.is_empty() {
+        return;
+    }
+    let zone = climate_zone(climate);
+    let home = homes(m.occ) || m.occ == Occ::Hotel;
+    let want = energy_bound(zone, home);
+    let parts = shell(m, zone);
+    m.fact("Climate zone", format!("{} of the energy code, from the climate asked for", zone));
+    for b in parts.iter() {
+        let mut text = String::new();
+        for l in b.layers.iter() {
+            if !text.is_empty() {
+                text.push_str(", ");
+            }
+            text.push_str(&format!("{} mm {}", (l.d * 1000.0) as i64, l.name));
+        }
+        m.fact(&format!("The {}", b.part), format!("{}; it carries {} hundredths of a W/m2K", text, (b.u * 100.0) as i64));
+    }
+    let (wall, roof, floor) = (parts[0].u, parts[1].u, parts[2].u);
+    m.shell_u = [wall, want[0], roof, floor];
+    m.fact("The windows", format!("{} hundredths of a W/m2K, the glass that the zone asks for", (want[0] * 100.0) as i64));
+    if want[2] > 0.0 {
+        m.check("energy.wall", wall, want[2], true);
+    }
+    if want[1] > 0.0 {
+        m.check("energy.roof", roof, want[1], true);
+    }
+    if want[3] > 0.0 {
+        m.check("energy.floor", floor, want[3], true);
+    }
+    if m.spaces.len() < 1500 {
+        let e = crate::exchange::envelope(m);
+        if e[0] + e[1] > 1.0 {
+            m.fact("Glass in the outside walls", format!("{} percent", (100.0 * e[1] / (e[0] + e[1])) as i64));
+        }
+    }
+}
+
 /// Measures the services of a finished model and says where rules do not apply.
-pub fn serve(m: &mut Model, kind: &str, group: &str) {
+pub fn serve(m: &mut Model, kind: &str, group: &str, climate: &str) {
     let (o, s) = stated(kind, group, m);
     if m.occ == Occ::None {
         m.occ = o;
@@ -668,4 +821,5 @@ pub fn serve(m: &mut Model, kind: &str, group: &str) {
     fire(m);
     plumbing(m);
     air(m);
+    energy(m, climate);
 }

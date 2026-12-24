@@ -203,6 +203,9 @@ pub fn screen(m: &mut Model, mat: Mat, sort: u8, a: V2, b: V2, z: f64, h: f64) {
 
 pub const NONE: usize = 888_888_888;
 
+/// Depth of the bay behind the lifts of a tower, which holds the toilets.
+pub const BAY: f64 = 2.8;
+
 /// One storey of outside wall. Each segment is a stretch that belongs to one
 /// room, and gets windows of its own that never cross a partition.
 /// Curtains drawn back at both sides of the larger windows.
@@ -1261,7 +1264,9 @@ fn shaft_for(form: Form, floors: usize, width: f64, homes: bool) -> Shaft {
     let mut fill = 0.0;
     for _ in 0..14 {
         cw = gx as f64 * group + 2.0 * pass + 2.0 * shaft;
-        cd = gy as f64 * cd1;
+        // The lift groups, and behind them a bay for the toilets, which every
+        // floor of a tower needs.
+        cd = gy as f64 * cd1 + BAY;
         let span = if homes { 8.5 } else { 11.0 };
         w = max(width, cw + 2.0 * span * 0.8);
         d = min(w, cd + 2.0 * span);
@@ -1571,31 +1576,21 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
             m.wall(Kind::Wall, Mat::Interior, p2(kx1, ky1), p2(kx0, ky1), z, clear + 0.1, t, &gate(ky1, true));
             m.wall(Kind::Wall, Mat::Interior, p2(kx1, ky0), p2(kx1, ky1), z, clear + 0.1, t, &[]);
             m.wall(Kind::Wall, Mat::Interior, p2(kx0, ky1), p2(kx0, ky0), z, clear + 0.1, t, &[]);
+            // The toilets fill the bay behind the lifts, on both sides of the
+            // hall, on every floor.
             let mut toilets = Vec::new();
-            if gy > 1 {
-                toilets.push(door(cd1 + 1.4, 0.95, 2.1));
-                let ta = m.space("toilets", kx0, ky0 + cd1, kx0 + shaft, ky1, clear, 0.0, false);
-                let tb = m.space("toilets", kx1 - shaft, ky0 + cd1, kx1, ky1, clear, 0.0, false);
-                way(m, hall, ta, kx0 + shaft, ky0 + cd1 + 1.4, 0.95);
-                way(m, hall, tb, kx1 - shaft, ky0 + cd1 + 1.4, 0.95);
-                part(m, p2(kx0, ky0 + cd1), p2(kx0 + shaft, ky0 + cd1), z, clear, 0.2, &[]);
-                part(m, p2(kx1 - shaft, ky0 + cd1), p2(kx1, ky0 + cd1), z, clear, 0.2, &[]);
-                for k in 0..4 {
-                    m.bath(kx0 + 0.3, ky0 + cd1 + 0.4 + k as f64 * 1.4, z);
-                    m.bath(kx1 - 1.6, ky0 + cd1 + 0.4 + k as f64 * 1.4, z);
-                }
-            } else if ex > kx1 + 4.2 {
-                // One group of lifts fills the core, so the toilets take a
-                // slice of the floor beside it.
-                let tw = 3.0;
-                let ta = m.space("toilets", kx1, ky0, kx1 + tw, ky1, clear, 0.0, false);
-                m.spaces[e].area -= tw * (ky1 - ky0);
-                way(m, e, ta, kx1 + tw, (ky0 + ky1) / 2.0, 0.95);
-                part(m, p2(kx1, ky0), p2(kx1 + tw, ky0), z, clear, 0.2, &[]);
-                part(m, p2(kx1, ky1), p2(kx1 + tw, ky1), z, clear, 0.2, &[]);
-                part(m, p2(kx1 + tw, ky0), p2(kx1 + tw, ky1), z, clear, 0.2, &[door((ky1 - ky0) / 2.0, 0.95, 2.1)]);
+            let ty = ky1 - BAY;
+            if ty > ky0 + 1.4 {
+                toilets.push(door(ty - ky0 + 1.4, 0.95, 2.1));
+                let ta = m.space("toilets", kx0, ty, kx0 + shaft, ky1, clear, 0.0, false);
+                let tb = m.space("toilets", kx1 - shaft, ty, kx1, ky1, clear, 0.0, false);
+                way(m, hall, ta, kx0 + shaft, ty + 1.4, 0.95);
+                way(m, hall, tb, kx1 - shaft, ty + 1.4, 0.95);
+                part(m, p2(kx0, ty), p2(kx0 + shaft, ty), z, clear, 0.2, &[]);
+                part(m, p2(kx1 - shaft, ty), p2(kx1, ty), z, clear, 0.2, &[]);
                 for k in 0..2 {
-                    m.bath(kx1 + 0.3, ky0 + 0.5 + k as f64 * 1.4, z);
+                    m.bath(kx0 + 0.3, ty + 0.4 + k as f64 * 1.4, z);
+                    m.bath(kx1 - 1.6, ty + 0.4 + k as f64 * 1.4, z);
                 }
             }
             let mut sd = vec![door(0.8, 1.0, 2.1)];

@@ -999,7 +999,7 @@ fn finish(m: &mut Model, e: &Entry, spec: &Spec, height: f64, business: bool) ->
     m.fact("Height", format!("{} m", (height * 10.0) as i64 as f64 / 10.0));
     // The services know the use of the building, and need its height.
     if e.group != "Settlements" && !spec.far && e.id != "composed" {
-        crate::services::serve(m, e.id, e.group);
+        crate::services::serve(m, e.id, e.group, &spec.climate);
     }
     m.lod = 0;
     let out = std::mem::replace(m, Model::new());
