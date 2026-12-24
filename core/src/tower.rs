@@ -1284,7 +1284,15 @@ pub fn within(p: &Vec<V2>, core: V2) -> V2 {
             if x * y <= most {
                 continue;
             }
+            // Each corner of the rectangle must stand inside the plate and
+            // a little clear of its edge. The corners decide it: an edge of
+            // the plate can cut a rectangle that holds no corner of the
+            // plate, which a test on the plate's corners alone would miss.
             let mut fits = true;
+            for k in 0..4 {
+                let c = p2(if k < 2 { -x } else { x }, if k % 2 == 0 { -y } else { y });
+                fits = fits && held(p, c, 0.3);
+            }
             for q in p.iter() {
                 fits = fits && !(size_of(q.x) < x + 0.3 && size_of(q.y) < y + 0.3);
             }
@@ -1295,4 +1303,28 @@ pub fn within(p: &Vec<V2>, core: V2) -> V2 {
         }
     }
     best
+}
+
+/// Does this point stand inside the outline, and `edge` clear of every side
+/// of it?
+fn held(p: &Vec<V2>, q: V2, edge: f64) -> bool {
+    let n = p.len();
+    if n < 3 {
+        return false;
+    }
+    let mut odd = false;
+    for i in 0..n {
+        let (a, b) = (p[i], p[(i + 1) % n]);
+        if (a.y > q.y) != (b.y > q.y) && q.x < a.x + (q.y - a.y) / (b.y - a.y) * (b.x - a.x) {
+            odd = !odd;
+        }
+        let (dx, dy) = (b.x - a.x, b.y - a.y);
+        let long = dx * dx + dy * dy;
+        let t = if long < 1.0e-9 { 0.0 } else { limit(((q.x - a.x) * dx + (q.y - a.y) * dy) / long, 0.0, 1.0) };
+        let (ax, ay) = (a.x + dx * t - q.x, a.y + dy * t - q.y);
+        if ax * ax + ay * ay < edge * edge {
+            return false;
+        }
+    }
+    odd
 }
