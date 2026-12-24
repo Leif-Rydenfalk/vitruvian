@@ -1457,7 +1457,7 @@ fn cellar(m: &mut Model, d: &Dress, q: &Quarter, rng: &mut Rng) {
 
 /// One floor of the mall: the concourse, the units each side with their
 /// shopfronts and interiors, the service corridors, the cores and the toilets.
-fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, used: &mut Vec<usize>, rng: &mut Rng) -> usize {
+fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, used: &mut Vec<usize>, under: &mut Vec<(usize, usize)>, rng: &mut Rng) -> usize {
     let z = f as f64 * RISE;
     let clear = RISE - SLAB;
     let last = f + 1 == q.mall;
@@ -1506,6 +1506,8 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
             way(m, hall, OUTSIDE, x, 2.4, 3.6);
         }
     }
+    // The cores of this storey, to join to the ones below.
+    let mut here: Vec<(usize, usize)> = Vec::new();
     for side in [1.0, -1.0] {
         // The cores and the toilets, which no shop may take.
         let mut svc: Vec<(f64, f64, usize)> = Vec::new();
@@ -1514,6 +1516,14 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
             way(m, hall, stair, *x - 2.5, side * MALL / 2.0, 1.25);
             way(m, hall, lobby, *x + 1.4, side * MALL / 2.0, 1.3);
             m.check("se.exit.door", 1.25, 1.15, false);
+            // The flight and the lift go down to the storey below, which is
+            // the way out of every floor above the mall.
+            let step = here.len();
+            if step < under.len() {
+                m.link(stair, under[step].0, *x - 2.5, side * (MALL / 2.0 + 1.6), 1.25);
+                m.link(lobby, under[step].1, *x + 1.4, side * (MALL / 2.0 + 1.6), 1.3);
+            }
+            here.push((stair, lobby));
             // Behind the core, a goods lobby that the service corridors run
             // into, so that nobody walks the whole length of the block.
             let far = reach(&q.out, *x, side > 0.0) - 0.4;
@@ -1716,6 +1726,7 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
             }
         }
     }
+    *under = here;
     hall
 }
 
@@ -2378,8 +2389,10 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
     cellar(m, &d, &q, rng);
     let mut halls: Vec<usize> = Vec::new();
     let mut used: Vec<usize> = Vec::new();
+    // The cores of the storey below, so that each storey has a way down.
+    let mut under: Vec<(usize, usize)> = Vec::new();
     for f in 0..mall {
-        let hall = mall_floor(m, &d, &q, f, p[11], &mut used, rng);
+        let hall = mall_floor(m, &d, &q, f, p[11], &mut used, &mut under, rng);
         halls.push(hall);
     }
     // The passages that cut from street to street through the bands.
