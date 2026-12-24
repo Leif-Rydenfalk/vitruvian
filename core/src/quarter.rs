@@ -2019,11 +2019,32 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
     if deep < 9.5 || long < 12.0 {
         return 0.0;
     }
+    // A floor that leans on the shafts and has none of them in reach has no
+    // way down at all, so it is left as bare deck: a corridor that reaches no
+    // stair is worse than a roof.
+    if !cores.is_empty() {
+        let mut any = false;
+        for (cx, _) in cores.iter() {
+            if *cx >= r[0] + 2.0 && *cx <= r[2] - 4.4 {
+                any = true;
+            }
+        }
+        if !any {
+            return 0.0;
+        }
+    }
     let corr = 2.3;
     // A deep wing has rooms on both sides of its corridor. A shallow one has
     // a gallery along the court, with the rooms behind it.
     let two = deep > 2.0 * 9.5 + corr;
     let unit = if two { min((deep - corr) / 2.0, 13.0) } else { 0.0 };
+    // No room is deeper than a window can light, and what a band has over
+    // that used to become a store strip between the corridor and the rooms,
+    // with the doors of the rooms recorded on the far side of it: a door that
+    // names the corridor then stands three metres from it. A few metres go to
+    // the corridor instead, so that every room opens on the corridor itself.
+    let spare = max(0.0, deep - unit - corr - 13.0);
+    let corr = corr + min(spare, 3.4);
     let cy0 = r[1] + unit;
     let cy1 = cy0 + corr;
     let both = r[3] - cy1 > 8.0;
@@ -2693,15 +2714,20 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
     // court wide enough for gardens and a row of houses.
     let deep0 = (least_reach(&q.out, q.xa, q.xb, true) + least_reach(&q.out, q.xa, q.xb, false)) / 2.0;
     // Everything above the mall goes down to the street by the shafts at the
-    // mall edge, so a wing stands no further back than the escape allows: a
-    // room 13 m deep, a few metres along it, the store strip, the corridor
-    // and up to 16 m along the corridor to the nearest bridge take about 40 m
-    // of the 60 that 7 kap. 19 par. allows a sprinklered home or office, and
-    // the walk across the court has to fit in what is left. A court of 14 m
-    // leaves four metres in hand. On a block deeper than about sixty metres
-    // a side this leaves a band behind the rooms that no corridor can serve,
-    // and nothing is put in it.
-    let yc = min(max(MALL / 2.0 + 6.9, deep0 - 17.5), MALL / 2.0 + 20.9);
+    // mall edge, so no room up there stands further out than the escape
+    // allows. The walk is the room's own depth, its width, up to 16 m along
+    // the corridor to the nearest bridge, the bridge over the court and the
+    // shaft's own lobby; the court and the rooms on the court side cancel
+    // out of that sum, because a room on the court side is a room the bridge
+    // does not have to cross. What is left is the far wall of the room and
+    // the 22 m that its width and the corridor take: measured on the block
+    // of 121 m the worst bedroom walks 55.4 m of the 60 that 7 kap. 19 par.
+    // allows a sprinklered home, with its far wall 41.7 m out. Rooms are
+    // therefore kept within 43 m of the middle of the mall, and a block
+    // deeper than that carries a strip of roof behind its wings. The court
+    // is capped as well, so that a wing still has 17.5 m to stand in.
+    let serve = MALL / 2.0 + 36.0;
+    let yc = min(max(MALL / 2.0 + 6.9, deep0 - 17.5), serve - 17.5);
     m.el(Kind::Roof, "podium roof");
     plate(m, Mat::Concrete, &q.out, q.x0, q.x1, ztop - SLAB, ztop, &vec![[q.xa - 4.5, -yc, q.xb + 4.5, yc]], 0.3);
     court(m, &d, &q, ztop, yc, p[7], rng);
@@ -2727,6 +2753,19 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
         levels.push((z, rise, if homes { 2 } else { 0 }));
         z += rise;
     }
+    // A tower, where the design asks for one. Where it stands in a wing the
+    // wing leaves the place to it: the tower builds its own corridor, rooms
+    // and stairs there, and two floors in one place are two rooms in one
+    // place. A tower over the court stands clear of both wings.
+    let spots: Vec<(f64, f64)> = match p[6] {
+        0 => vec![(q.xb - 13.0, 1.0)],
+        1 => vec![(0.0, 0.0)],
+        2 => vec![(q.xa + 13.0, 1.0), (q.xb - 13.0, -1.0)],
+        3 => vec![(q.xb - 15.0, 1.0)],
+        4 => Vec::new(),
+        _ => Vec::new(),
+    };
+    let tower_half = if p[6] == 1 { 13.0 } else { 11.5 };
     // The cores of the floor below each wing floor, one list for each side of
     // the court, so that every floor has a way down its own stair.
     let mut north_under: Vec<(usize, usize)> = Vec::new();
@@ -2757,7 +2796,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
             if far - yc < 9.5 {
                 continue;
             }
-            let (a, b) = (yc, far);
+            let (a, b) = (yc, min(far, serve));
             if m.lod == 0 {
                 m.el(Kind::Slab, "floor slab");
                 wing_deck(m, Mat::Concrete, &q.out, q.x0, q.x1, yc, side > 0.0, lv.0 - 0.42, lv.0 - 0.02);
@@ -2799,14 +2838,53 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                 }
             }
             let was = m.seat(0.0, if side > 0.0 { 0.0 } else { 0.0 }, 0.0, if side > 0.0 { 0 } else { 2 });
+            // The stretches of this wing that no tower stands in. A wing is
+            // seated in its own frame, which is turned about on the south
+            // side, so a tower's place is turned about with it.
+            let mut hold: Vec<(f64, f64)> = Vec::new();
+            for sp in spots.iter() {
+                if sp.1 * side <= 0.0 {
+                    continue;
+                }
+                let (h0, h1) = (side * (sp.0 - tower_half), side * (sp.0 + tower_half));
+                hold.push((min(h0, h1) - 0.6, max(h0, h1) + 0.6));
+            }
+            for i in 1..hold.len() {
+                let mut j = i;
+                while j > 0 && hold[j - 1].0 > hold[j].0 {
+                    let swap = hold[j - 1];
+                    hold[j - 1] = hold[j];
+                    hold[j] = swap;
+                    j -= 1;
+                }
+            }
+            let mut spans: Vec<(f64, f64)> = Vec::new();
+            let mut at = q.xa - 3.0;
+            for h in hold.iter() {
+                if h.0 - at > 12.0 {
+                    spans.push((at, h.0));
+                }
+                at = max(at, h.1);
+            }
+            if q.xb + 3.0 - at > 12.0 {
+                spans.push((at, q.xb + 3.0));
+            }
             if m.lod == 0 {
                 // The wall that faces the court, with the gallery behind it.
-                // It is cut where a bridge crosses it to a core shaft; the
+                // It is cut where a bridge crosses it to a core shaft: the
                 // bands are measured from the end the wall starts at, and
-                // only the shafts that block_floor bridges are counted.
+                // only the shafts that a stretch of this wing bridges are
+                // counted, so that the wall is not opened where no bridge
+                // comes.
                 let mut gaps: Vec<(f64, f64)> = Vec::new();
                 for (bx, _) in mine.iter() {
-                    if *bx < q.xa - 1.0 || *bx > q.xb - 1.4 {
+                    let mut served = false;
+                    for sp in spans.iter() {
+                        if *bx >= sp.0 + 2.0 && *bx <= sp.1 - 4.4 {
+                            served = true;
+                        }
+                    }
+                    if !served {
                         continue;
                     }
                     gaps.push((q.xb + 3.0 - (*bx + 3.3), q.xb + 3.0 - (*bx + 0.5)));
@@ -2815,7 +2893,9 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                 let _ = fr;
             }
             let under = if side > 0.0 { &mut north_under } else { &mut south_under };
-            capped += block_floor(m, &d, [q.xa - 3.0, a, q.xb + 3.0, b], lv.0, clear, lv.1, lv.2, last, u > 0, &mine, under, rng);
+            for sp in spans.iter() {
+                capped += block_floor(m, &d, [sp.0, a, sp.1, b], lv.0, clear, lv.1, lv.2, last, u > 0, &mine, under, rng);
+            }
             m.frame = was;
         }
     }
@@ -2982,20 +3062,11 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
             top = z + 4.2;
         }
     }
-    // A tower, where the design asks for one.
-    let spots: Vec<(f64, f64)> = match p[6] {
-        0 => vec![(q.xb - 13.0, 1.0)],
-        1 => vec![(0.0, 0.0)],
-        2 => vec![(q.xa + 13.0, 1.0), (q.xb - 13.0, -1.0)],
-        3 => vec![(q.xb - 15.0, 1.0)],
-        4 => Vec::new(),
-        _ => Vec::new(),
-    };
     for (k, s) in spots.iter().enumerate() {
         // As in the wings: each floor of the tower is joined to the one below.
         let mut tall_under: Vec<(usize, usize)> = Vec::new();
         let hotel = p[6] != 1;
-        let half = if p[6] == 1 { 13.0 } else { 11.5 };
+        let half = tower_half;
         let far = least_reach(&q.out, s.0 - half, s.0 + half, s.1 > 0.0) - 0.5;
         let (ya, yb) = if s.1 > 0.0 {
             (max(yc, far - 22.0), far)
