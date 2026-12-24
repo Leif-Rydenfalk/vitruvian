@@ -199,7 +199,7 @@ export function nightfall(group, { windows = true, walls = 0.6 } = {}) {
     else {
       // Stone at dusk is cold, and takes the warm key on one side only. Without
       // this the fair stones of the engine read as brown clay.
-      m.color.lerp(COLD_STONE, 0.52).multiplyScalar(walls)
+      m.color.lerp(COLD_STONE, 0.58).multiplyScalar(walls)
     }
   }
 }

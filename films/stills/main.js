@@ -39,36 +39,47 @@ const STILLS = [
   {
     name: 'castle-villa',
     spec: { kind: 'merged', seed: 3, parts: 'castle*1,villa*1~make*4~light*3' },
-    shot: f => ({ eye: ring(f, 0.62, f.R * 1.8, Math.max(7, f.top * 0.36)), at: [f.mid.x, f.top * 0.36, f.mid.z], fov: 36 }),
+    shot: f => ({ eye: ring(f, 0.62, f.fit * 0.92, f.top * 0.48), at: [f.mid.x, f.top * 0.40, f.mid.z], fov: 36 }),
   },
   {
     name: 'citadel',
     spec: { kind: 'dark-citadel', seed: 3 },
-    shot: f => ({ eye: ring(f, -0.34, f.R * 1.5, f.top * 0.46), at: [f.mid.x, f.top * 0.44, f.mid.z], fov: 32 }),
+    shot: f => ({ eye: ring(f, -0.34, f.fit * 0.82, f.top * 0.52), at: [f.mid.x, f.top * 0.46, f.mid.z], fov: 32 }),
   },
   {
     name: 'town',
     spec: { kind: 'art-town', seed: 1 },
-    shot: f => ({ eye: ring(f, 0.38, f.R * 0.64, 2.4), at: [f.mid.x, f.top * 0.30, f.mid.z], fov: 50 }),
+    shot: f => ({ eye: ring(f, 0.38, f.fit * 0.44, 3.5), at: [f.mid.x, f.top * 0.34, f.mid.z], fov: 52 }),
   },
   {
     name: 'utopia',
     spec: { kind: 'city-quarter', seed: 1, moves: 'like:utopia-umea' },
-    shot: f => ({ eye: ring(f, -0.86, f.R * 0.98, 1.8), at: [f.mid.x, f.top * 0.26, f.mid.z], fov: 44 }),
+    shot: f => ({ eye: ring(f, -0.86, f.fit * 0.54, 1.8), at: [f.mid.x, f.top * 0.30, f.mid.z], fov: 46 }),
   },
+  // Inside, a corner of the room looking across it holds the most depth, and
+  // it cannot end up nose against a wall the way a ring around the middle can.
   {
     name: 'library',
     spec: { kind: 'interior-library', seed: 4 },
     inside: true,
-    shot: f => ({ eye: ring(f, 0.78, f.R * 0.52, 1.7), at: [f.mid.x, f.top * 0.46, f.mid.z], fov: 54 }),
+    shot: f => corner(f, 0.14, 1.7, 0.26, 0.5, 56),
   },
   {
     name: 'atrium',
     spec: { kind: 'interior-atrium', seed: 2 },
     inside: true,
-    shot: f => ({ eye: ring(f, 0.72, f.R * 0.56, 1.7), at: [f.mid.x, f.top * 0.52, f.mid.z], fov: 54 }),
+    shot: f => corner(f, 0.16, 1.7, 0.28, 0.6, 56),
   },
 ]
+
+function corner(f, into, eyeY, across, up, fov) {
+  const b = f.box, s = f.size
+  return {
+    eye: [b.min.x + s.x * into, b.min.y + eyeY, b.min.z + s.z * into],
+    at: [b.max.x - s.x * across, b.min.y + (f.top - b.min.y) * up, b.max.z - s.z * across],
+    fov,
+  }
+}
 
 // One building at a time: six of them at once is more than a software
 // renderer at this size will hold.
@@ -117,7 +128,7 @@ async function seek(t) {
     rig.hemi.intensity = 0.9
     lamps.forEach((p, j) => {
       p.visible = true
-      p.intensity = f.R * f.R * 2.4
+      p.intensity = f.R * f.R * 1.5
       p.distance = f.R * 4
       p.position.set(f.mid.x + (j - 1) * f.R * 0.5, f.top * 0.72, f.mid.z + (j - 1) * f.R * 0.3)
     })

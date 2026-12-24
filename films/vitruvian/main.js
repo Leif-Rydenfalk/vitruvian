@@ -5,8 +5,8 @@
 // what the castle's book asked, what the villa's book asked, and the one value
 // they settled on. The drawing finishes, the camera comes down off the table,
 // and the walls rise out of the plan, storey by storey, until the building
-// stands at dusk with its lights on. A section sweeps down through it and the
-// engine's own count of the merge is read off. The same rules then give four
+// stands at dusk with its lights on, and the engine's own count of how the two
+// books were merged is read off beside it. The same rules then give four
 // other buildings in match cuts, and the table comes back with the drawing
 // beginning again, exactly where the first frame found it.
 //
@@ -32,16 +32,15 @@ const S = {
   clear: 3.70,    // the decisions clear
   tip: 4.80,      // the camera comes down off the table
   rise: 5.70,     // the walls rise out of the drawing
-  scan: 8.10,     // a section sweeps down through the building
-  counts: 8.70,   // the engine's own count of the merge
+  counts: 8.30,   // the engine's own count of how the books were merged
   cuts: 10.10,    // the same rules, four other buildings
   back: 13.10,    // the table, and the drawing beginning again
   out: 14.00,
 }
 const DRAW = (DUR - S.back) + S.drawn   // how long the hand takes over the plan
 const CUTS = [
-  { key: 'tower', spec: { kind: 'tower', seed: 7 }, turn: -0.5, pitch: 0.24, dist: 0.62, look: 0.52, fov: 34 },
-  { key: 'citadel', spec: { kind: 'dark-citadel', seed: 3 }, turn: -0.2, pitch: 0.22, dist: 0.74, look: 0.46, fov: 30 },
+  { key: 'tower', spec: { kind: 'tower', seed: 7 }, turn: -0.5, pitch: 0.30, dist: 0.42, look: 0.58, fov: 34 },
+  { key: 'citadel', spec: { kind: 'dark-citadel', seed: 3 }, turn: -0.2, pitch: 0.22, dist: 0.56, look: 0.48, fov: 30 },
   { key: 'town', spec: { kind: 'art-town', seed: 1 }, turn: 0.3, pitch: 0.15, dist: 0.60, look: 0.34, fov: 40 },
   { key: 'quarter', spec: { kind: 'city-quarter', seed: 1, moves: 'like:utopia-umea' }, turn: -0.84, pitch: 0.20, dist: 0.86, look: 0.36, fov: 40 },
 ]
@@ -65,13 +64,6 @@ renderer.outputColorSpace = THREE.SRGBColorSpace
 const scene = new THREE.Scene()
 const cam = new THREE.PerspectiveCamera(30, W / H, 0.5, 40000)
 const rig = duskLights(scene)
-
-// The inspector: a section that sweeps down through the building, so that it
-// is the building being read and not the frame.
-const section = new THREE.Group()
-section.visible = false
-section.renderOrder = 3
-scene.add(section)
 
 // ---------------------------------------------------------------- the build
 const MERGED = { kind: 'merged', seed: 3, parts: 'castle*1,villa*1~make*4~light*3' }
@@ -167,22 +159,6 @@ async function boot() {
   PLAN_PAN = 2 * PLAN_D * Math.tan(halfH) * 0.215
   HERO_PAN = 2 * FIT.fit * Math.tan(halfH) * 0.12
 
-  // The section the inspector sweeps down: the size of the plan itself, so it
-  // reads as a cut through this building and not as a sheet over the frame.
-  const ax = ((plan ? plan.width : FIT.size.x) / 2) * 1.06 + 1.5
-  const az = ((plan ? plan.depth : FIT.size.z) / 2) * 1.06 + 1.5
-  const fill = new THREE.Mesh(new THREE.PlaneGeometry(ax * 2, az * 2), new THREE.MeshBasicMaterial({ color: AMBER, transparent: true, opacity: 0.04, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, fog: false }))
-  fill.rotation.x = -Math.PI / 2
-  section.add(fill)
-  const edgeMat = new THREE.MeshBasicMaterial({ color: AMBER, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, fog: false })
-  for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const e = new THREE.Mesh(new THREE.PlaneGeometry(sx ? 0.55 : ax * 2, sx ? az * 2 : 0.55), edgeMat)
-    e.rotation.x = -Math.PI / 2
-    e.position.set(sx * ax, 0, sz * az)
-    section.add(e)
-  }
-  section.position.set(FIT.mid.x, 0, FIT.mid.z)
-
   rig.aim(FIT)
   return true
 }
@@ -228,7 +204,6 @@ function revealAt(t) {
 function drawStage(t) {
   for (const g of CACHE.values()) if (g) g.visible = false
   if (ribbons) ribbons.mesh.visible = false
-  section.visible = false
   renderer.shadowMap.enabled = false
   renderer.clear()
 
@@ -261,10 +236,6 @@ function drawStage(t) {
     const gk = span(t, S.rise, S.rise + 2.2) * F.levels
     const y = ((Math.floor(gk) + settle(clamp((gk % 1) * 1.7))) / F.levels) * FIT.top * 1.06
     growTo(merged, gk >= F.levels ? FIT.top * 4 : y)
-    if (t >= S.scan && t < S.scan + 0.95) {
-      section.visible = true
-      section.position.y = lerp(FIT.top * 1.04, 0.2, easeInOut(span(t, S.scan, S.scan + 0.85)))
-    }
   }
 
   const dist = lerp(PLAN_D, FIT.fit * 0.80, k) * lerp(1, 0.94, drift)
