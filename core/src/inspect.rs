@@ -1201,8 +1201,17 @@ fn rooms(m: &Model, p: &mut Pad) {
             }
             if worst > room {
                 let c = mid_of(&s.corners);
+                // The room and the outline are named by their boxes, so that
+                // the two can be compared where they disagree.
+                let (sa, sb) = box_of(&s.corners);
+                let (mut ea, mut eb) = (p2(1.0e18, 1.0e18), p2(-1.0e18, -1.0e18));
+                for q in edge.iter() {
+                    ea = p2(min(ea.x, q.x), min(ea.y, q.y));
+                    eb = p2(max(eb.x, q.x), max(eb.y, q.y));
+                }
                 p.fault(T_INSIDE, s.storey, s.name.clone(), p3(c.x, c.y, s.level), worst - room, "m",
-                    format!("a corner lies {} m outside the walls of the storey", n2(worst)));
+                    format!("a corner lies {} m outside the walls of the storey, the room from {} {} to {} {} and the walls from {} {} to {} {}",
+                        n2(worst), n2(sa.x), n2(sa.y), n2(sb.x), n2(sb.y), n2(ea.x), n2(ea.y), n2(eb.x), n2(eb.y)));
             }
         }
     }

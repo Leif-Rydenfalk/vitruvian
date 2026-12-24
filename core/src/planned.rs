@@ -1110,10 +1110,13 @@ pub fn unit_plan(m: &mut Model, prog: Program, a: f64, b: f64, up: bool, c0: f64
             way(m, corridor, lobby, dx, edge, 1.0);
             // The entry opens into the room for the whole width beside the
             // bathroom. Nothing is built across it, and the plan says so,
-            // with the width that is really open.
-            m.link(lobby, room, dx, y(strip), bw - bath_w);
+            // with the width that is really open. On a bent building the
+            // frame stretches a little, so the width is measured where the
+            // opening is built and not in the local plan.
+            let gap = (p2(a, y(strip)), p2(a + bw - bath_w, y(strip)));
+            m.link(lobby, room, dx, y(strip), dist2(m.world(gap.0), m.world(gap.1)));
             if full {
-                m.line(4, p2(a, y(strip)), p2(a + bw - bath_w, y(strip)), 0.0);
+                m.line(4, gap.0, gap.1, 0.0);
                 part(m, p2(a + bw - bath_w, y(strip)), p2(b, y(strip)), z, h, 0.12, &[]);
                 part(m, p2(a + bw - bath_w, y(0.0)), p2(a + bw - bath_w, y(strip)), z, h, 0.12, &[door(strip / 2.0 + 0.2, 0.95, 2.05)]);
                 way(m, lobby, bath, a + bw - bath_w, y(strip / 2.0 + 0.2), 0.95);
