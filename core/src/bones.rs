@@ -1234,7 +1234,11 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             let pick = floor_for(trade, w.span, w.reach, extra, on, roof, max(zone, 0.0));
             let part = if roof { "roof" } else { "floor" };
             let (name, dead, used) = match &pick {
-                Some(p) => (p.name.clone(), p.dead, p.depth / max(zone, 0.01)),
+                Some(p) => {
+                    // The trusses of an old roof stand in its slope, not under it.
+                    let deep = if roof && trade == Trade::Old { max(zone, w.span / 5.5) } else { zone };
+                    (p.name.clone(), p.dead, p.depth / max(deep, 0.01))
+                }
                 None => {
                     // What it would take with no limit on depth.
                     let need = floor_for(trade, w.span, w.reach, extra, on, roof, 9.0);
