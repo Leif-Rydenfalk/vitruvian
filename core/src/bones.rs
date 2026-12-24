@@ -674,7 +674,7 @@ fn beams(l: &mut Level) {
         }
         near.push(v);
     }
-    let blank = |a: V2, b: V2| Run { a, b, t: 0.3, l: dist2(a, b), solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, rest: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 };
+    let blank = |a: V2, b: V2| Run { z: 1.0e9, a, b, t: 0.3, l: dist2(a, b), solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, rest: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 };
     let walls = l.runs.len();
     for i in 0..n {
         if !l.posts[i].stands {
