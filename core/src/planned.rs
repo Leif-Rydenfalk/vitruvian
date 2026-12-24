@@ -862,6 +862,11 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
             if let Some(p) = halls.last() {
                 let before = p.2;
                 m.link(before, part, cuts[i], 0.0, cw);
+                // Nothing stands between two pieces of one corridor, and the
+                // plan says that the whole width is open.
+                if m.lod == 0 {
+                    m.line(4, p2(cuts[i], c0), p2(cuts[i], c1), 0.0);
+                }
             }
             halls.push((cuts[i], cuts[i + 1], part));
         }
