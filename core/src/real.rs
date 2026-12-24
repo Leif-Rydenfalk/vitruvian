@@ -213,7 +213,7 @@ const TIMBER_TOWN: &[Mat] = &[Mat::RedPaint, Mat::Whitewash, Mat::Timber, Mat::P
 const CUT_STONE: &[Mat] = &[Mat::Limestone, Mat::Limestone, Mat::Stone, Mat::Limestone, Mat::Plaster];
 const RENDER_SOUTH: &[Mat] = &[Mat::Plaster, Mat::Whitewash, Mat::Limestone, Mat::Mudbrick, Mat::Plaster];
 const DUTCH_BRICK: &[Mat] = &[Mat::Brick, Mat::Brick, Mat::Brick, Mat::Stone, Mat::Plaster];
-const AMERICAN: &[Mat] = &[Mat::Brick, Mat::Limestone, Mat::Stone, Mat::Granite, Mat::Concrete, Mat::Brick];
+const AMERICAN: &[Mat] = &[Mat::Brick, Mat::Brick, Mat::Limestone, Mat::Brick, Mat::Stone, Mat::Granite, Mat::Brick, Mat::Concrete];
 
 const SHEET_AND_TILE: &[Mat] = &[Mat::DarkMetal, Mat::ClayTile, Mat::Slate, Mat::DarkMetal];
 const SHEET_METAL: &[Mat] = &[Mat::DarkMetal, Mat::Slate, Mat::DarkMetal, Mat::ClayTile];
@@ -824,8 +824,44 @@ fn blockfill(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) 
             bent.push(p2(g.x, g.y));
         }
         m.el(Kind::Terrain, "court");
-        let mat = if b.court > 0.55 { Mat::Grass } else { Mat::Paving };
+        let mat = if b.court > 0.55 { Mat::Grass } else if b.court > 0.3 { Mat::Paving } else { Mat::Asphalt };
         m.cap(mat, &bent, lift + 0.2, true);
+        // Back wings in the yard: the gardshus of a Stockholm block, the
+        // batiment sur cour of a Paris one, the workshops that fill the
+        // middle of an Eixample block. A yard that is mostly green keeps
+        // them out.
+        if b.court < 0.62 {
+            for k in 0..court.len() {
+                let (ca, ce) = (court[k], court[(k + 1) % court.len()]);
+                let l = along(ca, ce);
+                if l.l < 9.0 {
+                    continue;
+                }
+                let dir = angle(ce.y - ca.y, ce.x - ca.x);
+                let mut u = rng.range(1.0, 4.0);
+                while u + 7.0 < l.l {
+                    let w = rng.range(6.0, 12.0);
+                    let dp = rng.range(5.0, 9.0);
+                    if !rng.chance(0.62) {
+                        u += w + rng.range(2.0, 7.0);
+                        continue;
+                    }
+                    // The inside of the yard is to the left of its edge.
+                    let mid = l.flat(u + w / 2.0, -dp / 2.0);
+                    let g = t.at(mid);
+                    let n = rng.range(1.0, 3.4) as usize + 1;
+                    let z = n as f64 * b.storey;
+                    let (wa, tp) = (t.wall_of(rng), t.top_of(rng));
+                    m.place(g.x, g.y, lift + 0.2, dir + turnage(t, mid));
+                    m.el(Kind::Wall, "back wing");
+                    m.cube(wa, -w / 2.0, -dp / 2.0, 0.0, w / 2.0, dp / 2.0, z);
+                    m.el(Kind::Roof, "wing roof");
+                    m.cube(tp, -w / 2.0 - 0.2, -dp / 2.0 - 0.2, z, w / 2.0 + 0.2, dp / 2.0 + 0.2, z + 0.25);
+                    m.place(0.0, 0.0, 0.0, 0.0);
+                    u += w + rng.range(2.0, 7.0);
+                }
+            }
+        }
         // A workshop quarter keeps sheds and stores in its yards.
         if t.trade == 2 {
             for (k, q) in court.iter().enumerate() {
@@ -1682,10 +1718,19 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
             best = (d, i);
         }
     }
+    // The nearest block that houses were built on. The camera stands beside
+    // that one, never beside a square or a sliver that nothing was built on.
+    let mut shot = (1.0e18, 0usize, false);
     for (i, ring) in rings.iter().enumerate() {
         if turn(ring) < 200.0 {
             continue;
         }
+        let mut mid = p2(0.0, 0.0);
+        for q in ring.iter() {
+            mid.x += q.x / ring.len() as f64;
+            mid.y += q.y / ring.len() as f64;
+        }
+        let off = dist2(t.at(mid), t.eye);
         let lift = lift_of(&t, ring);
         pave(m, &t, ring, lift, rng);
         let wanted = part == 2 && i == best.1;
@@ -1705,13 +1750,18 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
             }
             continue;
         }
-        if b.id == "umea" && i == best.1 && !sited {
+        // Utopia stands a block or two off, so that it is in the picture
+        // from the air without filling the street view.
+        if b.id == "umea" && !sited && off > 110.0 && off < 260.0 {
             sited = true;
             high = max(high, lift + utopia(m, &t, ring, lift, rng));
             count += 1;
             continue;
         }
         high = max(high, blockfill(m, &t, ring, lift, rng));
+        if off < shot.0 {
+            shot = (off, i, true);
+        }
         count += 1;
     }
     m.place(0.0, 0.0, 0.0, 0.0);
@@ -1719,8 +1769,8 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
     // Where the camera stands. A street view looks along a street, with
     // houses on both sides; a view from the air looks down over the roofs.
     let wet = part == 1 && b.water > 0.0;
-    if street && !rings.is_empty() {
-        let ring = &rings[best.1];
+    if street && shot.2 {
+        let ring = &rings[shot.1];
         let mut mid = p2(0.0, 0.0);
         for q in ring.iter() {
             mid.x += q.x / ring.len() as f64;
