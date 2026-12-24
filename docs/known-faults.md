@@ -3,7 +3,7 @@
 The inspector in `core/src/inspect.rs` measures a finished model and reports
 what it finds there, whatever the generator said about itself. This file
 lists what it still finds, by rule and by type. It is written from the sweep
-in CI run 51618907979 on branch `work-inspect`, and it is a ratchet: the same
+in CI run 51656957883 on branch `work-inspect`, and it is a ratchet: the same
 list stands in `core/examples/sweep.rs` as `KNOWN`, and a type that fails a
 rule of severity FAULT without being listed there makes the sweep fail.
 Entries leave this file when the fault is mended. Nothing is added to it to
@@ -27,7 +27,7 @@ size of the fault, so it can be found in the model.
 ## The faults
 
 Eight rules have severity FAULT. These are the types that fail them, with the
-number of findings. Counts are from CI run 51618907979 on this branch.
+number of findings. Counts are from CI run 51656957883 on this branch.
 
 ### `room.reach`, a room with no way in from open air (1 type, 9 findings)
 
@@ -38,12 +38,15 @@ above the mall were reached by stairs standing on the mall roof, with nothing
 carrying them down to the street. The shafts of the mall cores are now built
 on up past the roof, one storey at a time, with a bridge over the court into
 the corridor of each wing, so a flat on the top floor walks to a lift or a
-stair, down through the mall and out of its doors. What is left is nine
-rooms in `tower-organic`.
+stair, down through the mall and out of its doors. The wings above the mall
+no longer build stairs of their own where those shafts serve them, and a
+tower over a wing stands on it and comes down its own stair into the corridor
+below, which is how the rooms in a tower reach the street. What is left is
+nine rooms in `tower-organic`.
 
-### `door.wall`, a door that sits in no opening (23 types, 2 121 findings)
+### `door.wall`, a door that sits in no opening (23 types, 913 findings)
 
-`city-quarter` 1 485, `dark-cathedral` 108, `art-town` 74, `merged` 45,
+`city-quarter` 277, `dark-cathedral` 108, `art-town` 74, `merged` 45,
 `tower-joined` 44, `fusion` 36, `estate` 34, `new-castle` 30, `tower` 28,
 then each of the other grown towers 24, `crag` 12, `art-tower` 12,
 `farmhouse` 7, `luxury` 6, `student-house` 5, `house` 3.
@@ -54,23 +57,30 @@ four quadrants of a tower floor are one open plate and now say so in the
 plan, a door in a dwelling is recorded where the wall between the two rooms
 now runs, the pieces of a corridor that follows a bend are joined by open
 lines, and the ways into a hotel room, a parking bay and a riad arcade are in
-the plan. What is left is mostly doors into rooms whose wall is drawn as
+the plan. The quarter went from 1 485 to 277 with three more: a shopfront
+draws a way in at each of the doors recorded in it, instead of one in the
+middle for all of them; the two ends of the mall have the glazed screens
+their main doors stand in; and a shop on the street has a front on the
+street. What is left is mostly doors into rooms whose wall is drawn as
 geometry but not as a plan line: a lift front, a lobby screen, a curtain
 wall.
 
-### `room.overlap`, two rooms sharing floor (7 types, 489 findings)
+### `room.overlap`, two rooms sharing floor (6 types, 78 findings)
 
-`city-quarter` 411, `school` 45, `dark-cathedral` 12, `estate` 9, `crag` 8,
-`luxury` 2, `house` 2.
+`school` 45, `dark-cathedral` 12, `estate` 9, `crag` 8, `luxury` 2,
+`house` 2.
 
 In a house the overlap is 0.3 m2, the width of a partition along a shared
 wall. In the quarter and the cathedral it is whole square metres, where two
 plans are laid over each other: a service corridor that runs behind a shop
 and into the goods lobby, and an ambulatory that the radiating chapels reach
-into. Three causes were mended: the galleries of a citadel no longer run into
-each other at the corner towers, a corridor on a bent axis is recorded bay by
-bay instead of as one chord, and a parking bay is laid in the length of wall
-between the stairs that come down into the cellar.
+into. Five causes were mended, and `city-quarter` left this list with the
+last two of them: the galleries of a citadel no longer run into each other at
+the corner towers, a corridor on a bent axis is recorded bay by bay instead
+of as one chord, a parking bay is laid in the length of wall between the
+stairs that come down into the cellar, every floor of a tower is a storey of
+its own instead of all of them sharing the last one, and a run of rooms
+begins clear of the lift lobby beside a stair and not only of the stair.
 
 ### `part.stands`, a part that floats (11 types, 459 findings)
 
@@ -103,18 +113,28 @@ it.
 beside them and no railing. Shafts, which are not holes to fall into, were
 taken out of this rule in this branch, and `fusion` left the list.
 
-### `door.between`, a door that does not touch the rooms it names (9 types, 1 170)
+### `door.between`, a door that does not touch the rooms it names (9 types, 320)
 
-`city-quarter` 853, `dark-citadel` 68, `art-town` 66, `school` 62,
-`dark-cathedral` 48, `fusion` 24, `crag` 22, `apartments` 17, `hospital` 10.
+`dark-citadel` 68, `art-town` 66, `school` 62, `dark-cathedral` 48,
+`fusion` 24, `crag` 22, `apartments` 17, `hospital` 10, `city-quarter` 3.
 One door in `city-quarter` names the same room on both sides. `hotel`,
-`office` and `riad` left this list with the corridor and arcade work.
+`office` and `riad` left this list with the corridor and arcade work. The
+quarter went from 853 to 3: the door of a bedroom in a flat is recorded
+between the living room and the bedroom, which is the wall it is drawn in;
+the chain of doors down a core names the room each flight lands in; a link
+from one storey to the next is recorded at the door of the stair and not in
+the middle of it, so it lies in the room below as well; and the spare depth
+of a block goes to its corridor instead of a strip of store rooms between the
+corridor and the rooms that open off it.
 
-### `room.inside`, a room outside the walls of its storey (14 types, 79)
+### `room.inside`, a room outside the walls of its storey (13 types, 67)
 
-`fusion` 22, `city-quarter` 12, `art-town` 8, `new-castle` 6,
-`dark-cathedral` 6, `interior-garden` 5, `interior-concert` 5,
-`interior-museum` 4, `interior-atrium` 4, and five types with 2 or fewer.
+`fusion` 22, `art-town` 8, `new-castle` 6, `dark-cathedral` 6,
+`interior-garden` 5, `interior-concert` 5, `interior-museum` 4,
+`interior-atrium` 4, and five types with 2 or fewer. `city-quarter` left this
+list: the goods lobby behind a mall core is measured from the edge of the
+mall, as the shops beside it are, and no longer runs out through the back
+wall of the block.
 
 This was the largest group in this branch after `door.wall`, at 3 299
 findings over 21 types, and almost all of it was the inspector's own fault,
@@ -135,14 +155,14 @@ in the sweep output, `out/sweep-N.txt`, under the per-rule tally.
 
 | Rule | Severity | Types | Findings | Where it mostly is |
 | --- | --- | --- | --- | --- |
-| `face.flicker` | note | 74 | 86 321 | Two level faces of different parts at one height: a floor laid on a deck, a roof on a wall top. Counted at up to 400 a building |
-| `furnish.clash` | warn | 63 | 21 710 | Furniture cutting a wall or another piece, mostly by 0.1 to 0.4 m |
-| `door.clear` | warn | 45 | 20 302 | A column, a pew or a fitting standing in the floor kept clear at a door |
-| `stair.head` | warn | 49 | 1 365 | Headroom under a slab edge or a terrace over a flight |
-| `wall.closed` | warn | 30 | 1 254 | A wall end on the outline of a storey with no other wall at it |
-| `furnish.floor` | warn | 28 | 674 | A piece standing on neither floor nor furniture |
-| `furnish.room` | warn | 18 | 581 | A piece inside the building but outside every room |
-| `slab.bears` | note | 27 | 448 | A slab with nothing under its edges or middle. Reported only |
+| `face.flicker` | note | 74 | 86 293 | Two level faces of different parts at one height: a floor laid on a deck, a roof on a wall top. Counted at up to 400 a building |
+| `furnish.clash` | warn | 63 | 21 569 | Furniture cutting a wall or another piece, mostly by 0.1 to 0.4 m |
+| `door.clear` | warn | 45 | 20 345 | A column, a pew or a fitting standing in the floor kept clear at a door |
+| `stair.head` | warn | 49 | 1 305 | Headroom under a slab edge or a terrace over a flight |
+| `wall.closed` | warn | 30 | 1 250 | A wall end on the outline of a storey with no other wall at it |
+| `furnish.floor` | warn | 28 | 665 | A piece standing on neither floor nor furniture |
+| `furnish.room` | warn | 17 | 421 | A piece inside the building but outside every room |
+| `slab.bears` | note | 27 | 657 | A slab with nothing under its edges or middle. Reported only |
 | `window.wall` | warn | 9 | 382 | A window with a room on both sides |
 | `say.door` | warn | 9 | 370 | A door width recorded that is not the opening drawn. `dark-cathedral` 238 of it: two arches side by side read as one opening |
 | `window.air` | warn | 11 | 273 | A window with a wall within 1.5 m in front of it |

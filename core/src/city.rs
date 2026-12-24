@@ -462,9 +462,15 @@ fn footbridge(m: &mut Model, p: &Plan, r: &Road, s: f64, rng: &mut Rng) {
         m.drum(Mat::Whitewash, q.x, q.y, 0.45, 0.0, z - 0.7, 14);
     }
     for e in [-1.0, 1.0] {
-        m.el(Kind::Stair, "stair");
         let dir = if rng.chance(0.5) { 1.0 } else { -1.0 };
         let n = 34;
+        // The deck widens into a landing over the head of the flight. The top
+        // step used to stand beside the deck with nothing over it, so the
+        // flight reached no floor at its head.
+        m.el(Kind::Bridge, "stair landing");
+        let land = along(point(dir * (half - 0.3), e * (reach - 0.1)), point(dir * (half + 1.7), e * (reach - 0.1)));
+        m.block(Mat::Paving, &land, 0.0, land.l, -1.5, 1.5, z - 0.05, z);
+        m.el(Kind::Stair, "stair");
         for i in 0..n {
             let rise = z * (1.0 - (i + 1) as f64 / n as f64);
             let u = dir * (half + i as f64 * 0.31 + if i >= n / 2 { 1.4 } else { 0.0 });

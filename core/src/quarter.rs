@@ -1706,7 +1706,10 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
         }
         if side > 0.0 {
             let loo = toilets(m, d, q.loo, side, z, clear);
-            way(m, hall, loo, q.loo + 2.9, side * MALL / 2.0, 1.8);
+            // The block stands on q.loo, and its door is drawn 0.95 m to one
+            // hand of that. It was recorded 2.9 m to the other hand, where
+            // the plan has the front of the next shop along.
+            way(m, hall, loo, q.loo - side * 0.95, side * MALL / 2.0, 1.8);
             m.check("se.turn", 1.6, 1.5, false);
         }
         // Free stretches between them.
@@ -1779,7 +1782,13 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
                         (-MALL / 2.0 - sell - BACK, -MALL / 2.0 - sell)
                     };
                     let ch = m.space("service corridor", u.a, c0, u.b, c1, clear, 0.0, false);
-                    way(m, id, ch, (u.a + u.b) / 2.0 - 1.4, side * (MALL / 2.0 + sell), 1.2);
+                    // The near wall of the corridor faces the shop, the far
+                    // one what stands behind it. Neither used to be drawn, so
+                    // the doors recorded in them named openings the plan did
+                    // not have.
+                    let (yf, yb) = if side > 0.0 { (c0, c1) } else { (c1, c0) };
+                    let dx = max(u.a + 0.7, (u.a + u.b) / 2.0 - 1.4);
+                    way(m, id, ch, dx, side * (MALL / 2.0 + sell), 1.2);
                     m.check("se.exit.door", 1.2, 1.15, false);
                     m.check("corridor.width", BACK, 1.118, false);
                     // 2.4 m, which is the width of the opening drawn in the
@@ -1790,6 +1799,9 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
                         for g in svc.iter() {
                             if g.1 < u.a + 4.0 && g.1 > u.a - 4.0 {
                                 way(m, g.2, ch, u.a, side * (MALL / 2.0 + sell + BACK / 2.0), 2.4);
+                                if near {
+                                    m.wall(Kind::Partition, Mat::Interior, p2(u.a, c0), p2(u.a, c1), z, clear, 0.2, &[door(BACK / 2.0, 2.4, 2.4)]);
+                                }
                             }
                         }
                     }
@@ -1798,6 +1810,7 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
                     last_sell = sell;
                     if near {
                         m.wall(Kind::Partition, Mat::Interior, p2(u.b, c0), p2(u.b, c1), z, clear, 0.2, &[door(BACK / 2.0, 2.4, 2.4)]);
+                        m.wall(Kind::Partition, Mat::Interior, p2(u.a, yf), p2(u.b, yf), z, clear, 0.2, &[door(dx - u.a, 1.2, 2.1)]);
                         m.el(Kind::Slab, "service floor");
                         m.cube(Mat::Concrete, u.a, c0, z + 0.001, u.b, c1, z + 0.02);
                     }
@@ -1813,6 +1826,9 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
                         let (o0, o1) = if side > 0.0 { (c1, c1 + outer) } else { (c0 - outer, c0) };
                         let back = m.space(if street { "street shop" } else { "stock room" }, u.a, o0, u.b, o1, clear, if street { u.load } else { 0.0 }, false);
                         way(m, ch, back, (u.a + u.b) / 2.0, side * (MALL / 2.0 + sell + BACK), 1.2);
+                        if near {
+                            m.wall(Kind::Partition, Mat::Interior, p2(u.a, yb), p2(u.b, yb), z, clear, 0.2, &[door((u.b - u.a) / 2.0, 1.2, 2.1)]);
+                        }
                         if street {
                             // The front of the shop on the street, so that
                             // the way out is drawn where it is recorded.
@@ -1850,7 +1866,7 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
             if lane < NONE {
                 for g in svc.iter() {
                     if g.0 < last_at + 4.0 && g.0 > last_at - 4.0 {
-                        way(m, g.2, lane, last_at, side * (MALL / 2.0 + last_sell + BACK / 2.0), 2.6);
+                        way(m, g.2, lane, last_at, side * (MALL / 2.0 + last_sell + BACK / 2.0), 2.4);
                     }
                 }
             }

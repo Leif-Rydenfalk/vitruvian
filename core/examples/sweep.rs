@@ -36,8 +36,6 @@ const KNOWN: &[(&str, &str)] = &[
     ("city-quarter", "door.between"),
     ("city-quarter", "door.wall"),
     ("city-quarter", "part.stands"),
-    ("city-quarter", "room.inside"),
-    ("city-quarter", "room.overlap"),
     ("city-quarter", "stair.ends"),
     ("composed", "part.stands"),
     ("crag", "door.between"),
