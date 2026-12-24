@@ -2027,9 +2027,13 @@ fn bones(m: &mut Model, q: &Quarter, levels: &Vec<(f64, f64, usize)>, mall: usiz
                     must.push(p2(*x + 3.4, side * (MALL / 2.0 + 0.35)));
                     must.push(p2(*x + 3.4, side * (MALL / 2.0 + 6.4)));
                 }
-                for x in q.cross.iter() {
-                    must.push(p2(*x - 4.2, side * (MALL / 2.0 + 0.35)));
-                    must.push(p2(*x + 4.2, side * (MALL / 2.0 + 0.35)));
+                // An even row along each side of the aisle.
+                let k = ceil((q.xb - q.xa) / 6.5);
+                for i in 1..k as usize {
+                    let x = lerp(q.xa + 0.8, q.xb - 0.8, i as f64 / k);
+                    if !hold.iter().any(|r| x > r[0] - 0.8 && x < r[2] + 0.8) {
+                        must.push(p2(x, side * (MALL / 2.0 + 0.35)));
+                    }
                 }
             }
             floors.push(Plate { edge: low.clone(), hold, shun, must, z, h });

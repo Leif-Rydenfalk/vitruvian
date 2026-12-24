@@ -374,7 +374,7 @@ fn floor_for(trade: Trade, span: f64, reach: bool, extra: f64, top: f64, roof: b
         }
     }
     if trade == Trade::Old {
-        return truss(l, extra, top, max(l / 6.0, room));
+        return if roof { truss(l, extra, top, max(l / 6.0, room)) } else { None };
     }
     // A one-way slab by the least thickness of ACI 318-19 table 7.3.1.1.
     let slab = max(if reach { span / 10.0 } else { span / 24.0 }, 0.1);
@@ -1245,6 +1245,9 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
                     (need.map_or("nothing that fits".to_string(), |p| p.name), extra + 3.0, min(deep / max(zone, 0.05), 9.0))
                 }
             };
+            if used > 1.0 && pick.is_some() && faults.len() < 6 {
+                faults.push(format!("{} over storey {} at {}, {}: spans {} m{} and has {} m for {}", s.name, levels[f].storey, tidy(there.x), tidy(there.y), tidy(w.span), if w.reach { " from one side" } else { "" }, tidy(zone), name));
+            }
             checks.push((if roof { "struct.roof" } else { "struct.floor" }, used, 1.0, true));
             out.push(Member { storey: levels[f].storey, part, place: s.name.clone(), size: name, span: w.span, load: dead + on, used });
             // Partitions are in the finishes, so each point carries its share.
