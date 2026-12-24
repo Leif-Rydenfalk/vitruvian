@@ -131,7 +131,7 @@ pub fn live(name: &str, home: bool, first: bool) -> f64 {
 /// A wall as it was drawn, from corner to corner.
 struct Run {
     /// The heaviest thing that stands on it, and what that is.
-    most: (f64, &'static str),
+    most: (f64, &'static str, V2),
     a: V2,
     b: V2,
     t: f64,
@@ -588,7 +588,7 @@ fn walls(m: &Model, storey: i32) -> Vec<Run> {
             }
         }
         if !joined {
-            out.push(Run { most: (0.0, "nothing"), rise: 0.0, z: q.z, a: q.a, b: q.b, t: q.t, l, solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, rest: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
+            out.push(Run { most: (0.0, "nothing", p2(0.0, 0.0)), rise: 0.0, z: q.z, a: q.a, b: q.b, t: q.t, l, solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, rest: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
         }
         open = true;
         if let Some(r) = out.last_mut() {
@@ -613,7 +613,8 @@ fn posts(m: &Model, names: &[i32], cuts: &[(f64, f64)], out: &mut Vec<Vec<Post>>
     }
     for (what, e) in m.elems.iter().enumerate() {
         // A pergola on a terrace and a column on a facade carry only themselves.
-        if e.kind != Kind::Column || e.name == "pergola" || e.name == "facade column" {
+        // A vaulting shaft is bonded into the wall behind it, which carries.
+        if e.kind != Kind::Column || e.name == "pergola" || e.name == "facade column" || e.name == "vaulting shaft" {
             continue;
         }
         for r in e.ranges.iter() {
@@ -784,7 +785,7 @@ fn off(p: V2, r: &Run) -> f64 {
 
 /// A line of support with nothing on it yet.
 fn blank(a: V2, b: V2, t: f64) -> Run {
-    Run { most: (0.0, "nothing"), rise: 0.0, z: 1.0e9, a, b, t, l: dist2(a, b), solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, rest: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 }
+    Run { most: (0.0, "nothing", p2(0.0, 0.0)), rise: 0.0, z: 1.0e9, a, b, t, l: dist2(a, b), solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, rest: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 }
 }
 
 /// Whether two walls meet or cross.
@@ -921,7 +922,7 @@ fn centre(s: &Space) -> V2 {
 
 /// Asks for a column at `p` on storey `f` and on down to something that
 /// carries. It keeps clear of doors and of stairs on the way.
-fn prop(m: &mut Model, levels: &[Level], f: usize, p: V2) {
+fn prop(m: &mut Model, levels: &[Level], f: usize, p: V2, load: f64) {
     if m.propped.len() > 160 {
         return;
     }
@@ -951,6 +952,12 @@ fn prop(m: &mut Model, levels: &[Level], f: usize, p: V2) {
             }
             if free && !list.is_empty() {
                 if !m.propped.iter().any(|w| w.0 == list[0].0 && dist2(w.1, q) < 2.5) {
+                    if load > 0.0 {
+                        // Thick enough from the start.
+                        for w in list.iter() {
+                            m.thicker.push((w.0, w.1, side_for(load * 1.5, levels.len() >= 9)));
+                        }
+                    }
                     m.propped.extend(list);
                 }
                 return;
@@ -1111,6 +1118,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
     }
     // Where a column more would help.
     let mut wants: Vec<(usize, V2)> = Vec::new();
+    let mut heavy: Vec<(V2, f64)> = Vec::new();
     // From the ground up: only what stands on something can carry.
     beams(&mut levels[0]);
     for f in 1..n {
@@ -1344,7 +1352,11 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
                 let place = format!("{}, {} to {}, {}", tidy(r.a.x), tidy(r.a.y), tidy(r.b.x), tidy(r.b.y));
                 checks.push(("struct.beam", used, 1.0, true));
                 if used > 1.0 {
-                    wants.push((f, p2((r.a.x + r.b.x) / 2.0, (r.a.y + r.b.y) / 2.0)));
+                    // Under the heaviest thing on it, if one thing does it.
+                    wants.push((f, if r.most.0 > 0.4 * (d + on) { r.most.2 } else { p2((r.a.x + r.b.x) / 2.0, (r.a.y + r.b.y) / 2.0) }));
+                    if r.most.0 > 0.4 * (d + on) {
+                        heavy.push((r.most.2, r.most.0));
+                    }
                 }
                 if used > 1.0 && faults.len() < 6 {
                     faults.push(format!("beam of {} m on storey {} at {} carries {} kN, of which {} kN from {}", tidy(l), storey, place, (d + on) as i64, r.most.0 as i64, r.most.1));
@@ -1394,12 +1406,13 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
                 let l = r.hang;
                 let w = (r.dead + on) / r.l;
                 // A thick old wall stands on an arch: half a circle at least,
-                // with a ring an eighth of the span deep.
+                // with a ring an eighth of the span deep, or up to a quarter.
                 let found = if trade == Trade::Old && r.t >= 0.5 {
                     {
                         let used = 0.56 * w * l / (r.t * l / 8.0) / (450.0 * PSI);
                         let (stone, used) = if used > 1.0 { ("granite", used * 450.0 / 720.0) } else { ("limestone", used) };
-                        (format!("{} arch, ring {} mm", stone, (l * 125.0) as i64), used)
+                        let more = limit(used, 1.0, 2.0);
+                        (format!("{} arch, ring {} mm", stone, (l * 125.0 * more) as i64), used / more)
                     }
                 } else {
                     beam_for(l, w * l, on / r.l * l, 0.38)
@@ -1489,7 +1502,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
                 b.posts[i].area += a;
             } else if let Some(i) = best.2 {
                 if d + l + x > b.runs[i].most.0 {
-                    b.runs[i].most = (d + l + x, if deep.is_some() { "a wall that spans" } else if wall { "a wall" } else { "a column" });
+                    b.runs[i].most = (d + l + x, if deep.is_some() { "a wall that spans" } else if wall { "a wall" } else { "a column" }, p);
                 }
                 let q = &b.runs[i];
                 let w = way(q.a, q.b);
@@ -1499,7 +1512,8 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
         }
     }
     for (f, p) in wants {
-        prop(m, &levels, f, p);
+        let load = heavy.iter().filter(|h| dist2(h.0, p) < 0.1).map(|h| h.1).fold(0.0, max);
+        prop(m, &levels, f, p, load);
     }
     // What the ground takes.
     let g = &levels[0];

@@ -600,9 +600,9 @@ struct Mend {
 /// walls, and with more columns, where the loads ask for them.
 fn one(spec: &Spec) -> Option<Model> {
     let mut mend = Mend { thick: Vec::new(), stout: Vec::new(), props: Vec::new() };
-    for round in 0..10 {
+    for round in 0..12 {
         let mut m = drawn(spec, &mend)?;
-        if m.thicker.is_empty() && m.stouter.is_empty() && m.propped.is_empty() || spec.cut > 0.0 || spec.far || round == 9 {
+        if m.thicker.is_empty() && m.stouter.is_empty() && m.propped.is_empty() || spec.cut > 0.0 || spec.far || round == 11 {
             if round > 0 {
                 m.fact("Mended", format!("{} columns and {} walls made thicker and {} columns added after {} calculations", mend.thick.len(), mend.stout.len(), mend.props.len(), round));
             }
