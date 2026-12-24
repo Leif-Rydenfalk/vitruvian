@@ -365,17 +365,21 @@ fn turned(c: &[V2; 4]) -> Vec<V2> {
     out
 }
 
-/// The floor that two rooms share, in square metres.
-fn shared(a: &[V2; 4], b: &[V2; 4]) -> f64 {
+/// The floor that two rooms share, in square metres, and the middle of it.
+fn shared(a: &[V2; 4], b: &[V2; 4]) -> (f64, V2) {
     let mut poly = turned(a);
     let edge = turned(b);
     for i in 0..4 {
         poly = clip(&poly, edge[i], edge[(i + 1) % 4]);
         if poly.len() < 3 {
-            return 0.0;
+            return (0.0, p2(0.0, 0.0));
         }
     }
-    poly_area(&poly)
+    let mut mid = p2(0.0, 0.0);
+    for q in poly.iter() {
+        mid = p2(mid.x + q.x / poly.len() as f64, mid.y + q.y / poly.len() as f64);
+    }
+    (poly_area(&poly), mid)
 }
 
 /// The outline of a cloud of points, by gift wrapping, which needs no sort.
@@ -1132,11 +1136,15 @@ fn rooms(m: &Model, p: &mut Pad) {
             }
             // A quarter of a square metre: smaller than any room, and larger
             // than the rounding of corners.
-            let over = shared(&s.corners, &t.corners);
+            let (over, c) = shared(&s.corners, &t.corners);
             if over > 0.25 {
-                let c = mid_of(&s.corners);
+                // The place is the middle of the shared floor itself, with
+                // the two rooms behind it, so that the fault can be found.
+                let (sa, sb) = box_of(&s.corners);
+                let (ta, tb) = box_of(&t.corners);
                 p.fault(T_OVERLAP, s.storey, format!("{} and {}", s.name, t.name), p3(c.x, c.y, s.level), over, "m2",
-                    format!("{} m2 of floor lies in both rooms", n2(over)));
+                    format!("{} m2 of floor lies in both rooms, {} from {} {} to {} {} and {} from {} {} to {} {}", n2(over),
+                        s.name, n2(sa.x), n2(sa.y), n2(sb.x), n2(sb.y), t.name, n2(ta.x), n2(ta.y), n2(tb.x), n2(tb.y)));
             }
         }
     }
@@ -1225,7 +1233,13 @@ fn wall_ends(m: &Model, p: &mut Pad) {
         let mut ends: Vec<V2> = Vec::new();
         for i in 0..m.plan.len() {
             let l = &m.plan[i];
-            if l.storey == *f && l.kind != 3 {
+            // A line with no thickness is not a wall. A generator draws one
+            // to record a boundary that is open for its whole width, as
+            // between two zones of one floor plate, and nothing is built
+            // there, so it neither closes a storey nor leaves a gap in it.
+            // This is the same cut that bones.rs makes before it asks a wall
+            // to carry anything.
+            if l.storey == *f && l.kind != 3 && l.t >= 0.05 {
                 seg.push(i);
                 ends.push(l.a);
                 ends.push(l.b);
