@@ -890,7 +890,7 @@ fn cliff_house(m: &mut Model, l: &Land, c: &Cloth, sort: usize, water: usize, to
     let decks = [
         Deck { at: p2(0.0, -15.0), r: 23.0, long: 1.18, z: z0 },
         Deck { at: p2(-7.0, -10.0), r: 18.5, long: 1.15, z: z0 + h },
-        Deck { at: p2(6.0, -7.0), r: 15.5, long: 1.12, z: z0 + 2.0 * h },
+        Deck { at: p2(1.5, -8.0), r: 15.5, long: 1.12, z: z0 + 2.0 * h },
     ];
     let n = if m.lod == 0 { 84 } else { 32 };
     let turn = rng.range(0.0, TAU);
@@ -951,8 +951,8 @@ fn cliff_house(m: &mut Model, l: &Land, c: &Cloth, sort: usize, water: usize, to
         let mut floors = Vec::new();
         for (f, d) in decks.iter().enumerate() {
             let p = outline(sort, d.r, d.long, turn + f as f64 * 0.6, 48);
-            let edge: Vec<V2> = moved(&p, p2(d.at.x, d.at.y + d.r * 0.1), 0.76);
-            floors.push(Plate { edge, hold: vec![[tower.x - 4.6, tower.y - 4.6, tower.x + 4.6, tower.y + 4.6]], shun: Vec::new(), z: d.z, h });
+            let edge: Vec<V2> = moved(&p, p2(d.at.x, d.at.y + d.r * 0.1), 0.86);
+            floors.push(Plate { edge, hold: vec![[tower.x - 4.6, tower.y - 4.6, tower.x + 4.6, tower.y + 4.6]], shun: Vec::new(), must: Vec::new(), z: d.z, h });
         }
         let grid = Grid { step: 7.0, reach: 5.4, inset: 0.8, load: 16.0, skin: 0.0 };
         for (f, row) in frame::frame(&floors, &grid).iter().enumerate() {

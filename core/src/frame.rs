@@ -16,6 +16,8 @@ pub struct Plate {
     pub hold: Vec<[f64; 4]>,
     /// Stairs and halls where no column may stand.
     pub shun: Vec<[f64; 4]>,
+    /// Places where a column must stand, whatever the edge does there.
+    pub must: Vec<V2>,
     pub z: f64,
     pub h: f64,
 }
@@ -297,6 +299,11 @@ pub fn frame(floors: &Vec<Plate>, g: &Grid) -> Vec<Vec<Stick>> {
                         want.push((p2(lerp(a.x, b.x, t), lerp(a.y, b.y, t)), 0.6, core * 1.3 * dist2(a, b) / k as f64 / around));
                     }
                 }
+            }
+        }
+        for p in e.must.iter() {
+            if !row.iter().any(|q| dist2(q.foot, *p) < 2.6) && !e.shun.iter().any(|r| within(r, *p, 0.5)) {
+                row.push(Stick { foot: *p, head: *p, load: 0.0, ends: false });
             }
         }
         // Sharp corners reach out furthest.

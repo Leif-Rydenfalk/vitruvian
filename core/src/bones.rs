@@ -130,6 +130,8 @@ pub fn live(name: &str, home: bool, first: bool) -> f64 {
 
 /// A wall as it was drawn, from corner to corner.
 struct Run {
+    /// The heaviest thing that stands on it, and what that is.
+    most: (f64, &'static str),
     a: V2,
     b: V2,
     t: f64,
@@ -562,7 +564,7 @@ fn walls(m: &Model, storey: i32) -> Vec<Run> {
             }
         }
         if !joined {
-            out.push(Run { rise: 0.0, z: q.z, a: q.a, b: q.b, t: q.t, l, solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, rest: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
+            out.push(Run { most: (0.0, "nothing"), rise: 0.0, z: q.z, a: q.a, b: q.b, t: q.t, l, solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, rest: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
         }
         open = true;
         if let Some(r) = out.last_mut() {
@@ -745,7 +747,7 @@ fn off(p: V2, r: &Run) -> f64 {
 
 /// A line of support with nothing on it yet.
 fn blank(a: V2, b: V2, t: f64) -> Run {
-    Run { rise: 0.0, z: 1.0e9, a, b, t, l: dist2(a, b), solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, rest: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 }
+    Run { most: (0.0, "nothing"), rise: 0.0, z: 1.0e9, a, b, t, l: dist2(a, b), solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, rest: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 }
 }
 
 /// Whether two walls meet or cross.
@@ -1223,7 +1225,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             share(&mut levels[f].runs);
         }
         // Each support, with its own weight.
-        let mut pass: Vec<(V2, f64, f64, f64, f64, Option<Run>)> = Vec::new();
+        let mut pass: Vec<(V2, f64, f64, f64, f64, Option<Run>, bool)> = Vec::new();
         for i in 0..levels[f].runs.len() {
             let r = &mut levels[f].runs[i];
             if r.posts.is_some() {
@@ -1237,7 +1239,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
                 let place = format!("{}, {} to {}, {}", tidy(r.a.x), tidy(r.a.y), tidy(r.b.x), tidy(r.b.y));
                 checks.push(("struct.beam", used, 1.0, true));
                 if used > 1.0 && faults.len() < 6 {
-                    faults.push(format!("beam of {} m on storey {} at {} carries {} kN", tidy(l), storey, place, (d + on) as i64));
+                    faults.push(format!("beam of {} m on storey {} at {} carries {} kN, of which {} kN from {}", tidy(l), storey, place, (d + on) as i64, r.most.0 as i64, r.most.1));
                 }
                 out.push(Member { storey, part: "beam", place, size: name, span: l, load: d + on, used });
                 continue;
@@ -1313,7 +1315,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             }
             checks.push(("struct.column", used, 1.0, true));
             if used > 1.0 && faults.len() < 6 {
-                faults.push(format!("{} ({}) on storey {} at {} carries {} kN", name, m.elems[p.what].name, storey, place, (p.dead + on) as i64));
+                faults.push(format!("{} ({}, {}, leaning {} m) on storey {} at {} carries {} kN", name, m.elems[p.what].name, p.mat as usize, tidy(dist2(p.at, p.head)), storey, place, (p.dead + on) as i64));
             }
             out.push(Member { storey, part: "column", place, size: name, span: high, load: p.dead + on, used });
         }
@@ -1330,17 +1332,17 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             for i in 0..k {
                 let u = (i as f64 + 0.5) / k as f64;
                 let q = k as f64;
-                pass.push((p2(lerp(r.a.x, r.b.x, u), lerp(r.a.y, r.b.y, u)), r.dead / q, r.live / q, r.fixed / q, r.area / q, line()));
+                pass.push((p2(lerp(r.a.x, r.b.x, u), lerp(r.a.y, r.b.y, u)), r.dead / q, r.live / q, r.fixed / q, r.area / q, line(), true));
             }
         }
         for p in levels[f].posts.iter() {
             if p.earth {
                 continue;
             }
-            pass.push((p.at, p.dead, p.live, p.fixed, p.area, None));
+            pass.push((p.at, p.dead, p.live, p.fixed, p.area, None, false));
         }
         let b = &mut levels[f - 1];
-        for (p, d, l, x, a, deep) in pass {
+        for (p, d, l, x, a, deep, wall) in pass {
             // A wall that spans rests on the columns and walls at its ends.
 
             let mut best = (1.0e9, None, None);
@@ -1368,6 +1370,9 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
                 b.posts[i].fixed += x;
                 b.posts[i].area += a;
             } else if let Some(i) = best.2 {
+                if d + l + x > b.runs[i].most.0 {
+                    b.runs[i].most = (d + l + x, if deep.is_some() { "a wall that spans" } else if wall { "a wall" } else { "a column" });
+                }
                 let q = &b.runs[i];
                 let w = way(q.a, q.b);
                 let u = limit(((p.x - q.a.x) * w.x + (p.y - q.a.y) * w.y) / max(q.l, 1e-6), 0.0, 1.0);

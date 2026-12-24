@@ -1425,7 +1425,7 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
                     edge = tower::foot(g, g.podium.1, g.podium.2);
                 }
             }
-            plates.push(Plate { edge, hold: vec![[kx0 + o.x, ky0 + o.y, kx1 + o.x, ky1 + o.y]], shun: Vec::new(), z, h });
+            plates.push(Plate { edge, hold: vec![[kx0 + o.x, ky0 + o.y, kx1 + o.x, ky1 + o.y]], shun: Vec::new(), must: Vec::new(), z, h });
         }
         // The wide floors at the foot hold more than 500 people, and need more
         // than the two stairs of the core.

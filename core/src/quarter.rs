@@ -2018,7 +2018,9 @@ fn bones(m: &mut Model, q: &Quarter, levels: &Vec<(f64, f64, usize)>, mall: usiz
                     shun.push(rect(*x - 3.6, *x + 3.6, MALL / 2.0, 90.0));
                 }
             }
-            floors.push(Plate { edge: low.clone(), hold, shun, z, h });
+            // The ends of the mall, where the outline rounds off beside it.
+            let must = [q.xa + 0.8, q.xb - 0.8].iter().map(|x| p2(*x, side * (MALL / 2.0 + 0.35))).collect();
+            floors.push(Plate { edge: low.clone(), hold, shun, must, z, h });
         }
         let far = least_reach(&q.out, q.xa + 1.0, q.xb - 1.0, side > 0.0) - 0.45;
         let high = half(yc);
@@ -2027,7 +2029,7 @@ fn bones(m: &mut Model, q: &Quarter, levels: &Vec<(f64, f64, usize)>, mall: usiz
                 let (deep, corr) = (far - yc, 2.3);
                 let unit = if deep > 2.0 * 9.5 + corr { min((deep - corr) / 2.0, 13.0) } else { 0.0 };
                 let shun = vec![rect(q.xa - 3.0, q.xb + 3.0, yc + unit, yc + unit + corr)];
-                floors.push(Plate { edge: high.clone(), hold: Vec::new(), shun, z: lv.0, h: lv.1 });
+                floors.push(Plate { edge: high.clone(), hold: Vec::new(), shun, must: Vec::new(), z: lv.0, h: lv.1 });
             }
         }
         let grid = Grid { step: 7.8, reach: 4.8, inset: 0.75, load: 19.0, skin: 0.0 };
