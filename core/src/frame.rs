@@ -378,7 +378,13 @@ pub fn raise(m: &mut Model, mat: Mat, row: &Vec<Stick>, z: f64, h: f64, slab: f6
     for q in row.iter() {
         // Each is an element of its own, so that a model for engineers has it.
         m.el(Kind::Column, "column");
-        let side = crate::bones::side_for(q.load, tall);
+        let mut side = crate::bones::side_for(q.load, tall);
+        let at = m.world(q.foot);
+        for k in m.thick.iter() {
+            if k.0 == m.storey && dist2(k.1, at) < 0.5 {
+                side = max(side, k.2);
+            }
+        }
         m.bar(mat, p3(q.foot.x, q.foot.y, z), p3(lerp(q.foot.x, q.head.x, t), lerp(q.foot.y, q.head.y, t), z + h - slab), side, side);
     }
 }

@@ -585,13 +585,33 @@ pub fn build(spec: &Spec) -> Option<Model> {
     asks::solve(&spec.rules, first, open(spec.floors, e.floors), open(spec.width, e.width), &make)
 }
 
+/// Draws a design, calculates it, and draws it again with thicker columns
+/// where the loads ask for them.
 fn one(spec: &Spec) -> Option<Model> {
+    let mut thick: Vec<(i32, V2, f64)> = Vec::new();
+    for _ in 0..3 {
+        let mut m = drawn(spec, &thick)?;
+        if m.thicker.is_empty() || spec.cut > 0.0 {
+            return Some(m);
+        }
+        for k in m.thicker.drain(..) {
+            match thick.iter_mut().find(|t| t.0 == k.0 && dist2(t.1, k.1) < 0.3) {
+                Some(t) => t.2 = max(t.2, k.2),
+                None => thick.push(k),
+            }
+        }
+    }
+    drawn(spec, &thick)
+}
+
+fn drawn(spec: &Spec, thick: &Vec<(i32, V2, f64)>) -> Option<Model> {
     let e = entry(&spec.kind)?;
     // Examples become the moves that they stand for.
     let words = examples::expand(&spec.kind, &spec.moves, spec.seed);
     let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), rules: String::new(), ..*spec };
     let spec = &whole;
     let mut m = Model::new();
+    m.thick = thick.clone();
     let m = &mut m;
     if spec.cut > 0.0 {
         m.cut = spec.cut;

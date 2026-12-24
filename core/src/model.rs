@@ -239,9 +239,13 @@ pub struct Model {
     /// Land that belongs to the building, for setting it among others.
     pub lot: Option<[f64; 4]>,
     pub walks: Vec<(&'static str, Vec<V2>)>,
-    /// Firm ground above the street: four corners, a height, and whether what
-    /// stands there is a building of its own.
-    pub firm: Vec<([V2; 4], f64, bool)>,
+    /// Firm ground above the street: four corners, a height, and 1 where
+    /// a building of its own stands there, or 2 for a house.
+    pub firm: Vec<([V2; 4], f64, u8)>,
+    /// Columns that must be at least so thick: storey, foot and side.
+    pub thick: Vec<(i32, V2, f64)>,
+    /// The same, as the last calculation asks for it.
+    pub thicker: Vec<(i32, V2, f64)>,
     /// Keep the plan where the details are left out.
     pub plain: bool,
     marks: Vec<usize>,
@@ -256,7 +260,7 @@ impl Model {
             marks.push(0);
         }
         Model {
-            firm: Vec::new(), plain: false, title: String::new(), bufs, elems: Vec::new(), spaces: Vec::new(), doors: Vec::new(),
+            firm: Vec::new(), thick: Vec::new(), thicker: Vec::new(), plain: false, title: String::new(), bufs, elems: Vec::new(), spaces: Vec::new(), doors: Vec::new(),
             storeys: Vec::new(), checks: Vec::new(), asked: Vec::new(), merged: Vec::new(), top: 0.0, plan: Vec::new(), bones: Vec::new(), veil: false, facts: Vec::new(),
             frame: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 },
             storey: 0, tint: 0, lod: 0, leaves: 0, sash: Mat::Timber, lining: None, cut: 1.0e9, axis: Vec::new(), base: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 }, deck: None, spots: Vec::new(), focus: None, walks: Vec::new(), lot: None, marks,
@@ -323,6 +327,13 @@ impl Model {
     pub fn el(&mut self, kind: Kind, name: &str) {
         self.close();
         self.elems.push(Elem { kind, name: name.to_string(), storey: self.storey, ranges: Vec::new() });
+    }
+
+    /// Gives the element being built another name.
+    pub fn rename(&mut self, name: &str) {
+        if let Some(e) = self.elems.last_mut() {
+            e.name = name.to_string();
+        }
     }
 
     pub fn close(&mut self) {
@@ -756,7 +767,7 @@ impl Model {
         }
     }
     /// Firm ground above the street, such as a terrace cut in rock.
-    pub fn bedrock(&mut self, x0: f64, y0: f64, x1: f64, y1: f64, z: f64, own: bool) {
+    pub fn bedrock(&mut self, x0: f64, y0: f64, x1: f64, y1: f64, z: f64, own: u8) {
         let c = [self.world(p2(x0, y0)), self.world(p2(x1, y0)), self.world(p2(x1, y1)), self.world(p2(x0, y1))];
         self.firm.push((c, self.base.z + z, own));
     }

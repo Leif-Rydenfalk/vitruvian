@@ -584,8 +584,8 @@ fn posts(m: &Model, names: &[i32], cuts: &[(f64, f64)], out: &mut Vec<Vec<Post>>
         out.push(Vec::new());
     }
     for e in m.elems.iter() {
-        // A pergola on a terrace carries only itself.
-        if e.kind != Kind::Column || e.name == "pergola" {
+        // A pergola or a stoa on a terrace carries only itself.
+        if e.kind != Kind::Column || e.name == "pergola" || e.name == "stoa column" {
             continue;
         }
         for r in e.ranges.iter() {
@@ -867,7 +867,7 @@ pub fn wind(high: f64, wide: f64) -> (f64, f64) {
 fn site(m: &Model, p: V2, z: f64) -> usize {
     let mut best = (0, -1.0e9);
     for (i, g) in m.firm.iter().enumerate() {
-        if g.2 && z > g.1 - 0.7 && g.1 > best.1 && inside(p, &g.0) {
+        if g.2 > 0 && z > g.1 - 0.7 && g.1 > best.1 && inside(p, &g.0) {
             best = (i + 1, g.1);
         }
     }
@@ -942,6 +942,9 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
 }
 
 fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usize>) -> Option<Report> {
+    // A house beside a tower or a castle is built as houses are.
+    let house = part.map_or(false, |k| k > 0 && m.firm[k - 1].2 == 2);
+    let (trade, home) = if house { (Trade::Light, true) } else { (trade, home) };
     let mine = |p: V2, z: f64| part.map_or(true, |k| site(m, p, z) == k);
     let (mut lo, mut hi) = (i32::MAX, i32::MIN);
     for s in m.spaces.iter() {
@@ -1108,7 +1111,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
                 let near = b.posts.iter().map(|q| dist2(p.at, q.head)).fold(99.0, min);
                 let foot = b.posts.iter().map(|q| dist2(p.at, q.at)).fold(99.0, min);
                 let wall = b.runs.iter().map(|q| off(p.at, q)).fold(99.0, min);
-                faults.push(format!("a column on storey {} at {}, {} has nothing below it: the next column is {} m away at its head and {} m at its foot, and the next wall {} m", l.storey, tidy(p.at.x), tidy(p.at.y), tidy(near), tidy(foot), tidy(wall)));
+                faults.push(format!("a column on storey {} at {}, {} of {} mm has nothing below it, {} columns and {} walls there: the next column is {} m away at its head and {} m at its foot, and the next wall {} m", l.storey, tidy(p.at.x), tidy(p.at.y), (p.side * 1000.0) as i64, b.posts.len(), b.runs.len(), tidy(near), tidy(foot), tidy(wall)));
             }
             checks.push(("struct.path", if p.stands { 1.0 } else { 0.0 }, 1.0, false));
         }
@@ -1298,6 +1301,10 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             let strong = max(1.2 * p.dead + 1.6 * on, 1.4 * p.dead);
             let (name, used) = post_for(trade, tall, p, high, p.dead + on, strong);
             let place = format!("{}, {}", tidy(p.at.x), tidy(p.at.y));
+            if used > 1.0 && trade == Trade::Frame && p.mat == Mat::Concrete {
+                // Drawn again, it is as thick as its load asks for.
+                m.thicker.push((storey, p.at, ceil(p.side * root(used * 1.08) * 20.0) / 20.0));
+            }
             checks.push(("struct.column", used, 1.0, true));
             if used > 1.0 && faults.len() < 6 {
                 faults.push(format!("{} on storey {} at {} carries {} kN", name, storey, place, (p.dead + on) as i64));
@@ -1341,7 +1348,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             for (i, q) in b.runs.iter().enumerate() {
                 // A beam takes what no wall or column is near enough to take.
                 let k = off(p, q) + if q.posts.is_some() {
-                    if deep.is_some() { 17.0 } else { 1.0 }
+                    if deep.is_some() { 17.0 } else { 3.0 }
                 } else {
                     deep.as_ref().map_or(0.0, |w| if crosses(w, q) { 0.0 } else { 8.0 })
                 };
