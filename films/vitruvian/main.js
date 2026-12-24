@@ -29,20 +29,20 @@ const W = 1600, H = 900, FPS = 30, DUR = 14
 const S = {
   rules: 0.25,    // the three decisions come up beside the drawing
   drawn: 2.60,    // the plan is finished
-  clear: 3.70,    // the decisions clear
-  tip: 4.80,      // the camera comes down off the table
-  rise: 5.70,     // the walls rise out of the drawing
-  counts: 8.30,   // the engine's own count of how the books were merged
+  clear: 3.25,    // the decisions clear
+  tip: 4.05,      // the camera comes down off the table
+  rise: 5.05,     // the walls rise out of the drawing
+  counts: 7.70,   // the engine's own count of how the books were merged
   cuts: 10.10,    // the same rules, four other buildings
   back: 13.10,    // the table, and the drawing beginning again
   out: 14.00,
 }
 const DRAW = (DUR - S.back) + S.drawn   // how long the hand takes over the plan
 const CUTS = [
-  { key: 'tower', spec: { kind: 'tower', seed: 7 }, turn: -0.5, pitch: 0.30, dist: 0.42, look: 0.58, fov: 34 },
+  { key: 'tower', spec: { kind: 'tower', seed: 7 }, turn: -0.5, pitch: 0.26, dist: 0.55, look: 0.52, fov: 34 },
   { key: 'citadel', spec: { kind: 'dark-citadel', seed: 3 }, turn: -0.2, pitch: 0.22, dist: 0.56, look: 0.48, fov: 30 },
   { key: 'town', spec: { kind: 'art-town', seed: 1 }, turn: 0.3, pitch: 0.15, dist: 0.60, look: 0.34, fov: 40 },
-  { key: 'quarter', spec: { kind: 'city-quarter', seed: 1, moves: 'like:utopia-umea' }, turn: -0.84, pitch: 0.20, dist: 0.86, look: 0.36, fov: 40 },
+  { key: 'quarter', spec: { kind: 'city-quarter', seed: 1, moves: 'like:utopia-umea' }, turn: -1.15, pitch: 0.14, dist: 0.72, look: 0.32, fov: 44 },
 ]
 const EACH = (S.back - S.cuts) / CUTS.length
 
@@ -317,5 +317,5 @@ async function seek(t) {
   drawFx(t)
 }
 
-window.film = { width: W, height: H, fps: FPS, duration: DUR, poster: 8.0, seek, ready: null }
+window.film = { width: W, height: H, fps: FPS, duration: DUR, poster: 9.2, seek, ready: null }
 window.film.ready = boot()

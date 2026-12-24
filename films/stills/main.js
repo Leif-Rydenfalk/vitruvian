@@ -39,12 +39,12 @@ const STILLS = [
   {
     name: 'castle-villa',
     spec: { kind: 'merged', seed: 3, parts: 'castle*1,villa*1~make*4~light*3' },
-    shot: f => ({ eye: ring(f, 0.62, f.fit * 0.92, f.top * 0.48), at: [f.mid.x, f.top * 0.40, f.mid.z], fov: 36 }),
+    shot: f => ({ eye: ring(f, 0.62, f.fit * 0.74, f.top * 0.42), at: [f.mid.x, f.top * 0.38, f.mid.z], fov: 36 }),
   },
   {
     name: 'citadel',
     spec: { kind: 'dark-citadel', seed: 3 },
-    shot: f => ({ eye: ring(f, -0.34, f.fit * 0.82, f.top * 0.52), at: [f.mid.x, f.top * 0.46, f.mid.z], fov: 32 }),
+    shot: f => ({ eye: ring(f, -0.34, f.fit * 0.64, f.top * 0.40), at: [f.mid.x, f.top * 0.52, f.mid.z], fov: 32 }),
   },
   {
     name: 'town',
@@ -68,7 +68,7 @@ const STILLS = [
     name: 'atrium',
     spec: { kind: 'interior-atrium', seed: 2 },
     inside: true,
-    shot: f => corner(f, 0.16, 1.7, 0.28, 0.6, 56),
+    shot: f => corner(f, 0.18, 3.6, 0.30, 0.85, 48),
   },
 ]
 
