@@ -602,12 +602,22 @@ fn terrace(m: &mut Model, g: &Gene, f: usize, name: &str, p: &Vec<V2>, out: f64)
     // Planting closes the corners, which lie too far from the exits.
     let q = tower::within(p, g.core);
     let q = p2(min(q.x, 17.0), min(q.y, 17.0));
-    let (mut x, mut y) = (0.0, 0.0);
-    for v in p.iter() {
-        x = max(x, size_of(v.x));
-        y = max(y, size_of(v.y));
+    // It begins at the wall, straight out from the core on each side.
+    let q = p2(min(q.x, 6.0), min(q.y, 6.0));
+    let mut far = [0.0, 0.0, 0.0, 0.0];
+    for i in 0..p.len() {
+        let (a, b) = (p[i], p[(i + 1) % p.len()]);
+        if (a.x > 0.0) != (b.x > 0.0) {
+            let y = lerp(a.y, b.y, a.x / (a.x - b.x));
+            far = [max(far[0], y), max(far[1], -y), far[2], far[3]];
+        }
+        if (a.y > 0.0) != (b.y > 0.0) {
+            let x = lerp(a.x, b.x, a.y / (a.y - b.y));
+            far = [far[0], far[1], max(far[2], x), max(far[3], -x)];
+        }
     }
-    for (way, r) in [(p2(0.0, 1.0), [-q.x, y, q.x, y + out]), (p2(0.0, -1.0), [-q.x, -y - out, q.x, -y]), (p2(1.0, 0.0), [x, -q.y, x + out, q.y]), (p2(-1.0, 0.0), [-x - out, -q.y, -x, q.y])] {
+    let [n, s, e, w] = far;
+    for (way, r) in [(p2(0.0, 1.0), [-q.x, n, q.x, n + out]), (p2(0.0, -1.0), [-q.x, -s - out, q.x, -s]), (p2(1.0, 0.0), [e, -q.y, e + out, q.y]), (p2(-1.0, 0.0), [-w - out, -q.y, -w, q.y])] {
         if let Some(z) = zone(m, f, way) {
             let t = m.space(name, r[0], r[1], r[2], r[3], 3.0, 0.0, false);
             planned::way(m, z, t, way.x * q.x, way.y * q.y, 1.8);

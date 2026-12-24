@@ -575,7 +575,6 @@ pub fn stilts(m: &mut Model, g: &Gene, z: f64, h: f64) {
     if c != 9 && c != 10 {
         return;
     }
-    m.el(Kind::Column, "column");
     let n = g.angles.len();
     let every = if m.lod == 0 { 4 } else { 3 };
     for i in 0..n {
@@ -593,6 +592,7 @@ pub fn stilts(m: &mut Model, g: &Gene, z: f64, h: f64) {
             let foot = p2(lerp(p.x, q.x, 0.5) * 0.93, lerp(p.y, q.y, 0.5) * 0.93);
             // Raked pairs that meet at the ground.
             for t in [p, q] {
+                m.el(Kind::Column, "column");
                 m.bar(Mat::Concrete, p3(foot.x, foot.y, z - 0.5), p3(t.x * 0.95, t.y * 0.95, z + f as f64 * h), 0.8, 0.8);
             }
         }

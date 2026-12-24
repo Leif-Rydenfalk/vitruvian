@@ -135,6 +135,18 @@ impl Model {
                     }
                 }
             }
+            if self.plain {
+                self.veil = kind == Kind::CurtainWall || m == Mat::Glass || h < 1.9;
+                let mut u = 0.0;
+                for o in opens.iter() {
+                    let (u0, u1) = (o.u - o.w / 2.0, o.u + o.w / 2.0);
+                    self.line(0, l.flat(u, 0.0), l.flat(u0, 0.0), t);
+                    self.line(if o.fill == Fill::Door { 2 } else { 1 }, l.flat(u0, 0.0), l.flat(u1, 0.0), t);
+                    u = u1;
+                }
+                self.line(0, l.flat(u, 0.0), l.flat(l.l, 0.0), t);
+                self.veil = false;
+            }
             return;
         }
         self.veil = kind == Kind::CurtainWall || m == Mat::Glass || h < 1.9;

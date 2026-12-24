@@ -228,9 +228,13 @@ fn between(p: V2, d: V2, runs: &[Run]) -> [Option<(usize, f64, f64)>; 2] {
     out
 }
 
-fn bay(p: V2, u: V2, v: V2, runs: &[Run]) -> Option<Bay> {
+fn bay(p: V2, u: V2, v: V2, skew: bool, runs: &[Run]) -> Option<Bay> {
     let mut best: Option<Bay> = None;
-    for d in [u, v] {
+    // In a frame the beams may also run at a slant, as they do at corners.
+    let k = 0.7071067811865476;
+    let all = [u, v, p2((u.x + v.x) * k, (u.y + v.y) * k), p2((u.x - v.x) * k, (u.y - v.y) * k)];
+    let ways = if skew { &all[..] } else { &all[..2] };
+    for d in ways.iter().copied() {
         if let [Some(a), Some(b)] = between(p, d, runs) {
             let span = a.2 + b.2;
             if best.as_ref().map_or(true, |x| span < x.span) {
@@ -240,7 +244,7 @@ fn bay(p: V2, u: V2, v: V2, runs: &[Run]) -> Option<Bay> {
         }
     }
     // An end that reaches out over the last support, where that is shorter.
-    for d in [u, v] {
+    for d in ways.iter().copied() {
         for s in between(p, d, runs) {
             if let Some(a) = s {
                 if best.as_ref().map_or(true, |x| if x.reach { a.2 < x.span } else { x.span > 9.0 && a.2 * 2.4 < x.span }) {
@@ -419,6 +423,10 @@ fn beam_for(l: f64, all: f64, live: f64, room: f64) -> (String, f64) {
         if best.1 > 1.0 && d <= room && used < best.1 {
             best = (format!("{} steel beam", name), used);
         }
+        // Two of them side by side.
+        if best.1 > 1.0 && *name == "W27x94" && d <= room {
+            best = (format!("two {} steel beams side by side", name), used / 2.0);
+        }
     }
     best
 }
@@ -437,7 +445,7 @@ fn wall_for(trade: Trade, tall: bool, r: &Run, h: f64, work: f64, strong: f64) -
             if r.t < least {
                 continue;
             }
-            for gap in [0.406, 0.305] {
+            for gap in [0.406, 0.305, 0.102] {
                 let d = d * INCH;
                 let slim = h / d;
                 if slim > 50.0 {
@@ -448,7 +456,7 @@ fn wall_for(trade: Trade, tall: bool, r: &Run, h: f64, work: f64, strong: f64) -
                 let k = (1.0 + ratio) / 1.6;
                 let cp = k - root(k * k - ratio / 0.8);
                 let each = press * cp * 1.5 * INCH * d;
-                offer(format!("{} {} at {} mm", name, if trade == Trade::Old { "timber studs" } else { "Hem-Fir No. 2 studs" }, if gap > 0.35 { 406 } else { 305 }), work / (each * solid / gap));
+                offer(format!("{} {} at {} mm", name, if trade == Trade::Old { "timber studs" } else { "Hem-Fir No. 2 studs" }, if gap > 0.35 { 406 } else if gap > 0.2 { 305 } else { 102 }), work / (each * solid / gap));
             }
         }
     }
@@ -553,7 +561,8 @@ fn walls(m: &Model, storey: i32) -> Vec<Run> {
         if let Some(r) = out.last_mut() {
             if q.kind == 0 {
                 r.solid += l;
-                if l >= tall / 2.0 {
+                // 48 inches for a framed wall (IBC 2308.6.3), half a storey for masonry.
+                if l >= if q.t < 0.2 { 1.22 } else { tall / 2.0 } {
                     r.long += l;
                 }
             } else {
@@ -570,7 +579,8 @@ fn posts(m: &Model, cuts: &[(f64, f64)], out: &mut Vec<Vec<Post>>) {
         out.push(Vec::new());
     }
     for e in m.elems.iter() {
-        if e.kind != Kind::Column {
+        // A pergola on a terrace carries only itself.
+        if e.kind != Kind::Column || e.name == "pergola" {
             continue;
         }
         for r in e.ranges.iter() {
@@ -903,7 +913,8 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
         let (b, l) = (&under[f - 1], &mut here[0]);
         let ground = l.z < 0.7;
         let deep = 4.0 * (cuts[f].1 - cuts[f].0 + 0.8);
-        for r in l.runs.iter_mut() {
+        let mut lost: Vec<usize> = Vec::new();
+        for (which, r) in l.runs.iter_mut().enumerate() {
             if !r.bears {
                 continue;
             }
@@ -934,7 +945,12 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
                     most = if gap > most { gap } else { most };
                 }
             }
-            let ends = first && (on[0] || on[1]) && (on[k - 1] || on[k - 2]);
+            // An end that reaches out counts twice, as for beams.
+            if trade == Trade::Frame && first {
+                let lead = on.iter().position(|x| *x).unwrap_or(0);
+                most = [most, 2 * lead, 2 * gap].into_iter().max().unwrap_or(most);
+            }
+            let ends = first && (trade == Trade::Frame || on[0] || on[1]) && (trade == Trade::Frame || on[k - 1] || on[k - 2]);
             let hang = most as f64 * r.l / k as f64;
             let spans = ends && hang <= if trade == Trade::Frame { deep } else { 5.0 };
             r.bears = held * 10 >= k * 7 || spans;
@@ -942,6 +958,24 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
             if !r.bears && (ground || firm(m, r.a, r.z) && firm(m, r.b, r.z)) {
                 r.bears = true;
                 r.earth = true;
+            }
+            if !r.bears && trade == Trade::Frame && r.t >= 0.2 && r.l <= deep {
+                lost.push(which);
+            }
+        }
+        // A wall cast between two others hangs on them.
+        for _ in 0..2 {
+            for i in lost.iter() {
+                let r = &l.runs[*i];
+                if r.bears {
+                    continue;
+                }
+                let on = |p: V2| l.runs.iter().enumerate().any(|(j, q)| j != *i && q.bears && q.t >= 0.2 && off(p, q) < (q.t + r.t) / 2.0 + 0.1);
+                if on(r.a) && on(r.b) {
+                    let r = &mut l.runs[*i];
+                    r.bears = true;
+                    r.hang = r.l;
+                }
             }
         }
         for p in l.posts.iter_mut() {
@@ -1003,7 +1037,7 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
                     }
                     zone = min(zone, left);
                 }
-                match bay(*p, u, v, &levels[f].runs) {
+                match bay(*p, u, v, trade == Trade::Frame, &levels[f].runs) {
                     Some(b) => {
                         let hard = |b: &Bay| if b.reach { b.span * 2.4 } else { b.span };
                         if worst.as_ref().map_or(true, |w| hard(&b) > hard(w)) {

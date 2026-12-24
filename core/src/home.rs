@@ -496,7 +496,8 @@ pub fn raise(m: &mut Model, st: &Style, h: &Home, p: &Plans, rng: &mut Rng) -> f
     let n = p.floors.len();
     let hh = h.high;
     // Deep enough for the beams of a wide room, if the storey has the height.
-    let slab = limit(hh - 2.4, 0.28, 0.38);
+    // Old beams show under the ceiling, and are deeper.
+    let slab = limit(hh - 2.4, 0.28, if h.today { 0.38 } else { 0.55 });
     let clear = hh - slab;
     let base = if h.look == Look::Roman || h.look == Look::Medieval { 0.15 } else { 0.35 };
     let (x0, y0, x1, y1) = (-p.w / 2.0, -p.d / 2.0, p.w / 2.0, p.d / 2.0);
@@ -1266,7 +1267,7 @@ pub fn preset(id: &str, size: f64, beds: usize, baths: usize, floors: usize, ext
             h.row = true;
             h.look = Look::Medieval;
             h.today = false;
-            h.high = 2.75;
+            h.high = 2.95;
         }
         "byre-house" => {
             h.floors = vec![list(&[("cross passage", 0.0), ("hearth room", 0.0), ("byre", 0.0), ("chamber", 0.0), ("medieval pantry", 6.0)])];

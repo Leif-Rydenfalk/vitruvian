@@ -238,6 +238,12 @@ pub fn frame(floors: &Vec<Plate>, g: &Grid) -> Vec<Vec<Stick>> {
                 }
             }
         }
+        // The corners of a plain plan reach out furthest.
+        if e.edge.len() <= 12 {
+            for p in e.edge.iter() {
+                want.push((drawn(e, *p, g.inset), 2.4));
+            }
+        }
         for p in walk(&e.edge, g.step) {
             want.push((drawn(e, p, g.inset), g.step * 0.62));
         }

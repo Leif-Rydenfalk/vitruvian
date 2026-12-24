@@ -17,7 +17,7 @@ use crate::tower;
 
 const FT: f64 = 0.3048;
 const RISE: f64 = 3.05;
-const SLAB: f64 = 0.45;
+const SLAB: f64 = 0.5;
 /// Width of a stair with its walls.
 const SW: f64 = 2.66;
 const PASS: f64 = 1.5;

@@ -96,7 +96,7 @@ pub const RISE: f64 = 4.8;
 pub const GALLERY: f64 = 3.1;
 pub const DEEP: f64 = 9.6;
 const SHAFT: f64 = 2.9;
-const SLAB: f64 = 0.4;
+const SLAB: f64 = 0.55;
 
 struct Cell {
     want: usize,
