@@ -800,6 +800,59 @@ fn energy(m: &mut Model, climate: &str) {
     }
 }
 
+/// Access: a toilet room with room to turn a wheelchair, a route from the
+/// entrance to every storey, and the dwellings that must be adaptable.
+fn access(m: &mut Model) {
+    if m.stage != Stage::New || m.spaces.is_empty() {
+        return;
+    }
+    // Detached houses are outside the accessibility chapter.
+    if m.occ == Occ::House {
+        m.fact("Access", "a detached one or two family dwelling, which the accessibility chapter leaves out".to_string());
+        return;
+    }
+    let mut wide = 0.0;
+    let mut rooms = 0;
+    let mut above = 0.0;
+    let mut lift = false;
+    for s in m.spaces.iter() {
+        if wet_room(&s.name) {
+            rooms += 1;
+            let short = narrow(s);
+            if short > wide {
+                wide = short;
+            }
+        }
+        if s.name.contains("lift") || s.name.contains("ramp") {
+            lift = true;
+        }
+        if s.storey != 0 {
+            above += s.area;
+        }
+    }
+    for e in m.elems.iter() {
+        if e.name.contains("lift") || e.name.contains("ramp") || e.name.contains("elevator") {
+            lift = true;
+        }
+    }
+    if rooms > 0 && public(m.occ) {
+        m.fact("Accessible toilet", format!("the widest toilet room turns a circle of {} hundredths of a metre", (wide * 100.0) as i64));
+        m.check("access.toilet", wide, 1.525, false);
+    }
+    if m.storeys.len() > 1 && above > 3000.0 * SQFT {
+        m.fact("Accessible route", format!("{} m2 away from the entrance storey, reached {}", above as i64, if lift { "by lift or ramp" } else { "by stairs alone" }));
+        m.check("access.route", if lift { 1.0 } else { 0.0 }, 1.0, false);
+    }
+    // Dwellings that must be built so that they can be adapted.
+    if homes(m.occ) || m.occ == Occ::Hotel {
+        let w = water(m, m.occ);
+        if !w.open && w.units >= 4 {
+            let a = if m.occ == Occ::Flats && w.units > 20 { max(1.0, ceil(w.units as f64 * 0.02)) } else { 0.0 };
+            m.fact("Adaptable dwellings", format!("all {} must be Type B; {} of them Type A", w.units, a as i64));
+        }
+    }
+}
+
 /// Measures the services of a finished model and says where rules do not apply.
 pub fn serve(m: &mut Model, kind: &str, group: &str, climate: &str) {
     let (o, s) = stated(kind, group, m);
@@ -822,4 +875,5 @@ pub fn serve(m: &mut Model, kind: &str, group: &str, climate: &str) {
     plumbing(m);
     air(m);
     energy(m, climate);
+    access(m);
 }
