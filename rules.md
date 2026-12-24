@@ -1,0 +1,129 @@
+| Rule | Topic | Says | Use | Source |
+|---|---|---|---|---|
+| `stair.riser` | Stairs | Riser at most 7 in | measured | IBC 2021 1011.5.2 |
+| `stair.riser.min` | Stairs | Riser at least 4 in | measured | IBC 2021 1011.5.2 |
+| `stair.tread` | Stairs | Tread at least 11 in | measured | IBC 2021 1011.5.2 |
+| `stair.width` | Stairs | Exit stair at least 44 in wide | measured | IBC 2021 1011.2 |
+| `stair.flight` | Stairs | No flight rises more than 12 ft between landings | measured | IBC 2021 1011.8 |
+| `stair.headroom` | Stairs | Headroom at least 80 in | measured | IBC 2021 1011.3 |
+| `home.riser` | Stairs | Riser inside a dwelling at most 7 3/4 in | measured | IBC 2021 1011.5.2 exception 3; IRC |
+| `home.tread` | Stairs | Tread inside a dwelling at least 10 in | measured | IBC 2021 1011.5.2 exception 3; IRC |
+| `guard.height` | Stairs | Guards at least 42 in high | measured | IBC 2021 1015.3 |
+| `exit.count` | Escape | Exits per storey, as a share of the number required by occupant load | measured | IBC 2021 1006.2.1, 1006.3.3 |
+| `exit.travel.business` | Escape | Travel to an exit in a sprinklered office at most 300 ft | measured | IBC 2021 table 1017.2 |
+| `exit.travel` | Escape | Travel to an exit in other sprinklered buildings at most 250 ft | measured | IBC 2021 table 1017.2 |
+| `exit.connected` | Escape | Every room reaches an exit through doors | measured | IBC 2021 1003, 1016 |
+| `exit.deadend` | Escape | Dead-end corridor at most 20 ft | measured | IBC 2021 1020.5 |
+| `roof.covers` | Shelter | A roof over every room on the top storey, following the same outline as its walls | convention | Ours: the roof slab is measured against the floor area it stands over |
+| `corridor.width` | Escape | Corridor at least 44 in wide | measured | IBC 2021 table 1020.3 |
+| `corridor.school` | Escape | School corridor at least 72 in wide | measured | IBC 2021 table 1020.3 |
+| `corridor.hospital` | Escape | Corridor for moving beds at least 96 in wide | measured | IBC 2021 table 1020.3 |
+| `load.business` | Occupancy | Offices: 150 sq ft gross per person | built in | IBC 2021 table 1004.5 |
+| `load.residential` | Occupancy | Dwellings and hotels: 200 sq ft gross per person | built in | IBC 2021 table 1004.5 |
+| `load.classroom` | Occupancy | Classrooms: 20 sq ft net per person | built in | IBC 2021 table 1004.5 |
+| `load.hospital` | Occupancy | Inpatient treatment: 240 sq ft gross per person | built in | IBC 2021 table 1004.5 |
+| `door.clear` | Access | Doors at least 32 in clear | measured | ADA 2010 404.2.3 |
+| `route.width` | Access | Accessible route at least 36 in wide | measured | ADA 2010 403.5.1 |
+| `turn.circle` | Access | Turning space 60 in across | built in | ADA 2010 304.3.1 |
+| `ramp.slope` | Access | Ramp no steeper than 1:12 | measured | ADA 2010 405.2 |
+| `ramp.rise` | Access | One ramp run rises at most 30 in | measured | ADA 2010 405.6 |
+| `lift.car` | Access | Lift car at least 80 in wide with a centred door | measured | ADA 2010 table 407.4.1 |
+| `lift.door` | Access | Centred lift door at least 42 in clear | measured | ADA 2010 table 407.4.1 |
+| `room.area` | Dwelling | Habitable room at least 70 sq ft | measured | IRC R304; IPMC 404 |
+| `room.side` | Dwelling | Habitable room at least 7 ft in each direction | measured | IRC R304 |
+| `room.height` | Dwelling | Habitable ceiling at least 7 ft | measured | IRC R305 |
+| `room.glazing` | Dwelling | Glazing at least 8 percent of floor area | measured | IRC R303.1 |
+| `home.through` | Dwelling | No bedroom or bathroom is the only way to another room | measured | IPMC 2024 404.4.2 |
+| `home.wc` | Dwelling | Toilet and basin on the storey of each bedroom, or the next one | measured | IPMC 2024 404.4.3 |
+| `home.hall` | Dwelling | Hallway at least 3 ft wide | measured | IRC R311.6 |
+| `home.living` | Dwelling | Living room at least 120 sq ft | measured | IPMC 2024 table 404.5 |
+| `home.span` | Dwelling | Floor beams reach 3.8 m in earth, 4.9 in timber and brick, 7.5 in concrete, 9 in steel; wider rooms get a girder | convention | Design habit; real spans depend on section, grade and load |
+| `home.escape` | Dwelling | Bedroom window area at least 5.7 sq ft, which an escape opening needs clear | measured | IRC R310, as quoted by US city handouts; clear opening, sill and hinges are not measured |
+| `pool.barrier` | Grounds | Pool barrier at least 48 in high | measured | ISPSC 305.2.1, as quoted by Douglas County, Colorado |
+| `pool.gate` | Grounds | Pool gate closes and latches by itself, and opens away from the water | built in | ISPSC 305.3, as quoted by Chelan County, Washington |
+| `lot.wall` | Grounds | Buildings at least 5 ft from the plot line | measured | Commonly given for walls without a fire rating (IRC table R302.1); not checked on the table |
+| `exit.apart` | Escape | Two exits at least a third of the diagonal apart, with sprinklers | measured | NYC Building Code 2022 1007.1.1 |
+| `exit.one` | Escape | One exit only up to 2,000 sq ft of flats on a storey | measured | NYC Building Code 2022 1006.3.2 item 7 |
+| `exit.one.storeys` | Escape | One exit only in flats of at most six storeys | measured | NYC Building Code 2022 1006.3.2 item 7 |
+| `zone.lot` | Zoning | Nothing stands outside the lot, trims apart | measured | New York City Zoning Resolution 23-311; trims up to 0.2 m are assumed to be allowed |
+| `zone.far` | Zoning | Floor area by land, as the district allows | measured | New York City Zoning Resolution 23-21, 23-22 |
+| `zone.height` | Zoning | Roof below the greatest height of the district | measured | New York City Zoning Resolution 23-421, 23-422, 23-432 |
+| `zone.setback` | Zoning | Above the front wall, 10 ft back on a wide street and 15 ft on a narrow one | measured | New York City Zoning Resolution 23-423, 23-433 |
+| `zone.wall` | Zoning | Front wall within 8 ft of a wide street, 10 ft of a narrow one | measured | New York City Zoning Resolution 23-431 |
+| `zone.front` | Zoning | Front yard as the district asks | measured | New York City Zoning Resolution 23-321 |
+| `zone.rear` | Zoning | Rear yard of 20 or 30 ft, less on shallow lots, never below 10 ft | measured | New York City Zoning Resolution 23-342 |
+| `zone.side` | Zoning | An open strip at a side is at least 5 ft wide | measured | New York City Zoning Resolution 23-332, 23-333 |
+| `zone.cover` | Zoning | Share of the lot that is covered | measured | New York City Zoning Resolution 23-361, 23-362 |
+| `zone.homes` | Zoning | One home for each 680 sq ft of floor area allowed | measured | New York City Zoning Resolution 23-52 |
+| `zoning.plane` | City | 1916 height plane: 1.5 x street width, then 3 ft up per foot of setback | measured | New York 1916 Zoning Resolution s.8(c) |
+| `zoning.tower` | City | 1916 tower: unlimited height on 25 percent of the lot | measured | New York 1916 Zoning Resolution s.9(d) |
+| `lift.area` | Towers | About one lift per 45,000 sq ft of offices | measured | Rule of thumb from teaching slides (Tall Buildings: Core Design); not a code |
+| `lease.span` | Towers | Core to glass about 42 ft for private offices | measured | Urban Land Institute, Pillars of Design; a recommendation |
+| `order.eustyle` | Classical | Eustyle: gaps of 2 1/4 diameters, and 3 at the centre | built in | Vitruvius III.3.6 (tr. Morgan) |
+| `order.pycnostyle` | Classical | Pycnostyle: gaps of 1 1/2 diameters, columns 10 diameters high | built in | Vitruvius III.3.2, 3.10 |
+| `order.systyle` | Classical | Systyle: gaps of 2 diameters, columns 9 1/2 high | built in | Vitruvius III.3.2, 3.10 |
+| `order.diastyle` | Classical | Diastyle: gaps of 3 diameters, columns 8 1/2 high | built in | Vitruvius III.3.4, 3.10 |
+| `order.flank` | Classical | Twice as many gaps along the side as across the front | measured | Vitruvius III.4.3 |
+| `order.steps` | Classical | An odd number of steps in front | measured | Vitruvius III.4.4 |
+| `order.pediment` | Classical | Pediment one ninth as high as it is wide | built in | Vitruvius III.5.12 |
+| `order.ratio` | Classical | Tuscan 7, Doric 7, Ionic 9, Corinthian 10, Composite 10 diameters | built in | Usual later ratios (Wikipedia, Classical order); surviving buildings vary widely |
+| `song.raise` | East Asia | Ridge raised 1/3 or 1/4 of the span between eave purlins | built in | Yingzao fashi (1103), juzhe, as given by A. I-k. Li and others |
+| `song.bend` | East Asia | Purlins lowered 1/10 of the raise, then half as much each time | built in | Yingzao fashi (1103), juzhe, as given by A. I-k. Li and others |
+| `ken.module` | East Asia | Rooms in whole mats of about 0.91 x 1.82 m | built in | Chukyoma tatami size (Wikipedia, Tatami) |
+| `roof.thatch` | Roofs | Grass thatch at 1:1 or steeper, better 1:0.6 | measured | FAO, Farm structures (S1250E) |
+| `roof.tile` | Roofs | Clay tile at 4:12 or steeper on one underlay | measured | IBC minimum as given by roofonline.com |
+| `roof.slate` | Roofs | Slate at 4:12 or steeper | measured | IBC minimum as given by roofonline.com |
+| `gothic.nave` | Medieval | Nave about three times as high as wide, as at Amiens | convention | Commonly said of Amiens; not checked on a survey |
+| `burgage.plot` | Medieval | Town plots narrow on the street and deep behind | convention | Shape from Wikipedia, Burgage; the ratio is ours |
+| `pyramid.slope` | Ancient | Great Pyramid slope 14 up in 11 across | convention | Commonly given as a seked of 5 1/2 palms |
+| `storey.office` | Towers | Office storeys about 4 m floor to floor | convention | Design habit; no authority found |
+| `space.spin` | Space | A habitat turns at most twice a minute | measured | A comfort limit often given, with no authority found; the 1975 NASA and Stanford study settled on about 1 |
+| `se.exit.count` | Sweden | Exit doors per storey, as a share of the number that the occupant load needs: two up to 600 people, three up to 1,000, four above | measured | Boverkets foreskrifter och allmanna rad om sakerhet i handelse av brand i byggnader, BFS 2024:7, 7 kap. 9 par. |
+| `se.exit.apart` | Sweden | Independent exit doors stand at least 5 m apart | measured | BFS 2024:7, 7 kap. 9 par., last paragraph: Byggnader ska vara utformade sa att avstandet mellan oberoende utrymningsdorrar ar minst 5 meter |
+| `se.exit.travel.shop` | Sweden | Travel to an exit door in a shop or assembly room, 30 m for class 2B, with the third more that a sprinklered compartment allows; measured with right-angled turns | measured | BFS 2024:7, 7 kap. 19 par. and 21 par.; the engine assumes the sprinklers that 21 par. requires |
+| `se.exit.travel.work` | Sweden | Travel to an exit door in offices and homes, 45 m for classes 1 and 3, with the third more that a sprinklered compartment allows | measured | BFS 2024:7, 7 kap. 19 par. and 21 par.; the engine assumes the sprinklers that 21 par. requires |
+| `se.exit.shared.shop` | Sweden | Shared part of the way out of a shop or assembly room, 15 m for class 2B plus a third for sprinklers | measured | BFS 2024:7, 7 kap. 20 par. and 21 par.; measured here from the far corner of the room to its door |
+| `se.exit.door` | Sweden | Clear width of an exit door that more than 150 people use | measured | BFS 2024:7, 7 kap. 27 par.: Fri bredd ska vara minst 1,15 meter om de betjanar fler an 150 personer |
+| `se.exit.passage` | Sweden | Clear width of a way out that more than 150 people use | measured | BFS 2024:7, 7 kap. 28 par.: Fri bredd ska vara minst 1,20 meter om de betjanar fler an 150 personer |
+| `se.door.clear` | Sweden | Clear opening at least 0.80 m | measured | Boverkets foreskrifter om byggnaders tillganglighet och anvandbarhet, BFS 2024:12, 1 kap. 6 par. |
+| `se.home.door` | Sweden | Clear opening inside a dwelling at least 0.76 m | measured | BFS 2024:12, 1 kap. 6 par., second paragraph |
+| `se.turn` | Sweden | A wheelchair turns in a circle 1.50 m across, or 1.30 m inside a dwelling | measured | BFS 2024:12, 1 kap. 6 par. |
+| `se.daylight` | Sweden | Window glass at least 10 percent of the floor area, the rule of thumb that stands for a daylight factor of 1.0 percent over half the room | measured | Boverkets foreskrifter om skydd med hansyn till hygien, halsa och miljo, BFS 2024:8, 4 kap. 1 par.; the 10 percent is Boverket's schablonvarde for that factor, not the regulation itself |
+| `se.stair.tread` | Sweden | Going of a step indoors at least 0.25 m | measured | Boverkets foreskrifter och allmanna rad om sakerhet vid anvandning av byggnader, BFS 2024:9; the 0.25 m indoors and 0.30 m outdoors are Boverket's general advice |
+| `se.lift.homes` | Sweden | Homes above the second storey are reached by a lift | measured | Plan- och byggforordning (2011:338) 3 kap. 18 par.: a dwelling need not be reached by a lift if the building has fewer than three storeys |
+| `load.mercantile` | Occupancy | Shops: 60 sq ft gross per person | built in | IBC 2021 table 1004.5 |
+| `storey.home` | Dwelling | Dwelling storeys about 3 m floor to floor | convention | Design habit; no authority found |
+| `furnish.door` | Interiors | Floor kept clear in front of a door, so it swings and a person passes | built in | Design habit; ADA 2010 404.2.4 gives manoeuvring clearances at accessible doors, which this is not |
+| `furnish.route` | Interiors | A way kept clear round every piece of furniture | convention | Design habit, after the 36 in accessible route of ADA 2010 403.5.1, which this is not |
+| `furnish.pitch` | Interiors | Table for each place at dinner | convention | Common table setting; no authority found |
+| `furnish.bedside` | Interiors | Clear floor along one side of a bed | convention | Design habit; no authority found |
+| `furnish.reach` | Interiors | Clear floor in front of a drawer or a cupboard door | convention | Design habit; no authority found |
+| `furnish.talk` | Interiors | Seats that face one another stand no further apart than this | convention | Common advice on seating groups; no authority found |
+| `use.group` | Services | Every building states the use it is put to, as the occupancy groups of the building code name it | measured | IBC 2021 302.1 and ch. 3, read in the Illinois adoption of the IBC 2021 on up.codes |
+| `fire.height` | Fire | Height within what the construction type allows for the use, with sprinklers | measured | IBC 2021 504.3 and table 504.3, read on up.codes (Illinois, IBC 2021); the bound shown is type II-A, and the engine reads the column of the type it states |
+| `fire.storeys` | Fire | Storeys within what the construction type allows for the use, with sprinklers | measured | IBC 2021 504.4 and table 504.4, read on up.codes (Illinois, IBC 2021); unlimited for type I-A |
+| `fire.area` | Fire | Floor area of one storey within what the construction type allows, with sprinklers | measured | IBC 2021 506.2 and table 506.2, SM column, read on up.codes (Illinois, IBC 2021); measured on the net area of the rooms, which is less than the gross area, and the frontage increase of 506.3 is not taken |
+| `fire.stair.rating` | Fire | Exit stair shafts rated 2 hours where they join four storeys or more, and 1 hour below that | built in | WAC 51-50-1023, Washington State Building Code in force 1 July 2020, amending IBC 1023.2: not less than 2 hours where connecting four stories or more and not less than 1 hour where connecting less than four stories; the IBC text itself was not read |
+| `fire.home.rating` | Fire | Walls and floors between dwellings rated 1 hour, or half an hour where the building has sprinklers | built in | IBC 2021 708 and 711, as quoted by Simpson Gumpertz and Heger, Fire and smoke separations in the building code: not less than 1 hour, or half an hour where permitted for corridor walls or dwelling unit separation; the code text itself was not read |
+| `fire.egress.stair` | Fire | Exit stairs at least 0.3 in wide for each person on the storey | measured | IBC 2021 1005.3.1, read on up.codes (Illinois, IBC 2021): a means of egress capacity factor of 0.3 inch (7.6 mm) per occupant; the 0.2 in of exception 1, which needs sprinklers and a voice alarm, is not taken |
+| `fire.egress.door` | Fire | Doors to the open air at least 0.2 in wide for each person on the storey | measured | IBC 2021 1005.3.2, read on up.codes (Illinois, IBC 2021): a means of egress capacity factor of 0.2 inch (5.1 mm) per occupant |
+| `fire.door.swing` | Fire | Doors of rooms that hold 50 people or more are hung to swing in the way out | built in | IBC 2021 1010.1.2.1, read on up.codes (Illinois, IBC 2021): doors shall swing in the direction of egress travel where serving a room or area with an occupant load of 50 or more |
+| `fire.common.path` | Fire | Common path of travel out of a room with one door only, with sprinklers | measured | IBC 2021 table 1006.2.1, read on up.codes (Illinois, IBC 2021): 75 ft for A, E, M, R-1 and I, 100 ft for B, F and S, 125 ft for R-2 and R-3; measured from the far corner of the room to its door, so the part of the way shared in a corridor beyond is not added |
+| `fire.sprinkler` | Fire | A sprinkler system where section 903.2 asks for one, and the engine states the assumption | built in | IBC 2021 903.2.1 to 903.2.9, read on up.codes (Illinois, IBC 2021): Group R throughout, and 12,000 sq ft or 300 people for other uses |
+| `fire.alarm` | Fire | Smoke alarms in each room where people sleep and on each storey outside them | built in | IBC 2021 907.2.11.1, read on up.codes (Illinois, IBC 2021): in sleeping areas, in every room in the path of the means of egress from the sleeping area, and in each story within the sleeping unit |
+| `water.rooms` | Water | Room enough in the toilet rooms for the toilets and basins that the number of people asks for | measured | Count from IPC 2021 table 403.1 and 403.1.1, read in the Utah Plumbing Code 2021 on up.codes: offices 1 toilet per 25 of the first 50 and per 50 above, basins 1 per 40 of the first 80 and per 80 above; schools 1 per 50; shops 1 per 500 and 1 per 750; halls, galleries and libraries 1 per 125 men, 1 per 65 women, basins 1 per 200. The 2 m2 of room for each fixture is ours, with no authority behind it. The viewer runs the columns of the table together, so the reading of which ratio is a toilet and which a basin is ours |
+| `water.home` | Water | A toilet, a basin and a bath or shower in every dwelling | measured | IPC 2021 table 403.1, residential rows, read in the Utah Plumbing Code 2021 on up.codes: one fixture per dwelling unit, and one kitchen sink per dwelling unit; dwellings are counted here by their entrance halls or guest rooms |
+| `water.fountain` | Water | Drinking fountains by the number of people | built in | IPC 2021 table 403.1, read in the Utah Plumbing Code 2021 on up.codes: 1 per 100 in offices and schools, 1 per 500 in halls and galleries, 1 per 1,000 in shops |
+| `water.stack` | Water | Wet rooms stand above one another or beside a shaft, so that the pipes run straight | convention | Our habit for the room that drains and risers need; no authority found. It is measured and reported in the facts, and no limit is applied |
+| `air.openable` | Air | Windows that open over at least 4 percent of the floor of a room aired by them | measured | IBC 2021 1202.5.1, read on up.codes (Illinois, IBC 2021): the openable area of the openings to the outdoors shall be not less than 4 percent of the floor area being ventilated. Half of the glass is taken to open, which is our habit and not the code |
+| `air.outdoor` | Air | Outdoor air for each room, so much for each person and so much for each square metre | built in | IMC 2024 table 403.3.1.1, read in the Utah Mechanical Code 2024 on up.codes: offices 5 cfm a person and 0.06 cfm a square foot, classrooms 10 and 0.12, shops 7.5 and 0.12, halls 5 and 0.06, corridors 0.06; dwellings a third of their air each hour and never below 15 cfm a person |
+| `air.ceiling` | Air | Ceilings at least 7 ft 6 in where people work or gather | measured | IBC 2021 1208.2, read on up.codes (Illinois, IBC 2021): occupiable spaces, habitable spaces and corridors shall have a ceiling height of not less than 7 feet 6 inches (2286 mm); the 7 ft of bathrooms, kitchens and stores, and the 7 ft that the IRC gives dwellings, are measured by room.height instead |
+| `air.plant` | Air | Shafts, stairs and plant take about 3 percent of the floor area | convention | Our habit for the room that risers, stairs and plant need; no authority found. It is measured and reported in the facts, and no limit is applied |
+| `energy.wall` | Energy | Outside walls carry no more heat than the climate zone allows | measured | IECC 2021 table R402.1.2 for dwellings, as quoted in a study guide at open-exam-prep.com, so the code itself was not read: zone 5 walls 0.045 Btu/h ft2 F; and IECC 2024 table C402.1.2 for other uses, read in the Utah Energy Code 2024 on up.codes: zone 5 metal framed walls 0.055. One Btu/h ft2 F is taken as 5.678 W/m2K. The layers of the wall are stated, and its heat worked out from them with the surface resistances of ISO 6946 as they are commonly quoted; that standard was not read |
+| `energy.roof` | Energy | Roofs carry no more heat than the climate zone allows | measured | IECC 2021 table R402.1.2 for dwellings, as quoted at open-exam-prep.com, so the code itself was not read: zone 5 ceilings 0.024 Btu/h ft2 F; and IECC 2024 table C402.1.2, read in the Utah Energy Code 2024 on up.codes: zone 5 roofs above deck 0.032. Worked out from the layers, as for the wall |
+| `energy.floor` | Energy | Ground floors carry no more heat than the climate zone allows | measured | IECC 2021 table R402.1.2 for dwellings, as quoted at open-exam-prep.com, so the code itself was not read: zone 5 floors 0.033 Btu/h ft2 F; and IECC 2024 table C402.1.2, read in the Utah Energy Code 2024 on up.codes: zone 5 floors over joists 0.033. Worked out from the layers, as for the wall. Zones 1 and 2 are not measured, because the row was not read |
+| `energy.glass` | Energy | Windows of the kind that the climate zone asks for, and their heat carried into the energy file | built in | IECC 2021 table R402.1.2 for dwellings, as quoted at open-exam-prep.com, so the code itself was not read: zone 5 fenestration 0.30 Btu/h ft2 F; and IECC 2024 table C402.5, read in the Utah Energy Code 2024 on up.codes: zones 4 to 6 fixed vertical fenestration 0.34. The glass is stated, not worked out from layers |
+| `energy.wwr` | Energy | The share of the outside wall that is glass is measured and reported | convention | Measured on the model and put in the facts and the report. No limit is applied, because the limit of IECC C402.4.1 was not read |
+| `access.toilet` | Access | A toilet room where a wheelchair can turn, in every building open to the public | measured | ADA 2010 standards, read at ada.gov: 213.2, where toilet rooms are provided, each toilet room shall comply with 603; 603.2.1, turning space complying with 304 shall be provided within the room; 304.3.1, the turning space shall be a space of 60 inches (1525 mm) diameter minimum. Measured here as the short side of the widest toilet room, which is a coarse stand-in for the circle |
+| `access.route` | Access | A lift or a ramp to every storey, where more than 3,000 square feet lie away from the entrance | measured | IBC 2021 1104.4, read on up.codes (Illinois, IBC 2021): at least one accessible route shall connect each accessible story, mezzanine and occupied roofs, with exception 1 for stories with an aggregate area of not more than 3,000 square feet above or below the accessible story. Detached one and two family dwellings are left out by 1103.2.3, read on the same page; row houses are left out here too, and the exceptions of 1107.7 were not read, so this engine does not measure them |
+| `access.adaptable` | Access | Every dwelling of a building with four or more is a Type B dwelling, and in a block of more than 20 at least 2 percent are Type A | built in | IBC 2021 as adopted in Illinois, read on up.codes: 1108.6.2.2.2 for Type B units in four or more units, and 1108.6.2.2.1 for Type A units in Group R-2 with more than 20 units, at least 2 percent but not less than one. The model states the counts; it does not draw the clearances inside a unit |

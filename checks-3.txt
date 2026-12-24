@@ -1,0 +1,46 @@
+amphitheatre     2     45 ms   386k
+apartments       2    177 ms   754k
+bridge-foot      2      7 ms    46k
+burgess-house    2     37 ms   138k unmet 0
+camp-steppe      2      5 ms    35k
+castle-ridge     2    156 ms   480k
+city-lot         2     16 ms   119k
+crag             2    500 ms  1914k unmet 0
+dark-citadel     2    418 ms  2482k
+estate           4    880 ms   592k unmet 0
+farmhouse        4    449 ms  1081k unmet 0
+hall             2      1 ms     9k
+house            4    505 ms   727k unmet 0
+interior         2     11 ms   106k
+interior-chapel  2      4 ms    42k
+interior-living  2      1 ms    11k
+interior-museum  2      2 ms    18k
+keep             2     34 ms   176k
+landmark         2     40 ms   204k
+luxury           4   1034 ms   899k unmet 0
+metropolis       2    116 ms   764k
+palace-hill      2     23 ms   164k
+room-merge       2      3 ms    28k
+school           2    189 ms   871k
+shell            2      1 ms     8k
+shenzhen         2    454 ms  2409k
+shikhara         2      1 ms    13k
+siheyuan         2     36 ms   176k unmet 0
+space-elevator   2      5 ms    42k
+stadium          2      2 ms    17k
+stave-church     2      0 ms     8k
+step-pyramid     2      0 ms     4k
+stilt-house      2      0 ms     4k
+student-house    4   1314 ms   937k unmet 0
+temple-ionic     2      4 ms    36k
+tomb-garden      2     30 ms   203k
+tower            2    386 ms  1790k
+tower-organic    2    328 ms  1557k
+tower-round      2    301 ms  1445k
+tower-setback    2     80 ms   616k
+trullo           2      1 ms    11k
+villa            2      4 ms    37k
+village-chinese  2     42 ms   275k
+village-nordic   2     29 ms   219k
+windmill         2      3 ms    26k
+yurt             2      0 ms     4k

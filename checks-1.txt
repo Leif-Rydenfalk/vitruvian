@@ -1,0 +1,46 @@
+abbey-mount      2    127 ms   657k
+arch             2      1 ms    15k
+art-town         2    217 ms  1030k
+bridge           2     10 ms    59k
+bridge-suspension 2      0 ms     7k
+castle           2      2 ms    26k
+castle-japan     2    106 ms   417k
+castle-moat      2     45 ms   279k
+church           2      0 ms     6k
+city-quarter     2    221 ms  1409k
+composed         2    338 ms   880k
+dark-cathedral   2     32 ms   274k
+domus            2     37 ms   163k unmet 0
+estate           2    363 ms   483k unmet 0
+factory          2      1 ms    12k
+farmhouse        2    389 ms   940k unmet 0
+fort-star        2     25 ms   160k
+freeform         2      1 ms     7k
+geodesic         2      0 ms     8k
+hall-house       2     40 ms   166k unmet 0
+hotel            2    241 ms   697k
+house            2    808 ms   578k unmet 0
+interior-library 2     14 ms   134k
+interior-metro   2      2 ms    10k
+interior-station 2     34 ms   310k
+longhouse        2      3 ms    28k
+luxury           2    847 ms   868k unmet 0
+merged           2     45 ms   326k
+minka            2      3 ms    28k
+mosque           2      8 ms    73k
+pagoda-timber    2      2 ms    22k
+pantheon         2      7 ms    62k
+pyramid          2      0 ms     1k
+sky-city         2     35 ms   284k
+space-colony     2     22 ms   120k
+student-house    2    680 ms   720k unmet 0 FAIL Storeys within what the construction type allows for the use, with sprinklers 1/1;
+temple-doric     2      2 ms    23k
+terrace          2      2 ms    24k
+tipi             2      0 ms     0k
+tower-box        2    307 ms  1377k
+tower-taper      2    282 ms  1213k
+tower-triangle   2    269 ms  1243k
+town             2     98 ms   922k
+village          2     63 ms   412k
+village-japanese 2     38 ms   278k
+village-trulli   2     33 ms   224k

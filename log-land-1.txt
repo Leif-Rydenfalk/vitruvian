@@ -1,0 +1,21 @@
+{ passes: 763, open: 225, fails: 219 }
+[
+  [ 'fails: fire.storeys', 163 ],
+  [
+    'open: The yards leave no strip that is wide and deep enough for a dwelling',
+    160
+  ],
+  [ 'fails: access.route', 49 ],
+  [
+    'open: The floor area or coverage allowed is too small for a plan that meets the rules',
+    45
+  ],
+  [ 'fails: fire.height', 36 ],
+  [ 'open: No side of the lot faces a street', 13 ],
+  [ 'fails: zone.rear', 8 ],
+  [
+    'open: Dwellings are not allowed in this district, or its rules are not in the engine',
+    7
+  ],
+  [ 'fails: zone.lot', 3 ]
+]

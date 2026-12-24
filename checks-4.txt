@@ -1,0 +1,45 @@
+aqueduct         1      1 ms     9k
+arcology         1     23 ms   155k
+art-tower        1     93 ms   311k
+bridge-city      1      9 ms    47k
+byre-house       1     65 ms    90k unmet 0
+byzantine        1      4 ms    39k
+castle-hill      1     34 ms   233k
+cathedral        1     13 ms   114k
+chateau          1     45 ms   276k
+city             1    294 ms  1017k
+estate           5   1786 ms   499k unmet 0
+farmhouse        5   1036 ms   716k unmet 0
+fusion           1    327 ms  1367k
+glasshouse       1      2 ms    21k
+hospital         1    185 ms   633k
+house            5   1217 ms   719k unmet 0
+igloo            1      0 ms     1k
+interior-atrium  1     47 ms   341k
+interior-concert 1     13 ms   104k
+interior-garden  1     34 ms   271k
+lighthouse       1      0 ms     2k
+luxury           5   2124 ms   873k unmet 0
+mosque-court     1     49 ms   301k
+new-castle       1     81 ms   182k
+office           1    204 ms   894k
+pagoda           1      3 ms    30k
+palace-hall      1      2 ms    21k
+pavilion         1      0 ms     5k
+riad             1      3 ms    33k
+rondavel         1      0 ms     3k
+room             1      1 ms    11k
+sails            1      2 ms    18k
+shotgun          1     49 ms   112k unmet 0
+space-station    1     19 ms   122k
+student-house    5   1671 ms  1142k unmet 0
+temple-corinthian 1     10 ms    73k
+tower-diagrid    1    254 ms  1157k
+tower-homes      1    340 ms  1265k
+tower-joined     1    378 ms  1822k
+tower-twist      1    393 ms  1609k
+village-african  1     13 ms    84k
+village-mediterranean 1     47 ms   296k
+village-water    1     12 ms    72k
+walled-city      1     60 ms   403k
+ziggurat         1      0 ms     2k
