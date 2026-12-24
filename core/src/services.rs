@@ -691,13 +691,10 @@ fn air(m: &mut Model) {
     if flow > 0.0 {
         m.fact("Outdoor air", format!("{} litres a second for the whole building", flow as i64));
     }
-    let storeys = m.storeys.len();
-    let deep = m.occ == Occ::Business || m.occ == Occ::Hotel || m.occ == Occ::Care || m.occ == Occ::School;
     if all > 0.0 && shafts > 0.0 {
-        m.fact("Shafts, stairs and plant", format!("{} m2, {} percent of the floor area", shafts as i64, (100.0 * shafts / all) as i64));
-        if deep && storeys > 3 {
-            m.check("air.plant", shafts / all, 0.03, false);
-        }
+        // Measured and reported. No limit is applied, because the 3 percent is
+        // our own habit and no code was found behind it.
+        m.fact("Shafts, stairs and plant", format!("{} m2, {} percent of the floor area; about 3 percent is our habit", shafts as i64, (100.0 * shafts / all) as i64));
     }
 }
 
