@@ -1848,6 +1848,21 @@ pub fn build(m: &mut Model, words: &str, parts: &str, wide: f64, floors: usize, 
                 if !open {
                     continue;
                 }
+                // There have to be houses across the way. A point taken a
+                // little past the far kerb has to fall inside another block
+                // that was built on, which rules out standing at the edge of
+                // a square, or at the edge of the town looking at nothing.
+                let far = if wet { gap + b.water + b.quay + 3.0 } else { gap + max(b.main, b.street) * 0.55 + 2.5 };
+                let probe = l.flat(l.l * 0.3, far);
+                let mut facing = false;
+                for &j in built.iter() {
+                    if j != i && inside(&rings[j], probe) {
+                        facing = true;
+                    }
+                }
+                if !facing {
+                    continue;
+                }
                 let score = if wet { (l.dy * wx - l.dx * wy) * 80.0 + l.l * 0.2 } else { l.l } - away * 0.06;
                 if score > pick.0 {
                     pick = (score, here, l.flat(l.l + 50.0, gap), lift_of(&t, ring));
