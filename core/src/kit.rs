@@ -111,6 +111,7 @@ impl Model {
     /// given in order along it, and do not overlap.
     pub fn wall(&mut self, kind: Kind, m: Mat, a: V2, b: V2, z0: f64, h: f64, t: f64, opens: &[Open]) {
         let l = along(a, b);
+        let t = self.stouten(a, b, t);
         self.el(kind, kind_info(kind).0);
         let z1 = z0 + h;
         let (v0, v1) = (-t / 2.0, t / 2.0);

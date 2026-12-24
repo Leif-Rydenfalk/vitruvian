@@ -918,6 +918,46 @@ fn centre(s: &Space) -> V2 {
     p2((s.corners[0].x + s.corners[2].x) / 2.0, (s.corners[0].y + s.corners[2].y) / 2.0)
 }
 
+/// Asks for a column at `p` on storey `f` and on down to something that
+/// carries. It keeps clear of doors and of stairs on the way.
+fn prop(m: &mut Model, levels: &[Level], f: usize, p: V2) {
+    if m.propped.len() > 40 {
+        return;
+    }
+    for ring in 0..7 {
+        for k in 0..if ring == 0 { 1 } else { 8 } {
+            let a = k as f64 / 8.0 * TAU;
+            let r = 0.5 * ring as f64;
+            let q = p2(p.x + r * cos(a), p.y + r * sin(a));
+            let mut list: Vec<(i32, V2, f64, f64)> = Vec::new();
+            let mut free = true;
+            for g in (0..f + 1).rev() {
+                let l = &levels[g];
+                if g < f && (l.runs.iter().any(|w| w.bears && w.posts.is_none() && off(q, w) < 0.3) || l.posts.iter().any(|w| w.stands && dist2(w.head, q) < 0.7)) {
+                    break;
+                }
+                let wild = l.rooms.iter().any(|i| {
+                    let s = &m.spaces[*i];
+                    (s.name.contains("stair") || s.name.contains("lift") || s.name.contains("shaft")) && inside(q, &s.corners)
+                });
+                let door = m.doors.iter().any(|d| dist2(d.at, q) < d.width / 2.0 + 0.7 && l.rooms.iter().any(|i| *i == d.a || *i == d.b));
+                if wild || door || g == f && l.posts.iter().any(|w| w.stands && dist2(w.at, q) < 0.8) {
+                    free = false;
+                    break;
+                }
+                let high = if g + 1 < levels.len() { levels[g + 1].z - l.z } else { 3.0 };
+                list.push((l.storey, q, l.z, high));
+            }
+            if free && !list.is_empty() {
+                if !m.propped.iter().any(|w| w.0 == list[0].0 && dist2(w.1, q) < 2.5) {
+                    m.propped.extend(list);
+                }
+                return;
+            }
+        }
+    }
+}
+
 /// What the structure of one building came to.
 struct Report {
     kinds: Vec<(String, usize)>,
@@ -1068,6 +1108,8 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             r.rise = high + more;
         }
     }
+    // Where a column more would help.
+    let mut wants: Vec<(usize, V2)> = Vec::new();
     // From the ground up: only what stands on something can carry.
     beams(&mut levels[0]);
     for f in 1..n {
@@ -1147,6 +1189,9 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
                 p.stands = true;
                 p.earth = true;
             }
+            if !p.stands {
+                wants.push((f - 1, p.at));
+            }
             if !p.stands && faults.len() < 6 {
                 let near = b.posts.iter().map(|q| dist2(p.at, q.head)).fold(99.0, min);
                 let foot = b.posts.iter().map(|q| dist2(p.at, q.at)).fold(99.0, min);
@@ -1178,7 +1223,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             let points = grid(s);
             let share = s.area / points.len() as f64;
             let mut worst: Option<Bay> = None;
-            let mut there = p2(0.0, 0.0);
+            let (mut there, mut bare) = (p2(0.0, 0.0), p2(0.0, 0.0));
             let mut zone = if roof { 1.2 } else { 1.0 };
             let mut lay: Vec<Bay> = Vec::new();
             let mut lost = 0;
@@ -1212,13 +1257,19 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
                         }
                         lay.push(b);
                     }
-                    None => lost += 1,
+                    None => {
+                        lost += 1;
+                        bare = *p;
+                    }
                 }
             }
             if lay.is_empty() && lost == 0 {
                 continue;
             }
             checks.push(("struct.path", if lost == 0 { 1.0 } else { 0.0 }, 1.0, false));
+            if lost > 0 {
+                wants.push((f, bare));
+            }
             if lost > 0 && faults.len() < 6 {
                 let bear = levels[f].runs.iter().filter(|r| r.bears && r.posts.is_none()).count();
                 faults.push(format!("{} over storey {}: no support within reach, where {} of {} walls bear", s.name, levels[f].storey, bear, levels[f].runs.iter().filter(|r| r.posts.is_none()).count()));
@@ -1252,6 +1303,14 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             if used > 1.0 && pick.is_some() && faults.len() < 6 {
                 faults.push(format!("{} over storey {} at {}, {}: spans {} m{} and has {} m for {}", s.name, levels[f].storey, tidy(there.x), tidy(there.y), tidy(w.span), if w.reach { " from one side" } else { "" }, tidy(zone), name));
             }
+            if used > 1.0 {
+                let at = |t: &(usize, f64, f64)| {
+                    let r = &levels[f].runs[t.0];
+                    p2(lerp(r.a.x, r.b.x, t.1), lerp(r.a.y, r.b.y, t.1))
+                };
+                let (a, b) = (at(&w.to[0]), at(&w.to[1]));
+                wants.push((f, if w.reach { there } else { p2((a.x + b.x) / 2.0, (a.y + b.y) / 2.0) }));
+            }
             checks.push((if roof { "struct.roof" } else { "struct.floor" }, used, 1.0, true));
             out.push(Member { storey: levels[f].storey, part, place: s.name.clone(), size: name, span: w.span, load: dead + on, used });
             // Partitions are in the finishes, so each point carries its share.
@@ -1283,6 +1342,9 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
                 let (name, used) = beam_for(l, d + on, on, max(high - 2.3, 0.3));
                 let place = format!("{}, {} to {}, {}", tidy(r.a.x), tidy(r.a.y), tidy(r.b.x), tidy(r.b.y));
                 checks.push(("struct.beam", used, 1.0, true));
+                if used > 1.0 {
+                    wants.push((f, p2((r.a.x + r.b.x) / 2.0, (r.a.y + r.b.y) / 2.0)));
+                }
                 if used > 1.0 && faults.len() < 6 {
                     faults.push(format!("beam of {} m on storey {} at {} carries {} kN, of which {} kN from {}", tidy(l), storey, place, (d + on) as i64, r.most.0 as i64, r.most.1));
                 }
@@ -1305,6 +1367,10 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             let (name, used) = wall_for(trade, tall, r, high, r.dead + on, strong);
             let place = format!("{}, {} to {}, {}", tidy(r.a.x), tidy(r.a.y), tidy(r.b.x), tidy(r.b.y));
             checks.push(("struct.wall", used, 1.0, true));
+            if used > 1.0 {
+                // Drawn again, it is as thick as its load asks for.
+                m.stouter.push((storey, r.a, r.b, min(ceil(r.t * limit(used * 1.1, 1.15, 1.8) * 20.0) / 20.0, 1.6)));
+            }
             if used > 1.0 && faults.len() < 6 {
                 faults.push(format!("wall of {} mm on storey {} at {} carries {} kN on {} m", (r.t * 1000.0) as i64, storey, place, (r.dead + on) as i64, tidy(r.solid)));
             }
@@ -1335,6 +1401,9 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
                     beam_for(l, w * l, on / r.l * l, 0.38)
                 };
                 checks.push(("struct.beam", found.1, 1.0, true));
+                if found.1 > 1.0 {
+                    wants.push((f - 1, p2((r.a.x + r.b.x) / 2.0, (r.a.y + r.b.y) / 2.0)));
+                }
                 if found.1 > 1.0 && faults.len() < 6 {
                     faults.push(format!("a wall on storey {} at {} hangs over {} m with {} kN per m", storey, place, tidy(l), w as i64));
                 }
@@ -1354,7 +1423,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             let strong = max(1.2 * p.dead + 1.6 * on, 1.4 * p.dead);
             let (name, used) = post_for(trade, tall, p, high, p.dead + on, strong);
             let place = format!("{}, {}", tidy(p.at.x), tidy(p.at.y));
-            if used > 1.0 && trade == Trade::Frame && p.mat == Mat::Concrete {
+            if used > 1.0 && (trade == Trade::Frame && p.mat == Mat::Concrete || m.elems[p.what].name == "added column") {
                 // Drawn again, it is as thick as its load asks for.
                 m.thicker.push((storey, p.at, ceil(p.side * root(used * 1.08) * 20.0) / 20.0));
             }
@@ -1424,6 +1493,9 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
                 give(b, (i, u, 1.0), d, l, x, a);
             }
         }
+    }
+    for (f, p) in wants {
+        prop(m, &levels, f, p);
     }
     // What the ground takes.
     let g = &levels[0];

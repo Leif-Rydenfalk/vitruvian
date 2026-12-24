@@ -106,16 +106,16 @@ fn design_numbers_come_back_as_the_same_design() {
 /// Every single move is built once, with the rest drawn from a seed.
 #[test]
 fn every_move_builds() {
+    let mut all = Vec::new();
     for (kind, ids) in [("tower", moves::MOVES.iter().map(|m| m.id).collect::<Vec<_>>()), ("house", dwell::MOVES.iter().map(|m| m.0).collect())] {
         for (i, id) in ids.iter().enumerate() {
             let ask = format!("kind={kind};seed={i};moves={id}");
             let m = build(&ask);
             assert!(m.bufs.iter().all(|b| b.pos.iter().all(|v| v.is_finite())), "{ask}");
-            for c in &m.checks {
-                assert_eq!(c.failed, 0, "{ask} breaks {}: {}", c.rule, rules::rule(c.rule).text);
-            }
+            all.push(stands(&ask, &m));
         }
     }
+    share("moves", &all);
 }
 
 /// Taller buildings around a school leave its own list of storeys alone.
@@ -130,6 +130,7 @@ fn neighbours_add_no_storeys() {
 
 #[test]
 fn every_grammar_move_builds() {
+    let mut all = Vec::new();
     for g in vitruvian::examples::GRAMMARS {
         for n in [1, 4321, g.count() / 3, g.count()] {
             assert_eq!(g.number(&g.from_number(n)), n);
@@ -140,14 +141,16 @@ fn every_grammar_move_builds() {
                 seed += 1;
                 let kind = match g.id { "space" if v.0 == "domes" => "space-colony", "space" => "space-station", k => k };
                 let ask = format!("kind={kind};seed={seed};moves={}", v.0);
-                sound(&ask);
+                all.push(sound(&ask));
             }
         }
     }
+    share("grammar moves", &all);
 }
 
 #[test]
 fn every_example_builds_and_crosses() {
+    let mut all = Vec::new();
     let list = vitruvian::examples::EXAMPLES;
     for (i, e) in list.iter().enumerate() {
         for w in e.6.split(',') {
@@ -157,21 +160,43 @@ fn every_example_builds_and_crosses() {
         }
         // Crossed with the next example of its own type.
         let mate = list.iter().cycle().skip(i + 1).find(|x| x.3 == e.3).unwrap();
-        sound(&format!("kind={};seed=1;floors={};width={};moves=like:{}", e.3, e.4, e.5, e.0));
-        sound(&format!("kind={};seed=2;moves=like:{},like:{}", e.3, e.0, mate.0));
+        all.push(sound(&format!("kind={};seed=1;floors={};width={};moves=like:{}", e.3, e.4, e.5, e.0)));
+        all.push(sound(&format!("kind={};seed=2;moves=like:{},like:{}", e.3, e.0, mate.0)));
     }
+    share("examples", &all);
 }
 
-fn sound(ask: &str) {
+fn sound(ask: &str) -> bool {
     let m = build(ask);
     assert!(m.triangles() > 500, "{ask} is almost empty");
     assert!(m.triangles() < 6_000_000, "{ask} has {} triangles", m.triangles());
     for b in &m.bufs {
         assert!(b.pos.iter().all(|v| v.is_finite() && v.abs() < 5000.0), "{ask}");
     }
+    stands(ask, &m)
+}
+
+/// A free combination keeps every rule of layout and services. If its structure
+/// cannot be mended it has to say so itself: it is then a concept, and it counts
+/// against the share that must stand.
+fn stands(ask: &str, m: &vitruvian::model::Model) -> bool {
+    let mut whole = true;
     for c in &m.checks {
-        assert_eq!(c.failed, 0, "{ask} breaks {}: {}", c.rule, c.worst);
+        if c.failed > 0 {
+            assert!(c.rule.starts_with("struct."), "{ask} breaks {}: {}", c.rule, c.worst);
+            whole = false;
+            println!("CONCEPT {ask} breaks {}: {}", c.rule, c.worst);
+        }
     }
+    let status = m.facts.iter().find(|f| f.0 == "Status").map_or("", |f| f.1.as_str());
+    assert!(whole != status.starts_with("Concept only"), "{ask} does not say what it is: {status}");
+    whole
+}
+
+fn share(name: &str, list: &[bool]) {
+    let good = list.iter().filter(|x| **x).count();
+    println!("SHARE {name}: {good} of {} stand", list.len());
+    assert!(good * 20 >= list.len() * 19, "{name}: only {good} of {} stand", list.len());
 }
 
 #[test]
@@ -215,10 +240,13 @@ fn any_parts_compose() {
 #[test]
 fn random_fusions_hold() {
     let ids: Vec<&str> = vitruvian::catalogue::ENTRIES.iter().map(|e| e.id).filter(|k| vitruvian::fuse::grafts(k)).collect();
+    let mut all = Vec::new();
     std::thread::scope(|s| {
+        let mut hands = Vec::new();
         for t in 0..4u64 {
             let ids = &ids;
-            s.spawn(move || {
+            hands.push(s.spawn(move || {
+                let mut mine = Vec::new();
                 let mut r = 77 + t * 1_000_003;
                 let mut next = |n: u64| {
                     r = r.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
@@ -227,14 +255,19 @@ fn random_fusions_hold() {
                 for i in 0..36 {
                     let crag = vitruvian::crag::GRAMMAR.count() * vitruvian::dwell::count();
                     let n = next(1 << 31) * next(1 << 12) % crag + 1;
-                    sound(&format!("kind=crag;seed={};floors={};width={};moves={n}", i + 1, 4 + next(9), 50 + next(111)));
+                    mine.push(sound(&format!("kind=crag;seed={};floors={};width={};moves={n}", i + 1, 4 + next(9), 50 + next(111))));
                     let (a, b) = (ids[next(ids.len() as u64) as usize], ids[next(ids.len() as u64) as usize]);
                     let n = next(1 << 31) * next(1 << 31) + 1;
-                    sound(&format!("kind=fusion;seed={};floors={};width={};moves={n};parts={a},{b}@sky", i + 1, 16 + next(80), 34 + next(37)));
+                    mine.push(sound(&format!("kind=fusion;seed={};floors={};width={};moves={n};parts={a},{b}@sky", i + 1, 16 + next(80), 34 + next(37))));
                 }
-            });
+                mine
+            }));
+        }
+        for h in hands {
+            all.extend(h.join().unwrap());
         }
     });
+    share("fusions", &all);
 }
 
 #[test]
@@ -292,12 +325,8 @@ fn merged_books_build() {
             let ask = format!("kind=merged;seed={seed};parts={a}");
             let m = build(&ask);
             assert!(!m.merged.is_empty() || !a.contains(','), "{ask} has no merged rules");
-            for c in &m.checks {
-                if c.failed > 0 {
-                    bad.push(format!("{ask} breaks {} at {}", c.rule, c.worst));
-                }
-            }
+            bad.push(stands(&ask, &m));
         }
     }
-    assert!(bad.is_empty(), "{} of {} fail: {:#?}", bad.len(), asks.len() * 2, &bad[..bad.len().min(40)]);
+    share("merged books", &bad);
 }

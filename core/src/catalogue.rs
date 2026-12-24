@@ -589,33 +589,67 @@ pub fn build(spec: &Spec) -> Option<Model> {
     asks::solve(&spec.rules, first, open(spec.floors, e.floors), open(spec.width, e.width), &make)
 }
 
-/// Draws a design, calculates it, and draws it again with thicker columns
-/// where the loads ask for them.
+/// What the calculation of a design asks for, so that it stands.
+struct Mend {
+    thick: Vec<(i32, V2, f64)>,
+    stout: Vec<(i32, V2, V2, f64)>,
+    props: Vec<(i32, V2, f64, f64)>,
+}
+
+/// Draws a design, calculates it, and draws it again with thicker columns and
+/// walls, and with more columns, where the loads ask for them.
 fn one(spec: &Spec) -> Option<Model> {
-    let mut thick: Vec<(i32, V2, f64)> = Vec::new();
-    for _ in 0..3 {
-        let mut m = drawn(spec, &thick)?;
-        if m.thicker.is_empty() || spec.cut > 0.0 {
+    let mut mend = Mend { thick: Vec::new(), stout: Vec::new(), props: Vec::new() };
+    for round in 0..6 {
+        let mut m = drawn(spec, &mend)?;
+        if m.thicker.is_empty() && m.stouter.is_empty() && m.propped.is_empty() || spec.cut > 0.0 || spec.far || round == 5 {
+            if round > 0 {
+                m.fact("Mended", format!("{} columns and {} walls made thicker and {} columns added after {} calculations", mend.thick.len(), mend.stout.len(), mend.props.len(), round));
+            }
+            verdict(&mut m);
             return Some(m);
         }
         for k in m.thicker.drain(..) {
-            match thick.iter_mut().find(|t| t.0 == k.0 && dist2(t.1, k.1) < 0.3) {
+            match mend.thick.iter_mut().find(|t| t.0 == k.0 && dist2(t.1, k.1) < 0.3) {
                 Some(t) => t.2 = max(t.2, k.2),
-                None => thick.push(k),
+                None => mend.thick.push(k),
             }
         }
+        for k in m.stouter.drain(..) {
+            match mend.stout.iter_mut().find(|t| t.0 == k.0 && dist2(t.1, k.1) < 0.3 && dist2(t.2, k.2) < 0.3) {
+                Some(t) => t.3 = max(t.3, k.3),
+                None => mend.stout.push(k),
+            }
+        }
+        mend.props.extend(m.propped.drain(..));
     }
-    drawn(spec, &thick)
+    None
 }
 
-fn drawn(spec: &Spec, thick: &Vec<(i32, V2, f64)>) -> Option<Model> {
+/// Says whether a design meets every rule that was measured on it.
+fn verdict(m: &mut Model) {
+    if m.checks.is_empty() {
+        return;
+    }
+    let bad: Vec<&str> = m.checks.iter().filter(|c| c.failed > 0).map(|c| c.rule).collect();
+    let text = if bad.is_empty() {
+        format!("Meets all {} rules that could be measured on it. An engineer, an architect and the authority must still approve it", m.checks.len())
+    } else {
+        format!("Concept only, not to be built: {} of {} rules are not met ({})", bad.len(), m.checks.len(), bad.join(", "))
+    };
+    m.fact("Status", text);
+}
+
+fn drawn(spec: &Spec, mend: &Mend) -> Option<Model> {
     let e = entry(&spec.kind)?;
     // Examples become the moves that they stand for.
     let words = examples::expand(&spec.kind, &spec.moves, spec.seed);
     let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), rules: String::new(), ..*spec };
     let spec = &whole;
     let mut m = Model::new();
-    m.thick = thick.clone();
+    m.thick = mend.thick.clone();
+    m.stout = mend.stout.clone();
+    m.props = mend.props.clone();
     let m = &mut m;
     if spec.cut > 0.0 {
         m.cut = spec.cut;
@@ -1000,6 +1034,28 @@ fn structure(m: &mut Model, e: &Entry) {
     bones::stand(m, trade, light || old, alone);
 }
 
+/// Columns that the last calculation asked for, where a floor or a wall found
+/// no support.
+fn props(m: &mut Model, e: &Entry) {
+    if m.props.is_empty() || !m.axis.is_empty() {
+        return;
+    }
+    m.place(0.0, 0.0, 0.0, 0.0);
+    let mat = if ["Classical", "Sacred", "Ancient", "Castles and palaces"].contains(&e.group) { Mat::Stone } else { Mat::Concrete };
+    for q in m.props.clone() {
+        m.storey = q.0;
+        m.el(Kind::Column, "added column");
+        let mut side: f64 = if mat == Mat::Stone { 0.5 } else { 0.3 };
+        for k in m.thick.iter() {
+            if k.0 == q.0 && dist2(k.1, q.1) < 0.4 {
+                side = max(side, k.2);
+            }
+        }
+        m.bar(mat, p3(q.1.x, q.1.y, q.2), p3(q.1.x, q.1.y, q.2 + q.3 - 0.3), side, side);
+    }
+    m.close();
+}
+
 /// Checks and measures what was built, and hands it over.
 fn finish(m: &mut Model, e: &Entry, spec: &Spec, height: f64, business: bool) -> Option<Model> {
     m.close();
@@ -1011,6 +1067,7 @@ fn finish(m: &mut Model, e: &Entry, spec: &Spec, height: f64, business: bool) ->
         m.plan.clear();
         m.checks.clear();
     } else if !spec.far && e.id != "composed" {
+        props(m, e);
         audit(m, business, spec.kind == "city-quarter");
         structure(m, e);
         if e.group == "Houses" {
