@@ -188,6 +188,7 @@ entries! {
     "fusion" "Fusion" "Composed" "Any traditions in one building" ("Storeys", 16, 110, 46), ("Width", 34, 70, 46), "";
     "composed" "Composed quarter" "Composed" "Any parts together, each on a lot of its own" NO, ("Lots", 2, 30, 12), "";
     "metropolis" "Metropolis" "Settlements" "A whole city by a river" ("Tallest, m", 160, 800, 420), ("Across, m", 2000, 8000, 4000), "";
+    "real-city" "Real city" "Settlements" "Stockholm, Umea, Paris, Barcelona, Amsterdam, New York, each from its own planning rules" ("Storeys at most", 3, 40, 24), ("Across, m", 240, 900, 470), "";
 }
 
 pub struct Spec {
@@ -840,6 +841,7 @@ fn drawn(spec: &Spec, mend: &Mend) -> Option<Model> {
             let (t, _) = city::build(m, &city::Asks { x: wide, y: wide * 0.8, high: fl, old: 0.42, flyover: true, keep: 0.0 }, rng);
             t
         }
+        "real-city" => crate::real::build(m, &spec.moves, &spec.parts, wide, fl, rng),
         _ if e.group == "Towers" => {
             business = true;
             let form = match id {
