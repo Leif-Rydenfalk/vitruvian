@@ -1080,7 +1080,8 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
         let out = max(3.0, 0.4 * max(b[2] - b[0], b[3] - b[1]));
         l.posts = p.into_iter().filter(|p| p.at.x > b[0] - out && p.at.y > b[1] - out && p.at.x < b[2] + out && p.at.y < b[3] + out && mine(p.at, p.z + 0.1)).collect();
         // A fin on the face is not a column.
-        l.posts.retain(|p| p.side >= 0.12 || trade != Trade::Frame || metal(p.mat));
+        // Nor does the thin timber of a house beside a tower carry the tower.
+        l.posts.retain(|p| trade != Trade::Frame || metal(p.mat) || p.side >= if wooden(p.mat) { 0.2 } else { 0.12 });
         // Which walls may carry: a thin one in a frame building is a partition.
         for r in l.runs.iter_mut() {
             // And one that is all openings is a screen.

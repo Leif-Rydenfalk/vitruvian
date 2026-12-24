@@ -203,6 +203,11 @@ export function initRules(app) {
     const here = catalogue.rules.filter(r => got[r.id])
     const topics = [...new Set(here.map(r => r.topic))]
     const mine = []
+    const fact = n => model?.facts.find(f => f[0] === n)?.[1]
+    if (fact('Status')) mine.push(el('p', { className: 'note' }, `${fact('Status')}.`))
+    for (const [name, title] of [['Structure', 'What carries it'], ['Foundation', 'Foundation'], ['Mended', 'Changed so that it stands'], ['Structure unsolved', 'What does not stand']]) {
+      if (fact(name)) mine.push(el('p', { className: 'note' }, el('b', {}, `${title}: `), fact(name)))
+    }
     const failing = here.filter(r => got[r.id].failed > 0)
     if (failing.length) {
       mine.push(el('h4', {}, 'Not kept'))
