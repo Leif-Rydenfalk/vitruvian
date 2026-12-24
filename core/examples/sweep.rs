@@ -295,6 +295,20 @@ fn main() {
                             }
                             say.push_str(&format!("{}\n", line));
                         }
+                        // The sweep is about the inspector, but a build
+                        // that breaks a rule of its own should say so in the
+                        // same place, with the room the worst way out is
+                        // measured from.
+                        for c in m.checks.iter() {
+                            if c.failed > 0 {
+                                say.push_str(&format!("    rule {} breaks {} of {}, worst {}\n", c.rule, c.failed, c.tested, inspect::n2(c.worst)));
+                            }
+                        }
+                        for f in m.facts.iter() {
+                            if f.0 == "Longest way out" {
+                                say.push_str(&format!("    longest way out: {}\n", f.1));
+                            }
+                        }
                         for note in found.notes.iter() {
                             say.push_str(&format!("    note: {}\n", note));
                         }
