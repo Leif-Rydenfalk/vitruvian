@@ -741,7 +741,7 @@ fn piece(o: &mut Hand, what: Piece, t: &Turn, e: f64, h: f64, r: &Inside) {
             let q = o.rng.range(0.3, 0.9).min(e * 0.4);
             let (u, v) = (o.rng.range(-e + q, e - q), o.rng.range(-e + q, e - q));
             let y = if i == 0 { 0.0 } else { o.rng.range(2.5, (h - q * 2.0).max(2.6)) };
-            if y + q * 2.0 < h { o.block(t, (u - q, u + q), (y, y + q * 2.0), (v - q, v + q), if o.rng.chance(0.2) { r.stuff[3] } else { r.stuff[1] }); }
+            if y + q * 2.0 < h { let m = if o.rng.chance(0.2) { r.stuff[3] } else { r.stuff[1] }; o.block(t, (u - q, u + q), (y, y + q * 2.0), (v - q, v + q), m); }
         },
         // A stair that turns round a post. It ends at a landing with something on it.
         TurnStair => {
