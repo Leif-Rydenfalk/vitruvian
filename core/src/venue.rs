@@ -11,7 +11,7 @@
 //! first door to every other door and every level. What stands in the way is
 //! taken out again, and what cannot be reached is levelled.
 
-use crate::insides::{inside, Edge, Inside, Lay, Piece, Roof, Stuff, FAMILIES};
+use crate::insides::{inside, section, Edge, Inside, Lay, Piece, Roof, Stuff, FAMILIES};
 use crate::math::{ceil, Rng};
 use crate::rules::{risers, rule};
 use crate::sections::Mix;
@@ -199,10 +199,11 @@ fn levels(s: &Site, lay: Lay, a: &Agreed, calm: f64, said: &mut Vec<String>, rng
     let mut set = |p: &mut Plan, i: usize, h: f64| if !p.fixed[i] && h <= most { p.h[i] = h };
     // Most rooms take their shape from a section, or from two that share it; the rest from the way their kind is laid out.
     // A kind that is never raised keeps to one low level.
-    let shaped = n >= 6 && most > step && lay != Lay::Pit && calm > 0.0 && rng.chance(0.72);
+    let own = section(&s.inside);
+    let shaped = n >= 6 && most > step && lay != Lay::Pit && calm > 0.0 && (own.is_some() || rng.chance(0.72));
     match lay {
         _ if shaped => {
-            let mix = Mix::throw(s.height, rng);
+            let mix = match own { Some(i) => Mix::with(i, s.height, rng), None => Mix::throw(s.height, rng) };
             let cap = if a.raised < 0.02 { 1.0 } else { (4.0 * calm).round().max(1.0) };
             // A level that people walk under is a storey; else it is a few steps.
             let storey = ((rule("room.height").bound + 0.5) / step).ceil() * step;
@@ -651,6 +652,106 @@ fn piece(o: &mut Hand, what: Piece, t: &Turn, e: f64, h: f64, r: &Inside) {
         Basins => { let n = ((e * 1.8) / 0.9) as usize; for i in 0..n { let u = -e * 0.9 + i as f64 * 0.9; o.block(t, (u, u + 0.6), (0.6, 0.85), (-0.25, 0.25), White); o.trim(t, (u + 0.27, u + 0.33), (0.0, 0.6), (-0.05, 0.05), Steel); o.trim(t, (u + 0.27, u + 0.33), (0.85, 1.1), (-0.2, -0.15), Chrome); } o.block(t, (-e * 0.9, e * 0.9), (0.0, 1.9f64.min(h)), (-0.32, -0.25), r.stuff[1]); }
         Crates => { for _ in 0..3 { let (u, v) = (o.rng.range(-e, e) * 0.55, o.rng.range(-e, e) * 0.55); o.block(t, (u - 0.5, u + 0.5), (0.0, 1.0), (v - 0.5, v + 0.5), Wood); for y in [0.0, 0.88] { o.trim(t, (u - 0.53, u + 0.53), (y, y + 0.12), (v - 0.53, v + 0.53), Hay) } } o.spot(t, 0.0, 0.0, 0.0, 2) }
         // The floor sinks away in steps, and something lies at the bottom.
+        // A column for something that is not a person: base, shaft with ribs, and a head that carries the roof.
+        Colossus => {
+            let g = (h * 0.075).clamp(0.4, 1.7).min(e * 0.7);
+            o.block(t, (-g * 1.35, g * 1.35), (0.0, 0.5), (-g * 1.35, g * 1.35), r.stuff[0]);
+            o.form(Post, t, (-g, g), (0.5, h), (-g, g), z, r.stuff[1]);
+            for i in 0..8 { let a = i as f64 * 0.785398; let (u, v) = (crate::math::cos(a) * g, crate::math::sin(a) * g); o.form(Post, t, (u - g * 0.13, u + g * 0.13), (0.5, h - g), (v - g * 0.13, v + g * 0.13), z, r.stuff[1]); }
+            for (k, m) in [(1.15, r.stuff[1]), (1.3, r.stuff[3]), (1.45, r.stuff[1])].into_iter().enumerate().map(|(i, q)| (i as f64, q)) { o.trim(t, (-g * m.0, g * m.0), (h - g * (0.9 - 0.3 * k), h - g * (0.6 - 0.3 * k)), (-g * m.0, g * m.0), m.1) }
+        }
+        // A tower house: storeys that step in, lit windows, a point on top.
+        Spire => {
+            let mut g = (e * 0.8).min(2.6);
+            let n = (((h - 2.0) / 3.4) as usize).clamp(1, 6);
+            let mut y = 0.0;
+            for i in 0..n {
+                let top = y + (h - 1.5 - g).max(1.0) / n as f64;
+                let round = i > 0 && r.stuff[1] == White;
+                if round { o.form(Post, t, (-g, g), (y, top), (-g, g), z, r.stuff[1]); } else { o.block(t, (-g, g), (y, top), (-g, g), r.stuff[1]); }
+                o.trim(t, (-g - 0.12, g + 0.12), (top - 0.2, top), (-g - 0.12, g + 0.12), r.stuff[3]);
+                for (u, v, a, b) in [(g, 0.0, 0.05, 0.22), (-g, 0.0, 0.05, 0.22), (0.0, g, 0.22, 0.05), (0.0, -g, 0.22, 0.05)] { let lit = if o.rng.chance(0.4) { Lamp } else { Pane }; if top - y > 1.8 { o.trim(t, (u - a, u + a), (y + 0.7, y + 1.7), (v - b, v + b), lit) } }
+                y = top;
+                g *= 0.76;
+            }
+            let point = (g * 2.6).min(h - y);
+            if point > 0.4 { o.form(Shape::Spike, t, (-g * 1.25, g * 1.25), (y, y + point), (-g * 1.25, g * 1.25), [1.0, 1.0], r.stuff[3]); }
+            o.glow(t, g + 1.6, 0.0, 2.0, 0.9, 0);
+        }
+        Dome => {
+            let g = (e * 0.8).min(h * 0.3).min(2.8);
+            for i in 0..8 { let a = i as f64 * 0.785398; let (u, v) = (crate::math::cos(a) * g, crate::math::sin(a) * g); o.form(Post, t, (u - 0.16, u + 0.16), (0.0, g * 1.2), (v - 0.16, v + 0.16), z, r.stuff[1]); }
+            o.form(Post, t, (-g * 1.12, g * 1.12), (g * 1.2, g * 1.2 + 0.35), (-g * 1.12, g * 1.12), z, r.stuff[1]);
+            o.form(Egg, t, (-g, g), (g * 0.75, g * 2.3), (-g, g), z, r.stuff[1]);
+            o.form(Shape::Spike, t, (-0.15, 0.15), (g * 2.25, g * 2.25 + 0.9), (-0.15, 0.15), [1.0, 1.0], Gold);
+            o.glow(t, 0.0, 0.0, 1.6, 1.2, 0);
+            o.spot(t, 0.0, 0.0, 0.0, 1);
+        }
+        // A door far too high for anybody, in a wall that belongs to nothing. Light comes through the crack.
+        Gate => {
+            let (g, y) = ((e * 0.9).min(3.0), (h - 0.8).min(9.0));
+            for k in 0..3 { let q = g - 0.28 * k as f64; let (a, b) = (0.75 - 0.2 * k as f64, y - 0.4 * k as f64); for s in [-1.0, 1.0] { let v = if s < 0.0 { (-q, -q + 0.3) } else { (q - 0.3, q) }; o.block(t, (-a, a), (0.0, b), v, r.stuff[1]); } o.trim(t, (-a, a), (b - 0.4, b), (-q, q), r.stuff[1]); }
+            let q = g - 0.86;
+            let top = y - 1.2;
+            for s in [-1.0, 1.0] { let v = if s < 0.0 { (-q, -0.06) } else { (0.06, q) }; o.block(t, (-0.12, 0.12), (0.0, top), v, r.stuff[3]); for k in 0..(top / 1.4) as usize { o.trim(t, (-0.18, 0.18), (0.3 + k as f64 * 1.4, 0.42 + k as f64 * 1.4), v, Dark) } }
+            o.trim(t, (-0.05, 0.05), (0.0, top), (-0.06, 0.06), Lamp);
+            o.glow(t, 1.6, 0.0, 1.8, 1.5, 0);
+        }
+        // A room of light that something holds out into the dark.
+        GlassBox => {
+            let mut y = 2.8;
+            let n = (((h - 3.0) / 3.6) as usize).clamp(0, 5);
+            o.form(Post, t, (-0.35, 0.35), (0.0, h), (-0.35, 0.35), z, Concrete);
+            for _ in 0..n {
+                let (u, v) = (o.rng.range(-0.5, 0.5) * e, o.rng.range(-0.3, 0.3) * e);
+                let (a, b) = (e * 0.75, e * 0.45);
+                let (u, v) = (u.clamp(-e + a, e - a), v.clamp(-e + b, e - b));
+                o.block(t, (u - a, u + a), (y, y + 0.18), (v - b, v + b), Dark);
+                o.block(t, (u - a, u + a), (y + 2.2, y + 2.4), (v - b, v + b), Dark);
+                o.trim(t, (u - a * 0.9, u + a * 0.9), (y + 2.12, y + 2.2), (v - b * 0.8, v + b * 0.8), Lamp);
+                for (p, q) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] { o.trim(t, (u + p * (a - 0.05) - 0.05, u + p * (a - 0.05) + 0.05), (y + 0.18, y + 2.2), (v + q * (b - 0.05) - 0.05, v + q * (b - 0.05) + 0.05), Steel) }
+                o.glow(t, u, v, y + 1.3, 1.3, 0);
+                y += 3.6;
+            }
+        }
+        Garden => {
+            let g = (e * 0.85).min(2.4);
+            o.block(t, (-g, g), (0.0, 0.5), (-g, g), r.stuff[1]);
+            o.trim(t, (-g + 0.15, g - 0.15), (0.5, 0.56), (-g + 0.15, g - 0.15), Grass);
+            for _ in 0..7 { let (u, v, q) = (o.rng.range(-0.75, 0.75) * g, o.rng.range(-0.75, 0.75) * g, o.rng.range(0.25, 0.6)); o.part(Egg, false, t.span((u - q, u + q), (v - q, v + q)), (0.4, 0.5 + q * 1.4), [0.0; 5], Green); }
+            for v in [-g - 0.04, g] { for i in 0..5 { let u = -g + g * 0.4 * i as f64 + 0.2; let y = o.rng.range(0.1, 0.4); o.trim(t, (u, u + 0.25), (y, 0.56), (v, v + 0.04), Green) } }
+        }
+        Pump => {
+            for v in [-0.9, 0.9] { o.block(t, (-0.35, 0.35), (0.0, 1.75), (v - 0.28, v + 0.28), [Red, White][(v > 0.0) as usize]); for s in [-1.0, 1.0] { o.trim(t, (s * 0.36 - 0.02, s * 0.36 + 0.02), (1.15, 1.55), (v - 0.2, v + 0.2), Lamp) } o.form(Post, t, (-0.05, 0.05), (0.4, 1.2), (v + 0.3, v + 0.4), z, Dark); }
+            o.block(t, (-0.7, 0.7), (0.0, 0.16), (-1.5, 1.5), Concrete);
+            if h > 4.2 { o.form(Post, t, (-0.15, 0.15), (0.0, 3.4), (-0.15, 0.15), z, Steel); o.block(t, (-e, e), (3.4, 3.75), (-e, e), White); for s in [-1.0, 1.0] { o.trim(t, (s * (e - 0.03) - 0.03, s * (e - 0.03) + 0.03), (3.45, 3.7), (-e, e), Red) } for (u, v) in [(-0.6, -0.6), (0.6, 0.6), (-0.6, 0.6), (0.6, -0.6)] { o.trim(t, (u * e - 0.2, u * e + 0.2), (3.36, 3.4), (v * e - 0.2, v * e + 0.2), Lamp) } }
+            o.glow(t, 0.8, 0.0, 2.8, 1.6, 1);
+        }
+        // Water that falls from the roof into a basin.
+        Falls => {
+            let g = (e * 0.6).min(1.6);
+            for v in [-g, g - 0.3] { o.block(t, (-g, g), (0.0, 0.6), (v, v + 0.3), r.stuff[0]); }
+            for u in [-g, g - 0.3] { o.block(t, (u, u + 0.3), (0.0, 0.6), (-g, g), r.stuff[0]); }
+            o.trim(t, (-g + 0.3, g - 0.3), (0.3, 0.42), (-g + 0.3, g - 0.3), Chrome);
+            for i in 0..5 { let v = (i as f64 - 2.0) * g * 0.24; let q = o.rng.range(0.03, 0.08); o.trim(t, (-q, q), (0.4, h), (v - g * 0.1, v + g * 0.1), Chrome) }
+            o.glow(t, g + 0.8, 0.0, 1.5, 0.9, 1);
+        }
+        // Blocks that never came down.
+        Shards => for i in 0..4 {
+            let q = o.rng.range(0.3, 0.9).min(e * 0.4);
+            let (u, v) = (o.rng.range(-e + q, e - q), o.rng.range(-e + q, e - q));
+            let y = if i == 0 { 0.0 } else { o.rng.range(2.5, (h - q * 2.0).max(2.6)) };
+            if y + q * 2.0 < h { o.block(t, (u - q, u + q), (y, y + q * 2.0), (v - q, v + q), if o.rng.chance(0.2) { r.stuff[3] } else { r.stuff[1] }); }
+        },
+        // A stair that turns round a post. It ends at a landing with something on it.
+        TurnStair => {
+            let g = (e * 0.95).min(1.9);
+            let top = ((h - 2.0).min(4.0) * 2.0).floor() * 0.5;
+            o.form(Post, t, (-0.2, 0.2), (0.0, top + 1.0), (-0.2, 0.2), z, r.stuff[3]);
+            let n = (top / 0.5) as usize;
+            for i in 0..n { let a = i as f64 * 0.62; let (u, v) = (crate::math::cos(a) * g * 0.6, crate::math::sin(a) * g * 0.6); let y = (i + 1) as f64 * 0.5; o.block(t, (u - 0.5, u + 0.5), (y - 0.2, y), (v - 0.5, v + 0.5), r.stuff[0]); if i + 1 == n { o.spot(t, u, v, y, 2) } }
+            o.glow(t, 0.9, 0.0, top + 0.6, 0.9, r.tint);
+        }
         Hole => if o.site.dig && o.y == 0.0 { let g = (e * 0.9).min(2.4); for i in 0..3 { let q = g - 0.55 * i as f64; if q > 0.5 { o.part(Shape::Cut, true, t.span((-q, q), (-q, q)), (-0.5 * (i + 1) as f64, 0.3), [0.0; 5], r.stuff[0]); } } o.spot(t, 0.0, 0.0, -1.5, 2) } else { piece(o, Pillar, t, e, h, r) },
     }
 }

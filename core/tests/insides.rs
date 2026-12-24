@@ -9,7 +9,7 @@ fn site(id: &str, guest: Option<&str>, w: f64, d: f64, h: f64, seed: u64) -> Sit
 
 #[test]
 fn there_are_a_hundred_and_they_differ() {
-    assert_eq!(INSIDES.len(), 100);
+    assert_eq!(INSIDES.len(), 124);
     for (i, a) in INSIDES.iter().enumerate() { assert!(INSIDES[..i].iter().all(|b| b.id != a.id && b.name != a.name), "{}", a.id) }
 }
 

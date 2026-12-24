@@ -114,6 +114,12 @@ impl Section {
 }
 
 impl Mix {
+    /// One that has a given section in it, if the room is high enough for it.
+    pub fn with(of: usize, height: f64, rng: &mut Rng) -> Mix {
+        let mut m = Mix::throw(height, rng);
+        if SECTIONS[of].1 <= height { m.a.of = of; if matches!(m.meet, Meet::Lower | Meet::Between) { m.meet = Meet::Higher } }
+        m
+    }
     pub fn throw(height: f64, rng: &mut Rng) -> Mix {
         let (a, b) = (Section::throw(height, rng), Section::throw(height, rng));
         let meet = [Meet::Alone, Meet::Beside, Meet::Beside, Meet::Inside, Meet::Higher, Meet::Lower, Meet::Between][rng.below(7)];

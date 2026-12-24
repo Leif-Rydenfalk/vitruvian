@@ -38,6 +38,7 @@ pub enum Piece {
     Bench, Canopy, Clock, Luggage, Escalator, Barrier, Tub, KidSlide, Ring, Pillar,
     Cubicle, Balloons, Desk, Shelf, Rack, Files, Seats, Pews, Altar, Statue,
     Plinth, HangWall, Rope, Tank, Machine, Barrels, Washers, Basins, Crates, Hole,
+    Colossus, Spire, Dome, Gate, GlassBox, Garden, Pump, Falls, Shards, TurnStair,
 }
 use Piece::*;
 
@@ -65,7 +66,7 @@ pub struct Inside {
 
 /// Families share the spacing of columns, the height they feel right at, and
 /// how full they are. Name, bay, height, share of bays with something in them.
-pub const FAMILIES: [(&str, (f64, f64), (f64, f64), (f64, f64)); 12] = [
+pub const FAMILIES: [(&str, (f64, f64), (f64, f64), (f64, f64)); 13] = [
     ("water", (3.8, 5.2), (3.4, 12.0), (0.25, 0.5)),
     ("mall", (4.8, 6.0), (3.4, 10.0), (0.35, 0.6)),
     ("office", (3.0, 4.0), (2.5, 3.6), (0.7, 0.95)),
@@ -78,6 +79,7 @@ pub const FAMILIES: [(&str, (f64, f64), (f64, f64), (f64, f64)); 12] = [
     ("sacred", (4.0, 5.4), (5.0, 16.0), (0.35, 0.6)),
     ("works", (4.4, 6.0), (4.0, 14.0), (0.5, 0.8)),
     ("stacks", (3.4, 4.6), (3.0, 9.0), (0.7, 0.95)),
+    ("dream", (5.0, 6.4), (8.0, 34.0), (0.45, 0.75)),
 ];
 
 const fn of(id: &'static str, name: &'static str, family: usize, lay: Lay, edge: Edge, roof: Roof, stuff: [Stuff; 4], light: (f64, f64), tint: usize, raised: (f64, f64), rise: f64, wet: f64, seen: usize, kit: &'static [Piece]) -> Inside {
@@ -200,9 +202,44 @@ pub const INSIDES: &[Inside] = &[
     of("archive", "Archive", 11, Rows, Drawers, Pipes, [Concrete, Concrete, Dark, Steel], (0.15, 0.35), 1, (0.0, 0.15), 0.5, 0.0, 0, &[Files, Rack, Crates]),
     of("lost-property", "Lost property", 11, Maze, Shelves, Tiles, [Check, Wood, Grid, Wood], (0.2, 0.45), 0, (0.0, 0.0), 0.5, 0.0, 0, &[]),
     of("record-hall", "Hall of locked boxes", 11, Terrace, Lockers, Coffers, [Stone, Steel, White, Gold], (0.2, 0.4), 1, (0.35, 0.55), 1.0, 0.0, 0, &[Files, Desk, Rope]),
+    // Places that were dreamt first. Read from pictures that were kept for years.
+    of("cloud-colonnade", "Colonnade above the clouds", 12, Axis, Plain, Bare, [Stone, White, White, Gold], (0.7, 1.0), 0, (0.2, 0.4), 1.0, 0.0, 0, &[Colossus, Colossus, Statue]),
+    of("white-citadel", "White town on a hill", 12, Terrace, Windows, Bare, [White, White, White, Grass], (0.7, 1.0), 4, (0.5, 0.8), 1.5, 0.0, 0, &[Spire, Spire, Dome, Garden, Falls]),
+    of("cathedral-canyon", "Canyon of cathedrals", 12, Court, Windows, Bare, [Stone, Gold, Dark, Gold], (0.2, 0.4), 0, (0.4, 0.7), 3.0, 0.0, 0, &[Spire, Spire, Statue, Gate]),
+    of("carved-gate", "Gate cut in a mountain", 12, Hall, Niches, Bare, [Stone, Stone, Stone, Gold], (0.15, 0.35), 0, (0.3, 0.5), 1.0, 0.0, 0, &[Gate, Statue, Falls, Colossus]),
+    of("hanging-gardens", "Hanging gardens", 12, Terrace, Niches, Bare, [White, Stone, White, Grass], (0.7, 1.0), 0, (0.4, 0.7), 1.5, 0.0, 0, &[Garden, Garden, Tree, Colossus, Falls]),
+    of("pool-palace", "Palace round a turquoise pool", 12, Pit, Niches, Coffers, [Stone, White, White, Gold], (0.7, 1.0), 4, (0.2, 0.4), 1.0, 0.0, 0, &[Colossus, Dome, Garden, Tub]),
+    of("moss-stair", "Stair to a door in the moss", 12, Terrace, Plain, Bare, [Stone, Stone, Stone, Green], (0.1, 0.25), 0, (0.4, 0.7), 1.0, 0.0, 0, &[Gate, Garden, Lamppost]),
+    of("column-plain", "Meadow under a roof too high to see", 12, Rows, Plain, Beams, [Grass, White, White, White], (0.7, 1.0), 4, (0.0, 0.0), 0.5, 0.0, 0, &[Colossus, Colossus, Tree]),
+    of("glass-boxes", "Lit rooms hanging in fog", 12, Hall, Plain, Bare, [Concrete, Concrete, Dark, Lamp], (0.1, 0.25), 0, (0.2, 0.5), 3.0, 0.0, 0, &[GlassBox, GlassBox, GlassBox]),
+    of("portal", "A lit door with nothing round it", 12, Axis, Plain, Bare, [Soil, Dark, Dark, Lamp], (0.05, 0.15), 0, (0.2, 0.4), 1.0, 0.0, 0, &[Gate, Shards]),
+    of("broken-steps", "Steps that broke off in the air", 12, Terrace, Plain, Bare, [White, Stone, White, Blue], (0.4, 0.7), 1, (0.5, 0.8), 1.5, 0.0, 0, &[Shards, Shards, Gate]),
+    of("ice-town", "Town on a wall of ice", 12, Terrace, Windows, Bare, [White, Blue, Dark, Lamp], (0.1, 0.25), 1, (0.5, 0.8), 1.5, 0.0, 0, &[House, Spire, Falls, Lamppost]),
+    of("snow-ring", "Ring street round a red tower", 12, Court, Windows, Bare, [White, Brick, Dark, Red], (0.15, 0.35), 2, (0.3, 0.6), 3.0, 0.0, 0, &[Spire, Lamppost, House, Tree]),
+    of("titan-hall", "Hall held up by somebody", 12, Axis, Windows, Beams, [Concrete, Stone, Concrete, Stone], (0.2, 0.4), 0, (0.2, 0.4), 3.0, 0.0, 0, &[Statue, Colossus, Statue]),
+    of("wall-of-homes", "Slope with a thousand houses", 12, Terrace, Windows, Bare, [Grass, White, White, Red], (0.6, 0.9), 0, (0.6, 0.85), 1.5, 0.0, 0, &[House, House, Tree, House, Spire]),
+    // And the ones that somebody photographed.
+    of("metro-vault", "Metro vault with lines of light", 5, Axis, Plain, Lamps, [Stone, White, White, Lamp], (0.6, 0.9), 4, (0.0, 0.1), 0.5, 0.0, 0, &[Bench, Clock]),
+    of("under-the-road", "Under the road at night", 5, Rows, Plain, Beams, [Concrete, Concrete, Concrete, Steel], (0.05, 0.2), 1, (0.1, 0.3), 1.0, 0.0, 0, &[Pillar, Barrier, Pillar]),
+    of("filling-station", "Filling station with nobody at it", 5, Hall, Plain, Bare, [Asphalt, Dark, Dark, Red], (0.05, 0.15), 1, (0.0, 0.1), 0.5, 0.0, 0, &[Pump, Pump, Vending, Lamppost]),
+    of("green-stairwell", "Green stairwell", 6, Terrace, Plain, Pipes, [Stone, Sick, Sick, Dark], (0.15, 0.35), 1, (0.4, 0.7), 1.0, 0.0, 0, &[TurnStair, Pillar]),
+    of("open-stairwell", "Stairwell you can see to the bottom of", 3, Court, Doors, Bare, [Stone, Paper, White, Dark], (0.2, 0.4), 0, (0.4, 0.6), 3.0, 0.0, 0, &[TurnStair, TurnStair, Pots]),
+    of("ribbon-lobby", "Lobby with ribbons of light", 1, Hall, Rail, Lamps, [Red, White, Dark, White], (0.3, 0.5), 2, (0.15, 0.35), 3.0, 0.0, 0, &[Pillar, Escalator, Counter]),
+    of("hotel-pool", "Hotel pool after closing", 0, Pit, Doors, Tiles, [PoolTile, Paper, Grid, Yellow], (0.25, 0.45), 0, (0.0, 0.2), 0.5, 0.0, 0, &[KidSlide, Pillar, Bench]),
+    of("endless-frames", "Frame after frame after frame", 1, Axis, Plain, Beams, [Check, White, White, Brick], (0.4, 0.7), 4, (0.0, 0.0), 0.5, 0.0, 0, &[Pillar, Barrier]),
+    of("old-landing", "Landing with the door left open", 3, Cells, Doors, Bare, [Brick, Paper, Wood, Dark], (0.1, 0.25), 0, (0.0, 0.2), 0.5, 0.0, 0, &[TurnStair, Shelf, Pots]),
 ];
 
 /// The inside with this name, or the first.
 pub fn inside(id: &str) -> &'static Inside {
     INSIDES.iter().find(|i| i.id == id).unwrap_or(&INSIDES[0])
+}
+
+/// The section that a place cannot do without, by its number in `sections`.
+pub fn section(id: &str) -> Option<usize> {
+    Some(match id {
+        "cloud-colonnade" => 42, "white-citadel" => 41, "cathedral-canyon" => 43, "wall-of-homes" => 0, "ice-town" => 0, "snow-ring" => 4,
+        "glass-boxes" => 40, "hanging-gardens" => 26, "moss-stair" => 2, "open-stairwell" => 10, "broken-steps" => 44, "titan-hall" => 16,
+        _ => return None,
+    })
 }
