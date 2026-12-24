@@ -635,13 +635,14 @@ fn posts(m: &Model, names: &[i32], cuts: &[(f64, f64)], out: &mut Vec<Vec<Post>>
                 }
                 v += 3;
                 solids.push((v - 3, v, t));
+                // One bar is one solid, however it leans.
                 while solids.len() > 1 {
                     let k = solids.len();
                     if !touch(&solids[k - 1].2, &solids[k - 2].2) {
                         break;
                     }
                     let b = join(&solids[k - 1].2, &solids[k - 2].2);
-                    let small = b[3] - b[0] < 3.0 && b[4] - b[1] < 3.0;
+                    let small = r.count == 36 || b[3] - b[0] < 3.0 && b[4] - b[1] < 3.0;
                     if solids[k - 1].1 - solids[k - 1].0 > 3 && !small {
                         break;
                     }
@@ -1426,9 +1427,9 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             let strong = max(1.2 * p.dead + 1.6 * on, 1.4 * p.dead);
             let (name, used) = post_for(trade, tall, p, high, p.dead + on, strong);
             let place = format!("{}, {}", tidy(p.at.x), tidy(p.at.y));
-            if used > 1.0 && (trade == Trade::Frame && p.mat == Mat::Concrete || m.elems[p.what].name == "added column") {
+            if used > 1.0 {
                 // Drawn again, it is as thick as its load asks for.
-                m.thicker.push((storey, p.at, ceil(p.side * root(min(used, 4.0) * 1.15) * 20.0) / 20.0));
+                m.thicker.push((storey, p.at, ceil(p.side * root(min(used, 12.0) * 1.15) * 20.0) / 20.0));
             }
             checks.push(("struct.column", used, 1.0, true));
             if used > 1.0 && faults.len() < 6 {
