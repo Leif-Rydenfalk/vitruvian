@@ -11,8 +11,13 @@ page.on('console', m => m.type() === 'error' && wrong.push(m.text()))
 const fail = why => { fs.writeFileSync(`${out}/error.txt`, [why, ...wrong].join('\n')); console.error(why, wrong.join('\n')); process.exit(1) }
 await page.goto(`http://localhost:4173/${film}/`)
 await page.waitForFunction(() => window.film?.ready, null, { timeout: 60000 }).catch(() => fail('window.film never appeared'))
-const { width, height, fps, duration } = await page.evaluate(async () => { await film.ready; await document.fonts.ready; return film })
-  .catch(e => fail(String(e)))
+const info = await page.evaluate(async () => {
+  await film.ready
+  await document.fonts.ready
+  const { width, height, fps, duration, poster, names } = film
+  return { width, height, fps, duration, poster, names }
+}).catch(e => fail(String(e)))
+const { width, height, fps, duration } = info
 await page.setViewportSize({ width, height })
 const total = Math.round(fps * duration)
 const sheet = part === 'sheet'
@@ -24,7 +29,7 @@ for (const f of frames) {
   // and the thirty seconds Playwright allows by default is not always enough.
   await page.screenshot({ path: `${out}/${String(f).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 94, timeout: 180000 })
 }
-fs.writeFileSync(`${out}/film.json`, JSON.stringify({ width, height, fps, duration }))
+fs.writeFileSync(`${out}/film.json`, JSON.stringify(info))
 console.log(film, { width, height, fps, duration }, frames.length, 'frames', Math.round((Date.now() - t0) / frames.length), 'ms each')
 if (wrong.length) fs.writeFileSync(`${out}/error.txt`, wrong.join('\n'))
 await browser.close()

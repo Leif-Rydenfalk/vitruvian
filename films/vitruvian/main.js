@@ -40,10 +40,10 @@ const S = {
 }
 const DRAW = (DUR - S.back) + S.drawn   // how long the hand takes over the plan
 const CUTS = [
-  { key: 'tower', spec: { kind: 'tower', seed: 7 }, turn: -0.5, pitch: 0.22, dist: 1.02, look: 0.50, fov: 34 },
-  { key: 'citadel', spec: { kind: 'dark-citadel', seed: 3 }, turn: -0.2, pitch: 0.24, dist: 1.0, look: 0.44, fov: 30 },
-  { key: 'town', spec: { kind: 'art-town', seed: 1 }, turn: 0.3, pitch: 0.17, dist: 0.80, look: 0.30, fov: 40 },
-  { key: 'quarter', spec: { kind: 'city-quarter', seed: 1, moves: 'like:utopia-umea' }, turn: -0.84, pitch: 0.22, dist: 1.05, look: 0.34, fov: 40 },
+  { key: 'tower', spec: { kind: 'tower', seed: 7 }, turn: -0.5, pitch: 0.24, dist: 0.62, look: 0.52, fov: 34 },
+  { key: 'citadel', spec: { kind: 'dark-citadel', seed: 3 }, turn: -0.2, pitch: 0.22, dist: 0.74, look: 0.46, fov: 30 },
+  { key: 'town', spec: { kind: 'art-town', seed: 1 }, turn: 0.3, pitch: 0.15, dist: 0.60, look: 0.34, fov: 40 },
+  { key: 'quarter', spec: { kind: 'city-quarter', seed: 1, moves: 'like:utopia-umea' }, turn: -0.84, pitch: 0.20, dist: 0.86, look: 0.36, fov: 40 },
 ]
 const EACH = (S.back - S.cuts) / CUTS.length
 
@@ -167,16 +167,18 @@ async function boot() {
   PLAN_PAN = 2 * PLAN_D * Math.tan(halfH) * 0.215
   HERO_PAN = 2 * FIT.fit * Math.tan(halfH) * 0.12
 
-  // the section the inspector sweeps down through the building
-  const r = FIT.R * 1.1
-  const fill = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ color: AMBER, transparent: true, opacity: 0.045, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, fog: false }))
+  // The section the inspector sweeps down: the size of the plan itself, so it
+  // reads as a cut through this building and not as a sheet over the frame.
+  const ax = ((plan ? plan.width : FIT.size.x) / 2) * 1.06 + 1.5
+  const az = ((plan ? plan.depth : FIT.size.z) / 2) * 1.06 + 1.5
+  const fill = new THREE.Mesh(new THREE.PlaneGeometry(ax * 2, az * 2), new THREE.MeshBasicMaterial({ color: AMBER, transparent: true, opacity: 0.04, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, fog: false }))
   fill.rotation.x = -Math.PI / 2
   section.add(fill)
   const edgeMat = new THREE.MeshBasicMaterial({ color: AMBER, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, fog: false })
   for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const e = new THREE.Mesh(new THREE.PlaneGeometry(sx ? 0.6 : r * 2, sx ? r * 2 : 0.6), edgeMat)
+    const e = new THREE.Mesh(new THREE.PlaneGeometry(sx ? 0.55 : ax * 2, sx ? az * 2 : 0.55), edgeMat)
     e.rotation.x = -Math.PI / 2
-    e.position.set(sx * r, 0, sz * r)
+    e.position.set(sx * ax, 0, sz * az)
     section.add(e)
   }
   section.position.set(FIT.mid.x, 0, FIT.mid.z)
@@ -265,13 +267,13 @@ function drawStage(t) {
     }
   }
 
-  const dist = lerp(PLAN_D, FIT.fit * 0.95, k) * lerp(1, 0.94, drift)
+  const dist = lerp(PLAN_D, FIT.fit * 0.80, k) * lerp(1, 0.94, drift)
   rig.aim(FIT, dist)
   orbit(cam, FIT, {
     turn: lerp(-0.40, -0.30, k) + drift * 0.32,
-    pitch: lerp(1.50, 0.33, k),
+    pitch: lerp(1.50, 0.26, k),
     dist,
-    look: lerp(0.01, 0.40, k),
+    look: lerp(0.01, 0.44, k),
     pan: lerp(PLAN_PAN, HERO_PAN, k),
     fov: 30, aspect: W / H,
   })

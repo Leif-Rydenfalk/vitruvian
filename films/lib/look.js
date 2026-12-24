@@ -123,16 +123,30 @@ const GROUNDISH = new Set(['grass', 'earth', 'asphalt', 'paving', 'water', 'leaf
  * round it and the planting. The engine's own focus box takes in the whole
  * site, which in a frame leaves the building small and far away.
  */
-export function massOf(group) {
+export function massOf(group, { keep = 0.986, step = 9 } = {}) {
   group.updateMatrixWorld(true)
-  const box = new THREE.Box3(), b = new THREE.Box3()
+  const xs = [], zs = []
+  let lowest = 1e9, highest = -1e9
+  const v = new THREE.Vector3()
   for (const p of group.userData.parts) {
     if (GROUNDISH.has(p.userData.name)) continue
-    if (!p.geometry.boundingBox) p.geometry.computeBoundingBox()
-    if (!p.geometry.boundingBox) continue
-    box.union(b.copy(p.geometry.boundingBox).applyMatrix4(p.matrixWorld))
+    const a = p.geometry.attributes.position
+    if (!a) continue
+    for (let i = 0; i < a.count; i += step) {
+      v.fromBufferAttribute(a, i).applyMatrix4(p.matrixWorld)
+      xs.push(v.x); zs.push(v.z)
+      if (v.y > highest) highest = v.y
+      if (v.y < lowest) lowest = v.y
+    }
   }
-  return box.isEmpty() ? group.userData.box : box
+  if (xs.length < 8) return group.userData.box
+  // The last fraction of a percent is the trees in the park and the wall at
+  // the far end of the site: it would frame the building out of its own shot.
+  xs.sort((a, b) => a - b)
+  zs.sort((a, b) => a - b)
+  const lo = Math.floor(((1 - keep) / 2) * xs.length)
+  const hi = Math.min(xs.length - 1, Math.ceil((1 - (1 - keep) / 2) * xs.length))
+  return new THREE.Box3(new THREE.Vector3(xs[lo], lowest, zs[lo]), new THREE.Vector3(xs[hi], highest, zs[hi]))
 }
 
 /** Where a building has to stand to be held whole in a frame of this shape. */
