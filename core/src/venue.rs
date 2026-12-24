@@ -235,6 +235,20 @@ fn levels(s: &Site, lay: Lay, a: &Agreed, rng: &mut Rng) -> Plan {
             }
         }
     }
+    // A way without a step between all the doors, straight and then round one corner.
+    let door = |k: &[f64; 4]| { let at = |v: f64, b: f64, n: usize| ((v / b).max(0.0) as usize).min(n - 1); (at((k[0] + k[1]) * 0.5, b[0], nx), at((k[2] + k[3]) * 0.5, b[1], nz)) };
+    if let Some(first) = s.keep.first() {
+        let to = door(first);
+        for k in &s.keep[1..] {
+            let (mut x, mut z) = door(k);
+            let turn = rng.chance(0.5);
+            while (x, z) != to {
+                p.h[x + z * nx] = 0.0;
+                let along = if turn { x != to.0 } else { z == to.1 };
+                if along { if x < to.0 { x += 1 } else { x -= 1 } } else if z < to.1 { z += 1 } else { z -= 1 }
+            }
+        }
+    }
     p
 }
 
@@ -250,7 +264,8 @@ fn climb(p: &mut Plan, step: f64, rng: &mut Rng) {
             for d in 0..4 { if let Some(j) = p.side(i, d) { if !on[j] && p.h[j] - p.h[i] <= most { can.push((i, j, d)) } } }
         }
         if can.is_empty() {
-            for i in 0..on.len() { if !on[i] { p.h[i] = 0.0 } }
+            // The nearest of what nobody can get to comes down, and then it is tried again.
+            for i in 0..on.len() { if !on[i] && (0..4).any(|d| p.side(i, d).is_some_and(|j| on[j])) { p.h[i] = 0.0 } }
             let h = p.h.clone();
             p.flights.retain(|f| h[f.1] > h[f.0]);
         } else {
@@ -683,13 +698,26 @@ pub fn single(site: &Site, what: Piece) -> Venue {
     o.out
 }
 
-/// Solves the room.
+/// Solves the room. A room that cannot be walked is thrown away and tried again
+/// with less raised floor, and the last time with none.
 pub fn solve(site: &Site) -> Venue {
+    let mut best: Option<(f64, Venue)> = None;
+    for n in 0..6 {
+        let v = attempt(site, n);
+        let bad = v.checks.iter().filter(|c| !c.ok).map(|c| match c.rule { "inside.doors" => c.value * 1000.0, "inside.levels" => c.value, _ => 0.0 }).sum::<f64>();
+        if bad == 0.0 { return v }
+        if best.as_ref().is_none_or(|b| bad < b.0) { best = Some((bad, v)) }
+    }
+    best.unwrap().1
+}
+
+fn attempt(site: &Site, n: u64) -> Venue {
     let r = inside(&site.inside);
     let guest = site.guest.as_ref().map(|g| inside(g)).filter(|g| g.id != r.id);
-    let mut rng = Rng::new(site.seed);
+    let mut rng = Rng::new(site.seed.wrapping_add(n.wrapping_mul(0x9E37_79B9)));
     let mut argued = vec![];
-    let a = agree(r, guest, &mut argued, &mut rng);
+    let mut a = agree(r, guest, &mut argued, &mut rng);
+    a.raised *= 1.0 - n as f64 * 0.2;
     let mut p = levels(site, r.lay, &a, &mut rng);
     let step = if site.step > 0.0 { site.step } else { 0.178 };
     climb(&mut p, step + 1e-6, &mut rng);
