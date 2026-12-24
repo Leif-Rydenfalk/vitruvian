@@ -117,6 +117,8 @@ pub struct Cell {
     pub v: [f64; 2],
     /// The cell that it belongs to, or `ANY`.
     pub owner: usize,
+    /// 1 where the arm turns left inside this room, -1 to the right, else 0.
+    pub knee: i8,
 }
 
 /// A stretch of wall between two cells, or between a cell and open air.
@@ -161,17 +163,17 @@ pub struct Plan {
 pub const FLIGHT: f64 = 0.95;
 pub const LAND: f64 = 1.3;
 
-fn turn(d: V2, a: f64) -> V2 {
+pub fn turn(d: V2, a: f64) -> V2 {
     let (c, s) = (cos(a), sin(a));
     p2(c * d.x - s * d.y, s * d.x + c * d.y)
 }
-fn left(d: V2) -> V2 {
+pub fn left(d: V2) -> V2 {
     p2(-d.y, d.x)
 }
-fn step(p: V2, d: V2, k: f64) -> V2 {
+pub fn step(p: V2, d: V2, k: f64) -> V2 {
     p2(p.x + d.x * k, p.y + d.y * k)
 }
-fn mag(x: f64) -> f64 {
+pub fn mag(x: f64) -> f64 {
     if x < 0.0 { -x } else { x }
 }
 fn tan(a: f64) -> f64 {
@@ -417,7 +419,7 @@ fn lay(cells: &mut Vec<Cell>, w: &Wing, storey: usize, arm: usize, at: V2, dir: 
     let mut n = left(d);
     let mut run = 0.0;
     let add_ = |cells: &mut Vec<Cell>, name: &'static str, c: [V2; 4], u: [f64; 2], v: [f64; 2]| -> usize {
-        cells.push(Cell { want: want(name), c, storey, arm, u, v, owner: ANY });
+        cells.push(Cell { want: want(name), c, storey, arm, u, v, owner: ANY, knee: 0 });
         cells.len() - 1
     };
     let knee = |cells: &mut Vec<Cell>, name: &'static str, p: &mut V2, d: &mut V2, bend: f64, half: f64, run: &mut f64| {
@@ -430,12 +432,14 @@ fn lay(cells: &mut Vec<Cell>, w: &Wing, storey: usize, arm: usize, at: V2, dir: 
         if bend > 0.0 {
             let i = step(*p, n0, half);
             let c = [step(*p, n0, -half), step(i, mid, -k), step(i, n1, -2.0 * half), i];
-            add_(cells, name, c, u, [0.0, 1.0]);
+            let id = add_(cells, name, c, u, [0.0, 1.0]);
+            cells[id].knee = 1;
             *p = step(i, n1, -half);
         } else {
             let i = step(*p, n0, -half);
             let c = [i, step(i, n1, 2.0 * half), step(i, mid, k), step(*p, n0, half)];
-            add_(cells, name, c, u, [0.0, 1.0]);
+            let id = add_(cells, name, c, u, [0.0, 1.0]);
+            cells[id].knee = -1;
             *p = step(i, n1, half);
         }
         *d = turn(*d, bend);
@@ -689,7 +693,7 @@ fn draw(pick: &Vec<usize>, ask: &Program, high: f64, calm: f64, rng: &mut Rng, l
         let corner = p2(0.0, 0.0);
         let box_ = [corner, p2(hw, 0.0), p2(hw, hd), p2(0.0, hd)];
         let name = if f == 0 { "hall" } else { "landing" };
-        cells.push(Cell { want: want(name), c: box_, storey: f, arm: 99, u: [0.0, hw], v: [0.0, 1.0], owner: ANY });
+        cells.push(Cell { want: want(name), c: box_, storey: f, arm: 99, u: [0.0, hw], v: [0.0, 1.0], owner: ANY, knee: 0 });
         // Which wings this storey has: 0 living, 1 best bedrooms, 2 others,
         // 3 service, 4 studio.
         let few = ask.beds < 4;

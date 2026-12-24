@@ -48,6 +48,7 @@ pub mod book;
 pub mod newcast;
 pub mod parcel;
 pub mod parti;
+pub mod villa;
 pub mod planned;
 pub mod quarter;
 pub mod real;
