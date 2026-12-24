@@ -1958,7 +1958,9 @@ fn office_room(m: &mut Model, d: &Dress, across: f64, deep: f64, z: f64, clear: 
 /// One floor of a wing or a tower: a corridor down the middle, with flats,
 /// guest rooms or offices each side, and stairs and lifts along it. `kind` is
 /// 0 for offices, 1 for a hotel and 2 for homes.
-fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: f64, kind: usize, top: bool, down: bool, cores: &Vec<(f64, usize)>, under: &mut Vec<(usize, usize)>, rng: &mut Rng) {
+/// Returns the floor area it has roofed over, which is the bridges on the top
+/// storey: everything else here is roofed by the deck of the storey above.
+fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: f64, kind: usize, top: bool, down: bool, cores: &Vec<(f64, usize)>, under: &mut Vec<(usize, usize)>, rng: &mut Rng) -> f64 {
     let deep = r[3] - r[1];
     let long = r[2] - r[0];
     if deep < 9.5 || long < 12.0 {
@@ -1975,6 +1977,7 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
     let (edge, sgn) = if two { (cy0, -1.0) } else { (cy1, 1.0) };
     let (sa, sb) = (min(edge + sgn * 0.1, edge + sgn * 5.4), max(edge + sgn * 0.1, edge + sgn * 5.4));
     let hall = m.space("corridor", r[0] + 0.2, cy0, r[2] - 0.2, cy1, clear, 0.0, false);
+    let mut roofed = 0.0;
     // The shafts of the mall cores come up at the court edge. A bridge over
     // the court joins each of them to this corridor, so that every flat and
     // every office above the mall has a stair and a lift down to the street.
@@ -1994,6 +1997,15 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
         m.link(br, *lobby, *cx + 1.9, shaft, 1.3);
         m.link(hall, br, *cx + 1.9, cy0, bb - ba);
         m.check("se.exit.passage", bb - ba, 1.2, false);
+        if top {
+            // Nothing stands over the top bridge, so it carries its own roof.
+            roofed += (bb - ba) * (cy0 - shaft);
+            if m.lod == 0 {
+                m.el(Kind::Roof, "bridge roof");
+                m.cube(Mat::Concrete, ba, shaft, z + clear, bb, cy0, z + clear + 0.34);
+                m.cube(d.roof, ba, shaft, z + clear + 0.34, bb, cy0, z + clear + 0.42);
+            }
+        }
         if m.lod == 0 {
             m.el(Kind::Slab, "bridge deck");
             m.cube(Mat::Concrete, ba, shaft, z - 0.42, bb, cy0, z - 0.02);
@@ -2119,6 +2131,7 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
         }
     }
     *under = here;
+    roofed
 }
 
 /// The columns of the block, one frame for each side of the mall. They run
@@ -2618,6 +2631,9 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
     // those leave off and every floor of a wing has a way down to the street.
     let mut north_core: Vec<(usize, usize)> = Vec::new();
     let mut south_core: Vec<(usize, usize)> = Vec::new();
+    // The roof the shafts and the bridges carry themselves, which the wing
+    // roof below does not reach over.
+    let mut capped = 0.0;
     for i in 0..under.len() {
         if i < q.cores.len() {
             north_core.push(under[i]);
@@ -2654,6 +2670,17 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                         m.link(stair, below[k].0, *cx - 2.45, side * (MALL / 2.0 + 3.3), 1.1);
                         m.link(lobby, below[k].1, *cx + 1.9, side * (MALL / 2.0 + 3.3), 1.3);
                     }
+                    if last {
+                        // The top of the shaft is roofed over, since there is
+                        // no storey above it to do that.
+                        let (ya, yb) = (side * (MALL / 2.0), side * (MALL / 2.0 + 6.6));
+                        capped += 6.8 * 6.4;
+                        if m.lod == 0 {
+                            m.el(Kind::Roof, "core roof");
+                            m.cube(Mat::Concrete, *cx - 3.5, min(ya, yb), lv.0 + clear, *cx + 3.5, max(ya, yb), lv.0 + clear + 0.34);
+                            m.cube(d.roof, *cx - 3.5, min(ya, yb), lv.0 + clear + 0.34, *cx + 3.5, max(ya, yb), lv.0 + clear + 0.42);
+                        }
+                    }
                     here.push((stair, lobby));
                     mine.push((*cx, lobby));
                 }
@@ -2670,7 +2697,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                 let _ = fr;
             }
             let under = if side > 0.0 { &mut north_under } else { &mut south_under };
-            block_floor(m, &d, [q.xa - 3.0, a, q.xb + 3.0, b], lv.0, clear, lv.1, lv.2, last, u > 0, &mine, under, rng);
+            capped += block_floor(m, &d, [q.xa - 3.0, a, q.xb + 3.0, b], lv.0, clear, lv.1, lv.2, last, u > 0, &mine, under, rng);
             m.frame = was;
         }
     }
@@ -2707,7 +2734,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
             }
         }
         if under > 1.0 {
-            m.check("roof.covers", roofed / under, 1.0, false);
+            m.check("roof.covers", (roofed + capped) / under, 1.0, false);
         }
     }
     if m.lod == 0 {
@@ -2877,7 +2904,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                 m.cube(Mat::Concrete, r[0], r[1], zz - 0.42, r[2], r[3], zz - 0.02);
                 m.cube(d.floor, r[0], r[1], zz - 0.02, r[2], r[3], zz);
             }
-            block_floor(m, &d, r, zz, rise - 0.34, rise, if hotel { 1 } else { 0 }, f + 1 == high, f > 0, &Vec::new(), &mut tall_under, rng);
+            let _ = block_floor(m, &d, r, zz, rise - 0.34, rise, if hotel { 1 } else { 0 }, f + 1 == high, f > 0, &Vec::new(), &mut tall_under, rng);
             let e = [p2(r[0], r[1]), p2(r[2], r[1]), p2(r[2], r[3]), p2(r[0], r[3])];
             for i in 0..4 {
                 for run in perimeter(&vec![e[i], e[(i + 1) % 4]], 6.5).iter() {
