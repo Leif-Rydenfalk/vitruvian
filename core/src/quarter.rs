@@ -2029,7 +2029,7 @@ fn bones(m: &mut Model, q: &Quarter, levels: &Vec<(f64, f64, usize)>, mall: usiz
                 floors.push(Plate { edge: high.clone(), hold: Vec::new(), shun, z: lv.0, h: lv.1 });
             }
         }
-        let grid = Grid { step: 7.8, reach: 5.8, inset: 0.75, load: 14.0 };
+        let grid = Grid { step: 7.8, reach: 4.8, inset: 0.75, load: 14.0 };
         for (f, row) in frame::frame(&floors, &grid).iter().enumerate() {
             m.storey = f as i32;
             frame::raise(m, Mat::Concrete, row, floors[f].z, floors[f].h, 0.3, floors.len() >= 9);
@@ -2410,14 +2410,14 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
     let mut levels: Vec<(f64, f64, usize)> = Vec::new();
     for u in 0..up {
         let homes = u >= homes_from;
-        let rise = if homes { HOME } else { OFFICE };
+        let rise = if homes { HOME + 0.16 } else { OFFICE };
         levels.push((z, rise, if homes { 2 } else { 0 }));
         z += rise;
     }
     for (u, lv) in levels.iter().enumerate() {
         m.storey = (mall + 1 + u) as i32;
         m.storeys.push(Storey { level: lv.0, height: lv.1 });
-        let clear = lv.1 - if lv.2 == 2 { 0.44 } else { 0.64 };
+        let clear = lv.1 - if lv.2 == 2 { 0.6 } else { 0.64 };
         let last = u + 1 == up;
         for side in [1.0, -1.0] {
             let far = least_reach(&q.out, q.xa + 1.0, q.xb - 1.0, side > 0.0) - 0.45;

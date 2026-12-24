@@ -964,7 +964,12 @@ fn fittings(m: &mut Model, k: &Kit, s: &Shape, p: &Vec<usize>, rng: &mut Rng) {
         let x = s.xc1 - 0.6;
         let l = along(p2(x, -s.nw / 2.0), p2(x, s.nw / 2.0));
         let h = min(s.arc * 0.62, 9.0);
+        let mark = m.plan.len();
         m.wall(Kind::Wall, k.trim, p2(x, -s.nw / 2.0), p2(x, s.nw / 2.0), 0.0, h, 0.7, &[void(l.l / 2.0, min(3.4, s.nw * 0.2), 0.0, h * 0.78, Top::Pointed)]);
+        // The screen stands free, and carries nothing but the organ.
+        for q in m.plan[mark..].iter_mut() {
+            q.veil = true;
+        }
         niche_gallery(m, k, &l, 0.6, l.l / 2.0 - min(3.4, s.nw * 0.2) / 2.0 - 0.4, h * 0.14, h * 0.6, min(2.4, s.nw * 0.14), -0.36);
         niche_gallery(m, k, &l, l.l / 2.0 + min(3.4, s.nw * 0.2) / 2.0 + 0.4, l.l - 0.6, h * 0.14, h * 0.6, min(2.4, s.nw * 0.14), -0.36);
         m.tint = was;

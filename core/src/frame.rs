@@ -178,6 +178,8 @@ fn area(e: &Vec<V2>) -> f64 {
 pub fn frame(floors: &Vec<Plate>, g: &Grid) -> Vec<Vec<Stick>> {
     let mut all: Vec<Vec<Stick>> = Vec::new();
     let mut down: Vec<(V2, f64)> = Vec::new();
+    // What the core carries by itself, with its own walls.
+    let mut core = 0.0;
     for f in (0..floors.len()).rev() {
         let e = &floors[f];
         let mut row: Vec<Stick> = Vec::new();
@@ -223,17 +225,18 @@ pub fn frame(floors: &Vec<Plate>, g: &Grid) -> Vec<Vec<Stick>> {
             }
             row.push(Stick { foot, head: *head, load: *load, ends });
         }
-        let mut want: Vec<(V2, f64)> = Vec::new();
+        let mut want: Vec<(V2, f64, f64)> = Vec::new();
         // A core that has moved since the storey below stands on columns.
         if f + 1 < floors.len() {
             for r in floors[f + 1].hold.iter() {
+                let around = 2.0 * (r[2] - r[0] + r[3] - r[1]);
                 let c = [p2(r[0], r[1]), p2(r[2], r[1]), p2(r[2], r[3]), p2(r[0], r[3])];
                 for i in 0..4 {
                     let (a, b) = (c[i], c[(i + 1) % 4]);
-                    let k = max(1.0, ceil(dist2(a, b) / 6.0)) as usize;
+                    let k = max(1.0, ceil(dist2(a, b) / 4.5)) as usize;
                     for q in 0..k {
                         let t = q as f64 / k as f64;
-                        want.push((p2(lerp(a.x, b.x, t), lerp(a.y, b.y, t)), 0.6));
+                        want.push((p2(lerp(a.x, b.x, t), lerp(a.y, b.y, t)), 0.6, core * 1.3 * dist2(a, b) / k as f64 / around));
                     }
                 }
             }
@@ -241,16 +244,16 @@ pub fn frame(floors: &Vec<Plate>, g: &Grid) -> Vec<Vec<Stick>> {
         // The corners of a plain plan reach out furthest.
         if e.edge.len() <= 12 {
             for p in e.edge.iter() {
-                want.push((drawn(e, *p, g.inset), 2.4));
+                want.push((drawn(e, *p, g.inset), 2.4, 0.0));
             }
         }
         for p in walk(&e.edge, g.step) {
-            want.push((drawn(e, p, g.inset), g.step * 0.62));
+            want.push((drawn(e, p, g.inset), g.step * 0.62, 0.0));
         }
-        for (p, gap) in want {
+        for (p, gap, load) in want {
             let free = !past.iter().any(|r| within(r, p, 0.5)) && !e.hold.iter().any(|r| away(r, p) < gap) && !e.shun.iter().any(|r| within(r, p, 0.5)) && inside(&e.edge, p);
             if free && !row.iter().any(|q| dist2(q.foot, p) < gap) {
-                row.push(Stick { foot: p, head: p, load: 0.0, ends: false });
+                row.push(Stick { foot: p, head: p, load, ends: false });
             }
         }
         // Then the points that are still too far from any support.
@@ -298,15 +301,20 @@ pub fn frame(floors: &Vec<Plate>, g: &Grid) -> Vec<Vec<Stick>> {
         // Every column takes an even share, and the core what is near to it.
         let mut floor = area(&e.edge);
         let mut takers = row.len() as f64;
+        let mut walls = 0.0;
         for r in e.hold.iter() {
             floor -= (r[2] - r[0]) * (r[3] - r[1]);
+            walls += (r[2] - r[0] + r[3] - r[1]) * 2.0;
             takers += (r[2] - r[0] + r[3] - r[1]) * 2.0 / g.step;
         }
         let each = max(floor, 0.0) / max(takers, 1.0) * g.load * 1.4;
+        core += each * walls / g.step + walls * e.h * 0.4 * 29.0 * 1.5;
         down.clear();
         for q in row.iter_mut() {
             q.load += each;
-            if !q.ends {
+            if q.ends {
+                core += q.load;
+            } else {
                 down.push((q.foot, q.load));
             }
         }

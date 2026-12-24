@@ -145,6 +145,8 @@ struct Run {
     earth: bool,
     /// Height of its foot.
     z: f64,
+    /// How high the wall goes on without a break.
+    rise: f64,
     /// The two posts, if this is a beam between posts.
     posts: Option<(usize, usize)>,
     /// The wall that the far end of a beam rests on, if not a post.
@@ -555,7 +557,7 @@ fn walls(m: &Model, storey: i32) -> Vec<Run> {
             }
         }
         if !joined {
-            out.push(Run { z: q.z, a: q.a, b: q.b, t: q.t, l, solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, rest: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
+            out.push(Run { rise: 0.0, z: q.z, a: q.a, b: q.b, t: q.t, l, solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, rest: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
         }
         open = true;
         if let Some(r) = out.last_mut() {
@@ -684,7 +686,7 @@ fn beams(l: &mut Level) {
         }
         near.push(v);
     }
-    let blank = |a: V2, b: V2| Run { z: 1.0e9, a, b, t: 0.3, l: dist2(a, b), solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, rest: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 };
+    let blank = |a: V2, b: V2| Run { rise: 0.0, z: 1.0e9, a, b, t: 0.3, l: dist2(a, b), solid: 0.0, long: 0.0, gap: 0.0, hang: 0.0, bears: true, earth: false, posts: None, rest: None, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 };
     let walls = l.runs.len();
     for i in 0..n {
         if !l.posts[i].stands {
@@ -906,18 +908,34 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
     let mut out: Vec<Member> = Vec::new();
     let mut checks: Vec<(&'static str, f64, f64, bool)> = Vec::new();
     let mut faults: Vec<String> = Vec::new();
+    // How far each wall goes on upwards, for walls that act as deep beams.
+    for f in (0..n).rev() {
+        let (low, over) = levels.split_at_mut(f + 1);
+        let high = cuts[f].1 - cuts[f].0 + 1.2;
+        for r in low[f].runs.iter_mut() {
+            let mut more = 0.0;
+            if let Some(o) = over.first() {
+                for q in o.runs.iter() {
+                    if q.bears && off(r.a, q) < 0.3 && off(r.b, q) < 0.3 {
+                        more = max(more, q.rise);
+                    }
+                }
+            }
+            r.rise = high + more;
+        }
+    }
     // From the ground up: only what stands on something can carry.
     beams(&mut levels[0]);
     for f in 1..n {
         let (under, here) = levels.split_at_mut(f);
         let (b, l) = (&under[f - 1], &mut here[0]);
         let ground = l.z < 0.7;
-        let deep = 4.0 * (cuts[f].1 - cuts[f].0 + 0.8);
         let mut lost: Vec<usize> = Vec::new();
         for (which, r) in l.runs.iter_mut().enumerate() {
             if !r.bears {
                 continue;
             }
+            let deep = 4.0 * (r.rise - 0.4);
             let k = limit(ceil(r.l / 0.8), 3.0, 40.0) as usize;
             let mut held = 0;
             let mut on = vec![false; k];
@@ -1135,9 +1153,10 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
             }
             if r.hang > 0.0 && trade == Trade::Frame {
                 // The shear that a deep beam may take (ACI 318-19, 9.9.2.1), in
-                // the strongest usual concrete for walls.
+                // the strongest usual concrete for walls. A wall that goes on
+                // for storeys is as deep as its span, and no deeper counts.
                 let v = strong / r.l * r.hang / 2.0;
-                let k = 0.75 * 10.0 * root(8000.0) * PSI * r.t * 0.9 * (high - 0.4) * max(r.solid / r.l, 0.1);
+                let k = 0.75 * 10.0 * root(8000.0) * PSI * r.t * 0.9 * max(high - 0.4, min(r.rise, r.hang)) * max(r.solid / r.l, 0.1);
                 checks.push(("struct.beam", v / k, 1.0, true));
                 if v > k && faults.len() < 6 {
                     faults.push(format!("a wall of {} mm on storey {} at {} spans {} m as a deep beam with {} kN of shear", (r.t * 1000.0) as i64, storey, place, tidy(r.hang), v as i64));

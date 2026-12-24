@@ -11,7 +11,7 @@ use crate::math::*;
 use crate::model::*;
 use crate::planned::{deck, way};
 
-const SLAB: f64 = 0.5;
+const SLAB: f64 = 0.6;
 /// A stair and a lift or washrooms side by side.
 const TOWER: f64 = 5.2;
 
@@ -537,6 +537,16 @@ pub fn build(m: &mut Model, text: &str, rng: &mut Rng) -> f64 {
                     }
                     id
                 };
+                // A room too wide for one span has columns down its middle.
+                let deep = edge - pass;
+                if f == 0 && !last && !c.open && min(l, deep) > 7.4 && m.spaces[id].height < rise {
+                    let k = max(1.0, ceil(l / 6.5) - 1.0) as usize;
+                    for j in 0..k {
+                        let x = c.x0 + l * (j as f64 + 1.0) / (k + 1) as f64;
+                        m.el(Kind::Column, "column");
+                        m.drum(mat, x, pass + deep * 0.5, 0.24, z, z + h, 14);
+                    }
+                }
                 if !c.upper {
                     // Large rooms have two ways out.
                     let many = m.spaces[id].load > 0.0 && m.spaces[id].area / m.spaces[id].load > 49.0 || l > 14.0;
