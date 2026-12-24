@@ -970,7 +970,6 @@ fn finish(m: &mut Model, e: &Entry, spec: &Spec, height: f64, business: bool) ->
         m.checks.clear();
     } else if !spec.far && e.id != "composed" {
         audit(m, business, spec.kind == "city-quarter");
-        crate::services::serve(m, e.id, e.group);
         if e.group == "Houses" {
             living::note(m);
         }
@@ -998,6 +997,10 @@ fn finish(m: &mut Model, e: &Entry, spec: &Spec, height: f64, business: bool) ->
     let height = max(top, if e.group == "Settlements" { height } else { 0.0 });
     m.top = height;
     m.fact("Height", format!("{} m", (height * 10.0) as i64 as f64 / 10.0));
+    // The services know the use of the building, and need its height.
+    if e.group != "Settlements" && !spec.far && e.id != "composed" {
+        crate::services::serve(m, e.id, e.group);
+    }
     m.lod = 0;
     let out = std::mem::replace(m, Model::new());
     Some(out)

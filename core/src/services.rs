@@ -120,6 +120,350 @@ pub fn stated(kind: &str, group: &str, m: &Model) -> (Occ, Stage) {
     }
 }
 
+/// A foot and a square foot in metres, for reading the tables of the IBC.
+const FT: f64 = 0.3048;
+const SQFT: f64 = 0.09290304;
+/// What the tables print as UL, unlimited.
+const UL: f64 = 1.0e6;
+
+/// The construction types of IBC ch. 6 that the engine states, in the order
+/// of the columns of tables 504.3, 504.4 and 506.2 that were read.
+pub const TYPES: [&str; 8] = ["I-A", "II-A", "II-B", "III-A", "III-B", "IV-HT", "V-A", "V-B"];
+
+/// Allowed height in feet, storeys and area of one storey in square feet, for
+/// a building with sprinklers throughout. Zero where the row was not read, and
+/// so is not checked.
+pub struct Limit {
+    pub ft: [f64; 8],
+    pub storeys: [f64; 8],
+    pub sqft: [f64; 8],
+}
+
+/// Table 504.3 prints one row for A, B, E, F, M, S and U.
+const SHARED_FT: [f64; 8] = [UL, 85.0, 75.0, 85.0, 75.0, 85.0, 70.0, 60.0];
+
+/// The rows of tables 504.3, 504.4 and 506.2 for each use, with sprinklers.
+pub fn limit(o: Occ) -> Limit {
+    match o {
+        Occ::Assembly => Limit {
+            ft: SHARED_FT,
+            storeys: [UL, 4.0, 3.0, 4.0, 3.0, 4.0, 3.0, 2.0],
+            sqft: [UL, 46500.0, 28500.0, 42000.0, 28500.0, 45000.0, 34500.0, 18000.0],
+        },
+        Occ::Business => Limit {
+            ft: SHARED_FT,
+            storeys: [UL, 6.0, 4.0, 6.0, 0.0, 0.0, 4.0, 3.0],
+            sqft: [UL, 112500.0, 69000.0, 85500.0, 0.0, 0.0, 54000.0, 27000.0],
+        },
+        Occ::School => Limit {
+            ft: SHARED_FT,
+            storeys: [UL, 4.0, 3.0, 4.0, 3.0, 4.0, 2.0, 2.0],
+            sqft: [UL, 79500.0, 43500.0, 70500.0, 43500.0, 76500.0, 55500.0, 28500.0],
+        },
+        // The storeys and area of F-1 were not read.
+        Occ::Factory => Limit { ft: SHARED_FT, storeys: [0.0; 8], sqft: [0.0; 8] },
+        Occ::Care => Limit {
+            ft: [UL, 85.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            storeys: [0.0; 8],
+            sqft: [UL, 45000.0, 33000.0, 36000.0, 0.0, 36000.0, 28500.0, 0.0],
+        },
+        Occ::Shop => Limit {
+            ft: SHARED_FT,
+            storeys: [UL, 5.0, 3.0, 5.0, 0.0, 0.0, 4.0, 2.0],
+            sqft: [UL, 64500.0, 37500.0, 55500.0, 0.0, 0.0, 42000.0, 27000.0],
+        },
+        Occ::Hotel => Limit {
+            ft: [0.0; 8],
+            storeys: [UL, 5.0, 5.0, 5.0, 5.0, 5.0, 4.0, 3.0],
+            sqft: [UL, 72000.0, 48000.0, 72000.0, 48000.0, 61500.0, 36000.0, 21000.0],
+        },
+        Occ::Flats => Limit {
+            ft: [UL, 85.0, 75.0, 85.0, 0.0, 0.0, 70.0, 60.0],
+            storeys: [UL, 5.0, 5.0, 5.0, 0.0, 0.0, 4.0, 3.0],
+            sqft: [UL, 72000.0, 48000.0, 72000.0, 0.0, 0.0, 36000.0, 21000.0],
+        },
+        // One and two household houses are built under the IRC, which has no
+        // table of construction types.
+        Occ::House => Limit { ft: [0.0; 8], storeys: [0.0; 8], sqft: [0.0; 8] },
+        Occ::Store => Limit {
+            ft: SHARED_FT,
+            storeys: [UL, 5.0, 4.0, 4.0, 4.0, 5.0, 4.0, 2.0],
+            sqft: [UL, 78000.0, 52500.0, 78000.0, 52500.0, 76500.0, 42000.0, 27000.0],
+        },
+        _ => Limit { ft: [0.0; 8], storeys: [0.0; 8], sqft: [0.0; 8] },
+    }
+}
+
+/// The surface of one stretch of triangles.
+fn range_area(m: &Model, r: &Range) -> f64 {
+    let p = &m.bufs[r.mat].pos;
+    let mut a = 0.0;
+    for t in 0..r.count / 3 {
+        let q = |i: usize| {
+            let k = (r.start + t * 3 + i) * 3;
+            p3(p[k] as f64, p[k + 1] as f64, p[k + 2] as f64)
+        };
+        a += len(cross(sub(q(1), q(0)), sub(q(2), q(0)))) * 0.5;
+    }
+    a
+}
+
+/// Surface of the walls and frame, as frame of steel or concrete, as masonry,
+/// and as timber or other stuff that burns.
+fn frame_mix(m: &Model) -> [f64; 3] {
+    let mut mix = [0.0; 3];
+    for e in m.elems.iter() {
+        let holds = e.kind == Kind::Wall || e.kind == Kind::CurtainWall || e.kind == Kind::Column || e.kind == Kind::Beam;
+        if !holds {
+            continue;
+        }
+        for r in e.ranges.iter() {
+            let k = match MATS[r.mat].0 {
+                Mat::Concrete | Mat::Steel | Mat::Glass | Mat::Glazing | Mat::Titanium | Mat::Chrome | Mat::DarkMetal | Mat::Bronze | Mat::Stained | Mat::Mirror => 0,
+                Mat::Stone | Mat::Limestone | Mat::Marble | Mat::Brick | Mat::Granite | Mat::Mudbrick | Mat::Plaster | Mat::Whitewash | Mat::Interior | Mat::Partition | Mat::GlazedTile | Mat::Mosaic | Mat::WetStone | Mat::Tile | Mat::Earth => 1,
+                Mat::Timber | Mat::DarkTimber | Mat::Oak | Mat::Thatch | Mat::DoorWood | Mat::Felt | Mat::Fabric | Mat::Curtain | Mat::Linen => 2,
+                _ => 3,
+            };
+            if k < 3 {
+                mix[k] += range_area(m, r);
+            }
+        }
+    }
+    mix
+}
+
+/// The construction type that the walls and the frame of the model state.
+/// Walls that burn make it a type V; noncombustible walls over a frame of
+/// steel or concrete make it a type I; masonry walls make it a type III.
+pub fn build_type(m: &Model) -> usize {
+    let mix = frame_mix(m);
+    let all = mix[0] + mix[1] + mix[2];
+    if all < 1.0e-6 {
+        return 7;
+    }
+    if mix[2] > all * 0.5 {
+        7
+    } else if mix[0] >= mix[1] {
+        0
+    } else {
+        3
+    }
+}
+
+/// People on each storey, by the net floor area that one person is given.
+pub fn load_by_storey(m: &Model) -> Vec<f64> {
+    let mut on: Vec<f64> = Vec::new();
+    for _ in 0..m.storeys.len() {
+        on.push(0.0);
+    }
+    if on.is_empty() {
+        on.push(0.0);
+    }
+    for s in m.spaces.iter() {
+        if s.load <= 0.0 || s.storey < 0 {
+            continue;
+        }
+        let f = s.storey as usize;
+        while on.len() <= f {
+            on.push(0.0);
+        }
+        on[f] += ceil(s.area / s.load);
+    }
+    on
+}
+
+/// Net floor area of each storey.
+fn area_by_storey(m: &Model) -> Vec<f64> {
+    let mut on: Vec<f64> = Vec::new();
+    for s in m.spaces.iter() {
+        if s.storey < 0 {
+            continue;
+        }
+        let f = s.storey as usize;
+        while on.len() <= f {
+            on.push(0.0);
+        }
+        on[f] += s.area;
+    }
+    on
+}
+
+/// The narrow side of a room, which is the width of a stair shaft.
+fn narrow(s: &Space) -> f64 {
+    min(dist2(s.corners[0], s.corners[1]), dist2(s.corners[1], s.corners[2]))
+}
+
+/// Common path of egress travel allowed, in metres, with sprinklers.
+fn common_path(o: Occ) -> f64 {
+    match o {
+        Occ::Assembly | Occ::School | Occ::Shop | Occ::Hotel | Occ::Care | Occ::Utility => 75.0 * FT,
+        Occ::Business | Occ::Factory | Occ::Store => 100.0 * FT,
+        Occ::Flats | Occ::House => 125.0 * FT,
+        Occ::None => 75.0 * FT,
+    }
+}
+
+/// Where section 903.2 asks for a sprinkler system, and why.
+pub fn sprinklers(m: &Model, o: Occ) -> (bool, String) {
+    let storeys = m.storeys.len();
+    let mut area = 0.0;
+    for a in area_by_storey(m).iter() {
+        area = max(area, *a);
+    }
+    let mut people = 0.0;
+    for p in load_by_storey(m).iter() {
+        people += *p;
+    }
+    if o == Occ::Hotel || o == Occ::Flats || o == Occ::House {
+        return (true, "every building with a home in it (903.2.8)".to_string());
+    }
+    let big = 12000.0 * SQFT;
+    if o == Occ::Assembly {
+        if area > big {
+            return (true, format!("people gather on more than {} m2 (903.2.1.3)", big as i64));
+        }
+        if people >= 300.0 {
+            return (true, "300 people or more gather here (903.2.1.3)".to_string());
+        }
+    }
+    if (o == Occ::Business || o == Occ::Shop || o == Occ::Store || o == Occ::Factory) && area > big {
+        return (true, format!("a fire area of more than {} m2 (903.2.7, 903.2.9)", big as i64));
+    }
+    if (o == Occ::Shop || o == Occ::Store) && storeys > 3 {
+        return (true, "shops or storage more than three storeys above the ground (903.2.7, 903.2.9)".to_string());
+    }
+    if o == Occ::School && (area > big || people >= 300.0) {
+        return (true, "a school of more than 12,000 sq ft or 300 people (903.2.3)".to_string());
+    }
+    if o == Occ::Care {
+        return (true, "care with beds (903.2.6)".to_string());
+    }
+    (false, String::new())
+}
+
+/// Fire: the construction type, what it allows, the ratings the design states,
+/// the width of the ways out, and the alarms.
+fn fire(m: &mut Model) {
+    let storeys = m.storeys.len() as f64;
+    let mut most = 0.0;
+    for a in area_by_storey(m).iter() {
+        most = max(most, *a);
+    }
+    let (wet, why) = sprinklers(m, m.occ);
+    if m.stage == Stage::New {
+        let t = build_type(m);
+        let lim = limit(m.occ);
+        m.fact("Construction type", format!("{}, from the walls and the frame", TYPES[t]));
+        if wet {
+            m.fact("Sprinklers", format!("a system throughout is assumed, because {}", why));
+        } else {
+            m.fact("Sprinklers", "none is required by section 903.2, and none is assumed".to_string());
+        }
+        let top = m.top;
+        if lim.ft[t] > 0.0 && top > 0.0 {
+            m.check("fire.height", top, lim.ft[t] * FT, true);
+        }
+        if lim.storeys[t] > 0.0 && storeys > 0.0 {
+            m.check("fire.storeys", storeys, lim.storeys[t], true);
+        }
+        if lim.sqft[t] > 0.0 && most > 0.0 {
+            m.check("fire.area", most, lim.sqft[t] * SQFT, true);
+        }
+        let hours = if storeys >= 4.0 { 2.0 } else { 1.0 };
+        let mut stairs = 0;
+        for s in m.spaces.iter() {
+            if s.exit {
+                stairs += 1;
+            }
+        }
+        if stairs > 0 {
+            m.fact("Exit stair enclosure", format!("{} hours stated, for {} stair shafts", hours as i64, stairs));
+        }
+        if homes(m.occ) || m.occ == Occ::Hotel {
+            m.fact("Between dwellings", format!("{} walls and floors stated", if wet { "half hour" } else { "one hour" }));
+        }
+    }
+    // Width of the ways out, measured storey by storey.
+    let people = load_by_storey(m);
+    let mut swing = 0;
+    for s in m.spaces.iter() {
+        if s.load > 0.0 && ceil(s.area / s.load) >= 50.0 {
+            swing += 1;
+        }
+    }
+    for f in 0..people.len() {
+        if people[f] <= 0.0 {
+            continue;
+        }
+        let mut stair = 0.0;
+        for s in m.spaces.iter() {
+            if s.exit && s.storey == f as i32 {
+                stair += narrow(s);
+            }
+        }
+        if stair > 0.0 {
+            m.check("fire.egress.stair", stair / people[f], 0.0076, false);
+        }
+        let mut door = 0.0;
+        for d in m.doors.iter() {
+            if d.b == OUTSIDE && d.a < m.spaces.len() && m.spaces[d.a].storey == f as i32 {
+                door += d.width;
+            }
+        }
+        if door > 0.0 {
+            m.check("fire.egress.door", door / people[f], 0.0051, false);
+        }
+    }
+    if swing > 0 {
+        m.fact("Doors hung to swing out", format!("{} rooms hold 50 people or more", swing));
+    }
+    // The common path: rooms with one door only.
+    if m.stage == Stage::New {
+        let bound = common_path(m.occ);
+        let mut paths: Vec<f64> = Vec::new();
+        for (i, s) in m.spaces.iter().enumerate() {
+            if s.exit || s.load <= 0.0 {
+                continue;
+            }
+            let mut at = None;
+            let mut n = 0;
+            for d in m.doors.iter() {
+                if d.a == i || d.b == i {
+                    n += 1;
+                    at = Some(d.at);
+                }
+            }
+            if n != 1 {
+                continue;
+            }
+            if let Some(p) = at {
+                let mut far = 0.0;
+                for c in s.corners.iter() {
+                    let (dx, dy) = (c.x - p.x, c.y - p.y);
+                    far = max(far, (if dx < 0.0 { -dx } else { dx }) + (if dy < 0.0 { -dy } else { dy }));
+                }
+                paths.push(far);
+            }
+        }
+        for far in paths.iter() {
+            m.check("fire.common.path", *far, bound, true);
+        }
+    }
+    // Smoke alarms, where people sleep.
+    if homes(m.occ) || m.occ == Occ::Hotel {
+        let mut beds = 0;
+        for s in m.spaces.iter() {
+            if s.name.contains("bedroom") || s.name == "guest room" || s.name == "chamber" {
+                beds += 1;
+            }
+        }
+        if beds > 0 {
+            let storeys = if m.storeys.is_empty() { 1 } else { m.storeys.len() };
+            m.fact("Smoke alarms", format!("{}: one in each of {} rooms where people sleep, and one on each of {} storeys outside them", beds + storeys, beds, storeys));
+        }
+    }
+}
+
 /// Measures the services of a finished model and says where rules do not apply.
 pub fn serve(m: &mut Model, kind: &str, group: &str) {
     let (o, s) = stated(kind, group, m);
@@ -135,4 +479,5 @@ pub fn serve(m: &mut Model, kind: &str, group: &str) {
         Stage::Study => "a study of form or of one room, not a whole building with services".to_string(),
     });
     m.check("use.group", if m.occ == Occ::None { 0.0 } else { 1.0 }, 1.0, false);
+    fire(m);
 }
