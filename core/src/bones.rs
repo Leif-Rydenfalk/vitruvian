@@ -334,12 +334,12 @@ fn floor_for(trade: Trade, span: f64, reach: bool, extra: f64, top: f64, roof: b
         // Steel beams in the depth of the floor, with joists between them.
         for (name, d, i, s) in BEAMS.iter() {
             let (d, i, s) = (d * INCH, i * INCH * INCH * INCH * INCH, s * INCH * INCH * INCH);
-            for gap in [3.0, 2.0] {
+            for gap in [3.0, 2.0, 1.2] {
                 let dead = extra + 0.5;
                 let (w, wl) = ((dead + top) * gap, top * gap);
                 let bow = |w: f64| 5.0 * w * l * l * l * l / (384.0 * STEEL_E * i);
                 if w * l * l / 8.0 / s <= STEEL_YIELD / 1.67 && bow(wl) <= l / limits.0 && bow(w) <= l / limits.1 && d + 0.03 <= room {
-                    return Some(Pick { name: format!("{} steel beams at {} m with joists between", name, gap as i64), depth: d + 0.03, dead });
+                    return Some(Pick { name: format!("{} steel beams at {} m with joists between", name, tidy(gap)), depth: d + 0.03, dead });
                 }
             }
         }

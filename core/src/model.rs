@@ -171,6 +171,7 @@ pub struct Verdict {
     pub built: String,
 }
 
+#[derive(Clone)]
 pub struct PlanLine {
     pub storey: i32,
     /// 0 solid wall, 1 window, 2 door, 3 stair or lift line, 4 open arch.
@@ -754,7 +755,7 @@ impl Model {
         }
     }
     /// Firm ground above the street, such as a terrace cut in rock.
-    pub fn ground(&mut self, x0: f64, y0: f64, x1: f64, y1: f64, z: f64) {
+    pub fn bedrock(&mut self, x0: f64, y0: f64, x1: f64, y1: f64, z: f64) {
         let c = [self.world(p2(x0, y0)), self.world(p2(x1, y0)), self.world(p2(x1, y1)), self.world(p2(x0, y1))];
         self.firm.push((c, self.base.z + z));
     }
