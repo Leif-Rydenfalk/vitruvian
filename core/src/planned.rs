@@ -1584,6 +1584,19 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
                     m.bath(kx0 + 0.3, ky0 + cd1 + 0.4 + k as f64 * 1.4, z);
                     m.bath(kx1 - 1.6, ky0 + cd1 + 0.4 + k as f64 * 1.4, z);
                 }
+            } else if ex > kx1 + 4.2 {
+                // One group of lifts fills the core, so the toilets take a
+                // slice of the floor beside it.
+                let tw = 3.0;
+                let ta = m.space("toilets", kx1, ky0, kx1 + tw, ky1, clear, 0.0, false);
+                m.spaces[e].area -= tw * (ky1 - ky0);
+                way(m, e, ta, kx1 + tw, (ky0 + ky1) / 2.0, 0.95);
+                part(m, p2(kx1, ky0), p2(kx1 + tw, ky0), z, clear, 0.2, &[]);
+                part(m, p2(kx1, ky1), p2(kx1 + tw, ky1), z, clear, 0.2, &[]);
+                part(m, p2(kx1 + tw, ky0), p2(kx1 + tw, ky1), z, clear, 0.2, &[door((ky1 - ky0) / 2.0, 0.95, 2.1)]);
+                for k in 0..2 {
+                    m.bath(kx1 + 0.3, ky0 + 0.5 + k as f64 * 1.4, z);
+                }
             }
             let mut sd = vec![door(0.8, 1.0, 2.1)];
             for q in toilets.iter() {

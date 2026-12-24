@@ -208,12 +208,12 @@ fn range_area(m: &Model, r: &Range) -> f64 {
     a
 }
 
-/// Surface of the walls and frame, as frame of steel or concrete, as masonry,
-/// and as timber or other stuff that burns.
+/// Surface of the walls and the frame that carries the floors, as steel or
+/// concrete, as masonry, and as timber or other stuff that burns.
 fn frame_mix(m: &Model) -> [f64; 3] {
     let mut mix = [0.0; 3];
     for e in m.elems.iter() {
-        let holds = e.kind == Kind::Wall || e.kind == Kind::CurtainWall || e.kind == Kind::Column || e.kind == Kind::Beam;
+        let holds = e.kind == Kind::Wall || e.kind == Kind::CurtainWall || e.kind == Kind::Column || e.kind == Kind::Beam || e.kind == Kind::Slab;
         if !holds {
             continue;
         }
@@ -233,8 +233,8 @@ fn frame_mix(m: &Model) -> [f64; 3] {
 }
 
 /// The construction type that the walls and the frame of the model state.
-/// Walls that burn make it a type V; noncombustible walls over a frame of
-/// steel or concrete make it a type I; masonry walls make it a type III.
+/// Walls and floors that burn make it a type V; a frame of steel or concrete
+/// makes it a type I; masonry walls with floors of neither make it a type III.
 pub fn build_type(m: &Model) -> usize {
     let mix = frame_mix(m);
     let all = mix[0] + mix[1] + mix[2];
@@ -243,7 +243,7 @@ pub fn build_type(m: &Model) -> usize {
     }
     if mix[2] > all * 0.5 {
         7
-    } else if mix[0] >= mix[1] {
+    } else if mix[0] > all * 0.2 {
         0
     } else {
         3
@@ -383,7 +383,11 @@ fn fire(m: &mut Model) {
             m.fact("Between dwellings", format!("{} walls and floors stated", if wet { "half hour" } else { "one hour" }));
         }
     }
-    // Width of the ways out, measured storey by storey.
+    // Width of the ways out, measured storey by storey. A study of one room
+    // does not plan its ways out, so only whole buildings are measured.
+    if m.stage != Stage::New {
+        return;
+    }
     let people = load_by_storey(m);
     let mut swing = 0;
     for s in m.spaces.iter() {
@@ -540,6 +544,10 @@ fn plumbing(m: &mut Model) {
     if m.stage != Stage::New {
         return;
     }
+    if m.spaces.is_empty() {
+        m.fact("Fixtures", "this type lays out no rooms, so toilets and basins are not counted".to_string());
+        return;
+    }
     if !w.known {
         let g = use_name(m.occ).1;
         if m.occ != Occ::Utility {
@@ -563,6 +571,82 @@ fn plumbing(m: &mut Model) {
     }
 }
 
+/// True of a room that people only pass through.
+pub fn pass_room(name: &str) -> bool {
+    name.contains("corridor") || name.contains("hall") || name.contains("landing") || name.contains("lobby") || name.contains("stair") || name.contains("passage") || name == "vestibule" || name == "entry" || name == "genkan" || name == "fauces"
+}
+
+/// True of a room that holds plant, a shaft or a stair.
+pub fn shaft_room(name: &str) -> bool {
+    name.contains("stair") || name.contains("lift") || name.contains("plant") || name.contains("shaft") || name.contains("riser")
+}
+
+/// Outdoor air for one room, in litres a second: so much for each person and
+/// so much for each square metre, as the mechanical code's table gives it.
+pub fn room_flow(o: Occ, s: &Space) -> f64 {
+    if s.name == "court" || s.name == "garden" || s.name == "terrace" {
+        return 0.0;
+    }
+    if pass_room(&s.name) {
+        return s.area * 0.3;
+    }
+    let people = if s.load > 0.0 { ceil(s.area / s.load) } else { 0.0 };
+    match o {
+        // A dwelling is aired a third of its volume over each hour, and never
+        // less than 15 cubic feet a minute for each person.
+        Occ::House | Occ::Flats | Occ::Hotel => max(s.area * s.height * 0.0972, people * 7.1),
+        Occ::Business => people * 2.36 + s.area * 0.3,
+        Occ::School => people * 4.72 + s.area * 0.61,
+        Occ::Shop => people * 3.54 + s.area * 0.61,
+        Occ::Assembly => people * 2.36 + s.area * 0.3,
+        _ => 0.0,
+    }
+}
+
+/// Air: windows that open, the outdoor air that is stated for each room, the
+/// height of ceilings, and the room that shafts and plant take.
+fn air(m: &mut Model) {
+    if m.stage != Stage::New {
+        return;
+    }
+    let mut flow = 0.0;
+    let mut open: Vec<(f64, f64)> = Vec::new();
+    let mut highs: Vec<f64> = Vec::new();
+    let (mut shafts, mut all) = (0.0, 0.0);
+    for s in m.spaces.iter() {
+        flow += room_flow(m.occ, s);
+        all += s.area;
+        if shaft_room(&s.name) {
+            shafts += s.area;
+        }
+        if s.habitable && s.area > 0.0 {
+            // Half of the glass is taken to open.
+            open.push((s.glazing * 0.5, s.area));
+        }
+        let occupied = s.habitable || s.load > 0.0;
+        if occupied && !homes(m.occ) && !wet_room(&s.name) && !shaft_room(&s.name) && s.height > 0.0 && s.name != "court" && s.name != "garden" && s.name != "terrace" {
+            highs.push(s.height);
+        }
+    }
+    for (o, a) in open.iter() {
+        m.check("air.openable", o / a, 0.04, false);
+    }
+    for h in highs.iter() {
+        m.check("air.ceiling", *h, 2.286, false);
+    }
+    if flow > 0.0 {
+        m.fact("Outdoor air", format!("{} litres a second for the whole building", flow as i64));
+    }
+    let storeys = m.storeys.len();
+    let deep = m.occ == Occ::Business || m.occ == Occ::Hotel || m.occ == Occ::Care || m.occ == Occ::School;
+    if all > 0.0 && shafts > 0.0 {
+        m.fact("Shafts, stairs and plant", format!("{} m2, {} percent of the floor area", shafts as i64, (100.0 * shafts / all) as i64));
+        if deep && storeys > 3 {
+            m.check("air.plant", shafts / all, 0.03, false);
+        }
+    }
+}
+
 /// Measures the services of a finished model and says where rules do not apply.
 pub fn serve(m: &mut Model, kind: &str, group: &str) {
     let (o, s) = stated(kind, group, m);
@@ -578,6 +662,10 @@ pub fn serve(m: &mut Model, kind: &str, group: &str) {
         Stage::Study => "a study of form or of one room, not a whole building with services".to_string(),
     });
     m.check("use.group", if m.occ == Occ::None { 0.0 } else { 1.0 }, 1.0, false);
+    if m.stage != Stage::New {
+        m.fact("Not applicable", "the rules of fire, water, air, energy and access are written for whole new buildings, so they are not measured here".to_string());
+    }
     fire(m);
     plumbing(m);
+    air(m);
 }
