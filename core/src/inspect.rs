@@ -1225,7 +1225,13 @@ fn wall_ends(m: &Model, p: &mut Pad) {
         let mut ends: Vec<V2> = Vec::new();
         for i in 0..m.plan.len() {
             let l = &m.plan[i];
-            if l.storey == *f && l.kind != 3 {
+            // A line with no thickness is not a wall. A generator draws one
+            // to record a boundary that is open for its whole width, as
+            // between two zones of one floor plate, and nothing is built
+            // there, so it neither closes a storey nor leaves a gap in it.
+            // This is the same cut that bones.rs makes before it asks a wall
+            // to carry anything.
+            if l.storey == *f && l.kind != 3 && l.t >= 0.05 {
                 seg.push(i);
                 ends.push(l.a);
                 ends.push(l.b);

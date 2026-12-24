@@ -1341,6 +1341,18 @@ fn tower(m: &mut Model, k: &Look, sort: usize, crown_: usize, x: f64, y: f64, r:
                 for d in doors.iter() {
                     m.tube(Mat::FloorWood, x, y, s + 0.04, clear + 0.05, d.1 - 0.2, d.1, 20, 0.0, TAU);
                 }
+                // The top of the flight opens onto a landing, which is the
+                // floor of whatever crowns the tower. Without it the last
+                // tread stands in the air.
+                let zt = floor + n as f64 * 0.2;
+                let mut landed = false;
+                for d in doors.iter() {
+                    landed = landed || (d.1 - zt < 0.55 && zt - d.1 < 0.55);
+                }
+                if !landed {
+                    m.el(Kind::Slab, "stair landing");
+                    m.tube(Mat::FloorWood, x, y, s + 0.04, clear + 0.05, zt - 0.2, zt, 20, 0.0, TAU);
+                }
             }
         }
     }
@@ -1491,7 +1503,11 @@ fn curtain(m: &mut Model, k: &Look, a: V2, b: V2, foot: f64, floor: f64, walk: f
         if run < l.l - 8.0 {
             m.el(Kind::Stair, "wall stair");
             for i in 0..n {
-                m.block(k.trim, &l, 4.0 + i as f64 * 0.29, 4.0 + run, -v - 1.3, -v, floor + i as f64 * 0.2 - if i == 0 { 1.0 } else { 0.0 }, floor + (i as f64 + 1.0) * rise / n as f64);
+                // The first step is bedded into the ward, 0.3 m, which is a
+                // bed of stone. It used to reach a metre down, and then the
+                // foot of the flight stood a metre under the floor it rises
+                // from.
+                m.block(k.trim, &l, 4.0 + i as f64 * 0.29, 4.0 + run, -v - 1.3, -v, floor + i as f64 * 0.2 - if i == 0 { 0.3 } else { 0.0 }, floor + (i as f64 + 1.0) * rise / n as f64);
             }
         }
     }
@@ -3517,7 +3533,10 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                         m.el(Kind::Stair, "ward stair");
                         let c = ceil((t - low) / 0.18) as usize;
                         for s in 0..c {
-                            m.cube(Mat::Stone, x - 2.4, q[1] - (c - s) as f64 * 0.34, low - 0.5, x + 2.4, q[1] + 0.6, low + (s as f64 + 1.0) * (t - low) / c as f64);
+                            // A step is bedded 0.2 m into the ward it rises
+                            // from, not half a metre, so that the foot of
+                            // the flight is on the ground it starts from.
+                            m.cube(Mat::Stone, x - 2.4, q[1] - (c - s) as f64 * 0.34, low - 0.2, x + 2.4, q[1] + 0.6, low + (s as f64 + 1.0) * (t - low) / c as f64);
                         }
                     } else {
                         curtain(m, &roofed, a, b, t - 0.6, t, t + 0.3, 1.4, false, rng);
@@ -3585,14 +3604,28 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                     let b = p2(s * h * xb, lerp(y0, y1, t1));
                     let e = along(a, b);
                     let parts = 20;
+                    // The steps are bedded into the slope. What is buried is
+                    // a footing under the flight and not a part of it, so
+                    // the foot of the flight stands on the hill and not
+                    // three metres inside it.
+                    m.el(Kind::Footing, "stair footing");
+                    for j in 0..parts {
+                        let (u0, u1) = (j as f64 / parts as f64 * e.l, (j as f64 + 1.0) / parts as f64 * e.l);
+                        let q = e.flat((u0 + u1) / 2.0, 0.0);
+                        let z = l.at(q.x, q.y) + 0.5;
+                        m.block(Mat::Paving, &e, u0, u1, -1.7, 1.7, z - 3.0, z - 0.4);
+                        for v in [-1.95, 1.95] {
+                            m.block(k.stone, &e, u0, u1 + 0.05, v - 0.35, v + 0.35, z - 3.6, z - 0.4);
+                        }
+                    }
                     m.el(Kind::Stair, "hill stair");
                     for j in 0..parts {
                         let (u0, u1) = (j as f64 / parts as f64 * e.l, (j as f64 + 1.0) / parts as f64 * e.l);
                         let q = e.flat((u0 + u1) / 2.0, 0.0);
                         let z = l.at(q.x, q.y) + 0.5;
-                        m.block(Mat::Paving, &e, u0, u1, -1.7, 1.7, z - 3.0, z);
+                        m.block(Mat::Paving, &e, u0, u1, -1.7, 1.7, z - 0.4, z);
                         for v in [-1.95, 1.95] {
-                            m.block(k.stone, &e, u0, u1 + 0.05, v - 0.35, v + 0.35, z - 3.6, z + 1.1);
+                            m.block(k.stone, &e, u0, u1 + 0.05, v - 0.35, v + 0.35, z - 0.4, z + 1.1);
                             m.block(k.trim, &e, u0, u1 + 0.05, v - 0.42, v + 0.42, z + 1.1, z + 1.3);
                         }
                     }
