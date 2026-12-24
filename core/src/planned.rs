@@ -1385,6 +1385,9 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
         }
         let (t0, t1) = (f as f64 / floors as f64, (f + 1) as f64 / floors as f64);
         let mut r = (-w / 2.0, -d / 2.0, w / 2.0, d / 2.0);
+        // The edge of this storey where it is not the plate of the tower,
+        // as on a podium, which is wider.
+        let mut face: Option<Vec<V2>> = None;
         let (lo, hi);
         if masonry {
             // The 1916 rule, taken in steps of four storeys.
@@ -1450,6 +1453,10 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
                     for v in base.iter_mut() {
                         *v = p2(v.x - o.x, v.y - o.y);
                     }
+                    // This storey is the podium, so the podium is its floor
+                    // and its wall, and the rooms of it are held to the
+                    // podium and not to the plate of the tower above.
+                    face = Some(base.clone());
                     m.el(Kind::Slab, "podium slab");
                     m.prism(Mat::Partition, &base, z - 0.3, z - 0.02);
                     tower::skin(m, g, &base, &base, z, h, f);
@@ -1480,8 +1487,12 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
             // The outline of the storey, as a glazed wall in the plan. The
             // plan of a tower held the core alone before this, and nothing
             // could be measured against the edge of the storey.
-            for i in 0..lo.len() {
-                m.line(1, lo[i], lo[(i + 1) % lo.len()], 0.1);
+            let seen = match &face {
+                Some(v) => v.clone(),
+                None => lo.clone(),
+            };
+            for i in 0..seen.len() {
+                m.line(1, seen[i], seen[(i + 1) % seen.len()], 0.1);
             }
             m.el(Kind::Slab, "floor slab");
             let mut slim = Vec::new();
@@ -1551,7 +1562,10 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
             // The rooms may not reach past the floor they stand on. The
             // share above is what each shape usually allows; this holds it
             // to what the plate of this storey really is.
-            let q = tower::within(&lo, p2(kx1, ky1));
+            let q = match &face {
+                Some(v) => tower::within(v, p2(kx1, ky1)),
+                None => tower::within(&lo, p2(kx1, ky1)),
+            };
             if form == Form::Made {
                 ex = q.x;
                 ey = q.y;
