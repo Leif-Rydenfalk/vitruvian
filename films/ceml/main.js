@@ -39,9 +39,10 @@ const FIG = '3.76\u00d7'
 const FIG_IS = 'smaller KV cache'
 const FIG_ON = 'SmolLM2-135M on Apple M1, Metal, 320 tokens'
 
-const RULE = 330          // the line: words above it, numbers below
-const SX = 150, SY = 302  // where the prompt is typed
-const CHIP_W = 228, CHIP_GAP = 30, CHIP_X = 160, CHIP_TOP = 250, CHIP_H = 80
+const RULE = 400          // the line: words above it, numbers below
+const SX = 150, SY = 372  // where the prompt is typed
+const CHIP_W = 240, CHIP_GAP = 30, CHIP_X = 140, CHIP_TOP = 316, CHIP_H = 84
+const CACHE_X = 560, FIG_X = 1010   // the cache on the left, what it costs on the right
 
 const c = document.getElementById('fx').getContext('2d')
 const A = (k = 1) => `rgba(245,165,36,${k})`
@@ -49,7 +50,7 @@ const I = (k = 1) => `rgba(242,243,239,${k})`
 const I2 = (k = 1) => `rgba(138,143,135,${k})`
 
 const START = TOKS.reduce((a, t) => (a.push(a[a.length - 1] + t.length), a), [0])
-let CW = 33.6  // one character, measured once the font is in
+let CW = 36  // one character, measured once the font is in
 
 // weights that stand for what each token looks back at: made once, not claimed
 const WEIGHT = TOKS.map((_, i) => {
@@ -79,7 +80,7 @@ function chip(x, w, k, { lit = false } = {}) {
   c.restore()
 }
 
-function text(s, x, y, { font = `56px ${MONO}`, color = I(), align = 'left', k = 1 } = {}) {
+function text(s, x, y, { font = `60px ${MONO}`, color = I(), align = 'left', k = 1 } = {}) {
   if (k <= 0 || !s) return
   c.save()
   c.globalAlpha = clamp(k)
@@ -97,7 +98,7 @@ function words(t, fade) {
   const sp = spread * (1 - easeInOut(home))
   const typed = Math.floor(clamp(span(t, S.chars, S.chars + 1.25)) * PROMPT.length + 0.001)
 
-  c.font = `56px ${MONO}`
+  c.font = `60px ${MONO}`
   CW = c.measureText('M').width
 
   if (t < S.split) {
@@ -106,7 +107,7 @@ function words(t, fade) {
     const caret = typed < PROMPT.length || t % 0.7 < 0.42
     if (caret) {
       c.save(); c.globalAlpha = fade; c.fillStyle = I()
-      c.fillRect(SX + typed * CW + 4, SY - 40, 4, 48); c.restore()
+      c.fillRect(SX + typed * CW + 5, SY - 44, 5, 52); c.restore()
     }
     return
   }
@@ -141,9 +142,9 @@ function arcs(t, fade) {
       const w = WEIGHT[i][j]
       if (w < 0.08) continue
       const a = place(i, 1).mid, b = place(j, 1).mid
-      const rise = 62 + Math.abs(i - j) * 46
-      c.strokeStyle = A((0.2 + w * 1.5) * live)
-      c.lineWidth = 1.5 + w * 9
+      const rise = 70 + Math.abs(i - j) * 48
+      c.strokeStyle = A((0.22 + w * 1.7) * live)
+      c.lineWidth = 2 + w * 12
       c.lineCap = 'round'
       c.beginPath()
       const steps = 26, upto = Math.max(2, Math.round(steps * easeOut(row)))
@@ -162,19 +163,19 @@ function arcs(t, fade) {
 function vectors(t, fade) {
   const k = clamp(span(t, S.vectors, S.vectors + 0.3)) * (1 - clamp(span(t, S.cache, S.cache + 0.5)) * 0.72)
   if (k <= 0) return
-  const n = 16, cw = 11, gap = 3
+  const n = 12, cw = 11, gap = 5
   const wide = n * (cw + gap) - gap
   TOKS.forEach((tok, i) => {
     const p = place(i, 1)
     const x0 = p.mid - wide / 2
     for (let j = 0; j < n; j++) {
       const up = settle(clamp(span(t, S.vectors + i * 0.1 + j * 0.012, S.vectors + 0.34 + i * 0.1 + j * 0.012)))
-      const h = 34 * up
+      const h = 46 * up
       const v = 0.18 + hash(i * 5.3 + j * 1.9) * 0.82
       c.save()
       c.globalAlpha = fade * k * v
       c.fillStyle = AMBER
-      c.fillRect(x0 + j * (cw + gap), RULE + 30 + (34 - h) / 2, cw, h)
+      c.fillRect(x0 + j * (cw + gap), RULE + 30 + (46 - h) / 2, cw, h)
       c.restore()
     }
   })
@@ -183,12 +184,12 @@ function vectors(t, fade) {
 function cache(t, fade) {
   const k = clamp(span(t, S.cache, S.cache + 0.25)) * (1 - clamp(span(t, S.next + 0.5, S.next + 1.0)))
   if (k <= 0) return
-  const rows = 10, ch = 18, cg = 4, y0 = 430
+  const rows = 8, ch = 26, cg = 5, y0 = 520
   const sq = easeInOut(clamp(span(t, S.squeeze, S.squeeze + 0.75)))
-  const cw = lerp(56, 56 / 3.76, sq)
-  const gap = 14
+  const cw = lerp(72, 72 / 3.76, sq)
+  const gap = 16
   const wide = TOKS.length * (cw + gap) - gap
-  const x0 = 800 - wide / 2
+  const x0 = CACHE_X - wide / 2
   for (let i = 0; i < TOKS.length; i++) {
     const col = clamp(span(t, S.cache + 0.1 + i * 0.24, S.cache + 0.42 + i * 0.24))
     if (col <= 0) continue
@@ -223,10 +224,10 @@ function figure(t, fade) {
   const k = clamp(span(t, S.squeeze + 0.35, S.squeeze + 0.75))
   if (k <= 0) return
   const up = settle(clamp(span(t, S.squeeze + 0.35, S.squeeze + 0.95)))
-  const y = lerp(748, 730, up)
-  text(FIG, 150, y, { font: `92px ${MONO}`, color: A(), k: fade * k })
-  text(FIG_IS, 150, 782, { font: `40px ${TEXT}`, color: I(0.95), k: fade * k })
-  text(FIG_ON, 150, 826, { font: `32px ${MONO}`, color: I2(), k: fade * k })
+  const y = lerp(640, 620, up)
+  text(FIG, FIG_X, y, { font: `104px ${MONO}`, color: A(), k: fade * k })
+  text(FIG_IS, FIG_X, 676, { font: `44px ${TEXT}`, color: I(0.95), k: fade * k })
+  text(FIG_ON, FIG_X, 726, { font: `40px ${MONO}`, color: I2(), k: fade * k })
 }
 
 // ------------------------------------------------------------------ draw
@@ -257,8 +258,8 @@ function seek(t) {
   c.strokeStyle = A(0.85)
   c.lineWidth = 3
   c.beginPath()
-  c.moveTo(120, RULE + 0.5)
-  c.lineTo(1480, RULE + 0.5)
+  c.moveTo(110, RULE + 0.5)
+  c.lineTo(1490, RULE + 0.5)
   c.stroke()
   c.restore()
 }

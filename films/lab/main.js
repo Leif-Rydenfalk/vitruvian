@@ -13,7 +13,7 @@ import {
 } from '../lib/look.js'
 
 const W = 1600, H = 900, FPS = 30, DUR = 9
-const BASE = 620          // the one line everything grows out of
+const BASE = 690          // the one line everything grows out of
 const CX = 800
 const START = 0.55, STEP = 1.30, LIFE = 1.45
 
@@ -278,7 +278,7 @@ function network(k, s) {
   ring(lerp(a[0], b[0], e), lerp(a[1], b[1], e), 8, { w: 2, k: mk, color: I(), fill: I() })
 }
 
-const THINGS = [aBuilding, tokens, leg, turbine, conveyor, network]
+const THINGS = [[aBuilding, 1.55], [tokens, 1.7], [leg, 1.5], [turbine, 1.05], [conveyor, 1.4], [network, 1.35]]
 
 // ---------------------------------------------------------------- draw
 function seek(t) {
@@ -297,7 +297,7 @@ function seek(t) {
   c.stroke()
   c.restore()
 
-  THINGS.forEach((draw, i) => {
+  THINGS.forEach(([draw, size], i) => {
     const s = t - (START + i * STEP)
     if (s <= 0 || s > LIFE) return
     const up = settle(clamp(s / 0.4))
@@ -305,6 +305,9 @@ function seek(t) {
     const k = up * (1 - down)
     if (k <= 0.004) return
     c.save()
+    c.translate(CX, BASE)
+    c.scale(size, size)
+    c.translate(-CX, -BASE)
     draw(k, s)
     c.restore()
   })
