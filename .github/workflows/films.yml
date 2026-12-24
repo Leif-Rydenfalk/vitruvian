@@ -1,0 +1,109 @@
+name: Films
+on:
+  push:
+    branches: ['film-*']
+permissions:
+  contents: write
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  sheet:
+    runs-on: ubuntu-latest
+    outputs:
+      plan: ${{ steps.shards.outputs.plan }}
+      films: ${{ steps.plan.outputs.films }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - id: plan
+        # A commit that says only:<film> renders that film alone.
+        env: { MSG: '${{ github.event.head_commit.message }}' }
+        run: |
+          cd films && list=$(ls -d */ | tr -d / | grep -v -e lib -e node_modules | while read f; do [ -f $f/index.html ] && echo $f; done | grep -xE "$(echo "$MSG" | grep -oE 'only:[a-z-]+' | head -1 | cut -d: -f2 | grep . || echo '.*')" | jq -Rnc '[inputs]')
+          echo "films=$list" >> $GITHUB_OUTPUT
+      - id: sheet
+        run: |
+          cd films && npm i --no-audit --no-fund && npx playwright install --with-deps chromium
+          mkdir -p public
+          (cd .. && rustup target add wasm32-unknown-unknown && cargo build -q --release --target wasm32-unknown-unknown -p vitruvian-wasm) \
+            && cp ../target/wasm32-unknown-unknown/release/vitruvian_wasm.wasm public/core.wasm \
+            || curl -sfL https://ce-net.com/vitruvian/core.wasm -o public/core.wasm
+          ls -l public/core.wasm
+          cat > vite.config.js <<X
+          import fs from 'node:fs'
+          const input = Object.fromEntries(fs.readdirSync('.').filter(f => fs.existsSync(f + '/index.html')).map(f => [f, f + '/index.html']))
+          export default { build: { target: 'es2022', rollupOptions: { input } } }
+          X
+          npx vite build && (npx vite preview --port 4173 & sleep 3)
+          # One film at a time: four at once on one runner made every frame about
+          # eleven times slower and blew Playwright's 30 s screenshot limit.
+          mkdir -p ../out; for f in $(echo '${{ steps.plan.outputs.films }}' | jq -r '.[]'); do node render.mjs $f ../out/$f sheet 2>&1 | tee ../out/$f.txt; done
+          sudo apt-get install -y -q ffmpeg >/dev/null   # not on the runner by default, so the sheets were never tiled
+          cd ../out; for f in */; do f=${f%/}; ffmpeg -v error -y -pattern_type glob -i "$f/*.jpg" -vf "scale='if(gt(iw,ih),480,270)':-1,tile=6x4:padding=6" -frames:v 1 -update 1 $f-sheet.jpg || true; cp $f/error.txt $f-error.txt 2>/dev/null || true; done; ls
+      - uses: actions/upload-artifact@v4
+        with: { name: site, path: films/dist }
+      - uses: actions/upload-artifact@v4
+        with: { name: sheet, path: 'out/*.*' }
+      - run: |
+          cd out && git init -q -b x && git config user.name bot && git config user.email bot@users.noreply.github.com && git add -A && git commit -qm sheets && git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git x:out-${{ github.ref_name }}
+      - id: shards
+        run: |
+          # Shards sized from the duration the sheet just measured: about 300
+          # frames of film each, so no one runner carries a long film alone.
+          for f in $(echo '${{ steps.plan.outputs.films }}' | jq -r '.[]'); do
+            [ -f out/$f/film.json ] || continue
+            jq -c --arg f "$f" '((.duration * .fps) / 300 | ceil) as $r
+              | (if $r < 2 then 2 elif $r > 24 then 24 else $r end) as $n
+              | [range($n) | { film: $f, part: ., shards: $n }]' out/$f/film.json
+          done | jq -sc 'add // []' | sed 's/^/plan=/' >> $GITHUB_OUTPUT
+          cat $GITHUB_OUTPUT
+      - run: '! ls out/*-error.txt'
+  frames:
+    needs: sheet
+    if: contains(github.event.head_commit.message, '[full]')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { job: '${{ fromJson(needs.sheet.outputs.plan) }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: site, path: films/dist }
+      - run: |
+          cd films && npm i --no-audit --no-fund && npx playwright install --with-deps chromium && (npx vite preview --port 4173 & sleep 3)
+          node render.mjs ${{ matrix.job.film }} ../out ${{ matrix.job.part }} ${{ matrix.job.shards }}
+      - uses: actions/upload-artifact@v4
+        with: { name: 'frames-${{ matrix.job.film }}-${{ matrix.job.part }}', path: out }
+  film:
+    needs: [sheet, frames]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { film: '${{ fromJson(needs.sheet.outputs.films) }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'frames-${{ matrix.film }}-*', path: f, merge-multiple: true }
+      - run: |
+          sudo apt-get install -y -q ffmpeg >/dev/null
+          F=${{ matrix.film }}; FPS=$(jq .fps f/film.json)
+          # These films play muted, looping and inline on a web page, so there is
+          # no sound track at all and the file has to stay small and start fast.
+          ffmpeg -v error -y -framerate $FPS -i f/%05d.jpg \
+            -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p -an -movflags +faststart $F.mp4
+          # The poster is the frame the film itself names as its best one.
+          N=$(jq -rn --argjson p "$(jq '.poster // (.duration / 2)' f/film.json)" --argjson r "$FPS" '($p * $r) | floor')
+          cp "f/$(printf '%05d' "$N").jpg" "$F-poster.jpg"
+          ls -la $F.mp4 $F-poster.jpg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 'film-${{ matrix.film }}'
+          path: |
+            *.mp4
+            *-poster.jpg
