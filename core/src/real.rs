@@ -691,9 +691,11 @@ fn blockfill(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) 
     // colour; otherwise every plot is its own.
     let same = Plot {
         w: rng.range(b.plot.0, b.plot.1),
+        d: rng.range(b.depth.0, b.depth.1),
         floors: storeys_of(t, rng),
         wall: t.wall_of(rng),
         cover: t.top_of(rng),
+        tint: rng.range(-18.0, 14.0) as i8,
         sort: 0,
     };
     for i in 0..line.len() {
@@ -709,7 +711,15 @@ fn blockfill(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) 
             let mut lot = if t.grain == 0 {
                 same
             } else {
-                Plot { w: rng.range(b.plot.0, b.plot.1), floors: storeys_of(t, rng), wall: t.wall_of(rng), cover: t.top_of(rng), sort: 0 }
+                Plot {
+                    w: rng.range(b.plot.0, b.plot.1),
+                    d: rng.range(b.depth.0, b.depth.1),
+                    floors: storeys_of(t, rng),
+                    wall: t.wall_of(rng),
+                    cover: t.top_of(rng),
+                    tint: rng.range(-30.0, 22.0) as i8,
+                    sort: 0,
+                }
             };
             // An older house left standing, or a new one put in on one plot.
             if t.age == 2 && rng.chance(0.3) {
@@ -776,9 +786,13 @@ fn blockfill(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) 
 #[derive(Clone, Copy)]
 struct Plot {
     w: f64,
+    /// How deep the house stands back from the street.
+    d: f64,
     floors: usize,
     wall: Mat,
     cover: Mat,
+    /// How light or dark this house's plaster or brick is burnt.
+    tint: i8,
     /// 0 as the book says, 1 an older and lower house, 2 a new building.
     sort: u8,
 }
@@ -801,7 +815,7 @@ fn turnage(t: &Town, p: V2) -> f64 {
 fn house(m: &mut Model, t: &Town, lot: &Plot, near: bool, rng: &mut Rng) -> f64 {
     let b = t.b;
     let w = lot.w;
-    let d = rng.range(b.depth.0, b.depth.1);
+    let d = lot.d;
     // A new building put in on an old plot is plainer and flat topped; an
     // older one left standing keeps the materials of its own day.
     let wall = if lot.sort == 2 { Mat::Concrete } else { lot.wall };
@@ -821,7 +835,7 @@ fn house(m: &mut Model, t: &Town, lot: &Plot, near: bool, rng: &mut Rng) -> f64 
     let th = 0.45;
     let was = m.sash;
     m.sash = b.sash;
-    m.tint = rng.range(-30.0, 22.0) as i8;
+    m.tint = lot.tint;
     m.el(Kind::Wall, "walls");
     m.cube(wall, -w / 2.0, th / 2.0, 0.0, w / 2.0, d, eave);
     // A plinth of stone under the front.
