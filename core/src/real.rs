@@ -714,7 +714,7 @@ fn blockfill(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) 
             // An older house left standing, or a new one put in on one plot.
             if t.age == 2 && rng.chance(0.3) {
                 lot.sort = 1;
-                lot.floors = max(1, lot.floors * 2 / 3);
+                lot.floors = if lot.floors > 2 { lot.floors * 2 / 3 } else { 1 };
             } else if t.age == 3 && rng.chance(0.16) {
                 lot.sort = 2;
                 lot.floors = lot.floors + 2;
