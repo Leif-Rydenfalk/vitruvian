@@ -1523,7 +1523,11 @@ pub fn citadel(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rn
     // the court is wide, so that they meet at the corner towers.
     let q = court + court::DEEP * 0.5;
     let ox = r * 0.22;
-    let long = 2.0 * q;
+    // A range stops at the inner wall of the corner tower that it meets. If
+    // it ran to the corner itself, its gallery would cross the gallery of the
+    // next range and the hall in the tower, which is two floors in one place.
+    let nook = court::DEEP * 0.62 - 0.4;
+    let long = 2.0 * q - 2.0 * nook;
     // A citadel has dozens of rooms that are the same room again. The one a
     // visitor comes into is built in full; the repeats are built plain, which
     // is most of the weight of the model for none of the picture.
@@ -1551,7 +1555,7 @@ pub fn citadel(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rn
     m.lod = was_lod;
     m.place(0.0, 0.0, 0.0, 0.0);
     // Corner towers that join the galleries of the ranges meeting there.
-    let half = p2(court::DEEP * 0.62, court::DEEP * 0.62);
+    let half = p2(nook + 0.4, nook + 0.4);
     for i in 0..ranges {
         if ranges < 4 && i + 1 == ranges {
             break;

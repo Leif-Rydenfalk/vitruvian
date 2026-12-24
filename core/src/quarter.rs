@@ -1362,11 +1362,54 @@ fn cellar(m: &mut Model, d: &Dress, q: &Quarter, rng: &mut Rng) {
     let (xa, xb) = (q.xa, q.xb);
     m.el(Kind::Slab, "cellar slab");
     plate(m, Mat::Concrete, &q.out, q.x0, q.x1, z - 0.45, z, &Vec::new(), 0.3);
+    // The wall that holds the earth back and carries the ground floor at the
+    // edge of the block. It follows the floor, step by step, as the slab does.
+    if m.lod == 0 {
+        m.el(Kind::Wall, "retaining wall");
+        let n = max(2.0, ((q.x1 - q.x0) / 1.1).floor()) as usize;
+        let (mut first, mut last) = ((0.0, 0.0), (0.0, 0.0));
+        let mut step = (0.0, 0.0);
+        for i in 0..n {
+            let a = lerp(q.x0, q.x1, i as f64 / n as f64);
+            let b = lerp(q.x0, q.x1, (i + 1) as f64 / n as f64);
+            let mid = (a + b) / 2.0;
+            let up = reach(&q.out, mid, true) - 0.3;
+            let dn = reach(&q.out, mid, false) - 0.3;
+            if up + dn < 1.0 {
+                continue;
+            }
+            if first.0 == 0.0 && first.1 == 0.0 {
+                first = (a, up);
+                m.wall(Kind::Wall, Mat::Concrete, p2(a, -dn), p2(a, up), z, CELLAR, 0.35, &[]);
+            } else {
+                // Where the block is wider or narrower than the step before,
+                // the wall turns the corner, so that it closes all the way
+                // round and leaves no open end in the plan.
+                if up != step.0 {
+                    m.wall(Kind::Wall, Mat::Concrete, p2(a, step.0), p2(a, up), z, CELLAR, 0.35, &[]);
+                }
+                if dn != step.1 {
+                    m.wall(Kind::Wall, Mat::Concrete, p2(a, -step.1), p2(a, -dn), z, CELLAR, 0.35, &[]);
+                }
+            }
+            step = (up, dn);
+            last = (b, up);
+            m.wall(Kind::Wall, Mat::Concrete, p2(a, up), p2(b, up), z, CELLAR, 0.35, &[]);
+            m.wall(Kind::Wall, Mat::Concrete, p2(b, -dn), p2(a, -dn), z, CELLAR, 0.35, &[]);
+            let _ = first;
+        }
+        if last.0 != 0.0 {
+            m.wall(Kind::Wall, Mat::Concrete, p2(last.0, last.1), p2(last.0, -step.1), z, CELLAR, 0.35, &[]);
+        }
+    }
     let hall = m.space("parking aisle", xa, -MALL / 2.0 - 1.0, xb, MALL / 2.0 + 1.0, clear, 0.0, false);
     // The stairs of the cores come down to here, and each is a way out.
     for x in q.cores.iter() {
         for t in [1.0, -1.0] {
-            let (a, b) = (t * (MALL / 2.0 + 0.2), t * (MALL / 2.0 + 5.5));
+            // The front wall of the stair stands on the edge of the aisle, not
+            // 0.8 m inside it: the door is in that wall, and the stair must not
+            // take floor that the aisle already has. The stair keeps its depth.
+            let (a, b) = (t * (MALL / 2.0 + 1.0), t * (MALL / 2.0 + 6.3));
             let s = m.space("exit stair", *x - 3.4, min(a, b), *x - 0.3, max(a, b), clear, 0.0, false);
             m.spaces[s].exit = true;
             way(m, hall, s, *x - 1.85, t * (MALL / 2.0 + 1.0), 1.25);
@@ -1383,14 +1426,36 @@ fn cellar(m: &mut Model, d: &Dress, q: &Quarter, rng: &mut Rng) {
     }
     let mut bays = 0;
     for side in [-1.0, 1.0] {
-        let mut x = xa + 1.0;
-        while x < xb - 6.0 {
+        // The stairs of the cores come down in front of the bays. A bay is
+        // laid in a length of wall between them, so that no bay is recorded
+        // over a stair that stands in it.
+        let mut spans: Vec<(f64, f64)> = vec![(xa + 1.0, xb)];
+        for cx in q.cores.iter() {
+            let (ca, cb) = (*cx - 3.6, *cx - 0.1);
+            let mut cut: Vec<(f64, f64)> = Vec::new();
+            for sp in spans.iter() {
+                if cb <= sp.0 || ca >= sp.1 {
+                    cut.push(*sp);
+                    continue;
+                }
+                if sp.0 < ca {
+                    cut.push((sp.0, ca));
+                }
+                if cb < sp.1 {
+                    cut.push((cb, sp.1));
+                }
+            }
+            spans = cut;
+        }
+        for span in spans.iter() {
+        let mut x = span.0;
+        while x < span.1 - 6.0 {
             let deep = min(reach(&q.out, x + 3.0, side > 0.0) - MALL / 2.0 - 1.4, 18.0);
             if deep < 5.0 {
                 x += 6.0;
                 continue;
             }
-            let wide = min(xb - x, 16.0);
+            let wide = min(span.1 - x, 16.0);
             let name = if bays == 0 { "loading dock" } else if bays == 1 { "plant room" } else { "parking" };
             let (y0, y1) = if side > 0.0 { (MALL / 2.0 + 1.0, MALL / 2.0 + 1.0 + deep) } else { (-MALL / 2.0 - 1.0 - deep, -MALL / 2.0 - 1.0) };
             let s = m.space(name, x, y0, x + wide, y1, clear, 0.0, false);
@@ -1434,6 +1499,7 @@ fn cellar(m: &mut Model, d: &Dress, q: &Quarter, rng: &mut Rng) {
             }
             bays += 1;
             x += wide;
+        }
         }
     }
     if m.lod == 0 {
@@ -1925,13 +1991,14 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
         }
         let lb = m.space("lift lobby", *x + 3.5, sa + 0.2, *x + 6.2, sb - 2.1, clear, 0.0, false);
         way(m, hall, lb, *x + 4.8, edge, 1.25);
-        // The flight and the lift join this floor to the one below it. On the
-        // lowest floor of the block the stair is the way out.
+        // The flight and the lift join this floor to the one below it. The
+        // lowest floor of a block above the mall is joined to nothing: its
+        // stairs stand over the mall roof and are not drawn going down
+        // through the mall to the street, which is a fault of its own and is
+        // not covered up here with a door to the open air five floors up.
         if i < under.len() {
             m.link(s, under[i].0, *x + 1.7, (sa + sb) / 2.0, 1.25);
             m.link(lb, under[i].1, *x + 4.8, (sa + sb) / 2.0, 1.25);
-        } else if !down {
-            m.link(s, OUTSIDE, *x + 1.7, sa, 1.25);
         }
         here.push((s, lb));
     }

@@ -479,6 +479,10 @@ pub fn longhouse(m: &mut Model) -> f64 {
 pub fn riad(m: &mut Model) -> f64 {
     let (r, c) = (11.0, 5.2);
     let h = 3.9;
+    // The stair stands in the west room and rises to the room above it, so
+    // the floor of that room is laid round the well it comes up through.
+    let well = [-10.6, -2.7, -9.3, 2.7];
+    let mut upper: Option<usize> = None;
     for f in 0..2 {
         m.storey = f;
         let z = f as f64 * h;
@@ -492,19 +496,54 @@ pub fn riad(m: &mut Model) -> f64 {
         m.el(Kind::Slab, "floor");
         let q = c + 1.6;
         for b in [[-r, -r, r, -q], [-r, q, r, r], [-r, -q, -q, q], [q, -q, r, q]] {
+            if f == 1 && b[0] == -r && b[1] == -q {
+                // The west room, with the well of the stair left out of it.
+                m.cube(Mat::FloorStone, b[0], b[1], z - 0.2, well[0], b[3], z);
+                m.cube(Mat::FloorStone, well[2], b[1], z - 0.2, b[2], b[3], z);
+                m.cube(Mat::FloorStone, well[0], b[1], z - 0.2, well[2], well[1], z);
+                m.cube(Mat::FloorStone, well[0], well[3], z - 0.2, well[2], b[3], z);
+                continue;
+            }
             m.cube(Mat::FloorStone, b[0], b[1], z - 0.2, b[2], b[3], z);
+        }
+        if f == 0 && m.lod == 0 {
+            m.home_stair(well[0] + 0.05, well[1] + 0.1, z, h, well[2] - well[0] - 0.1);
         }
         let gal = m.space("arcade", -q, -q, q, -c, h - 0.3, 18.58, false);
         let gb = m.space("arcade", -q, c, q, q, h - 0.3, 18.58, false);
-        m.link(gal, gb, q - 0.8, 0.0, 1.6);
+        // The arcade runs right round the court. The near and far sides are
+        // joined by the strips east and west of it, not across the water, and
+        // nothing stands where the four strips meet, so the plan records
+        // those corners as open for their whole width.
+        let gw = m.space("arcade", -q, -c, -c, c, h - 0.3, 18.58, false);
+        let ge = m.space("arcade", c, -c, q, c, h - 0.3, 18.58, false);
+        for (sd, g) in [(-1.0, gw), (1.0, ge)] {
+            let x = sd * (q + c) / 2.0;
+            m.link(gal, g, x, -c, q - c);
+            m.link(g, gb, x, c, q - c);
+            if m.lod == 0 {
+                m.line(4, p2(sd * q, -c), p2(sd * c, -c), 0.0);
+                m.line(4, p2(sd * q, c), p2(sd * c, c), 0.0);
+            }
+        }
         for (i, b) in [[-r, -r, r, -q], [-r, q, r, r], [-r, -q, -q, q], [q, -q, r, q]].iter().enumerate() {
             let name = if f == 1 { "bedroom" } else { ["entrance and salon", "reception hall", "kitchen", "library"][i] };
             let s = m.space(name, b[0], b[1], b[2], b[3], h - 0.3, 18.58, f == 1 || i != 2);
             m.spaces[s].glazing = 1.7 * 2.6 * 3.0;
-            let g = if i == 1 { gb } else { gal };
-            let at = [(0.0, -q), (0.0, q), (-q, -q + 0.7), (q, -q + 0.7)][i];
+            // Each room opens on to the strip of the arcade in front of it,
+            // through the middle arch of the wall between them, which is the
+            // one that is left open.
+            let g = [gal, gb, gw, ge][i];
+            let at = [(0.0, -q), (0.0, q), (-q, 0.0), (q, 0.0)][i];
             m.link(s, g, at.0, at.1, 1.7);
             m.check("door.clear", 1.6, 0.815, false);
+            if i == 2 {
+                // The stair in this room is the way up from the storey below.
+                if let Some(low) = upper {
+                    m.link(low, s, (well[0] + well[2]) / 2.0, well[3], 1.0);
+                }
+                upper = Some(s);
+            }
             if f == 0 && i == 0 {
                 m.link(s, OUTSIDE, 0.0, -r, 1.6);
             }
