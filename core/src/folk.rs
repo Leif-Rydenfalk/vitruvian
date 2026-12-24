@@ -189,7 +189,7 @@ pub fn japanese_house(m: &mut Model) -> f64 {
     inside(m, q(7.0, 3.0), q(10.0, 3.0), 2, 5);
     inside(m, q(7.0, 4.0), q(7.0, 7.0), 4, 5);
     m.link(ids[1], ids[5], x0 + 7.0 * u, y0 + 3.5 * u, 0.88);
-    room(m, Mat::Plaster, [x0, y0, -x0, -y0], z, h, 0.12, [&shoji(w), &shoji(d), &shoji(w), &shoji(d)]);
+    room(m, Mat::Plaster, [x0, y0, -x0, -y0], z, h, 0.15, [&shoji(w), &shoji(d), &shoji(w), &shoji(d)]);
     for i in 0..4 {
         m.spaces[ids[i]].glazing = 1.62 * 2.05 * 2.0;
     }

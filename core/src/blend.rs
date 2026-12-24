@@ -11,7 +11,7 @@ use crate::math::*;
 use crate::model::*;
 use crate::planned::{deck, way};
 
-const SLAB: f64 = 0.32;
+const SLAB: f64 = 0.5;
 /// A stair and a lift or washrooms side by side.
 const TOWER: f64 = 5.2;
 
