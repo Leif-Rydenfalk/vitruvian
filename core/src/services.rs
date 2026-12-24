@@ -464,6 +464,105 @@ fn fire(m: &mut Model) {
     }
 }
 
+/// One fixture for each so many people, and after the first so many a second
+/// ratio: "1 per 25 for the first 50 and 1 per 50 for the remainder".
+fn stepped(n: f64, first: f64, a: f64, b: f64) -> f64 {
+    if n <= first {
+        n / a
+    } else {
+        first / a + (n - first) / b
+    }
+}
+
+/// What the plumbing code asks for, and what the rooms of the plan hold.
+pub struct Water {
+    pub people: f64,
+    pub wc: f64,
+    pub lav: f64,
+    pub fountain: f64,
+    /// Rooms with fixtures in them, and their floor area.
+    pub wet: usize,
+    pub area: f64,
+    /// Dwellings, counted by their entrance halls or guest rooms.
+    pub units: usize,
+    /// True where the row of table 403.1 for this use was read.
+    pub known: bool,
+}
+
+/// True of a room that holds fixtures.
+pub fn wet_room(name: &str) -> bool {
+    if name.contains("lobby") {
+        return false;
+    }
+    name.contains("bath") || name.contains("toilet") || name.contains("shower") || name == "en suite" || name == "spa" || name == "garderobe" || name == "cloakroom" || name == "washroom" || name == "latrine"
+}
+
+/// Toilets, basins and drinking fountains: what the use needs, and what
+/// the plan holds for them.
+pub fn water(m: &Model, o: Occ) -> Water {
+    let mut people = 0.0;
+    for p in load_by_storey(m).iter() {
+        people += *p;
+    }
+    let (mut wet, mut area, mut units) = (0, 0.0, 0);
+    for s in m.spaces.iter() {
+        if wet_room(&s.name) {
+            wet += 1;
+            area += s.area;
+        }
+        if s.name == "entrance hall" || s.name == "guest room" {
+            units += 1;
+        }
+    }
+    if homes(o) || o == Occ::Hotel {
+        if units == 0 {
+            units = 1;
+        }
+    }
+    // Table 403.1 divides the people in half by sex and applies each ratio to
+    // each half, then rounds the sum of the fractions up.
+    let half = people / 2.0;
+    let (wc, lav, fountain, known) = match o {
+        Occ::Business => (2.0 * stepped(half, 50.0, 25.0, 50.0), 2.0 * stepped(half, 80.0, 40.0, 80.0), people / 100.0, true),
+        Occ::School => (2.0 * half / 50.0, 2.0 * half / 50.0, people / 100.0, true),
+        Occ::Shop => (half / 500.0 + half / 750.0, 2.0 * half / 750.0, people / 1000.0, true),
+        Occ::Assembly => (half / 125.0 + half / 65.0, 2.0 * half / 200.0, people / 500.0, true),
+        Occ::Hotel | Occ::Flats | Occ::House => (units as f64, units as f64, 0.0, true),
+        _ => (0.0, 0.0, 0.0, false),
+    };
+    Water { people, wc: ceil(wc), lav: ceil(lav), fountain: ceil(fountain), wet, area, units, known }
+}
+
+/// Water: fixtures by use and by the number of people, against the wet rooms
+/// that the plan really holds.
+fn plumbing(m: &mut Model) {
+    let w = water(m, m.occ);
+    if m.stage != Stage::New {
+        return;
+    }
+    if !w.known {
+        let g = use_name(m.occ).1;
+        if m.occ != Occ::Utility {
+            m.fact("Fixtures", format!("the row of table 403.1 for group {} was not read, so the number of toilets is not checked", g));
+        }
+        return;
+    }
+    if homes(m.occ) || m.occ == Occ::Hotel {
+        m.fact("Fixtures", format!("{} dwellings, each with a toilet, a basin, a bath or shower and a kitchen sink; {} rooms hold fixtures", w.units, w.wet));
+        m.check("water.home", w.wet as f64 / w.units as f64, 1.0, false);
+        return;
+    }
+    if w.people <= 0.0 {
+        return;
+    }
+    m.fact("Fixtures", format!("{} toilets, {} basins, {} drinking fountains and a service sink, for {} people", w.wc as i64, w.lav as i64, w.fountain as i64, w.people as i64));
+    m.fact("Rooms with fixtures", format!("{} rooms, {} m2", w.wet, w.area as i64));
+    let need = w.wc + w.lav;
+    if need > 0.0 {
+        m.check("water.rooms", w.area / need, 2.0, false);
+    }
+}
+
 /// Measures the services of a finished model and says where rules do not apply.
 pub fn serve(m: &mut Model, kind: &str, group: &str) {
     let (o, s) = stated(kind, group, m);
@@ -480,4 +579,5 @@ pub fn serve(m: &mut Model, kind: &str, group: &str) {
     });
     m.check("use.group", if m.occ == Occ::None { 0.0 } else { 1.0 }, 1.0, false);
     fire(m);
+    plumbing(m);
 }

@@ -844,10 +844,13 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
             stair_c = Some((xc - x0, xc + shaft - x0, sc));
         }
         let mut entry = -1.0;
+        let mut wc_done = false;
         for i in 0..bays.len() {
             let (a, b, up) = bays[i];
             let mid = (a + b) / 2.0;
             let lobby = f == 0 && !up && a < 0.0 && b > 0.0;
+            // Every storey where people work or learn gets its toilets.
+            let wc = up && !wc_done && b - a > 4.0 && (prog == Program::Offices || prog == Program::School || prog == Program::Hospital);
             let facade_room;
             let door_x;
             if lobby {
@@ -864,11 +867,19 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
                     m.cube(Mat::Granite, b - 2.6, y0 + 2.4, z, b - 0.9, y0 + 3.0, z + 1.1);
                 }
             } else {
-                let (rooms, dx) = unit_plan(m, prog, a, b, up, c0, c1, y0, y1, z, clear, load, corridor, rng);
+                let (rooms, dx) = if wc {
+                    wc_done = true;
+                    toilet_bay(m, a, b, c1, y1, z, clear, corridor)
+                } else {
+                    unit_plan(m, prog, a, b, up, c0, c1, y0, y1, z, clear, load, corridor, rng)
+                };
                 facade_room = rooms;
                 door_x = dx;
                 if up {
                     north_doors.push(door(door_x - x0, 1.0, 2.1));
+                    if wc {
+                        north_doors.push(door(b - 0.9 - x0, 1.0, 2.1));
+                    }
                 } else {
                     south_doors.push(door(door_x - x0, 1.0, 2.1));
                 }
@@ -969,6 +980,25 @@ pub fn slab(m: &mut Model, st: &Style, prog: Program, w: f64, floors: usize, rng
         m.cube(mat, -bank / 2.0 - 1.5, c0 - 1.0, z + 0.3, bank / 2.0 + 1.5, c1 + 3.0, z + 3.2);
     }
     top
+}
+
+/// One bay of toilets, two rooms side by side off the corridor, which the
+/// plumbing code asks for in a building where people work or learn.
+pub fn toilet_bay(m: &mut Model, a: f64, b: f64, c1: f64, y1: f64, z: f64, h: f64, corridor: usize) -> (Vec<(f64, f64, usize)>, f64) {
+    let mid = (a + b) / 2.0;
+    let ta = m.space("toilets", a, c1, mid, y1, h, 0.0, false);
+    let tb = m.space("toilets", mid, c1, b, y1, h, 0.0, false);
+    way(m, corridor, ta, a + 0.9, c1, 1.0);
+    way(m, corridor, tb, b - 0.9, c1, 1.0);
+    if m.lod == 0 {
+        part(m, p2(mid, c1), p2(mid, y1), z, h, 0.12, &[]);
+        let n = max(2.0, min(6.0, ((mid - a - 0.6) / 1.4).floor())) as usize;
+        for k in 0..n {
+            m.bath(a + 0.3, c1 + 1.9 + k as f64 * 1.4, z);
+            m.bath(b - 1.6, c1 + 1.9 + k as f64 * 1.4, z);
+        }
+    }
+    (vec![(a, mid, ta), (mid, b, tb)], a + 0.9)
 }
 
 /// Splits one bay into rooms. Returns the stretches of outside wall with the
