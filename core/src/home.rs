@@ -599,18 +599,34 @@ pub fn raise(m: &mut Model, st: &Style, h: &Home, p: &Plans, rng: &mut Rng) -> f
                 let mut opens: Vec<Open> = Vec::new();
                 for g in l.gates.iter() {
                     if (g.a == i && g.b == j) || (g.a == j && g.b == i) {
+                        // The plan can move a room after it has found this
+                        // gate, so the opening goes where the wall between
+                        // the two rooms now runs, and the door is recorded
+                        // at the same place. A jamb needs 0.1 m of wall.
+                        let edge = g.w / 2.0 + 0.1;
+                        let mid = if s.hi - s.lo < g.w + 0.2 { (s.lo + s.hi) / 2.0 } else { limit(g.mid, s.lo + edge, s.hi - edge) };
                         opens.push(if g.open {
-                            void(g.mid - s.lo, g.w, 0.0, min(2.3, clear - 0.12), Top::Flat)
+                            void(mid - s.lo, g.w, 0.0, min(2.3, clear - 0.12), Top::Flat)
                         } else if h.look == Look::Medieval || h.look == Look::Roman {
-                            Open { top: Top::Segment, ..door(g.mid - s.lo, g.w, 2.05) }
+                            Open { top: Top::Segment, ..door(mid - s.lo, g.w, 2.05) }
                         } else {
-                            door(g.mid - s.lo, g.w, 2.05)
+                            door(mid - s.lo, g.w, 2.05)
                         });
                         if h.today {
                             m.check("door.clear", g.w - 0.1, 0.815, false);
                         }
-                        let (x, y) = if g.up { (g.pos, g.mid) } else { (g.mid, g.pos) };
+                        let (x, y) = if s.up { (s.pos, mid) } else { (mid, s.pos) };
                         m.link(ids[i], ids[j], x, y, g.w);
+                    }
+                }
+                // A wall takes its openings in order along it.
+                for x in 1..opens.len() {
+                    let mut y = x;
+                    while y > 0 && opens[y - 1].u > opens[y].u {
+                        let keep = opens[y - 1];
+                        opens[y - 1] = opens[y];
+                        opens[y] = keep;
+                        y -= 1;
                     }
                 }
                 if full {

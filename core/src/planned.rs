@@ -1571,6 +1571,14 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
             m.link(s, e, (kx1 + ex) / 2.0, ky0, ex - kx1);
             m.link(n, o, (kx0 - ex) / 2.0, ky1, ex - kx1);
             m.link(s, o, (kx0 - ex) / 2.0, ky0, ex - kx1);
+            // The four zones are parts of one open plate. Where two of them
+            // meet there is no wall, so the plan records the boundary as
+            // open for its whole width. Thickness is none, because nothing
+            // is built there and nothing can be carried on it.
+            for (u0, u1) in [(kx1, ex), (-ex, kx0)] {
+                m.line(4, p2(u0, ky1), p2(u1, ky1), 0.0);
+                m.line(4, p2(u0, ky0), p2(u1, ky0), 0.0);
+            }
             let hall = m.space("lift hall", kx0 + shaft, ky0, kx1 - shaft, ky1, clear, 0.0, false);
             let sa = m.space("exit stair A", kx0, ky0, kx0 + shaft, ky0 + cd1, clear, 0.0, false);
             let sb = m.space("exit stair B", kx1 - shaft, ky0, kx1, ky0 + cd1, clear, 0.0, false);
