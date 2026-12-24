@@ -1,0 +1,3 @@
+tower-joined 2807 ms
+rules 1356 ms
+worker ok

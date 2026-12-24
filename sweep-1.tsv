@@ -1,0 +1,385 @@
+type	rule	state	findings
+luxury	room.overlap	failed	2
+luxury	room.inside	passed	0
+luxury	room.area	passed	0
+luxury	wall.closed	passed	0
+luxury	door.wall	failed	6
+luxury	door.between	passed	0
+luxury	door.clear	failed	80
+luxury	room.reach	passed	0
+luxury	stair.ends	passed	0
+luxury	stair.head	failed	5
+luxury	floor.guard	passed	0
+luxury	window.wall	passed	0
+luxury	window.air	failed	1
+luxury	roof.over	passed	0
+luxury	furnish.room	failed	5
+luxury	part.stands	passed	0
+luxury	slab.bears	failed	8
+luxury	furnish.floor	failed	3
+luxury	furnish.clash	failed	359
+luxury	face.flicker	failed	556
+luxury	say.door	failed	10
+luxury	say.stair	failed	4
+luxury	say.corridor	not applicable	0
+luxury	say.height	passed	0
+siheyuan	room.overlap	passed	0
+siheyuan	room.inside	passed	0
+siheyuan	room.area	passed	0
+siheyuan	wall.closed	passed	0
+siheyuan	door.wall	passed	0
+siheyuan	door.between	passed	0
+siheyuan	door.clear	failed	46
+siheyuan	room.reach	passed	0
+siheyuan	stair.ends	passed	0
+siheyuan	stair.head	passed	0
+siheyuan	floor.guard	not applicable	0
+siheyuan	window.wall	failed	47
+siheyuan	window.air	passed	0
+siheyuan	roof.over	not applicable	0
+siheyuan	furnish.room	passed	0
+siheyuan	part.stands	passed	0
+siheyuan	slab.bears	passed	0
+siheyuan	furnish.floor	passed	0
+siheyuan	furnish.clash	failed	102
+siheyuan	face.flicker	passed	0
+siheyuan	say.door	passed	0
+siheyuan	say.stair	not applicable	0
+siheyuan	say.corridor	not applicable	0
+siheyuan	say.height	not applicable	0
+hotel	room.overlap	passed	0
+hotel	room.inside	passed	0
+hotel	room.area	passed	0
+hotel	wall.closed	passed	0
+hotel	door.wall	passed	0
+hotel	door.between	passed	0
+hotel	door.clear	failed	1430
+hotel	room.reach	passed	0
+hotel	stair.ends	passed	0
+hotel	stair.head	failed	10
+hotel	floor.guard	passed	0
+hotel	window.wall	passed	0
+hotel	window.air	passed	0
+hotel	roof.over	passed	0
+hotel	furnish.room	passed	0
+hotel	part.stands	passed	0
+hotel	slab.bears	passed	0
+hotel	furnish.floor	passed	0
+hotel	furnish.clash	failed	68
+hotel	face.flicker	failed	2406
+hotel	say.door	passed	0
+hotel	say.stair	passed	0
+hotel	say.corridor	failed	1
+hotel	say.height	passed	0
+tower-twist	room.overlap	passed	0
+tower-twist	room.inside	passed	0
+tower-twist	room.area	passed	0
+tower-twist	wall.closed	passed	0
+tower-twist	door.wall	failed	24
+tower-twist	door.between	passed	0
+tower-twist	door.clear	failed	708
+tower-twist	room.reach	passed	0
+tower-twist	stair.ends	passed	0
+tower-twist	stair.head	failed	19
+tower-twist	floor.guard	passed	0
+tower-twist	window.wall	passed	0
+tower-twist	window.air	passed	0
+tower-twist	roof.over	not applicable	0
+tower-twist	furnish.room	failed	6
+tower-twist	part.stands	passed	0
+tower-twist	slab.bears	passed	0
+tower-twist	furnish.floor	passed	0
+tower-twist	furnish.clash	failed	218
+tower-twist	face.flicker	failed	2106
+tower-twist	say.door	passed	0
+tower-twist	say.stair	passed	0
+tower-twist	say.corridor	not applicable	0
+tower-twist	say.height	passed	0
+temple-ionic	room.overlap	not applicable	0
+temple-ionic	room.inside	not applicable	0
+temple-ionic	room.area	not applicable	0
+temple-ionic	wall.closed	passed	0
+temple-ionic	door.wall	not applicable	0
+temple-ionic	door.between	not applicable	0
+temple-ionic	door.clear	not applicable	0
+temple-ionic	room.reach	not applicable	0
+temple-ionic	stair.ends	passed	0
+temple-ionic	stair.head	passed	0
+temple-ionic	floor.guard	not applicable	0
+temple-ionic	window.wall	not applicable	0
+temple-ionic	window.air	not applicable	0
+temple-ionic	roof.over	not applicable	0
+temple-ionic	furnish.room	not applicable	0
+temple-ionic	part.stands	passed	0
+temple-ionic	slab.bears	passed	0
+temple-ionic	furnish.floor	not applicable	0
+temple-ionic	furnish.clash	not applicable	0
+temple-ionic	face.flicker	passed	0
+temple-ionic	say.door	not applicable	0
+temple-ionic	say.stair	not applicable	0
+temple-ionic	say.corridor	not applicable	0
+temple-ionic	say.height	not applicable	0
+church	room.overlap	not applicable	0
+church	room.inside	not applicable	0
+church	room.area	not applicable	0
+church	wall.closed	passed	0
+church	door.wall	not applicable	0
+church	door.between	not applicable	0
+church	door.clear	not applicable	0
+church	room.reach	not applicable	0
+church	stair.ends	not applicable	0
+church	stair.head	not applicable	0
+church	floor.guard	not applicable	0
+church	window.wall	not applicable	0
+church	window.air	not applicable	0
+church	roof.over	not applicable	0
+church	furnish.room	not applicable	0
+church	part.stands	passed	0
+church	slab.bears	passed	0
+church	furnish.floor	not applicable	0
+church	furnish.clash	not applicable	0
+church	face.flicker	passed	0
+church	say.door	not applicable	0
+church	say.stair	not applicable	0
+church	say.corridor	not applicable	0
+church	say.height	not applicable	0
+palace-hall	room.overlap	not applicable	0
+palace-hall	room.inside	not applicable	0
+palace-hall	room.area	not applicable	0
+palace-hall	wall.closed	passed	0
+palace-hall	door.wall	not applicable	0
+palace-hall	door.between	not applicable	0
+palace-hall	door.clear	not applicable	0
+palace-hall	room.reach	not applicable	0
+palace-hall	stair.ends	passed	0
+palace-hall	stair.head	passed	0
+palace-hall	floor.guard	not applicable	0
+palace-hall	window.wall	not applicable	0
+palace-hall	window.air	not applicable	0
+palace-hall	roof.over	not applicable	0
+palace-hall	furnish.room	not applicable	0
+palace-hall	part.stands	passed	0
+palace-hall	slab.bears	not applicable	0
+palace-hall	furnish.floor	not applicable	0
+palace-hall	furnish.clash	not applicable	0
+palace-hall	face.flicker	passed	0
+palace-hall	say.door	not applicable	0
+palace-hall	say.stair	not applicable	0
+palace-hall	say.corridor	not applicable	0
+palace-hall	say.height	not applicable	0
+castle-ridge	room.overlap	not applicable	0
+castle-ridge	room.inside	not applicable	0
+castle-ridge	room.area	not applicable	0
+castle-ridge	wall.closed	failed	12
+castle-ridge	door.wall	not applicable	0
+castle-ridge	door.between	not applicable	0
+castle-ridge	door.clear	not applicable	0
+castle-ridge	room.reach	not applicable	0
+castle-ridge	stair.ends	failed	13
+castle-ridge	stair.head	failed	75
+castle-ridge	floor.guard	not applicable	0
+castle-ridge	window.wall	not applicable	0
+castle-ridge	window.air	not applicable	0
+castle-ridge	roof.over	not applicable	0
+castle-ridge	furnish.room	not applicable	0
+castle-ridge	part.stands	passed	0
+castle-ridge	slab.bears	passed	0
+castle-ridge	furnish.floor	passed	0
+castle-ridge	furnish.clash	failed	1
+castle-ridge	face.flicker	failed	2133
+castle-ridge	say.door	not applicable	0
+castle-ridge	say.stair	not applicable	0
+castle-ridge	say.corridor	not applicable	0
+castle-ridge	say.height	not applicable	0
+fort-star	room.overlap	not applicable	0
+fort-star	room.inside	not applicable	0
+fort-star	room.area	not applicable	0
+fort-star	wall.closed	failed	12
+fort-star	door.wall	not applicable	0
+fort-star	door.between	not applicable	0
+fort-star	door.clear	not applicable	0
+fort-star	room.reach	not applicable	0
+fort-star	stair.ends	failed	3
+fort-star	stair.head	failed	6
+fort-star	floor.guard	not applicable	0
+fort-star	window.wall	not applicable	0
+fort-star	window.air	not applicable	0
+fort-star	roof.over	not applicable	0
+fort-star	furnish.room	not applicable	0
+fort-star	part.stands	passed	0
+fort-star	slab.bears	passed	0
+fort-star	furnish.floor	not applicable	0
+fort-star	furnish.clash	not applicable	0
+fort-star	face.flicker	failed	2041
+fort-star	say.door	not applicable	0
+fort-star	say.stair	not applicable	0
+fort-star	say.corridor	not applicable	0
+fort-star	say.height	not applicable	0
+riad	room.overlap	passed	0
+riad	room.inside	passed	0
+riad	room.area	passed	0
+riad	wall.closed	passed	0
+riad	door.wall	passed	0
+riad	door.between	passed	0
+riad	door.clear	not applicable	0
+riad	room.reach	passed	0
+riad	stair.ends	passed	0
+riad	stair.head	passed	0
+riad	floor.guard	passed	0
+riad	window.wall	failed	96
+riad	window.air	passed	0
+riad	roof.over	passed	0
+riad	furnish.room	not applicable	0
+riad	part.stands	passed	0
+riad	slab.bears	passed	0
+riad	furnish.floor	not applicable	0
+riad	furnish.clash	not applicable	0
+riad	face.flicker	failed	192
+riad	say.door	passed	0
+riad	say.stair	failed	6
+riad	say.corridor	not applicable	0
+riad	say.height	passed	0
+stadium	room.overlap	not applicable	0
+stadium	room.inside	not applicable	0
+stadium	room.area	not applicable	0
+stadium	wall.closed	not applicable	0
+stadium	door.wall	not applicable	0
+stadium	door.between	not applicable	0
+stadium	door.clear	not applicable	0
+stadium	room.reach	not applicable	0
+stadium	stair.ends	not applicable	0
+stadium	stair.head	not applicable	0
+stadium	floor.guard	not applicable	0
+stadium	window.wall	not applicable	0
+stadium	window.air	not applicable	0
+stadium	roof.over	not applicable	0
+stadium	furnish.room	not applicable	0
+stadium	part.stands	passed	0
+stadium	slab.bears	passed	0
+stadium	furnish.floor	not applicable	0
+stadium	furnish.clash	not applicable	0
+stadium	face.flicker	failed	24
+stadium	say.door	not applicable	0
+stadium	say.stair	not applicable	0
+stadium	say.corridor	not applicable	0
+stadium	say.height	not applicable	0
+sky-city	room.overlap	not applicable	0
+sky-city	room.inside	not applicable	0
+sky-city	room.area	not applicable	0
+sky-city	wall.closed	not applicable	0
+sky-city	door.wall	not applicable	0
+sky-city	door.between	not applicable	0
+sky-city	door.clear	not applicable	0
+sky-city	room.reach	not applicable	0
+sky-city	stair.ends	not applicable	0
+sky-city	stair.head	not applicable	0
+sky-city	floor.guard	not applicable	0
+sky-city	window.wall	not applicable	0
+sky-city	window.air	not applicable	0
+sky-city	roof.over	not applicable	0
+sky-city	furnish.room	not applicable	0
+sky-city	part.stands	passed	0
+sky-city	slab.bears	not applicable	0
+sky-city	furnish.floor	not applicable	0
+sky-city	furnish.clash	not applicable	0
+sky-city	face.flicker	failed	17
+sky-city	say.door	not applicable	0
+sky-city	say.stair	not applicable	0
+sky-city	say.corridor	not applicable	0
+sky-city	say.height	not applicable	0
+interior-concert	room.overlap	passed	0
+interior-concert	room.inside	failed	5
+interior-concert	room.area	failed	5
+interior-concert	wall.closed	passed	0
+interior-concert	door.wall	not applicable	0
+interior-concert	door.between	passed	0
+interior-concert	door.clear	failed	4
+interior-concert	room.reach	passed	0
+interior-concert	stair.ends	failed	1
+interior-concert	stair.head	failed	4
+interior-concert	floor.guard	not applicable	0
+interior-concert	window.wall	not applicable	0
+interior-concert	window.air	not applicable	0
+interior-concert	roof.over	not applicable	0
+interior-concert	furnish.room	passed	0
+interior-concert	part.stands	passed	0
+interior-concert	slab.bears	failed	8
+interior-concert	furnish.floor	failed	77
+interior-concert	furnish.clash	failed	1111
+interior-concert	face.flicker	failed	140
+interior-concert	say.door	not applicable	0
+interior-concert	say.stair	not applicable	0
+interior-concert	say.corridor	not applicable	0
+interior-concert	say.height	not applicable	0
+village-nordic	room.overlap	not applicable	0
+village-nordic	room.inside	not applicable	0
+village-nordic	room.area	not applicable	0
+village-nordic	wall.closed	not applicable	0
+village-nordic	door.wall	not applicable	0
+village-nordic	door.between	not applicable	0
+village-nordic	door.clear	not applicable	0
+village-nordic	room.reach	not applicable	0
+village-nordic	stair.ends	passed	0
+village-nordic	stair.head	passed	0
+village-nordic	floor.guard	not applicable	0
+village-nordic	window.wall	not applicable	0
+village-nordic	window.air	not applicable	0
+village-nordic	roof.over	not applicable	0
+village-nordic	furnish.room	not applicable	0
+village-nordic	part.stands	passed	0
+village-nordic	slab.bears	passed	0
+village-nordic	furnish.floor	passed	0
+village-nordic	furnish.clash	failed	9
+village-nordic	face.flicker	failed	1023
+village-nordic	say.door	not applicable	0
+village-nordic	say.stair	not applicable	0
+village-nordic	say.corridor	not applicable	0
+village-nordic	say.height	not applicable	0
+town	room.overlap	not applicable	0
+town	room.inside	not applicable	0
+town	room.area	not applicable	0
+town	wall.closed	not applicable	0
+town	door.wall	not applicable	0
+town	door.between	not applicable	0
+town	door.clear	not applicable	0
+town	room.reach	not applicable	0
+town	stair.ends	passed	0
+town	stair.head	failed	2
+town	floor.guard	not applicable	0
+town	window.wall	not applicable	0
+town	window.air	not applicable	0
+town	roof.over	not applicable	0
+town	furnish.room	not applicable	0
+town	part.stands	passed	0
+town	slab.bears	passed	0
+town	furnish.floor	passed	0
+town	furnish.clash	failed	4
+town	face.flicker	failed	1203
+town	say.door	not applicable	0
+town	say.stair	not applicable	0
+town	say.corridor	not applicable	0
+town	say.height	not applicable	0
+art-tower	room.overlap	passed	0
+art-tower	room.inside	passed	0
+art-tower	room.area	passed	0
+art-tower	wall.closed	passed	0
+art-tower	door.wall	failed	12
+art-tower	door.between	passed	0
+art-tower	door.clear	failed	351
+art-tower	room.reach	passed	0
+art-tower	stair.ends	passed	0
+art-tower	stair.head	failed	2
+art-tower	floor.guard	passed	0
+art-tower	window.wall	passed	0
+art-tower	window.air	not applicable	0
+art-tower	roof.over	not applicable	0
+art-tower	furnish.room	passed	0
+art-tower	part.stands	passed	0
+art-tower	slab.bears	passed	0
+art-tower	furnish.floor	failed	6
+art-tower	furnish.clash	failed	65
+art-tower	face.flicker	failed	536
+art-tower	say.door	passed	0
+art-tower	say.stair	passed	0
+art-tower	say.corridor	not applicable	0
+art-tower	say.height	passed	0

@@ -1,0 +1,1589 @@
+   Compiling vitruvian v0.1.0 (/home/runner/work/vitruvian/vitruvian/core)
+warning: unnecessary parentheses around assigned value
+   --> core/src/quarter.rs:616:29
+    |
+616 |                     let y = (1.8 + 6.0 * j as f64);
+    |                             ^                    ^
+    |
+    = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default
+help: remove these parentheses
+    |
+616 -                     let y = (1.8 + 6.0 * j as f64);
+616 +                     let y = 1.8 + 6.0 * j as f64;
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:638:36
+    |
+638 |                 m.cube(d.frame, a, (deep - 0.5), z, a + 0.2, (deep), z + clear);
+    |                                    ^          ^
+    |
+help: remove these parentheses
+    |
+638 -                 m.cube(d.frame, a, (deep - 0.5), z, a + 0.2, (deep), z + clear);
+638 +                 m.cube(d.frame, a, deep - 0.5, z, a + 0.2, (deep), z + clear);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:638:62
+    |
+638 |                 m.cube(d.frame, a, (deep - 0.5), z, a + 0.2, (deep), z + clear);
+    |                                                              ^    ^
+    |
+help: remove these parentheses
+    |
+638 -                 m.cube(d.frame, a, (deep - 0.5), z, a + 0.2, (deep), z + clear);
+638 +                 m.cube(d.frame, a, (deep - 0.5), z, a + 0.2, deep, z + clear);
+    |
+
+warning: unnecessary parentheses around assigned value
+   --> core/src/quarter.rs:645:29
+    |
+645 |                     let y = (1.6 + 1.05 * k as f64);
+    |                             ^                     ^
+    |
+help: remove these parentheses
+    |
+645 -                     let y = (1.6 + 1.05 * k as f64);
+645 +                     let y = 1.6 + 1.05 * k as f64;
+    |
+
+warning: unnecessary parentheses around assigned value
+   --> core/src/quarter.rs:667:29
+    |
+667 |                     let y = (1.6 + 4.5 * j as f64);
+    |                             ^                    ^
+    |
+help: remove these parentheses
+    |
+667 -                     let y = (1.6 + 4.5 * j as f64);
+667 +                     let y = 1.6 + 4.5 * j as f64;
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:685:43
+    |
+685 |                 m.cube(Mat::DarkMetal, x, (deep - 0.6), z + 0.07, x + 1.05, (deep - 0.1), z + 1.7);
+    |                                           ^          ^
+    |
+help: remove these parentheses
+    |
+685 -                 m.cube(Mat::DarkMetal, x, (deep - 0.6), z + 0.07, x + 1.05, (deep - 0.1), z + 1.7);
+685 +                 m.cube(Mat::DarkMetal, x, deep - 0.6, z + 0.07, x + 1.05, (deep - 0.1), z + 1.7);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:685:77
+    |
+685 |                 m.cube(Mat::DarkMetal, x, (deep - 0.6), z + 0.07, x + 1.05, (deep - 0.1), z + 1.7);
+    |                                                                             ^          ^
+    |
+help: remove these parentheses
+    |
+685 -                 m.cube(Mat::DarkMetal, x, (deep - 0.6), z + 0.07, x + 1.05, (deep - 0.1), z + 1.7);
+685 +                 m.cube(Mat::DarkMetal, x, (deep - 0.6), z + 0.07, x + 1.05, deep - 0.1, z + 1.7);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:688:54
+    |
+688 |                     m.cube(Mat::Whitewash, u - 0.05, (deep - 1.1), z + 0.07, u + 0.05, (deep - 0.9), z + 0.4);
+    |                                                      ^          ^
+    |
+help: remove these parentheses
+    |
+688 -                     m.cube(Mat::Whitewash, u - 0.05, (deep - 1.1), z + 0.07, u + 0.05, (deep - 0.9), z + 0.4);
+688 +                     m.cube(Mat::Whitewash, u - 0.05, deep - 1.1, z + 0.07, u + 0.05, (deep - 0.9), z + 0.4);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:688:88
+    |
+688 |                     m.cube(Mat::Whitewash, u - 0.05, (deep - 1.1), z + 0.07, u + 0.05, (deep - 0.9), z + 0.4);
+    |                                                                                        ^          ^
+    |
+help: remove these parentheses
+    |
+688 -                     m.cube(Mat::Whitewash, u - 0.05, (deep - 1.1), z + 0.07, u + 0.05, (deep - 0.9), z + 0.4);
+688 +                     m.cube(Mat::Whitewash, u - 0.05, (deep - 1.1), z + 0.07, u + 0.05, deep - 0.9, z + 0.4);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:694:31
+    |
+694 |                 m.sofa(x, min((1.4), (2.2)), z, 1.6);
+    |                               ^   ^
+    |
+help: remove these parentheses
+    |
+694 -                 m.sofa(x, min((1.4), (2.2)), z, 1.6);
+694 +                 m.sofa(x, min(1.4, (2.2)), z, 1.6);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:694:38
+    |
+694 |                 m.sofa(x, min((1.4), (2.2)), z, 1.6);
+    |                                      ^   ^
+    |
+help: remove these parentheses
+    |
+694 -                 m.sofa(x, min((1.4), (2.2)), z, 1.6);
+694 +                 m.sofa(x, min((1.4), 2.2), z, 1.6);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:712:65
+    |
+712 |                 m.table(lerp(x0 + 1.0, x1 - 3.0, i as f64), min((0.9), (2.3)), z, 2.4, 1.1, 4);
+    |                                                                 ^   ^
+    |
+help: remove these parentheses
+    |
+712 -                 m.table(lerp(x0 + 1.0, x1 - 3.0, i as f64), min((0.9), (2.3)), z, 2.4, 1.1, 4);
+712 +                 m.table(lerp(x0 + 1.0, x1 - 3.0, i as f64), min(0.9, (2.3)), z, 2.4, 1.1, 4);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:712:72
+    |
+712 |                 m.table(lerp(x0 + 1.0, x1 - 3.0, i as f64), min((0.9), (2.3)), z, 2.4, 1.1, 4);
+    |                                                                        ^   ^
+    |
+help: remove these parentheses
+    |
+712 -                 m.table(lerp(x0 + 1.0, x1 - 3.0, i as f64), min((0.9), (2.3)), z, 2.4, 1.1, 4);
+712 +                 m.table(lerp(x0 + 1.0, x1 - 3.0, i as f64), min((0.9), 2.3), z, 2.4, 1.1, 4);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:724:51
+    |
+724 | ...   m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+    |                                         ^          ^
+    |
+help: remove these parentheses
+    |
+724 -                 m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+724 +                 m.cube(Mat::Worktop, a + 0.1, min(deep - 3.6, (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:724:65
+    |
+724 | ...   m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+    |                                                       ^          ^
+    |
+help: remove these parentheses
+    |
+724 -                 m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+724 +                 m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), deep - 3.2), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:724:103
+    |
+724 | ...   m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+    |                                                                                             ^          ^
+    |
+help: remove these parentheses
+    |
+724 -                 m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+724 +                 m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max(deep - 3.6, (deep - 3.2)), z + 1.05);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:724:117
+    |
+724 | ...   m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+    |                                                                                                           ^          ^
+    |
+help: remove these parentheses
+    |
+724 -                 m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), (deep - 3.2)), z + 1.05);
+724 +                 m.cube(Mat::Worktop, a + 0.1, min((deep - 3.6), (deep - 3.2)), z + 0.02, b - 0.1, max((deep - 3.6), deep - 3.2), z + 1.05);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:725:44
+    |
+725 |                 m.cube(Mat::Lamp, a + 0.5, (deep - 3.3), z + 2.3, b - 0.5, (deep - 3.1), z + 2.45);
+    |                                            ^          ^
+    |
+help: remove these parentheses
+    |
+725 -                 m.cube(Mat::Lamp, a + 0.5, (deep - 3.3), z + 2.3, b - 0.5, (deep - 3.1), z + 2.45);
+725 +                 m.cube(Mat::Lamp, a + 0.5, deep - 3.3, z + 2.3, b - 0.5, (deep - 3.1), z + 2.45);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:725:76
+    |
+725 |                 m.cube(Mat::Lamp, a + 0.5, (deep - 3.3), z + 2.3, b - 0.5, (deep - 3.1), z + 2.45);
+    |                                                                            ^          ^
+    |
+help: remove these parentheses
+    |
+725 -                 m.cube(Mat::Lamp, a + 0.5, (deep - 3.3), z + 2.3, b - 0.5, (deep - 3.1), z + 2.45);
+725 +                 m.cube(Mat::Lamp, a + 0.5, (deep - 3.3), z + 2.3, b - 0.5, deep - 3.1, z + 2.45);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:726:48
+    |
+726 |                 m.cube(Mat::SignBlue, a + 0.6, (deep - 3.35), z + 2.5, b - 0.6, (deep - 3.3), z + 2.85);
+    |                                                ^           ^
+    |
+help: remove these parentheses
+    |
+726 -                 m.cube(Mat::SignBlue, a + 0.6, (deep - 3.35), z + 2.5, b - 0.6, (deep - 3.3), z + 2.85);
+726 +                 m.cube(Mat::SignBlue, a + 0.6, deep - 3.35, z + 2.5, b - 0.6, (deep - 3.3), z + 2.85);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:726:81
+    |
+726 |                 m.cube(Mat::SignBlue, a + 0.6, (deep - 3.35), z + 2.5, b - 0.6, (deep - 3.3), z + 2.85);
+    |                                                                                 ^          ^
+    |
+help: remove these parentheses
+    |
+726 -                 m.cube(Mat::SignBlue, a + 0.6, (deep - 3.35), z + 2.5, b - 0.6, (deep - 3.3), z + 2.85);
+726 +                 m.cube(Mat::SignBlue, a + 0.6, (deep - 3.35), z + 2.5, b - 0.6, deep - 3.3, z + 2.85);
+    |
+
+warning: unnecessary parentheses around assigned value
+   --> core/src/quarter.rs:734:29
+    |
+734 |                     let y = (1.0 + 2.6 * j as f64);
+    |                             ^                    ^
+    |
+help: remove these parentheses
+    |
+734 -                     let y = (1.0 + 2.6 * j as f64);
+734 +                     let y = 1.0 + 2.6 * j as f64;
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:745:44
+    |
+745 |             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+    |                                            ^          ^
+    |
+help: remove these parentheses
+    |
+745 -             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+745 +             m.cube(Mat::Oak, x0 + 0.4, min(deep - 0.4, (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:745:58
+    |
+745 |             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+    |                                                          ^          ^
+    |
+help: remove these parentheses
+    |
+745 -             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+745 +             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), deep - 0.1), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:745:97
+    |
+745 |             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+    |                                                                                                 ^          ^
+    |
+help: remove these parentheses
+    |
+745 -             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+745 +             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max(deep - 0.4, (deep - 0.1)), z + 2.3);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:745:111
+    |
+745 |             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+    |                                                                                                               ^          ^
+    |
+help: remove these parentheses
+    |
+745 -             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), (deep - 0.1)), z + 2.3);
+745 +             m.cube(Mat::Oak, x0 + 0.4, min((deep - 0.4), (deep - 0.1)), z + 0.02, x1 - 0.4, max((deep - 0.4), deep - 0.1), z + 2.3);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:748:52
+    |
+748 | ...   m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (de...
+    |                                          ^           ^
+    |
+help: remove these parentheses
+    |
+748 -                 m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+748 +                 m.cube(Mat::Ceramic, x0 + 0.5, min(deep - 0.55, (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:748:67
+    |
+748 | ...   m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (de...
+    |                                                         ^           ^
+    |
+help: remove these parentheses
+    |
+748 -                 m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+748 +                 m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), deep - 0.45), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:748:124
+    |
+748 | ...   m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (de...
+    |                                                                                                                  ^           ^
+    |
+help: remove these parentheses
+    |
+748 -                 m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+748 +                 m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max(deep - 0.55, (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:748:139
+    |
+748 | ... z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+    |                                                             ^           ^
+    |
+help: remove these parentheses
+    |
+748 -                 m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), (deep - 0.45)), z + 1.1 + 0.45 * k as f64);
+748 +                 m.cube(Mat::Ceramic, x0 + 0.5, min((deep - 0.55), (deep - 0.45)), z + 0.9 + 0.45 * k as f64, x1 - 0.5, max((deep - 0.55), deep - 0.45), z + 1.1 + 0.45 * k as f64);
+    |
+
+warning: unnecessary parentheses around assigned value
+   --> core/src/quarter.rs:757:29
+    |
+757 |                     let y = (0.9 + 2.3 * j as f64);
+    |                             ^                    ^
+    |
+help: remove these parentheses
+    |
+757 -                     let y = (0.9 + 2.3 * j as f64);
+757 +                     let y = 0.9 + 2.3 * j as f64;
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:764:39
+    |
+764 | ...   m.lathe(Mat::Lamp, x, (1.3), &[(0.0, z + clear - 1.5), (0.14, z + clear - 1.35), (0.0, z + clear - 1.3)], 8, 0.0, TAU, 1);
+    |                             ^   ^
+    |
+help: remove these parentheses
+    |
+764 -                 m.lathe(Mat::Lamp, x, (1.3), &[(0.0, z + clear - 1.5), (0.14, z + clear - 1.35), (0.0, z + clear - 1.3)], 8, 0.0, TAU, 1);
+764 +                 m.lathe(Mat::Lamp, x, 1.3, &[(0.0, z + clear - 1.5), (0.14, z + clear - 1.35), (0.0, z + clear - 1.3)], 8, 0.0, TAU, 1);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:765:43
+    |
+765 |                 m.cube(d.metal, x - 0.01, (1.29), z + clear - 1.3, x + 0.01, (1.31), z + clear - 0.22);
+    |                                           ^    ^
+    |
+help: remove these parentheses
+    |
+765 -                 m.cube(d.metal, x - 0.01, (1.29), z + clear - 1.3, x + 0.01, (1.31), z + clear - 0.22);
+765 +                 m.cube(d.metal, x - 0.01, 1.29, z + clear - 1.3, x + 0.01, (1.31), z + clear - 0.22);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:765:78
+    |
+765 |                 m.cube(d.metal, x - 0.01, (1.29), z + clear - 1.3, x + 0.01, (1.31), z + clear - 0.22);
+    |                                                                              ^    ^
+    |
+help: remove these parentheses
+    |
+765 -                 m.cube(d.metal, x - 0.01, (1.29), z + clear - 1.3, x + 0.01, (1.31), z + clear - 0.22);
+765 +                 m.cube(d.metal, x - 0.01, (1.29), z + clear - 1.3, x + 0.01, 1.31, z + clear - 0.22);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:789:51
+    |
+789 | ...   m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep -...
+    |                                         ^          ^
+    |
+help: remove these parentheses
+    |
+789 -                 m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+789 +                 m.cube(Mat::Fabric, x0 + 0.3, min(deep - 0.4, (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:789:65
+    |
+789 | ...   m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep -...
+    |                                                       ^          ^
+    |
+help: remove these parentheses
+    |
+789 -                 m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+789 +                 m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), deep - 0.3), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:789:121
+    |
+789 | ...   m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep -...
+    |                                                                                                               ^          ^
+    |
+help: remove these parentheses
+    |
+789 -                 m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+789 +                 m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max(deep - 0.4, (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+    |
+
+warning: unnecessary parentheses around function argument
+   --> core/src/quarter.rs:789:135
+    |
+789 | ...), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+    |                                                              ^          ^
+    |
+help: remove these parentheses
+    |
+789 -                 m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), (deep - 0.3)), z + 0.9 + 0.5 * k as f64);
+789 +                 m.cube(Mat::Fabric, x0 + 0.3, min((deep - 0.4), (deep - 0.3)), z + 0.55 + 0.5 * k as f64, x1 - 0.3, max((deep - 0.4), deep - 0.3), z + 0.9 + 0.5 * k as f64);
+    |
+
+warning: unnecessary parentheses around assigned value
+   --> core/src/quarter.rs:798:29
+    |
+798 |                     let y = (2.6 + 2.8 * j as f64);
+    |                             ^                    ^
+    |
+help: remove these parentheses
+    |
+798 -                     let y = (2.6 + 2.8 * j as f64);
+798 +                     let y = 2.6 + 2.8 * j as f64;
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:826:43
+    |
+826 |             m.cube(Mat::Screen, tx + 0.6, (1.2), z + 1.02, tx + 0.95, (1.25), z + 1.35);
+    |                                           ^   ^
+    |
+help: remove these parentheses
+    |
+826 -             m.cube(Mat::Screen, tx + 0.6, (1.2), z + 1.02, tx + 0.95, (1.25), z + 1.35);
+826 +             m.cube(Mat::Screen, tx + 0.6, 1.2, z + 1.02, tx + 0.95, (1.25), z + 1.35);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:826:71
+    |
+826 |             m.cube(Mat::Screen, tx + 0.6, (1.2), z + 1.02, tx + 0.95, (1.25), z + 1.35);
+    |                                                                       ^    ^
+    |
+help: remove these parentheses
+    |
+826 -             m.cube(Mat::Screen, tx + 0.6, (1.2), z + 1.02, tx + 0.95, (1.25), z + 1.35);
+826 +             m.cube(Mat::Screen, tx + 0.6, (1.2), z + 1.02, tx + 0.95, 1.25, z + 1.35);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:832:47
+    |
+832 |                 m.cube(Mat::Plaster, x + 0.3, (0.55), z + 0.45, x + 0.5, (0.75), z + 1.9);
+    |                                               ^    ^
+    |
+help: remove these parentheses
+    |
+832 -                 m.cube(Mat::Plaster, x + 0.3, (0.55), z + 0.45, x + 0.5, (0.75), z + 1.9);
+832 +                 m.cube(Mat::Plaster, x + 0.3, 0.55, z + 0.45, x + 0.5, (0.75), z + 1.9);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:832:74
+    |
+832 |                 m.cube(Mat::Plaster, x + 0.3, (0.55), z + 0.45, x + 0.5, (0.75), z + 1.9);
+    |                                                                          ^    ^
+    |
+help: remove these parentheses
+    |
+832 -                 m.cube(Mat::Plaster, x + 0.3, (0.55), z + 0.45, x + 0.5, (0.75), z + 1.9);
+832 +                 m.cube(Mat::Plaster, x + 0.3, (0.55), z + 0.45, x + 0.5, 0.75, z + 1.9);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:834:47
+    |
+834 |                 m.cube(Mat::Fabric, x + 0.18, (0.45), z + 1.0, x + 0.62, (0.85), z + 1.65);
+    |                                               ^    ^
+    |
+help: remove these parentheses
+    |
+834 -                 m.cube(Mat::Fabric, x + 0.18, (0.45), z + 1.0, x + 0.62, (0.85), z + 1.65);
+834 +                 m.cube(Mat::Fabric, x + 0.18, 0.45, z + 1.0, x + 0.62, (0.85), z + 1.65);
+    |
+
+warning: unnecessary parentheses around method argument
+   --> core/src/quarter.rs:834:74
+    |
+834 |                 m.cube(Mat::Fabric, x + 0.18, (0.45), z + 1.0, x + 0.62, (0.85), z + 1.65);
+    |                                                                          ^    ^
+    |
+help: remove these parentheses
+    |
+834 -                 m.cube(Mat::Fabric, x + 0.18, (0.45), z + 1.0, x + 0.62, (0.85), z + 1.65);
+834 +                 m.cube(Mat::Fabric, x + 0.18, (0.45), z + 1.0, x + 0.62, 0.85, z + 1.65);
+    |
+
+warning: value assigned to `peak` is never read
+   --> core/src/arcology.rs:217:20
+    |
+217 |     let mut peak = (p3(0.0, 0.0, h), r * 0.2);
+    |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+275 |             peak = (p3(0.0, 0.0, h), fat * 3.0);
+    |             ----------------------------------- `peak` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `i`
+   --> core/src/chamber.rs:332:17
+    |
+332 |             for i in 0..26 {
+    |                 ^ help: if this is intentional, prefix it with an underscore: `_i`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `i`
+   --> core/src/chamber.rs:368:25
+    |
+368 |                     for i in 0..12 {
+    |                         ^ help: if this is intentional, prefix it with an underscore: `_i`
+
+warning: variable does not need to be mutable
+   --> core/src/folk.rs:177:13
+    |
+177 |     let mut inside = |m: &mut Model, a: V2, b: V2, i: usize, j: usize| {
+    |         ----^^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `x`
+   --> core/src/keep.rs:156:14
+    |
+156 |         let (x, y, r) = (x * k, y * k, r * k);
+    |              ^ help: if this is intentional, prefix it with an underscore: `_x`
+
+warning: variable does not need to be mutable
+   --> core/src/kit.rs:584:17
+    |
+584 |         let mut ring = |md: &mut Model, out: f64, z0: f64, z1: f64| {
+    |             ----^^^^
+    |             |
+    |             help: remove this `mut`
+
+warning: value assigned to `free` is never read
+   --> core/src/blend.rs:219:13
+    |
+219 |             free -= l;
+    |             ^^^^^^^^^
+    |
+    = help: maybe it is overwritten before being read?
+
+warning: value assigned to `door_x` is never read
+   --> core/src/planned.rs:905:17
+    |
+905 |                 door_x = mid;
+    |                 ^^^^^^^^^^^^
+    |
+    = help: maybe it is overwritten before being read?
+
+warning: unused variable: `d`
+   --> core/src/quarter.rs:940:24
+    |
+940 | fn core(m: &mut Model, d: &Dress, x: f64, side: f64, z: f64, clear: f64, rise: f64, top: bool, down: bool, front: bool, mall: usize...
+    |                        ^ help: if this is intentional, prefix it with an underscore: `_d`
+
+warning: variable does not need to be mutable
+   --> core/src/site.rs:260:13
+    |
+260 |     let mut band = |m: &mut Model, mat: Mat, v0: f64, v1: f64, z: f64, dash: usize| {
+    |         ----^^^^
+    |         |
+    |         help: remove this `mut`
+
+warning: function `pew` is never used
+   --> core/src/court.rs:314:4
+    |
+314 | fn pew(m: &mut Model, x: f64, y: f64, z: f64, w: f64) {
+    |    ^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `DGATE` is never used
+    --> core/src/dread.rs:1170:7
+     |
+1170 | const DGATE: usize = 6;
+     |       ^^^^^
+
+warning: constant `SHAFT` is never used
+   --> core/src/quarter.rs:166:7
+    |
+166 | const SHAFT: f64 = 3.1;
+    |       ^^^^^
+
+warning: fields `room` and `back` are never read
+   --> core/src/quarter.rs:380:5
+    |
+373 | struct Unit {
+    |        ---- fields in this struct
+...
+380 |     room: usize,
+    |     ^^^^
+381 |     /// Whether a door at the back reaches the service corridor.
+382 |     back: bool,
+    |     ^^^^
+
+warning: `vitruvian` (lib) generated 59 warnings (run `cargo fix --lib -p vitruvian` to apply 52 suggestions)
+    Finished `release` profile [optimized] target(s) in 46.08s
+     Running `target/release/examples/sweep 5 8`
+Share 5 of the sweep: 90 builds over 16 types
+
+Rules, by their number in the matrix:
+   0 room.overlap     Two rooms on one storey do not share floor
+   1 room.inside      Every room lies within the walls of its storey
+   2 room.area        The area recorded for a room is the area of its corners
+   3 wall.closed      The outside walls close the storey
+   4 door.wall        Every door sits in a wall opening of its storey
+   5 door.between     Every door lies between the two rooms it names
+   6 door.clear       Floor is kept clear in front of a door on both sides
+   7 room.reach       Every room can be reached from outside
+   8 stair.ends       A stair lands on real floor at both ends
+   9 stair.head       Headroom over a stair is at least 2.032 m
+  10 floor.guard      A hole in a floor has a guard round it
+  11 window.wall      A window sits in an outside wall
+  12 window.air       A window looks at open air, not at a wall within 1.5 m
+  13 roof.over        Every room on the top storey has a roof over it
+  14 furnish.room     Furniture stands inside a room
+  15 part.stands      Every solid part rests on the ground or on another part
+  16 slab.bears       A slab has something under its edges and its middle
+  17 furnish.floor    Furniture that does not hang stands on a floor
+  18 furnish.clash    Furniture does not cut a wall or other furniture
+  19 face.flicker     No two large faces of different parts lie in one plane and overlap
+  20 say.door         The door width recorded is the opening measured in the plan
+  21 say.stair        The riser recorded is the riser measured on the treads
+  22 say.corridor     The corridor width recorded is the width of the corridor rooms
+  23 say.height       The storey height recorded is the step between storey levels
+
+. passed   F failed, a fault   w failed, a warning   n failed, a note
+- not applicable   ? never checked   'ran' counts the rules that said anything
+
+                                11111111112222  ran
+                      012345678901234567890123
+hall-house            ......w..w...-...ww..w-.   22  55 ms built, 12 ms measured
+pavilion              ---.-----------.n--n---.    5  1 ms built, 2 ms measured
+tower                 ....F.w..w..w-....wn..-w   22  16046 ms built, 2312 ms measured
+tower-triangle        ....F.w..w...-w...wn..-.   22  754 ms built, 1391 ms measured
+aqueduct              ---.-----------.---.----    3  1 ms built, 8 ms measured
+shikhara              --------..-----.---.----    4  2 ms built, 5 ms measured
+castle                ---.-----------..--n----    4  3 ms built, 8 ms measured
+mosque-court          ---w----.w-----....n----    8  122 ms built, 23 ms measured
+trullo                ---------------.--------    1  1 ms built, 1 ms measured
+geodesic              ---------------..--.----    3  2 ms built, 5 ms measured
+bridge-city           ---------------..-.n----    4  21 ms built, 13 ms measured
+interior              .Fww-.w....---.F.ww.-.-.   18  43 ms built, 48 ms measured
+interior-metro        ...w-.w.------...w..----   13  15 ms built, 4 ms measured
+village-african       ---------------.--------    1  22 ms built, 9 ms measured
+dark-citadel          ...w.Fw...Fwww.Fnwwn..-.   23  3671 ms built, 668 ms measured
+composed              --------.w-----Fn..n----    7  1377 ms built, 53 ms measured
+
+The inspector took 7 ms in the middle and 2312 ms at worst, 9469 ms over 90 builds
+
+Rule                 types passed  failed  not applicable  never checked  findings
+room.overlap                6       0              10              0         0
+room.inside                 5       1              10              0         1
+room.area                   5       1              10              0        21
+wall.closed                 6       4               6              0       579
+door.wall                   2       2              12              0        52
+door.between                5       1              10              0        68
+door.clear                  0       6              10              0      3454
+room.reach                  6       0              10              0         0
+stair.ends                  8       0               8              0         0
+stair.head                  3       5               8              0        64
+floor.guard                 4       1              11              0       305
+window.wall                 3       1              12              0         9
+window.air                  2       2              12              0       102
+roof.over                   0       1              15              0         9
+furnish.room                5       1              10              0         7
+part.stands                13       3               0              0       335
+slab.bears                  9       3               4              0        33
+furnish.floor               4       4               8              0        66
+furnish.clash               4       5               7              0      3649
+face.flicker                6       8               2              0      7217
+say.door                    4       0              12              0         0
+say.stair                   4       1              11              0         4
+say.corridor                0       0              16              0         0
+say.height                  5       1              10              0         1
+
+Findings:
+  kind=aqueduct;seed=1
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=aqueduct;seed=2;floors=4
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=aqueduct;seed=3;floors=14
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=aqueduct;seed=4
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=aqueduct;seed=5;floors=8
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=aqueduct;seed=6;floors=4
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=bridge-city;seed=1
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=bridge-city;seed=2;floors=6;width=60
+    note face.flicker storey 0 bridge houses and deck: two faces lie at one height, 12.60 m2 of them over each other (12.60 m2) at -15.94 -8.64 6.99
+    note face.flicker storey 0 bridge houses and deck: two faces lie at one height, 12.60 m2 of them over each other (12.60 m2) at -15.94 8.64 6.99
+    where face.flicker (4): bridge houses and deck x2, deck and bridge houses x2,
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=bridge-city;seed=3;floors=60;width=420
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=bridge-city;seed=4
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=bridge-city;seed=5;floors=14;width=60
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=bridge-city;seed=6;floors=6;width=420
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=castle;seed=1
+    note face.flicker storey 0 wall and floor: two faces lie at one height, 2.08 m2 of them over each other (2.08 m2) at -6.56 5.44 6.25
+    note face.flicker storey 0 wall and floor: two faces lie at one height, 2.08 m2 of them over each other (2.08 m2) at -6.56 5.44 6.25
+    where face.flicker (8): wall and floor x8,
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=castle;seed=2;width=28
+    note face.flicker storey 0 wall and floor: two faces lie at one height, 1.42 m2 of them over each other (1.42 m2) at -4.89 4.14 6.25
+    note face.flicker storey 0 wall and floor: two faces lie at one height, 1.42 m2 of them over each other (1.42 m2) at -4.89 4.14 6.25
+    where face.flicker (8): wall and floor x8,
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=castle;seed=3;width=60
+    note face.flicker storey 0 wall and floor: two faces lie at one height, 3.55 m2 of them over each other (3.55 m2) at -10.22 8.30 6.25
+    note face.flicker storey 0 wall and floor: two faces lie at one height, 3.55 m2 of them over each other (3.55 m2) at -10.22 8.30 6.25
+    where face.flicker (8): wall and floor x8,
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=castle;seed=4
+    note face.flicker storey 0 wall and floor: two faces lie at one height, 2.08 m2 of them over each other (2.08 m2) at -6.56 5.44 6.25
+    note face.flicker storey 0 wall and floor: two faces lie at one height, 2.08 m2 of them over each other (2.08 m2) at -6.56 5.44 6.25
+    where face.flicker (8): wall and floor x8,
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=castle;seed=5;width=28
+    note face.flicker storey 0 wall and floor: two faces lie at one height, 1.42 m2 of them over each other (1.42 m2) at -4.89 4.14 6.25
+    note face.flicker storey 0 wall and floor: two faces lie at one height, 1.42 m2 of them over each other (1.42 m2) at -4.89 4.14 6.25
+    where face.flicker (8): wall and floor x8,
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=castle;seed=6;width=60
+    note face.flicker storey 0 wall and floor: two faces lie at one height, 3.55 m2 of them over each other (3.55 m2) at -10.22 8.30 6.25
+    note face.flicker storey 0 wall and floor: two faces lie at one height, 3.55 m2 of them over each other (3.55 m2) at -10.22 8.30 6.25
+    where face.flicker (8): wall and floor x8,
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=composed;seed=1
+    warn stair.head storey 0 steps: 0.60 m of headroom under the podium over the treads, and 2.032 m is asked for (1.43 m) at -29.68 -123.34 3.00
+    FAULT part.stands storey 0 sky deck: this part floats 1.13 m above anything under it (1.13 m) at 77.13 -40.08 241.73
+    FAULT part.stands storey 0 guard: this part floats 0.93 m above anything under it (0.93 m) at 19.73 141.86 1.05
+    note slab.bears storey 0 entrance ramp: 4 of five places under this slab have nothing beneath them (4.00 places) at -106.20 -71.68 -0.10
+    note slab.bears storey 0 canopy: 4 of five places under this slab have nothing beneath them (4.00 places) at -106.20 -70.78 2.90
+    note face.flicker storey 0 plinth and plinth: two faces lie at one height, 58.92 m2 of them over each other (58.92 m2) at 120.75 -142.84 0.05
+    note face.flicker storey 0 plinth and plinth: two faces lie at one height, 20.61 m2 of them over each other (20.61 m2) at 120.75 -138.91 0.05
+    where part.stands (8): upper wall x4, sky deck x1, guard x1, roof x1, fascia x1,
+    where slab.bears (5): cantilevered terrace x2, entrance ramp x1, canopy x1, sky deck x1,
+    where face.flicker (8): plinth and plinth x8,
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=composed;seed=2;width=2
+    note slab.bears storey 0 entrance ramp: 4 of five places under this slab have nothing beneath them (4.00 places) at 0.00 -15.76 -0.10
+    note slab.bears storey 0 canopy: 4 of five places under this slab have nothing beneath them (4.00 places) at 0.00 -16.66 2.90
+    note face.flicker storey 0 wall and floor finish: two faces lie at one height, 1.17 m2 of them over each other (1.17 m2) at 2.38 22.39 3.30
+    note face.flicker storey 0 wall and floor finish: two faces lie at one height, 1.14 m2 of them over each other (1.14 m2) at 2.38 22.36 3.30
+    where face.flicker (8): wall and floor finish x8,
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=composed;seed=3;width=30
+    warn stair.head storey 0 steps: 1.65 m of headroom under the steps over the treads, and 2.032 m is asked for (0.38 m) at -222.00 -105.44 1.80
+    FAULT part.stands storey 0 roof: this part floats 2.06 m above anything under it (2.06 m) at -249.68 -162.61 6.45
+    FAULT part.stands storey 0 fascia: this part floats 2.04 m above anything under it (2.04 m) at -249.68 -162.61 6.43
+    note face.flicker storey 0 floor finish and floor finish: two faces lie at one height, 1.73 m2 of them over each other (1.73 m2) at -80.11 -166.33 0.35
+    note face.flicker storey 0 floor finish and floor finish: two faces lie at one height, 2.24 m2 of them over each other (2.24 m2) at -80.19 -166.33 0.35
+    where part.stands (8): upper wall x6, roof x1, fascia x1,
+    where face.flicker (8): floor finish and floor finish x4, wall and floor finish x3, soffit and soffit x1,
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=dark-citadel;seed=1
+    warn wall.closed storey 0 wall end: a wall ends at 86.65 54.80 and the nearest other wall is 1.55 m away (1.55 m) at 86.65 54.80 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 86.55 61.20 and the nearest other wall is 2.80 m away (2.80 m) at 86.55 61.20 0.00
+    warn door.clear storey 1 door from gallery: brazier stands 0.17 m into the floor kept clear at this door (0.17 m) at -5.50 56.06 149.30
+    warn door.clear storey 1 door from gallery: brazier stands 0.17 m into the floor kept clear at this door (0.17 m) at 13.52 56.06 149.30
+    FAULT floor.guard storey 1 cloakroom: the floor is open here and no guard stands at the edge (23.04 m2) at -22.20 45.15 149.30
+    FAULT floor.guard storey 2 cloakroom: the floor is open here and no guard stands at the edge (23.04 m2) at -22.20 45.15 154.10
+    warn window.air storey 0 window: a wall stands about 1.20 m in front of this window (0.30 m) at 51.99 51.70 144.50
+    warn window.air storey 0 window: a wall stands about 1.20 m in front of this window (0.30 m) at 55.64 51.70 144.50
+    warn roof.over storey 4 trophy room: 16 of 16 places in this room have open sky above (123.30 m2) at -17.40 54.80 163.70
+    FAULT part.stands storey 2 added column: this part floats 0.30 m above anything under it (0.30 m) at -22.20 -13.54 154.10
+    FAULT part.stands storey 1 added column: this part floats 0.30 m above anything under it (0.30 m) at -22.20 -13.54 149.30
+    note slab.bears storey 4 roof pavilion: 4 of five places under this slab have nothing beneath them (4.00 places) at 81.95 59.30 171.60
+    note slab.bears storey 4 roof pavilion: 4 of five places under this slab have nothing beneath them (4.00 places) at -17.80 25.51 171.60
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into barrel (0.11 m) at 2.49 63.60 144.96
+    warn furnish.clash storey 0 fireplace: this cuts 0.26 m into fire (0.26 m) at 13.89 59.35 144.75
+    warn furnish.floor storey 0 tapestry: no piece of this stands on a floor, and the nearest floor below is 1.22 m down (1.22 m) at 80.99 59.39 145.73
+    warn furnish.floor storey 1 candelabra: no piece of this stands on a floor, and the nearest floor below is 0.81 m down (0.81 m) at 59.01 58.71 150.45
+    note face.flicker storey 0 curtain wall and curtain wall: two faces lie at one height, 2.30 m2 of them over each other (2.30 m2) at 166.32 0.03 54.40
+    note face.flicker storey 0 curtain wall and curtain wall: two faces lie at one height, 2.07 m2 of them over each other (2.07 m2) at 164.25 0.03 54.40
+    where wall.closed (8): wall end x8,
+    where door.clear (4): door from gallery x4,
+    where floor.guard (8): cloakroom x3, entry x2, study x2, wardrobe x1,
+    where window.air (8): window x8,
+    where part.stands (8): added column x8,
+    where furnish.clash (8): curtains x2, wine rack x2, shelving x2, fireplace x1, dresser x1,
+    where furnish.floor (4): candelabra x2, tapestry x1, food x1,
+    where face.flicker (8): curtain wall and curtain wall x8,
+    longest way out: 64.7 m from bedroom on storey 4
+  kind=dark-citadel;seed=2;floors=3;width=180
+    warn wall.closed storey 0 wall end: a wall ends at 46.05 31.80 and the nearest other wall is 1.55 m away (1.55 m) at 46.05 31.80 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 45.95 38.20 and the nearest other wall is 2.80 m away (2.80 m) at 45.95 38.20 0.00
+    warn door.clear storey 1 door from gallery: pew stands 0.12 m into the floor kept clear at this door (0.12 m) at 10.61 33.09 81.30
+    warn door.clear storey 1 door from gallery: dresser stands 0.27 m into the floor kept clear at this door (0.27 m) at 13.86 32.36 81.30
+    FAULT door.between storey 0 door guard hall to gallery: 0.40 m from guard hall and 8.14 m from gallery (8.14 m) at -12.00 -37.75 76.50
+    FAULT door.between storey 0 door guard hall to gallery: 0.40 m from guard hall and 6.24 m from gallery (6.24 m) at -6.05 -31.80 76.50
+    FAULT floor.guard storey 1 gallery: the floor is open here and no guard stands at the edge (162.74 m2) at -10.45 0.00 81.30
+    FAULT floor.guard storey 1 cloakroom: the floor is open here and no guard stands at the edge (23.04 m2) at -16.80 22.15 81.30
+    warn window.air storey 0 window: a wall stands about 0.30 m in front of this window (1.20 m) at -0.82 28.70 76.50
+    warn window.air storey 0 window: a wall stands about 0.30 m in front of this window (1.20 m) at 2.93 28.70 76.50
+    warn window.wall storey 0 window: this window has a room on both sides (1.00 window) at -9.02 -25.85 76.50
+    warn window.wall storey 0 window: this window has a room on both sides (1.00 window) at -11.01 -25.85 76.50
+    warn roof.over storey 2 music room: 10 of 16 places in this room have open sky above (123.30 m2) at -12.00 31.80 86.10
+    warn roof.over storey 2 music room: 16 of 16 places in this room have open sky above (123.30 m2) at -12.00 -31.80 86.10
+    FAULT part.stands storey 2 spiked parapet: this part floats 1.75 m above anything under it (1.75 m) at 19.80 -11.70 126.42
+    FAULT part.stands storey 2 spiked parapet: this part floats 1.75 m above anything under it (1.75 m) at 19.80 11.70 126.42
+    note slab.bears storey 2 roof pavilion: 4 of five places under this slab have nothing beneath them (4.00 places) at 41.35 36.30 94.00
+    note slab.bears storey 2 roof pavilion: 3 of five places under this slab have nothing beneath them (3.00 places) at -12.40 12.17 94.00
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into barrel (0.11 m) at 2.57 40.60 76.99
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into barrel (0.11 m) at 3.71 40.60 76.96
+    warn furnish.floor storey 0 torch: no piece of this stands on a floor, and the nearest floor below is 1.96 m down (1.96 m) at 15.31 33.52 78.47
+    warn furnish.floor storey 0 tapestry: no piece of this stands on a floor, and the nearest floor below is 1.22 m down (1.22 m) at 32.39 32.11 77.73
+    note face.flicker storey 0 curtain wall and curtain wall: two faces lie at one height, 1.61 m2 of them over each other (1.61 m2) at -82.09 29.53 28.80
+    note face.flicker storey 0 curtain wall and curtain wall: two faces lie at one height, 1.69 m2 of them over each other (1.69 m2) at -82.04 29.53 28.80
+    where wall.closed (8): wall end x8,
+    where door.between (6): door guard hall to gallery x2, door map room to gallery x2, door music room to gallery x2,
+    where floor.guard (4): cloakroom x3, gallery x1,
+    where window.air (8): window x8,
+    where window.wall (8): window x8,
+    where part.stands (5): added column x3, spiked parapet x2,
+    where slab.bears (3): roof pavilion x3,
+    where furnish.clash (8): curtains x5, fireplace x1, dresser x1, chandelier x1,
+    where furnish.floor (6): tapestry x2, candelabra x2, torch x1, food x1,
+    where face.flicker (8): curtain wall and curtain wall x8,
+    longest way out: 35 m from store on storey 0
+  kind=dark-citadel;seed=3;floors=7;width=560
+    warn wall.closed storey 0 wall end: a wall ends at 110.85 64.40 and the nearest other wall is 1.07 m away (1.07 m) at 110.85 64.40 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 12.35 64.40 and the nearest other wall is 2.93 m away (2.93 m) at 12.35 64.40 0.00
+    warn door.clear storey 0 door from gallery: plant stands 0.17 m into the floor kept clear at this door (0.17 m) at 66.78 55.30 142.80
+    warn door.clear storey 1 door from gallery: dresser stands 0.28 m into the floor kept clear at this door (0.28 m) at 20.11 55.36 147.60
+    FAULT door.between storey 0 door winter garden to gallery: 0.40 m from winter garden and 8.14 m from gallery (8.14 m) at 6.80 -60.75 142.80
+    FAULT door.between storey 0 door winter garden to gallery: 0.40 m from winter garden and 6.24 m from gallery (6.24 m) at 12.75 -54.80 142.80
+    FAULT floor.guard storey 1 cloakroom: the floor is open here and no guard stands at the edge (23.04 m2) at 2.00 45.15 147.60
+    FAULT floor.guard storey 2 cloakroom: the floor is open here and no guard stands at the edge (23.04 m2) at 2.00 45.15 152.40
+    warn roof.over storey 6 map room: 10 of 16 places in this room have open sky above (123.30 m2) at 6.80 54.80 171.60
+    warn roof.over storey 6 map room: 10 of 16 places in this room have open sky above (123.30 m2) at 6.80 -54.80 171.60
+    FAULT part.stands storey 0 spire: this part floats 0.78 m above anything under it (0.78 m) at 270.01 0.00 156.97
+    FAULT part.stands storey 0 spire: this part floats 0.78 m above anything under it (0.78 m) at 206.42 173.21 177.97
+    note slab.bears storey 6 roof pavilion: 3 of five places under this slab have nothing beneath them (3.00 places) at -1.80 25.51 179.50
+    note slab.bears storey 6 roof pavilion: 3 of five places under this slab have nothing beneath them (3.00 places) at 55.13 -59.30 179.50
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into barrel (0.11 m) at 18.33 63.60 143.26
+    warn furnish.clash storey 0 fireplace: this cuts 0.26 m into fire (0.26 m) at 29.72 59.35 143.05
+    note face.flicker storey 0 curtain wall and curtain wall: two faces lie at one height, 1.92 m2 of them over each other (1.92 m2) at 270.01 0.01 89.60
+    note face.flicker storey 0 curtain wall and curtain wall: two faces lie at one height, 1.82 m2 of them over each other (1.82 m2) at 267.83 0.01 89.60
+    where wall.closed (8): wall end x8,
+    where door.clear (5): door from gallery x5,
+    where door.between (8): door winter garden to gallery x2, door trophy room to gallery x2, door observatory to gallery x2, door gallery hall to gallery x2,
+    where floor.guard (8): cloakroom x3, entry x3, study x2,
+    where part.stands (8): spire x8,
+    where furnish.clash (8): curtains x2, wine rack x2, shelving x2, fireplace x1, dresser x1,
+    where face.flicker (8): curtain wall and curtain wall x8,
+    longest way out: 64.7 m from bedroom on storey 3
+  kind=dark-citadel;seed=4
+    warn wall.closed storey 0 wall end: a wall ends at 86.65 54.80 and the nearest other wall is 1.55 m away (1.55 m) at 86.65 54.80 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 86.55 61.20 and the nearest other wall is 2.80 m away (2.80 m) at 86.55 61.20 0.00
+    warn door.clear storey 0 door from gallery: plant stands 0.17 m into the floor kept clear at this door (0.17 m) at 44.86 55.25 115.60
+    warn door.clear storey 0 door from gallery: plant stands 0.17 m into the floor kept clear at this door (0.17 m) at 63.49 55.66 115.60
+    FAULT door.between storey 0 door guard hall to gallery: 0.40 m from guard hall and 8.14 m from gallery (8.14 m) at -17.40 -60.75 115.60
+    FAULT door.between storey 0 door guard hall to gallery: 0.40 m from guard hall and 6.24 m from gallery (6.24 m) at -11.45 -54.80 115.60
+    FAULT floor.guard storey 1 cloakroom: the floor is open here and no guard stands at the edge (23.04 m2) at -22.20 45.15 120.40
+    FAULT floor.guard storey 2 cloakroom: the floor is open here and no guard stands at the edge (23.04 m2) at -22.20 45.15 125.20
+    warn roof.over storey 4 trophy room: 16 of 16 places in this room have open sky above (123.30 m2) at -17.40 54.80 134.80
+    warn roof.over storey 4 trophy room: 16 of 16 places in this room have open sky above (123.30 m2) at -17.40 -54.80 134.80
+    FAULT part.stands storey 4 tower: this part floats 214.49 m above anything under it (214.49 m) at 37.40 0.00 119.16
+    FAULT part.stands storey 4 spiked parapet: this part floats 3.32 m above anything under it (3.32 m) at 37.40 -22.10 216.99
+    note slab.bears storey 4 roof pavilion: 4 of five places under this slab have nothing beneath them (4.00 places) at 81.95 59.30 142.70
+    note slab.bears storey 4 roof pavilion: 4 of five places under this slab have nothing beneath them (4.00 places) at -17.80 25.51 142.70
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into barrel (0.11 m) at 1.35 63.60 116.10
+    warn furnish.clash storey 0 wine rack: this cuts 0.14 m into torch (0.14 m) at -5.98 56.52 117.45
+    warn furnish.floor storey 0 tapestry: no piece of this stands on a floor, and the nearest floor below is 1.22 m down (1.22 m) at 54.17 55.11 116.83
+    warn furnish.floor storey 0 tapestry: no piece of this stands on a floor, and the nearest floor below is 1.22 m down (1.22 m) at 80.99 59.39 116.83
+    note face.flicker storey 0 curtain wall and curtain wall: two faces lie at one height, 2.62 m2 of them over each other (2.62 m2) at 29.02 165.03 54.40
+    note face.flicker storey 0 curtain wall and curtain wall: two faces lie at one height, 1.33 m2 of them over each other (1.33 m2) at 29.02 163.69 54.40
+    where wall.closed (8): wall end x8,
+    where door.clear (6): door from gallery x6,
+    where door.between (8): door guard hall to gallery x2, door map room to gallery x2, door music room to gallery x2, door winter garden to gallery x2,
+    where floor.guard (8): cloakroom x3, entry x2, wardrobe x2, study x1,
+    where part.stands (8): added column x5, spiked parapet x2, tower x1,
+    where slab.bears (3): roof pavilion x3,
+    where furnish.clash (8): curtains x2, wine rack x2, shelving x2, fireplace x1, dresser x1,
+    where furnish.floor (5): tapestry x2, candelabra x2, food x1,
+    where face.flicker (8): curtain wall and curtain wall x8,
+    longest way out: 64.7 m from bedroom on storey 3
+  kind=dark-citadel;seed=5;floors=5;width=180
+    warn wall.closed storey 0 wall end: a wall ends at 46.05 31.80 and the nearest other wall is 1.55 m away (1.55 m) at 46.05 31.80 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 45.95 38.20 and the nearest other wall is 2.80 m away (2.80 m) at 45.95 38.20 0.00
+    warn door.clear storey 1 door from gallery: dresser stands 0.27 m into the floor kept clear at this door (0.27 m) at 1.32 32.36 66.00
+    warn door.clear storey 1 door from gallery: pew stands 0.12 m into the floor kept clear at this door (0.12 m) at 39.86 33.09 66.00
+    FAULT door.between storey 0 door guard hall to gallery: 0.40 m from guard hall and 8.14 m from gallery (8.14 m) at -12.00 -37.75 61.20
+    FAULT door.between storey 0 door guard hall to gallery: 0.40 m from guard hall and 6.24 m from gallery (6.24 m) at -6.05 -31.80 61.20
+    FAULT floor.guard storey 1 gallery: the floor is open here and no guard stands at the edge (162.74 m2) at -10.45 0.00 66.00
+    FAULT floor.guard storey 1 cloakroom: the floor is open here and no guard stands at the edge (23.04 m2) at -16.80 22.15 66.00
+    warn window.air storey 0 window: a wall stands about 0.30 m in front of this window (1.20 m) at -21.60 -9.69 61.20
+    warn window.air storey 0 window: a wall stands about 0.30 m in front of this window (1.20 m) at -21.60 -11.11 61.20
+    warn roof.over storey 4 trophy room: 14 of 16 places in this room have open sky above (123.30 m2) at -12.00 -31.80 80.40
+    FAULT part.stands storey 4 spiked parapet: this part floats 1.75 m above anything under it (1.75 m) at 19.80 -11.70 111.11
+    FAULT part.stands storey 4 spiked parapet: this part floats 1.75 m above anything under it (1.75 m) at 19.80 11.70 111.11
+    note slab.bears storey 4 roof pavilion: 4 of five places under this slab have nothing beneath them (4.00 places) at 41.35 36.30 88.30
+    note slab.bears storey 4 roof pavilion: 3 of five places under this slab have nothing beneath them (3.00 places) at -12.40 12.17 88.30
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into lounger (0.11 m) at 19.28 40.60 61.56
+    warn furnish.floor storey 0 tapestry: no piece of this stands on a floor, and the nearest floor below is 1.22 m down (1.22 m) at 9.40 32.11 62.43
+    warn furnish.floor storey 0 tapestry: no piece of this stands on a floor, and the nearest floor below is 1.22 m down (1.22 m) at -0.69 36.39 62.43
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into treadmill (0.11 m) at 20.64 40.60 62.07
+    note face.flicker storey 0 curtain wall and curtain wall: two faces lie at one height, 1.81 m2 of them over each other (1.81 m2) at 82.38 0.01 28.80
+    note face.flicker storey 0 curtain wall and curtain wall: two faces lie at one height, 1.73 m2 of them over each other (1.73 m2) at 80.27 0.01 28.80
+    where wall.closed (8): wall end x8,
+    where door.between (8): door guard hall to gallery x2, door map room to gallery x2, door music room to gallery x2, door winter garden to gallery x2,
+    where floor.guard (8): gallery x2, cloakroom x2, entry x2, wardrobe x1, study x1,
+    where window.air (8): window x8,
+    where part.stands (8): added column x6, spiked parapet x2,
+    where slab.bears (3): roof pavilion x3,
+    where furnish.clash (8): curtains x4, fireplace x1, dresser x1, chandelier x1, great hearth x1,
+    where furnish.floor (6): tapestry x3, candelabra x2, food x1,
+    where face.flicker (8): curtain wall and curtain wall x8,
+    longest way out: 37.9 m from dining room on storey 1
+  kind=dark-citadel;seed=6;floors=3;width=560
+    warn wall.closed storey 0 wall end: a wall ends at 110.85 54.80 and the nearest other wall is 1.55 m away (1.55 m) at 110.85 54.80 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 110.75 61.20 and the nearest other wall is 2.80 m away (2.80 m) at 110.75 61.20 0.00
+    warn door.clear storey 1 door from gallery: pew stands 0.12 m into the floor kept clear at this door (0.12 m) at 33.59 56.09 195.20
+    warn door.clear storey 1 door from gallery: brazier stands 0.17 m into the floor kept clear at this door (0.17 m) at 35.42 56.06 195.20
+    FAULT floor.guard storey 1 cloakroom: the floor is open here and no guard stands at the edge (23.04 m2) at 2.00 45.15 195.20
+    FAULT floor.guard storey 2 cloakroom: the floor is open here and no guard stands at the edge (23.04 m2) at 2.00 45.15 200.00
+    warn window.air storey 1 window: a wall stands about 0.60 m in front of this window (0.90 m) at -2.80 -41.76 195.20
+    warn window.air storey 1 window: a wall stands about 0.60 m in front of this window (0.90 m) at -2.80 -37.58 195.20
+    warn roof.over storey 2 observatory: 10 of 16 places in this room have open sky above (123.30 m2) at 6.80 54.80 200.00
+    note slab.bears storey 2 roof pavilion: 3 of five places under this slab have nothing beneath them (3.00 places) at -1.80 25.51 207.90
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into weapon rack (0.11 m) at 29.83 63.60 191.53
+    warn furnish.clash storey 0 weapon rack: this cuts 0.14 m into wall light (0.14 m) at 29.82 62.26 192.48
+    note face.flicker storey 0 curtain wall and curtain wall: two faces lie at one height, 2.64 m2 of them over each other (2.64 m2) at 197.75 -165.86 89.60
+    note face.flicker storey 0 curtain wall and curtain wall: two faces lie at one height, 2.43 m2 of them over each other (2.43 m2) at 213.98 179.45 94.69
+    where wall.closed (8): wall end x8,
+    where door.clear (4): door from gallery x4,
+    where window.air (8): window x8,
+    where furnish.clash (8): curtains x4, weapon rack x3, armour x1,
+    where face.flicker (8): curtain wall and curtain wall x8,
+    longest way out: 55 m from library on storey 1
+  kind=geodesic;seed=1
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=geodesic;seed=2;floors=2;width=8
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=geodesic;seed=3;floors=9;width=50
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=geodesic;seed=4
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=geodesic;seed=5;floors=5;width=8
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=geodesic;seed=6;floors=2;width=50
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=hall-house;seed=1
+    warn door.clear storey 1 door from landing: ceiling light stands 0.31 m into the floor kept clear at this door (0.31 m) at 0.02 -0.47 3.35
+    warn door.clear storey 1 door from landing: curtains stands 0.11 m into the floor kept clear at this door (0.11 m) at 1.25 -3.90 3.35
+    warn stair.head storey 0 stair: 0.57 m of headroom under the flagstones over the treads, and 2.032 m is asked for (1.46 m) at 0.73 0.32 2.79
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into shelving (0.11 m) at 1.22 3.90 1.17
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into chest (0.11 m) at 1.81 -3.90 0.46
+    warn furnish.floor storey 0 food: no piece of this stands on a floor, and the nearest floor below is 0.81 m down (0.81 m) at 3.92 2.90 1.30
+    warn furnish.floor storey 0 torch: no piece of this stands on a floor, and the nearest floor below is 1.65 m down (1.65 m) at -2.15 0.87 1.80
+    warn say.stair storey 0 stair: 0.19 m of riser recorded, 0.14 m measured on the treads (0.04 m) at 0.96 -1.00 2.55
+    where door.clear (3): door from landing x3,
+    where furnish.clash (8): curtains x7, high table x1,
+    where furnish.floor (4): torch x3, food x1,
+    longest way out: 17.7 m from great hall on storey 0
+  kind=hall-house;seed=2;floors=1;width=13
+    warn door.clear storey 0 door from medieval pantry: plant stands 0.13 m into the floor kept clear at this door (0.13 m) at 1.60 -2.11 0.15
+    warn door.clear storey 0 door from medieval kitchen: curtains stands 0.11 m into the floor kept clear at this door (0.11 m) at -2.31 3.51 0.15
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into chest (0.11 m) at -1.76 -3.51 0.46
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into bench (0.11 m) at 2.18 -3.51 0.41
+    warn furnish.floor storey 0 food: no piece of this stands on a floor, and the nearest floor below is 0.81 m down (0.81 m) at 5.20 1.05 1.30
+    where door.clear (3): door from medieval pantry x1, door from medieval kitchen x1, door from cross passage x1,
+    where furnish.clash (8): curtains x5, candelabra x2, high table x1,
+    longest way out: 17 m from great hall on storey 0
+  kind=hall-house;seed=3;floors=2;width=24
+    warn door.clear storey 0 door from great hall: high table stands 0.52 m into the floor kept clear at this door (0.52 m) at 3.45 -2.54 0.15
+    warn door.clear storey 0 door from medieval kitchen: ceiling light stands 0.23 m into the floor kept clear at this door (0.23 m) at -2.69 -0.71 0.15
+    warn stair.head storey 0 stair: 0.55 m of headroom under the ceiling joists over the treads, and 2.032 m is asked for (1.48 m) at -0.03 2.33 2.03
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into shelving (0.11 m) at 4.41 -3.90 1.17
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into shelving (0.11 m) at 6.13 -2.28 1.17
+    warn furnish.floor storey 0 food: no piece of this stands on a floor, and the nearest floor below is 0.81 m down (0.81 m) at 2.94 -1.04 1.30
+    warn furnish.floor storey 0 torch: no piece of this stands on a floor, and the nearest floor below is 1.65 m down (1.65 m) at -4.91 0.06 1.80
+    warn say.stair storey 0 stair: 0.19 m of riser recorded, 0.14 m measured on the treads (0.04 m) at -0.30 2.56 2.55
+    where door.clear (5): door from great hall x2, door from landing x2, door from medieval kitchen x1,
+    where furnish.clash (8): curtains x6, high table x1, candelabra x1,
+    longest way out: 33.4 m from chamber on storey 1
+  kind=hall-house;seed=4;style=haussmann
+    warn door.clear storey 0 door from medieval kitchen: curtains stands 0.11 m into the floor kept clear at this door (0.11 m) at 3.99 3.90 0.15
+    warn door.clear storey 0 door from cross passage: curtains stands 0.11 m into the floor kept clear at this door (0.11 m) at -1.35 -3.90 0.15
+    warn stair.head storey 0 stair: 0.57 m of headroom under the board floor over the treads, and 2.032 m is asked for (1.46 m) at 0.86 0.32 2.79
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into shelving (0.11 m) at 0.83 3.90 1.17
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into chest (0.11 m) at -6.02 -3.90 0.46
+    warn furnish.floor storey 0 food: no piece of this stands on a floor, and the nearest floor below is 0.81 m down (0.81 m) at -3.70 2.90 1.30
+    warn furnish.floor storey 0 torch: no piece of this stands on a floor, and the nearest floor below is 1.65 m down (1.65 m) at 4.15 1.36 1.80
+    warn say.stair storey 0 stair: 0.19 m of riser recorded, 0.14 m measured on the treads (0.04 m) at 0.56 -1.00 2.55
+    where door.clear (6): door from landing x3, door from cross passage x2, door from medieval kitchen x1,
+    where furnish.clash (8): curtains x5, candelabra x2, high table x1,
+    longest way out: 17.7 m from buttery on storey 0
+  kind=hall-house;seed=5;floors=2;width=13
+    warn door.clear storey 0 door from chamber: bench stands 0.34 m into the floor kept clear at this door (0.34 m) at -3.21 -0.65 0.15
+    warn door.clear storey 0 door from cross passage: high table stands 0.53 m into the floor kept clear at this door (0.53 m) at 1.07 1.62 0.15
+    warn stair.head storey 0 stair: 0.57 m of headroom under the flagstones over the treads, and 2.032 m is asked for (1.46 m) at 2.07 0.32 2.79
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into shelving (0.11 m) at 6.13 0.18 1.17
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into chest (0.11 m) at -6.02 3.90 0.46
+    warn furnish.floor storey 0 food: no piece of this stands on a floor, and the nearest floor below is 0.81 m down (0.81 m) at 0.55 1.42 1.30
+    warn furnish.floor storey 0 torch: no piece of this stands on a floor, and the nearest floor below is 1.65 m down (1.65 m) at -0.39 -1.35 1.80
+    warn say.stair storey 0 stair: 0.19 m of riser recorded, 0.14 m measured on the treads (0.04 m) at 2.30 -1.00 2.55
+    where door.clear (5): door from cross passage x3, door from chamber x1, door from landing x1,
+    where furnish.clash (8): curtains x5, candelabra x2, high table x1,
+    where furnish.floor (3): torch x2, food x1,
+    longest way out: 22.5 m from chamber on storey 1
+  kind=hall-house;seed=6;floors=1;width=24
+    warn door.clear storey 0 door from great hall: high table stands 0.32 m into the floor kept clear at this door (0.32 m) at 1.40 -1.16 0.15
+    warn door.clear storey 0 door from buttery: ceiling light stands 0.14 m into the floor kept clear at this door (0.14 m) at 7.12 0.20 0.15
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into bench (0.11 m) at 4.11 -2.00 0.41
+    warn furnish.clash storey 0 curtains: this cuts 0.11 m into chest (0.11 m) at 5.94 -2.00 0.46
+    warn furnish.floor storey 0 food: no piece of this stands on a floor, and the nearest floor below is 0.81 m down (0.81 m) at 0.89 0.00 1.30
+    warn furnish.floor storey 0 torch: no piece of this stands on a floor, and the nearest floor below is 1.65 m down (1.65 m) at 8.04 0.76 1.80
+    where door.clear (5): door from great hall x1, door from buttery x1, door from medieval pantry x1, door from medieval kitchen x1, door from cross passage x1,
+    where furnish.clash (8): curtains x5, candelabra x2, high table x1,
+    longest way out: 23.7 m from medieval kitchen on storey 0
+  kind=interior-metro;seed=1
+    warn wall.closed storey 0 wall end: a wall ends at -9.95 -23.24 and the nearest other wall is 0.07 m away (0.07 m) at -9.95 -23.24 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 9.95 -23.24 and the nearest other wall is 0.07 m away (0.07 m) at 9.95 -23.24 0.00
+    warn door.clear storey 0 door from Metro platform: train stands 0.83 m into the floor kept clear at this door (0.83 m) at -9.06 11.22 0.00
+    warn furnish.floor storey 0 train: no piece of this stands on a floor, and the nearest floor below is 3.65 m down (3.65 m) at -8.15 10.82 2.55
+    where wall.closed (8): wall end x8,
+    longest way out: 10 m from Metro platform on storey 0
+    note: no opening is drawn in the plan, so the doors cannot be measured against one
+  kind=interior-metro;seed=2;floors=1;width=8
+    warn wall.closed storey 0 wall end: a wall ends at -3.95 -9.20 and the nearest other wall is 0.07 m away (0.07 m) at -3.95 -9.20 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 3.95 -9.20 and the nearest other wall is 0.07 m away (0.07 m) at 3.95 -9.20 0.00
+    warn door.clear storey 0 door from Metro platform: train stands 0.57 m into the floor kept clear at this door (0.57 m) at -3.07 -4.31 0.00
+    warn door.clear storey 0 door from Metro platform: train stands 0.83 m into the floor kept clear at this door (0.83 m) at -3.07 4.93 0.00
+    warn furnish.floor storey 0 train: no piece of this stands on a floor, and the nearest floor below is 3.65 m down (3.65 m) at -2.15 1.82 2.55
+    where wall.closed (8): wall end x8,
+    longest way out: 4 m from Metro platform on storey 0
+    note: no opening is drawn in the plan, so the doors cannot be measured against one
+  kind=interior-metro;seed=3;floors=20;width=80
+    warn door.clear storey 0 door from Metro platform: train stands 0.55 m into the floor kept clear at this door (0.55 m) at -39.06 -43.35 0.00
+    warn door.clear storey 0 door from Metro platform: train stands 0.83 m into the floor kept clear at this door (0.83 m) at -39.06 43.97 0.00
+    warn furnish.floor storey 0 train: no piece of this stands on a floor, and the nearest floor below is 3.65 m down (3.65 m) at -38.15 -16.37 2.55
+    longest way out: 40 m from Metro platform on storey 0
+    note: the model has no wall lines
+    note: no opening is drawn in the plan, so the doors cannot be measured against one
+  kind=interior-metro;seed=4
+    warn wall.closed storey 0 wall end: a wall ends at -9.95 -24.22 and the nearest other wall is 0.07 m away (0.07 m) at -9.95 -24.22 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 9.95 -24.22 and the nearest other wall is 0.07 m away (0.07 m) at 9.95 -24.22 0.00
+    warn door.clear storey 0 door from Metro platform: train stands 0.56 m into the floor kept clear at this door (0.56 m) at -9.06 -11.83 0.00
+    warn door.clear storey 0 door from Metro platform: train stands 0.83 m into the floor kept clear at this door (0.83 m) at -9.06 12.45 0.00
+    warn furnish.floor storey 0 train: no piece of this stands on a floor, and the nearest floor below is 3.65 m down (3.65 m) at -8.15 -5.80 2.55
+    where wall.closed (8): wall end x8,
+    longest way out: 10 m from Metro platform on storey 0
+    note: no opening is drawn in the plan, so the doors cannot be measured against one
+  kind=interior-metro;seed=5;floors=2;width=8
+    warn wall.closed storey 0 wall end: a wall ends at -3.95 -9.05 and the nearest other wall is 0.07 m away (0.07 m) at -3.95 -9.05 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 3.95 -9.05 and the nearest other wall is 0.07 m away (0.07 m) at 3.95 -9.05 0.00
+    warn door.clear storey 0 door from Metro platform: train stands 0.58 m into the floor kept clear at this door (0.58 m) at -3.07 -4.24 0.00
+    warn door.clear storey 0 door from Metro platform: train stands 0.83 m into the floor kept clear at this door (0.83 m) at -3.07 4.85 0.00
+    warn furnish.floor storey 0 train: no piece of this stands on a floor, and the nearest floor below is 3.65 m down (3.65 m) at -2.15 1.79 2.55
+    where wall.closed (8): wall end x8,
+    longest way out: 4 m from Metro platform on storey 0
+    note: no opening is drawn in the plan, so the doors cannot be measured against one
+  kind=interior-metro;seed=6;floors=1;width=80
+    warn wall.closed storey 0 wall end: a wall ends at -39.95 -86.49 and the nearest other wall is 0.07 m away (0.07 m) at -39.95 -86.49 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 39.95 -86.49 and the nearest other wall is 0.07 m away (0.07 m) at 39.95 -86.49 0.00
+    warn door.clear storey 0 door from Metro platform: train stands 0.83 m into the floor kept clear at this door (0.83 m) at 39.06 -42.78 0.00
+    warn door.clear storey 0 door from Metro platform: train stands 0.83 m into the floor kept clear at this door (0.83 m) at 39.06 43.22 0.00
+    warn furnish.floor storey 0 train: no piece of this stands on a floor, and the nearest floor below is 3.65 m down (3.65 m) at 38.15 -35.79 2.55
+    where wall.closed (8): wall end x8,
+    longest way out: 40 m from Metro platform on storey 0
+    note: no opening is drawn in the plan, so the doors cannot be measured against one
+  kind=interior;seed=1
+    warn wall.closed storey 0 wall end: a wall ends at -14.95 -33.65 and the nearest other wall is 0.07 m away (0.07 m) at -14.95 -33.65 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 14.95 -33.65 and the nearest other wall is 0.07 m away (0.07 m) at 14.95 -33.65 0.00
+    warn door.clear storey 0 door from Chapel: column that flares stands 0.69 m into the floor kept clear at this door (0.69 m) at -0.74 -33.09 0.00
+    warn door.clear storey 0 door from Chapel: column that flares stands 1.23 m into the floor kept clear at this door (1.23 m) at 14.26 -17.09 0.00
+    FAULT part.stands storey 0 roof: this part floats 0.38 m above anything under it (0.38 m) at 0.00 0.00 16.34
+    where wall.closed (8): wall end x8,
+    where door.clear (5): door from Chapel x5,
+    longest way out: 16.5 m from Chapel on storey 0
+    note: no opening is drawn in the plan, so the doors cannot be measured against one
+  kind=interior;seed=2;floors=1;width=8
+    warn wall.closed storey 0 wall end: a wall ends at -3.95 -6.24 and the nearest other wall is 0.07 m away (0.07 m) at -3.95 -6.24 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 3.95 -6.24 and the nearest other wall is 0.07 m away (0.07 m) at 3.95 -6.24 0.00
+    where wall.closed (8): wall end x8,
+    longest way out: 2.8 m from Lobby on storey 0
+    note: no opening is drawn in the plan, so the doors cannot be measured against one
+  kind=interior;seed=3;floors=20;width=80
+    warn room.area storey 1 Gallery 1: 2383.18 m2 recorded, 10447.89 m2 between the corners (8064.70 m2) at 0.00 0.00 4.20
+    warn room.area storey 2 Gallery 2: 2383.18 m2 recorded, 10447.89 m2 between the corners (8064.70 m2) at 0.00 0.00 8.40
+    warn wall.closed storey 0 wall end: a wall ends at -39.95 -65.30 and the nearest other wall is 0.07 m away (0.07 m) at -39.95 -65.30 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 39.95 -65.30 and the nearest other wall is 0.07 m away (0.07 m) at 39.95 -65.30 0.00
+    warn furnish.clash storey 0 table: this cuts 0.15 m into chair (0.15 m) at -2.90 -60.73 0.38
+    warn furnish.clash storey 0 table: this cuts 0.13 m into chair (0.13 m) at 2.32 -61.63 0.38
+    where room.area (8): Gallery 1 x1, Gallery 2 x1, Gallery 3 x1, Gallery 4 x1, Gallery 5 x1,
+    where wall.closed (8): wall end x8,
+    where furnish.clash (8): table x8,
+    longest way out: 38.3 m from Gallery 1 on storey 1
+    note: no opening is drawn in the plan, so the doors cannot be measured against one
+  kind=interior;seed=4
+    warn wall.closed storey 0 wall end: a wall ends at -14.95 -34.01 and the nearest other wall is 0.07 m away (0.07 m) at -14.95 -34.01 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 14.95 -34.01 and the nearest other wall is 0.07 m away (0.07 m) at 14.95 -34.01 0.00
+    where wall.closed (8): wall end x8,
+    longest way out: 15 m from Winter garden on storey 0
+    note: no opening is drawn in the plan, so the doors cannot be measured against one
+  kind=interior;seed=5;floors=4;width=8
+    warn wall.closed storey 0 wall end: a wall ends at -3.95 -9.89 and the nearest other wall is 0.07 m away (0.07 m) at -3.95 -9.89 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 3.95 -9.89 and the nearest other wall is 0.07 m away (0.07 m) at 3.95 -9.89 0.00
+    where wall.closed (8): wall end x8,
+    longest way out: 4 m from Winter garden on storey 0
+    note: no opening is drawn in the plan, so the doors cannot be measured against one
+  kind=interior;seed=6;floors=1;width=80
+    warn room.area storey 0 Museum: 5026.55 m2 recorded, 6400.00 m2 between the corners (1373.45 m2) at 0.00 0.00 0.00
+    FAULT room.inside storey 0 Museum: a corner lies 16.62 m outside the walls of the storey, the room from -40.00 -40.00 to 40.00 40.00 and the walls from -40.00 -40.00 to 40.00 40.00 (15.87 m) at 0.00 0.00 0.00
+    warn door.clear storey 0 door from Museum: column that flares stands 0.90 m into the floor kept clear at this door (0.90 m) at -0.45 -39.55 0.00
+    warn door.clear storey 0 door from Museum: column that flares stands 1.80 m into the floor kept clear at this door (1.80 m) at 35.59 -17.36 0.00
+    warn furnish.floor storey 0 painting: no piece of this stands on a floor, and the nearest floor below is 2.10 m down (2.10 m) at -4.40 -31.40 2.10
+    warn furnish.floor storey 0 painting: no piece of this stands on a floor, and the nearest floor below is 2.33 m down (2.33 m) at 10.60 -30.99 2.33
+    where door.clear (6): door from Museum x6,
+    where furnish.floor (8): painting x8,
+    longest way out: 26.6 m from Museum on storey 0
+    note: no opening is drawn in the plan, so the doors cannot be measured against one
+  kind=mosque-court;seed=1
+    warn stair.head storey 0 newel stair: 0.68 m of headroom under the deck over the treads, and 2.032 m is asked for (1.36 m) at -22.05 -51.70 35.75
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=mosque-court;seed=2;floors=2;width=70
+    warn wall.closed storey 0 wall end: a wall ends at -25.50 -9.70 and no other wall stands within 3 m (3.00 m) at -25.50 -9.70 0.00
+    warn wall.closed storey 0 wall end: a wall ends at -25.50 -33.70 and the nearest other wall is 0.28 m away (0.28 m) at -25.50 -33.70 0.00
+    note face.flicker storey 0 portico roof and portico roof: two faces lie at one height, 15.21 m2 of them over each other (15.21 m2) at -23.35 -31.75 11.40
+    note face.flicker storey 0 portico roof and portico roof: two faces lie at one height, 15.21 m2 of them over each other (15.21 m2) at -23.35 -31.75 11.40
+    where wall.closed (6): wall end x6,
+    where face.flicker (8): portico roof and portico roof x8,
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=mosque-court;seed=3;floors=6;width=180
+    warn wall.closed storey 0 wall end: a wall ends at 16.63 55.80 and the nearest other wall is 0.41 m away (0.41 m) at 16.63 55.80 0.00
+    warn wall.closed storey 0 wall end: a wall ends at -16.63 55.80 and the nearest other wall is 0.41 m away (0.41 m) at -16.63 55.80 0.00
+    note face.flicker storey 0 portico roof and portico roof: two faces lie at one height, 15.21 m2 of them over each other (15.21 m2) at -57.45 -79.05 43.40
+    note face.flicker storey 0 portico roof and portico roof: two faces lie at one height, 15.21 m2 of them over each other (15.21 m2) at -57.45 -79.05 43.40
+    where wall.closed (8): wall end x8,
+    where face.flicker (8): portico roof and portico roof x8,
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=mosque-court;seed=4
+    warn wall.closed storey 0 wall end: a wall ends at 10.16 34.10 and the nearest other wall is 0.41 m away (0.41 m) at 10.16 34.10 0.00
+    warn wall.closed storey 0 wall end: a wall ends at -10.16 34.10 and the nearest other wall is 0.41 m away (0.41 m) at -10.16 34.10 0.00
+    note face.flicker storey 0 portico roof and portico roof: two faces lie at one height, 15.21 m2 of them over each other (15.21 m2) at -35.75 -48.95 11.40
+    note face.flicker storey 0 portico roof and portico roof: two faces lie at one height, 15.21 m2 of them over each other (15.21 m2) at -35.75 -48.95 11.40
+    where wall.closed (8): wall end x8,
+    where face.flicker (8): portico roof and portico roof x8,
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=mosque-court;seed=5;floors=3;width=70
+    warn wall.closed storey 0 wall end: a wall ends at -4.40 -45.90 and the nearest other wall is 0.20 m away (0.20 m) at -4.40 -45.90 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 4.40 -45.90 and the nearest other wall is 0.20 m away (0.20 m) at 4.40 -45.90 0.00
+    warn stair.head storey 0 newel stair: 0.54 m of headroom under the eave over the treads, and 2.032 m is asked for (1.50 m) at -5.34 -33.30 19.00
+    warn stair.head storey 0 newel stair: 0.54 m of headroom under the eave over the treads, and 2.032 m is asked for (1.50 m) at 4.56 -33.30 19.00
+    note face.flicker storey 0 wall and tower: two faces lie at one height, 1.49 m2 of them over each other (1.49 m2) at -6.97 -32.75 14.00
+    note face.flicker storey 0 wall and tower: two faces lie at one height, 1.49 m2 of them over each other (1.49 m2) at -6.97 -32.75 14.00
+    where wall.closed (4): wall end x4,
+    where stair.head (5): newel stair x5,
+    where face.flicker (6): wall and tower x6,
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=mosque-court;seed=6;floors=2;width=180
+    warn wall.closed storey 0 wall end: a wall ends at -6.40 -88.60 and the nearest other wall is 4.00 m away (4.00 m) at -6.40 -88.60 0.00
+    warn wall.closed storey 0 wall end: a wall ends at 6.40 -88.60 and the nearest other wall is 4.00 m away (4.00 m) at 6.40 -88.60 0.00
+    warn stair.head storey 0 newel stair: 0.69 m of headroom under the deck over the treads, and 2.032 m is asked for (1.35 m) at -37.90 -83.40 67.40
+    note face.flicker storey 0 tower and stair landing: two faces lie at one height, 1.28 m2 of them over each other (1.28 m2) at -31.03 -82.64 68.00
+    note face.flicker storey 0 tower and stair landing: two faces lie at one height, 1.28 m2 of them over each other (1.28 m2) at -31.03 -84.56 68.00
+    where face.flicker (8): tower and stair landing x8,
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=pavilion;seed=1
+    note slab.bears storey 1 cantilevered terrace: 5 of five places under this slab have nothing beneath them (5.00 places) at -0.50 -1.76 3.10
+    note slab.bears storey 2 cantilevered terrace: 5 of five places under this slab have nothing beneath them (5.00 places) at 0.93 -5.17 6.05
+    note face.flicker storey 0 rock base and cantilevered terrace: two faces lie at one height, 180.97 m2 of them over each other (180.97 m2) at 0.50 1.32 0.50
+    note face.flicker storey 0 rock base and cantilevered terrace: two faces lie at one height, 180.97 m2 of them over each other (180.97 m2) at 0.50 1.32 0.50
+    where face.flicker (4): rock base and cantilevered terrace x4,
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=pavilion;seed=2
+    note slab.bears storey 1 cantilevered terrace: 5 of five places under this slab have nothing beneath them (5.00 places) at -1.14 -1.83 3.10
+    note slab.bears storey 2 cantilevered terrace: 3 of five places under this slab have nothing beneath them (3.00 places) at -10.23 -4.55 6.05
+    note face.flicker storey 0 rock base and cantilevered terrace: two faces lie at one height, 173.60 m2 of them over each other (173.60 m2) at 0.50 1.11 0.50
+    note face.flicker storey 0 rock base and cantilevered terrace: two faces lie at one height, 173.60 m2 of them over each other (173.60 m2) at 0.50 1.11 0.50
+    where face.flicker (4): rock base and cantilevered terrace x4,
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=pavilion;seed=3
+    note slab.bears storey 1 cantilevered terrace: 5 of five places under this slab have nothing beneath them (5.00 places) at -1.94 -1.71 3.10
+    note slab.bears storey 2 cantilevered terrace: 3 of five places under this slab have nothing beneath them (3.00 places) at -10.24 -4.56 6.05
+    note face.flicker storey 0 rock base and cantilevered terrace: two faces lie at one height, 174.67 m2 of them over each other (174.67 m2) at 0.50 1.14 0.50
+    note face.flicker storey 0 rock base and cantilevered terrace: two faces lie at one height, 174.67 m2 of them over each other (174.67 m2) at 0.50 1.14 0.50
+    where face.flicker (4): rock base and cantilevered terrace x4,
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=pavilion;seed=4
+    note slab.bears storey 1 cantilevered terrace: 3 of five places under this slab have nothing beneath them (3.00 places) at 9.52 -2.41 3.10
+    note slab.bears storey 2 cantilevered terrace: 3 of five places under this slab have nothing beneath them (3.00 places) at -10.73 -5.09 6.05
+    note face.flicker storey 0 rock base and cantilevered terrace: two faces lie at one height, 173.08 m2 of them over each other (173.08 m2) at 0.05 1.38 0.50
+    note face.flicker storey 0 rock base and cantilevered terrace: two faces lie at one height, 173.08 m2 of them over each other (173.08 m2) at 0.05 1.38 0.50
+    where face.flicker (4): rock base and cantilevered terrace x4,
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=pavilion;seed=5
+    note slab.bears storey 1 cantilevered terrace: 3 of five places under this slab have nothing beneath them (3.00 places) at -9.19 -2.29 3.10
+    note slab.bears storey 2 cantilevered terrace: 3 of five places under this slab have nothing beneath them (3.00 places) at -8.87 -4.68 6.05
+    note face.flicker storey 0 rock base and cantilevered terrace: two faces lie at one height, 183.97 m2 of them over each other (183.97 m2) at 0.50 1.41 0.50
+    note face.flicker storey 0 rock base and cantilevered terrace: two faces lie at one height, 183.97 m2 of them over each other (183.97 m2) at 0.50 1.41 0.50
+    where face.flicker (4): rock base and cantilevered terrace x4,
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=pavilion;seed=6
+    note slab.bears storey 1 cantilevered terrace: 3 of five places under this slab have nothing beneath them (3.00 places) at 7.10 -2.32 3.10
+    note slab.bears storey 2 cantilevered terrace: 3 of five places under this slab have nothing beneath them (3.00 places) at 8.36 -4.86 6.05
+    note face.flicker storey 0 rock base and cantilevered terrace: two faces lie at one height, 165.58 m2 of them over each other (165.58 m2) at -0.40 1.45 0.50
+    note face.flicker storey 0 rock base and cantilevered terrace: two faces lie at one height, 165.58 m2 of them over each other (165.58 m2) at -0.40 1.45 0.50
+    where face.flicker (4): rock base and cantilevered terrace x4,
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no doors
+  kind=shikhara;seed=1
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=shikhara;seed=2
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=shikhara;seed=3
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=shikhara;seed=4
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=shikhara;seed=5
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=shikhara;seed=6
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=tower-triangle;seed=1
+    warn door.clear storey 0 door from lobby: column stands 1.50 m into the floor kept clear at this door (1.50 m) at 13.29 0.00 0.30
+    warn door.clear storey 0 door from lobby: column stands 1.50 m into the floor kept clear at this door (1.50 m) at 13.29 0.00 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.59 m away (19.59 m) at 0.00 -27.20 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.59 m away (19.59 m) at 0.00 27.20 0.30
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at -7.47 -5.41 3.60
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at 8.30 -5.41 3.60
+    warn furnish.clash storey 2 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -8.87 5.90 8.91
+    warn furnish.clash storey 2 sanitary ware: this cuts 0.38 m into desks (0.38 m) at 7.95 5.90 8.91
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -7.88 -7.25 4.30
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -7.88 -7.25 4.30
+    where door.clear (8): door from lobby x5, door from open office x3,
+    where door.wall (4): door from lobby x4,
+    where stair.head (4): exit stair x4,
+    where furnish.clash (8): sanitary ware x4, vehicle x3, desks x1,
+    where face.flicker (8): exit stair and floor slab x8,
+    longest way out: 58.3 m from open office on storey 1
+  kind=tower-triangle;seed=2;floors=10;width=40
+    warn door.clear storey 0 door from lobby: column stands 0.60 m into the floor kept clear at this door (0.60 m) at 22.13 0.30 0.30
+    warn door.clear storey 0 door from lobby: column stands 0.60 m into the floor kept clear at this door (0.60 m) at 22.13 0.30 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.81 m away (19.81 m) at 0.00 -23.90 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.81 m away (19.81 m) at 0.00 23.90 0.30
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at -7.47 -2.11 3.60
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at 9.00 -2.11 3.60
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -8.87 2.60 4.91
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at 7.95 2.60 4.91
+    note face.flicker storey 0 floor slab and floor slab: two faces lie at one height, 49.67 m2 of them over each other (49.67 m2) at 140.84 -195.29 3.95
+    note face.flicker storey 0 floor slab and floor slab: two faces lie at one height, 113.17 m2 of them over each other (113.17 m2) at 136.58 -195.29 3.95
+    where door.clear (8): door from lobby x5, door from open office x3,
+    where door.wall (4): door from lobby x4,
+    where stair.head (4): exit stair x2, stair x2,
+    where furnish.clash (8): sanitary ware x4, vehicle x3, desks x1,
+    where face.flicker (8): floor slab and floor slab x8,
+    longest way out: 51.7 m from open office on storey 1
+  kind=tower-triangle;seed=3;floors=90;width=70
+    warn door.clear storey 0 door from lobby: column stands 1.00 m into the floor kept clear at this door (1.00 m) at 14.52 8.45 0.30
+    warn door.clear storey 0 door from lobby: column stands 0.16 m into the floor kept clear at this door (0.16 m) at -14.10 -8.81 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 9.64 m away (9.64 m) at 0.00 -9.00 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 9.64 m away (9.64 m) at 0.00 9.00 0.30
+    warn furnish.room storey 0 reception: this stands 1.60 m outside the nearest room (1.60 m) at 0.00 -10.60 0.30
+    warn furnish.clash storey 10 desks: this cuts 0.33 m into a wall (0.33 m) at -12.22 -8.85 40.72
+    warn furnish.clash storey 12 desks: this cuts 0.33 m into a wall (0.33 m) at -12.22 -8.85 48.72
+    warn furnish.room storey 0 street lamp: this stands 12.65 m outside the nearest room (12.65 m) at 15.82 -21.62 5.05
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -12.54 -7.25 4.30
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -12.54 -7.25 4.30
+    where door.clear (8): door from lobby x5, door from open office x3,
+    where door.wall (4): door from lobby x4,
+    where furnish.room (6): street lamp x5, reception x1,
+    where furnish.clash (8): desks x4, vehicle x4,
+    where face.flicker (8): exit stair and floor slab x8,
+    longest way out: 26.1 m from open office on storey 13
+  kind=tower-triangle;seed=4
+    warn door.clear storey 0 door from lobby: column stands 1.15 m into the floor kept clear at this door (1.15 m) at 13.55 7.97 0.30
+    warn door.clear storey 0 door from lobby: column stands 1.30 m into the floor kept clear at this door (1.30 m) at 12.32 -11.70 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.59 m away (19.59 m) at 0.00 -27.20 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.59 m away (19.59 m) at 0.00 27.20 0.30
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at -7.47 -5.41 3.60
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at 8.30 -5.41 3.60
+    warn furnish.clash storey 2 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -8.87 5.90 8.91
+    warn furnish.clash storey 2 sanitary ware: this cuts 0.38 m into desks (0.38 m) at 7.95 5.90 8.91
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -7.88 -7.25 4.30
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -7.88 -7.25 4.30
+    where door.clear (8): door from lobby x4, door from open office x4,
+    where door.wall (4): door from lobby x4,
+    where stair.head (6): exit stair x6,
+    where furnish.clash (8): sanitary ware x4, vehicle x3, desks x1,
+    where face.flicker (8): exit stair and floor slab x8,
+    longest way out: 58.3 m from open office on storey 1
+  kind=tower-triangle;seed=5;floors=46;width=40
+    warn door.clear storey 0 door from lobby: column stands 1.50 m into the floor kept clear at this door (1.50 m) at 13.29 0.00 0.30
+    warn door.clear storey 0 door from lobby: column stands 1.50 m into the floor kept clear at this door (1.50 m) at 13.29 0.00 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.59 m away (19.59 m) at 0.00 -27.20 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.59 m away (19.59 m) at 0.00 27.20 0.30
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at -7.47 -5.41 3.60
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at 8.30 -5.41 3.60
+    warn furnish.clash storey 2 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -8.87 5.90 8.91
+    warn furnish.clash storey 2 sanitary ware: this cuts 0.38 m into desks (0.38 m) at 7.95 5.90 8.91
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -7.88 -7.25 4.30
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -7.88 -7.25 4.30
+    where door.clear (8): door from lobby x5, door from open office x3,
+    where door.wall (4): door from lobby x4,
+    where stair.head (4): exit stair x4,
+    where furnish.clash (8): sanitary ware x4, vehicle x3, desks x1,
+    where face.flicker (8): exit stair and floor slab x8,
+    longest way out: 58.3 m from open office on storey 1
+  kind=tower-triangle;seed=6;floors=10;width=70
+    warn door.clear storey 0 door from lobby: column stands 0.29 m into the floor kept clear at this door (0.29 m) at 10.21 4.59 0.30
+    warn door.clear storey 0 door from lobby: column stands 0.29 m into the floor kept clear at this door (0.29 m) at 10.21 -4.59 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 5.05 m away (5.05 m) at 0.00 -5.70 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 5.05 m away (5.05 m) at 0.00 5.70 0.30
+    warn stair.head storey 0 stair: 0.58 m of headroom under the footbridge over the treads, and 2.032 m is asked for (1.45 m) at 61.16 5.05 5.27
+    warn stair.head storey 0 stair: 0.58 m of headroom under the footbridge over the treads, and 2.032 m is asked for (1.45 m) at 109.35 11.34 5.27
+    warn furnish.room storey 0 reception: this stands 1.60 m outside the nearest room (1.60 m) at 0.00 -7.30 0.30
+    warn furnish.clash storey 0 vehicle: this cuts 0.66 m into vehicle (0.66 m) at 75.03 -160.90 0.74
+    warn furnish.clash storey 0 vehicle: this cuts 1.03 m into vehicle (1.03 m) at 90.23 50.50 0.74
+    note face.flicker storey 0 floor slab and floor slab: two faces lie at one height, 58.27 m2 of them over each other (58.27 m2) at 142.73 -160.79 3.95
+    note face.flicker storey 0 floor slab and floor slab: two faces lie at one height, 93.28 m2 of them over each other (93.28 m2) at 140.32 -160.79 3.95
+    where door.clear (8): door from lobby x5, door from open office x3,
+    where door.wall (4): door from lobby x4,
+    where furnish.clash (7): vehicle x7,
+    where face.flicker (8): floor slab and floor slab x8,
+    longest way out: 22.3 m from open office on storey 4
+  kind=tower;seed=1
+    warn door.clear storey 0 door from lobby: column stands 1.40 m into the floor kept clear at this door (1.40 m) at 15.07 0.00 0.30
+    warn door.clear storey 0 door from lobby: column stands 1.40 m into the floor kept clear at this door (1.40 m) at 15.07 0.00 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 21.14 m away (21.14 m) at 0.00 -27.20 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 21.14 m away (21.14 m) at 0.00 27.20 0.30
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at -12.13 -5.41 3.60
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at 12.96 -5.41 3.60
+    warn furnish.clash storey 2 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -13.53 5.90 8.91
+    warn furnish.clash storey 2 sanitary ware: this cuts 0.38 m into desks (0.38 m) at 12.61 5.90 8.91
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -12.54 -7.25 4.30
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -12.54 -7.25 4.30
+    where door.clear (8): door from lobby x4, door from open office x4,
+    where door.wall (4): door from lobby x4,
+    where stair.head (4): exit stair x4,
+    where furnish.clash (8): sanitary ware x4, vehicle x3, desks x1,
+    where face.flicker (8): exit stair and floor slab x8,
+    longest way out: 58.3 m from open office on storey 1
+  kind=tower;seed=2;floors=12;width=30
+    warn door.clear storey 0 door from lobby: column stands 0.55 m into the floor kept clear at this door (0.55 m) at 16.27 5.25 0.30
+    warn door.clear storey 0 door from lobby: column stands 0.55 m into the floor kept clear at this door (0.55 m) at 11.38 -5.05 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.78 m away (19.78 m) at 0.00 -23.90 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.78 m away (19.78 m) at 0.00 23.90 0.30
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at -7.47 -2.11 3.60
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at 9.00 -2.11 3.60
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -8.87 2.60 4.91
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at 7.95 2.60 4.91
+    note face.flicker storey 0 vehicle and vehicle: two faces lie at one height, 4.93 m2 of them over each other (4.93 m2) at 146.32 -77.93 3.10
+    note face.flicker storey 0 vehicle and vehicle: two faces lie at one height, 5.17 m2 of them over each other (5.17 m2) at 146.17 -77.93 3.10
+    where door.clear (8): door from lobby x4, door from open office x4,
+    where door.wall (4): door from lobby x4,
+    where stair.head (6): exit stair x4, stair x2,
+    where furnish.clash (8): sanitary ware x4, vehicle x3, desks x1,
+    where face.flicker (8): vehicle and vehicle x4, floor slab and floor slab x4,
+    longest way out: 50.3 m from open office on storey 1
+  kind=tower;seed=3;floors=128;width=70
+    warn door.clear storey 0 door from lobby: column stands 1.10 m into the floor kept clear at this door (1.10 m) at -14.35 7.01 0.30
+    warn door.clear storey 0 door from lobby: column stands 1.65 m into the floor kept clear at this door (1.65 m) at -14.95 -12.37 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 14.67 m away (14.67 m) at -40.37 -15.68 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 14.67 m away (14.67 m) at -40.37 14.52 0.30
+    warn furnish.clash storey 2 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -58.56 8.62 8.91
+    warn furnish.clash storey 2 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -23.10 8.62 8.91
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -57.57 -11.13 4.30
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -57.57 -11.13 4.30
+    warn say.height storey 127 storey 127: 4.00 m recorded, -508.00 m up to the storey above (512.00 m) at 0.00 0.00 508.30
+    where door.clear (8): door from lobby x6, door from open office x2,
+    where door.wall (8): door from lobby x8,
+    where furnish.clash (8): sanitary ware x7, desks x1,
+    where face.flicker (8): exit stair and floor slab x8,
+    longest way out: 39.7 m from open office on storey 1
+    note: too many surfaces to measure, so the tests that ask what lies above or below a point were not run
+  kind=tower;seed=4
+    warn door.clear storey 0 door from lobby: column stands 1.45 m into the floor kept clear at this door (1.45 m) at 14.97 0.00 0.30
+    warn door.clear storey 0 door from lobby: column stands 1.45 m into the floor kept clear at this door (1.45 m) at 14.97 0.00 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 21.14 m away (21.14 m) at 0.00 -27.20 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 21.14 m away (21.14 m) at 0.00 27.20 0.30
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at -12.13 -5.41 3.60
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at 12.96 -5.41 3.60
+    warn furnish.clash storey 2 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -13.53 5.90 8.91
+    warn furnish.clash storey 2 sanitary ware: this cuts 0.38 m into desks (0.38 m) at 12.61 5.90 8.91
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -12.54 -7.25 4.30
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -12.54 -7.25 4.30
+    where door.clear (8): door from lobby x7, door from open office x1,
+    where door.wall (4): door from lobby x4,
+    where stair.head (6): exit stair x6,
+    where furnish.clash (8): sanitary ware x4, desks x3, vehicle x1,
+    where face.flicker (8): exit stair and floor slab x8,
+    longest way out: 58.3 m from open office on storey 1
+  kind=tower;seed=5;floors=66;width=30
+    warn door.clear storey 0 door from lobby: column stands 0.99 m into the floor kept clear at this door (0.99 m) at 9.80 12.20 0.30
+    warn door.clear storey 0 door from lobby: column stands 0.40 m into the floor kept clear at this door (0.40 m) at 19.50 -0.10 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 16.78 m away (16.78 m) at -0.05 -23.56 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 16.78 m away (16.78 m) at -0.05 25.24 0.30
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at -7.52 -4.57 3.60
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at 8.25 -4.57 3.60
+    warn furnish.clash storey 2 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -8.92 6.74 8.91
+    warn furnish.clash storey 2 sanitary ware: this cuts 0.38 m into desks (0.38 m) at 7.90 6.74 8.91
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -7.93 -6.41 4.30
+    note face.flicker storey 0 exit stair and floor slab: two faces lie at one height, 3.19 m2 of them over each other (3.19 m2) at -7.93 -6.41 4.30
+    where door.clear (8): door from lobby x6, door from open office x2,
+    where door.wall (4): door from lobby x4,
+    where stair.head (8): exit stair x8,
+    where furnish.clash (8): sanitary ware x4, vehicle x3, desks x1,
+    where face.flicker (8): exit stair and floor slab x8,
+    longest way out: 52.7 m from open office on storey 1
+  kind=tower;seed=6;floors=12;width=70
+    warn door.clear storey 0 door from lobby: column stands 0.65 m into the floor kept clear at this door (0.65 m) at 12.71 5.32 0.30
+    warn door.clear storey 0 door from lobby: column stands 0.70 m into the floor kept clear at this door (0.70 m) at 12.90 -5.38 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.78 m away (19.78 m) at 0.00 -23.90 0.30
+    FAULT door.wall storey 0 door from lobby: the nearest opening in the plan is 19.78 m away (19.78 m) at 0.00 23.90 0.30
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at -7.47 -2.11 3.60
+    warn stair.head storey 0 exit stair: 0.68 m of headroom under the podium slab over the treads, and 2.032 m is asked for (1.36 m) at 9.00 -2.11 3.60
+    warn window.air storey 7 window: a wall stands about 0.30 m in front of this window (1.20 m) at 10.84 9.72 28.30
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at -8.87 2.60 4.91
+    warn furnish.clash storey 1 sanitary ware: this cuts 0.38 m into desks (0.38 m) at 7.95 2.60 4.91
+    note face.flicker storey 0 floor slab and floor slab: two faces lie at one height, 62.84 m2 of them over each other (62.84 m2) at 166.47 -157.94 3.95
+    note face.flicker storey 0 floor slab and floor slab: two faces lie at one height, 128.16 m2 of them over each other (128.16 m2) at 161.76 -157.94 3.95
+    where door.clear (8): door from lobby x5, door from open office x3,
+    where door.wall (4): door from lobby x4,
+    where stair.head (5): exit stair x4, stair x1,
+    where furnish.clash (8): sanitary ware x7, desks x1,
+    where face.flicker (8): floor slab and floor slab x8,
+    longest way out: 51.7 m from open office on storey 1
+  kind=trullo;seed=1
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=trullo;seed=2
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=trullo;seed=3
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=trullo;seed=4
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=trullo;seed=5
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=trullo;seed=6
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=village-african;seed=1
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=village-african;seed=2;floors=8
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+  kind=village-african;seed=3;floors=40
+    note: the model has no rooms, so only the tests of the solid apply
+    note: the model has no wall lines
+    note: the model has no doors
+
+Listed faults that this share no longer finds, to take out of the list:
+  ("tower", "stair.ends"), now passed
+  ("tower-triangle", "stair.ends"), now passed

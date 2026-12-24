@@ -1,0 +1,86 @@
+aqueduct         1      0 ms     9k
+arcology         1     13 ms   155k
+art-tower        1    151 ms   319k
+      Structure: 304 concrete walls, 113 steel beams, 220 concrete slabs
+      Foundation: a mat under the whole building, 178 kN per m2 on the soil
+bridge-city      1      6 ms    47k
+      Structure: Arch under the deck
+byre-house       1     40 ms    95k unmet 0
+      Structure: 6 stud walls, 3 brick walls
+      Foundation: strips and pads, 33 m2 on medium dense sand, 1.22 m below ground
+byzantine        1      2 ms    39k
+castle-hill      1     21 ms   236k
+cathedral        1      8 ms   114k
+chateau          1     26 ms   277k
+city             1    212 ms  1018k
+estate           5   1181 ms   500k unmet 0
+      Structure: 38 stud walls, 27 brick walls, 12 timber joists, 4 steel beams
+      Foundation: strips and pads, 147 m2 on medium dense sand, 1.22 m below ground
+farmhouse        5    638 ms   711k unmet 0
+      Structure: 13 stud walls, 11 brick walls, 8 timber joists
+      Foundation: strips and pads, 33 m2 on medium dense sand, 1.22 m below ground
+fusion           1    315 ms  1384k
+      Structure: Concrete core and frame; old walls hang on it floor by floor. A study, not a calculation
+      Structure: 368 concrete walls, 291 concrete slabs, 122 steel beams
+      Foundation: a mat under the whole building, 230 kN per m2 on the soil
+glasshouse       1      1 ms    21k
+hospital         1    130 ms   633k
+      Structure: 155 concrete walls, 108 concrete slabs
+      Foundation: strips and pads, 324 m2 on medium dense sand, 1.22 m below ground
+house            5    745 ms   719k unmet 0
+      Structure: 14 stud walls, 6 brick walls, 6 timber joists
+      Foundation: strips and pads, 29 m2 on medium dense sand, 1.22 m below ground
+igloo            1      0 ms     1k
+interior-atrium  1     22 ms   341k
+      Structure: Not calculated for a single room
+interior-concert 1      7 ms   104k
+      Structure: Not calculated for a single room
+interior-garden  1     20 ms   271k
+      Structure: Not calculated for a single room
+lighthouse       1      0 ms     2k
+luxury           5   1392 ms   879k unmet 0
+      Structure: 31 stud walls, 12 brick walls, 5 steel beams, 11 timber joists
+      Foundation: strips and pads, 70 m2 on medium dense sand, 1.22 m below ground
+mosque-court     1     32 ms   302k
+new-castle       1     84 ms   183k
+      Structure: 112 concrete walls, 87 concrete slabs, 30 steel beams
+      Foundation: strips and pads, 258 m2 on medium dense sand, 1.22 m below ground
+office           1    130 ms   894k
+      Structure: 162 concrete walls, 115 concrete slabs
+      Foundation: strips and pads, 256 m2 on medium dense sand, 1.22 m below ground
+pagoda           1      2 ms    30k
+palace-hall      1      1 ms    21k
+pavilion         1      0 ms     5k
+riad             1      2 ms    33k
+      Structure: 32 brick walls, 8 timber joists
+      Foundation: strips and pads, 109 m2 on medium dense sand, 1.22 m below ground
+rondavel         1      0 ms     3k
+room             1      1 ms    11k
+      Structure: Not calculated for a single room
+sails            1      1 ms    18k
+shotgun          1     29 ms   108k unmet 0
+      Structure: 6 stud walls, 4 brick walls
+      Foundation: strips and pads, 27 m2 on medium dense sand, 1.22 m below ground
+space-station    1     11 ms   122k
+      Structure: Not calculated for a single room
+student-house    5   1089 ms  1146k unmet 0
+      Structure: 112 concrete walls, 45 concrete slabs
+      Foundation: strips and pads, 60 m2 on medium dense sand, 1.22 m below ground
+temple-corinthian 1      6 ms    73k
+tower-diagrid    1    285 ms  1167k
+      Structure: 312 concrete walls, 127 steel beams, 215 concrete slabs
+      Foundation: strips and pads, 1451 m2 on medium dense sand, 1.22 m below ground
+tower-homes      1    228 ms   916k
+      Structure: 320 concrete walls, 284 concrete slabs, 67 steel beams
+      Foundation: strips and pads, 1220 m2 on medium dense sand, 1.22 m below ground
+tower-joined     1   1189 ms  1833k
+      Structure: 960 concrete walls, 745 concrete slabs, 317 steel beams
+      Foundation: piles or caissons to rock: 735 kN per m2 is more than sand takes
+tower-twist      1    358 ms  1603k
+      Structure: 432 concrete walls, 177 steel beams, 300 concrete slabs
+      Foundation: piles or caissons to rock: 882 kN per m2 is more than sand takes
+village-african  1      8 ms    84k
+village-mediterranean 1     29 ms   296k
+village-water    1      7 ms    72k
+walled-city      1     37 ms   408k
+ziggurat         1      0 ms     2k
