@@ -46,6 +46,7 @@ mod bones;
 mod book;
 mod newcast;
 mod parcel;
+mod parti;
 mod planned;
 mod quarter;
 mod real;
