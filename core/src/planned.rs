@@ -1143,10 +1143,6 @@ fn curtain(m: &mut Model, lo: &Vec<V2>, hi: &Vec<V2>, z: f64, h: f64, diagrid: b
                 m.bar(Mat::Steel, a, d, 0.07, 0.14);
             }
         }
-        // In the plan this wall is a window the whole way along. Without it
-        // the plan of a tower showed the core alone, and nothing could be
-        // measured against the outline of the storey.
-        m.line(1, lo[i], lo[j], 0.1);
         // The edge of the floor, seen as a band.
         let out = |p: V2, k: f64| p2(p.x * k, p.y * k);
         let (a, b) = (out(lo[i], 1.004), out(lo[j], 1.004));
@@ -1431,6 +1427,12 @@ fn tall(m: &mut Model, st: &Style, form: Form, floors: usize, width: f64, homes:
         let crowd = masonry && (r.2 - r.0) * (r.3 - r.1) / 13.94 > 470.0;
         // Floors.
         if m.lod == 0 {
+            // The outline of the storey, as a glazed wall in the plan. The
+            // plan of a tower held the core alone before this, and nothing
+            // could be measured against the edge of the storey.
+            for i in 0..lo.len() {
+                m.line(1, lo[i], lo[(i + 1) % lo.len()], 0.1);
+            }
             m.el(Kind::Slab, "floor slab");
             let mut slim = Vec::new();
             for p in lo.iter() {

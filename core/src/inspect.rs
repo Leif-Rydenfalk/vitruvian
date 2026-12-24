@@ -1537,6 +1537,29 @@ fn stairs(m: &Model, ls: &Vec<Lump>, deck: &Deck, p: &mut Pad) {
                 x += step;
             }
             if !found {
+                // Or the flight ends in a landing of its own. A stepped
+                // plinth, like the crepidoma of a temple, is drawn as one
+                // part whose top step is the floor it leads to. Ours: a
+                // level surface of 1.2 m2 at the end of a flight is a
+                // landing and not a tread, since a tread is 0.3 m deep and
+                // no flight this generator draws is four metres wide.
+                let mut flat = 0.0;
+                let mut x = l.lo.x;
+                while x <= l.hi.x {
+                    let mut y = l.lo.y;
+                    while y <= l.hi.y {
+                        if let Some(h) = deck.own(x, y, z, 0.1, l.elem) {
+                            if h <= z + 0.1 && h >= z - 0.1 {
+                                flat += step * step;
+                            }
+                        }
+                        y += step;
+                    }
+                    x += step;
+                }
+                if flat >= 1.2 {
+                    continue;
+                }
                 lost += 1;
                 place = p3(mid.x, mid.y, z);
                 if !word.is_empty() {
