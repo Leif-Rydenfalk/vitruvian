@@ -921,7 +921,7 @@ fn centre(s: &Space) -> V2 {
 /// Asks for a column at `p` on storey `f` and on down to something that
 /// carries. It keeps clear of doors and of stairs on the way.
 fn prop(m: &mut Model, levels: &[Level], f: usize, p: V2) {
-    if m.propped.len() > 40 {
+    if m.propped.len() > 160 {
         return;
     }
     for ring in 0..7 {
@@ -1425,7 +1425,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             let place = format!("{}, {}", tidy(p.at.x), tidy(p.at.y));
             if used > 1.0 && (trade == Trade::Frame && p.mat == Mat::Concrete || m.elems[p.what].name == "added column") {
                 // Drawn again, it is as thick as its load asks for.
-                m.thicker.push((storey, p.at, ceil(p.side * root(used * 1.08) * 20.0) / 20.0));
+                m.thicker.push((storey, p.at, ceil(p.side * root(min(used, 4.0) * 1.15) * 20.0) / 20.0));
             }
             checks.push(("struct.column", used, 1.0, true));
             if used > 1.0 && faults.len() < 6 {

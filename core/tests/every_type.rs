@@ -6,6 +6,7 @@ fn build(text: &str) -> vitruvian::model::Model {
 
 #[test]
 fn every_type_is_sound_and_meets_its_rules() {
+    let mut bad = Vec::new();
     for e in catalogue::ENTRIES {
         for (seed, floors, width) in [(1, 0, 0), (2, 1, 1), (3, 9999, 9999), (4, 0, 0)] {
             let ask = format!("kind={};seed={seed};floors={floors};width={width}", e.id);
@@ -18,11 +19,12 @@ fn every_type_is_sound_and_meets_its_rules() {
                 let owned: usize = m.elems.iter().flat_map(|e| &e.ranges).filter(|r| r.mat == i).map(|r| r.count).sum();
                 assert_eq!(owned, b.pos.len() / 3, "{ask}, material {i}");
             }
-            for c in &m.checks {
-                assert_eq!(c.failed, 0, "{ask} breaks {}: {}", c.rule, rules::rule(c.rule).text);
+            for c in m.checks.iter().filter(|c| c.failed > 0) {
+                bad.push(format!("{ask} breaks {} at {}: {:?}", c.rule, c.worst, m.facts.iter().find(|f| f.0 == "Structure unsolved").map(|f| &f.1)));
             }
         }
     }
+    assert!(bad.is_empty(), "{} breaks:\n{}", bad.len(), bad.join("\n"));
 }
 
 #[test]
@@ -185,7 +187,7 @@ fn stands(ask: &str, m: &vitruvian::model::Model) -> bool {
         if c.failed > 0 {
             assert!(c.rule.starts_with("struct."), "{ask} breaks {}: {}", c.rule, c.worst);
             whole = false;
-            println!("CONCEPT {ask} breaks {}: {}", c.rule, c.worst);
+            println!("CONCEPT {ask} breaks {}: {} {:?}", c.rule, c.worst, m.facts.iter().find(|f| f.0 == "Structure unsolved").map(|f| f.1.chars().take(260).collect::<String>()));
         }
     }
     let status = m.facts.iter().find(|f| f.0 == "Status").map_or("", |f| f.1.as_str());
