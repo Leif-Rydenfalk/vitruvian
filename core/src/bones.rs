@@ -164,6 +164,8 @@ struct Post {
     /// Where it meets the floor above.
     head: V2,
     z: f64,
+    /// The element it was read from.
+    what: usize,
     /// It stands on the ground, not on the storey below.
     earth: bool,
     side: f64,
@@ -583,7 +585,7 @@ fn posts(m: &Model, names: &[i32], cuts: &[(f64, f64)], out: &mut Vec<Vec<Post>>
     for _ in cuts.iter() {
         out.push(Vec::new());
     }
-    for e in m.elems.iter() {
+    for (what, e) in m.elems.iter().enumerate() {
         // A pergola on a terrace and a column on a facade carry only themselves.
         if e.kind != Kind::Column || e.name == "pergola" || e.name == "facade column" {
             continue;
@@ -622,7 +624,7 @@ fn posts(m: &Model, names: &[i32], cuts: &[(f64, f64)], out: &mut Vec<Vec<Post>>
                                     let t = top.map_or(p2(p[0], p[1]), |t| p2(t[0], t[1]));
                                     let k = if short { 1.0 } else { 0.6 / max(z.1 - z.0, 0.1) };
                                     let (dx, dy) = ((t.x - p[0]) * k, (t.y - p[1]) * k);
-                                    stack([p[0] - dx, p[1] - dy, p[2], p[3]], p2(t.x + dx, t.y + dy), if short || z.0 - b[2] < 1.5 { b[2] } else { 1.0e9 }, mat, &mut out[i]);
+                                    stack([p[0] - dx, p[1] - dy, p[2], p[3]], p2(t.x + dx, t.y + dy), if short || z.0 - b[2] < 1.5 { b[2] } else { 1.0e9 }, what, mat, &mut out[i]);
                                 }
                             }
                         }
@@ -663,7 +665,7 @@ fn slice(at: &dyn Fn(usize) -> V3, from: usize, to: usize, z: f64) -> Option<[f6
     Some([(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0, w, d])
 }
 
-fn stack(q: [f64; 4], head: V2, z: f64, mat: Mat, out: &mut Vec<Post>) {
+fn stack(q: [f64; 4], head: V2, z: f64, what: usize, mat: Mat, out: &mut Vec<Post>) {
     let (p, w, d) = (p2(q[0], q[1]), q[2], q[3]);
     // Shafts and cores drawn as several solids count once, at the widest.
     for o in out.iter_mut() {
@@ -675,7 +677,7 @@ fn stack(q: [f64; 4], head: V2, z: f64, mat: Mat, out: &mut Vec<Post>) {
             return;
         }
     }
-    out.push(Post { at: p, head, z, earth: false, side: min(w, d), other: max(w, d), mat, stands: true, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
+    out.push(Post { at: p, head, z, what, earth: false, side: min(w, d), other: max(w, d), mat, stands: true, dead: 0.0, live: 0.0, fixed: 0.0, area: 0.0 });
 }
 
 /// Beams between neighbouring posts, where no third post stands in the way.
@@ -1111,7 +1113,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
                 let near = b.posts.iter().map(|q| dist2(p.at, q.head)).fold(99.0, min);
                 let foot = b.posts.iter().map(|q| dist2(p.at, q.at)).fold(99.0, min);
                 let wall = b.runs.iter().map(|q| off(p.at, q)).fold(99.0, min);
-                faults.push(format!("a column on storey {} at {}, {} of {} mm has nothing below it, {} columns and {} walls there: the next column is {} m away at its head and {} m at its foot, and the next wall {} m", l.storey, tidy(p.at.x), tidy(p.at.y), (p.side * 1000.0) as i64, b.posts.len(), b.runs.len(), tidy(near), tidy(foot), tidy(wall)));
+                faults.push(format!("a column ({}) on storey {} at {}, {} of {} mm has nothing below it, {} columns and {} walls there: the next column is {} m away at its head and {} m at its foot, and the next wall {} m", m.elems[p.what].name, l.storey, tidy(p.at.x), tidy(p.at.y), (p.side * 1000.0) as i64, b.posts.len(), b.runs.len(), tidy(near), tidy(foot), tidy(wall)));
             }
             checks.push(("struct.path", if p.stands { 1.0 } else { 0.0 }, 1.0, false));
         }
@@ -1142,6 +1144,9 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             let mut lay: Vec<Bay> = Vec::new();
             let mut lost = 0;
             for p in points.iter() {
+                if !roof && m.voids.iter().any(|v| v.0 == s.storey && inside(*p, &v.1)) {
+                    continue;
+                }
                 if !roof && firm(m, *p, s.level) && !levels[f].rooms.iter().any(|q| inside(*p, &m.spaces[*q].corners)) {
                     // A slab on the ground.
                     continue;
@@ -1308,7 +1313,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             }
             checks.push(("struct.column", used, 1.0, true));
             if used > 1.0 && faults.len() < 6 {
-                faults.push(format!("{} on storey {} at {} carries {} kN", name, storey, place, (p.dead + on) as i64));
+                faults.push(format!("{} ({}) on storey {} at {} carries {} kN", name, m.elems[p.what].name, storey, place, (p.dead + on) as i64));
             }
             out.push(Member { storey, part: "column", place, size: name, span: high, load: p.dead + on, used });
         }

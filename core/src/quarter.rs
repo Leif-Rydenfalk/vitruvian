@@ -1356,7 +1356,7 @@ fn atrium_roof(m: &mut Model, d: &Dress, q: &Quarter, z: f64, rng: &mut Rng) {
 /// The cellar: parking bays round an aisle, with a loading dock and plant.
 fn cellar(m: &mut Model, d: &Dress, q: &Quarter, rng: &mut Rng) {
     let z = -CELLAR;
-    let clear = CELLAR - 0.5;
+    let clear = CELLAR - SLAB;
     m.storey = 0;
     m.storeys.push(Storey { level: z, height: CELLAR });
     let (xa, xb) = (q.xa, q.xb);
@@ -1457,6 +1457,7 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
     let mut holes: Vec<[f64; 4]> = Vec::new();
     if f > 0 {
         for h in hole(q.atrium, f, q.xa, q.xb).iter() {
+            m.void(h);
             holes.push(*h);
         }
     }
@@ -1611,7 +1612,7 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
                     last_at = u.b;
                     last_sell = sell;
                     if near {
-                        m.wall(Kind::Partition, Mat::Interior, p2(u.b, c0), p2(u.b, c1), z, clear, 0.15, &[door(BACK / 2.0, 2.4, 2.4)]);
+                        m.wall(Kind::Partition, Mat::Interior, p2(u.b, c0), p2(u.b, c1), z, clear, 0.2, &[door(BACK / 2.0, 2.4, 2.4)]);
                         m.el(Kind::Slab, "service floor");
                         m.cube(Mat::Concrete, u.a, c0, z + 0.001, u.b, c1, z + 0.02);
                     }
@@ -1642,7 +1643,7 @@ fn mall_floor(m: &mut Model, d: &Dress, q: &Quarter, f: usize, anchor: usize, us
                             }
                         }
                         if near {
-                            m.wall(Kind::Partition, Mat::Interior, p2(u.b, min(o0, o1)), p2(u.b, max(o0, o1)), z, clear, 0.15, &[]);
+                            m.wall(Kind::Partition, Mat::Interior, p2(u.b, min(o0, o1)), p2(u.b, max(o0, o1)), z, clear, 0.2, &[]);
                         }
                     }
                 }
@@ -1951,7 +1952,7 @@ fn block_floor(m: &mut Model, d: &Dress, r: [f64; 4], z: f64, clear: f64, rise: 
                     if m.lod == 0 {
                         m.el(Kind::Slab, "service floor");
                         m.cube(Mat::Concrete, x, cy1, z + 0.001, x + w, cy1 + gap, z + 0.02);
-                        m.wall(Kind::Partition, Mat::Interior, p2(x + w, cy1), p2(x + w, cy1 + gap), z, clear, 0.15, &[]);
+                        m.wall(Kind::Partition, Mat::Interior, p2(x + w, cy1), p2(x + w, cy1 + gap), z, clear, 0.2, &[]);
                     }
                 }
                 let (sy, sq) = if outer { (cy1 + gap, 0) } else { (cy0, 2) };

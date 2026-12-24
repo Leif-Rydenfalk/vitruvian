@@ -246,6 +246,8 @@ pub struct Model {
     pub thick: Vec<(i32, V2, f64)>,
     /// The same, as the last calculation asks for it.
     pub thicker: Vec<(i32, V2, f64)>,
+    /// Holes in the floor of a storey that a room reaches across.
+    pub voids: Vec<(i32, [V2; 4])>,
     /// Keep the plan where the details are left out.
     pub plain: bool,
     marks: Vec<usize>,
@@ -260,7 +262,7 @@ impl Model {
             marks.push(0);
         }
         Model {
-            firm: Vec::new(), thick: Vec::new(), thicker: Vec::new(), plain: false, title: String::new(), bufs, elems: Vec::new(), spaces: Vec::new(), doors: Vec::new(),
+            firm: Vec::new(), voids: Vec::new(), thick: Vec::new(), thicker: Vec::new(), plain: false, title: String::new(), bufs, elems: Vec::new(), spaces: Vec::new(), doors: Vec::new(),
             storeys: Vec::new(), checks: Vec::new(), asked: Vec::new(), merged: Vec::new(), top: 0.0, plan: Vec::new(), bones: Vec::new(), veil: false, facts: Vec::new(),
             frame: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 },
             storey: 0, tint: 0, lod: 0, leaves: 0, sash: Mat::Timber, lining: None, cut: 1.0e9, axis: Vec::new(), base: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 }, deck: None, spots: Vec::new(), focus: None, walks: Vec::new(), lot: None, marks,
@@ -765,6 +767,11 @@ impl Model {
             Some((s, z)) if s == self.storey => z,
             _ => listed,
         }
+    }
+    /// Marks a hole in the floor of this storey.
+    pub fn void(&mut self, r: &[f64; 4]) {
+        let c = [self.world(p2(r[0], r[1])), self.world(p2(r[2], r[1])), self.world(p2(r[2], r[3])), self.world(p2(r[0], r[3]))];
+        self.voids.push((self.storey, c));
     }
     /// Firm ground above the street, such as a terrace cut in rock.
     pub fn bedrock(&mut self, x0: f64, y0: f64, x1: f64, y1: f64, z: f64, own: u8) {

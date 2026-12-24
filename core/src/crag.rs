@@ -4,6 +4,7 @@
 //! mountain villa is a full design of the house engine, and the cliff house
 //! wraps its decks around the foot of the castle's greatest tower.
 
+use crate::frame::{self, Grid, Plate};
 use crate::court::{self, pinnacle, Coat, Range};
 use crate::dwell;
 use crate::furnish::{furnish, Look, Room};
@@ -943,6 +944,20 @@ fn cliff_house(m: &mut Model, l: &Land, c: &Cloth, sort: usize, water: usize, to
                     m.block(c.pale, &q, -0.02, q.l + 0.02, 0.0, 0.12, d.z, d.z + 0.1);
                 }
             }
+        }
+    }
+    if full {
+        // Slender columns inside the glass carry the decks.
+        let mut floors = Vec::new();
+        for (f, d) in decks.iter().enumerate() {
+            let p = outline(sort, d.r, d.long, turn + f as f64 * 0.6, 48);
+            let edge: Vec<V2> = moved(&p, p2(d.at.x, d.at.y + d.r * 0.1), 0.76);
+            floors.push(Plate { edge, hold: vec![[tower.x - 4.6, tower.y - 4.6, tower.x + 4.6, tower.y + 4.6]], shun: Vec::new(), z: d.z, h });
+        }
+        let grid = Grid { step: 7.0, reach: 5.4, inset: 0.8, load: 16.0, skin: 0.0 };
+        for (f, row) in frame::frame(&floors, &grid).iter().enumerate() {
+            m.storey = f as i32;
+            frame::raise(m, Mat::Concrete, row, floors[f].z, h, 0.95, false);
         }
     }
     // Ribs of concrete lean out of the cliff under the lowest deck.
