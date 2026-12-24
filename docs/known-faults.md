@@ -29,17 +29,17 @@ size of the fault, so it can be found in the model.
 Eight rules have severity FAULT. These are the types that fail them, with the
 number of findings. Counts are from CI run 51618907979 on this branch.
 
-### `room.reach`, a room with no way in from open air (2 types, 2 550 findings)
+### `room.reach`, a room with no way in from open air (1 type, 9 findings)
 
-`city-quarter` 2 541, `tower-organic` 9.
+`tower-organic` 9.
 
-Almost all of it is one cause. The homes and offices above the mall of a city
-block are reached by stairs that stand over the roof of the mall, and nothing
-is drawn or recorded that carries those stairs down through the mall to the
-street. Each floor of a block is now joined to the floor below it, so the
-stack hangs together, but the stack as a whole hangs off nothing: in the
-record there is no way from the open air into any floor above the mall. A
-door to the open air was not put on an upper floor to hide this.
+The big one here was `city-quarter`, at 2 541 findings: the homes and offices
+above the mall were reached by stairs standing on the mall roof, with nothing
+carrying them down to the street. The shafts of the mall cores are now built
+on up past the roof, one storey at a time, with a bridge over the court into
+the corridor of each wing, so a flat on the top floor walks to a lift or a
+stair, down through the mall and out of its doors. What is left is nine
+rooms in `tower-organic`.
 
 ### `door.wall`, a door that sits in no opening (23 types, 2 121 findings)
 
