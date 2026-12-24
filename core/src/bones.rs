@@ -597,49 +597,53 @@ fn posts(m: &Model, names: &[i32], cuts: &[(f64, f64)], out: &mut Vec<Vec<Post>>
             let mat = MATS[r.mat].0;
             let at = |v: usize| p3(q[v * 3] as f64, q[v * 3 + 1] as f64, q[v * 3 + 2] as f64);
             // Triangles of one solid follow each other, so a solid ends where
-            // the next triangle does not touch the box so far.
-            let mut from = r.start;
-            let mut b = [1.0e9, 1.0e9, 1.0e9, -1.0e9, -1.0e9, -1.0e9];
+            // the next triangle does not touch the box so far. Two that turn
+            // out to touch after all, as opposite faces do, are one.
+            let mut solids: Vec<(usize, usize, [f64; 6])> = Vec::new();
+            let touch = |a: &[f64; 6], b: &[f64; 6]| (0..3).all(|k| a[k] <= b[k + 3] + 0.02 && a[k + 3] >= b[k] - 0.02);
+            let join = |a: &[f64; 6], b: &[f64; 6]| [min(a[0], b[0]), min(a[1], b[1]), min(a[2], b[2]), max(a[3], b[3]), max(a[4], b[4]), max(a[5], b[5])];
             let mut v = r.start;
-            while v <= r.start + r.count {
-                let last = v + 3 > r.start + r.count;
+            while v + 3 <= r.start + r.count {
                 let mut t = [1.0e9, 1.0e9, 1.0e9, -1.0e9, -1.0e9, -1.0e9];
-                if !last {
-                    for k in 0..3 {
-                        let p = at(v + k);
-                        t = [min(t[0], p.x), min(t[1], p.y), min(t[2], p.z), max(t[3], p.x), max(t[4], p.y), max(t[5], p.z)];
-                    }
-                }
-                let near = !last && (v == from || (0..3).all(|k| t[k] <= b[k + 3] + 0.02 && t[k + 3] >= b[k] - 0.02));
-                if !near {
-                    if v > from && b[5] - b[2] > 1.4 {
-                        for (i, z) in cuts.iter().enumerate() {
-                            // A column of one storey is cut where it stands,
-                            // because parts on a slope have storeys of their own.
-                            let short = b[5] - b[2] < 1.4 * (z.1 - z.0 + 1.2);
-                            let own = (lerp(b[2], b[5], 0.46), lerp(b[2], b[5], 0.55));
-                            let z = if short { &own } else { z };
-                            if if short { names[i] == e.storey } else { z.0 > b[2] && z.0 < b[5] } {
-                                if let Some(p) = slice(&at, from, v, z.0) {
-                                    let top = if z.1 < b[5] { slice(&at, from, v, z.1) } else { None };
-                                    // Carried on to the floor below and the floor above.
-                                    let t = top.map_or(p2(p[0], p[1]), |t| p2(t[0], t[1]));
-                                    let k = if short { 5.3 } else { 0.6 / max(z.1 - z.0, 0.1) };
-                                    let (dx, dy) = ((t.x - p[0]) * k, (t.y - p[1]) * k);
-                                    stack([p[0] - dx, p[1] - dy, p[2], p[3]], p2(t.x + dx, t.y + dy), if short || z.0 - b[2] < 1.5 { b[2] } else { 1.0e9 }, what, mat, &mut out[i]);
-                                }
-                            }
-                        }
-                    }
-                    if last {
-                        break;
-                    }
-                    from = v;
-                    b = t;
-                } else {
-                    b = [min(b[0], t[0]), min(b[1], t[1]), min(b[2], t[2]), max(b[3], t[3]), max(b[4], t[4]), max(b[5], t[5])];
+                for k in 0..3 {
+                    let p = at(v + k);
+                    t = [min(t[0], p.x), min(t[1], p.y), min(t[2], p.z), max(t[3], p.x), max(t[4], p.y), max(t[5], p.z)];
                 }
                 v += 3;
+                solids.push((v - 3, v, t));
+                while solids.len() > 1 {
+                    let k = solids.len();
+                    if !touch(&solids[k - 1].2, &solids[k - 2].2) {
+                        break;
+                    }
+                    let b = join(&solids[k - 1].2, &solids[k - 2].2);
+                    solids.pop();
+                    solids[k - 2].1 = v;
+                    solids[k - 2].2 = b;
+                }
+            }
+            for (from, v, b) in solids.iter() {
+                let (from, v) = (*from, *v);
+                if b[5] - b[2] <= 1.4 {
+                    continue;
+                }
+                for (i, z) in cuts.iter().enumerate() {
+                    // A column of one storey is cut where it stands,
+                    // because parts on a slope have storeys of their own.
+                    let short = b[5] - b[2] < 1.4 * (z.1 - z.0 + 1.2);
+                    let own = (lerp(b[2], b[5], 0.46), lerp(b[2], b[5], 0.55));
+                    let z = if short { &own } else { z };
+                    if if short { names[i] == e.storey } else { z.0 > b[2] && z.0 < b[5] } {
+                        if let Some(p) = slice(&at, from, v, z.0) {
+                            let top = if z.1 < b[5] { slice(&at, from, v, z.1) } else { None };
+                            // Carried on to the floor below and the floor above.
+                            let t = top.map_or(p2(p[0], p[1]), |t| p2(t[0], t[1]));
+                            let k = if short { 5.3 } else { 0.6 / max(z.1 - z.0, 0.1) };
+                            let (dx, dy) = ((t.x - p[0]) * k, (t.y - p[1]) * k);
+                            stack([p[0] - dx, p[1] - dy, p[2], p[3]], p2(t.x + dx, t.y + dy), if short || z.0 - b[2] < 1.5 { b[2] } else { 1.0e9 }, what, mat, &mut out[i]);
+                        }
+                    }
+                }
             }
         }
     }
@@ -1142,6 +1146,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
             let points = grid(s);
             let share = s.area / points.len() as f64;
             let mut worst: Option<Bay> = None;
+            let mut there = p2(0.0, 0.0);
             let mut zone = if roof { 1.2 } else { 1.0 };
             let mut lay: Vec<Bay> = Vec::new();
             let mut lost = 0;
@@ -1171,6 +1176,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
                         let hard = |b: &Bay| if b.reach { b.span * 2.4 } else { b.span };
                         if worst.as_ref().map_or(true, |w| hard(&b) > hard(w)) {
                             worst = Some(Bay { span: b.span, reach: b.reach, to: b.to });
+                            there = *p;
                         }
                         lay.push(b);
                     }
@@ -1202,7 +1208,7 @@ fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usi
                     let need = floor_for(trade, w.span, w.reach, extra, on, roof, 9.0);
                     let deep = need.as_ref().map_or(9.0, |p| p.depth);
                     if faults.len() < 6 {
-                        faults.push(format!("{} over storey {}: spans {} m{} with {} m for the {}", s.name, levels[f].storey, tidy(w.span), if w.reach { " from one side" } else { "" }, tidy(zone), part));
+                        faults.push(format!("{} over storey {} at {}, {}: spans {} m{} with {} m for the {}", s.name, levels[f].storey, tidy(there.x), tidy(there.y), tidy(w.span), if w.reach { " from one side" } else { "" }, tidy(zone), part));
                     }
                     (need.map_or("nothing that fits".to_string(), |p| p.name), extra + 3.0, min(deep / max(zone, 0.05), 9.0))
                 }
