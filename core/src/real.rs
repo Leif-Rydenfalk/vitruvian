@@ -226,6 +226,7 @@ const SHEET_AND_TILE: &[Mat] = &[Mat::DarkMetal, Mat::ClayTile, Mat::Slate, Mat:
 const SHEET_METAL: &[Mat] = &[Mat::DarkMetal, Mat::Slate, Mat::DarkMetal, Mat::ClayTile];
 const ZINC: &[Mat] = &[Mat::Slate, Mat::Steel, Mat::Slate];
 const SOUTH_TILE: &[Mat] = &[Mat::ClayTile, Mat::ClayTile, Mat::Paving];
+const DUTCH_ROOF: &[Mat] = &[Mat::ClayTile, Mat::Slate, Mat::ClayTile, Mat::DarkMetal, Mat::Slate];
 const FLAT_TOP: &[Mat] = &[Mat::Paving, Mat::Concrete, Mat::DarkMetal];
 
 pub const BOOKS: &[Book] = &[
@@ -305,13 +306,13 @@ pub const BOOKS: &[Book] = &[
         id: "amsterdam-canals", name: "Amsterdam, canal belt", place: "Amsterdam, from 1613",
         lay: ARCS, block: (52.0, 86.0), chamfer: 0.0,
         main: 24.0, street: 12.0, lane: 4.0, bend: 0.0,
-        plot: (5.1, 7.4), depth: (16.0, 25.0), court: 0.58,
+        plot: (5.1, 7.4), depth: (16.0, 25.0), court: 0.68,
         storeys: (4.0, 5.0), storey: 3.0, shop: 3.4,
         cap: 0.0, setback: 0.0,
         roof: FRONT, pitch: 1.1, front: 1.0, dormer: 0.2, chimney: 0.8, eaves: 0.12,
         bay: 1.85, win: (1.15, 2.0), base: 1.0, band: 0.1, oriel: 0.0,
-        wall: DUTCH_BRICK, top: SOUTH_TILE, sash: Mat::Whitewash,
-        water: 26.0, quay: 9.0, trees: 1.8, square: 0.05, mark: 1,
+        wall: DUTCH_BRICK, top: DUTCH_ROOF, sash: Mat::Whitewash,
+        water: 26.0, quay: 9.0, trees: 1.2, square: 0.05, mark: 1,
     },
     // Manhattan: the grid of 1811 and the setback envelope of 1916, on lots
     // of twenty-five feet, with water towers and flat roofs.
@@ -750,7 +751,9 @@ fn utopia(m: &mut Model, t: &Town, ring: &Vec<V2>, lift: f64, rng: &mut Rng) -> 
     let g = t.at(c);
     // As wide as the block holds. The quarter is seven tenths as deep as it
     // is wide, so the short way of the block sets a width of its own.
-    let wide = min(min(long - 5.0, short / 0.72), 124.0);
+    // Room is left all round, because the quarter carries canopies and
+    // steps that stand outside the outline it is drawn from.
+    let wide = min(min(long - 18.0, (short - 16.0) / 0.70), 124.0);
     if wide < 40.0 {
         return blockfill(m, t, ring, lift, rng) - lift;
     }
