@@ -203,7 +203,8 @@ entries! {
     "composed" "Composed quarter" "Composed" "Any parts together, each on a lot of its own" NO, ("Lots", 2, 30, 12), "";
     "metropolis" "Metropolis" "Settlements" "A whole city by a river" ("Tallest, m", 160, 800, 420), ("Across, m", 2000, 8000, 4000), "";
     "real-city" "Real city" "Settlements" "Stockholm, Umea, Paris, Barcelona, Amsterdam, New York, each from its own planning rules" ("Storeys at most", 3, 40, 24), ("Across, m", 240, 900, 470), "";
-    "water-park" "Water hall from a book of rules" "Composed" "One engine, any book of docs/design-rules.md, or any merge of them" NO, NO, "";
+    "harbour" "Harbour under glass" "Water" "A calculated steel hall with a sloping glass roof, a play ship in shallow water and one closed slide" NO, ("Size, percent", 90, 125, 100), "";
+    "park-book" "Water hall from a book of rules" "Composed" "One engine, any book of docs/design-rules.md, or any merge of them" NO, NO, "";
 }
 
 pub struct Spec {
@@ -779,8 +780,7 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
     let height = match id {
         "water-slide" => {
             let n = if spec.floors > 0 { within(spec.floors, e.floors) as usize } else { 0 };
-            let _ = n;
-            slides::one_tower(m, wide / 100.0, rng)
+            crate::flume::site(m, wide / 100.0, n, rng)
         }
         "water-baths" => slides::baths(m, wide / 100.0, rng),
         "water-park" => slides::park(m, wide / 100.0, rng),
@@ -911,7 +911,8 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
             t
         }
         "real-city" => crate::real::build(m, &spec.moves, &spec.parts, wide, fl, rng),
-        "water-park" => {
+        "harbour" => crate::harbour::build(m, wide / 100.0, rng),
+        "park-book" => {
             let words = if spec.parts.is_empty() { spec.moves.clone() } else { spec.parts.clone() };
             crate::park::build(m, &words, rng)
         }

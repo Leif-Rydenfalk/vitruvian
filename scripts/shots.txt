@@ -1,12 +1,11 @@
 # name | hash | share of distance | slope | turn in degrees | room to stand in
-# "lookout" as the distance uses the Lookout fact: a free camera the generator chose.
-b1|kind=water-park&seed=1&parts=lagoon|lookout
-b2|kind=water-park&seed=4&parts=lagoon|lookout
-b3|kind=water-park&seed=1&parts=lagoon|0|0|0|fact:Stand
-b4|kind=water-park&seed=1&parts=harbour|lookout
-b5|kind=water-park&seed=1&parts=saga|lookout
-b6|kind=water-park&seed=1&parts=bowl|lookout
-b7|kind=water-park&seed=1&parts=tiled|0|0|0|fact:Stand
-b8|kind=water-park&seed=2&parts=lagoon*6,tiled*4|lookout
-baths-outside|kind=water-baths&seed=2|0.80|0.30
-eye-pool-edge|kind=water-baths&seed=2|0|0|0|fact:Stand
+h1|kind=harbour&seed=1|lookout
+h2|kind=harbour&seed=1|0|0|0|fact:Stand
+h3|kind=harbour&seed=1|0|0|0|fact:Stand 2
+h4|kind=harbour&seed=1|0.55|0.35|140
+h5|kind=harbour&seed=2|lookout
+h6|kind=harbour&seed=3|lookout
+h7|kind=harbour&seed=4|0|0|0|fact:Stand 3
+h8|kind=harbour&seed=2|0.55|0.25|320
+b1|kind=park-book&seed=1&parts=lagoon|lookout
+b2|kind=park-book&seed=1&parts=tiled|0|0|0|fact:Stand
