@@ -14,15 +14,25 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal && rustup default stable && mkdir -p out
-      - run: set -o pipefail && cargo build --release -p vitruvian --tests --examples 2>&1 | grep -E "^error|^warning: unused|-->" | head -80 | tee out/build.txt; cargo build --release -p vitruvian --tests --examples
+      - name: Build everything, and show the errors if it does not
         shell: bash
-      - run: set -o pipefail && cargo test --release -p vitruvian --test frame -- --nocapture 2>&1 | tail -170 | tee out/frame.txt
+        run: |
+          set -o pipefail
+          cargo build --release -p vitruvian --tests --examples 2>&1 | tail -120 | tee out/build.txt
+      - name: The proof of the structure library
         shell: bash
-      - run: set -o pipefail && cargo run --release -p vitruvian --example verdicts 2 2>&1 | tee out/verdicts.txt
+        run: |
+          set -o pipefail
+          cargo test --release -p vitruvian --test frame -- --nocapture 2>&1 | tail -200 | tee out/frame.txt
+      - name: Which types stand, fail, or were never calculated
         shell: bash
-      - run: |
-          cargo test --release -p vitruvian 2>&1 | grep -E "^test |test result|panicked|breaks|^error|PICTURE|verdict:|status:|^kind=" | cut -c1-320 | tail -200 | tee out/test.txt
+        run: |
+          set -o pipefail
+          cargo run --release -p vitruvian --example verdicts 2 2>&1 | tee out/verdicts.txt
+      - name: Everything else
         shell: bash
+        run: |
+          cargo test --release -p vitruvian 2>&1 | grep -E "^test |test result|panicked|breaks|PICTURE|verdict|status" | cut -c1-320 | tail -200 | tee out/test.txt
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: plans, path: out }
@@ -39,9 +49,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal && rustup default stable && mkdir -p out
-      - run: |
+      - shell: bash
+        run: |
           cargo test --release -p vitruvian --test every_type every_type_is_sound -- --nocapture 2>&1 | tail -220 | tee out/wide-${{ matrix.share }}.txt
-        shell: bash
       - if: always()
         uses: actions/upload-artifact@v4
         with:

@@ -964,3 +964,114 @@ pub fn retaining(height: f64, soil_angle: f64, soil_weight: f64, ground_take: f6
         "Rankine's active pressure, with overturning at a factor of 2 and sliding at 1.5",
     ))
 }
+
+/// The widest opening that still leaves a pier standing, for a wall whose
+/// bay is already set. A generator that sets its window rhythm from a style
+/// table and then cuts the holes gets piers of whatever is left; this turns
+/// it round, so the structure sets the bay.
+///
+/// Walks the width down until `opening` is content, and gives zero where no
+/// opening at all fits in that bay.
+pub fn widest_opening(a: &WallAsk, bay: f64, head: Head) -> f64 {
+    let mut w = bay * 0.9;
+    while w > 0.3 {
+        let ask = WallAsk { between: bay - w, ..copy(a) };
+        if opening(&ask, w, head).is_ok() {
+            return (w * 20.0).round() / 20.0;
+        }
+        w -= 0.05;
+    }
+    0.0
+}
+
+/// A copy of a wall ask, since it holds nothing that cannot be copied.
+fn copy(a: &WallAsk) -> WallAsk {
+    WallAsk {
+        height: a.height, above: a.above, floor: a.floor, eccent: a.eccent,
+        thrust: a.thrust, of: a.of, want: a.want, held: a.held,
+        between: a.between, fixed: a.fixed,
+    }
+}
+
+/// An arcade down the middle of a room that is too wide to roof or to floor
+/// in one span: a row of piers carrying arches, with the abutment the end
+/// walls have to give.
+///
+/// This is the answer to "the hall is wider than a joist reaches". It is
+/// also the oldest answer there is.
+pub fn arcade(length: f64, bays: usize, rise: f64, carries: f64, height: f64, of: Stuff) -> Answer {
+    if bays == 0 || length <= 0.0 {
+        return Err(no("an arcade with no bays", "give it at least one bay", bays as f64, 1.0, "bays", "ours"));
+    }
+    let k = book(of);
+    let span = length / bays as f64;
+    let ring = max(span * 0.12, 0.2);
+    let line = thrust_line(span, rise, ring, false);
+    if line.1 > 3.0 {
+        return Err(no(
+            &format!("the arches of a {} bay arcade over {} m stray outside their ring", bays, tidy(length)),
+            &format!("put {} bays in instead, or raise the arches", bays + 1),
+            line.1 / 3.0,
+            1.0,
+            "of the ring",
+            "thrust line after Heyman, The Masonry Arch (1982)",
+        ));
+    }
+    // Each pier carries one span of what the arcade holds up, and its own
+    // weight. The arches of two neighbouring bays push against each other,
+    // so only the end pier has to take the thrust outward.
+    let on = carries * span;
+    let push = carries * span * span / (8.0 * rise);
+    let mut pier = 0.4;
+    while pier <= 4.0 {
+        let n = on + k.heavy * pier * pier * height;
+        if masonry_used(n / pier, 0.0, pier, &k) <= 1.0 && inside_the_stone(n, push * height * 0.4, pier) <= 1.0 {
+            break;
+        }
+        pier += 0.05;
+    }
+    if pier > 4.0 {
+        return Err(no(
+            &format!("the piers of this arcade would have to be more than 4 m across to carry {} kN each", tidy(on)),
+            "put more bays in, so that each pier carries less, or take the load on a wall",
+            on,
+            on / 2.0,
+            "kN",
+            "EN 1996-1-1 section 6.1.2.2 with Heyman's condition on the thrust line",
+        ));
+    }
+    // The end abutment has to take the push of the last arch, which nothing
+    // balances.
+    let mut abut = pier;
+    while abut <= 8.0 {
+        let n = k.heavy * abut * height + on / 2.0;
+        if inside_the_stone(n, push * height * 0.5, abut) <= 1.0 {
+            break;
+        }
+        abut += 0.05;
+    }
+    let mut b = Build::new(
+        format!("{} arcade of {} arches of {} m, piers {} m square, end abutments {} m thick", k.name, bays, tidy(span), tidy(pier), tidy(abut)),
+        "thrust line after Heyman, The Masonry Arch (1982); the piers by EN 1996-1-1 section 6.1.2.2; the abutment by Heyman's condition on the thrust line",
+    );
+    b.depth = pier;
+    b.weight = k.heavy * pier * pier * height * bays as f64 / length;
+    b.thrust = push;
+    b.bearing = abut;
+    b.spacing = span;
+    b.used = line.1 / 3.0;
+    b.cracks = line.1 > 1.0;
+    for i in 0..=bays {
+        let x = length * i as f64 / bays as f64;
+        b.add("pier", p3(x, 0.0, height / 2.0), p3(x, 0.0, height / 2.0 + 0.001), pier, height, k.mat);
+    }
+    for i in 0..bays {
+        let x = length * (i as f64 + 0.5) / bays as f64;
+        let mut one = Build::new(String::new(), "");
+        arch_ring(&mut one, span, rise, pier, ring, height, k.mat, "voussoir");
+        for p in one.parts {
+            b.add(p.name, p3(x - span / 2.0 + p.a.x, 0.0, p.a.z), p3(x - span / 2.0 + p.b.x, 0.0, p.b.z), p.w, p.d, p.mat);
+        }
+    }
+    Ok(b)
+}
