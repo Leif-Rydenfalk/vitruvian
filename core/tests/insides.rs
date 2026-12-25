@@ -59,8 +59,10 @@ fn the_layout_differs_and_not_only_the_furniture() {
     // The heights that can be stood on, on a grid over the whole room: what is left when colours and furniture are gone.
     let plan = |seed: u64| {
         let v = solve(&site("mall-atrium", None, 46.0, 34.0, 14.0, seed));
+        // The ceiling has shapes of its own and would hide what is under it.
+        let roof = v.form.as_ref().map_or(14.0, |f| f.spring) - 0.01;
         let mut out = vec![];
-        for x in 0..23 { for z in 0..17 { let (x, z) = (x as f64 * 2.0 + 1.0, z as f64 * 2.0 + 1.0); out.push(v.parts.iter().filter(|p| p.loose == 0 && p.solid && p.shape == Shape::Block && p.b[0] <= x && p.b[1] >= x && p.b[4] <= z && p.b[5] >= z).map(|p| (p.b[3] * 10.0) as i64).max().unwrap_or(0)) } }
+        for x in 0..23 { for z in 0..17 { let (x, z) = (x as f64 * 2.0 + 1.0, z as f64 * 2.0 + 1.0); out.push(v.parts.iter().filter(|p| p.loose == 0 && p.solid && matches!(p.shape, Shape::Block | Shape::Ramp) && p.b[2] < roof && p.b[0] <= x && p.b[1] >= x && p.b[4] <= z && p.b[5] >= z).map(|p| (p.b[3] * 10.0) as i64).max().unwrap_or(0)) } }
         out
     };
     let all: Vec<_> = (0..200).map(plan).collect();
