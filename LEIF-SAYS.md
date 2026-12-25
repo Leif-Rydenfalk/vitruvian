@@ -153,3 +153,9 @@ Nobody tidies this file up. New words go at the end.
 ## 25 December 2026, 11:58
 
 > do all the work yourself tyou dont need 6 subagents do th ework yourself of writing these ruels and uunderstanding how it should be domne
+
+## 25 December 2026, 12:30
+
+> let me see tehj progress
+
+> Still way too simple. doesnt look clsoe to what i want. a lot more slides and detail and variety and shapes and more compelx slides and higher up and a lot biggger places.

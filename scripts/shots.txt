@@ -1,11 +1,11 @@
 # name | hash | share of distance | slope | turn in degrees | room to stand in
-h1|kind=harbour&seed=1|lookout
-h2|kind=harbour&seed=1|0|0|0|fact:Stand
-h3|kind=harbour&seed=1|0|0|0|fact:Stand 2
-h4|kind=harbour&seed=1|0.55|0.35|140
-h5|kind=harbour&seed=2|lookout
-h6|kind=harbour&seed=3|lookout
-h7|kind=harbour&seed=1|0|0|0|fact:Stand 3
-h8|kind=harbour&seed=2|0.55|0.25|320
-b1|kind=park-book&seed=1&parts=lagoon|lookout
-b2|kind=park-book&seed=1&parts=tiled|0|0|0|fact:Stand
+l1|kind=lagoon&seed=1|lookout
+l2|kind=lagoon&seed=1|0|0|0|fact:Slides
+l3|kind=lagoon&seed=1|0|0|0|fact:Beach
+l4|kind=lagoon&seed=1|0|0|0|fact:Shore
+l5|kind=lagoon&seed=1|0|0|0|fact:Play
+l6|kind=lagoon&seed=2|lookout
+l7|kind=lagoon&seed=2|0|0|0|fact:Slides
+l8|kind=lagoon&seed=3|lookout
+l9|kind=lagoon&seed=1|0.6|0.4|150
+h1|kind=harbour&seed=5|lookout

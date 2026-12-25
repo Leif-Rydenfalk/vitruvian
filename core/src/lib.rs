@@ -31,6 +31,7 @@ pub mod grow;
 pub mod grammar;
 pub mod hall;
 pub mod harbour;
+pub mod lagoon;
 pub mod landmark;
 pub mod historic;
 pub mod inspect;

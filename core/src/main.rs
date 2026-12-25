@@ -30,6 +30,7 @@ mod grow;
 mod grammar;
 mod hall;
 mod harbour;
+mod lagoon;
 mod landmark;
 mod historic;
 mod inspect;

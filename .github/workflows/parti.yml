@@ -21,7 +21,7 @@ jobs:
           cargo run --release -p vitruvian -- rules > out/rules.md 2>/dev/null
         shell: bash
       - if: always()
-        run: timeout 900 cargo run --release -p vitruvian --example villas 1 41 harbour 2>&1 | tee out/harbour.txt
+        run: timeout 900 cargo run --release -p vitruvian --example villas 1 25 lagoon 2>&1 | tee out/lagoon.txt
         shell: bash
       - if: always()
         uses: actions/upload-artifact@v4

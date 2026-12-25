@@ -436,7 +436,7 @@ fn skin(m: &mut Model, h: &Hall) {
 /// A wall of glass on a plinth from `a` to `b`, up to whatever `top` says,
 /// with an upright every 1.25 m and a rail every 1.5 m. `skip` leaves out
 /// the panes where a door stands.
-fn curtain(m: &mut Model, a: V2, b: V2, z0: f64, top: &dyn Fn(V2) -> f64, n: usize, doors: &[(f64, f64)]) {
+pub fn curtain(m: &mut Model, a: V2, b: V2, z0: f64, top: &dyn Fn(V2) -> f64, n: usize, doors: &[(f64, f64)]) {
     let l = along(a, b);
     let w = l.l / n as f64;
     let at_door = |u: f64| doors.iter().any(|d| u > d.0 - d.1 / 2.0 - 0.01 && u < d.0 + d.1 / 2.0 + 0.01);
@@ -478,7 +478,7 @@ fn curtain(m: &mut Model, a: V2, b: V2, z0: f64, top: &dyn Fn(V2) -> f64, n: usi
 }
 
 /// A pair of glass doors in a frame, with a bar to push.
-fn way_out(m: &mut Model, a: V2, b: V2, at: f64, w: f64) {
+pub fn way_out(m: &mut Model, a: V2, b: V2, at: f64, w: f64) {
     let l = along(a, b);
     m.el(Kind::Door, "way out");
     for s in [-1.0, 1.0] {
@@ -499,17 +499,17 @@ fn way_out(m: &mut Model, a: V2, b: V2, at: f64, w: f64) {
 /// The pool: a few round lobes that run into one another, as distances, so
 /// that its edge can be moved in and out by metres and its floor can fall
 /// away evenly from the edge.
-struct Pool {
-    lobes: Vec<(V2, V2, f64)>,
+pub struct Pool {
+    pub lobes: Vec<(V2, V2, f64)>,
     /// Rectangles that must stay dry, with the deck round them.
-    dry: Vec<[f64; 4]>,
-    feet: Vec<V2>,
-    deep: f64,
+    pub dry: Vec<[f64; 4]>,
+    pub feet: Vec<V2>,
+    pub deep: f64,
 }
 
 impl Pool {
     /// Metres inside the water, and less than nothing on the deck.
-    fn at(&self, x: f64, y: f64) -> f64 {
+    pub fn at(&self, x: f64, y: f64) -> f64 {
         let p = p2(x, y);
         let mut v = -1.0e6;
         for (a, b, r) in self.lobes.iter() {
@@ -536,7 +536,7 @@ impl Pool {
     }
     /// How deep it is: level with the deck at the edge and one in fourteen
     /// down from there, so that a child walks in and nobody meets a step.
-    fn depth(&self, x: f64, y: f64) -> f64 {
+    pub fn depth(&self, x: f64, y: f64) -> f64 {
         limit(self.at(x, y) / 14.0 + 0.02, 0.0, self.deep)
     }
 }
@@ -646,7 +646,7 @@ fn floors(m: &mut Model, h: &Hall, pool: &Pool, exits: &[flume::Exit], lk: &Look
 /// A play ship, standing on the floor of the pool. It is a timber building
 /// in the shape of a ship: ribs carry the planks and the deck, one goes up a
 /// stair with a rail, and comes down a slide with two lanes.
-fn ship(m: &mut Model, at: V2, turn: f64, floor: f64, long: f64, hull: Mat, slide: Mat, rng: &mut Rng) {
+pub fn ship(m: &mut Model, at: V2, turn: f64, floor: f64, long: f64, hull: Mat, slide: Mat, rng: &mut Rng) {
     let (c, s) = (cos(turn), sin(turn));
     let put = |u: f64, v: f64, z: f64| p3(at.x + c * u - s * v, at.y + s * u + c * v, z);
     let beam = long * rng.range(0.30, 0.34);
@@ -884,7 +884,7 @@ fn ship(m: &mut Model, at: V2, turn: f64, floor: f64, long: f64, hull: Mat, slid
 
 /// A wave one can climb: steps up its back, a slide down its front, and two
 /// cheeks cut in the outline of a breaking wave with rings carved in them.
-fn wave(m: &mut Model, at: V2, turn: f64, floor: f64, rng: &mut Rng) {
+pub fn wave(m: &mut Model, at: V2, turn: f64, floor: f64, rng: &mut Rng) {
     let (c, s) = (cos(turn), sin(turn));
     let put = |u: f64, v: f64, z: f64| p3(at.x + c * u - s * v, at.y + s * u + c * v, z);
     let top = rng.range(1.15, 1.35);
@@ -958,7 +958,7 @@ fn wave(m: &mut Model, at: V2, turn: f64, floor: f64, rng: &mut Rng) {
 
 /// A gate of two timber posts and a beam that carries a bucket. The bucket
 /// fills, tips and rights itself; the beam is sized for it full.
-fn bucket(m: &mut Model, at: V2, turn: f64, floor: f64, rng: &mut Rng) {
+pub fn bucket(m: &mut Model, at: V2, turn: f64, floor: f64, rng: &mut Rng) {
     let (c, s) = (cos(turn), sin(turn));
     let put = |u: f64, v: f64, z: f64| p3(at.x + c * u - s * v, at.y + s * u + c * v, z);
     let high = rng.range(4.2, 4.8);
@@ -990,7 +990,7 @@ fn bucket(m: &mut Model, at: V2, turn: f64, floor: f64, rng: &mut Rng) {
 }
 
 /// A jet that throws an arc of water one can run under.
-fn jet(m: &mut Model, at: V2, turn: f64, floor: f64, mat: Mat, rng: &mut Rng) {
+pub fn jet(m: &mut Model, at: V2, turn: f64, floor: f64, mat: Mat, rng: &mut Rng) {
     let (c, s) = (cos(turn), sin(turn));
     let put = |u: f64, z: f64| p3(at.x + c * u, at.y + s * u, z);
     let (h, reach) = (rng.range(0.7, 1.3), rng.range(1.8, 2.8));
