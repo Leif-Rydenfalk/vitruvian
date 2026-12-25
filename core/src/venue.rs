@@ -603,16 +603,35 @@ fn piece(o: &mut Hand, what: Piece, t: &Turn, e: f64, h: f64, r: &Inside) {
         Slides => { let y = ((h - 1.8).min(2.0) * 2.0).floor().max(1.0) * 0.5; for i in 0..3 { let v = (i as f64 - 1.0) * 0.95; o.form(Ramp, t, (-e + 1.4, e * 0.6), (0.0, y), (v - 0.42, v + 0.42), [ax, -sg], [Yellow, Green, Yellow][i]); } o.block(t, (-e + 0.4, -e + 1.4), (0.0, y), (-1.5, 1.5), r.stuff[1]); let n = (y / 0.5) as usize; for i in 0..n.saturating_sub(1) { let q = (n - 1 - i) as f64; o.block(t, (-e + 0.4, -e + 1.4), (0.0, 0.5 * q), (1.5 + 0.45 * i as f64, 1.95 + 0.45 * i as f64), r.stuff[0]); } o.spot(t, -e + 0.9, 0.0, y, 2) }
         Carousel => { let g = (e * 0.85).min(2.4); o.form(Post, t, (-g, g), (-0.5, 0.3), (-g, g), z, Wood); o.form(Post, t, (-0.25, 0.25), (0.0, h.min(3.2)), (-0.25, 0.25), z, Gold); if h > 4.2 { o.form(Spike, t, (-g, g), (2.9, 4.1), (-g, g), [1.0, 1.0], Red); } for i in 0..5 { let a = i as f64 * 1.2566; let (u, v) = (crate::math::cos(a) * g * 0.7, crate::math::sin(a) * g * 0.7); o.trim(t, (u - 0.03, u + 0.03), (0.3, 2.9f64.min(h)), (v - 0.03, v + 0.03), Gold); o.form(Egg, t, (u - 0.4, u + 0.4), (0.8, 1.35), (v - 0.2, v + 0.2), z, [White, Red, Yellow, Blue, White][i]); } }
         Arcade => for i in 0..3 { let v = (i as f64 - 1.0) * 0.95; let m = col[i]; o.block(t, (-0.4, 0.4), (0.0, 1.0), (v - 0.38, v + 0.38), m); o.block(t, (-0.4, 0.1), (1.0, 1.95), (v - 0.38, v + 0.38), Dark); { let c = if o.rng.chance(0.5) { Lamp } else { Pane }; o.trim(t, (0.1, 0.13), (1.1, 1.6), (v - 0.3, v + 0.3), c); }; },
+        // A carriage standing on its wheels: frame, skirt, a side of steel with a band of windows, two doors one of which is open, a rounded roof.
         Train => {
-            o.block(t, (-e, e), (-0.5, 0.5), (-1.1, 1.1), Steel);
-            o.form(Drum, t, (-e + 0.2, -e + 1.6), (0.9, 1.9), (-0.5, 0.5), [ax, 0.0], Blue);
-            o.form(Post, t, (-e + 0.4, -e + 0.7), (1.8, 2.5), (-0.15, 0.15), z, Red);
-            o.block(t, (-e + 1.6, -e + 2.5), (0.7, 2.4), (-0.75, 0.75), Red);
-            let m = o.any(&col);
-            for v in [(-0.75, -0.6), (0.6, 0.75)] { o.block(t, (-e + 2.8, e - 0.2), (0.7, 1.5), v, m); }
-            o.trim(t, (-e + 2.7, e - 0.1), (2.3, 2.45), (-0.9, 0.9), Yellow);
-            let mut u = -e + 0.6; while u < e - 0.4 { for v in [-0.9, 0.9] { o.form(Hoop, t, (u - 0.4, u + 0.4), (0.4, 1.2), (v - 0.1, v + 0.1), [2.0 - ax, 0.08], Yellow); } u += 1.1 }
-            o.spot(t, e - 1.0, 0.0, 0.5, 2);
+            let (l, q, top) = (e - 0.1, 1.2, (h - 0.25).min(3.15));
+            if top < 2.7 { return }
+            let paint = o.any(&[Blue, Green, Red, White]);
+            for x in [-l * 0.62, l * 0.62] { o.trim(t, (x - 0.75, x + 0.75), (0.28, 0.52), (-0.8, 0.8), Dark); for u in [x - 0.45, x + 0.45] { for v in [-0.72, 0.72] { o.part(Drum, false, t.span((u - 0.3, u + 0.3), (v - 0.06, v + 0.06)), (0.0, 0.6), [2.0 - ax, 0.0, 0.0, 0.0, 0.0], Steel); } } }
+            o.block(t, (-l, l), (0.60, 0.78), (-q, q), Dark);
+            // Doors stand at a third of the length, on both sides.
+            let door = [-l * 0.42, l * 0.42]; let open = o.rng.below(2);
+            for s in [-1.0, 1.0] {
+                let v = if s > 0.0 { (q - 0.08, q) } else { (-q, -q + 0.08) };
+                let f = if s > 0.0 { (q, q + 0.015) } else { (-q - 0.015, -q) };
+                let mut u = -l;
+                for d in [door[0], door[1], l + 0.6] { let to = (d - 0.6).min(l); if to - u > 0.1 {
+                    o.block(t, (u, to), (0.78, 1.55), v, paint); o.block(t, (u, to), (2.3, top - 0.35), v, paint);
+                    o.trim(t, (u, to), (1.0, 1.1), f, White); o.trim(t, (u, to), (1.55, 2.3), v, Pane);
+                    let k = ((to - u) / 1.1).round().max(1.0); for n in 0..=k as usize { let x = u + (to - u) * n as f64 / k; o.trim(t, ((x - 0.05).max(u), (x + 0.05).min(to)), (1.55, 2.3), v, paint); }
+                } u = d + 0.6; }
+                for (n, d) in door.into_iter().enumerate() { o.trim(t, (d - 0.6, d + 0.6), (2.68, top - 0.35), v, paint); if n == open { for a in [(d - 0.6, d - 0.48), (d + 0.48, d + 0.6)] { o.trim(t, a, (0.78, 2.68), v, Steel) } } else { o.block(t, (d - 0.58, d - 0.01), (0.80, 2.68), v, Steel); o.block(t, (d + 0.01, d + 0.58), (0.80, 2.68), v, Steel); for x in [d - 0.3, d + 0.3] { o.trim(t, (x - 0.17, x + 0.17), (1.55, 2.4), f, Pane) } } }
+            }
+            // Its ends, with a window for the driver and two lamps.
+            for s in [-1.0, 1.0] { let u = if s > 0.0 { (l - 0.08, l) } else { (-l, -l + 0.08) }; let f = if s > 0.0 { (l, l + 0.02) } else { (-l - 0.02, -l) }; o.block(t, u, (0.78, top - 0.35), (-q + 0.08, q - 0.08), paint); o.trim(t, f, (1.5, 2.35), (-0.95, 0.95), Pane); for v in [-0.8, 0.8] { o.trim(t, f, (0.95, 1.13), (v - 0.09, v + 0.09), if s > 0.0 { Lamp } else { Red }) } o.trim(t, (f.0 - 0.1, f.1 + 0.1), (0.55, 0.75), (-0.2, 0.2), Steel) }
+            // A roof of three planks, each narrower than the one below.
+            for (y, k) in [(top - 0.35, 0.0), (top - 0.23, 0.14), (top - 0.12, 0.42)] { o.block(t, (-l, l), (y, y + 0.12), (-q + k, q - k), Steel); }
+            for x in [-l * 0.5, l * 0.5] { o.trim(t, (x - 0.5, x + 0.5), (top, top + 0.12), (-0.4, 0.4), Dark) }
+            // Benches along the sides and a rail to hold on to.
+            let mid = l * 0.42 - 0.75; if mid > 0.4 { for v in [(-q + 0.08, -q + 0.5), (q - 0.5, q - 0.08)] { o.block(t, (-mid, mid), (1.12, 1.2), v, Wood); } }
+            for v in [-0.45, 0.45] { o.part(Drum, false, t.span((-l + 0.2, l - 0.2), (v - 0.018, v + 0.018)), (2.55, 2.586), [ax, 0.0, 0.0, 0.0, 0.0], Chrome); }
+            o.spot(t, 0.0, 0.0, 0.78, 2);
         }
         Tables => { let n = if e > 1.9 { 2 } else { 1 }; for i in 0..n { let v = (i as f64 - (n - 1) as f64 * 0.5) * 2.0; o.trim(t, (-e * 0.72, e * 0.72), (0.70, 0.76), (v - 0.36, v + 0.36), White); o.block(t, (-e * 0.55, e * 0.55), (0.0, 0.7), (v - 0.06, v + 0.06), Steel); for s in [-1.0, 1.0] { let mut u = -e * 0.6; while u < e * 0.65 { if o.rng.chance(0.85) { let w = o.rng.range(-0.08, 0.08); seat(o, t, u + w, v + 0.7 * s, s, if r.stuff[3] == Dark { Wood } else { r.stuff[3] }) } u += 0.75 } } if o.rng.chance(0.5) { let u = o.rng.range(-e * 0.4, e * 0.4); o.trim(t, (u - 0.2, u + 0.2), (0.76, 0.79), (v - 0.14, v + 0.14), Blue); o.part(Egg, false, t.span((u - 0.09, u + 0.09), (v - 0.09, v + 0.09)), (0.79, 0.95), [0.0; 5], Red); } } }
         Vending => { for i in 0..2 { let v = (i as f64 - 0.5) * 1.0; o.block(t, (-0.4, 0.4), (0.0, 1.9f64.min(h)), (v - 0.45, v + 0.45), [Blue, Red][i]); o.trim(t, (0.4, 0.43), (0.7, 1.7), (v - 0.36, v + 0.1), Lamp) } o.glow(t, 1.1, 0.0, 1.3, 1.0, 1); o.spot(t, 1.0, 0.0, 0.0, 1) }
@@ -692,7 +711,18 @@ fn piece(o: &mut Hand, what: Piece, t: &Turn, e: f64, h: f64, r: &Inside) {
         Seats => { let n = ((e * 2.0) / 1.1) as usize; for i in 0..n { let v = -e + 0.6 + i as f64 * 1.1; let mut u = -e * 0.9; while u < e * 0.9 { if o.rng.chance(0.93) { seat(o, t, u, v, 1.0, if matches!(r.stuff[3], Gold | Yellow) { Red } else { r.stuff[3] }) } u += 0.55 } } }
         Pews => { let n = ((e * 2.0) / 1.2) as usize; for i in 0..n { let u = -e + 0.6 + i as f64 * 1.2; o.block(t, (u - 0.2, u + 0.2), (0.0, 0.45), (-e * 0.85, e * 0.85), Wood); o.block(t, (u + 0.2, u + 0.28), (0.0, 0.95), (-e * 0.85, e * 0.85), Wood); } }
         Altar => { let g = e.min(1.8); o.block(t, (-g, g), (0.0, 0.5), (-g, g), r.stuff[0]); o.block(t, (-0.45, 0.45), (0.5, 1.4), (-1.0, 1.0), Stone); o.trim(t, (-0.5, 0.5), (1.4, 1.46), (-1.1, 1.1), Gold); for v in [-0.8, 0.8] { o.trim(t, (-0.04, 0.04), (1.46, 1.85), (v - 0.04, v + 0.04), White); o.trim(t, (-0.03, 0.03), (1.85, 1.95), (v - 0.03, v + 0.03), Lamp) } o.glow(t, 0.9, 0.0, 2.2, 1.6, 0); o.spot(t, 0.0, 0.0, 1.46, 3) }
-        Statue => { let s = ((h - 1.2) / 2.0).clamp(0.7, 2.4).min(e * 0.8); let m = if r.stuff[3] == Gold && o.rng.chance(0.3) { Gold } else { Stone }; o.block(t, (-0.6 * s, 0.6 * s), (0.0, 0.8), (-0.6 * s, 0.6 * s), Stone); for v in [-0.2 * s, 0.2 * s] { o.form(Post, t, (-0.13 * s, 0.13 * s), (0.8, 0.8 + 0.8 * s), (v - 0.13 * s, v + 0.13 * s), z, m); } o.form(Egg, t, (-0.25 * s, 0.25 * s), (0.8 + 0.65 * s, 0.8 + 1.5 * s), (-0.36 * s, 0.36 * s), z, m); if o.rng.chance(0.75) { o.form(Egg, t, (-0.16 * s, 0.18 * s), (0.8 + 1.45 * s, 0.8 + 1.85 * s), (-0.15 * s, 0.15 * s), z, m); } o.glow(t, 1.1 * s, 0.3, 0.8 + 1.3 * s, 0.9, r.tint) }
+// Nobody can say what it is of, but it was made with care: a column without an end, rings that hold each other, or a stone that should fall.
+        Statue => {
+            let s = ((h - 1.2) / 2.6).clamp(0.6, 2.2).min(e * 0.8); let m = o.any(&[Stone, Dark, White, r.stuff[3]]); let y = 0.62;
+            for (k, a, b) in [(0.62, 0.0, 0.10), (0.55, 0.10, y - 0.07), (0.60, y - 0.07, y)] { o.block(t, (-k * s, k * s), (a, b), (-k * s, k * s), Stone); }
+            let high = (h - y - 0.35).min(2.6 * s);
+            match o.rng.below(3) {
+                0 => { let n = (high / (0.62 * s)).round().max(2.0); let k = high / n; for i in 0..n as usize { let a = y + k * i as f64; o.form(Spike, t, (-0.26 * s, 0.26 * s), (a, a + k * 0.5), (-0.26 * s, 0.26 * s), [1.0, -1.0], m); o.form(Spike, t, (-0.26 * s, 0.26 * s), (a + k * 0.5, a + k), (-0.26 * s, 0.26 * s), [1.0, 1.0], m); } }
+                1 => { let q = (high * 0.36).min(0.95 * s); for (a, y, w) in [(ax, y + q, 0.11), (2.0 - ax, y + q * 1.75, 0.09)] { let (u, v) = if a == ax { (0.12 * s, q) } else { (q, 0.12 * s) }; o.form(Hoop, t, (-u, u), (y - q, y + q), (-v, v), [a, w * s], m); } }
+                _ => { let q = 0.42 * s; o.form(Spike, t, (-0.36 * s, 0.36 * s), (y, y + high * 0.62), (-0.36 * s, 0.36 * s), [1.0, 1.0], Stone); o.form(Egg, t, (-q, q), (y + high * 0.6, (y + high * 0.6 + q * 1.5).min(h - 0.1)), (-q, q), z, m); }
+            }
+            o.glow(t, 1.1 * s, 0.3, y + 1.3 * s, 0.9, r.tint)
+        }
         Plinth => { let y = rule("gallery.plinth").bound; o.block(t, (-0.32, 0.32), (0.0, y), (-0.32, 0.32), if r.stuff[1] == Dark { Dark } else { White }); let m = o.any(&[Gold, Stone, Red, Chrome, Blue]); let s = o.any(&[Egg, Spike, Post]); o.form(s, t, (-0.22, 0.22), (y, y + 0.55), (-0.22, 0.22), if s == Spike { [1.0, 1.0] } else { z }, m); o.glow(t, 0.7, 0.0, (h - 0.4).min(3.0), 1.1, 4); o.spot(t, 0.9, 0.0, 0.0, 1) }
         HangWall => { let y = (h - 0.6).min(3.4); o.block(t, (-e * 0.8, e * 0.8), (0.0, y), (-0.12, 0.12), r.stuff[1]); let eye = rule("gallery.eye").bound; for s in [-1.0, 1.0] { let (p, q) = (o.rng.range(0.4, e * 0.55), o.rng.range(0.35, 0.9)); let m = o.any(&[Dark, Red, Triangles, Blue, Sick, Gold]); let f = |a: f64, b: f64| if s > 0.0 { (0.12 + a, 0.12 + b) } else { (-0.12 - b, -0.12 - a) }; o.trim(t, (-p, p), (eye - q, eye + q), f(0.0, 0.04), Wood); o.trim(t, (-p + 0.07, p - 0.07), (eye - q + 0.07, eye + q - 0.07), f(0.04, 0.055), m); o.glow(t, 0.0, s * 1.1, y, 0.8, 4) } }
         Rope => { for u in [-1.0, 0.0, 1.0] { o.form(Post, t, (u - 0.05, u + 0.05), (0.0, 0.95), (-0.05, 0.05), z, Gold); } for u in [-1.0, 0.0] { for i in 0..5 { let f = (i as f64 + 0.5) / 5.0; let y = 0.85 - 0.25 * 4.0 * f * (1.0 - f); o.trim(t, (u + f - 0.1, u + f + 0.1), (y - 0.025, y + 0.025), (-0.025, 0.025), Red) } } }
