@@ -320,7 +320,12 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
         }
         let high = fl.h - 0.02;
         if n > 1 {
+            // Walled in stone with a door on every floor, and its foot a few
+            // steps from the front door, it is a way out of the upper floors.
+            // IBC 2021 1028.2 lets half of such stairs end in a lobby; that
+            // is from memory and not looked up.
             let st = m.space("newel stair", dx - PASS, back + PART, dx + PASS, r[3], fl.h, 0.0, false);
+            m.spaces[st].exit = true;
             let y = back + PART / 2.0;
             m.wall(Kind::Partition, s.wall, p2(dx - PASS, y), p2(dx + PASS, y), fl.z, high, PART, &[door(PASS, 0.95, 2.1)]);
             m.link(pass, st, dx, y, 0.95);
@@ -390,7 +395,8 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
     // A floor of joists goes the short way over a room.
     for c in cells.iter() {
         if c.f + 1 < n {
-            m.check("castle.joist.span", min(c.r[2] - c.r[0], c.r[3] - c.r[1]), 5.0, true);
+            // The bound is the one the rule table gives; the piers halve it.
+            m.check("castle.joist.span", min(c.r[2] - c.r[0], c.r[3] - c.r[1]) / (aisles(&c.r) + 1) as f64, 8.0, true);
         }
     }
     if n > 1 {
@@ -410,10 +416,61 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
         if !split && n > 1 {
             room.bar_off([r[2] - CELL - 0.2, r[3] - CELL - 0.7, r[2], r[3]]);
         }
+        // A wide door needs more floor before it than the room keeps free.
+        for (up, pos, mid, w) in c.ways.iter() {
+            if *w > 1.0 {
+                let (g, e) = (0.45 + w / 2.0, w / 2.0 + 0.05);
+                room.bar_off(if *up { [pos - g, mid - e, pos + g, mid + e] } else { [mid - e, pos - g, mid + e, pos + g] });
+            }
+        }
+        if c.f + 1 < n {
+            arcade(m, s, &mut room, &q, fl.z, fl.h);
+        }
+        // Columns that the last calculation added stand here too.
+        let (o, u, v) = (m.world(p2(0.0, 0.0)), m.world(p2(1.0, 0.0)), m.world(p2(0.0, 1.0)));
+        for p in m.props.clone() {
+            let (x, y) = (p.1.x - o.x, p.1.y - o.y);
+            let at = p2(x * (u.x - o.x) + y * (u.y - o.y), x * (v.x - o.x) + y * (v.y - o.y));
+            if p.0 == c.f as i32 && at.x > q[0] && at.x < q[2] && at.y > q[1] && at.y < q[3] {
+                room.pier([at.x - 0.36, at.y - 0.36, at.x + 0.36, at.y + 0.36]);
+            }
+        }
         room.drapes = use_ == Use::State || matches!(c.name, "solar" | "bedchamber" | "chamber");
         furnish(m, c.name, &mut room, own);
     }
     m.storey = was;
+}
+
+/// How many rows of piers carry the floor above a room: a bay of joists is
+/// about 5 m.
+fn aisles(r: &[f64; 4]) -> usize {
+    max(0.0, ceil((min(r[2] - r[0], r[3] - r[1]) - 0.3) / 5.2) - 1.0) as usize
+}
+
+/// Rows of stone piers down the length of a wide room, each under a beam, as
+/// in an aisled hall. An odd number of bays leaves the middle free.
+fn arcade(m: &mut Model, s: &Shell, room: &mut Room, r: &[f64; 4], z: f64, h: f64) {
+    let rows = aisles(r);
+    let along_x = r[2] - r[0] >= r[3] - r[1];
+    let (long, wide) = if along_x { (r[2] - r[0], r[3] - r[1]) } else { (r[3] - r[1], r[2] - r[0]) };
+    let at = |u: f64, v: f64| if along_x { p2(r[0] + u, r[1] + v) } else { p2(r[0] + v, r[1] + u) };
+    let bays = 2 * max(1.0, (long / 9.0 + 0.2).floor()) as usize + 1;
+    for i in 1..rows + 1 {
+        let v = wide * i as f64 / (rows + 1) as f64;
+        m.el(Kind::Beam, "arcade beam");
+        let (a, b) = (at(0.0, v - 0.16), at(long, v + 0.16));
+        m.cube(Mat::DarkTimber, a.x, a.y, z + h - 0.36, b.x, b.y, z + h);
+        for j in 1..bays {
+            let p = at(long * j as f64 / bays as f64, v);
+            m.el(Kind::Column, "arcade pier");
+            m.bar(s.trim, p3(p.x, p.y, z), p3(p.x, p.y, z + h - 0.36), 0.5, 0.5);
+            m.el(Kind::Ornament, "pier base and cap");
+            for (a, b) in [(z, z + 0.24), (z + h - 0.6, z + h - 0.36)] {
+                m.cube(s.trim, p.x - 0.34, p.y - 0.34, a, p.x + 0.34, p.y + 0.34, b);
+            }
+            room.pier([p.x - 0.36, p.y - 0.36, p.x + 0.36, p.y + 0.36]);
+        }
+    }
 }
 
 /// One newel stair from the first floor to the last. Every floor is a whole

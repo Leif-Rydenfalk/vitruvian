@@ -125,6 +125,7 @@ pub struct Room {
     /// Outside walls: south, east, north, west.
     pub out: [bool; 4],
     solid: Vec<[f64; 4]>,
+    piers: Vec<[f64; 4]>,
     clear: Vec<[f64; 4]>,
     /// Doors: along y, position, middle, width.
     pub ways: Vec<(bool, f64, f64, f64)>,
@@ -166,11 +167,17 @@ impl Room {
         }
         let i = |o: bool| if o { 0.2 } else { 0.08 };
         let r = [r[0] + i(out[3]), r[1] + i(out[0]), r[2] - i(out[1]), r[3] - i(out[2])];
-        Room { r, z, h, out, solid: Vec::new(), clear, ways, wins: Vec::new(), look, wealth: wealth_of(look), ceiled: true, least: 9.0, mates: Vec::new(), fill: false, drapes: true }
+        Room { r, z, h, out, solid: Vec::new(), piers: Vec::new(), clear, ways, wins: Vec::new(), look, wealth: wealth_of(look), ceiled: true, least: 9.0, mates: Vec::new(), fill: false, drapes: true }
     }
 
     pub fn bar_off(&mut self, r: [f64; 4]) {
         self.solid.push(r);
+    }
+
+    /// A pier or column that stands in the room.
+    pub fn pier(&mut self, r: [f64; 4]) {
+        self.solid.push(r);
+        self.piers.push(r);
     }
 
     /// True if a piece with this footprint would stand inside the room and
@@ -2366,6 +2373,9 @@ fn lights(m: &mut Model, name: &str, room: &Room, f: &Feel, s: &decor::Scheme, p
             if s.rich > 0.45 && classical(room.look) && room.ceiled && room.h < 3.95 {
                 decor::rose(m, x, y, room.z + room.h, limit(min(rw, rd) * 0.1, 0.2, 0.46), s.trim);
             }
+            if room.piers.iter().any(|p| hits(p, &[x - 0.6, y - 0.6, x + 0.6, y + 0.6])) {
+                continue;
+            }
             pendant(m, x, y, room.z, room.h, f, room.look, s.rich);
         }
     }
@@ -2381,6 +2391,11 @@ fn lights(m: &mut Model, name: &str, room: &Room, f: &Feel, s: &decor::Scheme, p
                 let n = ((b - a) / 2.6).floor() as usize;
                 for i in 0..n {
                     let u = lerp(*a, *b, (i as f64 + 0.5) / n as f64);
+                    // Not through a rack or a cupboard that stands there.
+                    let p = l.flat(u, -0.14);
+                    if olden(room.look) && s.use_ == decor::SERVICE && room.solid.iter().any(|r| hits(r, &[p.x - 0.1, p.y - 0.1, p.x + 0.1, p.y + 0.1])) {
+                        continue;
+                    }
                     if olden(room.look) && s.use_ == decor::SERVICE {
                         decor::torch(m, &l, u, z - 0.2);
                     } else {

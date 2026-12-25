@@ -137,6 +137,8 @@ struct Land {
     deep: f64,
     road: Vec<V3>,
     seed: u64,
+    /// Doors that may need steps down to the ground.
+    steps: std::cell::RefCell<Vec<Steps>>,
 }
 
 impl Land {
@@ -307,7 +309,7 @@ fn land(site: usize, pts: &Vec<V2>, wide: f64, seed: u64, margin: f64) -> Land {
         8 => (6.0, 40.0),
         _ => (0.35, 26.0),
     };
-    Land { site, base, rho, rise: 0.0, tilt: 0.0, deep, road: Vec::new(), seed }
+    Land { site, base, rho, rise: 0.0, tilt: 0.0, deep, road: Vec::new(), seed, steps: std::cell::RefCell::new(Vec::new()) }
 }
 
 /// Lays a road from the gate down to the plain, no steeper than one in seven
@@ -1951,26 +1953,178 @@ fn block(m: &mut Model, k: &Look, use_: Use, w: f64, d: f64, foot: f64, n: usize
     h
 }
 
-/// Steps from the front door down to the ground, where the ground lies lower.
-/// `a` and the point are those the building was set at; the frame is its own.
-fn door_steps(m: &mut Model, k: &Look, l: &Land, x: f64, y: f64, a: f64, d: f64, floor: f64) {
-    let under = |v: f64| l.at(x - v * sin(a), y + v * cos(a)) - floor;
-    let face = -d / 2.0;
-    if under(face - 0.6) > -0.25 {
-        return;
-    }
-    let (rise, tread, half) = (0.17, 0.3, 1.5);
-    m.el(Kind::Stair, "door steps");
-    m.cube(k.trim, -half, face - 1.3, under(face - 1.3) - 0.6, half, face + 0.1, 0.0);
-    for i in 0..60 {
-        let v = face - 1.3 - i as f64 * tread;
-        let top = -(i as f64 + 1.0) * rise;
-        let g = under(v - tread);
-        if g > top - 0.02 {
-            break;
+/// Steps from a door down to the ground, where the ground lies lower. They are
+/// noted while the buildings go up and drawn when every wall stands, so that
+/// they can keep clear of all of them.
+struct Steps {
+    /// The frame of the building, whose floor is at zero.
+    frame: Frame,
+    /// Where the building was set on the land.
+    at: (f64, f64, f64, f64),
+    /// The middle of the edge they start from, and the way they go.
+    from: V2,
+    way: (f64, f64),
+    /// The wall lines of the building they belong to.
+    own: (usize, usize),
+}
+
+const STEP_RISE: f64 = 0.17;
+const STEP_TREAD: f64 = 0.32;
+const STEP_HALF: f64 = 1.0;
+/// Eighteen risers are 3.06 m; IBC 2021 1011.8 allows 3.66 m to a flight.
+const STEP_FLIGHT: usize = 18;
+
+/// One way down: landings and treads as boxes with their tops, whether it
+/// comes to the ground, and whether it keeps clear of the walls.
+fn descent(m: &Model, l: &Land, s: &Steps, turn: f64) -> (Vec<([f64; 4], f64, f64)>, bool, bool) {
+    let (x, y, a, floor) = s.at;
+    let ground = |p: V2| l.at(x + p.x * cos(a) - p.y * sin(a), y + p.x * sin(a) + p.y * cos(a)) - floor;
+    let mut out = Vec::new();
+    let mut p = s.from;
+    let mut h = s.way;
+    let mut top = 0.0;
+    let mut clear = true;
+    let mut ends = false;
+    let mut own_too = false;
+    let mut add = |p: V2, h: (f64, f64), len: f64, top: f64, own_too: bool| -> (V2, f64) {
+        let q = p2(p.x + h.0 * len, p.y + h.1 * len);
+        let (ex, ey) = (max(h.1, -h.1) * STEP_HALF, max(h.0, -h.0) * STEP_HALF);
+        let r = [min(p.x, q.x) - ex, min(p.y, q.y) - ey, max(p.x, q.x) + ex, max(p.y, q.y) + ey];
+        let mid = p2((p.x + q.x) / 2.0, (p.y + q.y) / 2.0);
+        let mut g = ground(mid);
+        for c in [p2(r[0], r[1]), p2(r[2], r[1]), p2(r[2], r[3]), p2(r[0], r[3])] {
+            g = min(g, ground(c));
         }
-        m.cube(k.trim, -half, v - tread, min(g - 0.5, top - 0.3), half, v, top);
+        let w = m.world(mid);
+        for (i, k) in m.plan.iter().enumerate() {
+            if k.kind == 3 || i >= s.own.0 && i < s.own.1 && !own_too || k.z > floor + 3.0 || k.z < floor - 9.0 {
+                continue;
+            }
+            let (dx, dy) = (k.b.x - k.a.x, k.b.y - k.a.y);
+            let n = dx * dx + dy * dy;
+            let t = if n < 1e-9 { 0.0 } else { limit(((w.x - k.a.x) * dx + (w.y - k.a.y) * dy) / n, 0.0, 1.0) };
+            if dist2(w, p2(k.a.x + dx * t, k.a.y + dy * t)) < STEP_HALF + k.t / 2.0 {
+                clear = false;
+            }
+        }
+        out.push((r, min(g - 0.4, top - 0.3), top));
+        (q, ground(q))
+    };
+    // A landing before the door, on which a turn can be made.
+    let (q, g) = add(p, h, if turn == 0.0 { 1.3 } else { 2.0 * STEP_HALF + 0.2 }, 0.0, false);
+    p = q;
+    if g > -STEP_RISE {
+        ends = true;
     }
+    if turn != 0.0 {
+        p = p2(p.x - h.0 * STEP_HALF, p.y - h.1 * STEP_HALF);
+        h = (-h.1 * turn, h.0 * turn);
+        p = p2(p.x + h.0 * STEP_HALF, p.y + h.1 * STEP_HALF);
+        own_too = true;
+    }
+    let mut n = 0;
+    while !ends && n < 72 {
+        if n > 0 && n % STEP_FLIGHT == 0 {
+            p = add(p, h, 1.2, top, own_too).0;
+        }
+        top -= STEP_RISE;
+        n += 1;
+        let (q, g) = add(p, h, STEP_TREAD, top, own_too);
+        p = q;
+        ends = g > top - STEP_RISE;
+    }
+    (out, ends, clear)
+}
+
+/// Draws the steps that were noted. Straight out where that is free, else
+/// along the front to one side. A door for which no way is free gets none,
+/// and the model says so.
+fn steps(m: &mut Model, k: &Look, l: &Land) {
+    let was = m.frame;
+    let mut lost = 0;
+    for s in l.steps.borrow().iter() {
+        m.frame = s.frame;
+        let (x, y, a, floor) = s.at;
+        let e = p2(s.from.x + s.way.0 * 0.6, s.from.y + s.way.1 * 0.6);
+        if l.at(x + e.x * cos(a) - e.y * sin(a), y + e.x * sin(a) + e.y * cos(a)) - floor > -0.25 {
+            continue;
+        }
+        let mut best: Option<Vec<([f64; 4], f64, f64)>> = None;
+        for turn in [0.0, 1.0, -1.0] {
+            let (v, ends, clear) = descent(m, l, s, turn);
+            if ends && clear && best.as_ref().map_or(true, |b| v.len() < b.len()) {
+                best = Some(v);
+            }
+        }
+        match best {
+            Some(v) => {
+                m.el(Kind::Stair, "door steps");
+                let mut last = 0.0;
+                for (r, low, top) in v.iter() {
+                    m.cube(k.trim, r[0], r[1], *low, r[2], r[3], *top);
+                    last = *top;
+                }
+                m.check("stair.riser", STEP_RISE, 0.178, true);
+                m.check("stair.tread", STEP_TREAD, 0.279, false);
+                m.check("stair.width", 2.0 * STEP_HALF, 1.118, false);
+                m.check("stair.flight", min(-last, STEP_FLIGHT as f64 * STEP_RISE), 3.658, true);
+            }
+            None => lost += 1,
+        }
+    }
+    m.frame = was;
+    if lost > 0 {
+        m.fact("Doors above the ground", format!("{} doors stand above the ground with no free way for steps", lost));
+    }
+}
+
+/// The stair up to the door of a great tower, one floor up: two flights and
+/// a landing half way.
+struct Fore {
+    /// Where the door stands along the front.
+    enter: f64,
+    /// Treads and landings of each flight, with their tops.
+    flights: [Vec<([f64; 4], f64)>; 2],
+    /// Where the lower flight starts, and the way that leads off it.
+    foot: V2,
+    way: (f64, f64),
+}
+
+/// `s` is half the front, which stands at `front`, and `turret` the radius of
+/// the towers on its corners. Along the front in one line where it is long
+/// enough; else folded back along the front; else folded, straight out.
+fn forestair(s: f64, front: f64, turret: f64, sh: f64) -> Fore {
+    let half = sh / 2.0;
+    let (each, rise) = crate::rules::risers(half, 0.178);
+    let (run, w) = (each as f64 * STEP_TREAD, 2.4);
+    let (left, last) = (-s + turret + 0.2, s - turret - 1.5);
+    let mut up = Vec::new();
+    let mut low = Vec::new();
+    let step = |i: usize| (i as f64 * STEP_TREAD, (i as f64 + 1.0) * STEP_TREAD, (i as f64 + 1.0) * rise);
+    if left + 2.0 * run + 2.8 <= last || left + w + run + 1.3 <= last {
+        let line = left + 2.0 * run + 2.8 <= last;
+        let enter = max(left + if line { 2.0 * run + 2.8 } else { w + run + 1.3 }, min(last, 0.0));
+        let turn = enter - 1.3 - run;
+        for i in 0..each {
+            let (a, b, z) = step(i);
+            up.push(([turn + a, front - w, turn + b, front], half + z));
+            low.push((if line { [turn - 1.5 - run + a, front - w, turn - 1.5 - run + b, front] } else { [turn + run - b, front - 2.0 * w, turn + run - a, front - w] }, z));
+        }
+        up.push(([enter - 1.3, front - w, enter + 1.3, front], sh));
+        low.push((if line { [turn - 1.5, front - w, turn, front] } else { [turn - w, front - 2.0 * w, turn, front] }, half));
+        let foot = if line { p2(turn - 1.5 - run, front - w / 2.0) } else { p2(turn + run, front - 1.5 * w) };
+        return Fore { enter, flights: [up, low], foot, way: (if line { -1.0 } else { 1.0 }, 0.0) };
+    }
+    // Out from the door, a landing, and back beside it as far as is needed.
+    let far = front - w - run;
+    for i in 0..each {
+        let (a, b, z) = step(i);
+        up.push(([-w / 2.0, far + a, w / 2.0, far + b], half + z));
+        low.push(([w / 2.0, far + run - b, 1.5 * w, far + run - a], z));
+    }
+    up.push(([-w / 2.0, front - w, w / 2.0, front], sh));
+    low.push(([-w / 2.0, far - w, 1.5 * w, far], half));
+    Fore { enter: 0.0, flights: [up, low], foot: p2(1.5 * w - 0.2, front - w / 2.0), way: (1.0, 0.0) }
 }
 
 /// A building set on the ground, turned so its front faces `a` less a
@@ -1979,8 +2133,9 @@ fn wing(m: &mut Model, k: &Look, l: &Land, x: f64, y: f64, a: f64, w: f64, d: f6
     let (floor, foot) = l.seat(x, y, a, w / 2.0, d / 2.0);
     let f = m.frame;
     m.frame = turned(f, x, y, floor, cos(a), sin(a));
+    let from = m.plan.len();
     let t = hall(m, k, Use::Range, w, d, foot - floor, n, 4.2, sorts, rng);
-    door_steps(m, k, l, x, y, a, d, floor);
+    l.steps.borrow_mut().push(Steps { frame: m.frame, at: (x, y, a, floor), from: p2(0.0, -d / 2.0), way: (0.0, -1.0), own: (from, m.plan.len()) });
     m.frame = f;
     floor + t
 }
@@ -2062,11 +2217,9 @@ fn main(m: &mut Model, k: &Look, sort: usize, s: f64, n: usize, foot: f64, rng: 
             m.el(Kind::Footing, "plinth");
             q.loft(m, k.stone, &[(1.5, 1.0, low), (1.0, 1.0, 0.6), (0.0, 1.0, 2.2)]);
             // The way in is one floor up, at the head of the forebuilding.
-            let steps = 26;
-            let enter = min(-s * 0.7 + steps as f64 * 0.32 + 1.3, s - 2.4 - 1.5);
-            let from = if -s * 0.7 + steps as f64 * 0.32 + 1.3 > enter { -s } else { -s * 0.7 };
-            let tread = min(0.32, max(0.05, (enter - 1.3 - from) / steps as f64));
             let way_in = if n > 1 { 1 } else { 0 };
+            let fore = forestair(s, -d, max(2.1, s * 0.22), sh);
+            let enter = if n > 1 { fore.enter } else { 0.0 };
             let clear = [-s + 2.4, -d + 2.4, s - 2.4, d - 2.4];
             let hole = lodge::stair_hole(&clear, enter, n);
             let mut floors = Vec::new();
@@ -2107,18 +2260,26 @@ fn main(m: &mut Model, k: &Look, sort: usize, s: f64, n: usize, foot: f64, rng: 
                 }
             }
             // The forebuilding: a stair along the front to a first-floor door.
-            m.el(Kind::Stair, "forebuilding stair");
-            for i in 0..steps {
-                let x = from + i as f64 * tread;
-                m.cube(k.trim, x, -d - 2.4, low, from + steps as f64 * tread + 2.6, -d, (i as f64 + 1.0) * sh / steps as f64);
+            if n > 1 {
+                for f in fore.flights.iter() {
+                    m.el(Kind::Stair, "forebuilding stair");
+                    for (r, z) in f.iter() {
+                        m.cube(k.trim, r[0], r[1], low, r[2], r[3], *z);
+                    }
+                }
+                let (each, rise) = crate::rules::risers(sh / 2.0, 0.178);
+                m.check("stair.riser", rise, 0.178, true);
+                m.check("stair.tread", STEP_TREAD, 0.279, false);
+                m.check("stair.width", 2.4, 1.118, false);
+                m.check("stair.flight", each as f64 * rise, 3.658, true);
             }
             m.el(Kind::Door, "keep door");
             let x = enter;
             let l = Line { o: p2(x, -d), dx: 1.0, dy: 0.0, l: 1.0 };
             for e in [-1.0, 0.75] {
-                m.block(k.trim, &l, e, e + 0.25, 0.0, 0.3, sh, sh + 3.1);
+                m.block(k.trim, &l, e, e + 0.25, 0.0, 0.3, way_in as f64 * sh, way_in as f64 * sh + 3.1);
             }
-            m.block(k.trim, &l, -1.0, 1.0, 0.0, 0.3, sh + 2.7, sh + 3.1);
+            m.block(k.trim, &l, -1.0, 1.0, 0.0, 0.3, way_in as f64 * sh + 2.7, way_in as f64 * sh + 3.1);
             lodge::lodge(m, &lodge::Shell { r: clear, c: [-s + 1.2, -d + 1.2, s - 1.2, d - 1.2], floors, wall: k.stone, trim: k.trim, door: (way_in, enter, 1.4) }, Use::Tower, fit(k), 0.6);
             let t = crown(m, &keep, k.crown % 2, &q, h, rng);
             let roof_ = roof_over(m, k, s * 1.3, d * 1.3, h + 0.4, rng);
@@ -3094,11 +3255,21 @@ fn raise(m: &mut Model, k: &Look, l: &Land, sort: usize, x: f64, y: f64, a: f64,
     let (floor, foot) = if matches!(sort, 0 | 2 | 3 | 7) { l.seat(x, y, a, s, s * 0.9) } else { l.stand(x, y, a, s, s * 0.9) };
     let f = m.frame;
     m.frame = turned(f, x, y, floor, cos(a), sin(a));
+    let from = m.plan.len();
     let t = main(m, k, sort, s, n, foot - floor, rng);
-    match sort {
-        3 => door_steps(m, k, l, x, y, a, s * 0.98, floor),
-        7 => door_steps(m, k, l, x, y, a, s * 1.7, floor),
-        _ => {}
+    let foot = match sort {
+        0 if n > 1 => {
+            let f = forestair(s, -s * 0.86, max(2.1, s * 0.22), 5.0);
+            Some((f.foot, f.way))
+        }
+        0 => Some((p2(0.0, -s * 0.86), (0.0, -1.0))),
+        2 => Some((p2(-s * 0.35, -s * 0.475), (0.0, -1.0))),
+        3 => Some((p2(0.0, -s * 0.49), (0.0, -1.0))),
+        7 => Some((p2(0.0, -s * 0.85), (0.0, -1.0))),
+        _ => None,
+    };
+    if let Some((at, way)) = foot {
+        l.steps.borrow_mut().push(Steps { frame: m.frame, at: (x, y, a, floor), from: at, way, own: (from, m.plan.len()) });
     }
     m.frame = f;
     floor + t
@@ -3773,6 +3944,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
             t
         }
     };
+    steps(m, k, l);
     let b = l.rho.iter().fold(0.0, |a: f64, b| max(a, *b));
     let ex = min(b + 6.0, h * 1.25 + 8.0);
     m.focus = Some([-ex, -max(l.rim(0.0, -1.0), h * 0.6) - 6.0, 0.0, ex, max(l.rim(0.0, 1.0), h * 0.6) + 6.0, top]);
