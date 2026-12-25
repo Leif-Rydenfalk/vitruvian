@@ -560,16 +560,31 @@ pub fn ride_down(at: &[V3], bank: &[f64], step: f64, k: &Kindly, who: &Rider, li
     let wall = k.wall();
     let mut bad = 0u8;
     for i in 0..n {
-        let a = at[if i > 0 { i - 1 } else { 0 }];
-        let b = at[if i + 1 < n { i + 1 } else { n - 1 }];
+        // Curvature needs a point on each side. At the two ends of the line
+        // there is no such point, so the window is slid inwards rather than
+        // folded onto itself. Folding it leaves a step of zero length, and
+        // the unit of a step of zero length is straight up, which reads as
+        // an enormous upward bend: the first and last metre of every line
+        // then appear to throw eight g at the rider and the line is thrown
+        // away. Nothing is wrong with the line. Everything is wrong with
+        // asking a three point rule for an answer at a point with two.
+        let mid = if i == 0 {
+            1
+        } else if i + 1 >= n {
+            n - 2
+        } else {
+            i
+        };
+        let a = at[mid - 1];
+        let b = at[mid + 1];
         let d = unit(sub(b, a));
         let fall = -d.z;
         let flat = root(max(1.0 - fall * fall, 0.0));
         // How hard the line turns over its length: the curvature, split into
         // the part that bends it sideways and the part that bends it up.
-        let d0 = unit(sub(at[i], a));
-        let d1 = unit(sub(b, at[i]));
-        let near = max(len(sub(at[i], a)), 1e-6) * 0.5 + max(len(sub(b, at[i])), 1e-6) * 0.5;
+        let d0 = unit(sub(at[mid], a));
+        let d1 = unit(sub(b, at[mid]));
+        let near = max(len(sub(at[mid], a)), 1e-6) * 0.5 + max(len(sub(b, at[mid])), 1e-6) * 0.5;
         let turn = mul(sub(d1, d0), 1.0 / max(near, 1e-6));
         let left = unit(cross(p3(0.0, 0.0, 1.0), d));
         let up = cross(d, left);
