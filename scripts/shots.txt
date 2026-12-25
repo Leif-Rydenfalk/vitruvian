@@ -1,39 +1,42 @@
 # name | hash | share of distance | slope | turn in degrees | room to stand in
-s1|kind=within&seed=1|0|0|0|fact:The first hallway
-p1|kind=within&seed=1|0|0|0|fact:In the pool rooms
-f1|kind=within&seed=1|0|0|0|fact:In the flooded hall
-l1|kind=within&seed=1|0|0|0|fact:In the slide hall
-w1|kind=within&seed=1|0|0|0|fact:In the wood under lamps
-c1|kind=within&seed=1|0|0|0|fact:In the court with galleries
-s2|kind=within&seed=2|0|0|0|fact:The first hallway
-p2|kind=within&seed=2|0|0|0|fact:In the pool rooms
-f2|kind=within&seed=2|0|0|0|fact:In the flooded hall
-l2|kind=within&seed=2|0|0|0|fact:In the slide hall
-w2|kind=within&seed=2|0|0|0|fact:In the wood under lamps
-c2|kind=within&seed=2|0|0|0|fact:In the court with galleries
-s3|kind=within&seed=3|0|0|0|fact:The first hallway
-p3|kind=within&seed=3|0|0|0|fact:In the pool rooms
-f3|kind=within&seed=3|0|0|0|fact:In the flooded hall
-l3|kind=within&seed=3|0|0|0|fact:In the slide hall
-w3|kind=within&seed=3|0|0|0|fact:In the wood under lamps
-c3|kind=within&seed=3|0|0|0|fact:In the court with galleries
-s4|kind=within&seed=4|0|0|0|fact:The first hallway
-p4|kind=within&seed=4|0|0|0|fact:In the pool rooms
-f4|kind=within&seed=4|0|0|0|fact:In the flooded hall
-l4|kind=within&seed=4|0|0|0|fact:In the slide hall
-w4|kind=within&seed=4|0|0|0|fact:In the wood under lamps
-c4|kind=within&seed=4|0|0|0|fact:In the court with galleries
-x25|kind=within&seed=1|0|0|0|fact:In the village indoors
-x26|kind=within&seed=2|0|0|0|fact:In the skate park
-x27|kind=within&seed=3|0|0|0|fact:In the library
-x28|kind=within&seed=4|0|0|0|fact:In the grotto
-x29|kind=within&seed=5|0|0|0|fact:In the sunken hall
-x30|kind=within&seed=6|0|0|0|fact:In the hall of columns
-x31|kind=within&seed=5|0|0|0|fact:In the slide hall
-x32|kind=within&seed=6|0|0|0|fact:In the slide hall
-x33|kind=within&seed=5|0|0|0|fact:In the winter garden
-x34|kind=within&seed=6|0|0|0|fact:In the stair
-x35|kind=within&seed=6|0|0|0|fact:In the hallway
-x36|kind=within&seed=5|0|0|0|fact:In the room from childhood
+a01|kind=within&seed=1|0|0|0|fact:Place 1
+b01|kind=within&seed=1|0|0|0|fact:Place 2
+c01|kind=within&seed=1|0|0|0|fact:Place 3
+a02|kind=within&seed=2|0|0|0|fact:Place 1
+b02|kind=within&seed=2|0|0|0|fact:Place 2
+c02|kind=within&seed=2|0|0|0|fact:Place 3
+a03|kind=within&seed=3|0|0|0|fact:Place 1
+b03|kind=within&seed=3|0|0|0|fact:Place 2
+c03|kind=within&seed=3|0|0|0|fact:Place 3
+a04|kind=within&seed=4|0|0|0|fact:Place 1
+b04|kind=within&seed=4|0|0|0|fact:Place 2
+c04|kind=within&seed=4|0|0|0|fact:Place 3
+a05|kind=within&seed=5|0|0|0|fact:Place 1
+b05|kind=within&seed=5|0|0|0|fact:Place 2
+c05|kind=within&seed=5|0|0|0|fact:Place 3
+a06|kind=within&seed=6|0|0|0|fact:Place 1
+b06|kind=within&seed=6|0|0|0|fact:Place 2
+c06|kind=within&seed=6|0|0|0|fact:Place 3
+a07|kind=within&seed=7|0|0|0|fact:Place 1
+b07|kind=within&seed=7|0|0|0|fact:Place 2
+c07|kind=within&seed=7|0|0|0|fact:Place 3
+a08|kind=within&seed=8|0|0|0|fact:Place 1
+b08|kind=within&seed=8|0|0|0|fact:Place 2
+c08|kind=within&seed=8|0|0|0|fact:Place 3
+a09|kind=within&seed=9|0|0|0|fact:Place 1
+b09|kind=within&seed=9|0|0|0|fact:Place 2
+c09|kind=within&seed=9|0|0|0|fact:Place 3
+a10|kind=within&seed=10|0|0|0|fact:Place 1
+b10|kind=within&seed=10|0|0|0|fact:Place 2
+c10|kind=within&seed=10|0|0|0|fact:Place 3
+a11|kind=within&seed=11|0|0|0|fact:Place 1
+b11|kind=within&seed=11|0|0|0|fact:Place 2
+c11|kind=within&seed=11|0|0|0|fact:Place 3
+a12|kind=within&seed=12|0|0|0|fact:Place 1
+b12|kind=within&seed=12|0|0|0|fact:Place 2
+c12|kind=within&seed=12|0|0|0|fact:Place 3
 h4|kind=complex&seed=4|0|0|0|fact:Hall 1
-w1x|kind=water-park&seed=1|lookout
+h6|kind=complex&seed=6|0|0|0|fact:Hall 1
+x35|kind=within&seed=6|0|0|0|fact:In the hallway
+x34|kind=within&seed=6|0|0|0|fact:In the stair
+s5|kind=within&seed=5|0|0|0|fact:The first hallway

@@ -1430,6 +1430,12 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
         }
         // The great hall reaches the sky more often than not.
         let mut t = if first && rng.chance(0.55) { count - 1 } else { b + least + rng.below(count - b - least) };
+        // Where the levels are shifted against each other a tall hall finds no
+        // room. The longer the search, the lower it may be, and then smaller.
+        if first && go > 50 {
+            t = min(t as f64, (b + max(least as f64, (count as f64 * (1.4 - go as f64 / 100.0)).floor()) as usize) as f64) as usize;
+        }
+        let yields = if go < 90 { 1.0 - 0.3 * go as f64 / 90.0 } else { 0.7 - 0.35 * (go as f64 - 90.0) / 70.0 };
         // The most room there is for it on all its levels.
         let mut best = (0.0, p2(0.0, 0.0));
         for _ in 0..70 {
@@ -1448,7 +1454,7 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
                 best = (r, q);
             }
         }
-        if best.0 < if first { great * (1.0 - 0.3 * go as f64 / 160.0) } else { 6.0 } {
+        if best.0 < if first { great * yields } else { 6.0 } {
             continue;
         }
         let mut parts = vec![some_part(rng, 1.0)];
@@ -1476,7 +1482,7 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
             tries += 1;
         }
         let wide = |h: &Hole, k: usize| grid.iter().fold(0.0, |v: f64, p| max(v, h.at(k, *p)));
-        if tries == 14 || wide(&h, b) < if first { great * (0.92 - 0.3 * go as f64 / 160.0) } else { 5.0 } {
+        if tries == 14 || wide(&h, b) < if first { great * (yields - 0.08) } else { 5.0 } {
             continue;
         }
         // Under other levels only as wide as steel can carry them.
@@ -3207,7 +3213,12 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
         for (i, r) in net.rooms.iter().enumerate().filter(|r| !r.1.niche) {
             m.frame = Frame { x: r.at.x, y: r.at.y, z: 0.0, c: cos(r.turn), s: sin(r.turn) };
             ids[i] = m.space(KINDS[r.kind].name, -r.half.x, -r.half.y, r.half.x, r.half.y, h - SLAB, load, false);
-            m.spaces[ids[i]].area = r.area;
+            // What is left of the floor after the stair shafts are cut out.
+            let left: f64 = parts[i].iter().map(|t| (0..t.len()).map(|j| {
+                let (p, q) = (t[j], t[(j + 1) % t.len()]);
+                (p.x * q.y - q.x * p.y) / 2.0
+            }).sum::<f64>().abs()).sum();
+            m.spaces[ids[i]].area = if left > 0.0 { left } else { r.area };
             m.spaces[ids[i]].parts = parts[i].clone();
             m.frame = flat;
         }

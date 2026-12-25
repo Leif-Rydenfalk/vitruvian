@@ -365,6 +365,25 @@ fn trace(b: [f64; 4], step: f64, f: &dyn Fn(V2) -> f64) -> Traced {
     out
 }
 
+/// As `lay`, but a curved surface: its light turns with its slope.
+fn drape(m: &mut Model, mat: Mat, tiles: &Vec<Vec<V2>>, z: &dyn Fn(V2) -> f64, up: bool) {
+    let e = 0.12;
+    let n = |p: V2| {
+        let v = unit(p3(-(z(p2(p.x + e, p.y)) - z(p2(p.x - e, p.y))) / (2.0 * e), -(z(p2(p.x, p.y + e)) - z(p2(p.x, p.y - e))) / (2.0 * e), 1.0));
+        if up { v } else { mul(v, -1.0) }
+    };
+    for t in tiles.iter() {
+        let c = t.iter().fold(p2(0.0, 0.0), |c, p| p2(c.x + p.x / t.len() as f64, c.y + p.y / t.len() as f64));
+        let mid = p3(c.x, c.y, z(c));
+        let k = n(c);
+        for i in 0..t.len() {
+            let (a, b) = (t[i], t[(i + 1) % t.len()]);
+            let (u, v) = (p3(a.x, a.y, z(a)), p3(b.x, b.y, z(b)));
+            if up { m.tri_n(mat, mid, u, v, k, n(a), n(b)) } else { m.tri_n(mat, mid, v, u, k, n(b), n(a)) }
+        }
+    }
+}
+
 /// Lays tiles as a floor or, looked at from below, as a ceiling.
 fn lay(m: &mut Model, mat: Mat, tiles: &Vec<Vec<V2>>, z: &dyn Fn(V2) -> f64, up: bool) {
     for t in tiles.iter() {
@@ -421,7 +440,7 @@ fn skin(sort: usize, d: &Dials, rng: &mut Rng) -> Skin {
     let loud = d.get("colour.strong", 50.0) / 100.0;
     let soft = hue(h, rng.range(0.06, 0.3) * (0.5 + loud), rng.range(0.86, 1.0));
     let deep = hue(h + rng.range(0.3, 0.7), rng.range(0.4, 0.9) * (0.5 + 0.5 * loud), rng.range(0.4, 0.95));
-    let warm = [1.0, rng.range(0.74, 0.88), rng.range(0.5, 0.7)];
+    let warm = [1.0, rng.range(0.83, 0.92), rng.range(0.64, 0.8)];
     let cool = [rng.range(0.8, 0.95), rng.range(0.94, 1.0), 1.0];
     let day = [1.0, 0.98, 0.93];
     let rail = rng.range(0.9, 2.2);
@@ -490,11 +509,12 @@ fn skin(sort: usize, d: &Dials, rng: &mut Rng) -> Skin {
         // Brick and iron.
         6 => {
             s.floor = (Mat::FloorStone, W);
-            s.low = (Mat::Brick, W);
+            let b = [[0.9, 1.25, 1.35], [1.25, 2.1, 2.5], [0.75, 1.3, 1.6]][rng.below(3)];
+            s.low = (Mat::Brick, b);
             s.stripe = (Mat::Limestone, W);
-            s.wall = (Mat::Brick, [1.0, 0.95, 0.9]);
-            s.top = (Mat::Brick, [0.9, 0.86, 0.82]);
-            s.post = (Mat::Brick, W);
+            s.wall = (Mat::Brick, b);
+            s.top = (Mat::Plaster, [0.95, 0.9, 0.84]);
+            s.post = (Mat::Limestone, W);
             s.lamp = warm;
             s.bright = 0.6;
         }
@@ -512,7 +532,7 @@ fn skin(sort: usize, d: &Dials, rng: &mut Rng) -> Skin {
         }
         // Colours of a toy box.
         8 => {
-            s.floor = (Mat::Rubber, hue(h, 0.5, 1.0));
+            s.floor = (Mat::Whitewash, hue(h, 0.42, 0.95));
             s.low = (Mat::Whitewash, hue(h + 0.33, 0.55, 0.98));
             s.stripe = (Mat::Whitewash, hue(h + 0.5, 0.65, 0.95));
             s.wall = (Mat::Whitewash, hue(h + 0.12, 0.22, 1.0));
@@ -546,7 +566,7 @@ fn skin(sort: usize, d: &Dials, rng: &mut Rng) -> Skin {
         // Plaster by hand, in the colour of clay.
         _ => {
             let c = hue(rng.range(0.02, 0.1), rng.range(0.2, 0.5), rng.range(0.85, 1.0));
-            s.floor = (Mat::ClayTile, [1.1, 1.05, 1.0]);
+            s.floor = (Mat::ClayTile, [0.85, 1.2, 1.35]);
             s.low = (Mat::Plaster, c);
             s.stripe = (Mat::GlazedTile, W);
             s.wall = (Mat::Plaster, c);
@@ -663,6 +683,8 @@ struct Cell {
     kind: usize,
     lamps: Vec<Lamp>,
     basin: Option<Form>,
+    /// How wide the dry edge is where one pool fills the whole room.
+    brim: Option<f64>,
     dark: bool,
     from: usize,
 }
@@ -702,6 +724,9 @@ impl Cell {
                 self.off_way(p) - w
             }
             Way::Slides | Way::Pools | Way::Garden | Way::Grotto | Way::Wood => {
+                if let Some(w) = self.brim {
+                    return min(self.inside(p) - w, self.off_way(p) - 0.95);
+                }
                 let Some(b) = &self.basin else { return -1.0e3 };
                 min(min(b.inside(p), self.inside(p) - 1.5), self.off_way(p) - 1.5)
             }
@@ -892,7 +917,7 @@ fn space(near: Way, shrink: f64, d: &Dials, rng: &mut Rng) -> Cell {
     let mut c = Cell {
         way: Way::Passage, name: String::new(), at: p2(0.0, 0.0), c: 1.0, s: 0.0, z: 0.0, h: 3.0, form: Form { add: Vec::new(), cut: Vec::new(), name: "way" },
         b: [0.0; 4], step: 0.8, mid: p2(0.0, 0.0), deep: 1.0, skin: skin(0, d, rng), gates: Vec::new(), galleries: Vec::new(), down: 0.0,
-        seed: rng.next() % 100000, vault: 0, exits: 0, kind: 0, lamps: Vec::new(), basin: None, dark: rng.chance(d.get("light.dark", 14.0) / 100.0), from: 0,
+        seed: rng.next() % 100000, vault: 0, exits: 0, kind: 0, lamps: Vec::new(), basin: None, brim: None, dark: rng.chance(d.get("light.dark", 14.0) / 100.0), from: 0,
     };
     let mut r;
     if way_out && steps {
@@ -975,12 +1000,12 @@ fn space(near: Way, shrink: f64, d: &Dials, rng: &mut Rng) -> Cell {
     if c.way == Way::Passage && c.vault > 1 {
         c.h = max(c.h, 2.5 + c.rise());
     }
-    let want = d.get("water.share", rng.range(12.0, 60.0)) / 100.0;
+    let want = d.get("water.share", rng.range(25.0, 80.0)) / 100.0;
     if matches!(c.way, Way::Slides | Way::Pools | Way::Garden | Way::Grotto | Way::Wood | Way::Bowls) && want > 0.02 {
         // Several pools of any outline, side by side or run together.
         let mut f = Form { add: Vec::new(), cut: Vec::new(), name: "pool" };
         for _ in 0..1 + rng.below(4) {
-            let q = r * root(want) * rng.range(0.3, 0.7);
+            let q = r * root(want) * rng.range(0.45, 0.85);
             let g = form([0, 1, 2, 4, 6, 7, 7, 9, 10][rng.below(9)], max(q, 2.0), rng);
             let (at, t) = (p2(rng.range(b[0], b[2]) * 0.6, rng.range(b[1], b[3]) * 0.6), rng.range(0.0, TAU));
             for bit in g.add {
@@ -988,6 +1013,9 @@ fn space(near: Way, shrink: f64, d: &Dials, rng: &mut Rng) -> Cell {
             }
         }
         c.basin = Some(f);
+    }
+    if c.way == Way::Pools && rng.chance(0.62) {
+        c.brim = Some(rng.range(0.7, 1.9));
     }
     c.step = limit(max(b[2] - b[0], b[3] - b[1]) / 56.0, 0.55, 1.25);
     c
@@ -1415,6 +1443,25 @@ fn hang(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, d: &Dials, r
             lamps.push(o);
         }
     }
+    // Under every gallery its own row.
+    if !c.galleries.is_empty() {
+        let line = trace(c.b, 1.2, &|p| c.inside(p) - RING * 0.5);
+        let gap = rng.range(3.4, 5.5);
+        let mut at: Vec<V2> = Vec::new();
+        for (p, q) in line.edge.iter() {
+            let e = mid_of(*p, *q);
+            if abs(c.inside(e) - RING * 0.5) < 0.2 && !at.iter().any(|o| dist2(*o, e) < gap) {
+                at.push(e);
+            }
+        }
+        for g in c.galleries.iter() {
+            for e in at.iter() {
+                let z = g - 0.33;
+                m.lathe(Mat::Lamp, e.x, e.y, &[(0.0, z - 0.06), (0.17, z - 0.05), (0.19, z)], 12, 0.0, TAU, 1);
+                lamps.push(Lamp { at: p3(e.x, e.y, z - 0.08), power: 0.3, tint: s.lamp, sort: 0, out: p2(0.0, 0.0) });
+            }
+        }
+    }
     // Light from the walls, where the ceiling is far away or there is none.
     if lamps.len() < 2 || (c.h > 9.0 && rng.chance(0.4)) || sort == 4 {
         let around = trace(c.b, 1.4, &|p| c.inside(p) - 0.12);
@@ -1436,6 +1483,130 @@ fn hang(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, d: &Dials, r
 
 fn mid_of(a: V2, b: V2) -> V2 {
     p2((a.x + b.x) / 2.0, (a.y + b.y) / 2.0)
+}
+
+/// What a wall has on it: a wall longer than a few metres is never left bare.
+fn relief(m: &mut Model, paint: &mut Paints, me: usize, c: &Cell, wet: bool, rng: &mut Rng) {
+    if matches!(c.way, Way::Grotto | Way::Stair | Way::Memory) || c.h < 2.9 {
+        return;
+    }
+    let sort = match c.way {
+        Way::Passage => [0, 1, 4, 4][rng.below(4)],
+        Way::Court | Way::Slides => [1, 2, 2, 3, 3][rng.below(5)],
+        Way::Village => 2,
+        _ => [0, 1, 1, 2, 3, 3, 4][rng.below(7)],
+    };
+    if sort == 0 {
+        return;
+    }
+    let gap = rng.range(2.6, 5.2);
+    let wide = match sort {
+        1 => rng.range(0.35, 0.8),
+        4 => gap * 0.8,
+        _ => gap * rng.range(0.4, 0.68),
+    };
+    let around = trace(c.b, 0.5, &|p| c.inside(p));
+    let mut at: Vec<(V2, V2)> = Vec::new();
+    for (p, q) in around.edge.iter() {
+        let e = mid_of(*p, *q);
+        if at.iter().any(|o| dist2(o.0, e) < gap) {
+            continue;
+        }
+        let g = slope_of(&|q| c.inside(q), e);
+        let n = p2(-g.x, -g.y);
+        let flat = [-0.55, -0.3, 0.0, 0.3, 0.55].iter().all(|u| c.meets(e, n, u * wide).map(|v| abs(v) < 0.05).unwrap_or(false));
+        if flat {
+            at.push((e, n));
+        }
+    }
+    // One row on every floor there is; without galleries one, or rows.
+    let base = if wet { 0.0 } else { 0.0 };
+    let top = c.h - c.rise();
+    let mut rows: Vec<(f64, f64)> = Vec::new();
+    if c.galleries.is_empty() {
+        let n = if top > 7.5 && sort != 1 { (top / rng.range(3.6, 5.0)).floor().max(1.0) } else { 1.0 };
+        for i in 0..n as usize {
+            rows.push((base + top * i as f64 / n, base + top * (i as f64 + 1.0) / n));
+        }
+    } else {
+        let mut z = 0.0;
+        for g in c.galleries.iter() {
+            rows.push((z, g - 0.34));
+            z = *g;
+        }
+        rows.push((z, top));
+    }
+    let arch = [0, 1, 1, 2, 3][rng.below(5)];
+    let glow = [[1.0, 0.8, 0.5], [0.75, 0.92, 1.0], [1.0, 0.94, 0.8], [1.0, 0.62, 0.6]][rng.below(4)];
+    let some = rng.range(0.45, 1.0);
+    let (post, trim) = (c.skin.post, c.skin.stripe);
+    let trim = if trim.0 == Mat::PoolTile { c.skin.post } else { trim };
+    for (z0, z1) in rows {
+        for (e, n) in at.iter() {
+            if c.gates.iter().any(|g| dist2(g.at, *e) < (g.w + wide) / 2.0 + 0.3 && g.z < z1 && g.z + g.h + 0.2 > z0) {
+                continue;
+            }
+            // `u` along the wall, `v` into the room.
+            let l = Line { o: *e, dx: -n.y, dy: n.x, l: wide };
+            let tall = z1 - z0;
+            let h = wide / 2.0;
+            match sort {
+                1 => {
+                    paint.el(m, Kind::Ornament, "pilaster", me, post.1);
+                    let d = wide * 0.35;
+                    let (a, b) = (min(d, 0.0), max(d, 0.0));
+                    // `block` counts to the right, which here is outward.
+                    m.block(post.0, &l, -h, h, -b, -a, z0, z1);
+                    m.block(post.0, &l, -h - 0.08, h + 0.08, -b - 0.08, 0.0, z0, z0 + 0.3);
+                    m.block(post.0, &l, -h - 0.08, h + 0.08, -b - 0.08, 0.0, z1 - 0.28, z1);
+                }
+                4 => {
+                    // Panels in frames.
+                    paint.el(m, Kind::Ornament, "panel", me, trim.1);
+                    let (lo, hi) = (z0 + c.skin.rail + c.skin.band + 0.25, z1 - 0.35);
+                    if hi - lo > 0.6 {
+                        for (a, b, p, q) in [(-h, h, lo, lo + 0.06), (-h, h, hi - 0.06, hi), (-h, -h + 0.06, lo, hi), (h - 0.06, h, lo, hi)] {
+                            m.block(trim.0, &l, a, b, -0.035, 0.0, p, q);
+                        }
+                    }
+                }
+                _ => {
+                    // A window onto a lit place behind, or an arch in the wall.
+                    let sill = if sort == 2 { min(0.9, tall * 0.25) } else { 0.0 };
+                    let g = Gate { at: *e, n: *n, w: wide, h: min(tall - sill - 0.35, max(wide * 1.9, 2.05)), arch, z: z0 + sill, deep: 0.0, to: 0, mate: 0 };
+                    if g.h < 1.2 || (arch > 0 && g.h < 2.0) {
+                        continue;
+                    }
+                    let lit = sort == 2 && rng.chance(some);
+                    let tone = if lit { glow } else if sort == 2 { [0.12, 0.15, 0.19] } else { [c.skin.low.1[0] * 0.8, c.skin.low.1[1] * 0.8, c.skin.low.1[2] * 0.8] };
+                    paint.el(m, Kind::Window, if lit { "lit window" } else { "blind arch" }, me, tone);
+                    let pane = if sort == 2 { Mat::Whitewash } else { c.skin.low.0 };
+                    let us: Vec<f64> = (0..=10).map(|i| wide * (i as f64 / 10.0 - 0.5)).collect();
+                    for i in 0..10 {
+                        let (a, b) = (us[i], us[i + 1]);
+                        m.quad(pane, l.at(b, -0.012, g.z), l.at(a, -0.012, g.z), l.at(a, -0.012, g.z + crown(&g, a)), l.at(b, -0.012, g.z + crown(&g, b)));
+                    }
+                    paint.el(m, Kind::Ornament, "frame", me, trim.1);
+                    let mut rim: Vec<V3> = vec![l.at(us[0], -0.04, g.z)];
+                    rim.extend(us.iter().map(|u| l.at(*u, -0.04, g.z + crown(&g, *u))));
+                    rim.push(l.at(us[10], -0.04, g.z));
+                    if sill > 0.0 {
+                        rim.push(rim[0]);
+                    }
+                    for i in 1..rim.len() {
+                        m.bar(trim.0, rim[i - 1], rim[i], 0.12, 0.1);
+                    }
+                    if sort == 2 {
+                        m.bar(trim.0, l.at(0.0, -0.03, g.z), l.at(0.0, -0.03, g.z + crown(&g, 0.0)), 0.05, 0.05);
+                        for k in 1..3 {
+                            let z = g.z + (g.h - if arch > 0 { min(wide * 0.5, 0.8) } else { 0.0 }) * k as f64 / 3.0;
+                            m.bar(trim.0, l.at(-h, -0.03, z), l.at(h, -0.03, z), 0.05, 0.05);
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// Columns on a net, of the shape that this space has drew.
@@ -1889,12 +2060,16 @@ fn draw(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, homes: &Vec<
                     let a = trace(b, fine, &|p| min(land(p), path(p)));
                     let g = trace(b, fine, &|p| min(land(p), -path(p)));
                     paint.el(m, Kind::Slab, "way", me, W);
-                    lay(m, [Mat::Earth, Mat::Paving, Mat::FloorWood, Mat::Sand][rng.below(4)], &a.tiles, &|p| c.floor(p), true);
+                    drape(m, [Mat::Earth, Mat::Paving, Mat::Earth, Mat::Sand][rng.below(4)], &a.tiles, &|p| c.floor(p), true);
                     paint.el(m, Kind::Slab, "grass", me, W);
-                    lay(m, Mat::Grass, &g.tiles, &|p| c.floor(p), true);
+                    drape(m, Mat::Grass, &g.tiles, &|p| c.floor(p), true);
                 } else {
                     paint.el(m, Kind::Slab, "floor", me, c.skin.floor.1);
-                    lay(m, c.skin.floor.0, &t.tiles, &|p| c.floor(p), true);
+                    if matches!(c.way, Way::Bowls | Way::Grotto) {
+                        drape(m, c.skin.floor.0, &t.tiles, &|p| c.floor(p), true);
+                    } else {
+                        lay(m, c.skin.floor.0, &t.tiles, &|p| c.floor(p), true);
+                    }
                 }
             }
         }
@@ -1967,6 +2142,15 @@ fn draw(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, homes: &Vec<
             }
         }
         wall_piece(m, paint, me, c, &strips);
+        if !matches!(c.way, Way::Stair | Way::Grotto | Way::Wood | Way::Bowls) {
+            paint.el(m, Kind::Ornament, "skirting", me, c.skin.stripe.1);
+            for (p, q, lo, _) in strips.iter() {
+                if abs(*lo + 0.02) < 0.01 {
+                    m.block(c.skin.stripe.0, &along(*p, *q), 0.0, dist2(*p, *q), -0.03, 0.0, 0.0, 0.13);
+                }
+            }
+        }
+        relief(m, paint, me, c, wet, rng);
         // The passage through the wall.
         for g in c.gates.iter() {
             m.check("door.clear", g.w, 0.813, false);
@@ -2005,7 +2189,12 @@ fn draw(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, homes: &Vec<
 
         // ---- the ceiling ----------------------------------------------
         paint.el(m, Kind::Slab, "ceiling", me, c.skin.top.1);
-        lay(m, c.skin.top.0, &all.tiles, &|p| c.top(p), false);
+        if c.vault > 1 {
+            let fine = trace(b, step * 0.6, &|p| c.inside(p));
+            drape(m, c.skin.top.0, &fine.tiles, &|p| c.top(p), false);
+        } else {
+            lay(m, c.skin.top.0, &all.tiles, &|p| c.top(p), false);
+        }
         if c.vault == 1 && c.deep > 2.4 {
             // Beams, one way or both.
             paint.el(m, Kind::Beam, "beam", me, c.skin.post.1);
@@ -2407,24 +2596,46 @@ impl Glow {
     }
     /// Adds what the lamps of the list give straight.
     fn shine(&mut self, c: &Cell, lamps: &[Lamp]) {
-        // Very many lamps stand in for each other.
-        let every = lamps.len() / 90 + 1;
+        // Very many lamps are gathered to fewer, each as strong as those it
+        // stands for, so that the light stays even.
+        let mut gap = 1.5;
+        let mut near: Vec<Lamp> = Vec::new();
+        if lamps.len() > 110 {
+            loop {
+                near.clear();
+                for l in lamps.iter() {
+                    match near.iter_mut().find(|o| o.sort == l.sort && len(sub(o.at, l.at)) < gap) {
+                        Some(o) => {
+                            let t = l.power / (o.power + l.power);
+                            o.at = p3(lerp(o.at.x, l.at.x, t), lerp(o.at.y, l.at.y, t), o.at.z);
+                            o.power += l.power;
+                        }
+                        None => near.push(Lamp { at: l.at, power: l.power, tint: l.tint, sort: l.sort, out: l.out }),
+                    }
+                }
+                if near.len() <= 110 {
+                    break;
+                }
+                gap *= 1.3;
+            }
+        }
+        let lamps: &[Lamp] = if near.is_empty() { lamps } else { &near };
         let simple = c.form.add.len() == 1 && c.form.cut.is_empty() && matches!(c.form.add[0], Bit::Hull(_));
         for i in 0..self.v.len() {
             if !self.ok[i] {
                 continue;
             }
             let p = self.at(i);
-            for l in lamps.iter().skip(i % every).step_by(every) {
+            for l in lamps.iter() {
                 let e = sub(l.at, p);
-                let q = dot(e, e) + 0.25;
+                let q = dot(e, e) + 0.35 * self.g.x * self.g.x;
                 let d = root(q);
                 let u = mul(e, 1.0 / d);
                 let k = match l.sort {
                     0 => max(u.z, 0.0),
                     1 => 0.5,
                     _ => max(-(u.x * l.out.x + u.y * l.out.y), 0.0),
-                } * l.power * every as f64 / q;
+                } * l.power / q;
                 if k < 1e-5 {
                     continue;
                 }
@@ -2572,7 +2783,7 @@ fn bake(m: &mut Model, cells: &Vec<Cell>, paint: &Paints, d: &Dials) {
                 let (nx, ny, nz) = (b.nrm[v * 4] as f64 / 127.0, b.nrm[v * 4 + 1] as f64 / 127.0, b.nrm[v * 4 + 2] as f64 / 127.0);
                 let n = unit(p3(nx * c.c + ny * c.s, -nx * c.s + ny * c.c, nz));
                 let p = p3(q.x + n.x * 0.3, q.y + n.y * 0.3, b.pos[v * 3 + 2] as f64 - c.z + n.z * 0.3);
-                let l = if r.mat == Mat::Lamp as usize { [2.6, 2.6, 2.6] } else { g.on(p, n) };
+                let l = if r.mat == Mat::Lamp as usize { [2.6, 2.6, 2.6] } else if el.name == "lit window" { [1.5, 1.5, 1.5] } else { g.on(p, n) };
                 for h in 0..3 {
                     // Kept as its root, so that the dark has its steps too.
                     lit[r.mat][v * 3 + h] = (root(limit(l[h] * tint[h] / 4.0, 0.0, 1.0)) * 255.0) as u8;
@@ -2647,6 +2858,8 @@ pub fn build(m: &mut Model, floors: usize, size: f64, d: &Dials, rng: &mut Rng) 
             }
             a
         }).sum();
+        // The first hallway has the door to the street.
+        m.spaces[s].exit = names.is_empty();
         names.push(s);
         for (p, q) in t.edge.iter() {
             let (p, q) = (c.world(*p), c.world(*q));
@@ -2693,8 +2906,11 @@ pub fn build(m: &mut Model, floors: usize, size: f64, d: &Dials, rng: &mut Rng) 
     let (p, q) = (c.world(p2(-l, 0.0)), c.world(p2(l, 0.0)));
     stand(m, "The first hallway", p3(p.x, p.y, c.z + 1.62), q);
     m.fact("View", format!("{:.2},{:.2},{:.2},{:.2},{:.2},{:.2},76", p.x, p.y, c.z + 1.62, q.x, q.y, c.z + 1.5));
+    let mut order: Vec<usize> = (1..cells.len()).collect();
+    order.sort_by(|a, b| m.spaces[names[*b]].area.partial_cmp(&m.spaces[names[*a]].area).unwrap());
     let mut seen: Vec<String> = Vec::new();
-    for c in cells.iter().skip(1) {
+    let mut n = 0;
+    for c in order.iter().map(|i| &cells[*i]) {
         if seen.contains(&c.name) {
             continue;
         }
@@ -2705,6 +2921,10 @@ pub fn build(m: &mut Model, floors: usize, size: f64, d: &Dials, rng: &mut Rng) 
         let far = if c.way == Way::Stair { p2(-g.at.x, 0.0) } else { c.mid };
         let (p, q) = (c.world(into), c.world(far));
         stand(m, &format!("In the {}", c.name), p3(p.x, p.y, c.z + g.z + 1.62), q);
+        if !matches!(c.way, Way::Passage | Way::Stair) {
+            n += 1;
+            stand(m, &format!("Place {n}"), p3(p.x, p.y, c.z + g.z + 1.62), q);
+        }
     }
     top
 }
