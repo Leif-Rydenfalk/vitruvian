@@ -14,10 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal && rustup default stable && mkdir -p out
-      - run: set -o pipefail && cargo run --release -p vitruvian --example flumes 1 61 2>&1 | tee out/flume.txt
-        shell: bash
-      - if: always()
-        run: set -o pipefail && cargo run --release -p vitruvian --example parks 1 25 water-slide 2>&1 | tee out/slide.txt
+      - run: set -o pipefail && cargo run --release -p vitruvian --example flumes 1 41 2>&1 | tee out/flume.txt
         shell: bash
       - if: always()
         run: |

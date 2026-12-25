@@ -996,7 +996,7 @@ pub fn march(
     let mass_h = HEAVY.mass * k.riders + k.craft;
     let drag_l = k.drag * k.riders.min_one() / mass_l;
     let drag_h = k.drag * k.riders.min_one() / mass_h;
-    let cap = lim.speed * 0.84;
+    let cap = lim.speed * 0.90;
     let floor = lim.stop * 1.9;
     let tail = match k.ending {
         Ending::Trough => max(1.8 * (from.z - end_z), 14.0),
@@ -1086,12 +1086,21 @@ pub fn march(
         let force_h = root(hold * hold + (c * flat * vh2) * (c * flat * vh2));
         let vl2 = vl * vl;
         let force_l = root(hold * hold + (c * flat * vl2) * (c * flat * vl2));
-        // Steep enough that the light rider keeps moving.
-        let short = limit((floor * 1.35 - vl) / max(floor, 1.0), -0.5, 1.0) * 1.3;
-        let lo = (k.mu * force_l + drag_l * vl2 + short) / G;
-        // Shallow enough that the heavy rider stays under the speed limit.
-        let spare = limit((cap - vh) / max(cap * 0.22, 1.0), -1.4, 1.0) * 1.6;
-        let hi = (k.mu * force_h + drag_h * vh2 + spare) / G;
+        // The slope is not nudged towards the right speed, it is solved for
+        // it. Over one step the speed goes v2 -> v2 + 2(g s - mu a - c v2)s,
+        // so the slope that lands the heavy rider exactly on the ceiling at
+        // the end of this step is known, and so is the one that lands the
+        // light rider exactly on the floor. Those two are the window. A
+        // controller that only leans against the error overshoots, and an
+        // overshoot of half a metre a second is the difference between a
+        // line that is legal and one that is thrown away.
+        //
+        // Steep enough that the light rider is still moving at the far end.
+        let need = (floor * floor * 1.3 - vl2) / (2.0 * step);
+        let lo = (k.mu * force_l + drag_l * vl2 + limit(need, -2.2, 7.0)) / G;
+        // Shallow enough that the heavy rider has not passed the ceiling.
+        let head = (cap * cap - vh2) / (2.0 * step);
+        let hi = (k.mu * force_h + drag_h * vh2 + limit(head, -7.0, 2.4)) / G;
         let mut want_s = match w.slope {
             Some(q) => max(q, min(lo, hi)),
             None => lerp(min(lo, hi), max(lo, hi), 0.55),
@@ -1104,7 +1113,10 @@ pub fn march(
         if tailing >= 0.0 {
             want_s = min(want_s, if matches!(k.ending, Ending::Trough) { 0.028 } else { 0.055 });
         }
-        s = limit(limit(want_s, -0.16, k.slope_top * 1.6), s - ds, s + ds);
+        // A shell is bent, not kinked, so the slope changes over a length;
+        // but it may be taken off quicker than it is put on, because that is
+        // the direction that keeps a rider inside the limits.
+        s = limit(limit(want_s, -0.16, k.slope_top * 1.6), s - ds * 2.2, s + ds);
         // --- forward ---------------------------------------------------
         let flat = root(max(1.0 - s * s, 0.0));
         a += c * step;
@@ -1357,7 +1369,11 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
         t.lost[0] += 1;
         return (None, t);
     }
+    let mut good = 0;
     for _ in 0..tries {
+        if good >= 10 {
+            break;
+        }
         t.tried += 1;
         let plan = Plan {
             moves: plan_for(&k, ask.family, drop, rng),
@@ -1412,16 +1428,21 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
         }
         if clash == 0 {
             // And clear of itself. Points far apart along the line may not
-            // come within two envelopes of each other.
+            // come within two envelopes of each other. Every second point is
+            // looked at, with the gap widened by the step to make up for the
+            // ones left out, which is what makes this cheap enough to do
+            // inside the search rather than after it.
             let skip = (3.4 * env / step).floor() as usize + 2;
-            'own: for i in 0..at.len() {
+            let want = 2.0 * k.envelope() + 0.30 + step * 0.5;
+            let n = at.len();
+            'own: for i in (0..n).step_by(2) {
                 let mut j = i + skip;
-                while j < at.len() {
-                    if len(sub(at[i], at[j])) < 2.0 * k.envelope() + 0.30 {
+                while j < n {
+                    if len(sub(at[i], at[j])) < want {
                         clash = 3;
                         break 'own;
                     }
-                    j += 1;
+                    j += 2;
                 }
             }
         }
@@ -1483,6 +1504,7 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
         };
         let score = long * 0.05 + heavy.top * 1.5 + turned * 2.4 + swaps as f64 * 1.6
             - abs(heavy.peak - 1.9) * 6.0 - abs(heavy.time - 26.0) * 0.22 + home * 26.0;
+        good += 1;
         let keep = match &best {
             Some(b) => score > b.score,
             None => true,
@@ -1691,7 +1713,14 @@ pub fn shell(m: &mut Model, r: &Ride, off: f64, mat: Mat, clear: bool, lk: &Look
     // The flange at each joint: a ring standing proud of the outside, two
     // plates back to back, with the bolts that hold them.
     m.el(Kind::Bridge, "flume flange");
-    let face = &loops[0];
+    let mut face: Vec<(f64, f64)> = Vec::new();
+    {
+        let steps = if k.closed() { 22 } else { max(10.0, (k.open * 8.0).floor()) as usize };
+        let (a0, a1) = if k.closed() { (-PI, PI) } else { (-k.open, k.open) };
+        for j in 0..=steps {
+            face.push(outside(&k, lerp(a0, a1, j as f64 / steps as f64)));
+        }
+    }
     let ring = |m: &mut Model, i: usize, grow: f64, u0: f64, u1: f64| {
         let mut g = Vec::new();
         for (t, gr) in [(u0, 0.0), (u0, grow), (u1, grow), (u1, 0.0)] {
@@ -1703,7 +1732,7 @@ pub fn shell(m: &mut Model, r: &Ride, off: f64, mat: Mat, clear: bool, lk: &Look
             }
             g.push(row);
         }
-        m.grid(Mat::ShellWhite, &g, true, 0);
+        m.grid(Mat::ShellWhite, &g, k.closed(), 0);
     };
     for j in joints.iter() {
         ring(m, *j, FLANGE, -0.024, 0.024);
@@ -1766,7 +1795,7 @@ pub fn shell(m: &mut Model, r: &Ride, off: f64, mat: Mat, clear: bool, lk: &Look
         let mut row = Vec::new();
         let swing = limit(r.bank[i] * 0.8, -0.7, 0.7);
         for j in 0..7 {
-            let a = lerp(-wet, wet, j as f64 / 6.0) + swing;
+            let a = limit(lerp(-wet, wet, j as f64 / 6.0) + swing, -(k.open - 0.06), k.open - 0.06);
             let deep = 0.030 + 0.030 * (1.0 - limit(r.heavy.v[i] / 12.0, 0.0, 1.0));
             let (_, left, up) = fr[i];
             let mid = add(r.at[i], mul(left, off));
@@ -2824,7 +2853,7 @@ pub fn site(m: &mut Model, size: f64, platforms: usize, rng: &mut Rng) -> f64 {
             aim: None,
             lanes: 0,
         };
-        let (got, t) = design(&ask, &claim, 10 + n as u16, rng, 90);
+        let (got, t) = design(&ask, &claim, 10 + n as u16, rng, 55);
         tried += t.tried;
         for i in 0..12 {
             lost[i] += t.lost[i];

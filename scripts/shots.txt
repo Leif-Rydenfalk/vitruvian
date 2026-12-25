@@ -1,10 +1,12 @@
 # Pictures drawn on every push to a parti branch. See shots.mjs.
-# name | hash | share of the usual distance | slope | turn in degrees | room to stand in
-s1|kind=water-slide&seed=1|0.75|0.26
-s2|kind=water-slide&seed=1|0.30|0.06|40
-s3|kind=water-slide&seed=1|0.42|0.02|200
-s4|kind=water-slide&seed=2|0.75|0.26|90
-s5|kind=water-slide&seed=3|0.70|0.22|180
-s6|kind=water-slide&seed=4|0.75|0.26|300
-s7|kind=water-slide&seed=1|0|0|0|start platform
-s8|kind=water-slide&seed=1|0|0|0|lookout
+# name | hash of the design | share of the usual distance | slope | turn in degrees | room to stand in
+# One plain open body flume, judged first and hardest.
+b1|kind=water-slide&seed=1&width=60|0.80|0.28
+b2|kind=water-slide&seed=1&width=60|0.34|0.05|40
+b3|kind=water-slide&seed=1&width=60|0.26|0.03|195
+b4|kind=water-slide&seed=1&width=60|0.22|0.34|110
+b5|kind=water-slide&seed=1&width=60|lookout
+# A tower of several, and other families.
+t1|kind=water-slide&seed=3&width=120|0.78|0.26|90
+t2|kind=water-slide&seed=5&width=150|0.72|0.22|210
+t3|kind=water-slide&seed=7&width=110|0.40|0.07|300
