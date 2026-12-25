@@ -45,7 +45,7 @@ jobs:
       - run: |
           npm i --no-save --no-audit playwright && npx playwright install --with-deps chromium >/dev/null
           (cd viewer/dist && python3 -m http.server 4173 >/dev/null 2>&1 & sleep 1)
-          LIST=scripts/shots.txt; case "$GITHUB_REF_NAME" in parti-keep*) LIST=scripts/shots-keeps.txt;; esac
+          LIST=scripts/shots.txt; case "$GITHUB_REF_NAME" in parti-keep*) LIST=scripts/shots-keeps.txt;; parti-ground*) LIST=scripts/shots-ground.txt;; esac
           timeout 1500 node scripts/shots.mjs http://localhost:4173/ $LIST out && cat out/log.txt
       - if: always()
         uses: actions/upload-artifact@v4

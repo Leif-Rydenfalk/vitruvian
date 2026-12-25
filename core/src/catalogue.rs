@@ -222,11 +222,14 @@ pub struct Spec {
     pub rules: String,
     /// Only the outside, without a city around it, to stand among others.
     pub far: bool,
+    /// Ground that is already there, for a castle that is fitted to it: see
+    /// `burg::Found`.
+    pub land: String,
 }
 
 /// Reads `kind=house;style=georgian;seed=3;floors=2;width=11`.
 pub fn parse(text: &str) -> Spec {
-    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: String::new(), build: String::new(), rooms: String::new(), moves: String::new(), climate: String::new(), axis: String::new(), cut: 0.0, parts: String::new(), rules: String::new(), far: false };
+    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: String::new(), build: String::new(), rooms: String::new(), moves: String::new(), climate: String::new(), axis: String::new(), cut: 0.0, parts: String::new(), rules: String::new(), far: false, land: String::new() };
     for part in text.split(';') {
         let mut it = part.splitn(2, '=');
         let key = it.next().unwrap_or("").trim();
@@ -247,6 +250,7 @@ pub fn parse(text: &str) -> Spec {
             "axis" => s.axis = value.to_string(),
             "rules" => s.rules = value.to_string(),
             "parts" => s.parts = value.to_string(),
+            "land" => s.land = value.to_string(),
             "cut" => s.cut = value.parse::<f64>().unwrap_or(0.0),
             _ => {}
         }
@@ -613,7 +617,7 @@ pub fn build(spec: &Spec) -> Option<Model> {
     let make = |t: asks::Try| {
         one(&Spec {
             seed: t.seed, floors: t.floors, width: t.width, rules: String::new(), kind: spec.kind.clone(), moves: spec.moves.clone(), style: spec.style.clone(), shape: spec.shape.clone(),
-            build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), ..*spec
+            build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), land: spec.land.clone(), ..*spec
         })
     };
     asks::solve(&spec.rules, first, open(spec.floors, e.floors), open(spec.width, e.width), &make)
@@ -736,7 +740,7 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
     let e = entry(&spec.kind)?;
     // Examples become the moves that they stand for.
     let words = examples::expand(&spec.kind, &spec.moves, spec.seed);
-    let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), rules: String::new(), ..*spec };
+    let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), rules: String::new(), land: spec.land.clone(), ..*spec };
     let spec = &whole;
     let mut m = Model::new();
     m.thick = mend.thick.clone();
@@ -874,7 +878,7 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
         "dark-cathedral" => dread::cathedral(m, &spec.moves, wide, fl, rng),
         "dark-citadel" => dread::citadel(m, &spec.moves, wide, fl, rng),
         "new-castle" => newcast::build(m, &spec.moves, wide, fl, rng),
-        "castle-grown" => crate::burg::build(m, &spec.moves, wide, fl, rng),
+        "castle-grown" => crate::burg::build(m, &spec.moves, &spec.land, wide, fl, rng),
         "merged" => crate::blend::build(m, &spec.parts, rng),
         "crag" => crag::build(m, &spec.moves, wide, fl, rng),
         "art-tower" => crate::bloom::tower(m, &spec.parts, &spec.moves, wide, fl, rng),

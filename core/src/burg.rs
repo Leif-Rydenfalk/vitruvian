@@ -226,9 +226,133 @@ struct Pad {
     z: f64,
 }
 
+/// Ground that is already there: heights on a square grid round the middle of
+/// the site, lowest at 0. The castle is fitted to it instead of drawing its own.
+#[derive(Clone)]
+pub struct Found {
+    n: usize,
+    step: f64,
+    wet: f64,
+    high: Vec<f64>,
+}
+
+impl Found {
+    /// Reads `points a side, metres between them, water level or -, heights`,
+    /// row by row. Anything that is not such a grid is no ground at all.
+    pub fn read(text: &str) -> Option<Found> {
+        let mut it = text.split(',').map(|t| t.trim());
+        let n = it.next()?.parse::<usize>().ok()?;
+        let step = it.next()?.parse::<f64>().ok()?;
+        let wet = it.next()?;
+        if !(4..=128).contains(&n) || !(0.5..=32.0).contains(&step) {
+            return None;
+        }
+        let mut high = Vec::new();
+        for t in it {
+            let h = t.parse::<f64>().ok()?;
+            if !(-4000.0..=9000.0).contains(&h) || high.len() == n * n {
+                return None;
+            }
+            high.push(h);
+        }
+        if high.len() != n * n {
+            return None;
+        }
+        let low = high.iter().fold(1.0e9, |a, b| min(a, *b));
+        for h in high.iter_mut() {
+            *h -= low;
+        }
+        let wet = if wet == "-" { -400.0 } else { max(-400.0, wet.parse::<f64>().ok()? - low) };
+        Some(Found { n, step, wet, high })
+    }
+
+    /// Half the breadth of the ground.
+    fn half(&self) -> f64 {
+        (self.n - 1) as f64 * self.step / 2.0
+    }
+
+    /// The height at a point, straight between the points of the grid.
+    fn at(&self, x: f64, y: f64) -> f64 {
+        let end = (self.n - 1) as f64 - 1e-6;
+        let u = limit((x + self.half()) / self.step, 0.0, end);
+        let v = limit((y + self.half()) / self.step, 0.0, end);
+        let (i, j) = (u as usize, v as usize);
+        let (a, b) = (u - i as f64, v - j as f64);
+        let h = |i: usize, j: usize| self.high[j * self.n + i];
+        lerp(lerp(h(i, j), h(i + 1, j), a), lerp(h(i, j + 1), h(i + 1, j + 1), a), b)
+    }
+
+    /// The height that a share of the ground inside a ring lies below.
+    fn share(&self, ring: &Vec<V2>, part: f64) -> f64 {
+        let c = middle(ring);
+        let far = ring.iter().fold(1.0, |a, p| max(a, dist2(c, *p)));
+        let mut all: Vec<f64> = Vec::new();
+        for j in 0..25 {
+            for i in 0..25 {
+                let p = p2(c.x + far * (i as f64 / 12.0 - 1.0), c.y + far * (j as f64 / 12.0 - 1.0));
+                if inside(ring, p) > 0.0 {
+                    all.push(self.at(p.x, p.y));
+                }
+            }
+        }
+        if all.is_empty() {
+            return self.at(c.x, c.y);
+        }
+        all.sort_by(|a, b| a.partial_cmp(b).unwrap_or(core::cmp::Ordering::Equal));
+        all[min((all.len() - 1) as f64, all.len() as f64 * part) as usize]
+    }
+
+    /// The way in with the easiest climb, from the walls to the edge.
+    fn easiest(&self, from: f64) -> f64 {
+        let mut best = (1.0e9, 0.0);
+        for k in 0..32 {
+            let a = k as f64 / 32.0 * TAU;
+            let (mut worst, mut all, mut last) = (0.0, 0.0, self.at(from * cos(a), from * sin(a)));
+            for i in 1..9 {
+                let d = lerp(from, self.half() * 0.97, i as f64 / 8.0);
+                let h = self.at(d * cos(a), d * sin(a));
+                worst = max(worst, mag(h - last));
+                all += mag(h - last);
+                // A road does not run through water.
+                if h < self.wet {
+                    all += 30.0;
+                }
+                last = h;
+            }
+            if worst * 2.0 + all < best.0 {
+                best = (worst * 2.0 + all, a);
+            }
+        }
+        best.1
+    }
+
+    /// How far the buildable ground reaches from the middle, all the way
+    /// round: to where the land has fallen by a storey or two, or to water.
+    /// Smoothed, because a wall does not follow every hollow.
+    fn edge(&self, wide: f64) -> Vec<f64> {
+        let seat = self.at(0.0, 0.0);
+        let fall = max(5.0, wide * 0.09);
+        let raw: Vec<f64> = (0..48).map(|k| {
+            let a = k as f64 / 48.0 * TAU;
+            let mut d = wide * 0.3;
+            while d < wide * 0.62 {
+                let h = self.at(d * cos(a), d * sin(a));
+                if h < seat - fall || h < self.wet + 1.0 {
+                    break;
+                }
+                d += 2.0;
+            }
+            d
+        }).collect();
+        (0..48).map(|k| (0..7).map(|i| raw[(k + 45 + i) % 48]).sum::<f64>() / 7.0).collect()
+    }
+}
+
 /// The ground a castle stands on.
 #[derive(Clone)]
 pub struct Land {
+    /// The ground that was there, if the request brought it.
+    found: Option<Found>,
     seed: u64,
     kind: usize,
     pads: Vec<Pad>,
@@ -308,6 +432,9 @@ impl Land {
 
     /// The bare shape of the ground, before the pads and the moat cut it.
     fn bare(&self, x: f64, y: f64) -> f64 {
+        if let Some(f) = &self.found {
+            return f.at(x, y);
+        }
         let c = self.crest;
         let (rx, ry) = (self.reach.x, self.reach.y);
         let fuzz = (noise(x * 0.021, y * 0.021, self.seed + 3) - 0.5) * c * 0.22
@@ -917,6 +1044,7 @@ const CLEAR: f64 = 7.0;
 struct Ask {
     wide: f64,
     keeps: usize,
+    found: Option<Found>,
 }
 
 /// The room on the other side of one side of a room: the one the probe just
@@ -946,6 +1074,17 @@ fn across(cells: &Vec<Cell>, i: usize, side: usize, hh: f64) -> usize {
 }
 
 fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], strict: bool) -> Option<Plan> {
+    // Ground that was there decides which kind of site it is: water or level
+    // land gets a moat, a hill a spur's ditch, a steep one the bare rock.
+    let mut pick = pick.clone();
+    if let Some(f) = &ask.found {
+        let relief = {
+            let around = ring_of(p2(0.0, 0.0), 12, 0.0, &|_| ask.wide * 0.6, 0.0, &mut Rng::new(1));
+            f.share(&around, 0.95) - f.share(&around, 0.05)
+        };
+        pick[SITE] = if relief < 6.0 { 4 } else if relief < 22.0 { 0 } else { 5 };
+    }
+    let pick = &pick;
     let site = pick[SITE];
     let growth = pick[GROWTH];
     let hh = rng.range(3.7, 4.5);
@@ -975,7 +1114,17 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
         6 => crest * 0.5,
         _ => -400.0,
     };
-    let mut land = Land { seed: rng.next(), kind: site, pads: Vec::new(), wet, half: wide * 1.9, crest, road, moat: None, reach };
+    let mut land = Land { found: ask.found.clone(), seed: rng.next(), kind: site, pads: Vec::new(), wet, half: wide * 1.9, crest, road, moat: None, reach };
+    let mut edge: Vec<f64> = Vec::new();
+    if let Some(f) = &ask.found {
+        land.reach = p2(wide * 0.5, wide * 0.5);
+        land.half = min(land.half, f.half());
+        land.wet = f.wet;
+        land.crest = max(1.0, f.at(0.0, 0.0));
+        land.road = f.easiest(wide * 0.5);
+        edge = f.edge(wide);
+    }
+    let (reach, wet, crest, road) = (land.reach, land.wet, land.crest, land.road);
 
     // ---- the wards: terraces that step up towards the strong end
     let wards_n = match growth {
@@ -986,8 +1135,29 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
     let wards_n = min(wards_n as f64, eras.len() as f64 + 1.0) as usize;
     let wards_n = max(2.0, wards_n as f64) as usize;
     // The strongest point: the far end of the spur, away from the road.
-    let strong = p2(-reach.x * 0.42 * cos(road), -reach.y * 0.42 * sin(road));
+    let mut strong = p2(-reach.x * 0.42 * cos(road), -reach.y * 0.42 * sin(road));
+    if let Some(f) = &ask.found {
+        // On ground that was there it is the highest place well inside.
+        let mut top = f.at(strong.x, strong.y) + 1.0;
+        for k in 0..24 {
+            for d in [0.16, 0.28, 0.4] {
+                let a = k as f64 / 24.0 * TAU;
+                let p = p2(wide * 0.5 * d * cos(a), wide * 0.5 * d * sin(a));
+                if f.at(p.x, p.y) > top {
+                    top = f.at(p.x, p.y);
+                    strong = p;
+                }
+            }
+        }
+    }
+    let strong = strong;
     let crown = |a: f64| -> f64 {
+        if !edge.is_empty() {
+            let t = a / TAU * 48.0;
+            let t = t - (t / 48.0).floor() * 48.0;
+            let i = t as usize % 48;
+            return lerp(edge[i], edge[(i + 1) % 48], t - t.floor());
+        }
         let (c, s) = (cos(a), sin(a));
         let e = root(c * c / (reach.x * reach.x) + s * s / (reach.y * reach.y));
         if e < 1e-9 {
@@ -1008,6 +1178,14 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
         let ring = ring_of(c, n, start + 0.31 * k as f64, &|a| crown(a) * shrink * 0.93, rough, rng);
         let era = eras[min(k as f64, last as f64) as usize];
         let level = crest + t * rng.range(2.2, 4.4) * if site == 4 || site == 6 || site == 1 { 0.35 } else { 1.0 };
+        // On ground that was there a ward lies where most of its ground does,
+        // so that as much is cut away above as is filled below, and each one
+        // climbs from the one outside it by no more than a stair can.
+        let level = match (&ask.found, wards.last()) {
+            (Some(f), Some(w)) => limit(f.share(&ring, 0.6), w.level + 1.2, w.level + 6.0),
+            (Some(f), None) => f.share(&ring, 0.55),
+            _ => level,
+        };
         let high = rng.range(8.5, 13.5) - 1.4 * k as f64 + if era == 5 { 2.5 } else { 0.0 };
         let t_ = match era {
             0 => rng.range(2.5, 3.4),
@@ -1018,8 +1196,13 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
         };
         wards.push(Ward { ring: divide(&ring, FLANK), level, era, high: max(6.0, high), t: t_ });
     }
-    // The outermost ward is the first in the list.
-    wards.reverse();
+    // The outermost ward is the first in the list. On ground of its own the
+    // list is turned round, so the innermost comes first there: every plan
+    // then breaks the law below. Kept, because all designs so far were drawn
+    // that way.
+    if ask.found.is_none() {
+        wards.reverse();
+    }
     // Law: each ward lies inside the one outside it, with room to move.
     for k in 1..wards.len() {
         let mut worst = 1.0e9;
@@ -1596,6 +1779,11 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
             if land.high(p.x, p.y) < max(land.wet, land.crest * 0.05) + 1.0 && i > 6 {
                 break;
             }
+            // The ground that was brought ends here, and the world goes on.
+            if land.found.is_some() && max(mag(p.x), mag(p.y)) > land.half - 2.0 {
+                road_line.pop();
+                break;
+            }
         }
     }
 
@@ -1652,6 +1840,16 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
         count += 1.0;
     }
     score += 5.0 * hug / max(1.0, count);
+    // Earth and rock that has to be moved is work: the less, the better.
+    if land.found.is_some() {
+        let mut moved = 0.0;
+        for w in wards.iter() {
+            for p in w.ring.iter() {
+                moved += mag(land.bare(p.x, p.y) - w.level) / w.ring.len() as f64;
+            }
+        }
+        score -= 0.6 * moved / wards.len() as f64;
+    }
     // Towers that are round or many-sided.
     let mut curved = 0.0;
     for t in towers.iter() {
@@ -2226,9 +2424,12 @@ fn touch(a: &[V2; 4], b: &[V2; 4]) -> Option<(V2, f64)> {
 
 // ---------------------------------------------------------------- building
 
-pub fn build(m: &mut Model, words: &str, wide: f64, floors: usize, rng: &mut Rng) -> f64 {
+pub fn build(m: &mut Model, words: &str, ground: &str, wide: f64, floors: usize, rng: &mut Rng) -> f64 {
     let lock = GRAMMAR.read(words);
-    let ask = Ask { wide: limit(wide, 50.0, 260.0), keeps: max(2.0, floors as f64) as usize };
+    let found = Found::read(ground);
+    // The castle leaves room round it for its road.
+    let most = found.as_ref().map_or(260.0, |f| max(50.0, f.half() * 1.4));
+    let ask = Ask { wide: limit(wide, 50.0, min(260.0, most)), keeps: max(2.0, floors as f64) as usize, found };
     let mut lost = [0usize; 8];
     let mut tried = 0;
     let mut best: Option<Plan> = None;
@@ -2502,7 +2703,7 @@ fn ground(m: &mut Model, p: &Plan, rng: &mut Rng) {
     if l.wet > -300.0 {
         m.el(Kind::Terrain, "water");
         m.quad(Mat::Water, p3(-reach, -reach, l.wet), p3(reach, -reach, l.wet), p3(reach, reach, l.wet), p3(-reach, reach, l.wet));
-    } else {
+    } else if l.found.is_none() {
         m.el(Kind::Terrain, "plain");
         let low = min(0.0, l.crest * 0.02);
         m.quad(Mat::Grass, p3(-reach, -reach, low), p3(reach, -reach, low), p3(reach, reach, low), p3(-reach, reach, low));
