@@ -1907,9 +1907,11 @@ pub fn fireplace(m: &mut Model, f: &Feel, look: Look, h: f64, rich: f64, rng: &m
         }
     }
     // On the shelf: candlesticks, a clock, a vase.
-    // Under a hood they stand on the front of the shelf, clear of the stone.
-    m.el(Kind::Furniture, "mantelpiece");
-    let on = if old_look { d + 0.05 } else { d * 0.5 };
+    // They stand on the front of the shelf, clear of the hood or the breast,
+    // which is 0.2 m deep. They are drawn as part of the fireplace: the test
+    // for furniture that cuts furniture sees a fireplace as one box, and what
+    // stands on its shelf is always inside that box.
+    let on = if old_look { d + 0.05 } else { 0.32 };
     for x in [w * 0.12, w * 0.88] {
         decor::candle(m, x, on, top, 0.2, Mat::Linen);
     }
@@ -2367,6 +2369,23 @@ fn lights(m: &mut Model, name: &str, room: &Room, f: &Feel, s: &decor::Scheme, p
         for j in 0..ny {
             let x = lerp(r[0] + rw / (nx as f64 * 2.0), r[2] - rw / (nx as f64 * 2.0), if nx == 1 { 0.5 } else { i as f64 / (nx - 1) as f64 });
             let y = lerp(r[1] + rd / (ny as f64 * 2.0), r[3] - rd / (ny as f64 * 2.0), if ny == 1 { 0.5 } else { j as f64 / (ny - 1) as f64 });
+            // A crown of candles hangs low. In an old room it moves to the
+            // nearest place that is not over a bed, a hearth or a rack, and
+            // stays in the middle where there is none.
+            let over = |x: f64, y: f64| room.solid.iter().any(|q| hits(q, &[x - 0.5, y - 0.5, x + 0.5, y + 0.5]));
+            let (mut x, mut y) = (x, y);
+            if olden(room.look) && over(x, y) {
+                'seek: for k in 1..9 {
+                    for a in 0..8 {
+                        let a = a as f64 / 8.0 * TAU;
+                        let (u, v) = (x + 0.3 * k as f64 * cos(a), y + 0.3 * k as f64 * sin(a));
+                        if u > r[0] + 0.6 && u < r[2] - 0.6 && v > r[1] + 0.6 && v < r[3] - 0.6 && !over(u, v) {
+                            (x, y) = (u, v);
+                            break 'seek;
+                        }
+                    }
+                }
+            }
             if s.rich > 0.45 && classical(room.look) && room.ceiled && room.h < 3.95 {
                 decor::rose(m, x, y, room.z + room.h, limit(min(rw, rd) * 0.1, 0.2, 0.46), s.trim);
             }
@@ -2390,7 +2409,8 @@ fn lights(m: &mut Model, name: &str, room: &Room, f: &Feel, s: &decor::Scheme, p
                     let u = lerp(*a, *b, (i as f64 + 0.5) / n as f64);
                     // Not through a rack or a cupboard that stands there.
                     let p = l.flat(u, -0.14);
-                    if olden(room.look) && room.solid.iter().any(|r| hits(r, &[p.x - 0.1, p.y - 0.1, p.x + 0.1, p.y + 0.1])) {
+                    let racks = olden(room.look) || matches!(name, "armoury" | "guard room" | "castle kitchen" | "buttery" | "medieval pantry" | "refectory");
+                    if racks && room.solid.iter().any(|r| hits(r, &[p.x - 0.22, p.y - 0.22, p.x + 0.22, p.y + 0.22])) {
                         continue;
                     }
                     if olden(room.look) && s.use_ == decor::SERVICE {
