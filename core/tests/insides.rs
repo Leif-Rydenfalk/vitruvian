@@ -143,3 +143,31 @@ fn rooms_are_as_high_as_they_are_wide_or_low_on_purpose() {
         assert!(vitruvian::form::height(i, 4.0, 5.0, 3.0, &mut rng) <= 3.0);
     }
 }
+
+#[test]
+fn every_room_is_lit_by_the_rules() {
+    use std::collections::{HashMap, HashSet};
+    use vitruvian::light::{ACCENT, GENERAL, HEAD};
+    let (mut used, mut looks, mut most): (HashMap<_, usize>, HashSet<String>, usize) = Default::default();
+    let sizes = [(10.0, 10.0, 3.4), (22.0, 34.0, 7.5), (34.0, 22.0, 9.0), (10.0, 34.0, 4.2)];
+    let mut rooms = 0;
+    for (n, i) in INSIDES.iter().enumerate() { for (j, (w, d, h)) in sizes.iter().enumerate() {
+        let site = Site { width: *w, depth: *d, height: *h, keep: vec![[0.0, 3.0, 2.0, 5.0]], inside: i.id.into(), guest: None, step: 0.5, guards: false, head: 2.6, dig: true, seed: (n * 4 + j) as u64 };
+        let v = solve(&site); rooms += 1;
+        assert!(!v.lamps.is_empty(), "{} has no light", i.id);
+        most = most.max(v.lamps.len());
+        for l in &v.lamps {
+            assert!(l.at.iter().chain(l.half.iter()).chain([&l.power]).all(|q| q.is_finite()) && l.power >= 0.0 && l.tint < 8, "{}: {:?}", i.id, l.at);
+            assert!(l.at[0] > -0.01 && l.at[0] < w + 0.01 && l.at[2] > -0.01 && l.at[2] < d + 0.01 && l.at[1] < h + 0.01, "{}: a lamp outside the room at {:?}", i.id, l.at);
+            if l.bare && !l.point { assert!(l.at[1] > HEAD - 0.75, "{}: a lamp hangs at {:.2} m", i.id, l.at[1]) }
+        }
+        let s = v.scheme.unwrap();
+        for q in [s.general, s.accent].into_iter().flatten() { *used.entry(q).or_default() += 1 }
+        looks.insert(format!("{:?}{:?}{:?}{}{}{:.1}{:.1}", s.general, s.accent, s.tint, s.guide, s.signal, s.size, s.spread));
+    } }
+    println!("{rooms} rooms, {} looks, at most {most} lamps, {used:?}", looks.len());
+    for s in GENERAL.iter().chain(ACCENT.iter()) { assert!(used.get(s).copied().unwrap_or(0) > 0, "{s:?} is never used") }
+    assert!(looks.len() * 100 > rooms * 97, "only {} looks in {rooms} rooms", looks.len());
+    assert!(most <= 110, "{most} lamps in one room");
+    assert!(vitruvian::light::looks() > 1_000_000_000);
+}

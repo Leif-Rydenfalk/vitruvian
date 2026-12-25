@@ -17,6 +17,7 @@ pub enum Stuff {
     Concrete, White, Dark, Steel, Wood, Stone, Brick, Soil, Hay, Grass,
     Red, Blue, Yellow, Green, Mat, Check, PoolTile, Ornate, Carpet, Paper,
     Sick, Grid, Triangles, Gold, Lamp, Chrome, Rust, Pane, Asphalt, Books,
+    LampCool, LampRed, LampPurple, LampWhite, LampGreen, LampAmber, LampCyan,
 }
 use Stuff::*;
 

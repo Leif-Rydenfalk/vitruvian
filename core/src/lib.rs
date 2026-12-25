@@ -31,6 +31,7 @@ pub mod hall;
 pub mod landmark;
 pub mod historic;
 pub mod insides;
+pub mod light;
 pub mod inspect;
 pub mod home;
 pub mod keep;

@@ -84,7 +84,7 @@ pub struct Part {
     pub loose: usize,
 }
 
-pub struct Lamp { pub at: [f64; 3], pub half: [f64; 2], pub power: f64, pub tint: usize, pub point: bool }
+pub struct Lamp { pub at: [f64; 3], pub half: [f64; 2], pub power: f64, pub tint: usize, pub point: bool, /** The body is among the parts; this is only its light. */ pub bare: bool }
 pub struct Spot { pub at: [f64; 3], /** How hidden or hard to reach it is, from 0 to 3. */ pub worth: usize, pub back: bool }
 pub struct Found { pub rule: &'static str, pub value: f64, pub ok: bool }
 
@@ -101,6 +101,8 @@ pub struct Venue {
     pub levels: usize,
     /// The shape of the room itself.
     pub form: Option<Form>,
+    /// How it is lit.
+    pub scheme: Option<crate::light::Scheme>,
 }
 
 /// Numbers that a pair of books settles on.
@@ -171,7 +173,7 @@ impl Hand<'_> {
     }
     fn glow(&mut self, t: &Turn, u: f64, v: f64, y: f64, power: f64, tint: usize) {
         let q = t.at(u, v);
-        self.out.lamps.push(Lamp { at: [q[0], (self.y + y).min(self.site.height - 0.3), q[1]], half: [7.0, 0.0], power, tint, point: true });
+        self.out.lamps.push(Lamp { at: [q[0], (self.y + y).min(self.site.height - 0.3), q[1]], half: [7.0, 0.0], power, tint, point: true, bare: false });
     }
     fn any<T: Copy>(&mut self, from: &[T]) -> T { from[self.rng.below(from.len())] }
 }
@@ -494,36 +496,19 @@ fn roof(o: &mut Hand, p: &Plan, r: &Inside, a: &Agreed, form: &Form) {
         },
         _ => {}
     } }
-    // Lamps, on every other bay. The darker the book, the more of them have gone out.
-    let hang = if h > 5.5 { h * 0.3 } else { 0.0 };
-    let flat = form.cover == Cover::Flat && matches!(r.roof, Roof::Tiles | Roof::Coffers | Roof::Bare) && h < 9.0;
-    for i in 0..p.h.len() {
-        if !flat && (i % p.nx + i / p.nx) % 2 == 1 || o.rng.chance(0.55 * (1.0 - a.light)) { continue }
-        let q = p.mid(i);
-        if form.outside(q[0], q[1]) { continue }
-        // The lowest part of the roof over the lamp, so that none of it is in the plaster.
-        let top = [(-1.1, -0.9), (1.1, -0.9), (-1.1, 0.9), (1.1, 0.9), (0.0, 0.0)].into_iter().map(|c| form.ceiling((q[0] + c.0).clamp(0.0, w), (q[1] + c.1).clamp(0.0, d))).fold(h, f64::min);
-        let hang = if form.cover == Cover::Flat { hang } else { (top * 0.22).max(0.5) };
-        let y = if flat { h } else { top - hang };
-        if p.h[i] + 2.6 > y { continue }
-        let k = Turn { c: q, d: t.d };
-        if !flat && hang > 0.0 {
-            for u in [-0.8, 0.8] { let c = k.at(u, 0.0); o.trim(&k, (u - 0.02, u + 0.02), (y, form.ceiling(c[0], c[1]) + 0.05), (-0.02, 0.02), Stuff::Steel) }
-            o.trim(&k, (-1.1, 1.1), (y, y + 0.1), (-0.18, 0.18), Stuff::Dark);
-        }
-        let half = match r.roof { Roof::Tiles => [0.9, 0.45], Roof::Lamps => [0.6, 0.6], Roof::Coffers => [0.5, 0.5], _ if flat => [1.1, 1.1], _ => [1.0, 0.16] };
-        // A lamp that lies in the ceiling has a frame round it.
-        if flat {
-            let (a, b) = (half[0], half[1]);
-            for s in [-1.0, 1.0] { o.trim(&k, (-a - 0.06, a + 0.06), (y - 0.05, y), (s * (b + 0.03) - 0.03, s * (b + 0.03) + 0.03), Stuff::Steel); o.trim(&k, (s * (a + 0.03) - 0.03, s * (a + 0.03) + 0.03), (y - 0.05, y), (-b, b), Stuff::Steel) }
-        }
-        let half = if !flat && hang > 0.0 { [1.0, 0.16] } else { half };
-        o.out.lamps.push(Lamp { at: [q[0], y, q[1]], half: if t.axis() == 0.0 { half } else { [half[1], half[0]] }, power: a.light * 0.45 / (half[0] * half[1]).max(0.16), tint: r.tint, point: false });
-    }
+    // Light. What sort, in `light.rs`; here only what the room looks like to it.
+    let flat = form.cover == Cover::Flat;
+    let scheme = crate::light::choose(r, h, a.light, &mut o.rng);
+    let mut rng = Rng::new(o.rng.next());
+    let floor = |x: f64, z: f64| { let (i, j) = (((x / p.b[0]) as usize).min(p.nx - 1), ((z / p.b[1]) as usize).min(p.nz - 1)); p.h[i + j * p.nx].max(0.0) };
+    let (parts, lamps) = crate::light::light(&crate::light::Space { width: w, depth: d, height: h, light: a.light, flat, ceiling: &|x, z| form.ceiling(x.clamp(0.0, w), z.clamp(0.0, d)).min(h), outside: &|x, z| form.outside(x, z), floor: &floor, doors: &o.site.keep, built: &o.out.parts }, &scheme, &mut rng);
+    o.out.parts.extend(parts);
+    o.out.lamps.extend(lamps);
+    o.out.scheme = Some(scheme);
     if o.out.lamps.is_empty() {
         let (at, top) = ([w * 0.5, (h * 0.7).min(form.ceiling(w * 0.5, d * 0.5) - 0.4), d * 0.5], form.ceiling(w * 0.5, d * 0.5));
         o.out.parts.extend(fitting(at, Some(top - at[1]), None, Some(at[1]), Stuff::Steel));
-        o.out.lamps.push(Lamp { at, half: [hu * 1.6, 0.0], power: 0.5 + a.light, tint: r.tint, point: true });
+        o.out.lamps.push(Lamp { at, half: [hu * 1.6, 0.0], power: 0.5 + a.light, tint: r.tint, point: true, bare: false });
     }
 }
 
@@ -1018,7 +1003,7 @@ fn attempt(site: &Site, n: u64) -> Venue {
         o.out.parts.retain(|q| if q.loose > 0 { !lost.contains(&q.loose) && (q.solid || !gone(q)) } else { q.solid || q.shape == Shape::Ladder || !gone(q) });
         o.out.lamps.retain(|l| !form.outside(l.at[0], l.at[2]) && l.at[1] < form.ceiling(l.at[0], l.at[2]) + 0.05);
         o.out.spots.retain(|l| !form.outside(l.at[0], l.at[2]));
-        if o.out.lamps.is_empty() { let (x, z) = (site.width * 0.5, site.depth * 0.5); let top = form.ceiling(x, z); let at = [x, top * 0.7, z]; o.out.parts.extend(fitting(at, Some(top * 0.3), None, Some(at[1]), Stuff::Steel)); o.out.lamps.push(Lamp { at, half: [site.width.max(site.depth) * 0.8, 0.0], power: 0.5 + a.light, tint: r.tint, point: true }) }
+        if o.out.lamps.is_empty() { let (x, z) = (site.width * 0.5, site.depth * 0.5); let top = form.ceiling(x, z); let at = [x, top * 0.7, z]; o.out.parts.extend(fitting(at, Some(top * 0.3), None, Some(at[1]), Stuff::Steel)); o.out.lamps.push(Lamp { at, half: [site.width.max(site.depth) * 0.8, 0.0], power: 0.5 + a.light, tint: r.tint, point: true, bare: false }) }
     }
     // Walk it. Loose pieces that close a way go out one bay after another; then nothing is left but what was planned.
     let mut out = o.out;
