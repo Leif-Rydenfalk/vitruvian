@@ -10,13 +10,14 @@ use crate::model::*;
 /// a box of its own with a door towards minus y. `size` is their floor in
 /// square metres, or nought to take what each is made for.
 pub fn build(m: &mut Model, names: &str, size: f64, rng: &mut Rng) -> f64 {
+    let names = names.replace('_', " ");
     let ask: Vec<&str> = names.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).collect();
     let list: Vec<&memory::Memory> = if ask.is_empty() { KINDS[memory::PICTURES..KINDS.len() - 1].iter().collect() } else { ask.iter().filter_map(|n| KINDS.iter().find(|k| k.name == *n)).collect() };
     let mut x = 0.0;
     let mut top = 0.0;
     m.leaves = 0;
     for k in list {
-        let area = if size > 1.0 { limit(size, k.least, k.most) } else { min(lerp(k.least, k.most, 0.5), 170.0) };
+        let area = if size > 1.0 { limit(size, k.least, k.most) } else { min(lerp(k.least, k.most, 0.4), 130.0) };
         let shape = rng.range(1.1, 1.75);
         let hy = max(root(area / shape) / 2.0, k.side / 2.0);
         let hx = area / hy / 4.0;

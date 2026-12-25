@@ -719,7 +719,7 @@ pub fn arc_lamp(m: &mut Model, h: f64, out: f64) {
 // ----------------------------------------------------------------- plants
 
 /// One leaf that hangs from its stalk and folds along its rib.
-fn blade(m: &mut Model, a: V3, out: V3, l: f64, w: f64, droop: f64) {
+pub fn blade(m: &mut Model, a: V3, out: V3, l: f64, w: f64, droop: f64) {
     let side = unit(cross(out, p3(0.0, 0.0, 1.0)));
     let q = |t: f64| add(a, add(mul(out, l * t), p3(0.0, 0.0, -droop * l * t * t)));
     let n = if l > 0.18 { 7 } else { 3 };

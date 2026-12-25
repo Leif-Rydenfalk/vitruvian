@@ -12,6 +12,7 @@
 //! comes to lie under a sky of stars.
 
 use crate::memories::*;
+use crate::scifi::*;
 use crate::kit::*;
 use crate::math::*;
 use crate::model::*;
@@ -128,6 +129,14 @@ kinds! {
     "filling station" 90.0 600.0 7.5 3.8 0.8, Asphalt Asphalt Plain, Slate Concrete Stars, [] 0.0 station;
     "flooded vaults" 40.0 600.0 5.5 2.9 0.3, PoolTile PoolTile Plain, Tile PoolTile Stars, [] 0.0 vaults;
     "patchwork room" 50.0 320.0 6.6 3.6 0.8, Citrus Lagoon Check, ShellWhite Violet Globes, [] 0.0 patchwork;
+    // Inside the machine: see scifi.rs. The lining covers wall and floor.
+    "command deck" 30.0 160.0 5.2 2.8 0.4, DarkMetal DarkMetal Plain, Steel DarkMetal Stars, [] 0.0 bridge;
+    "crew lounge" 34.0 170.0 5.6 2.8 0.4, DarkMetal DarkMetal Plain, Steel DarkMetal Stars, [] 0.0 mess;
+    "sleeping capsules" 26.0 150.0 5.4 2.8 0.4, DarkMetal DarkMetal Plain, Steel DarkMetal Stars, [] 0.0 sleepers;
+    "garden deck" 26.0 220.0 5.0 2.8 0.4, DarkMetal DarkMetal Plain, Steel DarkMetal Stars, [] 0.0 growing;
+    "reactor hall" 40.0 320.0 6.4 3.6 0.7, DarkMetal DarkMetal Plain, Steel DarkMetal Stars, [] 0.0 engine;
+    "satellite workshop" 34.0 240.0 5.6 2.9 0.5, DarkMetal DarkMetal Plain, Steel DarkMetal Stars, [] 0.0 mending;
+    "hall of machines" 26.0 300.0 4.8 2.8 0.4, DarkMetal DarkMetal Plain, Steel DarkMetal Stars, [] 0.0 thinking;
     // The last one is for whatever is left over.
     "pump room" 20.0 90.0 3.4 2.8 0.6, Concrete Concrete Plain, Concrete Aqua Strips, [] 0.0 pumps;
 }
