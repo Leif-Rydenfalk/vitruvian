@@ -11,8 +11,9 @@
 //! first door to every other door and every level. What stands in the way is
 //! taken out again, and what cannot be reached is levelled.
 
+use crate::form::{fitting, Cover, Form};
 use crate::insides::{inside, section, Edge, Inside, Lay, Piece, Roof, Stuff, FAMILIES};
-use crate::math::{ceil, Rng};
+use crate::math::{ceil, root, Rng};
 use crate::rules::{risers, rule};
 use crate::sections::Mix;
 
@@ -30,6 +31,8 @@ pub struct Site {
     pub step: f64,
     /// Railings where a level ends. Leaving them out is reported as a broken rule.
     pub guards: bool,
+    /// Height of the highest door. No roof comes lower than this at a wall.
+    pub head: f64,
     /// May the floor be cut open for sunken parts?
     pub dig: bool,
     pub seed: u64,
@@ -52,6 +55,20 @@ pub enum Shape {
     Spike,
     /// Floor taken away.
     Cut,
+    /// A block with a plane through it: solid where x, y and z times `p[0..3]` are more than `p[3]`.
+    Slant,
+    /// A block with a round or oval hole all the way through. `p`: axis of the hole 0, 1 or 2, its
+    /// middle and its half widths. Along x: z then y; along y: x then z; along z: x then y.
+    Bore,
+    /// A block with an egg taken out of its middle. `p`: height of the middle of the egg, and its half widths in x, y and z.
+    Bowl,
+    /// A block under two drums that cross. `p` as for `Bowl`.
+    Groin,
+    /// A block that rolls on its under side. `p`: axis along which it rolls, middle height, how far
+    /// up and down, metres from crest to crest, and where it begins, in turns.
+    Wave,
+    /// The space in front of a ladder. Whoever stands in it can climb. Nothing is built.
+    Ladder,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -82,6 +99,8 @@ pub struct Venue {
     /// How the two books were merged, in words.
     pub argued: Vec<String>,
     pub levels: usize,
+    /// The shape of the room itself.
+    pub form: Option<Form>,
 }
 
 /// Numbers that a pair of books settles on.
@@ -329,6 +348,22 @@ fn raise(o: &mut Hand, p: &Plan, r: &Inside) {
         let run = (n as f64 * tr).min(len - 0.3);
         let k = if o.site.step > 0.0 { (up / o.site.step).round() as usize } else { n };
         let t = Turn { c: p.mid(i), d: DIRS[d] };
+        // Three ways up: a ramp where there is length for one, a ladder in a room where people work, or else a stair.
+        let way = o.rng.unit();
+        if way < 0.3 && up / (len - 0.4) < 0.34 {
+            o.part(Shape::Ramp, true, t.span((-len * 0.5 + 0.4, len * 0.5), (-wide, wide)), (p.h[i], p.h[j]), [t.axis(), t.sign(), 0.0, 0.0, 0.0], r.stuff[0]);
+            let slope = up / (len - 0.4);
+            o.out.checks.push(Found { rule: "ramp.slope", value: slope, ok: slope <= rule("ramp.slope").bound });
+            continue;
+        }
+        if up >= 1.5 && way > if matches!(FAMILIES[r.family].0, "works" | "stacks" | "water" | "play") { 0.6 } else { 0.9 } {
+            let e = len * 0.5;
+            for s in [-0.28, 0.24] { o.trim(&t, (e - 0.16, e - 0.11), (p.h[i], (p.h[j] + 0.95).min(o.site.height - 0.1)), (s, s + 0.04), Stuff::Steel) }
+            let mut y = p.h[i] + 0.3;
+            while y < p.h[j] + 0.05 { o.trim(&t, (e - 0.16, e - 0.12), (y - 0.02, y + 0.02), (-0.28, 0.28), Stuff::Steel); y += 0.3 }
+            o.part(Shape::Ladder, false, t.span((e - 0.95, e), (-0.6, 0.6)), (p.h[i], p.h[j]), [t.axis(), t.sign(), 0.0, 0.0, 0.0], Stuff::Steel);
+            continue;
+        }
         for g in 0..k {
             let (u, y) = (len * 0.5 - run + run * g as f64 / k as f64, up / k as f64);
             o.block(&t, (u, len * 0.5), (p.h[i] + y * g as f64, p.h[i] + y * (g + 1) as f64), (-wide, wide), r.stuff[0]);
@@ -418,7 +453,7 @@ fn vaults(o: &mut Hand, p: &Plan, r: &Inside) {
 }
 
 /// The structure and the lamps under the roof.
-fn roof(o: &mut Hand, p: &Plan, r: &Inside, a: &Agreed) {
+fn roof(o: &mut Hand, p: &Plan, r: &Inside, a: &Agreed, form: &Form) {
     let (w, d, h) = (o.site.width, o.site.depth, o.site.height);
     let t = if w >= d { Turn { c: [w * 0.5, d * 0.5], d: DIRS[0] } } else { Turn { c: [w * 0.5, d * 0.5], d: DIRS[1] } };
     let (hu, hv) = (w.max(d) * 0.5, w.min(d) * 0.5);
@@ -426,7 +461,7 @@ fn roof(o: &mut Hand, p: &Plan, r: &Inside, a: &Agreed) {
     let n = (hu * 2.0 / bay).round() as usize;
     // As deep as the span asks for, if there is height for it.
     let deep = (hv * 2.0 / 14.0).clamp(0.25, 2.0).min((h - 2.6).max(0.0) * 0.5);
-    if deep > 0.2 { match r.roof {
+    if deep > 0.2 && form.cover == Cover::Flat { match r.roof {
         Roof::Truss if h > 5.0 => for i in 1..n {
             let u = -hu + i as f64 * bay;
             for y in [(h - 0.5, h - 0.25), (h - 0.5 - deep, h - 0.25 - deep)] { o.trim(&t, (u - 0.15, u + 0.15), y, (-hv, hv), Stuff::Steel) }
@@ -461,21 +496,35 @@ fn roof(o: &mut Hand, p: &Plan, r: &Inside, a: &Agreed) {
     } }
     // Lamps, on every other bay. The darker the book, the more of them have gone out.
     let hang = if h > 5.5 { h * 0.3 } else { 0.0 };
-    let flat = matches!(r.roof, Roof::Tiles | Roof::Coffers | Roof::Bare) && h < 9.0;
+    let flat = form.cover == Cover::Flat && matches!(r.roof, Roof::Tiles | Roof::Coffers | Roof::Bare) && h < 9.0;
     for i in 0..p.h.len() {
         if !flat && (i % p.nx + i / p.nx) % 2 == 1 || o.rng.chance(0.55 * (1.0 - a.light)) { continue }
         let q = p.mid(i);
-        let y = if flat { h } else { h - hang };
+        if form.outside(q[0], q[1]) { continue }
+        // The lowest part of the roof over the lamp, so that none of it is in the plaster.
+        let top = [(-1.1, -0.9), (1.1, -0.9), (-1.1, 0.9), (1.1, 0.9), (0.0, 0.0)].into_iter().map(|c| form.ceiling((q[0] + c.0).clamp(0.0, w), (q[1] + c.1).clamp(0.0, d))).fold(h, f64::min);
+        let hang = if form.cover == Cover::Flat { hang } else { (top * 0.22).max(0.5) };
+        let y = if flat { h } else { top - hang };
         if p.h[i] + 2.6 > y { continue }
         let k = Turn { c: q, d: t.d };
         if !flat && hang > 0.0 {
-            for u in [-0.8, 0.8] { o.trim(&k, (u - 0.02, u + 0.02), (y, h), (-0.02, 0.02), Stuff::Steel) }
+            for u in [-0.8, 0.8] { let c = k.at(u, 0.0); o.trim(&k, (u - 0.02, u + 0.02), (y, form.ceiling(c[0], c[1]) + 0.05), (-0.02, 0.02), Stuff::Steel) }
             o.trim(&k, (-1.1, 1.1), (y, y + 0.1), (-0.18, 0.18), Stuff::Dark);
         }
         let half = match r.roof { Roof::Tiles => [0.9, 0.45], Roof::Lamps => [0.6, 0.6], Roof::Coffers => [0.5, 0.5], _ if flat => [1.1, 1.1], _ => [1.0, 0.16] };
+        // A lamp that lies in the ceiling has a frame round it.
+        if flat {
+            let (a, b) = (half[0], half[1]);
+            for s in [-1.0, 1.0] { o.trim(&k, (-a - 0.06, a + 0.06), (y - 0.05, y), (s * (b + 0.03) - 0.03, s * (b + 0.03) + 0.03), Stuff::Steel); o.trim(&k, (s * (a + 0.03) - 0.03, s * (a + 0.03) + 0.03), (y - 0.05, y), (-b, b), Stuff::Steel) }
+        }
+        let half = if !flat && hang > 0.0 { [1.0, 0.16] } else { half };
         o.out.lamps.push(Lamp { at: [q[0], y, q[1]], half: if t.axis() == 0.0 { half } else { [half[1], half[0]] }, power: a.light * 0.45 / (half[0] * half[1]).max(0.16), tint: r.tint, point: false });
     }
-    if o.out.lamps.is_empty() { o.out.lamps.push(Lamp { at: [w * 0.5, h * 0.7, d * 0.5], half: [hu * 1.6, 0.0], power: 0.5 + a.light, tint: r.tint, point: true }) }
+    if o.out.lamps.is_empty() {
+        let (at, top) = ([w * 0.5, (h * 0.7).min(form.ceiling(w * 0.5, d * 0.5) - 0.4), d * 0.5], form.ceiling(w * 0.5, d * 0.5));
+        o.out.parts.extend(fitting(at, Some(top - at[1]), None, Some(at[1]), Stuff::Steel));
+        o.out.lamps.push(Lamp { at, half: [hu * 1.6, 0.0], power: 0.5 + a.light, tint: r.tint, point: true });
+    }
 }
 
 /// What the walls carry, in a rhythm that skips the doors.
@@ -489,7 +538,7 @@ fn walls(o: &mut Hand, r: &Inside) {
         let half = if s % 2 == 0 { d * 0.5 } else { w * 0.5 };
         let clear = |o: &Hand, u: (f64, f64)| { let q = t.span(u, (0.0, 0.5)); !o.site.keep.iter().any(|k| q[0] < k[1] && q[1] > k[0] && q[2] < k[3] && q[3] > k[2]) };
         let (a, bb) = (r.stuff[1], r.stuff[3]);
-        let pitch = match r.edge { Edge::Plain => 0.0, Edge::Windows => 2.2, Edge::Shutters => 4.4, Edge::Doors => 3.0, Edge::Drawers => 0.95, Edge::Lockers => 0.5, Edge::Shelves => 1.4, Edge::Frames => 3.0, Edge::Niches => 3.2, Edge::Rail => 2.0, Edge::Posters => 3.4, Edge::Hills => 1.8 };
+        let pitch = match r.edge { Edge::Plain => 0.0, Edge::Windows => 2.2, Edge::Shutters => 4.4, Edge::Doors => 3.0, Edge::Drawers => 0.95, Edge::Lockers => 0.5, Edge::Shelves => 1.4, Edge::Frames => 3.0, Edge::Niches => 3.2, Edge::Rail => 2.0, Edge::Posters => 3.4, Edge::Hills => 1.8, Edge::Glazed => 1.6 };
         if pitch == 0.0 { continue }
         let m = ((half * 2.0 - 0.6) / pitch) as usize;
         for i in 0..m {
@@ -510,6 +559,14 @@ fn walls(o: &mut Hand, r: &Inside) {
                 Edge::Rail => o.trim(&t, (u - e, u + e), (0.9, 0.96), (0.05, 0.11), Stuff::Steel),
                 Edge::Posters => { let m = o.any(&[Stuff::Blue, Stuff::Red, Stuff::Yellow, Stuff::Pane, Stuff::Triangles]); o.trim(&t, (u - 0.6, u + 0.6), (0.95, 2.35f64.min(h - 0.1)), (0.0, 0.06), Stuff::Steel); o.trim(&t, (u - 0.54, u + 0.54), (1.01, 2.29f64.min(h - 0.15)), (0.06, 0.08), m) }
                 Edge::Hills => { let q = o.rng.range(0.5, 1.3); o.trim(&t, (u - e, u + e), (0.0, q * 0.5), (0.0, 0.05), Stuff::Green); o.trim(&t, (u - e * 0.7, u + e * 0.7), (q * 0.5, q * 0.8), (0.0, 0.05), Stuff::Green); if o.rng.chance(0.5) { let m = o.any(&[Stuff::Red, Stuff::Yellow, Stuff::Blue]); o.trim(&t, (u - 0.3, u + 0.3), (q + 0.4, q + 1.0), (0.0, 0.06), m) } }
+                // Glass from the floor up, and a town on the other side of it where somebody left the light on.
+                Edge::Glazed => {
+                    let y = (h - 0.25).min(6.0);
+                    o.trim(&t, (u - e, u + e), (0.12, y), (0.0, 0.03), Stuff::Pane);
+                    for q in [(u - e, u - e + 0.06), (u + e - 0.06, u + e)] { o.trim(&t, q, (0.0, y), (0.0, 0.12), Stuff::Dark) }
+                    for q in [(0.0, 0.12), (y - 0.08, y), (y * 0.42, y * 0.42 + 0.05)] { o.trim(&t, (u - e, u + e), q, (0.0, 0.1), Stuff::Dark) }
+                    for _ in 0..3 { if o.rng.chance(0.3) { let (a, b) = (o.rng.range(-0.6, 0.6), o.rng.range(0.4, y - 0.4)); o.trim(&t, (u + a - 0.05, u + a + 0.05), (b, b + 0.07), (0.03, 0.036), Stuff::Lamp) } }
+                }
                 Edge::Plain => {}
             }
         }
@@ -630,10 +687,16 @@ fn piece(o: &mut Hand, what: Piece, t: &Turn, e: f64, h: f64, r: &Inside) {
         Barrier => for i in 0..3 { let v = (i as f64 - 1.0) * 1.35; o.block(t, (-0.7, 0.7), (0.0, 0.95), (v - 0.13, v + 0.13), Steel); o.trim(t, (-0.05, 0.05), (0.7, 0.75), (v + 0.13, v + 0.6), Chrome); o.trim(t, (0.55, 0.65), (0.95, 0.99), (v - 0.08, v + 0.08), Lamp) },
         Tub => { let g = (e * 0.85).min(2.4); let y = 1.0; let m = r.stuff[0]; for v in [-g, g - 0.4] { o.block(t, (-g, g), (0.0, y), (v, v + 0.4), m); } for u in [-g, g - 0.4] { o.block(t, (u, u + 0.4), (0.0, y), (-g + 0.4, g - 0.4), m); } o.block(t, (-g - 0.45, -g), (0.0, 0.5), (-0.7, 0.7), m); let q = t.span((-g + 0.4, g - 0.4), (-g + 0.4, g - 0.4)); let yy = o.y + y - 0.15; if q[0] > 0.0 && q[2] > 0.0 && q[1] < o.site.width && q[3] < o.site.depth { o.out.water.push([q[0], q[1], q[2], q[3], yy]) } o.spot(t, 0.0, 0.0, 0.0, 2) }
         KidSlide => { let y = ((h - 2.2).min(2.0) * 2.0).floor().max(2.0) * 0.5; o.form(Ramp, t, (-e * 0.1, e), (0.0, y), (-0.6, 0.6), [ax, -sg], White); o.block(t, (-e * 0.1 - 1.0, -e * 0.1), (0.0, y), (-0.6, 0.6), r.stuff[0]); let n = (y / 0.5) as usize - 1; for i in 0..n { o.block(t, (-e * 0.1 - 1.0 - 0.4 * (n - i) as f64, -e * 0.1 - 1.0), (0.5 * i as f64, 0.5 * (i + 1) as f64), (-0.6, 0.6), r.stuff[0]); } o.spot(t, -e * 0.1 - 0.5, 0.0, y, 2) }
-        Ring => { let g = (e * 0.9).min(h * 0.55); o.form(Hoop, t, (-g, g), (-g * 0.3, g * 1.7), (-0.3, 0.3), [2.0 - ax, 0.24], if r.stuff[1] == Dark { Blue } else { White }); }
+        Ring => { // a moon gate: a wall across the way with a round hole to walk through
+            let g = (e * 0.8).min(h * 0.42);
+            let top = (g * 2.0 + 0.3).min(h);
+            o.part(Shape::Bore, true, t.span((-e, e), (-0.28, 0.28)), (0.0, top), [2.0 - ax, t.c[1 - (ax == 0.0) as usize], o.y + g - 0.12, g, g], if r.stuff[1] == Dark { Concrete } else { r.stuff[1] });
+            o.trim(t, (-e, e), (top, top + 0.12), (-0.36, 0.36), r.stuff[3]);
+        }
         Pillar => { let g = (h * 0.055).clamp(0.22, 0.75); o.form(Post, t, (-g, g), (0.0, h), (-g, g), z, r.stuff[1]); o.trim(t, (-g - 0.12, g + 0.12), (0.0, 0.3), (-g - 0.12, g + 0.12), r.stuff[3]); o.trim(t, (-g - 0.12, g + 0.12), (h - 0.3, h), (-g - 0.12, g + 0.12), r.stuff[1]) }
         Cubicle => { let g = e * 0.92; o.block(t, (-g, g), (0.0, 1.45), (-0.05, 0.05), Paper); o.block(t, (-0.05, 0.05), (0.0, 1.45), (-g, -0.05), Paper); o.block(t, (-0.05, 0.05), (0.0, 1.45), (0.05, g), Paper); for (i, j) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] { let (u, v) = (i * g * 0.55, j * 0.4); o.trim(t, (u - g * 0.4, u + g * 0.4), (0.70, 0.74), (v - 0.3, v + 0.3), Wood); o.trim(t, (u - 0.22, u + 0.22), (0.8, 1.15), (v - j * 0.02 - 0.03, v - j * 0.02 + 0.03), Dark); if o.rng.chance(0.2) { o.trim(t, (u - 0.19, u + 0.19), (0.83, 1.12), (v + j * 0.02, v + j * 0.02 + 0.03), Lamp) } if o.rng.chance(0.75) { let w = o.rng.range(-0.2, 0.2); seat(o, t, u + w, j * 0.95, j, Dark) } } if o.rng.chance(0.3) { o.spot(t, g * 0.5, 0.9, 0.0, 1) } }
-        Balloons => for _ in 0..5 { let (u, v, y) = (o.rng.range(-e, e) * 0.8, o.rng.range(-e, e) * 0.8, o.rng.range(1.5, (h - 0.35).max(1.6))); let m = o.any(&[Red, Blue, Yellow]); o.part(Egg, false, t.span((u - 0.17, u + 0.17), (v - 0.17, v + 0.17)), (y - 0.2, y + 0.24), [0.0; 5], m); o.trim(t, (u - 0.006, u + 0.006), ((y - 1.2).max(0.0), y - 0.2), (v - 0.006, v + 0.006), White) },
+        // They have gone up to the ceiling, and their strings hang down.
+        Balloons => for _ in 0..5 { let (u, v) = (o.rng.range(-e, e) * 0.8, o.rng.range(-e, e) * 0.8); let y = h - 0.24; let m = o.any(&[Red, Blue, Yellow]); o.part(Egg, false, t.span((u - 0.17, u + 0.17), (v - 0.17, v + 0.17)), (y - 0.2, y + 0.24), [0.0; 5], m); let l = o.rng.range(0.7, 1.3); o.trim(t, (u - 0.006, u + 0.006), (y - 0.2 - l, y - 0.2), (v - 0.006, v + 0.006), White) },
         Desk => for i in 0..2 { let v = (i as f64 - 0.5) * 1.9; o.trim(t, (-0.75, 0.75), (0.7, 0.75), (v - 0.36, v + 0.36), Wood); o.block(t, (0.4, 0.72), (0.0, 0.7), (v - 0.32, v + 0.32), Wood); o.trim(t, (-0.72, -0.67), (0.0, 0.7), (v - 0.32, v + 0.32), Wood); seat(o, t, -0.1, v + 0.6, 1.0, r.stuff[3]); if o.rng.chance(0.5) { o.trim(t, (-0.4, -0.05), (0.75, 1.05), (v - 0.2, v + 0.1), Dark) } },
         Shelf => { let y = (h - 0.4).min(if r.family == 11 { 4.6 } else { 2.0 }); o.block(t, (-e, e), (0.0, y), (-0.04, 0.04), Wood); for u in [-e, 0.0, e - 0.05] { o.trim(t, (u, u + 0.05), (0.0, y), (-0.4, 0.4), Wood) } let mut k = 0.08; while k + 0.35 < y { o.trim(t, (-e, e), (k, k + 0.04), (-0.4, 0.4), Wood); for s in [(-0.36, -0.06), (0.06, 0.36)] { if o.rng.chance(0.85) { let l = o.rng.range(0.3, 1.0); let m = if r.family == 11 { Books } else { o.any(&col) }; o.trim(t, (-e + 0.08, -e + 0.08 + (e * 2.0 - 0.2) * l), (k + 0.04, k + 0.3), s, m) } } k += 0.42 } o.spot(t, 0.0, 0.9, 0.0, 0) }
         Rack => { let y = (h - 0.4).min(if r.family == 2 { 2.1 } else { 4.4 }); for u in [-e * 0.95, -0.04, e * 0.95 - 0.08] { for v in [-0.55, 0.47] { o.block(t, (u, u + 0.08), (0.0, y), (v, v + 0.08), if r.family == 2 { Dark } else { Blue }); } } let mut k = 0.12; while k < y { o.trim(t, (-e * 0.95, e * 0.95), (k, k + 0.08), (-0.55, 0.55), if r.family == 2 { Dark } else { Yellow }); if r.family == 2 { let mut u = -e * 0.85; while u < e * 0.85 { if o.rng.chance(0.5) { o.trim(t, (u, u + 0.05), (k + 0.2, k + 0.24), (-0.57, -0.55), Lamp) } u += 0.22 } o.trim(t, (-e * 0.92, e * 0.92), (k + 0.1, k + 0.8), (-0.5, 0.5), Dark) } else { for i in 0..3 { if o.rng.chance(0.6) { let u = -e * 0.9 + i as f64 * e * 0.62; let g = o.rng.range(0.4, 0.8); let m = o.any(&[Wood, Wood, White, Steel]); o.trim(t, (u, u + e * 0.5), (k + 0.08, k + 0.08 + g), (-0.45, 0.45), m) } } } k += if r.family == 2 { 0.95 } else { 1.35 } } o.block(t, (-e * 0.9, e * 0.9), (0.0, y), (-0.04, 0.04), Dark); o.spot(t, 0.0, 1.0, 0.0, 1) }
@@ -707,6 +770,7 @@ fn piece(o: &mut Hand, what: Piece, t: &Turn, e: f64, h: f64, r: &Inside) {
                 let (a, b) = (e * 0.75, e * 0.45);
                 let (u, v) = (u.clamp(-e + a, e - a), v.clamp(-e + b, e - b));
                 o.block(t, (u - a, u + a), (y, y + 0.18), (v - b, v + b), Dark);
+                o.trim(t, (u.min(0.0) - 0.2, u.max(0.0) + 0.2), (y - 0.3, y), (v.min(0.0) - 0.2, v.max(0.0) + 0.2), Concrete);
                 o.block(t, (u - a, u + a), (y + 2.2, y + 2.4), (v - b, v + b), Dark);
                 o.trim(t, (u - a * 0.9, u + a * 0.9), (y + 2.12, y + 2.2), (v - b * 0.8, v + b * 0.8), Lamp);
                 for (p, q) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] { o.trim(t, (u + p * (a - 0.05) - 0.05, u + p * (a - 0.05) + 0.05), (y + 0.18, y + 2.2), (v + q * (b - 0.05) - 0.05, v + q * (b - 0.05) + 0.05), Steel) }
@@ -736,13 +800,15 @@ fn piece(o: &mut Hand, what: Piece, t: &Turn, e: f64, h: f64, r: &Inside) {
             for i in 0..5 { let v = (i as f64 - 2.0) * g * 0.24; let q = o.rng.range(0.03, 0.08); o.trim(t, (-q, q), (0.4, h), (v - g * 0.1, v + g * 0.1), Chrome) }
             o.glow(t, g + 0.8, 0.0, 1.5, 0.9, 1);
         }
-        // Blocks that never came down.
-        Shards => for i in 0..4 {
-            let q = o.rng.range(0.3, 0.9).min(e * 0.4);
-            let (u, v) = (o.rng.range(-e + q, e - q), o.rng.range(-e + q, e - q));
-            let y = if i == 0 { 0.0 } else { o.rng.range(2.5, (h - q * 2.0).max(2.6)) };
-            if y + q * 2.0 < h { let m = if o.rng.chance(0.2) { r.stuff[3] } else { r.stuff[1] }; o.block(t, (u - q, u + q), (y, y + q * 2.0), (v - q, v + q), m); }
-        },
+        // A stair that broke. What is left of it stands on its own piers, and the next step is a jump away.
+        Shards => { let n = 4; for i in 0..n {
+            let q = (e / n as f64 * 0.8).min(0.7);
+            let u = -e + e * 2.0 * (i as f64 + 0.5) / n as f64;
+            let v = o.rng.range(-0.35, 0.35) * e;
+            let y = ((i + 1) as f64 * 0.5).min(h - 2.0);
+            if y > 0.3 { o.block(t, (u - q * 0.6, u + q * 0.6), (0.0, y - 0.2), (v - q * 0.6, v + q * 0.6), r.stuff[1]); o.block(t, (u - q, u + q), (y - 0.2, y), (v - q, v + q), r.stuff[0]); }
+            if i + 1 == n { o.spot(t, u, v, y, 2) }
+        } }
         // A stair that turns round a post. It ends at a landing with something on it.
         TurnStair => {
             let g = (e * 0.95).min(1.9);
@@ -752,6 +818,14 @@ fn piece(o: &mut Hand, what: Piece, t: &Turn, e: f64, h: f64, r: &Inside) {
             for i in 0..n { let a = i as f64 * 0.62; let (u, v) = (crate::math::cos(a) * g * 0.6, crate::math::sin(a) * g * 0.6); let y = (i + 1) as f64 * 0.5; o.block(t, (u - 0.5, u + 0.5), (y - 0.2, y), (v - 0.5, v + 0.5), r.stuff[0]); if i + 1 == n { o.spot(t, u, v, y, 2) } }
             o.glow(t, 0.9, 0.0, top + 0.6, 0.9, r.tint);
         }
+        // Homes for people who had money.
+        Lounge => { let m = o.any(&[White, Dark, Carpet, Green]); let g = (e * 0.95).min(1.9); o.trim(t, (-g, g), (0.0, 0.02), (-g, g), Carpet); o.block(t, (-g, g), (0.12, 0.42), (g - 0.9, g), m); o.block(t, (-g, g), (0.42, 0.78), (g - 0.25, g), m); o.block(t, (-g, -g + 0.9), (0.12, 0.42), (-g * 0.3, g - 0.9), m); o.block(t, (-g, -g + 0.25), (0.42, 0.78), (-g * 0.3, g - 0.25), m); for i in 0..3 { let u = -g * 0.5 + i as f64 * g * 0.6; o.trim(t, (u - 0.2, u + 0.2), (0.42, 0.74), (g - 0.4, g - 0.24), if i == 1 { Gold } else { r.stuff[3] }) } o.block(t, (-0.1, g * 0.75), (0.0, 0.3), (-0.45, 0.35), Stone); o.trim(t, (-0.15, g * 0.75 + 0.05), (0.3, 0.34), (-0.5, 0.4), Dark); o.spot(t, g * 0.4, -g * 0.8, 0.0, 1) }
+        Island => { let g = (e * 0.9).min(1.7); o.block(t, (-g, g), (0.0, 0.86), (-0.42, 0.38), r.stuff[3]); o.trim(t, (-g - 0.06, g + 0.06), (0.86, 0.93), (-0.5, 0.62), Stone); o.trim(t, (-g * 0.6, -g * 0.2), (0.925, 0.935), (-0.25, 0.2), Steel); o.trim(t, (g * 0.3, g * 0.34), (0.93, 1.25), (-0.3, -0.26), Chrome); o.trim(t, (g * 0.3, g * 0.34), (1.21, 1.25), (-0.3, -0.05), Chrome); for i in 0..3 { let u = g * (i as f64 - 1.0) * 0.6; o.form(Post, t, (u - 0.03, u + 0.03), (0.0, 0.62), (0.87, 0.93), z, Steel); o.form(Post, t, (u - 0.19, u + 0.19), (0.62, 0.68), (0.71, 1.09), z, Dark); if h > 2.5 && h < 9.0 { let y = 1.95; o.trim(t, (u - 0.01, u + 0.01), (y + 0.2, h), (-0.01, 0.01), Dark); o.part(Spike, false, t.span((u - 0.15, u + 0.15), (-0.15, 0.15)), (y, y + 0.22), [1.0, 1.0, 0.0, 0.0, 0.0], Gold); o.trim(t, (u - 0.05, u + 0.05), (y - 0.04, y + 0.03), (-0.05, 0.05), Lamp) } } o.glow(t, 0.0, 0.0, 1.8, 1.1, 0) }
+        Kitchen => { let y = (h - 0.1).min(2.4); o.block(t, (-e, e), (0.0, 0.88), (-0.32, 0.3), r.stuff[3]); o.trim(t, (-e, e), (0.88, 0.94), (-0.32, 0.34), Stone); o.trim(t, (-e, e), (0.94, 1.5), (-0.32, -0.28), Stone); o.block(t, (-e, e), (1.5, y), (-0.32, 0.05), r.stuff[3]); o.trim(t, (-e, e), (1.47, 1.5), (-0.1, 0.0), Lamp); o.block(t, (e - 0.8, e), (0.94, y), (-0.32, 0.32), Steel); let n = (e * 2.0 / 0.6) as usize; for i in 1..n { let u = -e + i as f64 * e * 2.0 / n as f64; o.trim(t, (u - 0.006, u + 0.006), (0.1, 0.84), (0.3, 0.31), Dark) } o.glow(t, 0.0, 0.8, 1.6, 0.8, 0) }
+        Hearth => { let y = (h - 0.05).min(6.0); o.block(t, (-0.45, 0.45), (0.0, 0.45), (-e * 0.8, e * 0.8), Stone); o.block(t, (-0.4, 0.4), (1.15, y), (-e * 0.55, e * 0.55), r.stuff[1]); for s in [-1.0, 1.0] { let v = s * (e * 0.55 - 0.15); o.block(t, (-0.4, 0.4), (0.45, 1.15), (v - 0.15, v + 0.15), r.stuff[1]); } o.trim(t, (-0.12, 0.12), (0.47, 0.56), (-e * 0.35, e * 0.35), Dark); for i in 0..5 { let v = (i as f64 - 2.0) * e * 0.14; let q = o.rng.range(0.1, 0.3); o.part(Spike, false, t.span((-0.06, 0.06), (v - 0.06, v + 0.06)), (0.54, 0.6 + q), [1.0, 1.0, 0.0, 0.0, 0.0], Lamp); } o.glow(t, 0.9, 0.0, 0.8, 1.6, 0) }
+        Suite => { let g = (e * 0.8).min(1.1); o.trim(t, (-e * 0.9, e * 0.9), (0.0, 0.02), (-e * 0.9, e * 0.9), Carpet); o.block(t, (-1.05, 1.05), (0.12, 0.34), (-g, g), Wood); o.block(t, (-1.0, 1.0), (0.34, 0.6), (-g + 0.05, g - 0.05), White); o.trim(t, (-1.02, 0.35), (0.58, 0.66), (-g, g), r.stuff[3]); o.block(t, (1.05, 1.15), (0.0, 1.35), (-e * 0.95, e * 0.95), r.stuff[3]); for v in [-g * 0.5, g * 0.5] { o.trim(t, (0.55, 0.95), (0.6, 0.76), (v - 0.33, v + 0.33), White) } for s in [-1.0, 1.0] { let v = s * (g + 0.35); if g + 0.6 < e { o.block(t, (0.6, 1.05), (0.0, 0.5), (v - 0.24, v + 0.24), Wood); o.trim(t, (0.8, 0.84), (0.5, 0.72), (v - 0.02, v + 0.02), Gold); o.part(Post, false, t.span((0.7, 0.94), (v - 0.12, v + 0.12)), (0.72, 0.94), [0.0; 5], Lamp); } } o.glow(t, 0.4, 0.0, 1.5, 0.9, 0); o.spot(t, -e * 0.8, 0.0, 0.0, 1) }
+        Wardrobe => { let y = (h - 0.05).min(2.6); let n = ((e * 2.0) / 0.9) as usize; o.block(t, (-e, e), (0.0, y), (-0.35, -0.3), Wood); for i in 0..=n { let u = (-e + i as f64 * e * 2.0 / n as f64).min(e - 0.05); o.block(t, (u, u + 0.05), (0.0, y), (-0.35, 0.3), Wood); if i == n { continue } o.trim(t, (u, u + e * 2.0 / n as f64), (y - 0.45, y - 0.4), (-0.3, 0.3), Wood); o.trim(t, (u + 0.05, u + e * 2.0 / n as f64), (y - 0.6, y - 0.57), (-0.02, 0.01), Chrome); let mut a = u + 0.12; while a < u + e * 2.0 / n as f64 - 0.1 { if o.rng.chance(0.75) { let l = o.rng.range(0.7, 1.4); let m = o.any(&[White, Dark, Dark, Carpet, Red, Blue]); o.trim(t, (a, a + 0.045), (y - 0.62 - l, y - 0.62), (-0.24, 0.22), m) } a += 0.08 } } o.trim(t, (-e, e), (y - 0.4, y - 0.38), (0.24, 0.28), Lamp); o.glow(t, 0.0, 0.9, y - 0.4, 0.8, 0); o.spot(t, 0.0, 0.8, 0.0, 2) }
+        Vanity => { let g = e * 0.85; o.block(t, (-g, g), (0.45, 0.85), (-0.3, 0.28), r.stuff[3]); o.trim(t, (-g - 0.03, g + 0.03), (0.85, 0.9), (-0.3, 0.32), Stone); for u in [-g * 0.5, g * 0.5] { o.part(Post, false, t.span((u - 0.22, u + 0.22), (-0.2, 0.22)), (0.9, 1.04), [0.0; 5], White); o.trim(t, (u - 0.015, u + 0.015), (0.9, 1.2), (-0.26, -0.23), Gold); o.trim(t, (u - 0.015, u + 0.015), (1.17, 1.2), (-0.26, -0.08), Gold) } o.block(t, (-g, g), (0.0, (h - 0.05).min(2.5)), (-0.38, -0.3), Stone); o.trim(t, (-g * 0.94, g * 0.94), (1.25, 2.1f64.min(h - 0.2)), (-0.3, -0.285), Chrome); o.trim(t, (-g * 0.94, g * 0.94), (2.12f64.min(h - 0.18), 2.16f64.min(h - 0.14)), (-0.3, -0.22), Lamp); o.glow(t, 0.0, 0.6, 1.9, 1.0, 4) }
         Hole => if o.site.dig && o.y == 0.0 { let g = (e * 0.9).min(2.4); for i in 0..3 { let q = g - 0.55 * i as f64; if q > 0.5 { o.part(Shape::Cut, true, t.span((-q, q), (-q, q)), (-0.5 * (i + 1) as f64, 0.3), [0.0; 5], r.stuff[0]); } } o.spot(t, 0.0, 0.0, -1.5, 2) } else { piece(o, Pillar, t, e, h, r) },
     }
 }
@@ -773,6 +847,12 @@ fn walk(s: &Site, parts: &[Part], p: &Plan) -> (Vec<bool>, Vec<bool>) {
                 Shape::Arch => { let u = if q.p[0] == 0.0 { cz } else { cx }; if (u - q.p[1]).abs() > q.p[2] * 0.75 { cols[x + z * nx].push((q.b[2], q.b[3])) } }
                 Shape::Ramp => { let f = if q.p[0] == 0.0 { (cx - q.b[0]) / (q.b[1] - q.b[0]) } else { (cz - q.b[4]) / (q.b[5] - q.b[4]) }; cols[x + z * nx].push((q.b[2], q.b[2] + (q.b[3] - q.b[2]) * if q.p[1] > 0.0 { f } else { 1.0 - f })) }
                 Shape::Ring => cols[x + z * nx].push((q.b[2], q.b[2] + q.p[1] * 2.0)),
+                Shape::Slant if q.p[1] == 0.0 => if cx * q.p[0] + cz * q.p[2] > q.p[3] - 0.2 { cols[x + z * nx].push((q.b[2], q.b[3])) },
+                Shape::Slant => { let y = (q.p[3] - cx * q.p[0] - cz * q.p[2]) / q.p[1]; cols[x + z * nx].push((y.clamp(q.b[2], q.b[3]), q.b[3])) }
+                Shape::Bore if q.p[0] == 1.0 => { let (u, v) = ((cx - q.p[1]) / q.p[3], (cz - q.p[2]) / q.p[4]); if u * u + v * v > 0.94 { cols[x + z * nx].push((q.b[2], q.b[3])) } }
+                Shape::Bore => { let u = ((if q.p[0] == 0.0 { cz } else { cx }) - q.p[1]) / q.p[3]; let e = root(1.0 - u * u) * q.p[4]; if q.p[2] + e < q.b[3] { cols[x + z * nx].push(((q.p[2] + e).max(q.b[2]), q.b[3])) } if q.p[2] - e > q.b[2] { cols[x + z * nx].push((q.b[2], (q.p[2] - e).min(q.b[3]))) } }
+                // Roofs that begin over everybody's head.
+                Shape::Bowl | Shape::Groin | Shape::Wave => if q.b[2] > 0.0 { cols[x + z * nx].push((q.b[3] - 0.1, q.b[3])) },
                 _ => cols[x + z * nx].push((q.b[2], q.b[3])),
             }
         } }
@@ -788,8 +868,20 @@ fn walk(s: &Site, parts: &[Part], p: &Plan) -> (Vec<bool>, Vec<bool>) {
     let cell = |k: &[f64; 4]| { let x = (((k[0] + k[1]) * 0.5 / g).max(0.0) as usize).min(nx - 1); let z = (((k[2] + k[3]) * 0.5 / g).max(0.0) as usize).min(nz - 1); x + z * nx };
     let mut q = vec![];
     if let Some(k) = s.keep.first() { let i = cell(k); if let Some(j) = stand[i].iter().position(|y| y.abs() < 0.02) { on[i][j] = true; q.push((i, j)) } }
+    let ladders: Vec<&Part> = parts.iter().filter(|q| q.shape == Shape::Ladder).collect();
     while let Some((i, j)) = q.pop() {
         let y = stand[i][j];
+        // Up a ladder, and off at the top.
+        let (cx, cz) = (((i % nx) as f64 + 0.5) * g, ((i / nx) as f64 + 0.5) * g);
+        for l in ladders.iter().filter(|l| cx > l.b[0] && cx < l.b[1] && cz > l.b[4] && cz < l.b[5] && y >= l.b[2] - 0.05 && y < l.b[3]) {
+            let (dx, dz) = if l.p[0] == 0.0 { (l.p[1], 0.0) } else { (0.0, l.p[1]) };
+            for far in [0.5, 1.0, 1.5] {
+                let (x, z) = ((cx + dx * far) / g, (cz + dz * far) / g);
+                if x < 0.0 || z < 0.0 || x as usize >= nx || z as usize >= nz { continue }
+                let k = x as usize + z as usize * nx;
+                for m in 0..stand[k].len() { if !on[k][m] && (stand[k][m] - l.b[3]).abs() < 0.05 { on[k][m] = true; q.push((k, m)) } }
+            }
+        }
         for (dx, dz) in [(1i64, 0i64), (-1, 0), (0, 1), (0, -1)] {
             let (x, z) = ((i % nx) as i64 + dx, (i / nx) as i64 + dz);
             if x < 0 || z < 0 || x >= nx as i64 || z >= nz as i64 { continue }
@@ -839,9 +931,28 @@ fn attempt(site: &Site, n: u64) -> Venue {
     let mut p = levels(site, r.lay, &a, 1.0 - n as f64 * 0.2, &mut argued, &mut rng);
     let step = if site.step > 0.0 { site.step } else { 0.178 };
     climb(&mut p, step + 1e-6, &mut rng);
+    let form = Form::choose(site, r, 1.0 - n as f64 * 0.2, &mut rng);
+    // Nothing stands where the wall has moved in, and no floor is raised into the roof.
+    for i in 0..p.h.len() {
+        let q = p.mid(i);
+        if form.outside(q[0], q[1]) { p.used[i] = true }
+        let e = [p.b[0] * 0.5 - 0.1, p.b[1] * 0.5 - 0.1];
+        let low = [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0), (0.0, 0.0)].into_iter().map(|c: (f64, f64)| form.ceiling(q[0] + e[0] * c.0, q[1] + e[1] * c.1)).fold(site.height, f64::min);
+        while p.h[i] > 0.0 && p.h[i] + 2.3 > low { p.h[i] = ((p.h[i] - step.max(0.1)) / step).round().max(0.0) * step }
+    }
+    climb(&mut p, step + 1e-6, &mut rng);
     let mut o = Hand { site, out: Venue { argued, ..Default::default() }, rng, loose: 0, y: 0.0 };
+    o.out.parts.extend(form.parts(r));
     raise(&mut o, &p, r);
     let flat = p.h.iter().all(|h| *h == 0.0);
+    // What carries a roof that comes down inside the room.
+    if form.cover != Cover::Flat { for q in form.posts() {
+        if form.outside(q[0], q[1]) { continue }
+        let i = ((q[0] / p.b[0]) as usize).min(p.nx - 1) + ((q[1] / p.b[1]) as usize).min(p.nz - 1) * p.nx;
+        if p.flights.iter().any(|f| f.0 == i || f.1 == i) { continue }
+        let g = if site.height > 7.0 { 0.32 } else { 0.22 };
+        o.part(Shape::Pillar, true, [q[0] - g, q[0] + g, q[1] - g, q[1] + g], (0.0, form.ceiling(q[0], q[1]).min(site.height)), [0.0; 5], r.stuff[1]);
+    } }
     let small = site.width.min(site.depth) < 4.6;
     match r.lay {
         Lay::Cells | Lay::Maze if !small => partitions(&mut o, r, r.lay == Lay::Maze),
@@ -851,13 +962,17 @@ fn attempt(site: &Site, n: u64) -> Venue {
             let k = 2.4;
             let (w, d) = (site.width, site.depth);
             let n = if w.min(d) > 9.0 { 3 } else { 2 };
-            for i in 0..n { let q = k + 0.6 * i as f64; o.part(Shape::Cut, true, [q, w - q, q, d - q], (-0.5 * (i + 1) as f64, 0.3), [0.0; 5], r.stuff[0]); }
+            // A round basin that gets deeper to its middle, or a square one with steps.
+            if w.min(d) > 7.0 && o.rng.chance(0.55) {
+                o.part(Shape::Cut, true, [k, w - k, k, d - k], (-1.5, 0.3), [0.0; 5], r.stuff[0]);
+                o.part(Shape::Bowl, true, [k, w - k, k, d - k], (-1.5, 0.0), [0.0, w * 0.5 - k, 1.45, d * 0.5 - k, 0.0], r.stuff[0]);
+            } else { for i in 0..n { let q = k + 0.6 * i as f64; o.part(Shape::Cut, true, [q, w - q, q, d - q], (-0.5 * (i + 1) as f64, 0.3), [0.0; 5], r.stuff[0]); } }
             if r.family == 0 || r.id == "water-works" { o.out.water.push([k, w - k, k, d - k, -0.15]) } else { o.out.spots.push(Spot { at: [w * 0.5, -0.5 * n as f64, d * 0.5], worth: 2, back: true }) }
             for i in 0..p.used.len() { let q = p.mid(i); let e = p.b[0].min(p.b[1]) * 0.5; if q[0] + e > k && q[0] - e < w - k && q[1] + e > k && q[1] - e < d - k { p.used[i] = true } }
         }
         _ => {}
     }
-    roof(&mut o, &p, r, &a);
+    roof(&mut o, &p, r, &a, &form);
     walls(&mut o, r);
     // A wide way through the middle, and columns beside it.
     let along = site.width >= site.depth;
@@ -892,8 +1007,22 @@ fn attempt(site: &Site, n: u64) -> Venue {
     o.loose = 0;
     o.y = 0.0;
     if a.wet > 0.05 && !(r.lay == Lay::Pit) { o.out.water.push([0.0, site.width, 0.0, site.depth, a.wet]) }
+    // What the shape of the room leaves no place for goes: trim and furniture that would end up in a vault or a round wall.
+    let gone = |q: &Part| {
+        let c = [(q.b[0], q.b[4]), (q.b[1], q.b[4]), (q.b[0], q.b[5]), (q.b[1], q.b[5]), ((q.b[0] + q.b[1]) * 0.5, (q.b[4] + q.b[5]) * 0.5)];
+        c.into_iter().filter(|c| { let (x, z) = (c.0.clamp(0.01, site.width - 0.01), c.1.clamp(0.01, site.depth - 0.01)); form.outside(x, z) || form.ceiling(x, z) < q.b[3] - 0.12 }).count() > if q.solid { 1 } else { 0 }
+    };
+    if form.cover != Cover::Flat || form.corner.iter().any(|c| c[0] > 0.1) {
+        let lost: Vec<usize> = o.out.parts.iter().filter(|q| q.loose > 0 && q.solid && gone(q)).map(|q| q.loose).collect();
+        // A piece goes as a whole, or half a cupboard would hang on the wall.
+        o.out.parts.retain(|q| if q.loose > 0 { !lost.contains(&q.loose) && (q.solid || !gone(q)) } else { q.solid || q.shape == Shape::Ladder || !gone(q) });
+        o.out.lamps.retain(|l| !form.outside(l.at[0], l.at[2]) && l.at[1] < form.ceiling(l.at[0], l.at[2]) + 0.05);
+        o.out.spots.retain(|l| !form.outside(l.at[0], l.at[2]));
+        if o.out.lamps.is_empty() { let (x, z) = (site.width * 0.5, site.depth * 0.5); let top = form.ceiling(x, z); let at = [x, top * 0.7, z]; o.out.parts.extend(fitting(at, Some(top * 0.3), None, Some(at[1]), Stuff::Steel)); o.out.lamps.push(Lamp { at, half: [site.width.max(site.depth) * 0.8, 0.0], power: 0.5 + a.light, tint: r.tint, point: true }) }
+    }
     // Walk it. Loose pieces that close a way go out one bay after another; then nothing is left but what was planned.
     let mut out = o.out;
+    out.form = Some(form.clone());
     let open = |parts: &[Part]| { let (d, b) = walk(site, parts, &p); (d.iter().filter(|x| !**x).count(), b.iter().filter(|x| !**x).count()) };
     let bare: Vec<Part> = out.parts.iter().filter(|q| q.loose == 0).copied().collect();
     let best = open(&bare);

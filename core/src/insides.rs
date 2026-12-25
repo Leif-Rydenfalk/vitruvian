@@ -25,7 +25,7 @@ use Stuff::*;
 pub enum Lay { Hall, Axis, Court, Cells, Maze, Terrace, Rows, Vaults, Pit }
 /// What the walls carry.
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Edge { Plain, Windows, Shutters, Doors, Drawers, Lockers, Shelves, Frames, Niches, Rail, Posters, Hills }
+pub enum Edge { Plain, Windows, Shutters, Doors, Drawers, Lockers, Shelves, Frames, Niches, Rail, Posters, Hills, Glazed }
 /// What the roof does.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Roof { Tiles, Truss, Beams, Coffers, Bare, Pipes, Lamps, Hung }
@@ -39,6 +39,7 @@ pub enum Piece {
     Cubicle, Balloons, Desk, Shelf, Rack, Files, Seats, Pews, Altar, Statue,
     Plinth, HangWall, Rope, Tank, Machine, Barrels, Washers, Basins, Crates, Hole,
     Colossus, Spire, Dome, Gate, GlassBox, Garden, Pump, Falls, Shards, TurnStair,
+    Lounge, Island, Kitchen, Hearth, Suite, Wardrobe, Vanity,
 }
 use Piece::*;
 
@@ -66,7 +67,7 @@ pub struct Inside {
 
 /// Families share the spacing of columns, the height they feel right at, and
 /// how full they are. Name, bay, height, share of bays with something in them.
-pub const FAMILIES: [(&str, (f64, f64), (f64, f64), (f64, f64)); 13] = [
+pub const FAMILIES: [(&str, (f64, f64), (f64, f64), (f64, f64)); 14] = [
     ("water", (3.8, 5.2), (3.4, 12.0), (0.25, 0.5)),
     ("mall", (4.8, 6.0), (3.4, 10.0), (0.35, 0.6)),
     ("office", (3.0, 4.0), (2.5, 3.6), (0.7, 0.95)),
@@ -80,6 +81,7 @@ pub const FAMILIES: [(&str, (f64, f64), (f64, f64), (f64, f64)); 13] = [
     ("works", (4.4, 6.0), (4.0, 14.0), (0.5, 0.8)),
     ("stacks", (3.4, 4.6), (3.0, 9.0), (0.7, 0.95)),
     ("dream", (5.0, 6.4), (8.0, 34.0), (0.45, 0.75)),
+    ("condo", (4.2, 5.4), (3.2, 9.0), (0.5, 0.8)),
 ];
 
 const fn of(id: &'static str, name: &'static str, family: usize, lay: Lay, edge: Edge, roof: Roof, stuff: [Stuff; 4], light: (f64, f64), tint: usize, raised: (f64, f64), rise: f64, wet: f64, seen: usize, kit: &'static [Piece]) -> Inside {
@@ -95,7 +97,7 @@ pub const INSIDES: &[Inside] = &[
     of("vault-lake", "Tiled vaults over a lake", 0, Vaults, Plain, Bare, [PoolTile, White, White, PoolTile], (0.05, 0.2), 1, (0.0, 0.0), 0.5, 0.45, 11, &[Ring]),
     of("pool-hall", "Swimming hall", 0, Pit, Windows, Beams, [White, White, White, Blue], (0.7, 1.0), 4, (0.1, 0.25), 0.5, 0.0, 0, &[Bench, KidSlide, Tub]),
     of("pool-terraces", "Pools on terraces", 0, Terrace, Plain, Bare, [White, White, White, PoolTile], (0.7, 1.0), 4, (0.35, 0.6), 1.0, 0.0, 0, &[Tub, KidSlide, Pillar]),
-    of("pool-rings", "Rings in shallow water", 0, Hall, Niches, Bare, [White, White, White, White], (0.6, 0.9), 4, (0.1, 0.3), 1.0, 0.32, 0, &[Ring, Pillar, Tub]),
+    of("pool-rings", "Moon gates in shallow water", 0, Hall, Niches, Bare, [White, White, White, White], (0.6, 0.9), 4, (0.1, 0.3), 1.0, 0.32, 0, &[Ring, Pillar, Tub]),
     of("bath-house", "Bath house", 0, Court, Niches, Coffers, [PoolTile, White, White, Gold], (0.3, 0.5), 0, (0.15, 0.3), 0.5, 0.0, 0, &[Tub, Basins, Bench, Statue]),
     of("shower-rooms", "Shower rooms", 0, Cells, Plain, Pipes, [White, White, White, Steel], (0.35, 0.6), 4, (0.0, 0.0), 0.5, 0.1, 0, &[Basins, Bench]),
     of("water-park", "Water park with its lights off", 0, Terrace, Hills, Truss, [PoolTile, Blue, Dark, Yellow], (0.15, 0.35), 1, (0.3, 0.55), 1.5, 0.3, 0, &[Slides, KidSlide, Tower, Tub]),
@@ -228,6 +230,15 @@ pub const INSIDES: &[Inside] = &[
     of("hotel-pool", "Hotel pool after closing", 0, Pit, Doors, Tiles, [PoolTile, Paper, Grid, Yellow], (0.25, 0.45), 0, (0.0, 0.2), 0.5, 0.0, 0, &[KidSlide, Pillar, Bench]),
     of("endless-frames", "Frame after frame after frame", 1, Axis, Plain, Beams, [Check, White, White, Brick], (0.4, 0.7), 4, (0.0, 0.0), 0.5, 0.0, 0, &[Pillar, Barrier]),
     of("old-landing", "Landing with the door left open", 3, Cells, Doors, Bare, [Brick, Paper, Wood, Dark], (0.1, 0.25), 0, (0.0, 0.2), 0.5, 0.0, 0, &[TurnStair, Shelf, Pots]),
+    // Homes for people who had money, with nobody in them.
+    of("penthouse", "Living room at the top", 13, Terrace, Glazed, Beams, [Wood, White, White, Dark], (0.5, 0.8), 0, (0.2, 0.45), 1.0, 0.0, 0, &[Lounge, Hearth, Lounge, Piano, Pots]),
+    of("condo-kitchen", "Kitchen nobody cooked in", 13, Rows, Glazed, Lamps, [Stone, White, White, Wood], (0.6, 0.85), 0, (0.0, 0.1), 0.5, 0.0, 0, &[Island, Kitchen, Tables]),
+    of("sky-suite", "Bedroom with a view of nothing", 13, Terrace, Glazed, Coffers, [Carpet, Wood, White, Dark], (0.3, 0.55), 0, (0.2, 0.4), 0.5, 0.0, 0, &[Suite, Wardrobe, Lounge]),
+    of("marble-bath", "Bath of one piece of stone", 13, Hall, Niches, Lamps, [Stone, Stone, White, Gold], (0.55, 0.8), 4, (0.15, 0.35), 0.5, 0.0, 0, &[Tub, Vanity, Tub, Planter]),
+    of("wardrobe-hall", "Dressing room without an end", 13, Rows, Plain, Tiles, [Carpet, Wood, White, Gold], (0.45, 0.7), 0, (0.0, 0.1), 0.5, 0.0, 0, &[Wardrobe, Wardrobe, Sofa]),
+    of("infinity-pool", "Private pool under glass", 13, Pit, Glazed, Beams, [PoolTile, Stone, Wood, Dark], (0.6, 0.9), 1, (0.0, 0.2), 0.5, 0.0, 0, &[Lounge, Planter, Pots]),
+    of("sky-lobby", "Lobby of a tower", 13, Court, Glazed, Lamps, [Stone, Stone, White, Gold], (0.55, 0.85), 0, (0.2, 0.45), 1.5, 0.0, 0, &[Lounge, Garden, Counter, Hearth]),
+    of("villa-stair", "Villa built round its stair", 13, Terrace, Glazed, Bare, [Wood, White, White, Wood], (0.55, 0.85), 0, (0.35, 0.65), 1.5, 0.0, 0, &[TurnStair, Lounge, Hearth, Garden]),
 ];
 
 /// The inside with this name, or the first.

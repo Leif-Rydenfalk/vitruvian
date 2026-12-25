@@ -4,12 +4,12 @@ use vitruvian::venue::{solve, Shape, Site};
 fn site(id: &str, guest: Option<&str>, w: f64, d: f64, h: f64, seed: u64) -> Site {
     // One door in each wall, and the floor in front of it.
     let keep = vec![[0.0, 1.9, d * 0.5 - 1.2, d * 0.5 + 1.2], [w - 1.9, w, d * 0.5 - 1.2, d * 0.5 + 1.2], [w * 0.5 - 1.2, w * 0.5 + 1.2, 0.0, 1.9]];
-    Site { width: w, depth: d, height: h, keep, inside: id.into(), guest: guest.map(|g| g.into()), step: 0.5, guards: false, dig: true, seed }
+    Site { width: w, depth: d, height: h, keep, inside: id.into(), guest: guest.map(|g| g.into()), step: 0.5, guards: false, head: 2.6, dig: true, seed }
 }
 
 #[test]
 fn there_are_a_hundred_and_they_differ() {
-    assert_eq!(INSIDES.len(), 124);
+    assert_eq!(INSIDES.len(), 132);
     for (i, a) in INSIDES.iter().enumerate() { assert!(INSIDES[..i].iter().all(|b| b.id != a.id && b.name != a.name), "{}", a.id) }
 }
 
@@ -25,7 +25,8 @@ fn every_inside_can_be_walked_and_stays_in_its_room() {
                 for p in &v.parts {
                     assert!(p.b.iter().chain(&p.p).all(|x| x.is_finite()), "{}", i.id);
                     assert!(p.b[0] >= 0.0 && p.b[1] <= w && p.b[4] >= 0.0 && p.b[5] <= d && p.b[3] <= h + 1e-9, "{} {:?}", i.id, p);
-                    let clear = !p.solid || p.shape == Shape::Cut || p.b[2] >= 2.3 || p.b[3] <= 0.05 || s.keep.iter().all(|k| p.b[0] >= k[1] - 1e-6 || p.b[1] <= k[0] + 1e-6 || p.b[4] >= k[3] - 1e-6 || p.b[5] <= k[2] + 1e-6);
+                    // The box round a corner reaches further than the corner; the form has its own test.
+                    let clear = !p.solid || matches!(p.shape, Shape::Cut | Shape::Bore | Shape::Slant) || p.b[2] >= 2.3 || p.b[3] <= 0.05 || s.keep.iter().all(|k| p.b[0] >= k[1] - 1e-6 || p.b[1] <= k[0] + 1e-6 || p.b[4] >= k[3] - 1e-6 || p.b[5] <= k[2] + 1e-6);
                     assert!(clear, "{} has something in front of a door: {:?}", i.id, p);
                 }
             }
@@ -79,4 +80,52 @@ fn every_section_is_used_and_is_level_somewhere() {
         for i in 0..9 { for j in 0..9 { let h = m.level(i as f64 / 4.0 - 1.0, j as f64 / 4.0 - 1.0, [23.0, 17.0]); assert!((0.0..=4.0).contains(&h), "{} gives {h}", m.say()) } }
     }
     assert!(seen.iter().all(|n| *n > 20), "{seen:?}");
+}
+
+#[test]
+fn rooms_have_shapes_and_nothing_is_left_in_the_plaster() {
+    use vitruvian::form::{COVERS, Outline};
+    let (mut covers, mut outlines) = (vec![0; COVERS.len()], vec![]);
+    for i in INSIDES { for seed in 0..6 {
+        let s = site(i.id, None, 34.0, 22.0, 9.0, seed);
+        let v = solve(&s);
+        let f = v.form.expect("a room has a form");
+        covers[COVERS.iter().position(|c| *c == f.cover).unwrap()] += 1;
+        if !outlines.contains(&f.outline) { outlines.push(f.outline) }
+        for l in &v.lamps { assert!(!f.outside(l.at[0], l.at[2]) && l.at[1] <= f.ceiling(l.at[0], l.at[2]) + 0.06, "{} seed {seed}: a lamp in the roof, {:?}", i.id, f.cover) }
+        for k in &s.keep { for (x, z) in [(k[0], k[2]), (k[1], k[2]), (k[0], k[3]), (k[1], k[3])] { assert!(!f.outside(x, z), "{} seed {seed}: a corner in front of a door", i.id); assert!(f.ceiling(x, z) >= 2.59, "{} seed {seed}: {:?} too low at a door", i.id, f.cover) } }
+    } }
+    assert!(covers.iter().all(|n| *n > 5), "{covers:?}");
+    assert!(outlines.contains(&Outline::Round) && outlines.contains(&Outline::Canted) && outlines.contains(&Outline::Apse), "{outlines:?}");
+}
+
+#[test]
+fn the_ceiling_is_where_the_parts_say() {
+    // Every form is measured twice: by its own formula, and by going up through the parts it hands over.
+    for i in INSIDES { for (w, d) in [(34.0, 22.0), (12.0, 26.0)] { for seed in 0..5 {
+        let v = solve(&site(i.id, None, w, d, 9.0, seed));
+        let f = v.form.unwrap();
+        let parts = f.parts(i);
+        for a in 1..12 { for b in 1..12 {
+            let (x, z) = (w * (a as f64 + 0.013) / 12.0, d * (b as f64 + 0.017) / 12.0);
+            if f.outside(x, z) { continue }
+            let mut y = 0.0;
+            while y < 9.0 && !parts.iter().any(|p| solid(p, x, y, z)) { y += 0.02 }
+            assert!((y - f.ceiling(x, z)).abs() < 0.06, "{} seed {seed} {:?} at {x} {z}: {y} and {}", i.id, f.cover, f.ceiling(x, z));
+        } }
+    } } }
+}
+
+fn solid(q: &vitruvian::venue::Part, x: f64, y: f64, z: f64) -> bool {
+    let (b, p) = (&q.b, &q.p);
+    if x < b[0] || x > b[1] || y < b[2] || y > b[3] || z < b[4] || z > b[5] { return false }
+    let (cx, cz) = ((b[0] + b[1]) * 0.5, (b[4] + b[5]) * 0.5);
+    match q.shape {
+        Shape::Slant => x * p[0] + y * p[1] + z * p[2] > p[3],
+        Shape::Bore => { let (u, v) = if p[0] == 0.0 { (z, y) } else if p[0] == 1.0 { (x, z) } else { (x, y) }; ((u - p[1]) / p[3]).powi(2) + ((v - p[2]) / p[4]).powi(2) > 1.0 }
+        Shape::Bowl => ((x - cx) / p[1]).powi(2) + ((y - p[0]) / p[2]).powi(2) + ((z - cz) / p[3]).powi(2) > 1.0,
+        Shape::Groin => { let v = ((y - p[0]) / p[2]).powi(2); ((x - cx) / p[1]).powi(2) + v > 1.0 && ((z - cz) / p[3]).powi(2) + v > 1.0 }
+        Shape::Wave => { let u = if p[0] == 0.0 { x } else { z }; y > p[1] + p[2] * ((u / p[3] + p[4]) * std::f64::consts::TAU).sin() }
+        _ => true,
+    }
 }
