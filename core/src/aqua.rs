@@ -936,6 +936,34 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     let sand = if rng.chance(0.65) { rng.range(3.0, 7.5) } else { 0.0 };
     let garden_river = rng.chance(0.7) || lead == 1;
     let beyond = if garden_river { 1.4 + river_w } else { 0.6 };
+    // Landing banks come before all else: a slide comes down over thirteen
+    // metres and runs out over nine, so each bank is a straight strip of open
+    // floor. Everything else is laid round them.
+    let mut banks: Vec<(V2, V2, f64)> = Vec::new();
+    let n_bank = if wish.slides >= 0.0 { 1 + (wish.slides / 3.0) as usize } else { 2 + (area / 760.0) as usize }.min(14);
+    for _ in 0..n_bank {
+        let mut best: Option<(f64, (V2, V2, f64))> = None;
+        for _ in 0..500 {
+            let q = p2(rng.range(site.b[0], site.b[2]), rng.range(site.b[1], site.b[3]));
+            let (t, half, w) = (rng.range(0.0, TAU), rng.range(6.0, 12.0), rng.range(4.4, 7.0));
+            let on = |u: f64| p2(q.x + u * half * cos(t), q.y + u * half * sin(t));
+            let clear = [-1.0, -0.5, 0.0, 0.5, 1.0].iter().all(|u| {
+                let p = on(*u);
+                inside(p) > shut + w && site.gates.iter().all(|g| dist2(g.0, p) > w + 3.0) && site.taken.iter().all(|k| dist2(k.0, p) > w + k.1)
+                    && banks.iter().all(|b| off(p, b.0, b.1) > w + b.2 + 1.0)
+            });
+            if clear {
+                // Along the walls rather than across the middle, and wide.
+                let worth = half + 2.0 * w - 0.5 * max(inside(q) - shut - w, 0.0) + rng.range(0.0, 9.0);
+                if best.as_ref().map_or(true, |b| worth > b.0) {
+                    best = Some((worth, (on(-1.0), on(1.0), w)));
+                }
+            }
+        }
+        if let Some(b) = best {
+            banks.push(b.1);
+        }
+    }
     // What is left round a point, away from walls, doors and other parts.
     let room = |p: V2, l: &[Blob], g: &[Blob], q: &[Blob], t: &[V2], s: &[V2]| -> f64 {
         let mut r = inside(p) - shut;
@@ -944,6 +972,9 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
         }
         for d in site.taken.iter() {
             r = min(r, dist2(d.0, p) - d.1 - 1.8);
+        }
+        for b in banks.iter() {
+            r = min(r, off(p, b.0, b.1) - b.2);
         }
         r = min(r, min(-most_of(l, p) - sand - 2.4, min(-most_of(g, p) - beyond - 2.4, -most_of(q, p) - 3.0)));
         for d in t.iter() {
@@ -1012,10 +1043,9 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     }
     for k in turns.iter() {
         let free = |p: V2| room(p, &lagoons, &gardens, &plays, &towers, &squares);
-        // Two fifths of the floor stay open, for people and for slides to
-        // come out on.
+        // Some of the floor stays open, for people to walk.
         let full = spots.iter().filter(|p| free(**p) < 0.0 && inside(**p) > shut).count() as f64 / max(spots.iter().filter(|p| inside(**p) > shut).count() as f64, 1.0);
-        if full > 0.62 {
+        if full > 0.82 {
             break;
         }
         let led = *k == first && (match k { 0 => lagoons.len(), 1 => gardens.len(), 2 => plays.len(), _ => 1 }) == 0;
@@ -1343,7 +1373,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     }
     let fine = m.lod;
     m.lod = 1;
-    let limit_of = 220 + (area / 14.0) as usize;
+    let limit_of = 240 + (area / 20.0) as usize;
     let mut turnn = 0;
     // Why slides were given up: no place to come out, no line, a landing in
     // the way, too near another, no hold for its masts.
@@ -1375,11 +1405,23 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
             if pads.len() >= 22 {
                 break;
             }
-            let e = any(rng);
+            // Mostly on a bank and along it, so that slides come out side by
+            // side.
+            let bank = if !banks.is_empty() && rng.chance(0.8) { Some(banks[rng.below(banks.len())]) } else { None };
+            let e = match bank {
+                Some((a, b, w)) => {
+                    let (l, u, v) = (max(dist2(a, b), 0.1), rng.range(-0.2, 1.2), rng.range(-0.8, 0.8) * w);
+                    p2(lerp(a.x, b.x, u) - (b.y - a.y) / l * v, lerp(a.y, b.y, u) + (b.x - a.x) / l * v)
+                }
+                None => any(rng),
+            };
             if !land(e, 2.4) || dist2(e, p2(p.x, p.y)) < 9.0 {
                 continue;
             }
-            let a = rng.range(0.0, TAU);
+            let a = match bank {
+                Some((a, b, _)) => angle(b.y - a.y, b.x - a.x) + if rng.chance(0.5) { PI } else { 0.0 } + rng.range(-0.12, 0.12),
+                None => rng.range(0.0, TAU),
+            };
             let on = |u: f64, o: f64, z: f64| p3(e.x + u * cos(a) - o * sin(a), e.y + u * sin(a) + o * cos(a), z);
             if (0..=7).all(|i| claim.free(on(-1.9 * i as f64, 0.0, 1.3 + 0.05 * i as f64), 1.9, 1)) && (1..=5).all(|i| [-1.9, 0.0, 1.9].iter().all(|o| {
                 let q = on(1.8 * i as f64, *o, 1.0);
@@ -1391,11 +1433,16 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
         if pads.is_empty() {
             why[0] += 1;
         }
-        for (_, i) in can.iter().take(4) {
+        // Two of the wide shapes and two plain lines, so that a start in tight
+        // air gets one as well.
+        let wide = |i: usize| matches!(kinds[i], Funnel | Loop | Boomerang | Bowl | Halfpipe | Tantrum | Dropout | Saucer | Zerog | Constrictor);
+        let mut pick: Vec<(f64, usize)> = can.iter().filter(|c| wide(c.1)).take(2).copied().collect();
+        pick.extend(can.iter().filter(|c| !wide(c.1)).take(2).copied());
+        for (_, i) in pick.iter() {
             searched += 1;
             let mut aim = mean;
             for _ in 0..30 {
-                aim = any(rng);
+                aim = if banks.is_empty() { any(rng) } else { let b = banks[rng.below(banks.len())]; mid_(b.0, b.1) };
                 if land(aim, 4.0) && dist2(aim, p2(p.x, p.y)) > 14.0 {
                     break;
                 }
@@ -1410,7 +1457,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
             let who = 100 + n as u16;
             let (got, tally) = flume::design(&ask, &claim, who, rng, 60);
             let Some(r) = got else {
-                if why[1] < 7 {
+                if why[1] % 40 < 2 {
                     search.push(format!("{:?} from {:.0} m with {} ways out: {} {}", kinds[*i], p.z, pads.len(), tally.losses(), tally.words.join(" ")));
                 }
                 why[1] += 1;
