@@ -1239,12 +1239,11 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
     let mut road_line: Vec<V2> = vec![step(gate_mid, gate_out, -2.0)];
     {
         let mut p = step(gate_mid, gate_out, 3.0);
-        let mut d = gate_out;
         road_line.push(p);
         let hair = pick[GATE] == 5 || crest > wide * 0.3;
         for i in 0..26 {
             let swing = if hair { sin(i as f64 * 0.72) * 0.62 } else { sin(i as f64 * 0.31) * 0.2 };
-            d = turn_of(gate_out, swing);
+            let d = turn_of(gate_out, swing);
             p = step(p, d, wide * 0.085);
             road_line.push(p);
             if land.high(p.x, p.y) < max(land.wet, land.crest * 0.05) + 1.0 && i > 6 {
@@ -1378,7 +1377,7 @@ fn tower_rooms(pick: &Vec<usize>, storeys: usize, role: u8, rng: &mut Rng) -> Ve
 
 /// Lays the rooms of one range along a run of sides of a ward.
 fn lay_range(
-    cells: &mut Vec<Cell>, flights: &mut Vec<Flight>, w: &Ward, run: &Vec<usize>, ward: usize,
+    cells: &mut Vec<Cell>, flights: &mut Vec<Flight>, w: &Ward, run: &Vec<usize>, _ward: usize,
     era: usize, role: u8, storeys: usize, deep: f64, hh: f64, lived: bool, rng: &mut Rng, part: usize,
 ) {
     let n = w.ring.len();
@@ -1873,8 +1872,10 @@ fn ground(m: &mut Model, p: &Plan, rng: &mut Rng) {
         g.push(row);
     }
     let norm = |i: usize, j: usize| -> V3 {
-        let (a, b) = (g[j][if i > 0 { i - 1 } else { 0 }], g[j][min(i + 1, n)]);
-        let (c, d) = (g[if j > 0 { j - 1 } else { 0 }][i], g[min(j + 1, n)][i]);
+        let up = |k: usize| if k + 1 < n { k + 1 } else { n };
+        let down = |k: usize| if k > 0 { k - 1 } else { 0 };
+        let (a, b) = (g[j][down(i)], g[j][up(i)]);
+        let (c, d) = (g[down(j)][i], g[up(j)][i]);
         unit(cross(sub(b, a), sub(d, c)))
     };
     m.el(Kind::Terrain, "rock");
@@ -2057,7 +2058,6 @@ fn curtain(m: &mut Model, p: &Plan, c: &Coat, s: &Seg, gate: bool, rng: &mut Rng
     let foot = min(foot, p.wards[s.ward].level - 1.2);
     m.storey = 0;
     m.el(Kind::Wall, "curtain wall");
-    let (v0, v1) = (-s.t, 0.0);
     // The face is battered: wider at the foot than at the walk.
     let base = s.t + if s.era == 5 { s.t * 1.2 } else { s.t * 0.26 };
     let steps = if m.lod == 0 { 7 } else { 2 };
@@ -2342,7 +2342,7 @@ fn tower_roof(m: &mut Model, t: &Tower, roofm: Mat, dress: Mat, crown: usize, se
 
 fn gatehouse(m: &mut Model, p: &Plan, c: &Coat, g: usize, rng: &mut Rng) {
     let s = p.segs[g];
-    let (wall, roofm, dress) = stone_of(s.era, &p.pick);
+    let (wall, _, dress) = stone_of(s.era, &p.pick);
     let l = along(s.a, s.b);
     let foot = p.wards[s.ward].level - 1.4;
     let u = l.l / 2.0;
@@ -2882,7 +2882,7 @@ fn newel(m: &mut Model, p: &Plan, c: &Coat, f: &Flight, hh: f64) {
     if f.to - f.from < 1.2 {
         return;
     }
-    let (wall, roofm, dress) = (c.wall, c.roof, c.dress);
+    let (wall, roof_m, dress) = (c.wall, c.roof, c.dress);
     m.storey = 0;
     let r = f.r;
     m.el(Kind::Wall, "stair turret");
@@ -2913,7 +2913,7 @@ fn newel(m: &mut Model, p: &Plan, c: &Coat, f: &Flight, hh: f64) {
         m.lathe(dress, f.at.x, f.at.y, &[(r, f.from), (r, f.to)], 8, 0.0, TAU, 2);
     }
     m.el(Kind::Roof, "turret roof");
-    m.lathe(roofm, f.at.x, f.at.y, &[(r + 0.62, f.to + 1.8), (0.0, f.to + 1.8 + r * 2.1)], if m.lod == 0 { 18 } else { 8 }, 0.0, TAU, 2);
+    m.lathe(roof_m, f.at.x, f.at.y, &[(r + 0.62, f.to + 1.8), (0.0, f.to + 1.8 + r * 2.1)], if m.lod == 0 { 18 } else { 8 }, 0.0, TAU, 2);
     let _ = (p, hh);
 }
 
