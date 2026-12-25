@@ -88,7 +88,7 @@ pub fn mat_name(m: Mat) -> &'static str {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Kind {
     Wall, Slab, Column, Beam, Roof, Stair, Elevator, Door, Window, Railing, Vault, Ornament,
-    Terrain, Road, Tree, Furniture, Footing, Partition, CurtainWall, Bridge,
+    Terrain, Road, Tree, Furniture, Footing, Partition, CurtainWall, Bridge, Duct,
 }
 
 /// Name and IFC 4 class.
@@ -114,6 +114,7 @@ pub fn kind_info(k: Kind) -> (&'static str, &'static str) {
         Kind::Partition => ("partition", "IFCWALL"),
         Kind::CurtainWall => ("curtain wall", "IFCCURTAINWALL"),
         Kind::Bridge => ("bridge", "IFCBUILDINGELEMENTPROXY"),
+        Kind::Duct => ("air duct", "IFCDUCTSEGMENT"),
     }
 }
 

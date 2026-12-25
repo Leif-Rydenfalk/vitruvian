@@ -2453,7 +2453,12 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
     }
     runs.extend((0..pl.holes.len()).map(|i| (i, i)));
     let mut out_on: Vec<usize> = Vec::new();
+    let mut ended = vec![0usize; pl.holes.len()];
+    let home_halls = set.get("hall.homes", if pl.holes.len() > 2 { rng.below(2) as f64 } else { 0.0 }) as usize;
     for (turn_of, (from_hall, i)) in runs.iter().map(|r| (r.0, r.1)).enumerate() {
+        if i > 0 && i + home_halls >= pl.holes.len() {
+            continue;
+        }
         let h = &pl.holes[from_hall];
         let through = from_hall != i;
         let base = pl.levels[pl.holes[i].b].z;
@@ -2718,6 +2723,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
                 }
                 exits.push(w.exit);
                 out_on.push(pl.holes[i].b);
+                ended[i] += 1;
                 rides.push(r);
                 pads = places(&claim, rng);
                 had[*q] += 1;
@@ -2778,6 +2784,9 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
             }
             s
         };
+        if ended[i] == 0 {
+            continue;
+        }
         let share = set.get("water.share", 100.0 * rng.range(0.16, 0.36)) / 100.0;
         let mut wet = 0.0;
         for _ in 0..40 {
@@ -2812,6 +2821,49 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
             let deep = if h.b == 0 || pl.levels[h.b - 1].h > 5.4 { set.get("water.deep", [0.4, 0.45, 0.9, 1.2][rng.below(4)]) } else { min(set.get("water.deep", 0.4), 0.45) };
             pools.push(Water { hole: i, shape: Shape { parts: vec![a], fold: 1, soft: 0.0, size: best.0, at: best.1, turn: rng.range(0.0, TAU) }, deep });
             wet += PI * best.0 * best.0 * 0.75;
+        }
+    }
+    // What a hall is for. Those where slides end are parks. The others are
+    // villages, farms, playgrounds and market halls, as high and wide as
+    // they need to be.
+    let uses: Vec<usize> = (0..pl.holes.len()).map(|i| {
+        let u = 1 + rng.below(4);
+        if ended[i] > 0 {
+            return 0;
+        }
+        let h = &pl.holes[i];
+        if home_halls > 0 && pl.levels[h.t].z - pl.levels[h.b].z > 5.0 && u != 4 { 1 + u % 2 } else { u }
+    }).collect();
+    let mut plots: Vec<(usize, V2, V2, f64)> = Vec::new();
+    for (i, h) in pl.holes.iter().enumerate().filter(|h| uses[h.0] > 0) {
+        let z = pl.levels[h.b].z;
+        for go in 0..9 {
+            // The widest free place, and a plot in it, turned to the middle.
+            let mut best = (0.0, h.shape.at);
+            for _ in 0..500 {
+                let r = root(rng.unit()) * pl.half * 1.1;
+                let t = rng.range(0.0, TAU);
+                let q = p2(h.shape.at.x + r * cos(t), h.shape.at.y + r * sin(t));
+                let mut v = pl.floor_in(i, q) - 1.4;
+                for o in plots.iter().filter(|o| o.0 == i) {
+                    v = min(v, dist2(o.1, q) - root(o.2.x * o.2.x + o.2.y * o.2.y) - 1.5);
+                }
+                for p in frame.iter().filter(|p| p.k == h.b) {
+                    v = min(v, dist2(p.at, q) - p.d / 2.0 - 0.4);
+                }
+                if v > best.0 {
+                    best = (v, q);
+                }
+            }
+            let r = min(best.0, 13.5) * if go > 0 { rng.range(0.7, 1.0) } else { 1.0 };
+            if r < 2.4 {
+                break;
+            }
+            let lean = angle(h.shape.at.y - best.1.y, h.shape.at.x - best.1.x + 1e-6) + PI / 2.0;
+            let a = rng.range(0.55, 0.9);
+            plots.push((i, best.1, p2(r * cos(a), r * sin(a)), lean));
+            keep[i].push((best.1, r + 1.0));
+            let _ = z;
         }
     }
     let water = |i: usize, p: V2| pools.iter().filter(|o| o.hole == i).fold(-1.0e3, |v: f64, o| max(v, o.shape.inside(p)));
@@ -2885,6 +2937,10 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
     let tree_high = set.get("tree.high", rng.range(5.0, 10.0));
     let tree_sort = [0u8, 0, 1, 2][rng.below(4)];
     let mut on_top = 0;
+    let mut machines: Vec<V2> = Vec::new();
+    let air_flow = set.get("air.flow", 5.0);
+    let duct_mat = [Mat::Chrome, Mat::Titanium, white, kit[2]][rng.below(4)];
+    let mut aired = (0usize, 0usize, 0.0);
     let leaves = m.leaves;
     let way_mat = [Mat::Limestone, Mat::Tile, Mat::FloorStone, Mat::Rubber, Mat::Rug, Mat::FloorWood, Mat::ClayTile][rng.below(7)];
     let hall_mat = [Mat::WetDeck, Mat::Limestone, Mat::ClayTile, Mat::PoolTile, Mat::Mosaic][rng.below(5)];
@@ -2956,8 +3012,17 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
             // Exits of other levels do not cut this floor.
             let on = |p: V2| if hole.at(k, p) > -0.5 { min(dry(p), pl.floor_in(i, p) + 0.02) } else { -1.0 };
             m.el(Kind::Slab, "hall floor finish");
-            sheet(m, pl.half, 0.9, hall_mat, &|p| min(on(p), g(p)), &|_| z, true);
-            sheet(m, pl.half, 0.9, if hall_mat == Mat::Limestone { Mat::ClayTile } else { Mat::Limestone }, &|p| min(on(p), -g(p)), &|_| z, true);
+            let green = uses[i] == 1 || uses[i] == 2;
+            // Grass, with a paved way round every plot.
+            let g = |p: V2| if green {
+                plots.iter().filter(|o| o.0 == i).fold(-1.0e3, |v: f64, o| {
+                    let q = turned(p2(p.x - o.1.x, p.y - o.1.y), -o.3);
+                    let d = max(abs(q.x) - o.2.x, abs(q.y) - o.2.y);
+                    max(v, 0.9 - abs(d - 0.7))
+                }).max(1.7 - pl.floor_in(i, p))
+            } else { g(p) };
+            sheet(m, pl.half, 0.9, if green { Mat::Paving } else { hall_mat }, &|p| min(on(p), g(p)), &|_| z, true);
+            sheet(m, pl.half, 0.9, if green { Mat::Grass } else if hall_mat == Mat::Limestone { Mat::ClayTile } else { Mat::Limestone }, &|p| min(on(p), -g(p)), &|_| z, true);
             for o in pools.iter().filter(|o| o.hole == i) {
                 m.el(Kind::Slab, "pool floor");
                 // Over a corridor of the level below its floor is of glass.
@@ -3179,6 +3244,10 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
             truss_line(m, &l, w / 2.0 - 0.2, z - SLAB, deep, t, lk.frame);
         }
 
+        if k == 0 || !m.bare {
+            let a = ducts(m, &pl, net, &frame, k, air_flow, duct_mat);
+            aired = (aired.0 + a.0, aired.1 + a.1, aired.2 + a.2);
+        }
         // Every room is filled by its own rule.
         let clear = h - SLAB - 0.05;
         let mut list: Vec<String> = Vec::new();
@@ -3318,10 +3387,39 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
                 }
             }
         }
+        // The machines that clean, warm and cool the air stand on the roof
+        // beside the stairs, over columns, away from the edge.
+        if k + 1 == count && !m.bare {
+            for c in pl.cores.iter().filter(|c| c.top >= k) {
+                let Some(p) = frame.iter().filter(|p| p.k == k && on(p.at) > 3.4 && pl.core(k, p.at) < -2.6).min_by(|a, b| dist2(a.at, c.at).partial_cmp(&dist2(b.at, c.at)).unwrap()) else { continue };
+                if machines.iter().any(|q: &V2| dist2(*q, p.at) < 7.0) {
+                    continue;
+                }
+                machines.push(p.at);
+                m.frame = Frame { x: p.at.x, y: p.at.y, z: zr, c: cos(c.turn), s: sin(c.turn) };
+                m.el(Kind::Duct, "air handling unit");
+                m.cube(Mat::DarkMetal, -2.5, -1.0, 0.0, 2.5, 1.0, 0.2);
+                m.cube(Mat::ShellWhite, -2.6, -1.1, 0.2, 2.6, 1.1, 2.2);
+                for i in 0..4 {
+                    m.cube(Mat::DarkMetal, -2.5 + 1.3 * i as f64, -1.13, 0.35, -1.4 + 1.3 * i as f64, -1.1, 2.05);
+                }
+                for x in [-1.3, 1.3] {
+                    m.tube(Mat::DarkMetal, x, 0.0, 0.72, 0.8, 2.2, 2.55, 24, 0.0, TAU);
+                    m.drum(Mat::Chrome, x, 0.0, 0.16, 2.3, 2.42, 12);
+                    for b in 0..5 {
+                        let t = b as f64 / 5.0 * TAU;
+                        m.bar(Mat::Chrome, p3(x, 0.0, 2.36), p3(x + 0.7 * cos(t), 0.7 * sin(t), 2.36), 0.16, 0.03);
+                    }
+                }
+                m.limb(duct_mat, p3(2.5, 0.0, 1.2), p3(3.3, 0.0, 1.2), 0.45, 0.45, 14);
+                m.limb(duct_mat, p3(3.0, 0.0, 1.4), p3(3.0, 0.0, -0.05), 0.45, 0.45, 14);
+                m.frame = Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 };
+            }
+        }
         // Trees stand where a column stands under them, in a tub that spreads
         // over its head: no other place on a roof carries so much earth.
         for p in frame.iter().filter(|p| p.k == k && !p.open) {
-            if m.bare || on_top > 40 || !rng.chance(on_roof) || on(p.at) < 1.9 || pl.core(k, p.at) > -1.6 {
+            if m.bare || on_top > 40 || !rng.chance(on_roof) || on(p.at) < 1.9 || pl.core(k, p.at) > -1.6 || machines.iter().any(|q| dist2(*q, p.at) < 5.0) {
                 continue;
             }
             on_top += 1;
@@ -3366,11 +3464,69 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
         }
     }
 
+    let (mut lived, mut farmed) = (0, 0.0);
     // ---- the halls are filled ------------------------------------------------
     let landing = |p: V2, z: f64| exits.iter().zip(all.iter()).fold(-1.0e3, |v: f64, (e, r)| if abs(r.end().z - z) < 5.0 { max(v, e.inside(p.x, p.y)) } else { v });
     for (i, h) in pl.holes.iter().enumerate() {
         let z = pl.levels[h.b].z;
+        // The plots of a village, a farm, a playground or a market hall.
+        let clear_high = pl.levels[h.t].z + pl.levels[h.t].h - h.truss - z;
+        let mut homes: Vec<Nested> = Vec::new();
+        for (n, plot) in plots.iter().filter(|o| o.0 == i && !m.bare).enumerate() {
+            let (at, half, turn) = (plot.1, plot.2, plot.3);
+            let use_ = uses[i];
+            if use_ == 1 && half.x > 4.0 && half.y > 3.4 {
+                // A real house by its own rules, the smallest that fits. The
+                // first is complete, with its rooms, and can be lived in.
+                let mut found = homes.iter().position(|q| q.half.x + 0.9 < half.x && q.half.y + 0.9 < half.y);
+                for _ in 0..if homes.len() < 3 { 3 } else { 0 } {
+                    let ask = format!("kind={};floors={};width={};seed={}", ["house", "farmhouse", "house"][rng.below(3)], 1 + rng.below(2), limit(half.x * 1.7, 7.0, 14.0) as i32, 1 + rng.next() % 9000);
+                    if let Some(q) = house(&ask, homes.is_empty()) {
+                        if q.half.x + 0.7 < half.x && q.half.y + 0.7 < half.y && q.high < clear_high - 1.0 {
+                            homes.push(q);
+                            found = Some(homes.len() - 1);
+                            break;
+                        }
+                    }
+                }
+                if let Some(q) = found {
+                    nest(m, &homes[q], p3(at.x, at.y, z + 0.06), turn);
+                    claim.block(p3(at.x - half.y, at.y - half.y, z), p3(at.x + half.y, at.y + half.y, z + homes[q].high), 87);
+                    lived += 1;
+                    continue;
+                }
+            }
+            let col = [kit[n % 3], kit[(n + 1) % 3], kit[(n + 2) % 3]];
+            let a = memory::At { x: half.x, y: half.y, h: min(clear_high, 9.0), col };
+            m.frame = Frame { x: at.x, y: at.y, z: z + 0.01, c: cos(turn), s: sin(turn) };
+            if use_ <= 2 {
+                farm(m, &a, rng);
+                farmed += 4.0 * half.x * half.y;
+            } else {
+                let like: &[&str] = if use_ == 3 {
+                    &["climbing hall", "trampoline hall", "little town", "climbing cubes", "small golf", "skate park", "building blocks", "dunes", "ball pit", "railway room"]
+                } else {
+                    &["cafe", "sweet shop", "games arcade", "fairground", "cafe", "library of towers", "dodgems", "birthday room"]
+                };
+                let area = 4.0 * half.x * half.y;
+                let fits: Vec<&memory::Memory> = KINDS.iter().filter(|q| like.contains(&q.name) && q.least < area && q.side < 2.0 * half.y).collect();
+                if !fits.is_empty() {
+                    let q = fits[(n + rng.below(2)) % fits.len()];
+                    let mut had: memory::Taken = Vec::new();
+                    (q.draw)(m, &a, &mut had, rng);
+                }
+            }
+            m.frame = Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 };
+        }
         let mut taken: Vec<(V2, f64)> = feet.iter().filter(|f| abs(f.1 - z) < 0.1).map(|f| (f.0, f.2 / 2.0 + 0.2)).collect();
+        for o in plots.iter().filter(|o| o.0 == i) {
+            let r = min(o.2.x, o.2.y);
+            let far = max(o.2.x, o.2.y) - r;
+            for t in [-1.0, -0.5, 0.0, 0.5, 1.0] {
+                let q = turned(if o.2.x > o.2.y { p2(far * t, 0.0) } else { p2(0.0, far * t) }, o.3);
+                taken.push((p2(o.1.x + q.x, o.1.y + q.y), r * 1.25));
+            }
+        }
         let room = h.shape.size;
         let mut count_of = vec![0usize; THINGS.len()];
         let goes = if m.bare { 0 } else { (room * room * 7.0) as usize + 500 };
@@ -3532,6 +3688,9 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
     let kindsof = times.iter().filter(|t| **t > 0).count();
     let rooms: usize = nets.iter().map(|n| n.0.rooms.iter().filter(|r| !r.niche).count()).sum();
     m.fact("Set by the rules", set.say());
+    m.fact("What the halls are for", (0..uses.len()).map(|i| format!("{} {}", i + 1, ["park with slides", "village", "farm", "playground", "market hall"][uses[i]])).collect::<Vec<String>>().join(", "));
+    m.fact("Homes and food", format!("{} houses inside, {:.0} m2 of beds and shelves for vegetables", lived, farmed));
+    m.fact("Air", format!("{:.1} litres a second for each m2, {:.0} m3/s in all, through {:.0} m of ducts at 7 m/s; {} branches into rooms, {} room controls, {} air handling units on the roof. Not calculated: pressure, noise and the heat of the pools", air_flow, air_flow * whole_area / 1000.0, aired.2, aired.0, aired.1, machines.len()));
     m.fact("Complex", format!("{} levels, {:.0} m high, {:.0} m2 of floor, {} rooms of {} kinds, {} halls through several levels, {} slides on {} masts, {} bridges, {} stairs, {} loose things", count, pl.top(), whole_area, rooms, kindsof, pl.holes.len(), all.len(), props, pl.levels.iter().map(|l| l.bridges.len()).sum::<usize>(), pl.cores.len(), loose));
     m.fact("Halls", said.join("; "));
     m.fact("Rooms", words.join(". "));
@@ -3828,6 +3987,220 @@ fn lights(m: &mut Model, r: &Room, sort: memory::Light, top: f64, h: f64, turn: 
             }
         }
     }
+}
+
+/// A whole building that stands inside this one: its middle, half its sizes,
+/// and its height. Its own land stays outside.
+struct Nested {
+    part: crate::compose::Part,
+    mid: V2,
+    half: V2,
+    high: f64,
+}
+
+fn house(ask: &str, inside: bool) -> Option<Nested> {
+    let mut spec = crate::catalogue::parse(ask);
+    spec.far = !inside;
+    let model = crate::catalogue::build(&spec)?;
+    let mut b = [1.0e9, 1.0e9, -1.0e9, -1.0e9, 0.0];
+    for e in model.elems.iter() {
+        if !matches!(e.kind, Kind::Wall | Kind::CurtainWall | Kind::Roof | Kind::Column) {
+            continue;
+        }
+        for r in e.ranges.iter() {
+            for v in r.start..r.start + r.count {
+                let q = &model.bufs[r.mat].pos;
+                let (x, y, z) = (q[v * 3] as f64, q[v * 3 + 1] as f64, q[v * 3 + 2] as f64);
+                b = [min(b[0], x), min(b[1], y), max(b[2], x), max(b[3], y), max(b[4], z)];
+            }
+        }
+    }
+    if b[2] <= b[0] {
+        return None;
+    }
+    Some(Nested { mid: p2((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0), half: p2((b[2] - b[0]) / 2.0, (b[3] - b[1]) / 2.0), high: b[4], part: crate::compose::Part { model, lot: [b[0], b[1], b[2], b[3]] } })
+}
+
+/// Sets it down on a floor, turned as the plot is. Its garden, its road and
+/// everything beyond a step from its walls stay behind.
+fn nest(m: &mut Model, h: &Nested, at: V3, turn: f64) {
+    let from = &h.part.model;
+    let (c, s) = (cos(turn), sin(turn));
+    for e in from.elems.iter() {
+        if matches!(e.kind, Kind::Terrain | Kind::Road) {
+            continue;
+        }
+        let mut open = false;
+        for r in e.ranges.iter() {
+            let b = &from.bufs[r.mat];
+            let mut v = r.start;
+            while v < r.start + r.count {
+                let ok = (0..3).all(|i| {
+                    let (x, y, z) = (b.pos[(v + i) * 3] as f64, b.pos[(v + i) * 3 + 1] as f64, b.pos[(v + i) * 3 + 2] as f64);
+                    abs(x - h.mid.x) < h.half.x + 1.2 && abs(y - h.mid.y) < h.half.y + 1.2 && z > -0.3
+                });
+                if ok {
+                    if !open {
+                        m.el(e.kind, &e.name);
+                        open = true;
+                    }
+                    for i in v..v + 3 {
+                        let (x, y) = (b.pos[i * 3] as f64 - h.mid.x, b.pos[i * 3 + 1] as f64 - h.mid.y);
+                        let (nx, ny) = (b.nrm[i * 4] as f64, b.nrm[i * 4 + 1] as f64);
+                        let o = &mut m.bufs[r.mat];
+                        o.pos.extend([(at.x + x * c - y * s) as f32, (at.y + x * s + y * c) as f32, at.z as f32 + b.pos[i * 3 + 2]]);
+                        o.nrm.extend([limit(nx * c - ny * s, -127.0, 127.0) as i8, limit(nx * s + ny * c, -127.0, 127.0) as i8, b.nrm[i * 4 + 2], b.nrm[i * 4 + 3]]);
+                    }
+                }
+                v += 3;
+            }
+        }
+    }
+    m.close();
+}
+
+/// Beds of vegetables on the floor, and shelves of them under lamps.
+fn farm(m: &mut Model, a: &memory::At, rng: &mut Rng) {
+    let high = rng.chance(0.5);
+    let gap = if high { 2.6 } else { 2.1 };
+    let n = max(1.0, (2.0 * a.x / gap).floor()) as usize;
+    let l = a.y - 0.9;
+    for i in 0..n {
+        let x = (i as f64 - (n as f64 - 1.0) / 2.0) * gap;
+        let what = [Mat::Crop, Mat::Leaf, Mat::Crop, Mat::Moss, Mat::Blossom][rng.below(5)];
+        let tiers = if high { max(2.0, ((min(a.h, 3.4) - 0.6) / 0.8).floor()) as usize } else { 1 };
+        for t in 0..tiers {
+            let z = if high { 0.35 + 0.8 * t as f64 } else { 0.0 };
+            let w = if high { 0.55 } else { 0.62 };
+            m.el(Kind::Furniture, if high { "shelf of vegetables" } else { "raised bed" });
+            m.cube(if high { Mat::ShellWhite } else { Mat::Timber }, x - w, -l, z, x + w, l, z + if high { 0.16 } else { 0.42 });
+            let top = z + if high { 0.16 } else { 0.42 };
+            let c = ceil(2.0 * l / 0.45) as usize;
+            for j in 0..c {
+                let y = -l + (j as f64 + 0.5) / c as f64 * 2.0 * l;
+                for q in [-0.28, 0.28] {
+                    let h = rng.range(0.14, 0.34);
+                    m.lathe(what, x + q, y, &[(0.06, top), (0.2, top + h * 0.6), (0.02, top + h)], 6, rng.range(0.0, 1.0), TAU, 1);
+                }
+            }
+            if high {
+                m.el(Kind::Furniture, "lamp over the shelf");
+                m.cube(Mat::Lamp, x - 0.05, -l, z + 0.72, x + 0.05, l, z + 0.75);
+            }
+        }
+        if high {
+            m.el(Kind::Furniture, "shelf of vegetables");
+            for y in [-l, 0.0, l] {
+                for q in [-0.57, 0.57] {
+                    m.cube(Mat::Chrome, x + q - 0.025, y - 0.025, 0.0, x + q + 0.025, y + 0.025, 0.35 + 0.8 * tiers as f64);
+                }
+            }
+        }
+    }
+}
+
+/// The air of a level. One round duct hangs along each corridor, as thick as
+/// its share of the air asks for at seven metres a second. A branch goes
+/// through the wall over every door, and beside the door is the panel that
+/// the people in the room set their light, warmth and air with.
+fn ducts(m: &mut Model, pl: &Plan, net: &Net, posts: &Vec<Post>, k: usize, flow: f64, col: Mat) -> (usize, usize, f64) {
+    let l = &pl.levels[k];
+    let area: f64 = net.rooms.iter().map(|r| r.area).sum::<f64>() + net.way_area;
+    let share = area * flow / 1000.0 / max(l.paths.len() as f64, 1.0);
+    let r = limit(root(share / 7.0 / PI), 0.12, 0.42);
+    let z = l.z + l.h - SLAB - r - 0.14;
+    let ok = |p: V2| l.out.inside(p) > r + 0.4 && pl.hole(k, p) < -r - 0.3 && pl.core(k, p) < -r - 0.1 && pl.basin(k, p) < -r - 0.3
+        && (k + 1 >= pl.levels.len() || pl.hole(k + 1, p) < -r - 0.2) && pl.holes.iter().all(|h| h.t != k || h.at(k, p) < -r - 0.4);
+    let mut long = 0.0;
+    let mut lines: Vec<(V2, V2)> = Vec::new();
+    for (path, w) in l.paths.iter() {
+        // Beside the middle, on the side with fewer columns in the way.
+        let mut best = (1.0e9, 0.0);
+        for o in [0.0, 0.25, -0.25] {
+            let mut hits = 0.0;
+            for i in 1..path.len() {
+                let g = along(path[i - 1], path[i]);
+                let (a, b) = (g.flat(0.0, o * w), g.flat(g.l, o * w));
+                hits += posts.iter().filter(|p| p.k == k && from_line(p.at, a, b) < p.d / 2.0 + r + 0.05).count() as f64;
+            }
+            if hits < best.0 {
+                best = (hits, o * w);
+            }
+        }
+        for i in 1..path.len() {
+            let g = along(path[i - 1], path[i]);
+            if g.l < 0.05 {
+                continue;
+            }
+            let n = ceil(g.l / 0.4) as usize;
+            let mut from: Option<f64> = None;
+            for j in 0..=n + 1 {
+                let u = g.l * j as f64 / n as f64;
+                let on = j <= n && ok(g.flat(u, best.1));
+                match (on, from) {
+                    (true, None) => from = Some(u),
+                    (false, Some(f)) => {
+                        let e = g.l * (j as f64 - 1.0) / n as f64;
+                        if e - f > 0.05 {
+                            let (a, b) = (g.flat(f - r * 0.3, best.1), g.flat(e + r * 0.3, best.1));
+                            m.el(Kind::Duct, "air duct");
+                            m.limb(col, p3(a.x, a.y, z), p3(b.x, b.y, z), r, r, 14);
+                            let c = max(1.0, ((e - f) / 2.4).floor()) as usize;
+                            for q in 0..c {
+                                let p = g.flat(lerp(f, e, (q as f64 + 0.5) / c as f64), best.1);
+                                let d = p2(g.dx * 0.03, g.dy * 0.03);
+                                m.limb(Mat::Chrome, p3(p.x - d.x, p.y - d.y, z), p3(p.x + d.x, p.y + d.y, z), r + 0.02, r + 0.02, 14);
+                                m.limb(Mat::Chrome, p3(p.x, p.y, z + r), p3(p.x, p.y, z + r + 0.14), 0.012, 0.012, 4);
+                            }
+                            long += e - f;
+                            lines.push((g.flat(f, best.1), g.flat(e, best.1)));
+                        }
+                        from = None;
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    let (mut vents, mut panels) = (0, 0);
+    for d in net.doors.iter().filter(|d| d.b == WAY) {
+        let Some(s) = net.fronts.iter().min_by(|a, b| from_line(d.at, a.a, a.b).partial_cmp(&from_line(d.at, b.a, b.b)).unwrap()) else { continue };
+        let g = along(s.a, s.b);
+        if g.l < 0.3 {
+            continue;
+        }
+        // The room lies on the left of the wall.
+        let q = |u: f64, v: f64| p2(d.at.x + g.dx * u - g.dy * v, d.at.y + g.dy * u + g.dx * v);
+        m.el(Kind::Furniture, "room control: light, warmth and air");
+        let (a, b) = (q(d.w / 2.0 + 0.34, 0.12), q(d.w / 2.0 + 0.48, 0.12));
+        let w = along(a, b);
+        if dist2(s.a, s.b) > 0.5 && l.out.inside(b) > 0.3 {
+            m.block(Mat::ShellWhite, &w, 0.0, w.l, -0.02, 0.0, l.z + 1.1, l.z + 1.28);
+            m.block(Mat::Screen, &w, 0.015, w.l - 0.015, -0.026, -0.02, l.z + 1.15, l.z + 1.265);
+            panels += 1;
+        }
+        // From the nearest duct straight into the room.
+        let mut best: Option<(f64, V2)> = None;
+        for (a, b) in lines.iter() {
+            let c = along(*a, *b);
+            let t = limit((d.at.x - a.x) * c.dx + (d.at.y - a.y) * c.dy, 0.0, c.l);
+            let p = c.flat(t, 0.0);
+            if best.map(|x| dist2(p, d.at) < x.0).unwrap_or(true) {
+                best = Some((dist2(p, d.at), p));
+            }
+        }
+        let inner = q(0.0, 1.3);
+        if let Some((far, p)) = best {
+            if far < 6.0 && ok(inner) && ok(p2((p.x + inner.x) / 2.0, (p.y + inner.y) / 2.0)) {
+                m.el(Kind::Duct, "branch of the air duct");
+                m.limb(col, p3(p.x, p.y, z), p3(inner.x, inner.y, z), 0.13, 0.13, 10);
+                m.el(Kind::Duct, "air outlet");
+                m.lathe(Mat::ShellWhite, inner.x, inner.y, &[(0.13, z + 0.1), (0.13, z - 0.14), (0.3, z - 0.24), (0.3, z - 0.26), (0.02, z - 0.2)], 16, 0.0, TAU, 1);
+                vents += 1;
+            }
+        }
+    }
+    (vents, panels, long)
 }
 
 #[cfg(test)]
