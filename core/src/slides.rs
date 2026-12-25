@@ -584,8 +584,9 @@ pub struct Ride {
     pub heavy: Run,
     pub brake: usize,
     pub tries: usize,
-    /// Why candidates were thrown away: physics, clearance, land, shape.
-    pub lost: [usize; 4],
+    /// Why candidates were thrown away: physics, clearance, land, shape,
+    /// then one count for each limit that the rider broke.
+    pub lost: [usize; 11],
     pub score: f64,
 }
 
@@ -624,12 +625,12 @@ pub fn design(
     lim: &Lim,
     rng: &mut Rng,
     tries: usize,
-) -> (Option<Ride>, usize, [usize; 4]) {
+) -> (Option<Ride>, usize, [usize; 11]) {
     let k = kindly(kind);
     let step = if k.rad > 1.0 { 1.4 } else { 1.0 };
     let env = k.envelope() + lim.clear;
     let mut best: Option<Ride> = None;
-    let mut lost = [0usize; 4];
+    let mut lost = [0usize; 11];
     let mut done = 0;
     for _ in 0..tries {
         done += 1;
@@ -667,7 +668,8 @@ pub fn design(
         let mut bank = vec![0.0; at.len()];
         let mut plan = plan;
         let mut got: Option<(Run, Run)> = None;
-        for pass in 0..6 {
+        let mut worst = 0u8;
+        for pass in 0..10 {
             let brake = if k.ending == 1 {
                 max(4.0, (at.len() as f64 - tail / step).floor()) as usize
             } else {
@@ -691,7 +693,8 @@ pub fn design(
                 got = Some((light, heavy));
                 break;
             }
-            if pass == 5 {
+            worst = if !heavy.ok { heavy.fault } else if !light.ok { light.fault } else { 7 };
+            if pass == 9 {
                 break;
             }
             // Repair: where the heavy rider went over, take slope away; where
@@ -711,6 +714,14 @@ pub fn design(
             if k.ending == 1 && heavy.end > 3.0 {
                 plan.long += tail * 0.35;
             }
+            // A ride that is over a limit all the way down is not mended by
+            // moving slope about: it wants to be longer, or shorter.
+            if heavy.fault == 2 || heavy.fault == 3 || heavy.fault == 5 {
+                plan.long = min(plan.long * 1.18, k.long.1 + tail);
+            }
+            if light.fault == 1 {
+                plan.long = max(plan.long * 0.86, k.long.0 * 0.6 + tail);
+            }
             plan.shape = edit;
             at = trace(from, head, drop, &plan, k.turn, step, tail);
             bank = vec![0.0; at.len()];
@@ -719,6 +730,7 @@ pub fn design(
             Some(x) => x,
             None => {
                 lost[0] += 1;
+                lost[4 + few(worst as usize, 6)] += 1;
                 continue;
             }
         };
@@ -797,7 +809,7 @@ pub fn design(
                 heavy,
                 brake,
                 tries: 0,
-                lost: [0; 4],
+                lost: [0; 11],
                 score,
             });
         }
@@ -1719,7 +1731,9 @@ pub fn tower(
             m.line(1, *a, *b, 0.08);
             m.veil = false;
         }
-        m.space("start platform", 0.0, shaft_d + 0.1, w, d, 2.6, 0.0, false);
+        let id = m.space("start platform", 0.0, shaft_d + 0.1, w, d, 2.6, 0.0, false);
+        // An open deck on the stair: it is itself the way down and out.
+        m.spaces[id].exit = true;
         // Where a flume may leave: along the far edge and the two sides.
         let spots = [
             (p2(w * 0.3, d + 0.25), PI / 2.0),
@@ -1793,8 +1807,28 @@ pub fn truss(m: &mut Model, x: f64, y0: f64, y1: f64, z: f64, deep: f64, camber:
 
 /// A glazed wall between the columns of a hall. `through` says where a flume
 /// passes, and the panel there is left out, which is the opening it needs.
-pub fn glass_wall(m: &mut Model, a: V2, b: V2, z0: f64, high: f64, bay: f64, through: &dyn Fn(V3) -> bool, lk: &Look, rng: &mut Rng) {
+pub fn glass_wall(m: &mut Model, a: V2, b: V2, z0: f64, high: f64, bay: f64, doors: &[(f64, f64)], through: &dyn Fn(V3) -> bool, lk: &Look, rng: &mut Rng) {
     let l = along(a, b);
+    // The plan holds the wall and its doorways, so that the way out of the
+    // hall is a real opening and not a gap somebody drew.
+    m.veil = true;
+    let mut u = 0.0;
+    for (at, wide) in doors.iter() {
+        let (u0, u1) = (at - wide / 2.0, at + wide / 2.0);
+        m.line(0, l.flat(u, 0.0), l.flat(u0, 0.0), 0.2);
+        m.line(2, l.flat(u0, 0.0), l.flat(u1, 0.0), 0.2);
+        u = u1;
+    }
+    m.line(0, l.flat(u, 0.0), l.flat(l.l, 0.0), 0.2);
+    m.veil = false;
+    let at_door = |u: f64| -> Option<f64> {
+        for (at, wide) in doors.iter() {
+            if abs(u - at) < wide / 2.0 + 0.2 {
+                return Some(*wide);
+            }
+        }
+        None
+    };
     let n = max(1.0, (l.l / bay).floor()) as usize;
     let s = l.l / n as f64;
     let rows = max(2.0, (high / 3.4).floor()) as usize;
@@ -1812,6 +1846,18 @@ pub fn glass_wall(m: &mut Model, a: V2, b: V2, z0: f64, high: f64, bay: f64, thr
             let mid = l.flat((u0 + u1) / 2.0, 0.0);
             if through(p3(mid.x, mid.y, (p + q) / 2.0)) {
                 continue;
+            }
+            // Where a doorway stands, the lowest panel is a pair of doors.
+            if r == 0 {
+                if let Some(wide) = at_door((u0 + u1) / 2.0) {
+                    m.el(Kind::Door, "hall door");
+                    let c = (u0 + u1) / 2.0;
+                    m.block(Mat::DoorWood, &l, c - wide / 2.0, c + wide / 2.0, -0.03, 0.03, z0, z0 + 2.25);
+                    m.block(lk.frame, &l, c - wide / 2.0 - 0.07, c + wide / 2.0 + 0.07, -0.06, 0.06, z0 + 2.25, z0 + 2.4);
+                    m.el(Kind::CurtainWall, "hall glazing");
+                    m.block(Mat::Glass, &l, u0 + 0.04, u1 - 0.04, -0.008, 0.008, z0 + 2.4, q);
+                    continue;
+                }
             }
             m.block(lk.frame, &l, u0, u1, -0.045, 0.045, p, p + 0.09);
             let mat = if r == 0 && rng.chance(0.35) { lk.wall } else { Mat::Glass };
@@ -1962,7 +2008,7 @@ pub struct Rides {
     pub flow: f64,
     pub capacity: f64,
     pub tries: usize,
-    pub lost: [usize; 4],
+    pub lost: [usize; 11],
     pub supports: usize,
     pub fattest: f64,
     pub load: f64,
@@ -1984,7 +2030,7 @@ pub fn put_rides(
     rng: &mut Rng,
     tries: usize,
 ) -> Rides {
-    let mut out = Rides { list: Vec::new(), basins: Vec::new(), flow: 0.0, capacity: 0.0, tries: 0, lost: [0; 4], supports: 0, fattest: 0.0, load: 0.0 };
+    let mut out = Rides { list: Vec::new(), basins: Vec::new(), flow: 0.0, capacity: 0.0, tries: 0, lost: [0; 11], supports: 0, fattest: 0.0, load: 0.0 };
     let mut taken = vec![false; starts.len()];
     for (nth, fam) in wanted.iter().enumerate() {
         let k = kindly(*fam);
@@ -2011,7 +2057,7 @@ pub fn put_rides(
         let lanes = if k.lanes.1 > k.lanes.0 { k.lanes.0 + rng.below(k.lanes.1 - k.lanes.0 + 1) } else { k.lanes.0 };
         let (found, done, lost) = design(*fam, at, head, ground, room, hold, near, claim, who, &LIMITS, rng, tries);
         out.tries += done;
-        for i in 0..4 {
+        for i in 0..11 {
             out.lost[i] += lost[i];
         }
         taken[pick] = true;
@@ -2314,13 +2360,22 @@ pub fn whole(m: &mut Model, size: f64, roofed: bool, rng: &mut Rng) -> f64 {
         false
     };
     let corners = [p2(-hw, -hd), p2(hw, -hd), p2(hw, hd), p2(-hw, hd)];
+    // Ways out of the hall itself: a pair at each end of the long walls and
+    // one in the middle of each short wall, each on to the open air.
+    let hall_doors: Vec<Vec<(f64, f64)>> = vec![
+        vec![],
+        vec![(d * 0.32, 1.8), (d * 0.74, 1.8)],
+        vec![(w * 0.28, 1.8), (w * 0.5, 2.4), (w * 0.74, 1.8)],
+        vec![(d * 0.26, 1.8), (d * 0.68, 1.8)],
+    ];
+    let mut ways: Vec<V2> = Vec::new();
     if roofed {
         for i in 0..4 {
-            glass_wall(m, corners[i], corners[(i + 1) % 4], 0.0, high, bay, &through, &lk, rng);
-            // The plan knows the hall is enclosed, and that it is glass.
-            m.veil = true;
-            m.line(1, corners[i], corners[(i + 1) % 4], 0.2);
-            m.veil = false;
+            let l = along(corners[i], corners[(i + 1) % 4]);
+            glass_wall(m, corners[i], corners[(i + 1) % 4], 0.0, high, bay, &hall_doors[i], &through, &lk, rng);
+            for (at, _) in hall_doors[i].iter() {
+                ways.push(l.flat(*at, 0.0));
+            }
         }
     } else {
         // Out of doors, a fence round the grounds instead of a wall, with the
@@ -2331,18 +2386,22 @@ pub fn whole(m: &mut Model, size: f64, roofed: bool, rng: &mut Rng) -> f64 {
     }
 
     // --- between the door and the deck ----------------------------------
-    let band = 15.0 + 3.0 * size;
+    let band = 19.0 + 4.0 * size;
     let people = ((wave_area + act_area) / 2.2 + (river_area + kid_area) / 2.8) as usize;
     let visitors = (people as f64 * 1.9) as usize;
     let front = front_of_house(m, -hw + 1.0, -hd + 0.6, w - 2.0, band, people, &lk, rng);
     // The plant room, in the corner behind the wave chamber.
     let flow = rides.flow + (wave_area * deep_wave * 1.3 + river_area * river_d + act_area * 1.4 + kid_area * 0.4) / 6.0 / 3.6;
-    plant_room(m, flank * (hw - 11.0 * size) - flank * 9.0 * size, hd - 13.0, 18.0 * size, 11.0, flow, &lk, rng);
+    plant_room(m, hw + 2.5, hd - 16.0, 18.0 * size, 11.0, flow, &lk, rng);
+    let _ = flank;
 
     // The hall itself is a room: it is where the bathers are, and it is the
     // first place somebody walking in arrives at.
     if roofed {
-        m.space("hall", -hw + 0.3, -hd + band + 1.2, hw - 0.3, hd - 0.3, high, 0.0, false);
+        let id = m.space("hall", -hw + 0.3, -hd + band + 1.2, hw - 0.3, hd - 0.3, high, 0.0, false);
+        for q in ways.iter() {
+            m.link(id, OUTSIDE, q.x, q.y, 1.8);
+        }
     }
 
     // --- the deck itself: guards, chairs, beds, shade, planting ---------
@@ -2622,7 +2681,7 @@ pub fn front_of_house(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people
     m.check("corridor.width", cw, 1.118, false);
     let h = 3.3;
     let t = 0.2;
-    let hall_d = 6.4;
+    let hall_d = 7.2;
     let rooms_y = y0 + hall_d + cw;
     let mut said = Vec::new();
     // The corridor first, so that the rooms round it can open on to it: it
@@ -2669,21 +2728,23 @@ pub fn front_of_house(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people
         if i == 0 || i == 1 || i == 5 {
             doors.push((2, ww * 0.5, 1.8, OUTSIDE));
         }
-        let skip: Vec<usize> = if i == 0 { vec![] } else { vec![3] };
+        // Each room draws its own west wall; only the last one draws an east
+        // wall, so that the row is closed at both ends and nowhere twice.
+        let skip: Vec<usize> = if i == 5 { vec![] } else { vec![1] };
         room_box(m, r, 0.0, h, t, names[i], if i == 5 { 15.0 } else { 0.0 }, &doors, &skip, lk);
         m.el(Kind::Slab, "room floor");
         m.cube(lk.deck, x + t, rooms_y + t, -0.03, x + ww - t, y0 + band - t, 0.01);
         match i {
             0 | 1 => {
                 let n = max(3.0, (ww * 0.42 / 1.1).floor()) as usize;
-                cubicles(m, x + 0.6, rooms_y + 0.6, n, 1.4, 0.0, lk, rng);
+                cubicles(m, x + 0.6, rooms_y + 2.0, n, 1.4, 0.0, lk, rng);
                 let rows = 1 + rng.below(2);
                 for q in 0..rows {
                     let ln = max(6.0, (ww - 1.6) / 0.34) as usize;
-                    lockers(m, x + 0.6, rooms_y + 3.2 + q as f64 * 2.1, few(ln, 28), 0.0, false, lk, rng);
+                    lockers(m, x + 0.6, rooms_y + 5.0 + q as f64 * 2.1, few(ln, 28), 0.0, false, lk, rng);
                 }
                 m.el(Kind::Furniture, "bench");
-                m.cube(lk.trim, x + 0.6, rooms_y + 2.4, 0.42, x + ww - 0.8, rooms_y + 2.8, 0.48);
+                m.cube(lk.trim, x + 0.6, rooms_y + 4.0, 0.42, x + ww - 0.8, rooms_y + 4.4, 0.48);
                 // Showers between the changing room and the deck.
                 let sn = max(3.0, (ww * 0.5 / 1.1).floor()) as usize;
                 showers(m, x + 0.8, y0 + band - 2.4, sn, 0.0, lk, rng);
@@ -2691,15 +2752,15 @@ pub fn front_of_house(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people
             }
             2 | 3 => {
                 let n = max(3.0, (ww / 1.0 - 1.0).floor()) as usize;
-                toilets(m, x + 0.5, rooms_y + 2.4, few(n, 10), 0.0, lk, rng);
+                toilets(m, x + 0.5, rooms_y + 2.6, few(n, 10), 0.0, lk, rng);
                 said.push(format!("{} cubicles of toilets", few(n, 10)));
             }
             5 => {
                 m.el(Kind::Furniture, "counter");
-                m.cube(lk.trim, x + 0.6, rooms_y + 1.0, 0.0, x + ww - 0.6, rooms_y + 1.8, 1.05);
+                m.cube(lk.trim, x + 0.6, rooms_y + 2.2, 0.0, x + ww - 0.6, rooms_y + 3.0, 1.05);
                 let tables = 3 + rng.below(4);
                 for q in 0..tables {
-                    m.table(x + 1.0 + (q % 3) as f64 * 2.0, rooms_y + 3.0 + (q / 3) as f64 * 2.4, 0.0, 1.2, 0.8, 4);
+                    m.table(x + 1.0 + (q % 3) as f64 * 2.0, rooms_y + 4.4 + (q / 3) as f64 * 2.4, 0.0, 1.2, 0.8, 4);
                 }
                 said.push(format!("a cafe with {} tables", tables));
             }
@@ -2768,6 +2829,8 @@ pub fn plant_room(m: &mut Model, x0: f64, y0: f64, w: f64, d: f64, flow: f64, lk
 pub fn say_rides(m: &mut Model, rides: &Rides, worst: f64) {
     m.fact("Rides", format!("{} of them, {} tried in all, thrown away: {} by the rider, {} by clearance, {} by the land, {} by shape",
         rides.list.len(), rides.tries, rides.lost[0], rides.lost[1], rides.lost[2], rides.lost[3]));
+    m.fact("Search", format!("the rider's own limits threw away: {} none, {} stopped, {} too fast, {} too much force, {} sideways, {} over the wall, {} lifted off",
+        rides.lost[4], rides.lost[5], rides.lost[6], rides.lost[7], rides.lost[8], rides.lost[9], rides.lost[10]));
     for (i, r) in rides.list.iter().enumerate() {
         let k = kindly(r.kind);
         m.check("slide.speed", r.heavy.top, LIMITS.speed, true);
