@@ -3079,7 +3079,7 @@ fn spire(m: &mut Model, t: &Tower, wall: Mat, roofm: Mat, dress: Mat, seg: usize
     m.el(Kind::Wall, "drum under the spire");
     m.prism(wall, &tower_ring(t, r, seg), z, foot);
     m.check("castle.spire.pitch", steep, 3.73, true);
-    let one = |m: &mut Model, x: f64, y: f64, r: f64, z: f64, n: usize, curved: usize| -> f64 {
+    let one = |m: &mut Model, x: f64, y: f64, r: f64, z: f64, n: usize, curved: u8| -> f64 {
         let h = r * steep;
         m.el(Kind::Roof, "spire");
         // The foot flares, so that the rain falls clear of the wall.
