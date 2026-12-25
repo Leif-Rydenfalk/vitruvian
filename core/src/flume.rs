@@ -1630,7 +1630,7 @@ pub fn why(i: usize) -> &'static str {
 pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -> (Option<Ride>, Tally) {
     let mut k = kindly(ask.family);
     // In a building a line is threaded between what stands there already.
-    let threads = ask.walls.is_some() && claim.exact;
+    let threads = ask.walls.is_some() && (claim.exact || tries == 0);
     if threads {
         k.turn = min(k.turn, 9.0);
         // In a high hall they are all built as Type 4 of EN 1069-1, whose
@@ -2889,9 +2889,13 @@ pub fn start_tub(m: &mut Model, at: V3, head: f64, k: &Kindly, lanes: usize, dec
     m.drum(if go { Mat::GreenLight } else { Mat::RedLight }, tx.x, tx.y, 0.085, deck + 2.3, deck + 2.46, 10);
     m.drum(if go { Mat::DarkMetal } else { Mat::AmberLight }, tx.x, tx.y, 0.085, deck + 2.10, deck + 2.26, 10);
     // Where the attendant stands, and sees both the queue and the mouth.
-    m.el(Kind::Furniture, "attendant's place");
     let ax = l.flat(l.l - 1.9, -(w + 0.68));
-    m.cube(lk.deck, ax.x - 0.45, ax.y - 0.45, deck, ax.x + 0.45, ax.y + 0.45, deck + 0.14);
+    let by = m.world(ax);
+    // One attendant stands between two starts that lie close together.
+    if !m.spots.iter().any(|s| s.0 == "attendant" && dist2(s.1, by) < 1.3) {
+        m.el(Kind::Furniture, "attendant's place");
+        m.cube(lk.deck, ax.x - 0.45, ax.y - 0.45, deck, ax.x + 0.45, ax.y + 0.45, deck + 0.14);
+    }
     m.spot("attendant", p2(ax.x, ax.y), p2(at.x, at.y));
     // A raft slide needs its rafts brought up and somewhere to stack them.
     if k.craft > 15.0 {
@@ -3129,7 +3133,7 @@ pub fn exit(m: &mut Model, r: &Ride, lk: &Look, ground: f64, claim: &mut Claim, 
             grate(m, p2(cx - s * (wide * 0.5 + 0.3), cy + c * (wide * 0.5 + 0.3)),
                   p2(cx + c * long * 0.4 - s * (wide * 0.5 + 0.3), cy + s * long * 0.4 + c * (wide * 0.5 + 0.3)), top, 0.26);
             // The lifeguard, where the arrival can be seen.
-            crate::slides::guard_chair(m, p2(cx - s * (wide * 0.5 + 1.6), cy + c * (wide * 0.5 + 1.6)), angle(-c, s), lk, rng);
+            crate::slides::guard_chair(m, p2(cx - s * (wide * 0.5 + 1.35), cy + c * (wide * 0.5 + 1.35)), angle(-c, s), lk, rng);
             claim.block(p3(cx - long * 0.6, cy - long * 0.6, top - 1.6), p3(cx + long * 0.6, cy + long * 0.6, top + 0.25), own);
             m.check("slide.plunge", deep, 0.914, false);
             Exit {

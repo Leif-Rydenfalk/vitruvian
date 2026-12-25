@@ -1814,9 +1814,12 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
             slides::oasis(m, q, r, 0.0, min(air - 1.8, 8.5), rng);
             green += 1;
         } else {
-            for i in 0..(r * 1.2) as usize + 1 {
-                let t = i as f64 * 2.4 + fg;
-                let d = r * 0.62 * root(i as f64 / (r * 1.2));
+            // Tables in a ring, with a chair's depth and a way between them.
+            let d = r - 1.1;
+            let n = if d < 1.25 { 1 } else { (PI / angle(1.25, root(max(d * d - 1.5625, 0.01)))).floor() as usize };
+            for i in 0..n {
+                let t = i as f64 / n as f64 * TAU + fg;
+                let d = if n == 1 { 0.0 } else { d };
                 m.table(q.x + d * cos(t) - 0.4, q.y + d * sin(t) - 0.4, 0.0, 0.8, 0.8, 4);
             }
         }

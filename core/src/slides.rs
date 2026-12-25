@@ -3395,7 +3395,7 @@ pub fn hut(m: &mut Model, at: V2, r: f64, z: f64, rng: &mut Rng) {
         m.block(Mat::Timber, &l, 0.0, l.l, -0.05, 0.05, z, z + 1.05);
         m.block(Mat::Oak, &l, -0.08, l.l + 0.08, -0.3, 0.3, z + 1.05, z + 1.11);
     }
-    m.el(Kind::Furniture, "shelf");
+    m.el(Kind::Ornament, "bottles on the bar");
     m.drum(Mat::DarkTimber, at.x, at.y, 0.4, z, z + 1.9, 10);
     for k in 0..12 {
         let a = k as f64 / 12.0 * TAU;

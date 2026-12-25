@@ -1084,7 +1084,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             walls: Some((hx - 2.0, y1 - 2.0)),
             aim: Some(p2(hx - 9.0, h.yr() + h.glass * 0.5)),
             lanes: 1, docks: Vec::new() };
-        let (got, t) = flume::design(&ask, &claim, 10, rng, 700);
+        let (got, t) = flume::design(&ask, &claim, 10, rng, if k % 2 == 1 { 0 } else { 700 });
         tried += t.tried;
         if let Some(r) = got {
             let q = r.room();
