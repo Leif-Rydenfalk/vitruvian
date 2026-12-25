@@ -14,6 +14,7 @@
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
+use vitruvian::burg;
 use vitruvian::catalogue;
 use vitruvian::examples;
 use vitruvian::model::{Kind, Model};
@@ -150,23 +151,37 @@ fn grey(p: &Print) -> String {
     out
 }
 
+/// Every named castle laid beside what is published about it. The published
+/// figures are estimated from memory and were not checked against a survey:
+/// they are a calibration, not a claim about the buildings.
 fn after() {
     println!();
-    println!("Named castles sent through the same rules. The published sizes are");
-    println!("estimated from memory and were not checked against a survey.");
-    println!("{:<26} {:>7} {:>8} {:>8} {:>7} {:>6}", "example", "said m", "ours m", "height m", "rooms", "kinds");
+    println!("Named castles sent through the same rules, laid beside what is published.");
+    println!("The published figures are ESTIMATED FROM MEMORY, not checked against a survey.");
+    println!("{:<24} {:>7} {:>7} {:>6} | {:>7} {:>7} {:>6} | {:>5} {:>5} {:>6}",
+        "after", "across", "ours", "off", "high", "ours", "off", "rooms", "kinds", "faults");
     for e in examples::EXAMPLES.iter() {
         if e.3 != "castle-grown" {
             continue;
         }
-        let ask = format!("kind=castle-grown;seed=4;floors={};width={};moves={}", e.4, e.5, e.6);
+        let ask = format!("kind=castle-grown;seed=4;floors={};width={};moves=like:{}", e.4, e.5, e.0);
         let done = std::panic::catch_unwind(|| catalogue::build(&catalogue::parse(&ask)));
+        let s = match burg::said(e.0) {
+            Some(s) => *s,
+            None => continue,
+        };
         match done {
             Ok(Some(m)) => {
                 let p = take(&m, 0);
-                println!("{:<26} {:>7} {:>8.0} {:>8.1} {:>7} {:>6}", e.1, e.5, p.wide, p.top, p.rooms, p.kinds);
+                let r = vitruvian::inspect::inspect(&m);
+                let bad: usize = r.findings.iter().filter(|f| f.severity == vitruvian::inspect::FAULT).count();
+                let broke: usize = m.checks.iter().filter(|c| c.failed > 0).count();
+                let off = |a: f64, b: f64| 100.0 * (b - a) / a.max(1.0);
+                println!("{:<24} {:>7.0} {:>7.0} {:>5.0}% | {:>7.0} {:>7.0} {:>5.0}% | {:>5} {:>5} {:>6}",
+                    e.1.replace("After ", ""), s.1, p.wide, off(s.1, p.wide),
+                    s.2, p.top, off(s.2, p.top), p.rooms, p.kinds, bad + broke);
             }
-            _ => println!("{:<26} {:>7} {:>8}", e.1, e.5, "PANIC"),
+            _ => println!("{:<24} {:>7.0} {:>7}", e.1.replace("After ", ""), s.1, "PANIC"),
         }
     }
 }

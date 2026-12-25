@@ -192,6 +192,30 @@ pub const RULES: &[(&str, Force, f64, &str)] = &[
     ("Rooms where people live look into the ward as well as out", Force::Wish, 3.0, "Alexander, A Pattern Language, 159"),
 ];
 
+/// What is published about the castles the generator is calibrated on, as
+/// data and not as a special case in the code: the id of the example, how
+/// far it reaches across, how high it stands, and how thick its main wall
+/// is, in metres.
+///
+/// These figures are ESTIMATED FROM MEMORY and were not checked against a
+/// survey or a measured drawing. They are here so that what the generator
+/// makes can be laid beside them and the difference reported honestly, not
+/// as a claim about the buildings themselves.
+pub const SAID: &[(&str, f64, f64, f64)] = &[
+    ("after-bodiam", 46.0, 18.0, 2.0),
+    ("after-krak", 140.0, 35.0, 5.0),
+    ("after-eltz", 70.0, 35.0, 1.8),
+    ("after-neuschwanstein", 130.0, 65.0, 1.6),
+    ("after-himeji", 185.0, 46.0, 4.0),
+    ("after-alhambra", 175.0, 26.0, 2.2),
+    ("after-carcassonne", 230.0, 25.0, 2.5),
+    ("after-mehrangarh", 205.0, 36.0, 6.0),
+];
+
+pub fn said(id: &str) -> Option<&'static (&'static str, f64, f64, f64)> {
+    SAID.iter().find(|s| s.0 == id)
+}
+
 // ---------------------------------------------------------------- the site
 
 /// A patch of level ground cut in the rock.
@@ -308,11 +332,18 @@ impl Land {
                 c * drop(0.62 - d, 0.6) * drop(root(x * x / (rx * rx * 2.3) + y * y / (ry * ry * 2.3)) - 0.6, 0.9)
             }
             3 => {
-                // A cliff: a sheer face on one side, the land behind it.
+                // A cliff: a face on one side and the land behind it. The
+                // brow of the cliff wanders, and buttresses and gullies cut
+                // into it, so that it is not one extruded line.
                 let u = x * cos(self.road) + y * sin(self.road);
                 let v = -x * sin(self.road) + y * cos(self.road);
-                let face = limit((u / rx + 0.85) / 0.22, 0.0, 1.0);
-                c * face * drop(mag(v) / ry - 0.6, 0.9) + max(0.0, u - rx * 0.9) * 0.22
+                let wander = (noise(v * 0.016, 0.0, self.seed + 41) - 0.5) * 0.5
+                    + (noise(v * 0.055, 7.0, self.seed + 42) - 0.5) * 0.22;
+                let brow = -0.85 + wander;
+                // The face leans back a little, as a worked rock face does.
+                let face = limit((u / rx - brow) / (0.3 + 0.16 * noise(v * 0.03, 3.0, self.seed + 43)), 0.0, 1.0);
+                let gully = 1.0 - 0.3 * smooth(limit((noise(v * 0.07, 11.0, self.seed + 44) - 0.56) * 7.0, 0.0, 1.0));
+                c * face * gully * drop(mag(v) / ry - 0.7, 1.0) + max(0.0, u - rx * 0.9) * 0.22
             }
             4 => c * 0.3 * drop(root(x * x / (rx * rx) + y * y / (ry * ry)) - 0.95, 1.1),
             5 => {
@@ -877,14 +908,14 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
 
     // ---- the ground
     let crest = match site {
-        0 => rng.range(0.45, 0.72) * wide,
+        0 => min(rng.range(0.4, 0.62) * wide, 75.0),
         1 => rng.range(0.1, 0.2) * wide,
         2 => rng.range(0.12, 0.26) * wide,
-        3 => rng.range(0.5, 0.85) * wide,
+        3 => min(rng.range(0.4, 0.62) * wide, 70.0),
         4 => rng.range(0.03, 0.09) * wide,
         5 => rng.range(0.34, 0.6) * wide,
         6 => rng.range(0.03, 0.08) * wide,
-        _ => rng.range(0.6, 1.0) * wide,
+        _ => min(rng.range(0.5, 0.8) * wide, 90.0),
     };
     let road = rng.range(0.0, TAU);
     let long = rng.range(1.0, if site == 0 || site == 7 { 1.9 } else { 1.35 });
@@ -1576,8 +1607,10 @@ fn lay_range(
 ) {
     let n = w.ring.len();
     let face = inset(&w.ring, w.t);
-    // Half storeys: the rock under a long range does not lie level.
-    let fall = rng.range(-1.0, 1.0);
+    // The rock under one range does not lie level, so a range sits a half
+    // storey above or below its neighbours. Within one range the floors are
+    // level, or no wall between two of its rooms would be in doubt.
+    let drop_ = rng.range(-1.4, 1.4).floor() * hh * 0.5;
     let mut lowest = w.level + 0.35;
     let mut highest = w.level + 0.35;
     let mut last_in = (p2(0.0, 0.0), p2(0.0, 0.0));
@@ -1601,7 +1634,6 @@ fn lay_range(
         let gallery = deep > 9.0 && (role == 1 || role == 4 || role == 2) && rng.chance(0.55);
         let gdeep = if gallery { rng.range(2.2, 3.0) } else { 0.0 };
         let (r0, r1) = (step(p0, into, deep - gdeep), step(p1, into, deep - gdeep));
-        let drop_ = ((fall * k as f64).floor()) * hh * 0.5;
         let names = range_rooms(role, storeys, l, era, lived, k, run.len(), rng);
         own = (w.level + 0.35 + drop_, w.level + 0.35 + (names.len() - 1) as f64 * hh + drop_);
         for (f, row) in names.iter().enumerate() {
@@ -1622,11 +1654,13 @@ fn lay_range(
                 let tall = *name == "great hall" || *name == "chapel" || *name == "throne room";
                 let clear = if tall { hh * 2.0 - DECK } else { hh - DECK };
                 let front = dist2(a, d);
-                if tall || front <= JOIST + 0.1 {
+                let whole = *name == "screens passage" || *name == "cross passage"
+                    || *name == "gallery" || *name == "mural passage" || *name == "hall";
+                if tall || whole || front <= JOIST + 0.1 {
                     // One room the whole depth of the range. If it is wider
                     // than a joist can span, a row of piers down its middle
                     // halves the span, which is what an aisled hall is.
-                    let aisle = if front > JOIST + 0.1 { 0.5 } else { 0.0 };
+                    let aisle = if front > JOIST + 0.1 && *name != "screens passage" && *name != "cross passage" { 0.5 } else { 0.0 };
                     let cell = Cell {
                         name, c: [a, b, c, d], storey: 0, level: z, clear, zone, light,
                         era, part, owner: NONE, tall, mural: true, hole: 0.0, shaft: false,
@@ -3015,13 +3049,20 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
             // on its right.
             let d = way(a, b);
             let out = p2(d.y, -d.x);
+            // The room on the other side is the one the probe lies deepest
+            // inside, and of those the one nearest this room's own level, so
+            // that both rooms name the same wall.
             let mut mate = NONE;
+            let mut best = (-1.0e9, 1.0e9);
             let probe = step(mid(a, b), out, 0.4);
             for j in 0..n {
                 if j == i || mag(p.cells[j].level - k.level) > hh * 0.55 {
                     continue;
                 }
-                if in_quad(&p.cells[j].c, probe) > -0.05 {
+                let deep = in_quad(&p.cells[j].c, probe);
+                let apart = mag(p.cells[j].level - k.level);
+                if deep > -0.05 && (apart < best.1 - 0.05 || (apart < best.1 + 0.05 && deep > best.0)) {
+                    best = (deep, apart);
                     mate = j;
                 }
             }
