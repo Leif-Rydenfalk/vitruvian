@@ -17,7 +17,7 @@ jobs:
       - run: |
           cargo test --release -p vitruvian --lib --bins 2>&1 | tee out/raw.txt | grep -E "^test |test result|breaks|^error" | cut -c1-200 | tail -80 > out/test.txt || true
           grep -A3 "panicked at" out/raw.txt | cut -c1-400 | head -60 >> out/test.txt || true
-          { grep -A12 "^error" out/raw.txt || true; } | head -80; rm -f out/raw.txt; cat out/test.txt
+          { grep -A12 "^error" out/raw.txt || true; } | head -400; rm -f out/raw.txt; cat out/test.txt
           cargo run --release -p vitruvian -- rules > out/rules.md 2>/dev/null
         shell: bash
       - if: always()

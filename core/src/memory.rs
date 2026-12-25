@@ -47,7 +47,7 @@ pub enum Light {
     Globes,
 }
 
-pub struct Kind {
+pub struct Memory {
     pub name: &'static str,
     /// Floor inside the rectangle: at least, and what is too much.
     pub least: f64,
@@ -68,7 +68,7 @@ pub struct Kind {
 
 macro_rules! kinds {
     ($($name:literal $least:literal $most:literal $side:literal $high:literal $open:literal, $a:ident $b:ident $f:ident, $w:ident $v:ident $l:ident, [$($t:literal),*] $k:literal $d:ident;)*) => {
-        pub const KINDS: &[Kind] = &[$(Kind {
+        pub const KINDS: &[Memory] = &[$(Memory {
             name: $name, least: $least, most: $most, side: $side, high: $high, open: $open,
             floor: (Mat::$a, Mat::$b, Floor::$f), wall: (Mat::$w, Mat::$v), light: Light::$l, fill: &[$($t),*], thick: $k, draw: $d,
         }),*];
