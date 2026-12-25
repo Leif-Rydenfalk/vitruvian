@@ -1203,6 +1203,10 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
         for t in towers.iter() {
             r = min(r, dist2(*t, p) - 7.0);
         }
+        // No foot of anything stands where slides come out.
+        for b in banks.iter() {
+            r = min(r, off(p, b.0, b.1) - b.2);
+        }
         r
     };
     // No railway goes through the place of a tower.
@@ -1485,8 +1489,13 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
                 tired[*i] += 3.0;
                 continue;
             };
-            let b = r.room();
-            let corners = [p2(b[0], b[1]), p2(b[2], b[1]), p2(b[2], b[3]), p2(b[0], b[3])];
+            // What its landing needs, square to the way it comes out.
+            let kin = flume::kindly(r.kind);
+            let (e, a) = (r.end(), r.out());
+            let long = if matches!(kin.ending, flume::Ending::Trough) { 4.0 } else { kin.splash().1 + 3.0 };
+            let side = max(r.gauge * 0.5, kin.wide() * 0.8) + 1.3;
+            let by = |u: f64, o: f64| p2(e.x + u * cos(a) - o * sin(a), e.y + u * sin(a) + o * cos(a));
+            let corners = [by(0.0, -side), by(long, -side), by(long, side), by(0.0, side)];
             if r.dock.is_none() && !corners.iter().all(|c| land(*c, -0.3)) {
                 why[2] += 1;
                 continue;
@@ -1544,7 +1553,13 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
                 joined += 1;
                 if side > 0.0 { docks[i].left = false } else { docks[i].right = false }
             } else {
-                claim.block(p3(b[0] - 1.0, b[1] - 1.0, 0.0), p3(b[2] + 1.0, b[3] + 1.0, 2.6), slides::LANDING);
+                let (w, l) = (side + 0.6, long + 1.0);
+                for i in 0..=((l + 1.0) / 0.6) as usize {
+                    for j in 0..=(2.0 * w / 0.6) as usize {
+                        let q = by(i as f64 * 0.6 - 1.0, j as f64 * 0.6 - w);
+                        claim.block(p3(q.x, q.y, 0.0), p3(q.x, q.y, 2.6), slides::LANDING);
+                    }
+                }
                 let k = flume::kindly(r.kind);
                 if r.lanes == 1 && !matches!(k.ending, flume::Ending::Trough | flume::Ending::Freefall) {
                     docks.push(crate::weave::Dock { e: r.end(), a: r.out(), half: k.envelope(), water: k.wide() * 1.6 + 2.3, left: true, right: true });

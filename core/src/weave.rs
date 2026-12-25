@@ -831,6 +831,21 @@ impl<'a> Course<'a> {
         }
         None
     }
+    /// Steers for a place to come out, for so many metres or until it is near.
+    fn toward(&self, q: &mut Line, e: V2, a: f64, r: f64, long: f64) -> bool {
+        let gate = p2(e.x - cos(a) * 13.0, e.y - sin(a) * 13.0);
+        for _ in 0..ceil(long / self.step) as usize {
+            let p = q.at[q.at.len() - 1];
+            let Some(w) = way(p2(p.x, p.y), q.a, gate, a, r) else { return true };
+            if w.0 < 9.0 || p.z <= self.end_z + 2.0 {
+                return true;
+            }
+            if !self.run(q, self.step, w.1, None, 0.0) {
+                return false;
+            }
+        }
+        true
+    }
     /// The bank is eased, as a shell cannot twist from piece to piece.
     fn eased(&self, mut q: Line) -> Line {
         let asked = q.bank.clone();
@@ -965,7 +980,7 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
                 }
                 c.claim.dock.set(false);
             }
-            if left < 12.0 && !c.pads.is_empty() && !matches!(c.k.ending, Ending::Trough | Ending::Freefall) {
+            if left < 15.0 && !c.pads.is_empty() && !matches!(c.k.ending, Ending::Trough | Ending::Freefall) {
                 for _ in 0..few_docks(c.pads.len()) {
                     let p = c.pads[rng.below(c.pads.len())];
                     if let Some(h) = c.into(q, p.0, p.1, 13.0, (c.k.turn + c.half) * rng.range(1.08, 1.5)) {
@@ -1016,6 +1031,9 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
                     };
                     n.next += 1;
                     ok
+                } else if !c.pads.is_empty() && left < 26.0 && rng.chance(0.35) {
+                    let p = c.pads[rng.below(c.pads.len())];
+                    c.toward(&mut n, p.0, p.1, r, rng.range(6.0, 26.0))
                 } else if c.field.is_some() && rng.chance(0.62) {
                     let lanes = max((c.deep - 2.3 - c.k.turn * 1.1 - c.half) / 3.3, 0.0) as usize + 1;
                     if n.lane < 0 || rng.chance(0.3) {
