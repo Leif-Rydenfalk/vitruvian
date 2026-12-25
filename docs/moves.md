@@ -1656,6 +1656,141 @@ Each comes in 10 frame materials and 5 metals.
 1. One builder, one height, one colour (`one-builder`)
 2. Plot by plot, each its own (`plot-by-plot`)
 
+## Villa from an idea: 106 moves, 1,254,113,280 designs
+
+**Idea**
+
+1. Long bar (`bar`)
+2. Two bars that slip past each other (`slipped`)
+3. Two wings at a right angle (`ell`)
+4. Three wings (`tee`)
+5. Four wings (`cross`)
+6. Pinwheel (`pinwheel`)
+7. Wings that turn opposite ways (`zee`)
+8. Wings round a garden (`yoo`)
+9. Ring round a court (`ring`)
+10. Hook (`hook`)
+11. Crescent (`crescent`)
+12. S-curve (`ess`)
+13. Boomerang (`boomerang`)
+14. Zigzag (`zigzag`)
+15. Coil (`coil`)
+16. Three wings at open angles (`wye`)
+17. Fan (`fan`)
+18. Splinters (`splinter`)
+19. Comb (`comb`)
+20. Serpent (`serpent`)
+21. Switchback (`switchback`)
+22. Arrow (`arrow`)
+23. Whirl of curved wings (`whirl`)
+24. One long finger (`finger`)
+
+**Second idea**
+
+1. crossed with a bar (`with-bar`)
+2. crossed with slipped bars (`with-slip`)
+3. crossed with a right angle (`with-ell`)
+4. crossed with three wings (`with-tee`)
+5. crossed with four wings (`with-cross`)
+6. crossed with a pinwheel (`with-pinwheel`)
+7. crossed with opposite turns (`with-zee`)
+8. crossed with a garden court (`with-yoo`)
+9. crossed with a ring (`with-ring`)
+10. crossed with a hook (`with-hook`)
+11. crossed with a crescent (`with-crescent`)
+12. crossed with an S-curve (`with-ess`)
+13. crossed with a boomerang (`with-boomerang`)
+14. crossed with a zigzag (`with-zigzag`)
+15. crossed with a coil (`with-coil`)
+16. crossed with open angles (`with-wye`)
+17. crossed with a fan (`with-fan`)
+18. crossed with splinters (`with-splinter`)
+19. crossed with a comb (`with-comb`)
+20. crossed with a serpent (`with-serpent`)
+21. crossed with a switchback (`with-switchback`)
+22. crossed with an arrow (`with-arrow`)
+23. crossed with a whirl (`with-whirl`)
+24. crossed with a finger (`with-finger`)
+
+**Mix**
+
+1. The first idea alone (`pure`)
+2. A touch of the second (`touch`)
+3. Half of each (`half`)
+4. Mostly the second (`mostly`)
+5. One idea on each storey (`apart`)
+
+**Storeys**
+
+1. All on the ground (`one-storey`)
+2. Storey on storey (`stacked`)
+3. Upper wings across the lower (`crossed`)
+4. Upper storey turned (`turned`)
+5. Upper storey slid along (`slid`)
+6. Lifted on columns (`raised`)
+7. Living room at the top (`upside`)
+8. A room above the roofs (`lookout`)
+9. Three storeys, each its own way (`three`)
+
+**Edge**
+
+1. Flush sides (`flush`)
+2. Rooms that step in and out (`staggered`)
+3. Bedrooms in a sawtooth (`sawtooth`)
+4. Pavilions joined by glass (`pavilions`)
+5. Wings that narrow (`telescope`)
+6. One room deep (`slender`)
+7. Rooms on both sides (`deep`)
+8. Broad wings (`broad`)
+
+**Inside**
+
+1. Living room at the end, in the garden (`garden-end`)
+2. Living room by the hall (`hearth-first`)
+3. Kitchen in the middle (`kitchen-heart`)
+4. One great room (`one-space`)
+5. Two living rooms apart (`split-living`)
+6. Through a library (`library-way`)
+7. Dining room in the bend (`long-table`)
+8. A studio of its own (`studio-wing`)
+
+**Roof**
+
+1. Floating plane (`plane`)
+2. Flat behind a parapet (`parapet`)
+3. Meadow roof (`meadow`)
+4. Roof that rises to the garden (`shed`)
+5. Row of north lights (`teeth`)
+6. Butterfly (`butterfly`)
+7. Long ridge (`ridge`)
+8. Wave (`wave`)
+9. Barrel vaults (`barrel`)
+10. Deep canopy (`canopy`)
+11. A peak over each room (`tents`)
+12. Creased plane (`crease`)
+
+**Openings**
+
+1. Open to the garden, shut to the street (`glass-side`)
+2. Glass all round (`all-glass`)
+3. Ribbon windows (`ribbon`)
+4. Tall slots (`slots`)
+5. Few and large windows (`frames`)
+6. Screened glass (`screens`)
+7. Heavy walls, deep openings (`solid`)
+
+**Walls**
+
+1. White render (`white`)
+2. Bare concrete (`board-concrete`)
+3. Timber boards (`larch`)
+4. Brick (`brickwork`)
+5. Stone (`rubble`)
+6. Dark metal (`black`)
+7. Limestone (`travertine`)
+8. Rammed earth (`earth`)
+9. Bronze sheet (`rust`)
+
 ## Examples
 
 Each is a recipe of the moves above. They study the idea of a work and are not models of it. Write `moves=like:ID`, or cross two with `moves=like:ID,like:ID`.
