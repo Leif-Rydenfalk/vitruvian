@@ -2590,7 +2590,7 @@ impl Masts {
         let mut fat: f64 = 0.0;
         let mut worst: f64 = 0.0;
         let mut pad: f64 = 0.0;
-        for p in self.list.iter_mut() {
+        for (i, p) in self.list.iter_mut().enumerate() {
             let top = p.top();
             let high = top - p.foot;
             let load = p.load();
@@ -2604,7 +2604,9 @@ impl Masts {
             // The footing: a pad in the ground, its top a little proud of it
             // so that the plate above never stands in water.
             // In a hall it lies under the tiles, where nobody trips on it.
-            let proud = if claim.exact { -0.05 } else { 0.09 };
+            // Where two meet they are poured one after the other, each a few
+            // millimetres lower than the last.
+            let proud = if claim.exact { -0.055 } else { 0.09 } - 0.003 * (i % 9) as f64;
             m.el(Kind::Footing, "flume footing");
             m.cube(Mat::Concrete, p.at.x - b * 0.5, p.at.y - b * 0.5, p.foot - deep,
                    p.at.x + b * 0.5, p.at.y + b * 0.5, p.foot + proud);
@@ -2892,7 +2894,7 @@ pub fn start_tub(m: &mut Model, at: V3, head: f64, k: &Kindly, lanes: usize, dec
     let ax = l.flat(l.l - 1.9, -(w + 0.68));
     let by = m.world(ax);
     // One attendant stands between two starts that lie close together.
-    if !m.spots.iter().any(|s| s.0 == "attendant" && dist2(s.1, by) < 1.3) {
+    if !m.spots.iter().any(|s| (s.0 == "attendant" && dist2(s.1, by) < 1.3) || (s.0 == "rafts" && dist2(s.1, by) < 1.5)) {
         m.el(Kind::Furniture, "attendant's place");
         m.cube(lk.deck, ax.x - 0.45, ax.y - 0.45, deck, ax.x + 0.45, ax.y + 0.45, deck + 0.14);
     }

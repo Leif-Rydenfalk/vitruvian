@@ -887,7 +887,7 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
             r = min(r, dist2(q, *at) - 9.0);
         }
         // Not across the way in from the street.
-        if squares.len() < 2 && r > 5.0 && !(abs(q.x) < 12.0 && q.y < -a * 0.55) && squares.iter().all(|o| dist2(*o, q) > 26.0) {
+        if squares.len() < 2 + size as usize && r > 5.0 && !(abs(q.x) < 12.0 && q.y < -a * 0.55) && squares.iter().all(|o| dist2(*o, q) > 26.0) {
             let mut y = -5.0;
             while y <= 5.0 {
                 let mut x = -5.0;
@@ -1903,13 +1903,14 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
     // between them all.
     let mut set: Vec<(V2, f64)> = busy.clone();
     let (mut huts, mut green) = (0, 0);
-    let mut big = [0usize, 1, 2];
-    if rng.chance(0.5) { big.swap(0, 1) }
-    if rng.chance(0.5) { big.swap(1, 2) }
-    for (q, b) in squares.iter().zip(big.iter()) {
-        let name = ["carousel", "stage", "little wheel"][*b];
+    let mut big = vec!["carousel", "stage", "little wheel", "machine to surf on", "wall to climb over a pool", "ropes from post to post", "bumping boats", "flying chairs", "ship that swings", "trampolines in the floor", "small golf with a windmill"];
+    for i in 0..big.len() {
+        let j = rng.below(big.len());
+        big.swap(i, j);
+    }
+    for (q, name) in squares.iter().zip(big.iter()) {
         for i in 0..THINGS.len() {
-            if THINGS[i].name == name && landing(q.x, q.y) < -6.0 {
+            if THINGS[i].name == *name && landing(q.x, q.y) < -6.0 {
                 things::put(m, &THINGS[i], p3(q.x, q.y, 0.0), angle(c1.y - q.y, c1.x - q.x) + PI * 0.5, &kit, rng);
                 set.push((*q, THINGS[i].r));
                 had[i] += 1;

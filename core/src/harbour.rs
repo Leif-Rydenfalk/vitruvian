@@ -1072,7 +1072,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let (tw, starts) = flume::tower(m, at, PI, 2, 3.36, 1.25, false, &lk, &mut claim, 5, rng);
     let mut tried = 0;
     let mut lost = flume::Tally::default();
-    for (k, fam) in [flume::Family::Body; 10].iter().chain([flume::Family::Tube, flume::Family::Body, flume::Family::Tube, flume::Family::Body, flume::Family::Tube, flume::Family::Body].iter()).copied().collect::<Vec<_>>().iter().enumerate() {
+    for (k, fam) in [flume::Family::Body; 24].iter().chain([flume::Family::Tube, flume::Family::Body, flume::Family::Tube, flume::Family::Body, flume::Family::Tube, flume::Family::Body].iter()).copied().collect::<Vec<_>>().iter().enumerate() {
         let high = starts.iter().fold(0.0, |v: f64, s| max(v, s.0.z));
         let top: Vec<V3> = starts.iter().filter(|s| s.0.z > high - 0.1).map(|s| s.0).collect();
         let from = top[(k + top.len() - 1) % top.len()];
@@ -1080,14 +1080,14 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             land: None,
             family: *fam,
             from,
-            head: rng.range(-0.7, 0.7) * (1.0 + k as f64 * 0.12),
+            head: rng.range(-0.7, 0.7) * (1.0 + min(k as f64, 24.0) * 0.09),
             ground: 0.0,
             room: 400.0,
             hold: 5.0,
             walls: Some((hx - 2.0, y1 - 2.0)),
             aim: Some(p2(hx - 9.0, h.yr() + h.glass * 0.5)),
             lanes: 1, docks: Vec::new() };
-        let (got, t) = flume::design(&ask, &claim, 10, rng, if k >= 10 { 0 } else { 1100 });
+        let (got, t) = flume::design(&ask, &claim, 10, rng, if k >= 24 { 0 } else { 1100 });
         tried += t.tried;
         for i in 0..14 {
             lost.lost[i] += t.lost[i];
@@ -1099,7 +1099,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
                 break;
             }
         }
-        if k == 15 {
+        if k == 29 {
             m.fact("Slide", format!("no line was found in {} tries: {}", tried, lost.losses()));
         }
     }

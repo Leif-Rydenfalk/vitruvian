@@ -236,6 +236,14 @@ This is the list we work through. A part is **in** when the generator draws it b
 234. Splash pads: a soft floor in bright rings with no standing water, under things that spray
 235. Beds of green with a kerb of stone, rocks, posts or mosaic, laid round the masts that stand close together
 236. Soft striped sleeves on the masts that stand alone
+237. Machine to surf on (machine to surf on)
+238. Wall to climb over a pool (wall to climb over a pool)
+239. Ropes from post to post (ropes from post to post)
+240. Bumping boats (bumping boats)
+241. Flying chairs (flying chairs)
+242. Ship that swings (ship that swings)
+243. Trampolines in the floor (trampolines in the floor)
+244. Small golf with a windmill (small golf with a windmill)
 
 ## Missing
 
@@ -249,15 +257,11 @@ This is the list we work through. A part is **in** when the generator draws it b
 157. Lift for rafts and for people who cannot climb
 158. Light effects inside tubes
 159. Wave machine and visible waves
-160. Surf machine
 161. Whirlpool
 162. Rapids
 163. Diving tower
-164. Climbing wall over water
 165. Zip line
-166. Rope course over the deck
 167. Sauna village
-168. Salt grotto
 170. Steam room
 171. Tiled dream corridor with pink light
 172. Painted wave arch over the way in
@@ -266,7 +270,6 @@ This is the list we work through. A part is **in** when the generator draws it b
 175. Theming that follows one story through the park
 176. Restaurant with a kitchen
 177. Shop
-178. First aid room
 179. Plant room with filters, sized by the water
 180. Balancing tanks
 181. Ventilation ducts sized by the wet surface

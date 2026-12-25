@@ -114,6 +114,15 @@ pub const THINGS: &[Thing] = &[
     t("wheelchair for the water", Deck, 0.8, 1.3, 2, water_chair),
     t("diver's helmet", Deck, 1.2, 2.4, 1, diver_helmet),
     t("yellow submarine", Deck, 2.4, 2.7, 1, submarine),
+    // the great pieces
+    t("machine to surf on", Deck, 4.6, 2.7, 1, surf_sheet),
+    t("wall to climb over a pool", Deck, 3.6, 5.1, 1, climb_wall),
+    t("ropes from post to post", Deck, 4.7, 7.0, 1, rope_course),
+    t("bumping boats", Deck, 4.5, 1.2, 1, bumper_boats),
+    t("flying chairs", Deck, 3.6, 7.8, 1, wave_swinger),
+    t("ship that swings", Deck, 4.3, 6.2, 1, swing_ship),
+    t("trampolines in the floor", Deck, 3.5, 0.4, 1, trampolines),
+    t("small golf with a windmill", Deck, 4.1, 3.4, 1, small_golf),
     // in the green
     t("rock with a waterfall", Green, 3.3, 4.6, 2, rock_fall), t("grotto", Green, 2.9, 3.2, 1, grotto), t("boulders", Green, 1.6, 1.8, 7, boulders),
     t("bamboo", Green, 1.5, 7.6, 7, bamboo), t("tree fern", Green, 1.7, 4.2, 7, tree_fern), t("pine", Green, 1.6, 7.0, 4, pine),
@@ -2697,6 +2706,242 @@ fn cascade(m: &mut Model, _: &[Mat; 3], rng: &mut Rng) {
             egg(m, Mat::Granite, p3(x0 + 0.3, e * w, z), p3(s * 1.2, s, s * 0.8));
         }
     }
+}
+
+// ------------------------------------------------------ the great pieces
+
+fn pow(x: f64, e: f64) -> f64 {
+    if x <= 0.0 { 0.0 } else { crate::bones::power(x, e) }
+}
+/// A sheet of water that runs up a slope, to surf on where one stands.
+fn surf_sheet(m: &mut Model, c: &[Mat; 3], rng: &mut Rng) {
+    let up = rng.range(1.5, 1.9);
+    let row = |x: f64, dz: f64| -> Vec<V3> {
+        (0..=16).map(|j| {
+            let t = j as f64 / 16.0;
+            let z = 0.62 + if t < 0.45 { -0.12 * sin(t / 0.45 * PI) } else { up * pow((t - 0.45) / 0.55, 1.6) };
+            p3(x, -3.4 + 6.6 * t, z + dz)
+        }).collect()
+    };
+    m.grid(Mat::Lagoon, &(0..=8).map(|i| row(2.6 - 5.2 * i as f64 / 8.0, 0.0)).collect(), false, 1);
+    m.grid(Mat::Pool, &(0..=8).map(|i| row(2.55 - 5.1 * i as f64 / 8.0, 0.07)).collect(), false, 1);
+    for e in [-1.0, 1.0] {
+        let r = row(e * 2.72, 0.0);
+        for j in 0..16 {
+            let (a, b) = (r[j], r[j + 1]);
+            m.quad(c[0], p3(a.x, a.y, 0.0), p3(b.x, b.y, 0.0), p3(b.x, b.y, b.z + 0.22), p3(a.x, a.y, a.z + 0.22));
+            m.quad(c[0], p3(a.x, a.y, a.z + 0.22), p3(b.x, b.y, b.z + 0.22), p3(b.x, b.y, 0.0), p3(a.x, a.y, 0.0));
+            m.limb(Mat::Rubber, p3(a.x, a.y, a.z + 0.22), p3(b.x, b.y, b.z + 0.22), 0.13, 0.13, 7);
+        }
+    }
+    // The nozzles it shoots from, the back that holds it up, the way in.
+    m.cube(c[1], -2.8, -4.1, 0.0, 2.8, -3.4, 0.86);
+    for i in 0..5 {
+        m.cube(Mat::DarkMetal, -2.4 + i as f64, -3.42, 0.62, -1.6 + i as f64, -3.36, 0.76);
+    }
+    m.cube(c[1], -2.8, 3.2, 0.0, 2.8, 4.0, 0.62 + up);
+    for i in 0..9 {
+        m.cube(Mat::Rubber, 2.85, 3.98 - 0.29 * (i as f64 + 1.0), 0.0, 3.75, 3.98 - 0.29 * i as f64, (0.62 + up) * (9 - i) as f64 / 9.0);
+    }
+    for x in [2.87, 3.73] {
+        m.limb(Mat::Chrome, p3(x, 3.9, 1.0 + 0.62 + up), p3(x, 1.45, 1.2), 0.025, 0.025, 6);
+        m.limb(Mat::Chrome, p3(x, 3.9, 0.0), p3(x, 3.9, 1.0 + 0.62 + up), 0.025, 0.025, 6);
+        m.limb(Mat::Chrome, p3(x, 1.45, 0.0), p3(x, 1.45, 1.2), 0.025, 0.025, 6);
+    }
+}
+/// A wall to climb that leans out over a round pool of its own.
+fn climb_wall(m: &mut Model, c: &[Mat; 3], rng: &mut Rng) {
+    m.tube(Mat::PoolTile, 0.0, -0.6, 2.2, 2.45, 0.0, 1.15, 36, 0.0, TAU);
+    m.tube(c[1], 0.0, -0.6, 2.15, 2.52, 1.15, 1.23, 36, 0.0, TAU);
+    m.drum(Mat::Pool, 0.0, -0.6, 2.2, 0.98, 1.0, 36);
+    let at = |u: f64, v: f64| p3(-1.6 + 3.2 * u, 1.0 - 0.75 * v + 0.12 * sin(u * 7.0 + v * 5.0), 1.0 + 3.9 * v);
+    let face: Vec<Vec<V3>> = (0..=9).map(|i| (0..=8).map(|j| at(j as f64 / 8.0, i as f64 / 9.0)).collect()).collect();
+    m.grid(c[0], &face, false, 0);
+    let back: Vec<Vec<V3>> = (0..=9).map(|i| (0..=8).map(|j| { let q = at(1.0 - j as f64 / 8.0, i as f64 / 9.0); p3(q.x, q.y + 0.16, q.z) }).collect()).collect();
+    m.grid(Mat::ShellWhite, &back, false, 0);
+    for _ in 0..34 {
+        let q = at(rng.range(0.06, 0.94), rng.range(0.04, 0.95));
+        egg(m, [Mat::Citrus, Mat::Lime, Mat::Coral, Mat::Violet, Mat::ShellWhite][rng.below(5)], p3(q.x, q.y - 0.04, q.z), p3(rng.range(0.05, 0.11), 0.07, rng.range(0.04, 0.08)));
+    }
+    for x in [-1.4, 0.0, 1.4] {
+        m.limb(Mat::Titanium, p3(x, 2.9, 0.0), p3(x, 0.42, 4.7), 0.08, 0.07, 9);
+        m.limb(Mat::Titanium, p3(x, 2.9, 0.0), p3(x, 1.0, 2.2), 0.06, 0.06, 8);
+    }
+    for i in 0..4 {
+        m.cube(Mat::Rubber, 2.4 + 0.28 * (3 - i) as f64 - 0.05, -1.0, 0.0, 2.68 + 0.28 * (3 - i) as f64, -0.2, 0.29 * (i as f64 + 1.0) - 0.02);
+    }
+}
+/// Platforms on posts with ropes, nets and planks between them.
+fn rope_course(m: &mut Model, c: &[Mat; 3], _: &mut Rng) {
+    let n = 6;
+    let spot = |k: usize| { let (x, y) = round(k % n, n, 3.7); p3(x, y, if k % 2 == 0 { 2.6 } else { 4.1 }) };
+    for k in 0..n {
+        let p = spot(k);
+        post(m, Mat::Timber, p.x, p.y, 0.0, 6.4, 0.15);
+        m.drum(Mat::Oak, p.x, p.y, 0.72, p.z - 0.08, p.z, 8);
+        for z in [0.5, 1.05] {
+            hoop(m, Mat::Linen, p3(p.x, p.y, p.z + z), 0.70, 0.018, true);
+        }
+        m.lathe(c[k % 3], p.x, p.y, &[(0.9, 6.2), (0.0, 6.9)], 8, 0.0, TAU, 0);
+        let q = spot(k + 1);
+        let d = unit(p3(q.x - p.x, q.y - p.y, 0.0));
+        let (a, b) = (p3(p.x + d.x * 0.7, p.y + d.y * 0.7, p.z), p3(q.x - d.x * 0.7, q.y - d.y * 0.7, q.z));
+        let side = p3(-d.y * 0.38, d.x * 0.38, 0.0);
+        for e in [-1.0, 1.0] {
+            let o = p3(side.x * e, side.y * e, 1.0);
+            rope(m, Mat::Linen, add(a, o), add(b, o), 0.10, 0.018);
+        }
+        match k % 3 {
+            0 => for i in 0..9 {
+                let t = (i as f64 + 0.5) / 9.0;
+                let q = p3(lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t) - 0.12 * 4.0 * t * (1.0 - t));
+                m.bar(Mat::Oak, sub(q, side), add(q, side), 0.18, 0.04);
+            },
+            1 => net(m, sub(a, side), add(a, side), add(b, side), sub(b, side), 8),
+            _ => for i in 0..6 {
+                let t = (i as f64 + 0.5) / 6.0;
+                let q = p3(lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t));
+                rope(m, Mat::Linen, p3(q.x, q.y, q.z + 0.92), q, 0.0, 0.015);
+                m.drum(c[i % 3], q.x, q.y, 0.17, q.z - 0.05, q.z, 12);
+            },
+        }
+    }
+    // Up to the first of them by a ladder.
+    let p = spot(0);
+    for e in [-0.25, 0.25] {
+        m.limb(Mat::Oak, p3(p.x + 0.72, p.y + e, 0.0), p3(p.x + 0.6, p.y + e, p.z + 0.9), 0.035, 0.035, 6);
+    }
+    for i in 1..9 {
+        let z = i as f64 * 0.29;
+        m.limb(Mat::Oak, p3(p.x + 0.70, p.y - 0.25, z), p3(p.x + 0.70, p.y + 0.25, z), 0.022, 0.022, 6);
+    }
+}
+/// A round pool where small boats bump into each other.
+fn bumper_boats(m: &mut Model, c: &[Mat; 3], rng: &mut Rng) {
+    m.tube(c[1], 0.0, 0.0, 4.0, 4.3, 0.0, 0.55, 40, 0.0, TAU);
+    m.tube(Mat::Rubber, 0.0, 0.0, 3.93, 4.36, 0.55, 0.65, 40, 0.0, TAU);
+    m.drum(Mat::PoolTile, 0.0, 0.0, 4.0, 0.0, 0.03, 40);
+    m.drum(Mat::Pool, 0.0, 0.0, 4.0, 0.40, 0.42, 40);
+    for k in 0..6 {
+        let (x, y) = if k == 0 { (0.3, 0.2) } else { round(k, 5, 2.55) };
+        let t = rng.range(0.0, TAU);
+        hoop(m, c[k % 3], p3(x, y, 0.55), 0.62, 0.21, true);
+        m.drum(Mat::ShellWhite, x, y, 0.5, 0.42, 0.52, 18);
+        m.lathe([Mat::Citrus, Mat::Lime, Mat::Coral][k % 3], x - 0.2 * cos(t), y - 0.2 * sin(t), &[(0.26, 0.5), (0.24, 0.72), (0.0, 0.72)], 12, 0.0, TAU, 1);
+        m.limb(Mat::DarkMetal, p3(x + 0.35 * cos(t), y + 0.35 * sin(t), 0.52), p3(x + 0.18 * cos(t), y + 0.18 * sin(t), 0.95), 0.03, 0.03, 6);
+        hoop(m, Mat::DarkMetal, p3(x + 0.16 * cos(t), y + 0.16 * sin(t), 0.96), 0.12, 0.018, true);
+    }
+}
+/// Seats on long chains that fly out as the crown turns.
+fn wave_swinger(m: &mut Model, c: &[Mat; 3], rng: &mut Rng) {
+    m.lathe(c[0], 0.0, 0.0, &[(1.3, 0.0), (1.25, 0.5), (0.7, 0.9), (0.42, 1.4), (0.42, 5.2), (0.9, 5.7)], 20, 0.0, TAU, 1);
+    let n = 16;
+    for k in 0..n {
+        let (a, b) = (k as f64 / n as f64 * TAU, (k as f64 + 1.0) / n as f64 * TAU);
+        let mat = if k % 2 == 0 { c[1] } else { Mat::ShellWhite };
+        let q = |t: f64, r: f64, z: f64| p3(r * cos(t), r * sin(t), z);
+        m.quad(mat, q(a, 2.9, 5.7), q(b, 2.9, 5.7), q(b, 0.5, 7.2), q(a, 0.5, 7.2));
+        m.quad(mat, q(b, 2.9, 5.7), q(a, 2.9, 5.7), q(a, 0.5, 5.6), q(b, 0.5, 5.6));
+        m.quad(c[2], q(a, 2.92, 5.35), q(b, 2.92, 5.35), q(b, 2.92, 5.85), q(a, 2.92, 5.85));
+        ball(m, Mat::Lamp, 2.96 * cos(a), 2.96 * sin(a), 5.6, 0.07);
+    }
+    ball(m, Mat::Gold, 0.0, 0.0, 7.35, 0.28);
+    let out = rng.range(0.1, 0.5);
+    for k in 0..n {
+        let a = (k as f64 + 0.5) / n as f64 * TAU;
+        let r = if k % 2 == 0 { 2.75 } else { 2.05 };
+        let (top, low) = (p3(r * cos(a), r * sin(a), 5.6), p3((r + out) * cos(a), (r + out) * sin(a), 1.35));
+        for e in [-0.2, 0.2] {
+            let o = p3(-sin(a) * e, cos(a) * e, 0.0);
+            m.limb(Mat::DarkMetal, add(top, o), add(low, o), 0.009, 0.009, 4);
+        }
+        egg(m, c[k % 3], p3(low.x, low.y, 0.85), p3(0.24, 0.24, 0.06));
+        for e in [-0.2, 0.2] {
+            m.limb(Mat::DarkMetal, p3(low.x - sin(a) * e, low.y + cos(a) * e, 1.35), p3(low.x - sin(a) * e, low.y + cos(a) * e, 0.85), 0.014, 0.014, 5);
+        }
+    }
+}
+/// A ship that swings between two frames.
+fn swing_ship(m: &mut Model, c: &[Mat; 3], rng: &mut Rng) {
+    let tip = rng.range(-0.35, 0.35);
+    let (hx, hz) = (0.0, 5.6);
+    for y in [-1.5, 1.5] {
+        for e in [-1.0, 1.0] {
+            m.limb(c[0], p3(e * 2.5, y * 1.12, 0.0), p3(0.0, y, hz + 0.1), 0.13, 0.11, 10);
+        }
+        m.limb(c[0], p3(-1.4, y * 1.07, 2.5), p3(1.4, y * 1.07, 2.5), 0.07, 0.07, 8);
+    }
+    m.limb(Mat::DarkMetal, p3(0.0, -1.65, hz), p3(0.0, 1.65, hz), 0.12, 0.12, 12);
+    // Everything on the ship is turned about the pin it hangs from.
+    let at = |x: f64, y: f64, z: f64| {
+        let (u, w) = (x - hx, z - hz);
+        p3(hx + u * cos(tip) - w * sin(tip), y, hz + u * sin(tip) + w * cos(tip))
+    };
+    let line = |t: f64| (4.0 * t, 1.15 + 1.35 * pow(abs(t), 2.4), 0.95 * root(max(1.0 - pow(abs(t), 3.0), 0.0)) + 0.06);
+    let mut hull = Vec::new();
+    for i in 0..=16 {
+        let t = -1.0 + i as f64 / 8.0;
+        let (x, z, w) = line(t);
+        let deep = 0.75 * (1.0 - 0.5 * abs(t));
+        hull.push(vec![at(x * 0.85, w, z), at(x * 0.82, w * 0.85, z - deep * 0.6), at(x * 0.8, 0.0, z - deep), at(x * 0.82, -w * 0.85, z - deep * 0.6), at(x * 0.85, -w, z)]);
+    }
+    m.grid(Mat::DarkTimber, &hull, false, 1);
+    let inner: Vec<Vec<V3>> = hull.iter().map(|r| vec![r[4], r[0]]).collect();
+    m.grid(Mat::Oak, &inner, false, 1);
+    for e in [-1.0, 1.0] {
+        for i in 0..16 {
+            let (p, q) = (hull[i][if e > 0.0 { 0 } else { 4 }], hull[i + 1][if e > 0.0 { 0 } else { 4 }]);
+            m.limb(Mat::Gold, p, q, 0.06, 0.06, 6);
+        }
+        for x in [-1.5, 1.5] {
+            m.limb(Mat::Titanium, at(x, e * 0.95, 1.35), at(0.0, e * 1.05, hz), 0.06, 0.06, 8);
+        }
+    }
+    for i in 0..7 {
+        let t = -0.72 + 0.24 * i as f64;
+        let (x, z, w) = line(t);
+        let q = at(x * 0.85, 0.0, z + 0.3);
+        m.cube(c[1], q.x - 0.18, -w + 0.15, q.z - 0.25, q.x + 0.18, w - 0.15, q.z);
+        m.cube(c[2], q.x - 0.05, -w + 0.15, q.z, q.x + 0.05, w - 0.15, q.z + 0.5);
+    }
+    m.cube(Mat::Rubber, -1.2, 1.9, 0.0, 1.2, 2.8, 0.35);
+}
+/// Beds one jumps on, let into the floor, with soft edges.
+fn trampolines(m: &mut Model, c: &[Mat; 3], _: &mut Rng) {
+    m.cube(c[1], -2.45, -2.45, 0.0, 2.45, 2.45, 0.10);
+    for i in 0..3 {
+        for j in 0..3 {
+            let (x, y) = (-1.55 + 1.55 * i as f64, -1.55 + 1.55 * j as f64);
+            m.cube(Mat::DarkMetal, x - 0.60, y - 0.60, 0.10, x + 0.60, y + 0.60, 0.112);
+            for (x0, y0, x1, y1) in [(-0.72, -0.72, 0.72, -0.58), (-0.72, 0.58, 0.72, 0.72), (-0.72, -0.58, -0.58, 0.58), (0.58, -0.58, 0.72, 0.58)] {
+                m.cube(c[if (i + j) % 2 == 0 { 0 } else { 2 }], x + x0, y + y0, 0.10, x + x1, y + y1, 0.16);
+            }
+        }
+    }
+}
+/// A hole of small golf with a windmill to play through.
+fn small_golf(m: &mut Model, c: &[Mat; 3], rng: &mut Rng) {
+    m.cube(Mat::Lime, -3.0, -0.8, 0.0, 1.4, 0.8, 0.05);
+    m.cube(Mat::Lime, 1.4, -0.8, 0.0, 3.0, 2.6, 0.05);
+    for (x0, y0, x1, y1) in [(-3.1, -0.9, 3.1, -0.8), (-3.1, 0.8, 1.4, 0.9), (-3.1, -0.8, -3.0, 0.8), (3.0, -0.8, 3.1, 2.6), (1.3, 0.9, 1.4, 2.6), (1.3, 2.6, 3.1, 2.7)] {
+        m.cube(Mat::RedPaint, x0, y0, 0.0, x1, y1, 0.16);
+    }
+    for y in [-0.55, 0.55] {
+        m.cube(Mat::ShellWhite, -0.55, y - 0.25, 0.05, 0.55, y + 0.25, 0.65);
+    }
+    m.lathe(Mat::ShellWhite, 0.0, 0.0, &[(0.85, 0.65), (0.55, 2.3)], 8, 0.0, TAU, 0);
+    m.lathe(c[0], 0.0, 0.0, &[(0.72, 2.3), (0.0, 3.0)], 8, 0.0, TAU, 0);
+    let t = rng.range(0.0, 1.5);
+    for k in 0..4 {
+        let a = t + k as f64 * PI * 0.5;
+        m.bar(Mat::Oak, p3(0.0, -0.78, 2.0), p3(1.3 * cos(a), -0.78, 2.0 + 1.3 * sin(a)), 0.05, 0.05);
+        m.bar(Mat::Linen, p3(0.35 * cos(a), -0.80, 2.0 + 0.35 * sin(a)), p3(1.28 * cos(a), -0.80, 2.0 + 1.28 * sin(a)), 0.02, 0.32);
+    }
+    m.drum(Mat::DarkMetal, 2.2, 1.9, 0.09, 0.05, 0.055, 14);
+    post(m, Mat::ShellWhite, 2.2, 1.9, 0.05, 1.5, 0.012);
+    m.tri(Mat::Coral, p3(2.2, 1.9, 1.5), p3(2.2, 1.9, 1.25), p3(2.55, 1.9, 1.38));
+    m.tri(Mat::Coral, p3(2.2, 1.9, 1.25), p3(2.2, 1.9, 1.5), p3(2.55, 1.9, 1.38));
+    ball(m, Mat::ShellWhite, -2.5, 0.1, 0.09, 0.04);
 }
 
 #[cfg(test)]
