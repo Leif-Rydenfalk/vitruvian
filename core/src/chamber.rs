@@ -308,9 +308,13 @@ pub fn special(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::
                 }
             });
             if name == "guard room" {
-                at_wall!(m, room, z, 1.9, 0.9, 0.5, false, Side::Corner, {
+                // The table has a bench on both long sides, so it stands off the
+                // wall by one of them.
+                at_wall!(m, room, z, 1.9, 1.9, 0.4, false, Side::Corner, {
+                    let at = m.seat(0.0, 0.5, 0.0, 0);
                     m.el(Kind::Furniture, "trestle table");
-                    dining(m, 1.9, 0.88, f, Look::Medieval, false, rng)
+                    dining(m, 1.9, 0.88, f, Look::Medieval, false, rng);
+                    m.frame = at;
                 });
                 at_wall!(m, room, z, 1.9, 0.75, 0.4, false, Side::Corner, {
                     m.el(Kind::Furniture, "cot");

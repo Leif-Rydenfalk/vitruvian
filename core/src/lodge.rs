@@ -260,7 +260,10 @@ fn clear_of(m: &Model, s: &Shell) -> Shell {
             floors.iter_mut().for_each(|f| f.lit[1].clear());
         }
     }
-    if s.back.is_some() || (wide(&s.r, s.door.1) && !wide(&r, s.door.1)) {
+    // The second stair keeps its place if there is still a room beside it.
+    let half = CELL / 2.0 + PART + 2.0;
+    let kept = s.back.map_or(true, |x| (r[0] <= s.r[0] || x - half >= r[0]) && (r[2] >= s.r[2] || x + half <= r[2]));
+    if !kept || (wide(&s.r, s.door.1) && !wide(&r, s.door.1)) {
         // The stair would have to move, and the holes for it are cut.
         return Shell { r: s.r, c: s.c, floors: s.floors.iter().map(|f| Floor { z: f.z, h: f.h, lit: f.lit.clone() }).collect(), wall: s.wall, trim: s.trim, door: s.door, back: s.back };
     }
