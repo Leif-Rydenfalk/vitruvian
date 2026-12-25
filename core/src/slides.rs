@@ -1630,7 +1630,7 @@ pub fn toilets(m: &mut Model, x0: f64, y0: f64, n: usize, z: f64, lk: &Look, rng
         m.cube(Mat::Ceramic, x0 + i as f64 * w + w * 0.32, y0 + 1.06, z, x0 + i as f64 * w + w * 0.68, y0 + 1.42, z + 0.4);
         m.cube(Mat::Ceramic, x0 + i as f64 * w + w * 0.3, y0 + 1.3, z + 0.4, x0 + i as f64 * w + w * 0.7, y0 + 1.44, z + 0.78);
     }
-    m.el(Kind::Furniture, "basins");
+    m.el(Kind::Furniture, "wall basins");
     for i in 0..max(1.0, (n as f64 * 0.6).floor()) as usize {
         let x = x0 + 0.3 + i as f64 * 0.8;
         m.cube(Mat::Ceramic, x, y0 - 1.3, z + 0.78, x + 0.6, y0 - 0.82, z + 0.88);
@@ -3853,6 +3853,10 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     }
     // A bench along the south side of the hall, where people wait.
     m.el(Kind::Furniture, "bench");
+    // Every piece set down in the hall takes its own number in the record
+    // of taken space, so that the next one keeps away from it rather than
+    // standing in it. One shared number lets them all pass through.
+    let mut tag = 70u16;
     let bn = max(2.0, (w / 3.2).floor()) as usize;
     let mut benches = 0;
     for i in 0..bn {
@@ -3867,18 +3871,19 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         if blocked {
             continue;
         }
+        // The bench takes its room before the loungers are laid out, so
+        // that nothing else is set down on top of it.
         benches += 1;
+        tag += 1;
+        claim.block(p3(x - 1.5, -hd + band + 0.5, 0.0), p3(x + 1.5, -hd + band + 1.8, 1.2), tag);
         m.cube(lk.trim, x - 1.1, -hd + band + 0.9, 0.42, x + 1.1, -hd + band + 1.35, 0.48);
         m.cube(lk.frame, x - 1.0, -hd + band + 0.96, 0.0, x - 0.92, -hd + band + 1.29, 0.42);
         m.cube(lk.frame, x + 0.92, -hd + band + 0.96, 0.0, x + 1.0, -hd + band + 1.29, 0.42);
     }
     // Planting, loungers and rocks wherever the floor would otherwise be
-    // bare. Each piece takes its own number in the record of taken space,
-    // so that the next one keeps away from it instead of standing in it.
     let mut plants = 0;
     let mut groups = 0;
     let mut rocks = 0;
-    let mut tag = 70u16;
     for _ in 0..300 {
         let x = rng.range(-hw + 1.6, hw - 1.6);
         let y = rng.range(-hd + band + 1.6, hd - 1.6);
@@ -4052,6 +4057,9 @@ pub fn baths_front(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people: u
     for i in 0..3 + rng.below(3) {
         let x = x0 + w - 2.4 - i as f64 * 1.4;
         m.el(Kind::Furniture, "foyer seat");
+        for q in [-0.24, 0.24] {
+            m.cube(lk.frame, x + q - 0.03, y0 + 0.74, 0.0, x + q + 0.03, y0 + 1.21, 0.42);
+        }
         m.cube(lk.trim, x - 0.3, y0 + 0.7, 0.42, x + 0.3, y0 + 1.25, 0.48);
         m.cube(lk.trim, x - 0.3, y0 + 1.18, 0.48, x + 0.3, y0 + 1.25, 0.92);
     }
@@ -4111,18 +4119,26 @@ pub fn baths_front(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people: u
                 m.cube(lk.frame, x + 1.3, cor_y + 2.4, 1.05, x + 1.45, y0 + band - 1.6, 1.11);
                 // Tables keep off the lane that runs from the door to the
                 // back of the room.
-                let tables = 3 + rng.below(5);
-                let lane = ww * 0.5;
-                for q in 0..tables {
-                    let side = if q % 2 == 0 { 1.0 } else { -1.0 };
-                    let tx = x + lane + side * (1.9 + (q / 2) as f64 * 0.1);
-                    let ty = cor_y + 2.9 + (q / 2) as f64 * 2.3;
-                    // A table reaches further than its top: the chairs round
-                    // it stand about 0.45 m clear on every side.
-                    if tx - 1.1 < x + 1.7 || tx + 1.1 > x + ww - 0.6 || ty + 1.4 > y0 + band - 0.6 {
-                        continue;
+                // The tables fill the floor beyond the counter, in as many
+                // rows and columns as fit with a chair's room round each. A
+                // table reaches about 0.45 m further than its top on every
+                // side, which is where the chairs go.
+                let reach = 1.1;
+                let x_from = x + 1.45 + reach + 0.3;
+                let x_to = x + ww - 0.6 - reach;
+                let y_from = cor_y + 3.0 + reach;
+                let y_to = y0 + band - 0.6 - reach;
+                let cols = max(0.0, ((x_to - x_from) / 2.3).floor() + 1.0) as usize;
+                let rows = max(0.0, ((y_to - y_from) / 2.3).floor() + 1.0) as usize;
+                let mut tables = 0;
+                for cq in 0..cols {
+                    for rq in 0..rows {
+                        if x_to < x_from || y_to < y_from {
+                            continue;
+                        }
+                        m.table(x_from + cq as f64 * 2.3, y_from + rq as f64 * 2.3, 0.0, 1.1, 0.8, 4);
+                        tables += 1;
                     }
-                    m.table(tx, ty, 0.0, 1.1, 0.8, 4);
                 }
                 said.push(format!("a cafe with {} tables", tables));
             }
