@@ -219,6 +219,24 @@ sorts! {
     "vase" "Vase" "Small" SMALL;
 }
 
+/// The larger of two counts. `math::max` works on lengths, not on counts.
+pub fn most(a: usize, b: usize) -> usize {
+    if a > b {
+        a
+    } else {
+        b
+    }
+}
+
+/// The smaller of two counts.
+pub fn least(a: usize, b: usize) -> usize {
+    if a < b {
+        a
+    } else {
+        b
+    }
+}
+
 pub fn sort_of(id: &str) -> Option<usize> {
     for i in 0..SORTS.len() {
         if SORTS[i].id == id {
@@ -856,7 +874,7 @@ fn case_spec(s: &mut Spec, look: Look, f: &Feel, rng: &mut Rng) {
             s.bays = max(1.0, ceil(s.w / rng.range(0.50, 0.70))) as usize;
             if id == "sliding-wardrobe" {
                 s.front = 6;
-                s.bays = max(2, s.bays.min(3));
+                s.bays = most(2, s.bays.min(3));
             }
             if id == "open-wardrobe" {
                 s.front = 5;
@@ -1018,8 +1036,8 @@ fn case_spec(s: &mut Spec, look: Look, f: &Feel, rng: &mut Rng) {
         }
         _ => {}
     }
-    s.tiers = max(1, s.tiers);
-    s.bays = max(1, s.bays);
+    s.tiers = most(1, s.tiers);
+    s.bays = most(1, s.bays);
     let _ = look;
 }
 
@@ -1122,8 +1140,8 @@ fn fitting_spec(s: &mut Spec, look: Look, f: &Feel, rng: &mut Rng) {
         _ => {}
     }
     s.body = if modernish(look) { f.metal } else { Mat::Ceramic };
-    s.bays = max(1, s.bays);
-    s.tiers = max(1, s.tiers);
+    s.bays = most(1, s.bays);
+    s.tiers = most(1, s.tiers);
 }
 
 /// Lamps. Each has a real light opening and a shielding angle, so that the
@@ -1208,7 +1226,7 @@ fn lamp_spec(s: &mut Spec, look: Look, f: &Feel, rng: &mut Rng) {
         }
         _ => {}
     }
-    s.bays = max(1, s.bays);
+    s.bays = most(1, s.bays);
 }
 
 fn soft_spec(s: &mut Spec, look: Look, f: &Feel, rng: &mut Rng) {
@@ -1246,7 +1264,7 @@ fn soft_spec(s: &mut Spec, look: Look, f: &Feel, rng: &mut Rng) {
         }
     }
     let _ = (look, f);
-    s.bays = max(1, s.bays);
+    s.bays = most(1, s.bays);
 }
 
 fn small_spec(s: &mut Spec, look: Look, f: &Feel, rng: &mut Rng) {
@@ -1347,8 +1365,8 @@ fn small_spec(s: &mut Spec, look: Look, f: &Feel, rng: &mut Rng) {
         _ => {}
     }
     let _ = (look, f);
-    s.bays = max(1, s.bays);
-    s.tiers = max(1, s.tiers);
+    s.bays = most(1, s.bays);
+    s.tiers = most(1, s.tiers);
 }
 
 // --------------------------------------------------------------- the parts
@@ -1383,7 +1401,7 @@ fn cushion(m: &mut Model, s: &Spec, mat: Mat, a: V3, b: V3, tuft: usize) {
     }
     if tuft > 0 {
         let cols = max(1.0, root(tuft as f64)) as usize;
-        let rows = max(1, tuft / max(1, cols));
+        let rows = most(1, tuft / most(1, cols));
         for i in 0..cols {
             for j in 0..rows {
                 let x = lerp(a.x + r, b.x - r, (i as f64 + 0.5) / cols as f64);
@@ -1532,7 +1550,7 @@ fn front_panel(m: &mut Model, s: &Spec, mat: Mat, x0: f64, z0: f64, x1: f64, z1:
             m.cube(mat, x1 - e * 0.7, y, z0, x1, y + t, z1);
             let n = max(2.0, ((z1 - z0) / 0.065).floor()) as usize;
             for i in 0..n {
-                let z = lerp(z0 + 0.012, z1 - 0.012, i as f64 / max(1, n - 1) as f64);
+                let z = lerp(z0 + 0.012, z1 - 0.012, i as f64 / most(1, n - 1) as f64);
                 m.bar(mat, p3(x0 + e * 0.5, y + t * 0.5, z + 0.012), p3(x1 - e * 0.5, y + t * 0.5, z - 0.004), (z1 - z0) / n as f64 * 0.7, t);
             }
         }
@@ -1571,7 +1589,7 @@ fn front_panel(m: &mut Model, s: &Spec, mat: Mat, x0: f64, z0: f64, x1: f64, z1:
 fn slats(m: &mut Model, mat: Mat, x0: f64, x1: f64, y0: f64, y1: f64, z: f64, t: f64) {
     let n = max(6.0, ((y1 - y0) / 0.09).floor()) as usize;
     for i in 0..n {
-        let y = lerp(y0, y1 - 0.06, i as f64 / max(1, n - 1) as f64);
+        let y = lerp(y0, y1 - 0.06, i as f64 / most(1, n - 1) as f64);
         m.cube(mat, x0, y, z - t, x1, y + 0.058, z);
     }
 }
@@ -1674,7 +1692,7 @@ fn lounge_run(m: &mut Model, s: &Spec, f: &Feel, look: Look, w: f64, d: f64, hea
                 }
                 let n = max(3.0, ((s.back_z - s.seat_z) / 0.09).floor()) as usize;
                 for i in 0..n {
-                    let z = lerp(s.seat_z + 0.06, s.back_z - 0.03, i as f64 / max(1, n - 1) as f64);
+                    let z = lerp(s.seat_z + 0.06, s.back_z - 0.03, i as f64 / most(1, n - 1) as f64);
                     let y = lerp(bt + off, bt, smooth((z - deck) / max(s.back_z - deck, 0.01)));
                     m.cube(s.body, x0, y * 0.5, z, x1, y, z + 0.055);
                 }
@@ -1683,7 +1701,7 @@ fn lounge_run(m: &mut Model, s: &Spec, f: &Feel, look: Look, w: f64, d: f64, hea
             _ => {
                 // Loose cushions, one to a place.
                 m.cube(s.trim, x0, 0.0, foot, x1, bt, s.back_z - 0.04);
-                let n = max(1, places);
+                let n = most(1, places);
                 for i in 0..n {
                     let (a, b) = (lerp(x0, x1, i as f64 / n as f64), lerp(x0, x1, (i + 1) as f64 / n as f64));
                     cushion(
@@ -1775,7 +1793,7 @@ fn lounge_run(m: &mut Model, s: &Spec, f: &Feel, look: Look, w: f64, d: f64, hea
                 m.cube(s.body, x, bt + 0.03, top - 0.03, x + aw, d - 0.03, top);
                 let n = max(3.0, ((d - bt) / 0.05).floor()) as usize;
                 for i in 0..n {
-                    let y = lerp(bt + 0.05, d - 0.07, i as f64 / max(1, n - 1) as f64);
+                    let y = lerp(bt + 0.05, d - 0.07, i as f64 / most(1, n - 1) as f64);
                     m.bar(Mat::Crop, p3(x + aw * 0.5, y, deck), p3(x + aw * 0.5, y, top - 0.03), 0.006, 0.006);
                 }
             }
@@ -1787,11 +1805,11 @@ fn lounge_run(m: &mut Model, s: &Spec, f: &Feel, look: Look, w: f64, d: f64, hea
     }
     // The seat cushions, one to a place, sagging where they are sat on.
     let (a0, a1) = (if head { aw } else { 0.0 }, w - if tail { aw } else { 0.0 });
-    let n = max(1, places);
+    let n = most(1, places);
     let front = d;
     for i in 0..n {
         let (a, b) = (lerp(a0, a1, i as f64 / n as f64), lerp(a0, a1, (i + 1) as f64 / n as f64));
-        cushion(m, s, mat, p3(a + 0.008, bt + off * 0.6, deck - 0.04), p3(b - 0.008, front, s.seat_z), max(0, s.tuft / 4));
+        cushion(m, s, mat, p3(a + 0.008, bt + off * 0.6, deck - 0.04), p3(b - 0.008, front, s.seat_z), most(0, s.tuft / 4));
     }
     // Scatter cushions, where there is a back to lean them on.
     if back && s.back_z > s.seat_z + 0.2 {
@@ -1821,14 +1839,14 @@ fn draw_lounge(m: &mut Model, s: &Spec, f: &Feel, look: Look) {
             let rd = min(deep, s.d - 0.4);
             let run = max(1.0, s.d - rd);
             if s.plan == 2 {
-                lounge_run(m, s, f, look, s.w, rd, true, false, true, max(1, s.places / 2));
+                lounge_run(m, s, f, look, s.w, rd, true, false, true, most(1, s.places / 2));
                 let g = m.seat(s.w, 0.0, 0.0, 1);
-                lounge_run(m, s, f, look, run + rd, rd, false, true, true, max(1, s.places - s.places / 2));
+                lounge_run(m, s, f, look, run + rd, rd, false, true, true, most(1, s.places - s.places / 2));
                 m.frame = g;
             } else {
-                lounge_run(m, s, f, look, s.w, rd, false, true, true, max(1, s.places / 2));
+                lounge_run(m, s, f, look, s.w, rd, false, true, true, most(1, s.places / 2));
                 let g = m.seat(0.0, s.d, 0.0, 3);
-                lounge_run(m, s, f, look, run + rd, rd, true, false, true, max(1, s.places - s.places / 2));
+                lounge_run(m, s, f, look, run + rd, rd, true, false, true, most(1, s.places - s.places / 2));
                 m.frame = g;
             }
         }
@@ -1836,12 +1854,12 @@ fn draw_lounge(m: &mut Model, s: &Spec, f: &Feel, look: Look) {
             // A U: a back run and two returns.
             let rd = min(deep, s.d * 0.45);
             let run = max(0.8, s.d - rd);
-            lounge_run(m, s, f, look, s.w, rd, false, false, true, max(1, s.places / 2));
+            lounge_run(m, s, f, look, s.w, rd, false, false, true, most(1, s.places / 2));
             let g = m.seat(s.w, 0.0, 0.0, 1);
-            lounge_run(m, s, f, look, run + rd, rd, false, true, true, max(1, s.places / 4));
+            lounge_run(m, s, f, look, run + rd, rd, false, true, true, most(1, s.places / 4));
             m.frame = g;
             let g = m.seat(0.0, s.d, 0.0, 3);
-            lounge_run(m, s, f, look, run + rd, rd, false, true, true, max(1, s.places / 4));
+            lounge_run(m, s, f, look, run + rd, rd, false, true, true, most(1, s.places / 4));
             m.frame = g;
         }
         4 => {
@@ -1884,7 +1902,7 @@ fn draw_lounge(m: &mut Model, s: &Spec, f: &Feel, look: Look) {
                 m.grid(mat, &g, false, 0);
             }
             // Cushions along the arc, on the deck and against the back.
-            let places = max(2, s.places);
+            let places = most(2, s.places);
             for i in 0..places {
                 let t = (i as f64 + 0.5) / places as f64;
                 let c = point(t, rr_back - deep * 0.5, deck);
@@ -1902,7 +1920,7 @@ fn draw_lounge(m: &mut Model, s: &Spec, f: &Feel, look: Look) {
             // A daybed: a back along one long side and an arm at the head.
             let back = s.back_z > s.seat_z + 0.12;
             let g = m.seat(0.0, 0.0, 0.0, 1);
-            lounge_run(m, s, f, look, s.d, s.w, true, false, back, max(2, s.places + 1));
+            lounge_run(m, s, f, look, s.d, s.w, true, false, back, most(2, s.places + 1));
             m.frame = g;
         }
         8 => {
@@ -1926,7 +1944,7 @@ fn draw_lounge(m: &mut Model, s: &Spec, f: &Feel, look: Look) {
             lounge_run(m, s, f, look, s.w, s.d, s.arm != 0, s.arm != 0, s.back_z > s.seat_z + 0.1, s.places);
             if s.plan == 6 {
                 // A modular sofa shows the gap between its parts.
-                let n = max(2, s.places);
+                let n = most(2, s.places);
                 for i in 1..n {
                     let x = s.w * i as f64 / n as f64;
                     m.cube(s.trim, x - 0.006, 0.0, s.seat_z - 0.16, x + 0.006, s.d, s.seat_z + 0.02);
@@ -2125,7 +2143,7 @@ fn draw_hard(m: &mut Model, s: &Spec, f: &Feel, look: Look) {
             // Slats or ladder rails across the back.
             let n = if s.back == 7 { 3 + s.mark as usize % 2 } else { max(4.0, ((s.back_z - seat) / 0.085).floor()) as usize };
             for i in 0..n {
-                let z = lerp(seat + 0.14, s.back_z - 0.05, i as f64 / max(1, n - 1) as f64);
+                let z = lerp(seat + 0.14, s.back_z - 0.05, i as f64 / most(1, n - 1) as f64);
                 let bow = if s.back == 7 { 0.014 } else { 0.0 };
                 m.cube(wood, sx0 + t, y(z) - bow, z, sx1, y(z) + bt * 0.75, z + if s.back == 7 { 0.062 } else { 0.05 });
             }
@@ -2134,7 +2152,7 @@ fn draw_hard(m: &mut Model, s: &Spec, f: &Feel, look: Look) {
             // Spindles between the seat and a bowed top rail.
             let n = 4 + s.mark as usize % 4;
             for i in 0..n {
-                let x = lerp(sx0 + t * 1.4, sx1 - t * 0.2, i as f64 / max(1, n - 1) as f64);
+                let x = lerp(sx0 + t * 1.4, sx1 - t * 0.2, i as f64 / most(1, n - 1) as f64);
                 m.lathe(wood, x, y(seat + 0.2), &[(0.013, seat), (0.019, seat + (s.back_z - seat) * 0.4), (0.011, s.back_z - 0.07)], 6, 0.0, TAU, 1);
             }
             m.bar(wood, p3(sx0, y(s.back_z) - 0.004, s.back_z - 0.035), p3(sx1 + t, y(s.back_z) - 0.004, s.back_z - 0.035), bt * 0.9, 0.07);
@@ -2144,12 +2162,12 @@ fn draw_hard(m: &mut Model, s: &Spec, f: &Feel, look: Look) {
             m.cube(wood, sx0 + t, y(s.back_z) - 0.004, s.back_z - 0.055, sx1, y(s.back_z) + bt * 0.7, s.back_z);
             let n = max(4.0, ((sx1 - sx0) / 0.04).floor()) as usize;
             for i in 0..n {
-                let x = lerp(sx0 + t, sx1, i as f64 / max(1, n - 1) as f64);
+                let x = lerp(sx0 + t, sx1, i as f64 / most(1, n - 1) as f64);
                 m.bar(Mat::Crop, p3(x, y(seat + 0.16) + bt * 0.3, seat + 0.14), p3(x, y(s.back_z) + bt * 0.3, s.back_z - 0.05), 0.006, 0.006);
             }
             let r = max(3.0, ((s.back_z - seat - 0.2) / 0.04).floor()) as usize;
             for i in 0..r {
-                let z = lerp(seat + 0.16, s.back_z - 0.06, i as f64 / max(1, r - 1) as f64);
+                let z = lerp(seat + 0.16, s.back_z - 0.06, i as f64 / most(1, r - 1) as f64);
                 m.bar(Mat::Crop, p3(sx0 + t, y(z) + bt * 0.3, z), p3(sx1, y(z) + bt * 0.3, z), 0.006, 0.006);
             }
         }
@@ -2181,7 +2199,7 @@ fn draw_hard(m: &mut Model, s: &Spec, f: &Feel, look: Look) {
             }
         }
         3 => {
-            cushion(m, s, s.cloth, p3(sx0 + t, y(s.back_z) - 0.01, seat + 0.1), p3(sx1, y(seat + 0.1) + bt * 1.1, s.back_z - 0.03), max(4, s.tuft / 2));
+            cushion(m, s, s.cloth, p3(sx0 + t, y(s.back_z) - 0.01, seat + 0.1), p3(sx1, y(seat + 0.1) + bt * 1.1, s.back_z - 0.03), most(4, s.tuft / 2));
         }
         _ => {
             cushion(m, s, s.cloth, p3(sx0 + t, y(s.back_z) - 0.01, seat + 0.1), p3(sx1, y(seat + 0.1) + bt, s.back_z - 0.03), 0);
@@ -2364,7 +2382,7 @@ fn draw_table(m: &mut Model, s: &Spec, f: &Feel, look: Look, rng: &mut Rng) {
             // A slatted top, which lets the rain through.
             let n = max(4.0, (d / 0.1).floor()) as usize;
             for i in 0..n {
-                let y = lerp(0.01, d - 0.09, i as f64 / max(1, n - 1) as f64);
+                let y = lerp(0.01, d - 0.09, i as f64 / most(1, n - 1) as f64);
                 m.cube(s.body, 0.01, y, h, w - 0.01, y + 0.08, h + 0.012);
             }
         }
@@ -2413,7 +2431,7 @@ fn draw_bed(m: &mut Model, s: &Spec, f: &Feel, look: Look, rng: &mut Rng) {
         for (a, b, along) in [(0.06, w - 0.06, true), (0.06, l - 0.06, false)] {
             let n = max(5.0, ((b - a) / 0.065).floor()) as usize;
             for i in 0..n {
-                let u = lerp(a, b, i as f64 / max(1, n - 1) as f64);
+                let u = lerp(a, b, i as f64 / most(1, n - 1) as f64);
                 if along {
                     for y in [0.025, l - 0.025] {
                         m.lathe(mat, u, y, &[(bar, base), (bar, s.h - 0.06)], 6, 0.0, TAU, 2);
@@ -2447,7 +2465,7 @@ fn draw_bed(m: &mut Model, s: &Spec, f: &Feel, look: Look, rng: &mut Rng) {
     if hh > 0.08 && id != "guest-bed" && id != "loft-bed" {
         match s.back {
             1 | 2 | 3 | 4 => {
-                cushion(m, s, s.cloth, p3(0.0, 0.0, base - 0.08), p3(w, head_t + 0.06, s.back_z), if s.back == 3 { max(6, s.tuft) } else { 0 });
+                cushion(m, s, s.cloth, p3(0.0, 0.0, base - 0.08), p3(w, head_t + 0.06, s.back_z), if s.back == 3 { most(6, s.tuft) } else { 0 });
             }
             5 => {
                 // A slatted head between two posts.
@@ -2456,7 +2474,7 @@ fn draw_bed(m: &mut Model, s: &Spec, f: &Feel, look: Look, rng: &mut Rng) {
                 }
                 let n = max(3.0, (hh / 0.11).floor()) as usize;
                 for i in 0..n {
-                    let z = lerp(base + 0.06, s.back_z - 0.06, i as f64 / max(1, n - 1) as f64);
+                    let z = lerp(base + 0.06, s.back_z - 0.06, i as f64 / most(1, n - 1) as f64);
                     m.cube(mat, 0.06, 0.02, z, w - 0.06, head_t * 0.8, z + 0.07);
                 }
             }
@@ -2531,7 +2549,7 @@ fn draw_bed(m: &mut Model, s: &Spec, f: &Feel, look: Look, rng: &mut Rng) {
         }
         let n = max(3.0, (up / 0.28).floor()) as usize;
         for i in 0..n {
-            let z = lerp(0.28, up - 0.05, i as f64 / max(1, n - 1) as f64);
+            let z = lerp(0.28, up - 0.05, i as f64 / most(1, n - 1) as f64);
             m.cube(mat, w * 0.2, l, z, w * 0.6 + 0.045, l + 0.045, z + 0.035);
         }
     }
@@ -2545,7 +2563,7 @@ fn draw_bed(m: &mut Model, s: &Spec, f: &Feel, look: Look, rng: &mut Rng) {
         }
         let n = max(4.0, (mt / 0.28).floor()) as usize;
         for i in 0..n {
-            let z = lerp(0.28, mt - 0.08, i as f64 / max(1, n - 1) as f64);
+            let z = lerp(0.28, mt - 0.08, i as f64 / most(1, n - 1) as f64);
             m.cube(mat, w * 0.2, l, z, w * 0.72, l + 0.045, z + 0.035);
         }
     }
@@ -2640,7 +2658,7 @@ fn draw_case(m: &mut Model, s: &Spec, f: &Feel, look: Look, rng: &mut Rng) {
                     m.bar(s.metal, p3(a, d * 0.45, h * 0.74), p3(b, d * 0.45, h * 0.74), 0.026, 0.026);
                     let k = max(3.0, ((b - a) / 0.05).floor()) as usize;
                     for q in 0..k {
-                        let x = lerp(a + 0.04, b - 0.04, q as f64 / max(1, k - 1) as f64);
+                        let x = lerp(a + 0.04, b - 0.04, q as f64 / most(1, k - 1) as f64);
                         m.bar(s.metal, p3(x, d * 0.45, h * 0.74), p3(x, d * 0.45, h * 0.74 - 0.05), 0.006, 0.006);
                         m.cube(s.cloth, x - 0.016, d * 0.2, h * 0.3, x + 0.016, d * 0.8, h * 0.74 - 0.05);
                     }
@@ -2790,7 +2808,7 @@ fn draw_case(m: &mut Model, s: &Spec, f: &Feel, look: Look, rng: &mut Rng) {
                 m.bar(mat, p3(x + 0.025, d - lean - 0.02, 0.0), p3(x + 0.025, d - lean - 0.02 - lean, h), 0.05, 0.05);
             }
             for k in 0..s.tiers {
-                let tv = k as f64 / max(1, s.tiers - 1) as f64;
+                let tv = k as f64 / most(1, s.tiers - 1) as f64;
                 let z = lerp(0.2, h - 0.12, tv);
                 let dd = lerp(d, d * 0.45, tv);
                 shelf(m, mat, 0.0, d - lean * tv - dd, w, d - lean * tv, z, 0.02);
@@ -3000,7 +3018,7 @@ fn draw_case(m: &mut Model, s: &Spec, f: &Feel, look: Look, rng: &mut Rng) {
             // A tall unit: a larder, or a housing for an oven.
             carcase(m, s, f, mat, w, d, h, 0.12);
             let split = if s.mark == 22 && s.bays > 1 { 0.5 } else { 1.0 };
-            let n = max(1, s.bays);
+            let n = most(1, s.bays);
             for i in 0..n {
                 let (a, b) = (lerp(t, w - t, i as f64 / n as f64), lerp(t, w - t, (i + 1) as f64 / n as f64));
                 front_panel(m, s, mat, a + 0.004, 0.14, b - 0.004, h * split - 0.01, d, s.panel, look);
@@ -3014,7 +3032,7 @@ fn draw_case(m: &mut Model, s: &Spec, f: &Feel, look: Look, rng: &mut Rng) {
         _ => {
             // A plain case with a front and a top: filing, laundry, the rest.
             carcase(m, s, f, mat, w, d, h - t, plinth);
-            let n = max(1, s.tiers);
+            let n = most(1, s.tiers);
             for k in 0..n {
                 let (z0, z1) = (lerp(plinth + t, h - t * 2.0, k as f64 / n as f64), lerp(plinth + t, h - t * 2.0, (k + 1) as f64 / n as f64));
                 drawer(m, s, mat, t + 0.005, w - t - 0.005, z0 + 0.005, z1 - 0.005, d, look);
@@ -3375,7 +3393,7 @@ fn draw_fitting(m: &mut Model, s: &Spec, f: &Feel, look: Look, rng: &mut Rng) {
                 m.cube(Mat::Chrome, x, 0.0, 0.0, x + 0.03, d * 0.5, h);
             }
             for k in 0..s.tiers {
-                let z = lerp(0.04, h - 0.04, k as f64 / max(1, s.tiers - 1) as f64);
+                let z = lerp(0.04, h - 0.04, k as f64 / most(1, s.tiers - 1) as f64);
                 m.bar(Mat::Chrome, p3(0.015, d * 0.3, z), p3(w - 0.015, d * 0.3, z), 0.016, 0.016);
             }
             if s.mark % 2 == 0 {
@@ -3384,7 +3402,7 @@ fn draw_fitting(m: &mut Model, s: &Spec, f: &Feel, look: Look, rng: &mut Rng) {
         }
         "radiator" => {
             for i in 0..s.bays {
-                let x = lerp(0.01, w - 0.04, i as f64 / max(1, s.bays - 1) as f64);
+                let x = lerp(0.01, w - 0.04, i as f64 / most(1, s.bays - 1) as f64);
                 m.lathe(s.body, x + 0.015, d * 0.5, &[(0.016, 0.03), (0.022, h * 0.1), (0.022, h * 0.9), (0.016, h)], 8, 0.0, TAU, 1);
             }
             m.cube(s.body, 0.0, d * 0.3, 0.0, w, d * 0.7, 0.035);
@@ -3523,7 +3541,7 @@ fn draw_lamp(m: &mut Model, s: &Spec, f: &Feel, look: Look, rng: &mut Rng) {
             m.lathe(mt, cx, cy, &[(0.02, h - 0.2), (body, h - 0.3), (body * 1.1, h * 0.5), (body * 0.6, h * 0.3), (0.0, h * 0.2)], 14, 0.0, TAU, 1);
             for tier in 0..s.tiers {
                 let tv = if s.tiers == 1 { 0.0 } else { tier as f64 / (s.tiers - 1) as f64 };
-                let arms = max(3, s.bays - 2 * tier);
+                let arms = most(3, s.bays - 2 * tier);
                 let reach = w * 0.5 * lerp(1.0, 0.55, tv);
                 let z = h * lerp(0.42, 0.72, tv);
                 for k in 0..arms {
@@ -3744,7 +3762,7 @@ fn draw_lamp(m: &mut Model, s: &Spec, f: &Feel, look: Look, rng: &mut Rng) {
         "paper-lantern" => {
             // A sphere of ribs with paper over them.
             let r = w * 0.5;
-            let n = max(5, s.bays);
+            let n = most(5, s.bays);
             let mut g: Vec<Vec<V3>> = Vec::new();
             for j in 0..n {
                 let a = PI * (0.08 + 0.84 * j as f64 / (n - 1) as f64);
@@ -3879,10 +3897,10 @@ fn draw_soft(m: &mut Model, s: &Spec, f: &Feel, look: Look, rng: &mut Rng) {
             }
             for k in 0..2 {
                 let (a, b) = if k == 0 { (0.0, w * 0.3) } else { (w * 0.7, w) };
-                crate::furnish::drape(m, s.cloth, p3(a, d * 0.5, 0.02), p3(b, d * 0.5, 0.02), head - 0.06, max(3, s.bays / 3), 0.045);
+                crate::furnish::drape(m, s.cloth, p3(a, d * 0.5, 0.02), p3(b, d * 0.5, 0.02), head - 0.06, most(3, s.bays / 3), 0.045);
             }
             // A sheer behind, which lets the light through.
-            crate::furnish::drape(m, Mat::Linen, p3(0.0, d * 0.2, 0.05), p3(w, d * 0.2, 0.05), head - 0.1, max(5, s.bays), 0.015);
+            crate::furnish::drape(m, Mat::Linen, p3(0.0, d * 0.2, 0.05), p3(w, d * 0.2, 0.05), head - 0.1, most(5, s.bays), 0.015);
         }
         "blind" => {
             match s.mark % 3 {
@@ -4068,8 +4086,8 @@ fn draw_small(m: &mut Model, s: &Spec, f: &Feel, look: Look, rng: &mut Rng) {
                 m.bar(s.metal, p3(x + 0.012, d - 0.02, 0.0), p3(x + 0.012, d * 0.6, h), 0.025, 0.025);
             }
             for k in 0..s.tiers {
-                let z = lerp(h * 0.3, h - 0.04, k as f64 / max(1, s.tiers - 1) as f64);
-                let y = lerp(d * 0.4, d * 0.5, k as f64 / max(1, s.tiers - 1) as f64);
+                let z = lerp(h * 0.3, h - 0.04, k as f64 / most(1, s.tiers - 1) as f64);
+                let y = lerp(d * 0.4, d * 0.5, k as f64 / most(1, s.tiers - 1) as f64);
                 m.bar(s.metal, p3(0.0, y, z), p3(w, y, z), 0.01, 0.01);
                 if k % 2 == 0 {
                     crate::furnish::drape(m, Mat::Linen, p3(w * 0.15, y, z - 0.35), p3(w * 0.6, y, z - 0.35), 0.35, 3, 0.02);

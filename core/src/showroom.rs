@@ -7,7 +7,7 @@
 use crate::furnish::{feel, Look};
 use crate::math::*;
 use crate::model::*;
-use crate::things::{self, Spec, SORTS};
+use crate::things::{self, most, Spec, SORTS};
 
 /// The looks a sheet walks through, so that one picture shows the whole
 /// range and not one style twenty four times over.
@@ -49,7 +49,7 @@ fn asked(parts: &str) -> (Vec<usize>, usize) {
         } else if let Some(k) = things::sort_of(id) {
             out.push(k);
         }
-        count = max(count, n);
+        count = most(count, n);
     }
     if out.is_empty() {
         out.push(things::kind_of("sofa"));

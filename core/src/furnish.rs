@@ -2633,12 +2633,12 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
                 let si = limit(area / 14.0, 1.4, 3.0);
                 if name == "great room" || name == "common room" || name == "ballroom" {
                     if let Some((x, y)) = room.middle(si, 1.0, 0.76) {
-                        let k = m.mark();
+                        let kept = m.mark();
                         let fr = m.seat(x, y, z, 0);
                         dining(m, si, 1.0, f, look, true, rng);
                         m.frame = fr;
                         m.check("furnish.route", 0.76, 0.3, false);
-                        room.settle(m, &k, 0.0, 0);
+                        room.settle(m, &kept, 0.0, 0);
                     }
                 }
                 if by_wall!(m, room, z, w, 1.02, 0.85, false, Side::Middle, sofa(m, w, f, look)).is_some() && (name == "common room" || name == "drawing room") {
@@ -2682,11 +2682,11 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
                 spot = room.middle(a, b, 0.5);
             }
             if let Some((x, y)) = spot {
-                let k = m.mark();
+                let kept = m.mark();
                 let fr = m.seat(if turn { x + 0.98 } else { x }, y, z, if turn { 1 } else { 0 });
                 dining(m, l, 0.98, f, look, true, rng);
                 m.frame = fr;
-                room.settle(m, &k, 0.0, 0);
+                room.settle(m, &kept, 0.0, 0);
             }
             by_wall!(m, room, z, 1.5, 0.5, 0.45, false, Side::Middle, sideboard(m, 1.5, f, look, rng));
             if area > 16.0 && rich > 0.45 {
@@ -2713,18 +2713,18 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
             let (a, b) = if turn { (1.2, w) } else { (w, 1.2) };
             if area > 11.0 {
                 if let Some((x, y)) = room.middle(a, b, 0.98) {
-                    let k = m.mark();
+                    let kept = m.mark();
                     let fr = m.seat(if turn { x + 1.2 } else { x }, y, z, if turn { 1 } else { 0 });
                     island(m, w, f);
                     m.frame = fr;
                     pendant(m, x + a / 2.0, y + b / 2.0, z, h, f, look, s.rich);
                 } else if let Some((x, y)) = room.middle(a, b, 0.64) {
-                    let k = m.mark();
+                    let kept = m.mark();
                     let fr = m.seat(if turn { x + 1.2 } else { x }, y, z, if turn { 1 } else { 0 });
                     island(m, w, f);
                     m.frame = fr;
-                    room.settle(m, &k, 0.0, 0);
-                    room.settle(m, &k, 0.0, 0);
+                    room.settle(m, &kept, 0.0, 0);
+                    room.settle(m, &kept, 0.0, 0);
                 }
             } else {
                 by_wall!(m, room, z, 0.82, 0.92, 0.5, false, Side::Corner, {
@@ -2779,12 +2779,12 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
                 });
                 if area > 14.0 {
                     if let Some((x, y)) = room.middle(min(rw - 1.8, 3.0), min(rd - 1.8, 2.0), 0.9) {
-                        let k = m.mark();
+                        let kept = m.mark();
                         m.el(Kind::Slab, "plunge pool");
                         let (w2, d2) = (min(rw - 1.8, 3.0), min(rd - 1.8, 2.0));
                         m.cube(f.stone, x, y, z, x + w2, y + d2, z + 0.16);
                         m.quad(Mat::Water, p3(x + 0.2, y + 0.2, z + 0.14), p3(x + w2 - 0.2, y + 0.2, z + 0.14), p3(x + w2 - 0.2, y + d2 - 0.2, z + 0.14), p3(x + 0.2, y + d2 - 0.2, z + 0.14));
-                        room.settle(m, &k, 0.0, 0);
+                        room.settle(m, &kept, 0.0, 0);
                     }
                 }
                 by_wall!(m, room, z, 0.8, 1.9, 0.4, false, Side::Corner, {
@@ -2814,11 +2814,11 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
                 let n = limit((area / 9.0).floor(), 1.0, 4.0) as usize;
                 for _ in 0..n {
                     if let Some((x, y)) = room.middle(1.9, 0.98, 0.76) {
-                        let k = m.mark();
+                        let kept = m.mark();
                         let fr = m.seat(x, y, z, 0);
                         dining(m, 1.9, 0.98, f, look, false, rng);
                         m.frame = fr;
-                        room.settle(m, &k, 0.0, 0);
+                        room.settle(m, &kept, 0.0, 0);
                     }
                 }
             } else {
@@ -2981,17 +2981,17 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
         }
         "garage" => {
             if let Some((x, y)) = room.middle(1.9, 4.55, 0.3) {
-                let k = m.mark();
+                let kept = m.mark();
                 let fr = m.seat(x + 0.04, y, z, 0);
                 car(m, Mat::CarPaint);
                 m.frame = fr;
             } else if let Some((x, y)) = room.middle(4.55, 1.9, 0.3) {
-                let k = m.mark();
+                let kept = m.mark();
                 let fr = m.seat(x + 4.55, y + 0.04, z, 1);
                 car(m, Mat::CarPaint);
                 m.frame = fr;
-                room.settle(m, &k, 0.0, 0);
-                room.settle(m, &k, 0.0, 0);
+                room.settle(m, &kept, 0.0, 0);
+                room.settle(m, &kept, 0.0, 0);
             }
             by_wall!(m, room, z, min(2.2, max(rw, rd) - 0.5), 0.7, 0.4, true, Side::Corner, {
                 let w = min(2.2, max(rw, rd) - 0.5);
@@ -3041,11 +3041,11 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
             let rows = limit((rd / 1.5).floor(), 1.0, 3.0) as usize;
             for k in 0..rows {
                 if let Some((x, y)) = room.middle(min(2.6, rw - 0.8), 1.0, 0.45) {
-                    let k = m.mark();
+                    let kept = m.mark();
                     let fr = m.seat(x, y, z + k as f64 * 0.0, 0);
                     sofa(m, min(2.6, rw - 0.8), f, look);
                     m.frame = fr;
-                    room.settle(m, &k, 0.0, 0);
+                    room.settle(m, &kept, 0.0, 0);
                 }
             }
             if p.can(m, 2) {
@@ -3088,7 +3088,7 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
             });
             if area > 20.0 {
                 if let Some((x, y)) = room.middle(1.9, 0.9, 0.5) {
-                    let k = m.mark();
+                    let kept = m.mark();
                     let fr = m.seat(x, y, z, 0);
                     m.el(Kind::Furniture, "bench press");
                     m.cube(Mat::DarkMetal, 0.85, 0.1, 0.0, 1.05, 0.8, 0.1);
@@ -3102,7 +3102,7 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
                         m.lathe(Mat::Rubber, x2, 0.45, &[(0.03, 1.05), (0.24, 1.05), (0.24, 1.09), (0.03, 1.09)], 14, 0.0, TAU, 2);
                     }
                     m.frame = fr;
-                    room.settle(m, &k, 0.0, 0);
+                    room.settle(m, &kept, 0.0, 0);
                 }
             }
         }
@@ -3135,19 +3135,19 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
             let l = limit(max(rw, rd) * 0.45, 1.6, 4.4);
             let turn = rd > rw;
             if let Some((x, y)) = room.middle(1.4, 1.1, 0.72) {
-                let k = m.mark();
+                let kept = m.mark();
                 let fr = m.seat(x + 0.7, y + 0.55, z, 0);
                 hearth(m, 0.0, 0.0);
                 m.frame = fr;
-                room.settle(m, &k, 0.0, 0);
+                room.settle(m, &kept, 0.0, 0);
             }
             let (a, b) = if turn { (1.7, l) } else { (l, 1.7) };
             if let Some((x, y)) = room.middle(a, b, 0.5) {
-                let k = m.mark();
+                let kept = m.mark();
                 let fr = m.seat(if turn { x + 1.28 } else { x }, if turn { y } else { y + 0.42 }, z, if turn { 1 } else { 0 });
                 dining(m, l, 0.88, f, look, true, rng);
                 m.frame = fr;
-                room.settle(m, &k, 0.0, 0);
+                room.settle(m, &kept, 0.0, 0);
             }
             by_wall!(m, room, z, 1.15, 0.54, 0.4, false, Side::Corner, chest(m, 1.15, f));
             by_wall!(m, room, z, 1.6, 0.52, 0.5, true, Side::Corner, dresser(m, 1.6, min(h - 0.3, 2.2), f, rng));
@@ -3162,14 +3162,14 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
         "medieval kitchen" | "castle kitchen" | "culina" => {
             by_wall!(m, room, z, 2.2, 0.85, 1.1, true, Side::Middle, fireplace(m, f, Look::Medieval, h, rich, rng));
             if let Some((x, y)) = room.middle(min(1.8, rw - 1.4), 0.78, 0.6) {
-                let k = m.mark();
+                let kept = m.mark();
                 let fr = m.seat(x, y, z, 0);
                 block_table(m, min(1.8, rw - 1.4), f, rng);
                 m.frame = fr;
                 if h > 2.6 {
                     pot_rack(m, x + min(1.8, rw - 1.4) / 2.0, y + 0.36, z + h, min(1.6, rw - 1.6), f, rng);
                 }
-                room.settle(m, &k, 0.0, 0);
+                room.settle(m, &kept, 0.0, 0);
             }
             by_wall!(m, room, z, 1.6, 0.54, 0.5, true, Side::Corner, dresser(m, 1.6, min(h - 0.3, 2.2), f, rng));
             for _ in 0..2 {
