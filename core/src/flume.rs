@@ -1487,23 +1487,26 @@ pub fn axes(at: &[V3], bank: &[f64]) -> Vec<(V3, V3, V3)> {
 /// what is seen is the edge it is rolled into, which is about 50 mm, and the
 /// way the shell thickens towards it. A closed pipe is two mouldings bolted
 /// together down both sides, so it has a seam at the spring line as well.
-pub fn section(k: &Kindly, lod: u8) -> Vec<(f64, f64)> {
+pub fn section(k: &Kindly, lod: u8) -> Vec<Vec<(f64, f64)>> {
     let ri = k.rad;
     let fine = if lod > 0 { 2 } else { 1 };
     let mut v: Vec<(f64, f64)> = Vec::new();
     let at = |r: f64, a: f64| (r * sin(a), k.rad - r * cos(a));
     if k.closed() {
-        // Outside, the whole way round, and the inside back the other way:
-        // two loops, so the pipe reads as a pipe from without and within.
+        // Two loops: the outside, and the inside turned the other way about
+        // so that it is seen from within. A pipe read from without and from
+        // the rider's seat both.
         let ro = ri + SKIN + 0.010;
         let n = 20 / fine;
+        let mut out = Vec::new();
         for j in 0..=n {
-            v.push(at(ro, -PI + TAU * j as f64 / n as f64));
+            out.push(at(ro, -PI + TAU * j as f64 / n as f64));
         }
+        let mut ins = Vec::new();
         for j in 0..=n {
-            v.push(at(ri, PI - TAU * j as f64 / n as f64));
+            ins.push(at(ri, PI - TAU * j as f64 / n as f64));
         }
-        return v;
+        return vec![out, ins];
     }
     // How thick the shell is at an angle: the laminate, swelling into the
     // rolled edge over the last fifteen degrees or so.
@@ -1545,7 +1548,11 @@ pub fn section(k: &Kindly, lod: u8) -> Vec<(f64, f64)> {
     for q in bead(-k.open, true) {
         v.push(q);
     }
-    v
+    // Close the loop back on itself, so the moulding is a solid thing with
+    // an inside, an outside and a real edge, and is seen from below.
+    let first = v[0];
+    v.push(first);
+    vec![v]
 }
 
 /// Where the outside of the shell is at an angle, for a saddle to sit on.
@@ -1566,8 +1573,7 @@ pub fn shell(m: &mut Model, r: &Ride, off: f64, mat: Mat, clear: bool, lk: &Look
     let k = kindly(r.kind);
     let fr = axes(&r.at, &r.bank);
     let n = r.at.len();
-    let prof = section(&k, m.lod);
-    let cols = prof.len();
+    let loops = section(&k, m.lod);
     // A point of the section at hoop `i`, pushed out by `grow`.
     let put = |i: usize, q: (f64, f64), grow: f64| -> V3 {
         let (_, left, up) = fr[i];
@@ -1607,25 +1613,29 @@ pub fn shell(m: &mut Model, r: &Ride, off: f64, mat: Mat, clear: bool, lk: &Look
             continue;
         }
         m.tint = rng.range(-14.0, 8.0) as i8;
-        let mut g = Vec::new();
-        for i in a..=b {
-            let mut row = Vec::new();
-            for q in prof.iter() {
-                row.push(put(i, *q, 0.0));
+        let shade = if clear && w % 3 == 1 { Mat::Glass } else { mat };
+        for prof in loops.iter() {
+            let mut g = Vec::new();
+            for i in a..=b {
+                let mut row = Vec::new();
+                for q in prof.iter() {
+                    row.push(put(i, *q, 0.0));
+                }
+                g.push(row);
             }
-            g.push(row);
+            m.grid(shade, &g, true, 2);
         }
-        m.grid(if clear && w % 3 == 1 { Mat::Glass } else { mat }, &g, true, 2);
     }
     m.tint = old;
     // The flange at each joint: a ring standing proud of the outside, two
     // plates back to back, with the bolts that hold them.
     m.el(Kind::Bridge, "flume flange");
+    let face = &loops[0];
     let ring = |m: &mut Model, i: usize, grow: f64, u0: f64, u1: f64| {
         let mut g = Vec::new();
         for (t, gr) in [(u0, 0.0), (u0, grow), (u1, grow), (u1, 0.0)] {
             let mut row = Vec::new();
-            for q in prof.iter() {
+            for q in face.iter() {
                 let at = put(i, *q, gr);
                 let (d, _, _) = fr[i];
                 row.push(add(at, mul(d, t)));
@@ -2178,11 +2188,11 @@ pub fn start_tub(m: &mut Model, at: V3, head: f64, k: &Kindly, lanes: usize, dec
     let lip = at.z;
     // The tub: a moulded box, open at the front where the flume takes over.
     m.el(Kind::Bridge, "start tub");
-    let shell = lk.shell[0];
-    m.block(shell, &l, 0.0, l.l, -w, -w + 0.09, lip - 0.52, lip + 0.16);
-    m.block(shell, &l, 0.0, l.l, w - 0.09, w, lip - 0.52, lip + 0.16);
-    m.block(shell, &l, 0.0, 0.09, -w, w, lip - 0.52, lip + 0.30);
-    m.block(shell, &l, 0.0, l.l, -w, w, lip - 0.52, lip - 0.43);
+    let sh = lk.shell[0];
+    m.block(sh, &l, 0.0, l.l, -w, -w + 0.09, lip - 0.52, lip + 0.16);
+    m.block(sh, &l, 0.0, l.l, w - 0.09, w, lip - 0.52, lip + 0.16);
+    m.block(sh, &l, 0.0, 0.09, -w, w, lip - 0.52, lip + 0.30);
+    m.block(sh, &l, 0.0, l.l, -w, w, lip - 0.52, lip - 0.43);
     m.el(Kind::Bridge, "start water");
     m.block(Mat::Water, &l, 0.09, l.l, -w + 0.09, w - 0.09, lip - 0.43, lip - 0.19);
     // The jets at the back of the tub, which is where the water comes from.
@@ -2502,8 +2512,9 @@ pub fn build(
             last = s;
             continue;
         }
-        // A racer is held under the whole bank of lanes, not under one.
-        let wide = Kindly { rad: k.rad * lanes.min_one().max_at(1.0), ..k };
+        // A bank of lanes is held under the whole bank, not under one of
+        // them: the cradle spans them all and the arm carries the lot.
+        let wide = Kindly { rad: (k.wide() * lanes + 0.10 * (lanes - 1.0)) * 0.5, open: 1.1, ..k };
         let hold = if r.lanes > 1 { &wide } else { &k };
         if masts.carry(at, fr[*j], hold, load, space, ground, claim, who, rng) {
             props += 1;
