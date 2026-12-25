@@ -61,7 +61,7 @@ const BELOWS: &[Move] = &[
     ("lake-below", "A lake", 0), ("sea-below", "The sea", 0), ("clouds-below", "Clouds", 2), ("wood-below", "A wood", 0), ("ice-below", "Ice and black water", 1),
 ];
 const SKIES: &[Move] = &[
-    ("clear-noon", "A clear day", 0), ("gold-hour", "The hour before sunset", 0), ("late-glow", "Dusk", 1), ("star-night", "Moonlight", 1), ("morning-fog", "Mist", 1),
+    ("clear-noon", "A clear day", 0), ("gold-hour", "Low golden sun", 0), ("late-glow", "Dusk", 1), ("star-night", "Moonlight", 1), ("morning-fog", "Mist", 1),
 ];
 
 pub const GRAMMAR: Grammar = Grammar {
@@ -141,6 +141,7 @@ struct Cloth {
     night: bool,
     snow: bool,
     near: bool,
+    fine: bool,
 }
 
 fn cloth(p: &Vec<usize>, near: bool) -> Cloth {
@@ -152,10 +153,12 @@ fn cloth(p: &Vec<usize>, near: bool) -> Cloth {
         4 => (Mat::WetStone, Mat::Granite, Mat::Slate, Mat::DarkMetal, Mat::Snow, -10, -20.0, Top::Pointed, [3, 0, 1]),
         _ => (Mat::Limestone, Mat::Limestone, Mat::GlazedTile, Mat::Gold, Mat::Stone, -8, 0.0, Top::Round, [1, 0, 2]),
     };
-    Cloth { stone, trim, roof, metal, rock, tint, rock_tint, top, caps, night: p[SKY] >= 2, snow: p[KIT] == 4, near }
+    Cloth { stone, trim, roof, metal, rock, tint, rock_tint, top, caps, night: p[SKY] >= 2, snow: p[KIT] == 4, near, fine: near }
 }
 
 const N: usize = 144;
+/// Lamplight behind a window.
+const GLOW: Mat = Mat::Lamp;
 
 /// One terrace: its outline, corner by corner round its own centre, the
 /// height of its floor, and which parts of its edge are wild rock.
@@ -378,13 +381,13 @@ fn tiers(p: &Vec<usize>, r: f64, count: usize, rng: &mut Rng) -> Vec<Tier> {
     let long = if p[LAND] == 1 { rng.range(1.5, 1.9) } else { rng.range(1.0, 1.22) };
     let lobes = 4.0 + rng.below(4) as f64;
     let deep = rng.range(0.12, 0.24);
-    let last = rng.range(0.17, 0.25);
+    let last = rng.range(0.25, 0.34);
     let bend = rng.range(0.8, 1.05);
     let side = if rng.chance(0.5) { 1.0 } else { -1.0 };
     let back = match (p[LAND], p[PLAN]) {
-        (2, _) => 0.62,
+        (2, _) => 0.72,
         (_, 1) => 0.8,
-        _ => if p[WAY] == 0 { 0.5 } else { rng.range(0.1, 0.45) },
+        _ => if p[WAY] == 0 || p[WAY] == 4 { 0.75 } else { rng.range(0.25, 0.65) },
     };
     let sway = if p[PLAN] == 5 { 0.42 } else { rng.range(0.0, 0.2) };
     let turn = rng.range(0.0, TAU);
@@ -481,8 +484,17 @@ fn tiers(p: &Vec<usize>, r: f64, count: usize, rng: &mut Rng) -> Vec<Tier> {
                 }
             }
         }
+        if i > 0 {
+            for q in edge.iter_mut() {
+                let mut g = 0;
+                while g < 90 && (!within(&out[i - 1].edge, *q) || off(&out[i - 1].edge, *q, true) < 1.6) {
+                    *q = mid(*q, out[i - 1].c, 0.04);
+                    g += 1;
+                }
+            }
+        }
         // Where the rock is left as it is. Never on the front of the lowest.
-        let much = match p[KIT] { 3 | 4 => 0.5, 1 => 0.46, _ => 0.42 } + if p[PLAN] == 4 { -0.2 } else { 0.0 };
+        let much = match p[KIT] { 3 | 4 => 0.52, 0 | 1 => 0.5, _ => 0.45 } + if p[PLAN] == 4 { -0.2 } else { 0.0 };
         let mut wild = Vec::new();
         for k in 0..N {
             let a = k as f64 / N as f64 * TAU;
@@ -506,10 +518,13 @@ struct Leg {
 /// where something is, and so that the way can be measured at the end.
 struct Taken {
     spots: Vec<(V2, f64, f64)>,
+    /// Water that the way crosses on a slab.
+    wet: Vec<(V2, f64, f64)>,
 }
 impl Taken {
     fn free(&self, p: V2, z: f64, r: f64) -> bool {
-        self.spots.iter().all(|s| size_of(s.2 - z) > 1.0 || dist2(s.0, p) > s.1 + r)
+        let clear = |s: &(V2, f64, f64)| size_of(s.2 - z) > 1.0 || dist2(s.0, p) > s.1 + r;
+        self.spots.iter().all(clear) && self.wet.iter().all(clear)
     }
 }
 
@@ -573,7 +588,9 @@ fn balusters(m: &mut Model, c: &Cloth, a: V2, b: V2, z: f64) {
     m.block(c.trim, &l, 0.0, l.l, -0.2, 0.2, z, z + 0.16);
     m.block(c.trim, &l, 0.0, l.l, -0.22, 0.22, z + 0.94, z + 1.1);
     m.block(c.stone, &l, -0.26, 0.26, -0.26, 0.26, z, z + 1.22);
-    if !c.near {
+    if !c.fine {
+        // Seen from far off, the balusters are one thin screen.
+        m.block(c.trim, &l, 0.0, l.l, -0.03, 0.03, z + 0.16, z + 0.94);
         return;
     }
     let n = max(1.0, (l.l / 0.72).floor()) as usize;
@@ -691,8 +708,8 @@ fn stem(m: &mut Model, c: &Cloth, sort: usize, x: f64, y: f64, foot: f64, z: f64
                 let k = r * lerp(1.0, 0.9, (zz - z) / h) * 1.035;
                 let l = along(p2(x + k * cos(a) + w * sin(a), y + k * sin(a) - w * cos(a)), p2(x + k * cos(a) - w * sin(a), y + k * sin(a) + w * cos(a)));
                 let lit = c.night && rng.chance(0.7);
-                pane(m, if lit { Mat::Lamp } else { Mat::Rubber }, &l, l.l / 2.0, 0.02, w, zz, hh, c.top);
-                if c.near && r > 1.6 {
+                pane(m, if lit { GLOW } else { Mat::Rubber }, &l, l.l / 2.0, 0.02, w, zz, hh, c.top);
+                if c.fine && r > 1.6 {
                     frame(m, c.trim, &l, l.l / 2.0, 0.0, w, zz, hh, c.top, 0.16);
                 }
             }
@@ -733,9 +750,9 @@ fn block_house(m: &mut Model, c: &Cloth, w: f64, d: f64, floors: usize, fh: f64,
                 let u = (i as f64 + 0.5) * bay;
                 let first = f == 0 && s == 0 && i == n / 2;
                 let (ww, z0, hh) = if f == 0 { (min(1.9, bay * 0.56), 0.55, fh - 1.3) } else { (min(1.4, bay * 0.44), f as f64 * fh + 0.9, fh - 1.7) };
-                let mat = if first { Mat::DoorWood } else if c.night && rng.chance(0.75) { Mat::Lamp } else { Mat::Rubber };
+                let mat = if first { Mat::DoorWood } else if c.night && rng.chance(0.75) { GLOW } else { Mat::Rubber };
                 pane(m, mat, &l, u, 0.03, ww, z0, hh, c.top);
-                if c.near {
+                if c.fine {
                     frame(m, c.trim, &l, u, 0.0, ww, z0, hh, c.top, 0.2);
                 }
             }
@@ -762,7 +779,7 @@ fn block_house(m: &mut Model, c: &Cloth, w: f64, d: f64, floors: usize, fh: f64,
             for i in 0..10 {
                 let a = i as f64 / 10.0 * TAU;
                 let l = along(p2(r * 1.015 * cos(a) + sin(a), r * 1.015 * sin(a) - cos(a)), p2(r * 1.015 * cos(a) - sin(a), r * 1.015 * sin(a) + cos(a)));
-                pane(m, if c.night { Mat::Lamp } else { Mat::Rubber }, &l, 1.0, 0.0, r * 0.24, h + 1.0, r * 0.5, c.top);
+                pane(m, if c.night { GLOW } else { Mat::Rubber }, &l, 1.0, 0.0, r * 0.24, h + 1.0, r * 0.5, c.top);
             }
             let t = m.dome(c.roof, 0.0, 0.0, h + r * 0.94, r * 1.02, 0.55, 28);
             for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
@@ -813,7 +830,7 @@ fn tholos(m: &mut Model, c: &Cloth, x: f64, y: f64, z: f64, r: f64, h: f64, cell
             let a = i as f64 / 8.0 * TAU - PI / 2.0;
             let k = r * 0.668;
             let l = along(p2(x + k * cos(a) + sin(a), y + k * sin(a) - cos(a)), p2(x + k * cos(a) - sin(a), y + k * sin(a) + cos(a)));
-            pane(m, if c.night { Mat::Lamp } else { Mat::Rubber }, &l, 1.0, 0.0, r * 0.2, z + if i == 0 { 0.0 } else { h * 0.2 }, h * 0.62, Top::Round);
+            pane(m, if c.night { GLOW } else { Mat::Rubber }, &l, 1.0, 0.0, r * 0.2, z + if i == 0 { 0.0 } else { h * 0.2 }, h * 0.62, Top::Round);
         }
     }
     m.el(Kind::Roof, "entablature");
@@ -836,8 +853,8 @@ fn sheet(m: &mut Model, a: V2, out: V2, w: f64, z0: f64, z1: f64, seed: u64) {
     m.el(Kind::Terrain, "waterfall");
     let side = p2(-out.y, out.x);
     let was = m.tint;
-    let cols = max(3.0, min(26.0, (w / 0.5).floor())) as usize;
-    let rows = 10;
+    let cols = max(3.0, min(44.0, (w / 0.42).floor())) as usize;
+    let rows = 14;
     let throw = min(4.5, root(max(z0 - z1, 0.1)) * 0.75);
     let at = |i: usize, j: usize, push: f64| {
         let t = j as f64 / rows as f64;
@@ -975,7 +992,7 @@ fn flight(m: &mut Model, c: &Cloth, path: &Vec<V2>, z0: f64, z1: f64, wide: f64,
             for (lo, hi, t) in [(-0.6, 0.12, 0.16), (1.02, 1.2, 0.2)] {
                 m.hexa(c.trim, [g(0.0, t, ha + lo), g(l.l, t, hb + lo), g(l.l, -t, hb + lo), g(0.0, -t, ha + lo), g(0.0, t, ha + bow + hi), g(l.l, t, hb + bow + hi), g(l.l, -t, hb + bow + hi), g(0.0, -t, ha + bow + hi)]);
             }
-            if c.near {
+            if c.fine {
                 let k = max(1.0, (l.l / 0.8).floor()) as usize;
                 for j in 0..k {
                     let u = (j as f64 + 0.5) / k as f64;
@@ -984,6 +1001,18 @@ fn flight(m: &mut Model, c: &Cloth, path: &Vec<V2>, z0: f64, z1: f64, wide: f64,
                 }
             }
             m.block(c.stone, &l, -0.24, 0.24, -0.26, 0.26, ha - 0.6, ha + bow + 1.4);
+            if !arches && !ramp {
+                // Blind arches in the side of the stair where it is high.
+                let low = min(ha, hb) - 1.4;
+                if low - z0 > 2.4 {
+                    let w = min(l.l * 0.56, (low - z0) * 0.62);
+                    let sidev = if s == 0 { 0.17 } else { -0.17 };
+                    let ln = if s == 0 { l } else { along(l.flat(l.l, 0.0), l.flat(0.0, 0.0)) };
+                    let _ = sidev;
+                    pane(m, if c.night { GLOW } else { Mat::Rubber }, &ln, l.l / 2.0, 0.17, w * if c.night { 0.5 } else { 1.0 }, z0 + 0.1, (low - z0) * if c.night { 0.6 } else { 1.0 }, c.top);
+                    frame(m, c.trim, &ln, l.l / 2.0, 0.15, w, z0 + 0.1, low - z0, c.top, 0.3);
+                }
+            }
             if arches {
                 // The wall under it opens in arches where it is high enough.
                 let low = min(ha, hb);
@@ -1064,14 +1093,14 @@ fn rock(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>) {
     m.tint = was;
     // The far country: mountains round the edge of the picture.
     m.el(Kind::Terrain, "far mountains");
-    let (rows, cols) = if m.lod == 0 { (16, 150) } else { (8, 50) };
+    let (rows, cols) = if m.lod == 0 { (52, 330) } else { (10, 60) };
     let high = r * [0.75, 0.6, 0.8, 0.35, 1.0, 0.3][l.sort];
     let far = |i: usize, j: usize| -> V3 {
         let t = i as f64 / rows as f64;
         let a = j as f64 / cols as f64 * TAU;
         let d = r * lerp(2.62, 9.0, t * t * 0.6 + t * 0.4);
         let (x, y) = (d * cos(a), d * sin(a));
-        let n = l.ridge(x * 0.42 + 800.0, y * 0.42 + 300.0);
+        let n = l.ridge(x * 0.42 + 800.0, y * 0.42 + 300.0) + 0.3 * (l.ridge(x * 1.3 + 90.0, y * 1.3) - 0.4);
         let front = 1.0 - 0.8 * smooth(limit(-sin(a) * 1.6 - 0.5, 0.0, 1.0));
         let gap = if [1, 2, 4].contains(&p[BELOW]) { max(0.0, noise(cos(a) * 1.9 + 3.0, sin(a) * 1.9 + 3.0, l.seed + 90) - 0.34) * 2.0 } else { 1.0 };
         let z = l.sea - 4.0 + high * front * gap * smooth(limit((t - 0.1) / 0.55, 0.0, 1.0)) * (0.2 + 1.9 * n * n);
@@ -1089,7 +1118,7 @@ fn rock(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>) {
             if max(top, max(b.z, e.z)) < l.sea - 1.0 {
                 continue;
             }
-            let mat = if c.snow || top > high * 0.95 && nn.z > 0.4 { Mat::Snow } else if nn.z > 0.66 { Mat::Grass } else { Mat::Granite };
+            let mat = if c.snow || top > high * 0.95 && nn.z > 0.5 { Mat::Snow } else if nn.z > 0.7 { Mat::Grass } else { Mat::Granite };
             m.tint = if mat == Mat::Grass { -50 } else if mat == Mat::Snow { -14 } else { 10 };
             m.tri(mat, a, b, d);
             m.tri(mat, a, d, e);
@@ -1101,12 +1130,12 @@ fn rock(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>) {
 fn ground_mat(c: &Cloth, up: f64, q: f64, z: f64, white: f64) -> Mat {
     if c.snow {
         // Bare ice on the steep faces and snow on everything else.
-        return if up < 0.62 && q > 0.3 { Mat::Glazing } else if up < 0.5 { Mat::WetStone } else { Mat::Snow };
+        return if up < 0.55 { if q < 0.22 { Mat::WetStone } else { Mat::Glazing } } else { Mat::Snow };
     }
     if z > white && up > 0.55 {
         return Mat::Snow;
     }
-    if up > 0.72 && q > 0.24 { Mat::Grass } else if up > 0.5 && q > 0.5 { Mat::Moss } else { c.rock }
+    if up > 0.7 { Mat::Grass } else if up > 0.56 && q > 0.45 { Mat::Moss } else { c.rock }
 }
 
 fn rock_tint(c: &Cloth, mat: Mat, a: V3, seed: u64) -> i8 {
@@ -1151,21 +1180,21 @@ fn skin(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>) {
                 let nn = unit(cross(sub(b, a), sub(e, a)));
                 let wild = t.wild[k] > 0.5;
                 let q = noise(a.x * 0.09, a.y * 0.09 + a.z * 0.06, l.seed + 77);
-                let mat = if !wild { c.stone } else if c.snow { if q > 0.42 { Mat::Glazing } else { Mat::Snow } } else if nn.z > 0.45 && q > 0.35 { Mat::Grass } else if q > 0.62 { Mat::Moss } else { c.rock };
+                let mat = if !wild { c.stone } else if c.snow { if nn.z > 0.6 { Mat::Snow } else { Mat::Glazing } } else if nn.z > 0.62 { Mat::Grass } else { c.rock };
                 m.tint = if wild { rock_tint(c, mat, a, l.seed) } else { c.tint };
                 m.tri(mat, a, b, d);
                 m.tri(mat, a, d, e);
             }
         }
         // The floor: paving at both edges, and gardens between.
-        let green = match p[QUARTER] { 2 => 0.3, 1 => 0.55, _ => 0.42 };
+        let green = match p[QUARTER] { 2 => 0.2, 1 => 0.45, _ => 0.33 };
         let wide = 5;
         for k in 0..N {
             for j in 0..wide {
                 let (t0, t1) = (j as f64 / wide as f64, (j + 1) as f64 / wide as f64);
                 let q = |k: usize, s: f64| { let e = face(k, 0); lift(mid(inner(k % N), p2(e.x, e.y), s), t.z) };
                 let (a, b, d, e) = (q(k, t0), q(k, t1), q(k + 1, t1), q(k + 1, t0));
-                let patch = noise(k as f64 * 0.16 + 40.0 * i as f64, 2.0, l.seed + 85);
+                let patch = noise(k as f64 * 0.075 + 40.0 * i as f64, 2.0, l.seed + 85);
                 let lawn = (j > 0 && j < wide - 1 || t.wild[k] > 0.5) && patch > green && i + 1 < n;
                 let mat = if c.snow { if lawn || j % 2 == 1 { Mat::Snow } else { Mat::Granite } } else if lawn { Mat::Grass } else if c.metal == Mat::Gold { Mat::Marble } else { Mat::Paving };
                 m.tint = if mat == Mat::Grass { -40 } else if (k + j) % 2 == 0 { -6 } else { 4 };
@@ -1252,7 +1281,7 @@ fn walls(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>, legs: &Vec<Leg>, ta
                         arch_bay(m, c.stone, &ln, 0.0, ln.l, *lo - 0.3, *hi, w, head, top, -1.2, 0.0);
                         // Light at the back of the arch, or shade.
                         let lit = c.night && (j * 7 + i * 3 + s) % 5 < 3;
-                        pane(m, if lit { Mat::Lamp } else if c.snow { Mat::Rubber } else { Mat::Interior }, &ln, ln.l / 2.0, -2.6, w * if lit { 0.34 } else { 1.05 }, *lo - 0.3, (head - lo) * if lit { 0.6 } else { 1.0 }, Top::Flat);
+                        pane(m, if lit { GLOW } else if c.snow { Mat::Rubber } else { Mat::Interior }, &ln, ln.l / 2.0, -2.6, w * if lit { 0.34 } else { 1.05 }, *lo - 0.3, (head - lo) * if lit { 0.6 } else { 1.0 }, Top::Flat);
                         if !lit {
                             pane(m, Mat::Rubber, &ln, ln.l / 2.0, -2.5, w * 0.36, *lo, (head - lo) * 0.55, c.top);
                         }
@@ -1309,7 +1338,7 @@ fn walls(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>, legs: &Vec<Leg>, ta
                 }
                 let ln = along(q[a], q[b]);
                 let c0 = ln.flat(ln.l / 2.0, -1.2 - deep / 2.0);
-                if near_way(c0, true) < 4.5 || !within(&t.edge, ln.flat(ln.l / 2.0, -2.0 - deep)) || within(&l.tiers[i + 1].edge, ln.flat(ln.l / 2.0, -2.0 - deep)) {
+                if !free_of(legs, c0, z, deep / 2.0 + h * 0.13 + ln.l / 2.0 + 0.6) || !within(&t.edge, ln.flat(ln.l / 2.0, -2.0 - deep)) || within(&l.tiers[i + 1].edge, ln.flat(ln.l / 2.0, -2.0 - deep)) {
                     continue;
                 }
                 let end = (j / 7) != ((j + 1) % n / 7) || j + 1 == n || !on[(j + 2) % n] || !clear[(j + 2) % n];
@@ -1337,7 +1366,7 @@ fn walls(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>, legs: &Vec<Leg>, ta
             let every = max(3.0, (rng.range(17.0, 26.0) / bay).floor()) as usize;
             let shift = rng.below(every);
             for j in 0..n {
-                if j % every != shift || !clear[j] || near_way(q[j], true) < 7.0 || near_way(q[j], false) < 5.5 {
+                if j % every != shift || !clear[j] || !free_of(legs, q[j], z, 7.0) || near_way(q[j], false) < 5.5 {
                     continue;
                 }
                 let r = rng.range(3.4, 6.2);
@@ -1388,7 +1417,7 @@ fn crown(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>, need: f64, rng: &mu
                 for e in 0..3 {
                     let u = ln.l * (e as f64 + 0.5) / 3.0;
                     let w = ln.l * 0.2;
-                    pane(m, if c.night { Mat::Lamp } else { Mat::Rubber }, &ln, u, 0.05, w, z + 0.2, h * 0.8, c.top);
+                    pane(m, if c.night { GLOW } else { Mat::Rubber }, &ln, u, 0.05, w, z + 0.2, h * 0.8, c.top);
                     frame(m, c.trim, &ln, u, 0.0, w, z + 0.2, h * 0.8, c.top, w * 0.16);
                 }
                 let k = f(s, 0.94);
@@ -1407,7 +1436,7 @@ fn crown(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>, need: f64, rng: &mu
                 let k = q * 0.85;
                 let a = a + PI / n as f64;
                 let ln = along(p2(x + k * cos(a) + sin(a), y + k * sin(a) - cos(a)), p2(x + k * cos(a) - sin(a), y + k * sin(a) + cos(a)));
-                pane(m, if c.night { Mat::Lamp } else { Mat::Rubber }, &ln, 1.0, 0.0, q * 1.7 / n as f64, z1 + g * 0.12, g * 0.7, c.top);
+                pane(m, if c.night { GLOW } else { Mat::Rubber }, &ln, 1.0, 0.0, q * 1.7 / n as f64, z1 + g * 0.12, g * 0.7, c.top);
             }
             m.el(Kind::Roof, "drum cornice");
             m.lathe(c.trim, x, y, &[(q * 0.8, z1 + g), (q * 1.08, z1 + g), (q * 1.08, z1 + g * 1.08), (q * 1.14, z1 + g * 1.12), (q * 1.14, z1 + g * 1.18), (q * 0.9, z1 + g * 1.2), (q * 0.9, z1 + g * 1.36)], 48, 0.0, TAU, 2);
@@ -1445,7 +1474,7 @@ fn crown(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>, need: f64, rng: &mu
                     let a = (i as f64 + 0.5) / 24.0 * TAU;
                     let q = r * k * 0.996;
                     let ln = along(p2(x + q * cos(a) + sin(a), y + q * sin(a) - cos(a)), p2(x + q * cos(a) - sin(a), y + q * sin(a) + cos(a)));
-                    pane(m, if c.night { Mat::Lamp } else { Mat::Rubber }, &ln, 1.0, 0.0, q * 0.12, z + h * g * 0.28, h * g * 0.6, c.top);
+                    pane(m, if c.night { GLOW } else { Mat::Rubber }, &ln, 1.0, 0.0, q * 0.12, z + h * g * 0.28, h * g * 0.6, c.top);
                 }
             }
             best
@@ -1593,9 +1622,16 @@ fn gate(m: &mut Model, c: &Cloth, sort: usize, w: f64, h: f64, rng: &mut Rng) ->
                 arch_bay(m, c.stone, &l, mid_u - w * (0.72 * k + 0.12), mid_u + w * (0.72 * k + 0.12), -1.0, h * (1.0 + 0.08 * (3 - s) as f64), w * k, h * (0.8 + 0.066 * (3 - s) as f64), c.top, v - 1.2, v);
             }
             let ww = w * 1.6 * 0.72 + w * 0.12;
-            m.block(c.stone, &l, mid_u - ww - w * 0.5, mid_u - ww, -2.0, 3.6, -1.0, h * 1.32);
-            m.block(c.stone, &l, mid_u + ww, mid_u + ww + w * 0.5, -2.0, 3.6, -1.0, h * 1.32);
-            m.block(c.trim, &l, mid_u - ww - w * 0.6, mid_u + ww + w * 0.6, -2.2, 4.0, h * 1.32, h * 1.4);
+            m.block(c.stone, &l, mid_u - ww - w * 0.5, mid_u - ww, -w * 0.5, 3.6, -8.0, h * 1.32);
+            m.block(c.stone, &l, mid_u + ww, mid_u + ww + w * 0.5, -w * 0.5, 3.6, -8.0, h * 1.32);
+            m.block(c.trim, &l, mid_u - ww - w * 0.6, mid_u + ww + w * 0.6, -w * 0.52, 4.0, h * 1.32, h * 1.4);
+            m.block(c.stone, &l, mid_u - ww, mid_u + ww, -w * 0.5, 1.0, h * 1.12, h * 1.32);
+            m.block(c.stone, &l, mid_u - ww * 0.8, mid_u + ww * 0.8, -w * 0.4, 2.0, h * 1.4, h * 1.62);
+            m.block(c.trim, &l, mid_u - ww * 0.86, mid_u + ww * 0.86, -w * 0.42, 2.4, h * 1.62, h * 1.68);
+            for s in 0..5 {
+                let u = mid_u + (s as f64 - 2.0) * ww * 0.3;
+                pane(m, if c.night { GLOW } else { Mat::Rubber }, &l, u, 2.03, ww * 0.13, h * 1.44, h * 0.14, c.top);
+            }
             m.el(Kind::Door, "leaves");
             let spring = h * 0.8 - arch_rise(c.top, w);
             for s in [-1.0, 1.0] {
@@ -1650,7 +1686,7 @@ fn gate(m: &mut Model, c: &Cloth, sort: usize, w: f64, h: f64, rng: &mut Rng) ->
                     g.push((0..49).map(|i| { let a = i as f64 / 48.0 * TAU; p3(r * k * cos(a), e, r * 0.7 + r * k * sin(a)) }).collect());
                 }
                 g.reverse();
-                m.grid(if c.night { Mat::Lamp } else { c.metal }, &g, true, 2);
+                m.grid(if c.night { GLOW } else { c.metal }, &g, true, 2);
             }
             for s in [-1.0, 1.0] {
                 stem(m, c, c.caps[0], s * r * 1.25, 0.0, -6.0, 0.0, h * 0.8, w * 0.24, rng);
@@ -1717,26 +1753,58 @@ fn bridge(m: &mut Model, l: &Land, c: &Cloth, a: V2, b: V2, z: f64, w: f64) {
 
 // ---------------------------------------------------------------- the clouds
 
-/// Heaps of cloud with flat feet, denser away from the city.
-fn clouds(m: &mut Model, l: &Land, z: f64, rng: &mut Rng) {
+/// A sheet of cloud: round heads on round heads, at three sizes, with gaps
+/// through which the water shows.
+fn clouds(m: &mut Model, l: &Land, z: f64) {
     m.el(Kind::Terrain, "clouds");
     let was = m.tint;
-    let n = if m.lod == 0 { 330 } else { 60 };
-    for i in 0..n {
-        let a = i as f64 * 2.399963;
-        let d = l.r * (0.75 + 5.4 * root(i as f64 / n as f64));
-        let (x, y) = (d * cos(a), d * sin(a));
-        let big = l.r * rng.range(0.1, 0.24) * (0.7 + 0.25 * d / l.r);
-        for _ in 0..5 {
-            let (q, w) = (p2(x + rng.range(-1.0, 1.0) * big, y + rng.range(-0.8, 0.8) * big), big * rng.range(0.4, 0.85));
-            let up = w * rng.range(0.55, 0.95);
-            let mut prof = Vec::new();
-            for s in 0..7 {
-                let t = s as f64 / 6.0 * PI / 2.0;
-                prof.push((w * cos(t), z + up * sin(t) - w * 0.25));
+    let r = l.r;
+    let head = |x: f64, y: f64, size: f64, k: u64| -> f64 {
+        // The highest ball over this place, of those whose centres are jittered
+        // about the squares round it.
+        let (i, j) = ((x / size).floor(), (y / size).floor());
+        let mut h: f64 = 0.0;
+        for a in -1..2 {
+            for b in -1..2 {
+                let (u, v) = (i + a as f64, j + b as f64);
+                let q = noise(u * 7.3 + 0.5, v * 7.3 + 0.5, l.seed + k);
+                let c = p2((u + 0.2 + 0.6 * q) * size, (v + 0.2 + 0.6 * noise(u * 5.1 + 0.5, v * 9.7 + 0.5, l.seed + k + 1)) * size);
+                let rad = size * (0.5 + 0.55 * q);
+                let d = dist2(p2(x, y), c) / rad;
+                if d < 1.0 {
+                    h = max(h, rad * root(1.0 - d * d));
+                }
             }
-            m.tint = rng.range(-6.0, 16.0) as i8;
-            m.lathe(Mat::Snow, q.x, q.y, &prof, 14, 0.0, TAU, 1);
+        }
+        h
+    };
+    let high = |x: f64, y: f64| -> f64 {
+        let far = root(x * x + y * y) / r;
+        let heap = noise(x * 1.1 / r + 40.0, y * 1.1 / r + 40.0, l.seed + 100) - 0.34 + 0.07 * min(far, 5.0);
+        let up = limit(heap * 3.0, 0.0, 1.0);
+        let h = head(x, y, r * 0.42, 101) * 0.75 + head(x, y, r * 0.17, 103) * 0.6 + head(x, y, r * 0.07, 105) * 0.5 + head(x, y, r * 0.032, 107) * 0.4;
+        z - r * 0.12 + h * (0.25 + 0.9 * up) * up - r * 0.12 * (1.0 - up)
+    };
+    let (rows, cols) = if m.lod == 0 { (190, 620) } else { (40, 120) };
+    let mut g: Vec<Vec<V3>> = Vec::new();
+    for i in 0..rows + 1 {
+        let t = i as f64 / rows as f64;
+        let d = r * (0.8 + 1.5 * t + 6.5 * t * t * t);
+        g.push((0..cols + 1).map(|j| { let a = (j % cols) as f64 / cols as f64 * TAU; p3(d * cos(a), d * sin(a), high(d * cos(a), d * sin(a))) }).collect());
+    }
+    let mut up: Vec<Vec<V3>> = Vec::new();
+    for i in 0..rows + 1 {
+        let (a, b) = (if i > 0 { i - 1 } else { 0 }, (i + 1).min(rows));
+        up.push((0..cols + 1).map(|j| unit(cross(sub(g[b][j], g[a][j]), sub(g[i][(j + 1) % cols], g[i][(j + cols - 1) % cols])))).collect());
+    }
+    for i in 0..rows {
+        for j in 0..cols {
+            if max(g[i][j].z, g[i + 1][j + 1].z) < l.sea {
+                continue;
+            }
+            m.tint = limit(6.0 + 14.0 * (g[i][j].z - z) / (r * 0.2), -20.0, 24.0) as i8;
+            m.tri_n(Mat::Snow, g[i][j], g[i + 1][j], g[i + 1][j + 1], up[i][j], up[i + 1][j], up[i + 1][j + 1]);
+            m.tri_n(Mat::Snow, g[i][j], g[i + 1][j + 1], g[i][j + 1], up[i][j], up[i + 1][j + 1], up[i][j + 1]);
         }
     }
     m.tint = was;
@@ -1753,7 +1821,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
     let p = GRAMMAR.design(&GRAMMAR.read(text), &fit, rng);
     GRAMMAR.describe(m, &p);
     match p[SKY] {
-        1 => m.fact("Hour", "16.9".to_string()),
+        1 => m.fact("Hour", "7.5".to_string()),
         2 => m.fact("Mood", "dusk".to_string()),
         3 => m.fact("Mood", "moonlight".to_string()),
         4 => m.fact("Mood", "mist".to_string()),
@@ -1763,6 +1831,8 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
         m.fact("Open water", "yes".to_string());
     }
     let c = cloth(&p, m.lod == 0);
+    // On a large city the balusters and frames are too small to see.
+    let c = Cloth { fine: c.near && wide < 340.0, ..c };
     m.place(0.0, 0.0, 0.0, 0.0);
     m.storey = 0;
     let r = wide * 0.5;
@@ -1773,7 +1843,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
     let mut set = tiers(&p, r, count, rng);
     let front = -PI / 2.0 + rng.range(-0.1, 0.1);
     let kf = ahead(front + TAU);
-    let steep = [0.72, 0.52, 0.95, 0.8, 0.8, 0.62][p[LAND]] * rng.range(0.9, 1.2);
+    let steep = [1.0, 0.75, 1.15, 1.05, 1.0, 0.85][p[LAND]] * rng.range(0.9, 1.2);
     let foot = r * [0.13, 0.16, 0.2, 0.42, 0.14, 0.05][p[LAND]] + sea;
     let hold = max(6.0, min(14.0, r * 0.07));
     let mut z = foot + hold;
@@ -1781,7 +1851,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
     for i in 0..count {
         set[i].z = z;
         let t = i as f64 / (count - 1) as f64;
-        let mut up = limit(r * steep / count as f64 * lerp(1.0, grow, t), 5.0, 19.0);
+        let mut up = limit(r * steep / count as f64 * lerp(1.0, grow, t), 5.0, 24.0);
         if (p[WAY] == 0 || p[WAY] == 4) && i + 1 < count {
             // A stair that goes straight at the wall needs its length in the
             // terrace before it, so the wall may only be so high.
@@ -1825,12 +1895,12 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
         m.tint = was;
     }
     if p[BELOW] == 2 {
-        clouds(m, &land, sea + foot * 0.35, rng);
+        clouds(m, &land, sea + foot * 0.42);
     }
 
     // ----------------------------------------------------------- the way up
     let mut legs: Vec<Leg> = Vec::new();
-    let mut taken = Taken { spots: Vec::new() };
+    let mut taken = Taken { spots: Vec::new(), wet: Vec::new() };
     let mut route: Vec<V3> = Vec::new();
     let w0 = limit(r * 0.05, 5.0, 9.0);
     route.push(lift(shore, base));
@@ -1978,12 +2048,28 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
     }
     let _ = others;
 
+    if c.night {
+        m.el(Kind::Ornament, "lamps of the way");
+        let mut run = 0.0;
+        for i in 1..route.len() {
+            let (a, b) = (route[i - 1], route[i]);
+            run += dist2(p2(a.x, a.y), p2(b.x, b.y));
+            if run > 7.0 && size_of(a.z - b.z) < 0.01 && i > 2 {
+                run = 0.0;
+                let ln = along(p2(a.x, a.y), p2(b.x, b.y));
+                let q = ln.flat(ln.l, w0 * 0.27 + 0.4);
+                m.drum(c.metal, q.x, q.y, 0.08, b.z, b.z + 2.6, 6);
+                m.lathe(Mat::AmberLight, q.x, q.y, &[(0.0, b.z + 2.5), (0.34, b.z + 2.9), (0.0, b.z + 3.4)], 8, 0.0, TAU, 1);
+            }
+        }
+    }
+
     // ------------------------------------------------- bridge, gate and walls
     bridge(m, &land, &c, shore, gate_at, base, w0);
     let f = m.frame;
     m.place(gate_at.x, gate_at.y, base, front + PI / 2.0);
-    let gate_h = limit(r * 0.15, 11.0, 28.0);
-    let clear = gate(m, &c, p[GATE], w0 * 0.9, gate_h, rng);
+    let gate_h = if p[GATE] == 1 { limit(r * 0.27, 16.0, 52.0) } else { limit(r * 0.17, 12.0, 34.0) };
+    let clear = gate(m, &c, p[GATE], max(w0 * 0.9, gate_h * 0.36), gate_h, rng);
     m.frame = f;
     m.check("dream.gate", clear, 2.4, false);
     walls(m, &land, &c, &p, &legs, &mut taken, rng);
@@ -1991,18 +2077,18 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
     // -------------------------------------------------------------- the water
     let mut falls: Vec<(f64, f64)> = Vec::new();
     match p[WATER] {
-        0 => falls.push((kf - hand * rng.range(17.0, 25.0), limit(r * 0.035, 2.4, 7.0))),
+        0 => falls.push((kf - hand * rng.range(17.0, 25.0), limit(r * 0.06, 4.0, 13.0))),
         1 => {
             for s in [-1.0, 1.0] {
-                falls.push((kf + s * rng.range(16.0, 23.0), limit(r * 0.028, 2.0, 5.5)));
+                falls.push((kf + s * rng.range(16.0, 23.0), limit(r * 0.045, 3.2, 10.0)));
             }
         }
-        2 => falls.push((kf - hand * rng.range(19.0, 26.0), limit(r * 0.1, 6.0, 17.0))),
-        3 => falls.push((kf - hand * rng.range(15.0, 20.0), limit(r * 0.026, 2.0, 4.5))),
+        2 => falls.push((kf - hand * rng.range(19.0, 26.0), limit(r * 0.15, 9.0, 28.0))),
+        3 => falls.push((kf - hand * rng.range(15.0, 20.0), limit(r * 0.04, 3.0, 8.0))),
         4 => {
             for s in 0..9 {
                 let d = 7.0 + 6.2 * (s / 2) as f64;
-                falls.push((kf + if s % 2 == 0 { d } else { -d }, rng.range(0.8, 1.7)));
+                falls.push((kf + if s % 2 == 0 { d } else { -d }, rng.range(1.2, 2.6)));
             }
         }
         _ => {}
@@ -2034,14 +2120,14 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
                     m.block(Mat::Water, &ln, 0.0, ln.l, -w / 2.0, w / 2.0, t.z - 0.2, t.z + 0.04);
                     if p[WATER] == 3 || i + 1 == count || *w > 3.0 {
                         let rr = min(max(w * 0.75, 2.2), dist2(q, lip) * 0.8);
-                        if taken.free(q, t.z, rr + 0.6) && free_of(&legs, q, t.z, rr + 0.6) && i + 1 < count {
+                        if taken.spots.iter().all(|s| size_of(s.2 - t.z) > 1.0 || dist2(s.0, q) > s.1 + rr + 0.6) && free_of(&legs, q, t.z, rr + 1.2) && i + 1 < count {
                             pool(m, &c, q.x, q.y, t.z, rr);
                             taken.spots.push((q, rr + 0.6, t.z));
                         }
                     }
                 }
                 for s in 0..4 {
-                    taken.spots.push((mid(q, lip, s as f64 / 3.0), w / 2.0 + 0.5, t.z));
+                    taken.wet.push((mid(q, lip, s as f64 / 3.0), w / 2.0 + 0.5, t.z));
                 }
             } else {
                 m.el(Kind::Ornament, "spout");
@@ -2061,7 +2147,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
                 // The pool that takes it.
                 let e = p2(from.x + out.x * 2.4, from.y + out.y * 2.4);
                 let rr = max(2.0, w * 0.62);
-                if within(&land.tiers[i - 1].edge, p2(e.x + out.x * rr, e.y + out.y * rr)) && free_of(&legs, e, land.tiers[i - 1].z, rr + 0.5) {
+                if within(&land.tiers[i - 1].edge, p2(e.x + out.x * rr, e.y + out.y * rr)) && free_of(&legs, e, land.tiers[i - 1].z, rr + 1.2) {
                     pool(m, &c, e.x, e.y, land.tiers[i - 1].z, rr);
                     taken.spots.push((e, rr + 0.6, land.tiers[i - 1].z));
                 }
@@ -2087,7 +2173,17 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
 
     // -------------------------------------------------- what stands on the tiers
     let whole = land.tiers[count - 1].z - base;
+    // The crown is built first, and nothing else may rise near its top, so
+    // the skyline has one highest point.
+    let top_z = land.tiers[count - 1].z;
+    let (top, _) = crown(m, &land, &c, &p, top_z + whole * rng.range(0.6, 0.9) + r * 0.12, rng);
+    let roof_line = base + (top - base) / 1.16;
     let mut tallest = 0.0;
+    // Where a tier is built up, and where it is garden: 0 to 1.
+    let busy = |i: usize, k: f64| -> f64 {
+        let a = k / N as f64 * TAU;
+        noise(cos(a) * 1.6 + 9.0 + 0.4 * i as f64, sin(a) * 1.6 + 9.0, land.seed + 200)
+    };
     for i in 0..count {
         let t = &land.tiers[i];
         let e = i as f64 / (count - 1) as f64;
@@ -2101,7 +2197,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
             3 => (32.0, 0.8 + 0.3 * e, 0.6 + 1.3 * e),
             _ => (95.0, 1.7, 1.75),
         };
-        let gap = gap * limit(r / 150.0, 0.5, 1.6);
+        let gap = gap * 0.7 * limit(r / 150.0, 0.5, 1.6);
         let n = max(3.0, (all / gap + 0.5).floor()) as usize;
         let shift = rng.unit();
         for j in 0..n {
@@ -2113,7 +2209,17 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
                 if !land.open(at, t.z + 2.0) || !taken.free(at, t.z, rr * 1.4) || !free_of(&legs, at, t.z, rr * 1.5 + 0.6) || !free_under(&legs, at, foot, t.z, rr * 1.5 + 0.4) {
                     continue;
                 }
-                let h = th * limit(whole / count as f64, 6.0, 16.0) * rng.range(0.9, 1.35);
+                let town = busy(i, kk);
+                // Towers gather where the houses are; the gardens have few.
+                if town < 0.5 && rng.chance(0.75) {
+                    continue;
+                }
+                let rr = rr * lerp(0.75, 1.35, rng.unit() * rng.unit() + 0.3 * town);
+                let h = th * limit(whole / count as f64, 6.0, 18.0) * lerp(0.6, 1.25, e) * lerp(0.7, 1.7, rng.unit() * rng.unit() + 0.25 * town);
+                let h = min(h, roof_line - t.z - rr * 8.0);
+                if h < rr * 2.2 {
+                    continue;
+                }
                 let sort = c.caps[if rng.chance(0.68) { 0 } else { 1 + rng.below(2) }];
                 let top = stem(m, &c, sort, at.x, at.y, foot, t.z, h, rr, rng);
                 tallest = max(tallest, top);
@@ -2123,8 +2229,44 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
         if i + 1 == count {
             break;
         }
-        // Buildings along the middle of the terrace, where it is wide enough.
-        let room = 17.0 * limit(r / 150.0, 0.6, 1.4);
+        // The chief building of the tier stands beside the axis, and rises
+        // past the terrace behind it, so the masses climb as one.
+        for s in 0..9 {
+            let kk = kf + [0.0, 3.0, -3.0, 6.0, -6.0, 9.0, -9.0, 13.0, -13.0][s];
+            let (a, b) = (land.on(i, kk, 0.0), land.on(i, kk, 1.0));
+            let deep = dist2(a, b);
+            let size = min(deep - 5.6, r * 0.21);
+            if size < 7.0 {
+                break;
+            }
+            let at = mid(a, b, (size * 0.5 + 0.6) / deep);
+            if !land.open(at, t.z) || !taken.free(at, t.z, size * 0.62) || !free_of(&legs, at, t.z, size * 0.62 + 0.4) {
+                continue;
+            }
+            let step = land.tiers[i + 1].z - t.z;
+            let face = angle(b.y - a.y, b.x - a.x) + PI / 2.0;
+            let f = m.frame;
+            m.place(at.x, at.y, t.z, face);
+            let up = min(step * rng.range(0.9, 1.3), roof_line - t.z - size * 0.9);
+            let floors = max(1.0, (up / 5.2 + 0.5).floor());
+            let q = if (i + p[QUARTER]) % 3 == 2 && c.top == Top::Round {
+                m.frame = f;
+                tholos(m, &c, at.x, at.y, t.z, size * 0.46, max(up * 0.8, 5.0), true) - t.z
+            } else {
+                let q = block_house(m, &c, size, size * 0.86, floors as usize, max(up, 4.2) / floors, match c.top { Top::Round => 1, _ => if p[KIT] == 0 { 0 } else { 3 } }, rng);
+                for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0)] {
+                    stem(m, &c, c.caps[0], sx * size * 0.5, sy * size * 0.43, -2.0, 0.0, max(up, 4.2) * 1.12, size * 0.085, rng);
+                }
+                m.frame = f;
+                q
+            };
+            tallest = max(tallest, t.z + q);
+            taken.spots.push((at, size * 0.6, t.z));
+            break;
+        }
+        // Houses along the back of the terrace, wall to wall in the towns and
+        // far apart in the gardens.
+        let room = 12.5 * limit(r / 150.0, 0.7, 1.5);
         let ring: Vec<V2> = (0..N).map(|q| land.on(i, q as f64, 0.5)).collect();
         let all = long(&ring, true);
         let n = max(3.0, (all / room).floor()) as usize;
@@ -2133,26 +2275,30 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
             let kk = (j as f64 + shift) / n as f64 * N as f64;
             let (a, b) = (land.on(i, kk, 0.0), land.on(i, kk, 1.0));
             let deep = dist2(a, b);
-            let sort = match p[QUARTER] { 0 => if rng.chance(0.7) { 0 } else { 1 }, 1 => if rng.chance(0.8) { 1 } else { 0 }, 2 => if rng.chance(0.45) { 3 } else { 4 }, 3 => if rng.chance(0.7) { 2 } else { 4 }, _ => rng.below(5) };
-            let size = min(deep - 6.4, room * 0.62) * rng.range(0.8, 1.0);
+            let town = busy(i, kk);
+            if town < 0.44 && j % 3 != 0 {
+                continue;
+            }
+            let sort = match p[QUARTER] { 0 => if rng.chance(0.4) { 0 } else { 1 }, 1 => if rng.chance(0.8) { 1 } else { 0 }, 2 => if rng.chance(0.45) { 3 } else { 4 }, 3 => if rng.chance(0.4) { 2 } else { 1 }, _ => [0, 1, 1, 2, 3][rng.below(5)] };
+            let size = min(deep - 6.0, room * 0.92) * rng.range(0.78, 1.0);
             if size < 3.4 || sort == 4 {
                 continue;
             }
             // It stands to the back of the terrace, and looks out.
-            let at = mid(a, b, (size / 2.0 + 1.6) / deep + rng.range(0.0, 0.1));
-            let half = size * 0.74;
+            let at = mid(a, b, (size / 2.0 + 0.7) / deep + rng.range(0.0, 0.05));
+            let half = size * 0.56;
             if !land.open(at, t.z) || !taken.free(at, t.z, half) || !free_of(&legs, at, t.z, half + 0.5) {
                 continue;
             }
             let face = angle(b.y - a.y, b.x - a.x) + PI / 2.0;
             let fh = rng.range(4.0, 4.8);
-            let most = max(1.0, ((land.tiers[i + 1].z - t.z) * rng.range(0.7, 1.5) / fh).floor());
+            let most = max(1.0, (min((land.tiers[i + 1].z - t.z) * rng.range(0.5, 1.7), roof_line - t.z - size) / fh).floor());
             let top = match sort {
                 0 | 1 => {
                     let f = m.frame;
                     m.place(at.x, at.y, t.z, face);
                     let (w, d) = if sort == 1 { (size, size * 0.78) } else { (size * 0.86, size * 0.86) };
-                    let fl = if sort == 1 { limit(most, 2.0, 5.0) } else { limit(most, 1.0, 2.0) } as usize;
+                    let fl = if sort == 1 { limit(most, 1.0, 6.0) } else { limit(most, 1.0, 3.0) } as usize;
                     let roof = if sort == 0 && c.top == Top::Round { 1 } else if c.top == Top::Round { [2, 0, 1][rng.below(3)] } else { [0, 3, 0][rng.below(3)] };
                     let q = block_house(m, &c, w, d, fl, fh, roof, rng);
                     m.frame = f;
@@ -2166,12 +2312,6 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
         }
     }
 
-    // The crown is raised over whatever else was built, so the skyline has
-    // one highest point.
-    let top_z = land.tiers[count - 1].z;
-    let need = max(top_z + whole * rng.range(0.55, 0.85), top_z + (tallest - top_z) * 1.35 + r * 0.05);
-    let (top, _) = crown(m, &land, &c, &p, need, rng);
-
     // ------------------------------------------------------------ the planting
     let leaves = m.leaves;
     m.leaves = if m.lod == 0 { 90 } else { 24 };
@@ -2179,8 +2319,11 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
         for i in 0..count - 1 {
             let t = &land.tiers[i];
             let n = (long(&t.edge, true) / if p[QUARTER] == 2 { 3.6 } else { 6.0 }) as usize;
-            for _ in 0..if m.lod == 0 { n } else { n / 6 } {
+            for _ in 0..if m.lod == 0 { n * 2 } else { n / 6 } {
                 let kk = rng.range(0.0, N as f64);
+                if busy(i, kk) > 0.5 && rng.chance(0.6) {
+                    continue;
+                }
                 let wild = t.wild[kk as usize % N] > 0.5;
                 let s = if wild { rng.range(0.3, 0.97) } else { rng.range(0.25, 0.75) };
                 let at = land.on(i, kk, s);
@@ -2196,10 +2339,10 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
                 if t.wild[q] > 0.5 && land.open(t.edge[q], t.z) {
                     let o = way_out(&t.edge, q);
                     let low = if i == 0 { land.foot } else { land.tiers[i - 1].z };
-                    for _ in 0..5 {
+                    for _ in 0..9 {
                         let u = rng.unit();
                         let v = -1.2 + u * u * (t.z - low) * 0.4;
-                        bush(m, p3(t.edge[q].x + o.x * v, t.edge[q].y + o.y * v, lerp(t.z, low, u) + 0.1), rng.range(0.6, 1.8), rng);
+                        bush(m, p3(t.edge[q].x + o.x * v, t.edge[q].y + o.y * v, lerp(t.z, low, u) + 0.1), rng.range(0.9, 2.8), rng);
                     }
                 }
             }

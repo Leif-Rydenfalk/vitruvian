@@ -13,6 +13,7 @@ use crate::asks;
 use crate::crag;
 use crate::quarter;
 use crate::dread;
+use crate::cave;
 use crate::dream;
 use crate::newcast;
 use crate::fuse;
@@ -164,6 +165,7 @@ entries! {
     "interior-chapel" "Chapel" "Interiors" "Light and structure" ("Storeys high", 1, 20, 3), ("Width, m", 8, 80, 18), "";
     "interior-garden" "Winter garden" "Interiors" "Planting under glass" ("Storeys high", 1, 20, 4), ("Width, m", 8, 80, 50), "";
     "interior-metro" "Metro station" "Interiors" "Platforms under ground" ("Storeys high", 1, 20, 2), ("Width, m", 8, 80, 20), "";
+    "interior-cave" "Cave lounge" "Interiors" "Rock, one great mouth and a view" ("Height, steps", 1, 6, 2), ("Width, m", 10, 30, 16), "";
     "interior-living" "Living space" "Interiors" "Lofts and lounges" ("Storeys high", 1, 20, 2), ("Width, m", 8, 80, 11), "";
     "room" "Furnished room" "Interiors" "One room, furnished by rule" NO, ("Width, m", 3, 20, 7), "";
     "village" "English village" "Settlements" "England" ("Dwellings", 8, 70, 38), NO, "";
@@ -827,6 +829,7 @@ fn drawn(spec: &Spec, mend: &Mend) -> Option<Model> {
         "city-quarter" => quarter::build(m, &spec.moves, wide, fl, spec.seed, rng),
         "dark-cathedral" => dread::cathedral(m, &spec.moves, wide, fl, rng),
         "dark-citadel" => dread::citadel(m, &spec.moves, wide, fl, rng),
+        "interior-cave" => cave::build(m, &spec.moves, wide, floors as f64, rng),
         "dream-city" => dream::build(m, &spec.moves, wide, fl, rng),
         "new-castle" => newcast::build(m, &spec.moves, wide, fl, rng),
         "merged" => crate::blend::build(m, &spec.parts, rng),

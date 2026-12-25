@@ -5,6 +5,7 @@ mod audit;
 mod asks;
 mod bridge;
 mod catalogue;
+mod cave;
 mod chamber;
 mod looks;
 mod city;

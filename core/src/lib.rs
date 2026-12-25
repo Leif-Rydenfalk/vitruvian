@@ -6,6 +6,7 @@ pub mod audit;
 pub mod asks;
 pub mod bridge;
 pub mod catalogue;
+pub mod cave;
 pub mod chamber;
 pub mod looks;
 pub mod city;

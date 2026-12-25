@@ -6,8 +6,8 @@ use vitruvian::catalogue;
 
 fn main() {
     let count: u64 = std::env::args().nth(1).and_then(|a| a.parse().ok()).unwrap_or(120);
-    for kind in ["keep", "dark-citadel", "new-castle", "crag", "dream-city"] {
-        let n = if kind == "dream-city" { count } else { 3 };
+    for kind in ["keep", "dark-citadel", "new-castle", "crag", "interior-cave", "dream-city"] {
+        let n = if kind == "dream-city" || kind == "interior-cave" { count } else { 3 };
         let (mut tris, mut ms, mut most, mut slow) = (0, 0, 0, 0);
         let mut bad: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for seed in 1..n + 1 {
@@ -23,7 +23,7 @@ fn main() {
             for c in m.checks.iter().filter(|c| c.failed > 0) {
                 bad.entry(c.rule.to_string()).or_default().push(format!("{seed}:{:.2}", c.worst));
             }
-            if seed == 2 {
+            if seed == 2 || kind == "dream-city" && (seed == 1 || seed == 3) {
                 let mut parts: BTreeMap<String, usize> = BTreeMap::new();
                 for e in &m.elems {
                     *parts.entry(e.name.clone()).or_default() += e.ranges.iter().map(|r| r.count / 3).sum::<usize>();

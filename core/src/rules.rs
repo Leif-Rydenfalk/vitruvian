@@ -128,6 +128,7 @@ rules! {
     "roof.thatch" "Roofs" "Grass thatch at 1:1 or steeper, better 1:0.6" 1.0 "slope" false Checked "FAO, Farm structures (S1250E)";
     "roof.tile" "Roofs" "Clay tile at 4:12 or steeper on one underlay" 0.3333 "slope" false Checked "IBC minimum as given by roofonline.com";
     "roof.slate" "Roofs" "Slate at 4:12 or steeper" 0.3333 "slope" false Checked "IBC minimum as given by roofonline.com";
+    "cave.roof" "Cave lounges" "Where people stand, the rock is high enough to walk under" 2.29 "m" false Checked "2021 International Building Code, section 1208.2: a ceiling is at least 2.29 m high";
     "dream.inside" "Dream cities" "Every tier lies wholly inside the tier below" 1.0 "ratio" false Convention "Ours, after pictures of terraced citadels";
     "dream.shrink" "Dream cities" "Every tier is smaller than the tier below" 0.97 "ratio" true Convention "Ours, after pictures of terraced citadels";
     "dream.crown" "Dream cities" "The crown stands at least a tenth higher over the lowest tier than anything else" 1.1 "ratio" false Convention "Ours: one skyline with one highest point";
