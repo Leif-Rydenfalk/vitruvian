@@ -588,13 +588,13 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let a = rng.range(60.0, 74.0) * root(size);
     let f = a * rng.range(0.74, 0.86);
     let h = arch(a, f, rng.range(2.1, 2.7), step);
-    let bays = (rng.range(9.0, 12.0) * size + 0.5).floor() as usize;
+    let bays = (rng.range(12.0, 15.0) * size + 0.5).floor() as usize;
     let l2 = bays as f64 * step / 2.0;
     let ribs = (PI * a / step + 0.5).floor() as usize;
     let s = Hall { l2, bays, xb: l2 + a * rng.range(0.46, 0.58), ribs, ring: a * 0.11, h };
     let mut lk = slides::look(rng);
     lk.frame = Mat::ShellWhite;
-    lk.deck = [Mat::Limestone, Mat::Timber, Mat::ClayTile, Mat::Limestone][rng.below(4)];
+    lk.deck = [Mat::Limestone, Mat::ClayTile, Mat::Marble, Mat::Limestone][rng.below(4)];
     m.storeys.clear();
     m.storeys.push(Storey { level: 0.0, height: f });
     m.occ = Occ::Assembly;
@@ -716,6 +716,46 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         (p2(-l2 + rng.range(-4.0, 4.0), a * 0.60), -2.1),
         (p2(-l2 + rng.range(-4.0, 4.0), -a * 0.60), 2.1),
     ];
+    // ---- the pool to play in, where the deck is widest ---------------------
+    let mut play = Pool { lobes: Vec::new(), dry: Vec::new(), feet: Vec::new(), deep: 0.45 };
+    let mut best = (0.0, mid, 0.0);
+    for _ in 0..900 {
+        let q = p2(rng.range(-l2 - a, l2), rng.range(-a, a));
+        let mut r = min(-garden(q.x, q.y) - river_w - 5.0, min(-lagoon(q.x, q.y) - rings - 3.5, s.inside(q.x, q.y) - s.h.deep - 3.5));
+        for (at, _) in plan.iter() {
+            r = min(r, dist2(q, *at) - 8.5);
+        }
+        if min(r, 21.0) > best.0 {
+            best = (min(r, 21.0), q, rng.range(0.0, TAU));
+        }
+    }
+    let (pr, pc, pt) = best;
+    let has_play = pr > 6.5;
+    if has_play {
+        let q = |t: f64, r: f64| p2(pc.x + r * cos(t), pc.y + r * sin(t));
+        play.lobes.push((q(pt, pr * 0.42), q(pt + PI, pr * 0.42), pr * 0.56));
+        play.lobes.push((q(pt + 1.7, pr * 0.25), q(pt + 1.7, pr * 0.3), pr * 0.6));
+    }
+    // The slides keep out of the air just over it, and out of the middle of
+    // its largest part altogether, where the fort will stand; only their
+    // masts may stand in the water.
+    let keep = p2(pc.x + pr * 0.42 * cos(pt), pc.y + pr * 0.42 * sin(pt));
+    if has_play {
+        let mut y = -pr - 1.0;
+        while y <= pr + 1.0 {
+            let mut x = -pr - 1.0;
+            while x <= pr + 1.0 {
+                let q = p2(pc.x + x, pc.y + y);
+                if dist2(q, keep) < min(pr * 0.52, 9.2) {
+                    claim.block(p3(q.x, q.y, -1.0), p3(q.x, q.y, 9.5), 93);
+                } else if play.at(q.x, q.y) > -1.0 {
+                    claim.block(p3(q.x, q.y, -1.0), p3(q.x, q.y, 4.6), slides::POOL);
+                }
+                x += 0.9;
+            }
+            y += 0.9;
+        }
+    }
     for (i, (at, out)) in plan.iter().enumerate() {
         let rise = rng.range(3.0, 3.35);
         let clear = s.roof(at.x - 5.0, at.y * 1.06) - s.h.deep - 4.6;
@@ -744,7 +784,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let mut lost = [0usize; 14];
     let mut unheld = 0;
     let land = |p: V2, r: f64| -> bool {
-        garden(p.x, p.y) + 1.4 + river_w < -1.2 - r && lagoon(p.x, p.y) < -rings - 1.0 - r && s.inside(p.x, p.y) > s.h.deep + 1.5 + r
+        garden(p.x, p.y) + 1.4 + river_w < -1.2 - r && dist2(p, pc) > pr + r + 1.0 && lagoon(p.x, p.y) < -rings - 1.0 - r && s.inside(p.x, p.y) > s.h.deep + 1.5 + r
     };
     // Twice round: the second time for the landings that found nothing.
     let mut used = vec![false; from.len()];
@@ -811,8 +851,10 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
                     1 => vec![c, strong[(turn + rides.len() + 2) % 6]],
                     _ => vec![c],
                 };
+                claim.wade = true;
                 let q = flume::build(m, &r, &lk, &|_, _| 0.0, &mut masts, &mut claim, who, rng);
                 claim.block(p3(b[0] - 1.0, b[1] - 1.0, 0.0), p3(b[2] + 1.0, b[3] + 1.0, 2.6), who);
+                claim.wade = false;
                 unheld += q.unheld;
                 // The masts of this one are in the way of the next.
                 for k in masts.list.iter().skip(known) {
@@ -832,27 +874,10 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let (props, fat, worst, pad) = masts.draw(m, &lk, &mut claim, 60, rng);
     m.lod = fine;
 
-    // ---- the pool to play in, where the deck is widest ---------------------
+    claim.release(slides::POOL);
+    claim.release(93);
     let landing = |x: f64, y: f64| exits.iter().fold(-1.0e6, |v: f64, e| max(v, e.inside(x, y)));
-    let mut play = Pool { lobes: Vec::new(), dry: Vec::new(), feet: Vec::new(), deep: 0.45 };
-    let mut best = (0.0, mid, 0.0);
-    for _ in 0..900 {
-        let q = p2(rng.range(-l2 - a, l2), rng.range(-a, a));
-        let mut r = min(-garden(q.x, q.y) - river_w - 5.0, min(-lagoon(q.x, q.y) - rings - 3.5, s.inside(q.x, q.y) - s.h.deep - 3.5));
-        r = min(r, -landing(q.x, q.y) - 3.0);
-        for (at, _) in plan.iter() {
-            r = min(r, dist2(q, *at) - 8.5);
-        }
-        if min(r, 21.0) > best.0 {
-            best = (min(r, 21.0), q, rng.range(0.0, TAU));
-        }
-    }
-    let (pr, pc, pt) = best;
-    let has_play = pr > 6.5;
     if has_play {
-        let q = |t: f64, r: f64| p2(pc.x + r * cos(t), pc.y + r * sin(t));
-        play.lobes.push((q(pt, pr * 0.42), q(pt + PI, pr * 0.42), pr * 0.56));
-        play.lobes.push((q(pt + 1.7, pr * 0.25), q(pt + 1.7, pr * 0.3), pr * 0.6));
         for p in masts.list.iter() {
             if dist2(p.at, pc) < pr + 2.0 {
                 play.feet.push(p.at);
@@ -1337,6 +1362,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let mut wet: Vec<(V2, f64)> = Vec::new();
     if has_play {
         let mut set: Vec<(V2, f64)> = play.feet.iter().map(|p| (*p, 0.7)).collect();
+        set.push((keep, min(pr * 0.5, 8.6) - 1.0));
         let mut put = |r: f64, rng: &mut Rng| -> Option<V2> {
             let mut best: Option<(f64, V2)> = None;
             for _ in 0..400 {
@@ -1355,7 +1381,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             })
         };
         let deep = |q: V2| play.depth(q.x, q.y);
-        let mut long = min(pr * 0.85, 10.5);
+        let mut long = min(pr * 0.6, 10.5);
         while long > 6.0 {
             if let Some(q) = put(long * 0.5 + 0.3, rng) {
                 harbour::ship(m, q, rng.range(0.0, TAU), deep(q), long, Mat::DarkTimber, strong[(turn + 1) % 7], rng);
@@ -1381,11 +1407,21 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
                 harbour::jet(m, q, rng.range(0.0, TAU), deep(q), strong[i % 6], rng);
             }
         }
+        set.retain(|b| dist2(b.0, keep) > 0.01);
         wet = set;
     }
     if has_play {
         let mut set: Vec<(V2, f64)> = play.feet.iter().map(|p| (*p, 0.7)).collect();
         set.extend(wet.iter().copied());
+        for i in 0..THINGS.len() {
+            let th = &THINGS[i];
+            if (th.name.starts_with("fort") || th.name.starts_with("smaller fort")) && had.iter().zip(THINGS.iter()).all(|(h, t)| *h == 0 || t.zone != Zone::Splash)
+                && play.at(keep.x, keep.y) > th.r + 0.4 && set.iter().all(|b| dist2(b.0, keep) > b.1 + th.r) {
+                things::put(m, th, p3(keep.x, keep.y, -0.03), rng.range(0.0, TAU), &kit, rng);
+                set.push((keep, th.r));
+                had[i] += 1;
+            }
+        }
         for k in 0..1500 {
             let Some(i) = pick(Zone::Splash, &had, k, 1500, rng) else { break };
             let th = &THINGS[i];

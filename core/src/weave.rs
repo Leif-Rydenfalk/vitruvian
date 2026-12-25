@@ -297,7 +297,7 @@ impl<'a> Course<'a> {
     /// A drop, until the riders have the speed that what comes next needs.
     fn dive(&self, q: &mut Line, want: f64, steep: f64) -> bool {
         for _ in 0..40 {
-            if q.vl >= want {
+            if if steep > 0.6 { q.vl } else { (q.vl + q.vh) * 0.5 } >= want {
                 return true;
             }
             if q.at[q.at.len() - 1].z < self.end_z + 4.0 || q.vh > self.cap() || !self.run(q, self.step, 0.0, Some(steep), 0.0) {
@@ -310,8 +310,8 @@ impl<'a> Course<'a> {
     /// A loop leaned over on its side, as the trade builds them: the bend
     /// comes on slowly, so the rider is pressed down and never thrown.
     fn looping(&self, q: &mut Line, rng: &mut Rng) -> bool {
-        for i in 0..12 {
-            if !self.run(q, self.step, 0.0, None, 0.0) {
+        for i in 0..24 {
+            if !self.run(q, self.step, 0.0, Some(0.05), 0.0) {
                 return false;
             }
             if i > 3 && q.s < 0.10 && abs(q.c) < 0.02 {
@@ -424,7 +424,7 @@ impl<'a> Course<'a> {
                     (r, self.k.rad + rng.range(0.9, 1.5), r * rng.range(1.7, 2.5), rng.range(0.75, 1.15))
                 }
                 Form::Pipe => {
-                    let r = rng.range(3.6, 5.2) * small;
+                    let r = rng.range(2.9, 4.0) * small;
                     (r, r, 60.0, rng.range(0.6, 0.95))
                 }
                 _ => {
@@ -531,7 +531,7 @@ impl<'a> Course<'a> {
                 }
             } else if swung && turns >= want {
                 big.long = x;
-                out = x > 2.5 && most > 0.75;
+                out = x > 2.5 && most > if form == Form::Pipe { 0.58 } else { 0.70 };
                 break;
             }
         }
@@ -710,7 +710,7 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
                 continue;
             }
             let mut born = 0;
-            for _ in 0..8 {
+            for _ in 0..if round < 4 { 16 } else { 9 } {
                 if born >= 3 {
                     break;
                 }
@@ -720,7 +720,7 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
                 }
                 let r = max((c.k.turn + c.half) * (1.12 + 2.0 * rng.unit() * rng.unit()), 0.0);
                 let due = q.next < list.len() && round > 0 && left > if list[q.next].is_some() { 7.0 } else { 10.0 };
-                let good = if due && rng.chance(0.55) {
+                let good = if due && rng.chance(0.75) {
                     let ok = match list[q.next] {
                         Some(form) => {
                             // A wall is only climbed by who comes fast.
@@ -729,9 +729,9 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
                                 Form::Pipe => rng.range(6.8, 8.4),
                                 _ => rng.range(4.6, 6.4),
                             };
-                            c.dive(&mut n, want, rng.range(0.30, 0.55)) && c.shape(&mut n, form, rng)
+                            c.dive(&mut n, want, if form == Form::Wall { rng.range(0.42, 0.6) } else { rng.range(0.32, 0.58) }) && c.shape(&mut n, form, rng)
                         }
-                        None => c.dive(&mut n, rng.range(10.4, 12.0), rng.range(0.45, 0.72)) && c.looping(&mut n, rng),
+                        None => c.dive(&mut n, rng.range(10.0, 11.4), rng.range(0.62, 0.80)) && c.looping(&mut n, rng),
                     };
                     n.next += 1;
                     ok

@@ -50,10 +50,10 @@ const fn t(name: &'static str, zone: Zone, r: f64, high: f64, most: usize, draw:
 
 pub const THINGS: &[Thing] = &[
     // in the splash pool
-    t("mushroom fall", Splash, 1.9, 3.4, 3, mushroom), t("umbrella of water", Splash, 1.7, 3.4, 2, water_umbrella),
+    t("mushroom fall", Splash, 1.9, 3.8, 3, mushroom), t("umbrella of water", Splash, 1.7, 3.4, 2, water_umbrella),
     t("row of tipping flowers", Splash, 1.8, 3.6, 2, tipping_flowers), t("arch of jets", Splash, 1.8, 2.8, 3, jet_arch),
     t("water cannon", Splash, 0.8, 1.7, 5, cannon_jet), t("ring of geysers", Splash, 1.6, 2.4, 3, geysers),
-    t("hoop tunnel", Splash, 2.3, 2.8, 2, hoops), t("elephant slide", Splash, 2.4, 2.7, 1, elephant),
+    t("hoop tunnel", Splash, 2.3, 2.8, 2, hoops), t("elephant slide", Splash, 2.7, 2.7, 1, elephant),
     t("frog slide", Splash, 2.0, 2.0, 2, frog), t("whale", Splash, 2.3, 3.2, 1, whale), t("turtle", Splash, 1.2, 1.0, 3, turtle),
     t("octopus", Splash, 2.6, 2.9, 1, octopus), t("crab to climb", Splash, 1.5, 1.3, 2, crab), t("leaping dolphins", Splash, 1.7, 2.6, 2, dolphins),
     t("gate of rain", Splash, 1.8, 3.2, 2, rain_gate), t("lily pads and a rope to hold", Splash, 2.6, 2.7, 1, lily_walk),
@@ -61,9 +61,9 @@ pub const THINGS: &[Thing] = &[
     t("sea horse", Splash, 0.7, 2.0, 3, sea_horse), t("sea snail", Splash, 1.0, 1.3, 2, snail), t("swirl of pipes", Splash, 1.4, 3.0, 2, swirl),
     t("water wheel table", Splash, 1.5, 1.6, 2, wheel_table), t("tipping barrel", Splash, 1.3, 3.4, 3, tipping_barrel),
     t("lighthouse with a slide", Splash, 2.5, 5.2, 1, lighthouse), t("little castle", Splash, 2.8, 5.0, 1, little_castle),
-    t("pyramid of ropes", Splash, 2.7, 4.6, 1, rope_pyramid), t("fort with bridges and slides", Splash, 6.6, 8.6, 1, fort),
-    t("smaller fort", Splash, 4.6, 6.4, 1, small_fort), t("shell seat", Splash, 1.0, 1.3, 2, shell_seat), t("water bells", Splash, 1.3, 2.5, 2, bells),
-    t("snake over the water", Splash, 2.2, 1.9, 1, serpent), t("starfish", Splash, 1.0, 0.5, 3, starfish), t("coral bush", Splash, 0.9, 1.7, 4, coral),
+    t("pyramid of ropes", Splash, 2.7, 4.6, 1, rope_pyramid), t("fort with bridges and slides", Splash, 8.3, 8.6, 1, fort),
+    t("smaller fort", Splash, 6.8, 6.4, 1, small_fort), t("shell seat", Splash, 1.0, 1.3, 2, shell_seat), t("water bells", Splash, 1.3, 2.5, 2, bells),
+    t("snake over the water", Splash, 2.6, 1.9, 1, serpent), t("starfish", Splash, 1.0, 0.5, 3, starfish), t("coral bush", Splash, 0.9, 1.7, 4, coral),
     // on the deck
     t("rack of rafts", Deck, 1.9, 2.4, 3, raft_rack), t("stack of tubes", Deck, 1.0, 2.0, 5, tube_stack), t("surf boards", Deck, 1.5, 2.5, 2, surf_boards),
     t("ice cream cart", Deck, 1.6, 2.7, 3, ice_cart), t("shower post", Deck, 0.8, 2.6, 4, shower_post), t("sign post", Deck, 0.8, 3.1, 4, sign_post),
@@ -1939,7 +1939,7 @@ mod tests {
                 let mut m = Model::new();
                 put(&mut m, th, p3(0.0, 0.0, 0.0), 0.0, &[Mat::Coral, Mat::Aqua, Mat::Citrus], &mut Rng::new(seed));
                 assert!(m.triangles() > 0, "{} draws nothing", th.name);
-                for p in m.corners() {
+                for p in m.corners(Mat::Pool) {
                     far = max(far, root(p.x * p.x + p.y * p.y));
                     top = max(top, p.z);
                 }
