@@ -54,6 +54,7 @@ pub struct Wish {
     pub rides: f64,
     pub rails: f64,
     pub walks: f64,
+    pub decks: f64,
     pub hill: f64,
     pub thick: f64,
 }
@@ -390,11 +391,148 @@ fn draw_rail(m: &mut Model, r: &Rail, col: &[Mat; 3], rng: &mut Rng) {
             for e in [-1.0, 1.0] {
                 let q = |x: f64, z: f64| put(x * l, e * (w + 0.015), z);
                 if e > 0.0 {
-                    m.quad(Mat::CoatedGlass, q(0.9, 1.1), q(0.1, 1.1), q(0.1, 1.9), q(0.9, 1.9));
+                    m.quad(Mat::Glazing, q(0.9, 1.1), q(0.1, 1.1), q(0.1, 1.9), q(0.9, 1.9));
                 } else {
-                    m.quad(Mat::CoatedGlass, q(0.1, 1.1), q(0.9, 1.1), q(0.9, 1.9), q(0.1, 1.9));
+                    m.quad(Mat::Glazing, q(0.1, 1.1), q(0.9, 1.1), q(0.9, 1.9), q(0.1, 1.9));
                 }
             }
+        }
+    }
+    m.close();
+}
+
+/// A storey of its own: a gallery that widens over the hall to a terrace of
+/// any outline, on columns, with a guard round it and slides from its edge.
+struct Deck {
+    at: Blob,
+    z: f64,
+    feet: Vec<V2>,
+    /// Its outline over the hall, without the side where the gallery is.
+    edge: Vec<(V2, V2)>,
+    tiles: Vec<Vec<V2>>,
+}
+
+impl Deck {
+    fn v(&self, site: &Site, p: V2) -> f64 {
+        min(self.at.v(p), (site.inside)(p) - site.ring + 0.03)
+    }
+}
+
+fn terrace(site: &Site, claim: &mut Claim, zones: &dyn Fn(V2) -> f64, others: &[Deck], rng: &mut Rng) -> Option<Deck> {
+    if site.galleries.is_empty() {
+        return None;
+    }
+    for _ in 0..90 {
+        let z = site.galleries[rng.below(site.galleries.len())];
+        let Some((w, n)) = (site.rim)(rng) else { continue };
+        let r = rng.range(3.5, limit(site.deep * 0.45, 4.5, 12.0));
+        let on = |u: f64, s: f64| p2(w.x - n.x * u - n.y * s, w.y - n.y * u + n.x * s);
+        let mid = on(site.ring + r * rng.range(0.1, 0.5), 0.0);
+        let mut lobes = vec![(mid, mid, r)];
+        // It reaches along the gallery, or out over the hall.
+        for _ in 0..rng.below(3) {
+            let q = if rng.chance(0.5) { on(site.ring + r * 0.3, r * rng.range(-2.0, 2.0)) } else { on(site.ring + r * rng.range(0.6, 1.5), r * rng.range(-0.6, 0.6)) };
+            lobes.push((mid, q, r * rng.range(0.45, 0.8)));
+        }
+        let mut d = Deck { at: Blob { lobes, wave: rng.range(0.0, 1.0), seed: rng.next() % 90000, at: mid, r }, z, feet: Vec::new(), edge: Vec::new(), tiles: Vec::new() };
+        let far = r * 3.2 + 2.0;
+        let b = [mid.x - far, mid.y - far, mid.x + far, mid.y + far];
+        let t = crate::within::trace(b, 0.8, &|p| d.v(site, p));
+        if t.tiles.len() < 24 {
+            continue;
+        }
+        let near = |p: V2, k: f64| dist2(mid, p) < k;
+        if site.taken.iter().any(|q| d.v(site, q.0) > -q.1 - 1.2) || others.iter().any(|o| abs(o.z - z) < 1.0 && near(o.at.at, far + o.at.r * 2.0) && t.tiles.iter().any(|q| o.v(site, q[0]) > -5.0)) {
+            continue;
+        }
+        // Clear air over it and a slab's depth under it.
+        if !t.tiles.iter().all(|q| claim.free(p3(q[0].x, q[0].y, z - 0.3), 0.6, 87) && claim.free(p3(q[0].x, q[0].y, z + 1.6), 0.6, 87)
+            || (site.inside)(q[0]) < site.ring + 1.7) || !t.tiles.iter().all(|q| (site.top)(q[0]) > z + 3.0) {
+            continue;
+        }
+        // Columns no further apart than a flat slab spans.
+        let gap = rng.range(5.0, 6.6);
+        let turn = rng.range(0.0, TAU);
+        for i in -7..=7 {
+            for j in -7..=7 {
+                let (u, v) = (i as f64 * gap, j as f64 * gap);
+                let p = p2(mid.x + u * cos(turn) - v * sin(turn), mid.y + u * sin(turn) + v * cos(turn));
+                // Moved a little to where it can stand.
+                let q = (0..9).map(|k| {
+                    let (a, o) = (k as f64 * 0.785, if k == 0 { 0.0 } else { 1.3 });
+                    p2(p.x + o * cos(a), p.y + o * sin(a))
+                }).find(|q| d.v(site, *q) > 0.7 && zones(*q) > 0.7 && site.gates.iter().all(|g| dist2(g.0, *q) > 3.6)
+                    && (1..(z - 0.8) as usize).all(|k| claim.free(p3(q.x, q.y, k as f64), 0.5, 87)));
+                if let Some(q) = q {
+                    d.feet.push(q);
+                }
+            }
+        }
+        if !t.tiles.iter().all(|q| (site.inside)(q[0]) < site.ring + 3.2 || d.feet.iter().any(|f| dist2(*f, q[0]) < 5.6)) {
+            continue;
+        }
+        d.edge = t.edge.into_iter().filter(|e| (site.inside)(mid_(e.0, e.1)) > site.ring + 0.12).collect();
+        d.tiles = t.tiles;
+        for q in d.tiles.iter() {
+            claim.block(p3(q[0].x - 0.6, q[0].y - 0.6, z - 0.8), p3(q[0].x + 0.6, q[0].y + 0.6, z + 2.6), 87);
+        }
+        for f in d.feet.iter() {
+            claim.pole(*f, 0.42, z, 87);
+        }
+        return Some(d);
+    }
+    None
+}
+
+fn draw_deck(m: &mut Model, site: &Site, d: &Deck, open: &[(V2, f64, f64)], lk: &slides::Look, kit: &[Mat; 3], floor: (Mat, C3), tints: &mut Vec<(usize, C3)>, lamps: &mut Vec<(V3, f64, C3)>, rng: &mut Rng) {
+    let z = d.z;
+    tints.push((m.elems.len(), floor.1));
+    m.el(Kind::Slab, "terrace");
+    crate::within::lay(m, floor.0, &d.tiles, &|_| z, true);
+    tints.push((m.elems.len(), WHITE));
+    m.el(Kind::Slab, "under the terrace");
+    crate::within::lay(m, Mat::Whitewash, &d.tiles, &|_| z - 0.35, false);
+    let trim = [Mat::ShellWhite, kit[0], lk.frame, Mat::Mosaic][rng.below(4)];
+    let (metal, sort) = ([Mat::Chrome, Mat::DarkMetal, Mat::Timber, kit[1]][rng.below(4)], rng.below(3));
+    m.check("guard.height", 1.1, 1.067, false);
+    m.el(Kind::Slab, "edge of the terrace");
+    for (p, q) in d.edge.iter() {
+        m.quad(trim, p3(p.x, p.y, z - 0.35), p3(q.x, q.y, z - 0.35), p3(q.x, q.y, z + 0.04), p3(p.x, p.y, z + 0.04));
+    }
+    m.el(Kind::Railing, "guard of the terrace");
+    let mut run = 0.0;
+    for (p, q) in d.edge.iter() {
+        let c = mid_(*p, *q);
+        if open.iter().any(|o| abs(o.2 - z) < 0.5 && dist2(o.0, c) < o.1) {
+            continue;
+        }
+        let up = |v: &V2, h: f64| p3(v.x, v.y, z + h);
+        m.limb(metal, up(p, 1.1), up(q, 1.1), 0.03, 0.03, 6);
+        run += dist2(*p, *q);
+        if run > 1.1 {
+            run = 0.0;
+            m.limb(metal, up(p, 0.0), up(p, 1.1), 0.025, 0.025, 6);
+        }
+        match sort {
+            0 => m.quad(Mat::Glass, up(p, 0.08), up(q, 0.08), up(q, 1.03), up(p, 1.03)),
+            1 => m.quad(kit[2], up(p, 0.04), up(q, 0.04), up(q, 1.0), up(p, 1.0)),
+            _ => {
+                for j in 1..11 {
+                    m.limb(Mat::Chrome, up(p, 0.1 * j as f64), up(q, 0.1 * j as f64), 0.007, 0.007, 3);
+                }
+            }
+        }
+    }
+    m.el(Kind::Column, "column of the terrace");
+    let flare = rng.range(0.3, 1.3);
+    for f in d.feet.iter() {
+        m.lathe(if trim == Mat::Mosaic { Mat::Mosaic } else { Mat::ShellWhite }, f.x, f.y, &[(0.24, 0.0), (0.24, z - 0.5 - flare), (0.24 + flare * 0.25, z - 0.4 - flare * 0.4), (0.3 + flare, z - 0.34)], 20, 0.0, TAU, 1);
+    }
+    m.el(Kind::Ornament, "lamp");
+    for (i, q) in d.tiles.iter().enumerate() {
+        if i % 29 == 7 && d.v(site, q[0]) > 0.9 && d.feet.iter().all(|f| dist2(*f, q[0]) > 0.6 + flare) {
+            m.lathe(Mat::Lamp, q[0].x, q[0].y, &[(0.0, z - 0.42), (0.2, z - 0.4), (0.22, z - 0.35)], 12, 0.0, TAU, 1);
+            lamps.push((p3(q[0].x, q[0].y, z - 0.6), 0.4, [1.0, 0.85, 0.65]));
         }
     }
     m.close();
@@ -693,7 +831,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
                 let t = rng.range(0.0, TAU);
                 let l = from.1 * rng.range(0.7, 1.7);
                 let q = p2(from.0.x + l * cos(t), from.0.y + l * sin(t));
-                let w = min(min(free(q) - around, free(mid(from.0, q)) - around), r) * 0.92;
+                let w = min(min(free(q) - around, free(mid_(from.0, q)) - around), r) * 0.92;
                 if w > least * 0.7 {
                     lobes.push((from.0, q, w));
                     from = (q, w);
@@ -898,6 +1036,13 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
             rails.push(r);
         }
     }
+    let mut decks: Vec<Deck> = Vec::new();
+    let many = want(wish.decks, if site.galleries.is_empty() { 0.0 } else { area / 1100.0 * rng.range(0.4, 1.6) + 1.0 });
+    for _ in 0..many.min(16) {
+        if let Some(d) = terrace(site, &mut claim, &zones, &decks, rng) {
+            decks.push(d);
+        }
+    }
     let mut walks: Vec<Walk> = Vec::new();
     let many = want(wish.walks, if site.galleries.is_empty() { 0.0 } else { area / 1500.0 * rng.range(0.6, 1.5) + 0.7 });
     for _ in 0..many {
@@ -953,6 +1098,26 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
             from.push((p, head, len(p3(tw.w, tw.d, 0.0)) * 0.5 + 1.5, None));
         }
     }
+    // The edge of every terrace is a place to start from.
+    for d in decks.iter() {
+        let mut had: Vec<V2> = Vec::new();
+        for _ in 0..60 {
+            if d.edge.is_empty() || had.len() >= 5 || d.z < 3.9 {
+                break;
+            }
+            let (a, b) = d.edge[rng.below(d.edge.len())];
+            let e = mid_(a, b);
+            let f = |x: f64, y: f64| d.v(site, p2(e.x + x, e.y + y));
+            let (gx, gy) = (f(0.5, 0.0) - f(-0.5, 0.0), f(0.0, 0.5) - f(0.0, -0.5));
+            let head = angle(-gy, -gx) + rng.range(-0.4, 0.4);
+            let p = p3(e.x + 2.7 * cos(head), e.y + 2.7 * sin(head), d.z + 0.22);
+            if (site.inside)(e) < site.ring + 1.5 || had.iter().any(|q| dist2(*q, e) < 4.5) || !claim.free(p3(p.x + 3.0 * cos(head), p.y + 3.0 * sin(head), d.z), 1.5, 1) {
+                continue;
+            }
+            had.push(e);
+            from.push((p, head, 3.4, Some((e, d.z))));
+        }
+    }
     // The galleries are places to start from as well.
     let mut lips: Vec<(V2, f64)> = walks.iter().flat_map(|w| w.ends.iter().copied()).collect();
     let had_lips = lips.len();
@@ -1005,6 +1170,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
         inside(p) > 1.5 + r && garden(p) < -beyond - 1.2 - r && river(p) < -1.2 - r && played(p) < -1.2 - r && lagoon(p) < -sand - 1.0 - r
             && stand.iter().all(|q| dist2(p, *q) > r + 5.5) && squares.iter().all(|q| dist2(p, *q) > r + 6.0) && site.gates.iter().all(|g| dist2(p, g.0) > r + 4.2)
             && rails.iter().flat_map(|k| k.feet.iter()).chain(walks.iter().flat_map(|w| w.feet.iter())).all(|f| dist2(p, f.0) > r + 1.0)
+            && decks.iter().flat_map(|d| d.feet.iter()).all(|f| dist2(p, *f) > r + 1.0)
     };
     let most = if wish.slides >= 0.0 { wish.slides as usize } else { slides::few(8 + (area / 210.0) as usize, 44) };
     let mut used = vec![false; from.len()];
@@ -1012,6 +1178,14 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     let (mut searched, mut unheld, mut joined, mut known) = (0, 0, 0, 0);
     let mut tall: Vec<f64> = Vec::new();
     let mut open: Vec<(V2, f64, f64)> = walks.iter().flat_map(|w| w.ends.iter().map(|e| (e.0, w.half[0] + 0.1, e.1))).collect();
+    // The gallery has no guard where a terrace joins it.
+    if !decks.is_empty() {
+        for p in (site.around)(site.ring).into_iter().flatten() {
+            for d in decks.iter().filter(|d| d.at.v(p) > 0.25) {
+                open.push((p, 0.8, d.z));
+            }
+        }
+    }
     let fine = m.lod;
     m.lod = 1;
     let limit_of = 170 + (area / 20.0) as usize;
@@ -1311,6 +1485,44 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     let turn = rng.below(8);
     let kit = [kit3[turn], kit3[(turn + 2) % 8], kit3[(turn + 5) % 8]];
     busy.extend(walks.iter().flat_map(|w| w.feet.iter().map(|f| (f.0, 0.7))));
+    busy.extend(decks.iter().flat_map(|d| d.feet.iter().map(|f| (*f, 0.7))));
+    for d in decks.iter() {
+        let floor = (stones[rng.below(stones.len())], if rng.chance(0.6) { WHITE } else { hue(rng.unit(), rng.range(0.1, 0.45), 1.0) });
+        draw_deck(m, site, d, &open, &lk, &kit, floor, &mut tints, &mut lamps, rng);
+        // What stands on it: green, tables, beds, and small things to do.
+        let mut set: Vec<(V2, f64)> = open.iter().filter(|o| abs(o.2 - d.z) < 0.5).map(|o| (o.0, o.1 + 1.0)).collect();
+        for k in 0..260 {
+            let q = d.tiles[rng.below(d.tiles.len())][0];
+            let r = rng.range(0.9, 2.6);
+            if d.at.v(q) < r + 0.5 || (site.inside)(q) < site.ring + r + 0.2 || set.iter().any(|b| dist2(b.0, q) < b.1 + r + 0.8) {
+                continue;
+            }
+            set.push((q, r));
+            match k % 4 {
+                0 if r > 1.5 => slides::oasis(m, q, r, d.z, 2.2, rng),
+                1 => {
+                    let f = m.seat(0.0, 0.0, d.z, 0);
+                    things::cafe_table(m, q, &kit, rng);
+                    m.frame = f;
+                }
+                2 if r > 1.4 => {
+                    slides::sun_bed(m, q.x - 0.9, q.y - 0.9, d.z, 0.0, rng);
+                    slides::sun_bed(m, q.x + 0.2, q.y - 0.9, d.z, 0.0, rng);
+                }
+                _ => {
+                    let can: Vec<&things::Thing> = THINGS.iter().filter(|t| t.zone == Zone::Deck && t.r <= r && t.high < 2.4).collect();
+                    if !can.is_empty() {
+                        things::put(m, can[rng.below(can.len())], p3(q.x, q.y, d.z), rng.range(0.0, TAU), &kit, rng);
+                    }
+                }
+            }
+        }
+        if let Some((a, b)) = d.edge.get(d.edge.len() / 2) {
+            let e = mid_(*a, *b);
+            let q = p2(lerp(e.x, d.at.at.x, 0.3), lerp(e.y, d.at.at.y, 0.3));
+            eyes.push(("from a terrace", p3(q.x, q.y, d.z + 1.62), p3(e.x, e.y, d.z)));
+        }
+    }
     for w in walks.iter() {
         draw_walk(m, w, &lk, &kit, &mut tints, &mut lamps, rng);
         // Where it comes down, the floor stays free, and low parts of it are
@@ -1911,6 +2123,14 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     }
     eyes.push(("from the floor", p3(best.1.x, best.1.y, 1.62), p3(best.2.x, best.2.y, 5.0)));
     let metres = rides.iter().fold(0.0, |v, r| v + r.long());
+    if !decks.is_empty() {
+        parts.push(format!("{} terraces at {} heights", decks.len(), {
+            let mut z: Vec<i64> = decks.iter().map(|d| d.z as i64).collect();
+            z.sort();
+            z.dedup();
+            z.len()
+        }));
+    }
     if !walks.is_empty() {
         parts.push(format!("{} raised paths, {} m long together", walks.len(), walks.iter().map(|w| w.line.len()).sum::<usize>()));
     }
@@ -1928,7 +2148,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     }
 }
 
-fn mid(a: V2, b: V2) -> V2 {
+fn mid_(a: V2, b: V2) -> V2 {
     p2((a.x + b.x) / 2.0, (a.y + b.y) / 2.0)
 }
 

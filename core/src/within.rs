@@ -262,10 +262,10 @@ fn form(sort: usize, r: f64, rng: &mut Rng) -> Form {
 
 // ------------------------------------------------------- tracing a field
 
-struct Traced {
-    tiles: Vec<Vec<V2>>,
+pub struct Traced {
+    pub tiles: Vec<Vec<V2>>,
     /// The edge, with the inside on its left.
-    edge: Vec<(V2, V2)>,
+    pub edge: Vec<(V2, V2)>,
 }
 
 fn slope_of(f: &dyn Fn(V2) -> f64, p: V2) -> V2 {
@@ -277,7 +277,7 @@ fn slope_of(f: &dyn Fn(V2) -> f64, p: V2) -> V2 {
 
 /// The area where a field is above nothing, in tiles, and its edge. Corners
 /// come out as corners.
-fn trace(b: [f64; 4], step: f64, f: &dyn Fn(V2) -> f64) -> Traced {
+pub fn trace(b: [f64; 4], step: f64, f: &dyn Fn(V2) -> f64) -> Traced {
     let nx = (ceil((b[2] - b[0]) / step) as usize).max(1);
     let ny = (ceil((b[3] - b[1]) / step) as usize).max(1);
     let (sx, sy) = ((b[2] - b[0]) / nx as f64, (b[3] - b[1]) / ny as f64);
@@ -385,7 +385,7 @@ fn drape(m: &mut Model, mat: Mat, tiles: &Vec<Vec<V2>>, z: &dyn Fn(V2) -> f64, u
 }
 
 /// Lays tiles as a floor or, looked at from below, as a ceiling.
-fn lay(m: &mut Model, mat: Mat, tiles: &Vec<Vec<V2>>, z: &dyn Fn(V2) -> f64, up: bool) {
+pub fn lay(m: &mut Model, mat: Mat, tiles: &Vec<Vec<V2>>, z: &dyn Fn(V2) -> f64, up: bool) {
     for t in tiles.iter() {
         let c = t.iter().fold(p2(0.0, 0.0), |c, p| p2(c.x + p.x / t.len() as f64, c.y + p.y / t.len() as f64));
         // Four corners need no middle; a corner cut in needs one.
@@ -2107,7 +2107,7 @@ fn rides(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, open: &mut 
         let ask = |id: &str| if d.asked(id) { d.get(id, 0.0) } else { -1.0 };
         let wish = aqua::Wish {
             slides: ask("slide.most"), towers: ask("park.towers"), lagoons: ask("park.lagoons"), gardens: ask("park.gardens"), plays: ask("park.pools"), rides: ask("park.rides"),
-            rails: ask("park.rails"), walks: ask("park.walks"), hill: ask("park.hill"), thick: ask("park.thick"),
+            rails: ask("park.rails"), decks: ask("park.decks"), walks: ask("park.walks"), hill: ask("park.hill"), thick: ask("park.thick"),
         };
         aqua::fill(&site, &wish, rng)
     };

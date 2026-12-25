@@ -113,6 +113,7 @@ pub const WITHIN: &[Dial] = &[
     d("park.pools", "The parks", "Pools to play in", 0.0, 10.0, 1.0),
     d("park.rides", "The parks", "Great rides", 0.0, 14.0, 1.0),
     d("park.rails", "The parks", "Coasters and trains round the hall", 0.0, 4.0, 1.0),
+    d("park.decks", "The parks", "Terraces that widen the galleries", 0.0, 16.0, 1.0),
     d("park.walks", "The parks", "Raised paths across the hall", 0.0, 10.0, 1.0),
     d("park.hill", "The parks", "Height of the hills, m", 0.0, 14.0, 0.5),
     d("park.thick", "The parks", "How many things stand in it, percent", 0.0, 300.0, 10.0),
