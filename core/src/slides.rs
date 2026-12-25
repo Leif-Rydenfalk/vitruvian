@@ -375,6 +375,7 @@ impl MinOne for f64 {
 /// A coarse record of the space each ride and each part of the building has
 /// taken, so that a new line can be tried against everything already there
 /// without measuring it against every triangle.
+#[derive(Clone)]
 pub struct Claim {
     pub x0: f64,
     pub y0: f64,
@@ -502,6 +503,27 @@ impl Claim {
         }
     }
     /// True if a ball of space holds nothing but this owner's own work.
+    /// Who holds the space nearest to a point: 0 nobody, 1000 a ball or a
+    /// pole kept exactly, else the owner. For saying why something failed.
+    pub fn whose(&self, p: V3, r: f64, who: u16) -> u16 {
+        if self.exact && !self.apart(p, r, who) {
+            return 1000;
+        }
+        let n = max(0.0, (r / self.step).floor()) as i64;
+        let (ci, cj, ck) = self.cell(p);
+        for k in ck - n..ck + n + 1 {
+            for j in cj - n..cj + n + 1 {
+                for i in ci - n..ci + n + 1 {
+                    if let Some(x) = self.index(i, j, k) {
+                        if self.own[x] != 0 && self.own[x] != who + 1 {
+                            return self.own[x] - 1;
+                        }
+                    }
+                }
+            }
+        }
+        0
+    }
     pub fn free(&self, p: V3, r: f64, who: u16) -> bool {
         if self.exact && !self.apart(p, r, who) {
             return false;

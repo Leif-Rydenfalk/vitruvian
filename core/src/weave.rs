@@ -134,6 +134,8 @@ pub struct Course<'a> {
     /// off, wrong way out, in something's way; and loops: not level, too
     /// small, in something's way.
     pub why: std::cell::Cell<[usize; 8]>,
+    /// What stopped the lines: who, how often, and how far out in all.
+    pub hits: std::cell::RefCell<Vec<(u16, usize, f64)>>,
     pub docks: &'a [Dock],
 }
 
@@ -347,7 +349,16 @@ impl<'a> Course<'a> {
             let a = q.a;
             self.go(q, bend, slope, rise, false);
             q.fun += abs(q.a - a) * 1.1;
-            if !self.clear(q) || q.vl < self.lim.stop * 1.15 {
+            let ok = self.clear(q);
+            if !ok || q.vl < self.lim.stop * 1.15 {
+                let p = q.at[q.at.len() - 1];
+                let by = if ok { 999 } else { self.claim.whose(p, self.k.envelope() + self.lim.clear, self.who) };
+                let out = dist2(p2(p.x, p.y), p2(q.at[0].x, q.at[0].y));
+                let mut h = self.hits.borrow_mut();
+                match h.iter_mut().find(|x| x.0 == by) {
+                    Some(x) => { x.1 += 1; x.2 += out; }
+                    None => h.push((by, 1, out)),
+                }
                 return false;
             }
             self.notice(q);
@@ -947,7 +958,10 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
     }
     if done.is_empty() || (!list.is_empty() && done.iter().all(|q| q.big.len() + q.loops == 0)) {
         let low = seen.iter().fold(from.z, |a: f64, b| min(a, *b));
-        lost.push(format!("{:?} from {:.0} m: {} rounds, down to {:.0} m, shapes {:?}", f, from.z, seen.len(), low, c.why.get()));
+        let mut h = c.hits.borrow().clone();
+        h.sort_by(|a, b| b.1.cmp(&a.1));
+        let by: Vec<String> = h.iter().take(3).map(|x| format!("{} x{} at {:.0} m", x.0, x.1, x.2 / x.1 as f64)).collect();
+        lost.push(format!("{:?} from {:.0} m: {} rounds, down to {:.0} m, shapes {:?}, stopped by {}", f, from.z, seen.len(), low, c.why.get(), by.join(" and ")));
     }
     let worth = |q: &Line| q.fun - 40.0 * (list.len() as f64 - (q.big.len() + q.loops) as f64);
     done.sort_by(|a, b| worth(b).partial_cmp(&worth(a)).unwrap());
@@ -1164,7 +1178,7 @@ mod tests {
             let lim = loosen(&k);
             let open = |_: V3| true;
             let step = if k.rad > 1.0 { 1.3 } else { 1.0 };
-            let c = Course { half: k.wide() * 0.5, lim, step, end_z: 1.15, open: &open, claim: &claim, who: 3, k, why: std::cell::Cell::new([0; 8]), docks: &[] };
+            let c = Course { half: k.wide() * 0.5, lim, step, end_z: 1.15, open: &open, claim: &claim, who: 3, k, why: std::cell::Cell::new([0; 8]), hits: std::cell::RefCell::new(Vec::new()), docks: &[] };
             let mut rng = Rng::new(5);
             let mut lost = Vec::new();
             let got = thread(&c, f, p3(0.0, 0.0, 26.0), 0.4, &mut lost, &mut rng);

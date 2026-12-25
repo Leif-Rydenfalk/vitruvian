@@ -1667,7 +1667,7 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
     let near0 = ask.hold + k.wide();
     let open = |q: V3| len(p3(q.x - ask.from.x, q.y - ask.from.y, 0.0)) < near0 || claim.free(q, env, who);
     let list = if threads {
-        let c = weave::Course { k, lim, step, end_z, half, open: &open, claim, who, why: std::cell::Cell::new([0; 8]), docks: &ask.docks };
+        let c = weave::Course { k, lim, step, end_z, half, open: &open, claim, who, why: std::cell::Cell::new([0; 8]), hits: std::cell::RefCell::new(Vec::new()), docks: &ask.docks };
         weave::thread(&c, ask.family, ask.from, ask.head, &mut t.words, rng)
     } else {
         Vec::new()
@@ -2253,6 +2253,7 @@ pub struct Arm {
 
 /// One mast. A mast may carry more than one arm, at more than one height,
 /// which is how a real park gets four slides past each other on one stalk.
+#[derive(Clone)]
 pub struct Prop {
     pub at: V2,
     pub foot: f64,
@@ -2419,6 +2420,7 @@ pub fn footing_size(load: f64, moment: f64) -> (f64, f64) {
 /// The register of masts on a site. Rides ask it to carry a point; it hands
 /// the work to a mast that is already there if one is near enough, and that
 /// is how several slides come to share one stalk.
+#[derive(Clone)]
 pub struct Masts {
     /// The line now being held, with the room its rider needs: a mast may
     /// not go up through a lower turn of the slide it carries.

@@ -828,6 +828,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let mut tried = 0;
     let mut lost = [0usize; 14];
     let mut unheld = 0;
+    let mut unheld_lines = 0;
     let land = |p: V2, r: f64| -> bool {
         garden(p.x, p.y) + 1.4 + river_w < -1.2 - r && dist2(p, pc) > pr + r + 1.0 && squares.iter().all(|q| dist2(p, *q) > r + 6.5) && lagoon(p.x, p.y) < -rings - 1.0 - r && s.inside(p.x, p.y) > s.h.deep + 1.5 + r
     };
@@ -893,15 +894,37 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
                     continue;
                 }
                 let r = rides.pop().unwrap();
-                used[n] = true;
                 let c = strong[(turn + rides.len()) % 7];
                 lk.shell = match rng.below(4) {
                     0 => vec![c, Mat::ShellWhite],
                     1 => vec![c, strong[(turn + rides.len() + 2) % 6]],
                     _ => vec![c],
                 };
+                // It is built once on paper first, up to six times with the
+                // masts thrown another way. A slide with a joint that finds
+                // no place to stand is not built at all.
+                let mut held = None;
+                for _ in 0..6 {
+                    let start = *rng;
+                    let mut paper = Model::new();
+                    paper.lod = 1;
+                    let (mut some, mut kept) = (masts.clone(), claim.clone());
+                    kept.wade = true;
+                    let q = flume::build(&mut paper, &r, &lk, &|_, _| 0.0, &mut some, &mut kept, who, rng);
+                    if q.unheld == 0 {
+                        held = Some(start);
+                        break;
+                    }
+                }
+                let Some(start) = held else {
+                    lost[2] += 1;
+                    unheld_lines += 1;
+                    continue;
+                };
+                used[n] = true;
                 claim.wade = true;
-                let q = flume::build(m, &r, &lk, &|_, _| 0.0, &mut masts, &mut claim, who, rng);
+                let mut same = start;
+                let q = flume::build(m, &r, &lk, &|_, _| 0.0, &mut masts, &mut claim, who, &mut same);
                 if let Some((i, side)) = r.dock {
                     joined += 1;
                     if side > 0.0 { docks[i].left = false } else { docks[i].right = false }
@@ -1703,7 +1726,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         (0..14).filter(|i| lost[*i] > 0).map(|i| format!("{} {}", lost[i], flume::why(i))).collect::<Vec<_>>().join(", ")));
     let loops: usize = rides.iter().map(|r| r.loops).sum();
     let shapes = |f: crate::weave::Form| rides.iter().map(|r| r.big.iter().filter(|b| b.form == f).count()).sum::<usize>();
-    m.fact("Stuck", stuck.join(", "));
+    m.fact("Stuck", format!("{} lines found no place for their masts; {}", unheld_lines, stuck.join(", ")));
     m.fact("Shapes", format!("{} loops, {} cones, {} bowls, {} wave walls, {} wide troughs; {} times one slide passes over or under another; {} slides are bundles of lanes side by side; {} slides join another and end in its water",
         loops, shapes(crate::weave::Form::Cone), shapes(crate::weave::Form::Bowl), shapes(crate::weave::Form::Wall), shapes(crate::weave::Form::Pipe),
         rides.iter().map(|r| r.passes).sum::<usize>(), rides.iter().filter(|r| r.lanes > 1).count(), joined));
