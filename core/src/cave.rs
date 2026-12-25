@@ -292,7 +292,7 @@ fn couch(m: &mut Model, line: &Vec<V2>, mid: V2, z: f64, mat: Mat, rng: &mut Rng
 }
 
 /// A round or square carpet of bands and small figures.
-fn carpet(m: &mut Model, x: f64, y: f64, z: f64, w: f64, d: f64, turn: f64, rng: &mut Rng) {
+fn carpet(m: &mut Model, x: f64, y: f64, z: f64, w: f64, d: f64, turn: f64) {
     m.el(Kind::Furniture, "carpet");
     let f = m.frame;
     let was = m.tint;
@@ -313,7 +313,6 @@ fn carpet(m: &mut Model, x: f64, y: f64, z: f64, w: f64, d: f64, turn: f64, rng:
             m.quad(mat, p3(u - s, v, 0.018), p3(u, v - s, 0.018), p3(u + s, v, 0.018), p3(u, v + s, 0.018));
         }
     }
-    let _ = rng;
     m.tint = was;
     m.frame = f;
 }
@@ -332,7 +331,6 @@ fn lantern(m: &mut Model, x: f64, y: f64, z: f64, s: f64) {
 /// An arched recess lined with cut stone, with shelves and a hidden light.
 fn niche(m: &mut Model, l: &Line, w: f64, h: f64, shelves: usize, rng: &mut Rng) {
     let u = l.l / 2.0;
-    let top = Top::Round;
     let spring = h - w / 2.0;
     m.el(Kind::Wall, "niche");
     let was = m.tint;
@@ -352,7 +350,6 @@ fn niche(m: &mut Model, l: &Line, w: f64, h: f64, shelves: usize, rng: &mut Rng)
     }
     m.tint = 10;
     m.quad(Mat::Stone, l.at(u - w / 2.0, -0.62, 0.0), l.at(u + w / 2.0, -0.62, 0.0), l.at(u + w / 2.0, -0.62, spring), l.at(u - w / 2.0, -0.62, spring));
-    let _ = top;
     m.tint = was;
     for s in 0..shelves {
         let z = 0.55 + (h - 0.75) * s as f64 / shelves as f64;
@@ -438,9 +435,8 @@ fn view(m: &mut Model, c: &Cave, sort: usize, night: bool, rng: &mut Rng) {
                 let n = (tall / 9.0) as usize + 1;
                 for f in 0..n {
                     if night && rng.chance(0.55) {
-                        let (z, u) = (low + 4.0 + f as f64 * 9.0, rng.range(-0.8, 0.3) * w);
+                        let z = low + 4.0 + f as f64 * 9.0;
                         let l = along(p2(q.x + w * oy - ox * w * 1.02, q.y - w * ox - oy * w * 1.02), p2(q.x - w * oy - ox * w * 1.02, q.y + w * ox - oy * w * 1.02));
-                        let _ = u;
                         let a = rng.range(0.1, 0.5) * l.l;
                         let b = a + rng.range(0.15, 0.45) * l.l;
                         let mat = if rng.chance(0.3) { Mat::Lamp } else { Mat::AmberLight };
@@ -573,8 +569,6 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
             let r1 = edge + 0.05;
             let r0 = edge - 0.32 * (i as f64 + 1.0);
             let f = |r: f64, s: f64| p2(mid.x + r * cs - s * sn, mid.y + r * sn + s * cs);
-            let l = along(f(r0, half), f(r0, -half));
-            let _ = l;
             let (z0, z1) = (-deep, -0.15 * (i as f64 + 1.0));
             let q = [f(r0, half), f(r0, -half), f(r1, -half), f(r1, half)];
             m.tint = -10;
@@ -607,7 +601,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
         m.tint = was;
     }
     let inner = size - if deep > 0.0 { 1.35 } else { 0.0 };
-    carpet(m, mid.x, mid.y, -deep, min(inner * 1.5, 5.4), min(inner * 1.24, 4.2), rng.range(-0.12, 0.12), rng);
+    carpet(m, mid.x, mid.y, -deep, min(inner * 1.5, 5.4), min(inner * 1.24, 4.2), rng.range(-0.12, 0.12));
     let tr = limit(inner * 0.34, 0.55, 1.25);
     if p[2] == 3 {
         m.el(Kind::Furniture, "fire bowl");
@@ -707,7 +701,6 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
     }
 
     // ------------------------------------------------------------------ the side
-    let f = feel(Look::Industrial);
     match p[3] {
         0 => {
             // A stair that climbs along the rock to a ledge of books.
@@ -867,7 +860,6 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
             candelabra(m, q * cos(t), q * sin(t), 0.0, 5, Mat::DarkMetal);
         }
     }
-    let _ = f;
     view(m, &c, p[6], night, rng);
 
     // --------------------------------------------------------- what is measured

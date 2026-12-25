@@ -11,3 +11,4 @@ walk1|kind=dream-city&seed=13&moves=sea-pillar,crescent-tiers,horseshoe-stairs,r
 walk2|kind=dream-city&seed=12&moves=ring-isle,petal-tiers,winding-way,great-dome-crown,white-domed,twin-cascades,round-balconies,tower-wood,sea-below,clear-noon|lookout
 cave4|kind=interior-cave&seed=4|0.8|0.3
 gorge|kind=dream-city&seed=32|0.66|0.12
+big|kind=dream-city&seed=1&floors=9&width=520|0.66|0.12

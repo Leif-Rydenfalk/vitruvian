@@ -648,6 +648,23 @@ fn tip(m: &mut Model, c: &Cloth, x: f64, y: f64, z: f64, s: f64) -> f64 {
     z + 2.0 * s
 }
 
+/// A dome. A small one that is only seen from afar has fewer rings.
+fn bulb(m: &mut Model, c: &Cloth, x: f64, y: f64, z: f64, r: f64, sharp: f64, seg: usize) -> f64 {
+    if c.fine || r > 4.0 {
+        return m.dome(c.roof, x, y, z, r, sharp, seg);
+    }
+    m.el(Kind::Vault, "dome");
+    let n = 7;
+    let mut prof = Vec::new();
+    for i in 0..n + 1 {
+        let t = i as f64 / n as f64;
+        let a = t * PI / 2.0;
+        prof.push((r * cos(a) * (1.0 + sharp * 0.2 * sin(a * 2.0)), z + r * sin(a) * (1.0 + sharp * 0.15) + sharp * 0.5 * r * max(0.0, t - 0.6) / 0.4));
+    }
+    m.lathe(c.roof, x, y, &prof, 12, 0.0, TAU, 1);
+    prof[n].1
+}
+
 /// What a round tower ends in. `r` is the radius of its top.
 fn cap(m: &mut Model, c: &Cloth, sort: usize, x: f64, y: f64, z: f64, r: f64) -> f64 {
     let seg = if c.near { 18 } else { 9 };
@@ -659,7 +676,7 @@ fn cap(m: &mut Model, c: &Cloth, sort: usize, x: f64, y: f64, z: f64, r: f64) ->
             tip(m, c, x, y, z + h - 0.2, max(0.7, r * 0.4))
         }
         1 => {
-            let t = m.dome(c.roof, x, y, z, r * 0.96, 0.75, if r < 4.0 { 14 } else { seg + 6 });
+            let t = bulb(m, c, x, y, z, r * 0.96, 0.75, if r < 4.0 { 14 } else { seg + 6 });
             tip(m, c, x, y, t, max(0.7, r * 0.4))
         }
         2 => {
@@ -674,7 +691,7 @@ fn cap(m: &mut Model, c: &Cloth, sort: usize, x: f64, y: f64, z: f64, r: f64) ->
                 m.lathe(Mat::Lamp, x, y, &[(r * 0.34, z), (r * 0.34, z + h * 0.8), (0.0, z + h * 0.9)], 8, 0.0, TAU, 1);
             }
             m.lathe(c.trim, x, y, &[(r * 0.6, z + h), (r * 1.18, z + h), (r * 1.18, z + h + r * 0.16), (r * 0.94, z + h + r * 0.3)], seg, 0.0, TAU, 2);
-            let t = m.dome(c.roof, x, y, z + h + r * 0.28, r * 0.9, 0.6, if r < 4.0 { 12 } else { seg + 4 });
+            let t = bulb(m, c, x, y, z + h + r * 0.28, r * 0.9, 0.6, if r < 4.0 { 12 } else { seg + 4 });
             tip(m, c, x, y, t, max(0.7, r * 0.4))
         }
         4 => {
@@ -834,7 +851,7 @@ fn tholos(m: &mut Model, c: &Cloth, x: f64, y: f64, z: f64, r: f64, h: f64, cell
     let steps = 4;
     for i in 0..steps {
         let g = r * 1.1 + 0.35 * (steps - i) as f64;
-        m.drum(c.trim, x, y, g, z - if i == 0 { 2.0 } else { 0.0 }, z + 0.16 * (i + 1) as f64, if r > 8.0 { 40 } else { 24 });
+        m.drum(c.trim, x, y, g, z - if i == 0 { 2.0 } else { 0.0 }, z + 0.16 * (i + 1) as f64, if r > 8.0 { 40 } else if r > 4.0 || c.fine { 24 } else { 14 });
     }
     let z = z + 0.64;
     let n = max(8.0, (TAU * r / (h * 0.28)).floor()) as usize;
@@ -860,7 +877,7 @@ fn tholos(m: &mut Model, c: &Cloth, x: f64, y: f64, z: f64, r: f64, h: f64, cell
     if c.metal == Mat::Gold {
         m.lathe(Mat::Gold, x, y, &[(r * 1.045, z + h + e * 0.42), (r * 1.07, z + h + e * 0.5), (r * 1.07, z + h + e * 0.6), (r * 1.045, z + h + e * 0.66)], seg, 0.0, TAU, 1);
     }
-    let t = m.dome(c.roof, x, y, z + h + e * 2.2, r * 0.9, 0.3, seg);
+    let t = bulb(m, c, x, y, z + h + e * 2.2, r * 0.9, 0.3, seg);
     if r > 5.0 {
         cap(m, c, 2, x, y, t - r * 0.05, r * 0.14)
     } else {
@@ -1030,9 +1047,7 @@ fn flight(m: &mut Model, c: &Cloth, path: &Vec<V2>, z0: f64, z1: f64, wide: f64,
                 let low = min(ha, hb) - 1.4;
                 if low - z0 > 2.4 {
                     let w = min(l.l * 0.56, (low - z0) * 0.62);
-                    let sidev = if s == 0 { 0.17 } else { -0.17 };
                     let ln = if s == 0 { l } else { along(l.flat(l.l, 0.0), l.flat(0.0, 0.0)) };
-                    let _ = sidev;
                     pane(m, if c.night { GLOW } else { SHADE }, &ln, l.l / 2.0, 0.17, w * if c.night { 0.5 } else { 1.0 }, z0 + 0.1, (low - z0) * if c.night { 0.6 } else { 1.0 }, c.top);
                     frame(m, c.trim, &ln, l.l / 2.0, 0.15, w, z0 + 0.1, low - z0, c.top, 0.3);
                 }
@@ -1404,9 +1419,9 @@ fn walls(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>, legs: &Vec<Leg>, ta
                 let was = m.tint;
                 m.tint = c.tint;
                 let h = min(z - foot, r * 1.5);
-                m.lathe(c.trim, o.x, o.y, &[(0.0, z - h), (r * 0.12, z - h), (r * 0.3, z - h * 0.72), (r * 0.36, z - h * 0.62), (r * 0.66, z - h * 0.32), (r * 0.72, z - h * 0.24), (r, z - 0.6), (r + 0.3, z - 0.45), (r + 0.3, z + 0.04), (0.0, z + 0.04)], 28, 0.0, TAU, 2);
+                m.lathe(c.trim, o.x, o.y, &[(0.0, z - h), (r * 0.12, z - h), (r * 0.3, z - h * 0.72), (r * 0.36, z - h * 0.62), (r * 0.66, z - h * 0.32), (r * 0.72, z - h * 0.24), (r, z - 0.6), (r + 0.3, z - 0.45), (r + 0.3, z + 0.04), (0.0, z + 0.04)], if c.fine { 28 } else { 18 }, 0.0, TAU, 2);
                 m.tint = was;
-                let k = 18;
+                let k = if c.fine { 18 } else { 12 };
                 for s in 0..k {
                     let f = |s: usize| { let a = s as f64 / k as f64 * TAU; p2(o.x + r * cos(a), o.y + r * sin(a)) };
                     let (a, b) = (f(s), f(s + 1));
@@ -1964,7 +1979,6 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
     let hand = if rng.chance(0.5) { 1.0 } else { -1.0 };
     // Where the way stands now: how far round, on which tier.
     let mut k = kf;
-    let mut others: Vec<(usize, f64)> = Vec::new();
     for i in 1..count {
         let t = &land.tiers[i];
         let (z0, z1) = (land.tiers[i - 1].z, t.z);
@@ -2050,7 +2064,6 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
         let main = legs.len() - if built.len() > 1 { 2 } else { 1 };
         let first = legs[main].line[0];
         let to = nearest(&land, i - 1, p2(first.x, first.y), k);
-        others.push((i - 1, k));
         across(&land, i - 1, &mut route, k, to, z0);
         for q in legs[main].line.iter() {
             route.push(*q);
@@ -2102,7 +2115,6 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
             }
         }
     }
-    let _ = others;
 
     if c.night {
         m.el(Kind::Ornament, "lamps of the way");
@@ -2404,7 +2416,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
 
     // ------------------------------------------------------------ the planting
     let leaves = m.leaves;
-    m.leaves = if m.lod == 0 { 90 } else { 24 };
+    m.leaves = if m.lod > 0 { 24 } else if c.fine { 90 } else { 52 };
     if !c.snow {
         for i in 0..count - 1 {
             let t = &land.tiers[i];
@@ -2447,11 +2459,11 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
                     }
                 }
             }
-            m.leaves = if m.lod == 0 { 90 } else { 24 };
+            m.leaves = if m.lod > 0 { 24 } else if c.fine { 90 } else { 52 };
         }
     }
     // A wood on the slopes.
-    m.leaves = if m.lod == 0 { 42 } else { 16 };
+    m.leaves = if m.lod > 0 { 16 } else if c.fine { 42 } else { 30 };
     let most = if m.lod == 0 { if c.snow { 200 } else { 1300 } } else { 90 };
     let mut n = 0;
     for _ in 0..9000 {
