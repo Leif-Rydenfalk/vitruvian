@@ -47,6 +47,7 @@ fn main() {
             let h = s.level * k;
             o += &format!("<path d='M{:.1} {:.1}h26' stroke='black' stroke-width='2'/>", x - cell / 2.0 + 8.0, y + cell / 2.0 + 24.0 - h);
         }
+        println!("Air {seed}: {}", fact("Air"));
         println!("{seed}: {} | {} | {} | {}", fact("Complex"), fact("Halls"), fact("Longest walk to a stair"), fact("Search"));
         letters.push((*seed, (1..=count).map(|n| fact(&format!("Letters {n}"))).filter(|s| !s.is_empty()).collect()));
     }

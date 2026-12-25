@@ -1264,7 +1264,7 @@ fn halls(pl: &mut Plan, rng: &mut Rng) {
     // flume has nine metres of radius, and there are the flume itself, the
     // masts and a second line beside it. In a small house it is half of it.
     let most = grid.iter().fold(0.0, |v: f64, p| max(v, pl.levels[0].out.inside(*p)));
-    let great = min(16.5, 0.58 * most);
+    let great = min(21.0, 0.58 * most);
     for go in 0..90 {
         if pl.holes.len() >= want {
             break;
@@ -2221,6 +2221,34 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
             }
         }
         from.sort_by(|a, b| b.0.cmp(&a.0));
+        // How wide it is at each height, and how wide the plan says it is.
+        if i == 0 {
+            let mut say = String::new();
+            let mut z = base + 1.0;
+            while z < pl.levels[h.t].z + 4.0 {
+                let mut best = (0.0, p2(0.0, 0.0));
+                let mut plan: f64 = 0.0;
+                let mut u = -pl.half;
+                while u < pl.half {
+                    let mut v = -pl.half;
+                    while v < pl.half {
+                        plan = max(plan, h.at(h.b, p2(u, v)));
+                        let mut w = 0.0;
+                        while w < 30.0 && (0..16).all(|a| claim.whose(p3(u + w * cos(a as f64 * PI / 8.0), v + w * sin(a as f64 * PI / 8.0), z), 0.5, 1) == 0) {
+                            w += 1.0;
+                        }
+                        if w > best.0 {
+                            best = (w, p2(u, v));
+                        }
+                        v += 2.0;
+                    }
+                    u += 2.0;
+                }
+                say += &format!("{:.0}m r{:.0} at {:.0} {:.0} (plan {:.0}); ", z - base, best.0, best.1.x, best.1.y, plan);
+                z += 3.0;
+            }
+            m.fact("Air", say);
+        }
         let mut masts = flume::Masts::new();
         masts.reach = 6.0;
         masts.slab = h.b > 0;
@@ -2276,7 +2304,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                 let (got, lost) = flume::design(&ask, &claim, who, rng, 60);
                 let Some(r) = got else {
                     misses[0] += 1;
-                    if notes.len() < 6 {
+                    if notes.len() < 40 && matches!(kinds[*q], Tube | Body | Tube2 | Bowl | Saucer | Constrictor) {
                         let line: Vec<String> = (0..8).map(|i| {
                             let u = i as f64 * 2.0;
                             let q = p3(p.x + u * cos(*head), p.y + u * sin(*head), p.z);
