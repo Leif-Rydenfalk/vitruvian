@@ -865,7 +865,7 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
                 continue;
             }
             let mut born = 0;
-            for _ in 0..if round < 4 { 16 } else { 9 } {
+            for _ in 0..if round < 6 { 22 } else { 11 } {
                 if born >= 3 {
                     break;
                 }
@@ -877,7 +877,9 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
                 let due = q.next < list.len() && round > 0 && left > if list[q.next].is_some() { 7.0 } else { 10.0 };
                 // Straight down, or down in a bend round what is in the way.
                 let veer = [0.0, 0.35, 0.6][rng.below(3)] * n.hand / r;
-                let good = if due && rng.chance(0.75) {
+                // Close to the tower the air is full, so half of the lines first
+                // get away from it by other moves.
+                let good = if due && rng.chance(if round < 4 { 0.45 } else { 0.7 }) {
                     let ok = match list[q.next] {
                         Some(form) => {
                             // A wall is only climbed by who comes fast.
@@ -1063,17 +1065,32 @@ pub fn build(m: &mut Model, b: &Big, line: &Vec<V3>, rad: f64, lk: &Look, claim:
         for j in 0..9 {
             let a = (j as f64 + rng.range(-0.2, 0.2)) / 9.0 * TAU;
             let p = b.skin(b.r0 * 0.84, a, 0.28);
-            feet.push((p, p2(p.x + 0.25 * cos(a), p.y + 0.25 * sin(a))));
+            let mut foot = p2(p.x + 0.25 * cos(a), p.y + 0.25 * sin(a));
+            for _ in 0..30 {
+                if foot_free(claim, p, foot, who) && !line.iter().any(|q| q.z < p.z && dist2(p2(q.x, q.y), foot) < rad + 0.7) {
+                    break;
+                }
+                let (t, far) = (a + rng.range(-1.2, 1.2), min(p.z * 0.5, 5.0) * rng.range(0.1, 1.0));
+                foot = p2(p.x + far * cos(t), p.y + far * sin(t));
+            }
+            feet.push((p, foot));
         }
     } else {
         for x in rings.iter() {
             for side in [-1.0, 1.0] {
                 let mut best = None;
-                for f in [1.15, 0.95, 1.35, 0.7, 0.45, 1.6] {
+                // Upright first; then a leg that rakes out to where there is
+                // ground for it, never flatter than two up to one out.
+                for turn in 0..48 {
+                    let f = [1.15, 0.95, 1.35, 0.7, 0.45, 1.6][turn % 6];
                     let phi = limit(side * f, a0 + 0.1, a1 - 0.1);
                     let p = b.skin(*x, phi, 0.15);
                     let out = side * rng.range(0.4, 1.0);
-                    let foot = p2(p.x + b.lat.x * out, p.y + b.lat.y * out);
+                    let mut foot = p2(p.x + b.lat.x * out, p.y + b.lat.y * out);
+                    if turn >= 6 {
+                        let (a, far) = (rng.range(0.0, TAU), min(p.z * 0.5, 6.0) * rng.range(0.15, 1.0));
+                        foot = p2(p.x + cos(a) * far, p.y + sin(a) * far);
+                    }
                     let mut ok = foot_free(claim, p, foot, who);
                     for (i, q) in line.iter().enumerate() {
                         if (i + 1 < b.from || i > b.to + 1) && q.z < p.z + 0.5 && dist2(p2(q.x, q.y), foot) < rad + 0.75 {
@@ -1151,7 +1168,8 @@ mod tests {
             let mut rng = Rng::new(5);
             let mut lost = Vec::new();
             let got = thread(&c, f, p3(0.0, 0.0, 26.0), 0.4, &mut lost, &mut rng);
-            let need = wants(f, 25.0, &mut Rng::new(1)).len();
+            // Asked only of a family that is known by a shape on every seed.
+            let need = (1..30).map(|i| wants(f, 25.0, &mut Rng::new(i)).len()).min().unwrap_or(0);
             if got.is_empty() || (need > 0 && got.iter().all(|q| q.big.len() + q.loops == 0)) {
                 bad.push(format!("{:?}: {} lines, {:?}, {:?} shapes", f, got.len(), lost, got.iter().map(|q| q.big.len() + q.loops).collect::<Vec<_>>()));
             }

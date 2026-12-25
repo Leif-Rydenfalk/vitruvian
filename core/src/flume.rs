@@ -242,7 +242,8 @@ pub fn kindly(f: Family) -> Kindly {
         },
         Family::Wide => Kindly {
             id: "wide", name: "Family slide", rad: 1.70, open: 1.22,
-            slope: 0.07, slope_top: 0.12, flow: 120.0,
+            // Steeper than its friction of 0.09, or nobody would reach the end.
+            slope: 0.105, slope_top: 0.15, flow: 120.0,
             craft: 20.0, riders: 4.0, drag: 2.30, mu: 0.09, ending: Ending::Park,
             long: (36.0, 110.0), fall: (5.0, 12.0), turn: 11.0, tall: 0.0,
             hour: 500.0, gap: 28.0, dare: 0, ..base
@@ -277,7 +278,7 @@ pub fn kindly(f: Family) -> Kindly {
         },
         Family::Boomerang => Kindly {
             id: "boomerang", name: "Facing walls", rad: 1.20, open: 1.88,
-            slope: 0.075, slope_top: 0.125, flow: 165.0,
+            slope: 0.112, slope_top: 0.16, flow: 165.0,
             craft: 34.0, riders: 2.4, drag: 2.70, mu: 0.10,
             long: (48.0, 110.0), fall: (8.0, 18.0), turn: 9.0, tall: 1.10,
             hour: 440.0, gap: 24.0, dare: 2, ..base
@@ -2497,6 +2498,9 @@ impl Masts {
             if claim.exact && under > p.top() + 0.1 && !self.stands(p.at, p.top() + 0.5, under - 0.3, claim, who) {
                 continue;
             }
+            if claim.exact && !arm_free(claim, p.at, to, under, who) {
+                continue;
+            }
             if d < near {
                 near = d;
                 best = Some(i);
@@ -2520,14 +2524,19 @@ impl Masts {
             tries += 1;
             let hand = if tries % 2 == 0 { 1.0 } else { -1.0 };
             let out = lerp(0.35, if tries > 40 { far } else { self.reach * 0.92 }, rng.range(0.0, 1.0));
-            let at = p2(to.x + fr.1.x * out * hand, to.y + fr.1.y * out * hand);
+            let mut at = p2(to.x + fr.1.x * out * hand, to.y + fr.1.y * out * hand);
+            // Square to the slide first; then any way there is ground for it.
+            if tries > 30 {
+                let a = rng.range(0.0, TAU);
+                at = p2(to.x + cos(a) * out, to.y + sin(a) * out);
+            }
             let foot = ground(at.x, at.y);
             if under - foot < 0.55 {
                 return false;
             }
             // Nothing may be in the way of the mast over its whole height:
             // not a flume, not a stair, not a door, not a swimmer.
-            let clear = self.stands(at, foot + 0.4, under - 0.3, claim, who);
+            let clear = self.stands(at, foot + 0.4, under - 0.3, claim, who) && (!claim.exact || arm_free(claim, at, to, under, who));
             if !clear {
                 continue;
             }
@@ -3257,7 +3266,7 @@ pub fn tower(
         m.drum(lk.frame, p.x, p.y, dia * 0.5, -0.6, top + 0.4, if m.lod == 0 { 12 } else { 6 });
         m.el(Kind::Footing, "tower footing");
         let (b, deep) = footing_size(load / 4.0, load / 4.0 * 0.4);
-        m.cube(Mat::Concrete, p.x - b * 0.5, p.y - b * 0.5, -deep, p.x + b * 0.5, p.y + b * 0.5, 0.08);
+        m.cube(Mat::Concrete, p.x - b * 0.5, p.y - b * 0.5, -deep, p.x + b * 0.5, p.y + b * 0.5, if claim.exact { -0.05 } else { 0.08 });
         m.el(Kind::Column, "tower column");
     }
     // A column up the middle of a tall one, which is what a stair turns on.
@@ -3668,6 +3677,24 @@ fn lost_words(lost: &[usize; 14]) -> String {
 
 /// How near any two parts of the whole site come to each other: every ride
 /// against every other, and every ride against every mast.
+/// Whether an arm from a mast to a slide passes under or through nothing
+/// that belongs to somebody else.
+fn arm_free(claim: &Claim, at: V2, to: V3, z: f64, who: u16) -> bool {
+    let long = dist2(at, p2(to.x, to.y));
+    let n = ceil(long / 0.6) as usize;
+    for i in 1..n {
+        let t = i as f64 / n as f64;
+        // Near its own mast the claim is the mast's.
+        if t * long < 0.7 {
+            continue;
+        }
+        if !claim.free(p3(lerp(at.x, to.x, t), lerp(at.y, to.y, t), z - 0.1), 0.25, who) {
+            return false;
+        }
+    }
+    true
+}
+
 /// Whether a tie from a mast to the ground crosses nothing on its way.
 fn brace_free(claim: &Claim, top: V3, toe: V3) -> bool {
     let n = max(4.0, ceil(len(sub(top, toe)) / 0.5)) as usize;
