@@ -592,7 +592,7 @@ fn bedroom(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
     // A lamp, a stack of books as steps up to the bed, blocks with a side of a metre.
     m.el(Kind::Furniture, "giant night table and lamp");
     let tx = x0 + 0.35 * k;
-    let ty = y1 - w - 0.6 * k;
+    let ty = y1 - w - 0.3 * k - 0.05;
     if ty - 0.3 * k > -a.y + 1.0 {
         m.cube(a.col[1], tx - 0.25 * k, ty - 0.25 * k, 0.0, tx + 0.25 * k, ty + 0.25 * k, 0.5 * k);
         m.drum(Mat::Bronze, tx, ty, 0.03 * k, 0.5 * k, 0.8 * k, 8);
@@ -613,7 +613,7 @@ fn bedroom(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
     for i in 0..rng.below(5) + 3 {
         let s = 0.22 * k * rng.range(0.8, 1.2);
         let (u, v) = (lerp(x0 + l + 0.8 + s, a.x - s, rng.unit()), rng.range(-0.9, 0.9) * (a.y - s));
-        if u > a.x - s || t.iter().any(|q| dist2(q.0, p2(u, v)) < q.1 + s) {
+        if u > a.x - s || u < x0 + l + 0.8 + s || t.iter().any(|q| dist2(q.0, p2(u, v)) < q.1 + s) {
             continue;
         }
         toy_block(m, p3(u, v, 0.0), s, rng.range(0.0, 1.5), a.col[i % 3]);
@@ -1610,7 +1610,7 @@ fn kitchen(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
     // Chairs: a seat to climb to by the rungs.
     for (u, s) in [(-0.45, 1.0), (0.45, 1.0), (0.0, -1.0)] {
         let w = 0.21 * k;
-        let p = p2(c.x + u * tx * 1.2, c.y + s * (ty + 0.1 * k));
+        let p = p2(c.x + u * tx * 1.2, c.y + s * (ty + 0.24 * k + 0.05));
         if abs(p.y) + w > a.y || abs(p.x) + w > a.x || (s < 0.0 && a.y < 6.0) {
             continue;
         }

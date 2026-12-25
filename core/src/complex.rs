@@ -932,7 +932,15 @@ fn divide(pl: &Plan, k: usize, posts: &Vec<V2>, rng: &mut Rng) -> (Net, Vec<Vec<
         let run: f64 = net.fronts.iter().filter(|s| s.l == r as i32).map(|s| dist2(s.a, s.b)).sum();
         for s in net.fronts.iter().filter(|s| s.l == r as i32 && s.r != SHAFT) {
             let q = mid(s.a, s.b);
-            spots.push((clear(q, r), q));
+            // The corridor itself has to be there, not a closed corner.
+            let g = along(s.a, s.b);
+            let there = [0.6, -0.6].iter().any(|v| {
+                let c = net.cell(pl.half, g.flat(g.l / 2.0, *v));
+                wet[c]
+            });
+            if there {
+                spots.push((clear(q, r), q));
+            }
         }
         let want = if net.rooms[r].area > 90.0 { 2 } else { 1 };
         for d in 0..want {
@@ -985,7 +993,7 @@ fn divide(pl: &Plan, k: usize, posts: &Vec<V2>, rng: &mut Rng) -> (Net, Vec<Vec<
         let g = along(net.walls[w].a, net.walls[w].b);
         let q = g.flat(g.l / 2.0, 0.0);
         let alone = |r: usize| net.rooms[r].area > 90.0 && doors.iter().filter(|d| d.a == r || d.b == r as i32).count() < 2;
-        if (alone(l) || alone(r)) && g.l > 2.6 && min(clear(q, l), clear(q, r)) > 0.8 {
+        if (alone(l) || alone(r)) && g.l > 2.6 && min(clear(q, l), clear(q, r)) > 0.8 && !doors.iter().any(|d| dist2(d.at, q) < 3.0) {
             doors.push(Door { at: q, a: l, b: r as i32, w: 1.1 });
         } else if g.l > 6.0 && rng.chance(0.22) && min(clear(q, l), clear(q, r)) > 1.6 && !doors.iter().any(|d| dist2(d.at, q) < 3.0) {
             doors.push(Door { at: q, a: l, b: r as i32, w: 1.6 });
@@ -1613,6 +1621,8 @@ fn fit(pl: &Plan, k: usize, net: &Net, of: &Vec<Vec<(i32, i32)>>, r: usize) -> (
             deep = (d, q);
         }
     }
+    // The floor inside a door stays free, so the filling begins behind it.
+    let gates: Vec<(V2, f64)> = if room.area < 30.0 { Vec::new() } else { room.doors.iter().map(|d| (net.doors[*d].at, net.doors[*d].w / 2.0 + 0.9)).collect() };
     let mut best = (0.0, deep.1, 0.0, p2(0.4, 0.4));
     let mut lean = vec![pl.levels[k].turn, pl.levels[k].turn + PI / 4.0];
     for w in net.walls.iter().filter(|w| w.l == r as i32 || w.r == r as i32) {
@@ -1643,7 +1653,8 @@ fn fit(pl: &Plan, k: usize, net: &Net, of: &Vec<Vec<(i32, i32)>>, r: usize) -> (
                         _ => p2(v, -u),
                     };
                     let q = turned(q, t);
-                    place(pl, k, net, of, p2(deep.1.x + q.x, deep.1.y + q.y)) == r as i32
+                    let q = p2(deep.1.x + q.x, deep.1.y + q.y);
+                    place(pl, k, net, of, q) == r as i32 && gates.iter().all(|g| dist2(g.0, q) > g.1)
                 });
                 if ok { s = g } else { stuck[e] = true }
             }
@@ -2155,80 +2166,6 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         }
         x += 1.0;
     }
-    // The pools at the foot of each hall. A slide may pass over them, but not
-    // through the water, and its own end needs dry floor.
-    struct Water {
-        hole: usize,
-        shape: Shape,
-        deep: f64,
-    }
-    let mut pools: Vec<Water> = Vec::new();
-    for (i, h) in pl.holes.iter().enumerate() {
-        let hall: f64 = {
-            let mut s = 0.0;
-            let mut u = -pl.half;
-            while u < pl.half {
-                let mut v = -pl.half;
-                while v < pl.half {
-                    if h.at(h.b, p2(u, v)) > 0.0 {
-                        s += 4.0;
-                    }
-                    v += 2.0;
-                }
-                u += 2.0;
-            }
-            s
-        };
-        let share = rng.range(0.16, 0.36);
-        let mut wet = 0.0;
-        for _ in 0..40 {
-            if wet > share * hall {
-                break;
-            }
-            let mut best = (0.0, p2(0.0, 0.0));
-            for _ in 0..60 {
-                let r0 = rng.unit() * pl.half * 1.2;
-                let t = rng.range(0.0, TAU);
-                let q = p2(h.shape.at.x + r0 * cos(t), h.shape.at.y + r0 * sin(t));
-                let mut r = h.at(h.b, q) - 1.9;
-                for o in pools.iter().filter(|o| o.hole == i) {
-                    r = min(r, -o.shape.inside(q) - 2.6);
-                }
-                let r = min(r, root(hall) * 0.26) * rng.range(0.5, 1.0);
-                if r > best.0 {
-                    best = (r, q);
-                }
-            }
-            if best.0 < 1.7 {
-                continue;
-            }
-            let mut a = some_part(rng, 1.0);
-            a.sort = [Sort::Disc, Sort::Disc, Sort::Pill, Sort::Poly, Sort::Star][rng.below(5)];
-            a.a = if a.sort == Sort::Pill { 0.5 } else { 1.0 };
-            a.b = if a.sort == Sort::Star { 0.7 } else { 0.5 };
-            a.wave = rng.range(0.3, 1.0);
-            let deep = if h.b == 0 || pl.levels[h.b - 1].h > 5.4 { [0.4, 0.45, 0.9, 1.2][rng.below(4)] } else { 0.4 };
-            pools.push(Water { hole: i, shape: Shape { parts: vec![a], fold: 1, soft: 0.0, size: best.0, at: best.1, turn: rng.range(0.0, TAU) }, deep });
-            wet += PI * best.0 * best.0 * 0.75;
-        }
-    }
-    let water = |i: usize, p: V2| pools.iter().filter(|o| o.hole == i).fold(-1.0e3, |v: f64, o| max(v, o.shape.inside(p)));
-    for o in pools.iter() {
-        let z = pl.levels[pl.holes[o.hole].b].z;
-        let r = o.shape.size * 1.7;
-        let mut u = -r;
-        while u <= r {
-            let mut v = -r;
-            while v <= r {
-                let p = p2(o.shape.at.x + u, o.shape.at.y + v);
-                if o.shape.inside(p) > -0.6 {
-                    claim.block(p3(p.x, p.y, z - 1.0), p3(p.x, p.y, z + 4.2), slides::POOL);
-                }
-                v += 0.9;
-            }
-            u += 0.9;
-        }
-    }
     use flume::Family::*;
     let kinds = [
         Funnel, Loop, Raft, Tube, Boomerang, Bowl, Racer, Halfpipe, Snake, Tantrum, Tube2, Body,
@@ -2249,6 +2186,8 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
     let turn = rng.below(7);
     let fine = m.lod;
     m.lod = 1;
+    // The floor of each hall that water keeps away from.
+    let mut keep: Vec<Vec<(V2, f64)>> = vec![Vec::new(); pl.holes.len()];
     for (i, h) in pl.holes.iter().enumerate() {
         let base = pl.levels[h.b].z;
         // Everywhere along the rim of the hall, on every gallery high enough.
@@ -2292,7 +2231,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         let mut searched = 0;
         let mut docks: Vec<crate::weave::Dock> = Vec::new();
         let mut used = vec![false; from.len()];
-        let land = |p: V2, r: f64| h.at(h.b, p) > 1.3 + r && water(i, p) < -0.9 - r;
+        let land = |p: V2, r: f64| h.at(h.b, p) > 1.3 + r;
         let most = slides::few(4 + (pl.half / 7.0) as usize, 16);
         for (n, (k, rim, head)) in (0..3).flat_map(|_| from.iter().enumerate()) {
             if used[n] || rides.len() >= most || searched > 260 {
@@ -2302,6 +2241,11 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
             let drop = z - base;
             // The lip of the start stands out over the hall, with the deck of
             // the start tub behind it on the gallery.
+            // Most start along the rail rather than straight out from it, as
+            // a line that leaves sideways needs half the room for its first
+            // turn.
+            let lean = if rng.chance(0.75) { rng.range(0.45, 0.95) * if rng.chance(0.5) { 1.0 } else { -1.0 } } else { rng.range(-0.35, 0.35) };
+            let head = &(*head + lean);
             let p = p3(rim.x + 2.7 * cos(*head), rim.y + 2.7 * sin(*head), z + 0.22);
             let mut can: Vec<(f64, usize)> = Vec::new();
             for (q, f) in kinds.iter().enumerate() {
@@ -2325,7 +2269,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                 }
                 let dry = |q: V2| land(q, -0.6);
                 let ask = flume::Ask {
-                    family: kinds[*q], from: p, head: *head + rng.range(-0.35, 0.35), ground: base, room: 900.0, hold: 3.4,
+                    family: kinds[*q], from: p, head: *head, ground: base, room: 900.0, hold: 3.4,
                     walls: Some((pl.half, pl.half)), aim: Some(aim), lanes: 0, docks: docks.clone(), land: Some(&dry), tight: true,
                 };
                 let who = 100 + (i * 200 + n) as u16;
@@ -2405,7 +2349,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                 }
                 tall = masts.list.iter().map(|q| q.top()).collect();
                 known = masts.list.len();
-                starts.push((*k, *rim, r.gauge * 0.5 + 1.95));
+                starts.push((*k, *rim, (r.gauge * 0.5 + 1.95) / cos(lean)));
                 if p.z > peak.0 {
                     peak = (p.z, *rim, h.shape.at, base);
                 }
@@ -2420,12 +2364,87 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         }
         let (a, _, _, _) = masts.draw(m, &lk, &mut claim, 60, rng);
         props += a;
+        for q in masts.list.iter() {
+            keep[i].push((q.at, q.dia + 1.3));
+            if let Some(t) = q.twin {
+                keep[i].push((t, q.dia + 1.3));
+            }
+        }
+        for q in rides.iter() {
+            for o in q.at.iter().filter(|o| o.z < base + 3.0) {
+                keep[i].push((p2(o.x, o.y), q.gauge * 0.5 + 2.4));
+            }
+            let (e, a) = (q.end(), q.out());
+            for d in 0..6 {
+                keep[i].push((p2(e.x + d as f64 * 1.3 * cos(a), e.y + d as f64 * 1.3 * sin(a)), q.gauge * 0.5 + 2.4));
+            }
+        }
         feet.extend(masts.list.iter().map(|q| (q.at, q.foot, q.dia)));
         said.push(format!("hall {} over {} levels, {:.0} m high: {} slides from {} places", i + 1, h.t - h.b + 1, pl.levels[h.t].z + pl.levels[h.t].h - base, rides.len(), from.len()));
         all.extend(rides);
     }
     m.lod = fine;
-    claim.release(slides::POOL);
+    // The pools at the foot of each hall take the floor that the slides leave:
+    // not where one comes out, stands on its masts or passes low.
+    struct Water {
+        hole: usize,
+        shape: Shape,
+        deep: f64,
+    }
+    let mut pools: Vec<Water> = Vec::new();
+    for (i, h) in pl.holes.iter().enumerate() {
+        let hall: f64 = {
+            let mut s = 0.0;
+            let mut u = -pl.half;
+            while u < pl.half {
+                let mut v = -pl.half;
+                while v < pl.half {
+                    if h.at(h.b, p2(u, v)) > 0.0 {
+                        s += 4.0;
+                    }
+                    v += 2.0;
+                }
+                u += 2.0;
+            }
+            s
+        };
+        let share = rng.range(0.16, 0.36);
+        let mut wet = 0.0;
+        for _ in 0..40 {
+            if wet > share * hall {
+                break;
+            }
+            let mut best = (0.0, p2(0.0, 0.0));
+            for _ in 0..60 {
+                let r0 = rng.unit() * pl.half * 1.2;
+                let t = rng.range(0.0, TAU);
+                let q = p2(h.shape.at.x + r0 * cos(t), h.shape.at.y + r0 * sin(t));
+                let mut r = h.at(h.b, q) - 1.9;
+                for o in pools.iter().filter(|o| o.hole == i) {
+                    r = min(r, -o.shape.inside(q) - 2.6);
+                }
+                for o in keep[i].iter() {
+                    r = min(r, dist2(o.0, q) - o.1);
+                }
+                let r = min(r, root(hall) * 0.26) * rng.range(0.5, 1.0);
+                if r > best.0 {
+                    best = (r, q);
+                }
+            }
+            if best.0 < 1.7 {
+                continue;
+            }
+            let mut a = some_part(rng, 1.0);
+            a.sort = [Sort::Disc, Sort::Disc, Sort::Pill, Sort::Poly, Sort::Star][rng.below(5)];
+            a.a = if a.sort == Sort::Pill { 0.5 } else { 1.0 };
+            a.b = if a.sort == Sort::Star { 0.7 } else { 0.5 };
+            a.wave = rng.range(0.3, 1.0);
+            let deep = if h.b == 0 || pl.levels[h.b - 1].h > 5.4 { [0.4, 0.45, 0.9, 1.2][rng.below(4)] } else { 0.4 };
+            pools.push(Water { hole: i, shape: Shape { parts: vec![a], fold: 1, soft: 0.0, size: best.0, at: best.1, turn: rng.range(0.0, TAU) }, deep });
+            wet += PI * best.0 * best.0 * 0.75;
+        }
+    }
+    let water = |i: usize, p: V2| pools.iter().filter(|o| o.hole == i).fold(-1.0e3, |v: f64, o| max(v, o.shape.inside(p)));
 
     // ---- which memory each room is given ----------------------------------
     let mut times = vec![0usize; KINDS.len()];
@@ -2791,7 +2810,8 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                     taken.push((q, p.d / 2.0 + 0.3));
                 }
             }
-            if !m.bare {
+            // What is too small for its kind stays an empty niche to sit in.
+            if !m.bare && 2.0 * r.half.y > kind.side * 0.7 && 4.0 * r.half.x * r.half.y > kind.least * 0.55 {
                 (kind.draw)(m, &at, &mut taken, rng);
             }
             m.frame = flat;
