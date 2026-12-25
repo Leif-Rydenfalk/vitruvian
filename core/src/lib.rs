@@ -4,7 +4,9 @@
 pub mod arcology;
 pub mod audit;
 pub mod asks;
+pub mod assembly;
 pub mod bridge;
+pub mod camp;
 pub mod catalogue;
 pub mod chamber;
 pub mod looks;
@@ -59,3 +61,5 @@ pub mod shell;
 pub mod site;
 pub mod space;
 pub mod tower;
+pub mod vessel;
+pub mod works;

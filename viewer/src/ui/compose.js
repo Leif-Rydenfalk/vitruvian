@@ -84,7 +84,7 @@ export function initCompose(app) {
     totals.estate *= totals.house
   }
   const base = kind => (kind === 'estate' ? 'house' : kind)
-  const grafts = entries.filter(e => !['Settlements', 'Space', 'Composed', 'Interiors'].includes(e.group))
+  const grafts = entries.filter(e => !['Settlements', 'Space', 'Composed', 'Interiors', 'Boats', 'Making'].includes(e.group))
   let hostLock = true
 
   /** A select of types, in the engine's own groups. */

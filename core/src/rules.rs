@@ -173,6 +173,16 @@ rules! {
     "access.toilet" "Access" "A toilet room where a wheelchair can turn, in every building open to the public" 1.525 "m" false Checked "ADA 2010 standards, read at ada.gov: 213.2, where toilet rooms are provided, each toilet room shall comply with 603; 603.2.1, turning space complying with 304 shall be provided within the room; 304.3.1, the turning space shall be a space of 60 inches (1525 mm) diameter minimum. Measured here as the short side of the widest toilet room, which is a coarse stand-in for the circle";
     "access.route" "Access" "A lift or a ramp to every storey, where more than 3,000 square feet lie away from the entrance" 1.0 "ratio" false Checked "IBC 2021 1104.4, read on up.codes (Illinois, IBC 2021): at least one accessible route shall connect each accessible story, mezzanine and occupied roofs, with exception 1 for stories with an aggregate area of not more than 3,000 square feet above or below the accessible story. Detached one and two family dwellings are left out by 1103.2.3, read on the same page; row houses are left out here too, and the exceptions of 1107.7 were not read, so this engine does not measure them";
     "access.adaptable" "Access" "Every dwelling of a building with four or more is a Type B dwelling, and in a block of more than 20 at least 2 percent are Type A" 0.02 "share" false Built "IBC 2021 as adopted in Illinois, read on up.codes: 1108.6.2.2.2 for Type B units in four or more units, and 1108.6.2.2.1 for Type A units in Group R-2 with more than 20 units, at least 2 percent but not less than one. The model states the counts; it does not draw the clearances inside a unit";
+    "make.touch" "Making" "Parts that are said to be joined touch each other" 0.05 "m" true Checked "Measured between the shapes of the two parts; the bound is a design habit";
+    "make.order" "Making" "Every part finds something that already stands to be joined to when its turn comes" 1.0 "ratio" false Checked "Follows from gravity; no authority needed";
+    "make.held" "Making" "Every part is held, through others, by the ground or the keel" 1.0 "ratio" false Checked "Follows from gravity; no authority needed";
+    "make.steady" "Making" "The weight of a thing on land acts above the ground that its feet cover" 0.0 "m" false Checked "Statics: a body tips when its centre of mass passes the edge of its base";
+    "ship.float" "Making" "A share of the side of a boat stays above the water" 0.2 "share" false Checked "Archimedes for the depth; the share is a design habit, and no load line rule";
+    "ship.upright" "Making" "Metacentric height, which turns a leaning boat upright" 0.15 "m" false Checked "Initial stability from the shape of the hull; 0.15 m from memory of the IMO intact stability code, not read";
+    "camp.clear" "Settlement" "Room between two buildings" 2.0 "m" false Checked "Design habit; no authority found";
+    "camp.smoke" "Settlement" "Homes keep away from smoke and danger" 12.0 "m" false Checked "Design habit; no authority found";
+    "camp.dry" "Settlement" "Buildings stand on flat, dry ground" 1.0 "ratio" false Checked "Design habit; no authority found";
+    "camp.way" "Settlement" "No lane or path runs through a building" 0.0 "m" false Checked "Design habit; no authority found";
 }
 
 pub fn rule(id: &str) -> &'static Rule {

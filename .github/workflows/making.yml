@@ -1,0 +1,25 @@
+name: Parts and joints
+on:
+  push:
+    branches: ["making*"]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    env: { CARGO_PROFILE_RELEASE_LTO: "false", CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16" }
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable && mkdir -p out
+      - run: set -o pipefail && cargo build --release -p vitruvian-wasm --target wasm32-unknown-unknown 2>&1 | tee out/build.txt && cp target/wasm32-unknown-unknown/release/vitruvian_wasm.wasm out/core.wasm
+        shell: bash
+      - run: set -o pipefail && cargo test --release --no-fail-fast -p vitruvian --test making 2>&1 | tee out/making.txt
+        shell: bash
+      - if: success() || failure()
+        run: cargo run --release -p vitruvian -- moves > out/moves.md && target/release/vitruvian rules > out/rules.md
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: core, path: out }

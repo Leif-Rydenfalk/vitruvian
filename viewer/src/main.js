@@ -45,6 +45,7 @@ const kindFor = id =>
   GRAMMAR.has(id) ? id
   : entries.find(e => e.id === id)?.group === 'Composed' ? id
   : /^bridge/.test(id) ? 'bridge'
+  : /^boat/.test(id) ? 'boat'
   : ['arcology', 'sky-city', 'space-elevator'].includes(id) ? 'arcology'
   : id === 'estate' ? 'estate'
   : id === 'landmark' ? 'landmark'

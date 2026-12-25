@@ -3,7 +3,9 @@
 mod arcology;
 mod audit;
 mod asks;
+mod assembly;
 mod bridge;
+mod camp;
 mod catalogue;
 mod chamber;
 mod looks;
@@ -58,6 +60,8 @@ mod shell;
 mod site;
 mod space;
 mod tower;
+mod vessel;
+mod works;
 
 const HELP: &str = "vitruvian list
 vitruvian rules

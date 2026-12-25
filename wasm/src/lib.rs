@@ -71,7 +71,8 @@ pub extern "C" fn normals(mat: usize) -> *const i8 {
     MODEL.with(|m| m.borrow().bufs[mat].nrm.as_ptr())
 }
 /// 0 OBJ, 1 IFC, 2 the plan of a storey, 3 MTL, 4 DXF, 5 STL, 6 USD, 7 gbXML,
-/// 8 CityJSON, 9 rooms, 10 quantities, 11 the report, 12 a day of living.
+/// 8 CityJSON, 9 rooms, 10 quantities, 11 the report, 12 a day of living,
+/// 13 structure, 14 services, 15 the parts and joints.
 #[no_mangle]
 pub extern "C" fn export_as(kind: u32, storey: i32) -> usize {
     MODEL.with(|m| {
@@ -91,6 +92,7 @@ pub extern "C" fn export_as(kind: u32, storey: i32) -> usize {
             12 => exchange::living_json(&m),
             13 => exchange::structure_csv(&m),
             14 => exchange::services_csv(&m),
+            15 => export::made_json(&m),
             _ => export::mtl(),
         })
     })
