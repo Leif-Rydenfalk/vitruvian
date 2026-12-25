@@ -63,6 +63,7 @@ mod settle;
 mod shell;
 mod site;
 mod slides;
+mod flume;
 mod space;
 mod tower;
 

@@ -777,8 +777,7 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
     let height = match id {
         "water-slide" => {
             let n = if spec.floors > 0 { within(spec.floors, e.floors) as usize } else { 0 };
-            let _ = n;
-            slides::one_tower(m, wide / 100.0, rng)
+            crate::flume::site(m, wide / 100.0, n, rng)
         }
         "water-park" => slides::park(m, wide / 100.0, rng),
         "water-hall" => slides::hall(m, wide / 100.0, rng),

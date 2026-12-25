@@ -1,0 +1,2994 @@
+//! Water slides, as a maker of them would draw them.
+//!
+//! One slide is a chain of moulded shells, each two to three metres long,
+//! bolted to its neighbour at a flange that stands proud of the outside and
+//! that you can count down the length of the ride. Under every second or
+//! third joint sits a saddle, a cradle bent to the banking of that shell, and
+//! under the saddle an arm, and under the arm a round steel mast on a base
+//! plate on a concrete footing in the ground. At the top is a tub with jets,
+//! a grab bar and a light; at the bottom a pool or a trough with a brake, a
+//! stair out, a rail, a grate and a path back to the stair tower.
+//!
+//! Nothing here is drawn as a shape and then checked. The line is built
+//! forward: at every step the shell may only bend as hard as the speed at
+//! that point allows under the force limit, the bank follows from the speed
+//! and the bend, and the slope is picked from the window between the slope
+//! that would stall the light rider and the slope that would run the heavy
+//! rider past the speed limit. A plan of moves, a helix of so many turns at
+//! so many metres radius, says what shape is wanted; the physics says what of
+//! it is allowed. So nearly every try is legal and the shape is designed, not
+//! stumbled into.
+//!
+//! No approval or certification of any kind is claimed anywhere in this file.
+//! Every number that stands for a legal or engineering limit is named in the
+//! rule table with its source, or is marked there as a convention of ours.
+
+use crate::kit::*;
+use crate::math::*;
+use crate::model::*;
+use crate::site;
+use crate::slides::{abs, few, many, tank_wall, Claim, Look, G};
+
+// ====================================================================
+//  families
+// ====================================================================
+
+/// The kinds of slide this file can build. The names are generic on purpose:
+/// what the trade calls each of them is a trademark and is not used here.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Family {
+    /// Open half pipe ridden on the body, helices and bends, no vehicle.
+    Body,
+    /// The same, enclosed.
+    Tube,
+    /// Enclosed, long, many turns, a body slide that goes on and on.
+    Snake,
+    /// Enclosed, with translucent shells and lit rings.
+    Lightline,
+    /// Enclosed, threaded through a hall or a building.
+    Through,
+    /// Enclosed, passing through a water tank the slide does not touch.
+    Aquarium,
+    /// Parallel lanes, head first on a mat, with rollers over the humps.
+    Racer,
+    /// Parallel lanes, open, taken sitting: a wide family race.
+    Spiral,
+    /// One steep straight drop into a long trough with a brake.
+    Speed,
+    /// A capsule whose floor drops away, then a steep straight.
+    Capsule,
+    /// A steep drop that runs up the inside of an inclined loop.
+    Loop,
+    /// A wide trough for a round tube, big radii.
+    Tube2,
+    /// A wide trough for a four to six person raft.
+    Raft,
+    /// A very wide, gentle trough for a family on one float.
+    Wide,
+    /// A feed into a cone that the raft runs up and back down.
+    Funnel,
+    /// A string of small cones, one after another.
+    Tantrum,
+    /// A feed into a round bowl, circled, then out through the floor.
+    Bowl,
+    /// A bowl that drops into open air above a pool.
+    Dropout,
+    /// Two facing walls that the raft swings up and back down.
+    Boomerang,
+    /// One wall, open on top, swung across and back.
+    Halfpipe,
+    /// Narrows and widens so the water pulses against the rider.
+    Constrictor,
+    /// Runs uphill between the drops, pushed by jets.
+    Coaster,
+    /// A drop steep enough to unload the rider for a moment.
+    Zerog,
+    /// A flat dish the raft spins across.
+    Saucer,
+    /// Shallow, wide, following the ground over a rock face.
+    Rock,
+    /// Short and low, for small children.
+    Toddler,
+    /// A short steep chute that ends in open air over deep water.
+    Plunge,
+}
+
+pub const FAMILIES: [Family; 27] = [
+    Family::Body, Family::Tube, Family::Snake, Family::Lightline, Family::Through,
+    Family::Aquarium, Family::Racer, Family::Spiral, Family::Speed, Family::Capsule,
+    Family::Loop, Family::Tube2, Family::Raft, Family::Wide, Family::Funnel,
+    Family::Tantrum, Family::Bowl, Family::Dropout, Family::Boomerang, Family::Halfpipe,
+    Family::Constrictor, Family::Coaster, Family::Zerog, Family::Saucer, Family::Rock,
+    Family::Toddler, Family::Plunge,
+];
+
+/// How a ride ends.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Ending {
+    /// A pool of water at the foot of the flume.
+    Pool,
+    /// A long flat trough with a water brake and steps out of the end.
+    Trough,
+    /// Out of the flume into open air, falling into deep water.
+    Freefall,
+    /// Into a pool that belongs to the park, not to the slide.
+    Park,
+}
+
+/// What a family of slide is: the section of its shell, the slopes it is
+/// built to, the water it takes, what rides in it, and how it ends.
+#[derive(Clone, Copy)]
+pub struct Kindly {
+    pub id: &'static str,
+    pub name: &'static str,
+    /// Radius of the invert of the shell, in metres. A 1200 mm tube is 0.60.
+    pub rad: f64,
+    /// Half the arc of the shell, in radians. A whole pipe is PI.
+    pub open: f64,
+    /// Least and most average slope, as a share. EN 1069-1 sorts slides by
+    /// this: up to 13 % is its Type 3, 13 to 20 % its Type 4, 20 % and over
+    /// its Type 5.
+    pub slope: f64,
+    pub slope_top: f64,
+    /// Water on one lane, in litres a second.
+    pub flow: f64,
+    /// Least and most number of lanes.
+    pub lanes: (usize, usize),
+    /// Mass of the mat, tube or raft, in kilograms, and the riders on it.
+    pub craft: f64,
+    pub riders: f64,
+    /// Drag along the flume, in kilograms a metre, before mass divides it.
+    pub drag: f64,
+    /// Friction of the wet shell on what rides in it.
+    pub mu: f64,
+    pub ending: Ending,
+    /// Least and most length of the flume, in metres.
+    pub long: (f64, f64),
+    /// Least and most drop from the start tub to the end, in metres.
+    pub fall: (f64, f64),
+    /// Least radius of a bend in plan, in metres.
+    pub turn: f64,
+    /// Least rider height, in metres, as parks post it. 0 for none posted.
+    pub tall: f64,
+    /// Riders an hour, at the dispatch this family is run at.
+    pub hour: f64,
+    /// Seconds between one dispatch and the next.
+    pub gap: f64,
+    /// A rough mark of how hard the ride is, 0 to 3, for the sign.
+    pub dare: u8,
+}
+
+pub fn kindly(f: Family) -> Kindly {
+    // The shared starting point: an open body flume, 1200 mm across the
+    // invert, the section most of the trade's open flumes are moulded in.
+    let base = Kindly {
+        id: "body", name: "Open body flume", rad: 0.60, open: 2.05,
+        slope: 0.09, slope_top: 0.13, flow: 26.0, lanes: (1, 1),
+        craft: 0.0, riders: 1.0, drag: 0.80, mu: 0.085, ending: Ending::Pool,
+        long: (55.0, 190.0), fall: (6.0, 17.0), turn: 4.3, tall: 1.10,
+        hour: 160.0, gap: 20.0, dare: 1,
+    };
+    match f {
+        Family::Body => base,
+        Family::Tube => Kindly {
+            id: "tube", name: "Enclosed tube", rad: 0.60, open: PI, flow: 32.0,
+            long: (70.0, 230.0), fall: (7.0, 20.0), turn: 3.0, hour: 220.0, ..base
+        },
+        Family::Snake => Kindly {
+            id: "snake", name: "Long enclosed tube", rad: 0.60, open: PI, flow: 34.0,
+            slope: 0.085, slope_top: 0.115, long: (160.0, 330.0), fall: (12.0, 26.0),
+            turn: 3.0, hour: 200.0, gap: 22.0, ..base
+        },
+        Family::Lightline => Kindly {
+            id: "lightline", name: "Lit tube", rad: 0.60, open: PI, flow: 32.0,
+            long: (90.0, 250.0), fall: (8.0, 22.0), turn: 3.0, hour: 210.0, ..base
+        },
+        Family::Through => Kindly {
+            id: "through", name: "Tube through the building", rad: 0.60, open: PI, flow: 30.0,
+            long: (80.0, 200.0), fall: (7.0, 18.0), turn: 3.2, hour: 200.0, ..base
+        },
+        Family::Aquarium => Kindly {
+            id: "aquarium", name: "Tube through a water tank", rad: 0.60, open: PI, flow: 32.0,
+            long: (70.0, 170.0), fall: (8.0, 19.0), turn: 4.0, hour: 190.0, dare: 2, ..base
+        },
+        Family::Racer => Kindly {
+            id: "racer", name: "Mat racer", rad: 0.50, open: 1.32,
+            slope: 0.14, slope_top: 0.19, flow: 19.0, lanes: (4, 10),
+            craft: 2.5, drag: 0.56, mu: 0.07, ending: Ending::Trough,
+            long: (50.0, 125.0), fall: (9.0, 23.0), turn: 16.0, tall: 1.20,
+            hour: 720.0, gap: 9.0, dare: 2, ..base
+        },
+        Family::Spiral => Kindly {
+            id: "spiral", name: "Open racing lanes", rad: 0.62, open: 1.80,
+            slope: 0.12, slope_top: 0.17, flow: 24.0, lanes: (2, 6),
+            ending: Ending::Trough, long: (55.0, 140.0), fall: (8.0, 20.0),
+            turn: 6.0, hour: 520.0, gap: 12.0, dare: 1, ..base
+        },
+        Family::Speed => Kindly {
+            id: "speed", name: "Speed slide", rad: 0.55, open: 1.18,
+            slope: 0.30, slope_top: 0.62, flow: 38.0, lanes: (1, 3),
+            drag: 0.74, mu: 0.075, ending: Ending::Trough,
+            long: (36.0, 95.0), fall: (12.0, 32.0), turn: 30.0, tall: 1.32,
+            hour: 320.0, gap: 11.0, dare: 3, ..base
+        },
+        Family::Capsule => Kindly {
+            id: "capsule", name: "Drop capsule", rad: 0.52, open: PI,
+            slope: 0.45, slope_top: 0.80, flow: 28.0, lanes: (1, 4),
+            drag: 0.74, mu: 0.075, ending: Ending::Trough,
+            long: (32.0, 72.0), fall: (13.0, 30.0), turn: 36.0, tall: 1.32,
+            hour: 280.0, gap: 13.0, dare: 3, ..base
+        },
+        Family::Loop => Kindly {
+            id: "loop", name: "Inclined loop", rad: 0.52, open: PI,
+            slope: 0.40, slope_top: 0.74, flow: 34.0,
+            drag: 0.74, mu: 0.075, ending: Ending::Trough,
+            long: (40.0, 80.0), fall: (14.0, 26.0), turn: 30.0, tall: 1.37,
+            hour: 220.0, gap: 16.0, dare: 3, ..base
+        },
+        Family::Tube2 => Kindly {
+            id: "tube2", name: "Inner tube slide", rad: 0.78, open: 1.95,
+            slope: 0.085, slope_top: 0.125, flow: 90.0,
+            craft: 11.0, riders: 1.6, drag: 1.70, mu: 0.095,
+            long: (80.0, 220.0), fall: (8.0, 19.0), turn: 6.0, tall: 1.00,
+            hour: 320.0, gap: 18.0, ..base
+        },
+        Family::Raft => Kindly {
+            id: "raft", name: "Raft slide", rad: 1.15, open: 1.92,
+            slope: 0.07, slope_top: 0.115, flow: 150.0,
+            craft: 34.0, riders: 3.2, drag: 2.60, mu: 0.10,
+            long: (90.0, 250.0), fall: (8.0, 20.0), turn: 7.0, tall: 1.00,
+            hour: 420.0, gap: 27.0, ..base
+        },
+        Family::Wide => Kindly {
+            id: "wide", name: "Family slide", rad: 1.70, open: 1.22,
+            slope: 0.07, slope_top: 0.12, flow: 120.0,
+            craft: 20.0, riders: 4.0, drag: 2.30, mu: 0.09, ending: Ending::Park,
+            long: (36.0, 110.0), fall: (5.0, 12.0), turn: 11.0, tall: 0.0,
+            hour: 500.0, gap: 28.0, dare: 0, ..base
+        },
+        Family::Funnel => Kindly {
+            id: "funnel", name: "Cone", rad: 1.15, open: 1.92,
+            slope: 0.085, slope_top: 0.135, flow: 165.0,
+            craft: 34.0, riders: 3.2, drag: 2.60, mu: 0.10,
+            long: (55.0, 135.0), fall: (10.0, 21.0), turn: 8.0, tall: 1.10,
+            hour: 500.0, gap: 23.0, dare: 2, ..base
+        },
+        Family::Tantrum => Kindly {
+            id: "tantrum", name: "Small cones in a row", rad: 0.80, open: 1.95,
+            slope: 0.09, slope_top: 0.14, flow: 95.0,
+            craft: 11.0, riders: 1.6, drag: 1.70, mu: 0.095,
+            long: (50.0, 120.0), fall: (9.0, 18.0), turn: 6.0,
+            hour: 340.0, gap: 17.0, dare: 2, ..base
+        },
+        Family::Bowl => Kindly {
+            id: "bowl", name: "Bowl", rad: 0.78, open: 1.95,
+            slope: 0.095, slope_top: 0.15, flow: 85.0,
+            craft: 11.0, riders: 1.6, drag: 1.70, mu: 0.095,
+            long: (45.0, 120.0), fall: (7.0, 17.0), turn: 6.0,
+            hour: 380.0, gap: 17.0, dare: 2, ..base
+        },
+        Family::Dropout => Kindly {
+            id: "dropout", name: "Bowl with a hole", rad: 0.78, open: 1.95,
+            slope: 0.10, slope_top: 0.155, flow: 85.0,
+            craft: 11.0, riders: 1.6, drag: 1.70, mu: 0.095, ending: Ending::Freefall,
+            long: (45.0, 115.0), fall: (8.0, 18.0), turn: 6.0, tall: 1.20,
+            hour: 340.0, gap: 19.0, dare: 3, ..base
+        },
+        Family::Boomerang => Kindly {
+            id: "boomerang", name: "Facing walls", rad: 1.20, open: 1.88,
+            slope: 0.075, slope_top: 0.125, flow: 165.0,
+            craft: 34.0, riders: 2.4, drag: 2.70, mu: 0.10,
+            long: (48.0, 110.0), fall: (8.0, 18.0), turn: 9.0, tall: 1.10,
+            hour: 440.0, gap: 24.0, dare: 2, ..base
+        },
+        Family::Halfpipe => Kindly {
+            id: "halfpipe", name: "Half pipe", rad: 1.55, open: 1.55,
+            slope: 0.075, slope_top: 0.12, flow: 150.0,
+            craft: 24.0, riders: 2.0, drag: 2.40, mu: 0.095,
+            long: (40.0, 95.0), fall: (7.0, 15.0), turn: 12.0, tall: 1.10,
+            hour: 400.0, gap: 23.0, dare: 2, ..base
+        },
+        Family::Constrictor => Kindly {
+            id: "constrictor", name: "Pulsing tube", rad: 0.62, open: PI,
+            slope: 0.095, slope_top: 0.15, flow: 44.0,
+            long: (60.0, 150.0), fall: (8.0, 19.0), turn: 4.0,
+            hour: 200.0, gap: 21.0, dare: 2, ..base
+        },
+        Family::Coaster => Kindly {
+            id: "coaster", name: "Uphill tube", rad: 0.80, open: 1.95,
+            slope: 0.09, slope_top: 0.15, flow: 130.0,
+            craft: 13.0, riders: 1.8, drag: 1.70, mu: 0.095,
+            long: (110.0, 300.0), fall: (9.0, 22.0), turn: 6.0,
+            hour: 380.0, gap: 15.0, dare: 2, ..base
+        },
+        Family::Zerog => Kindly {
+            id: "zerog", name: "Zero g drop", rad: 0.60, open: PI,
+            slope: 0.13, slope_top: 0.34, flow: 36.0,
+            long: (55.0, 130.0), fall: (10.0, 24.0), turn: 7.0, tall: 1.20,
+            hour: 200.0, gap: 20.0, dare: 3, ..base
+        },
+        Family::Saucer => Kindly {
+            id: "saucer", name: "Flat dish", rad: 0.80, open: 1.95,
+            slope: 0.085, slope_top: 0.13, flow: 95.0,
+            craft: 11.0, riders: 1.6, drag: 1.70, mu: 0.095,
+            long: (42.0, 100.0), fall: (6.0, 14.0), turn: 6.0,
+            hour: 340.0, gap: 18.0, ..base
+        },
+        Family::Rock => Kindly {
+            id: "rock", name: "Slide over the rock", rad: 0.90, open: 1.10,
+            slope: 0.08, slope_top: 0.14, flow: 70.0,
+            drag: 0.90, mu: 0.09, ending: Ending::Park,
+            long: (30.0, 90.0), fall: (4.0, 13.0), turn: 7.0, tall: 0.0,
+            hour: 300.0, gap: 16.0, ..base
+        },
+        Family::Toddler => Kindly {
+            id: "toddler", name: "Toddler slide", rad: 0.42, open: 1.50,
+            slope: 0.14, slope_top: 0.34, flow: 8.0, lanes: (1, 4),
+            drag: 0.60, ending: Ending::Park,
+            long: (4.0, 15.0), fall: (0.8, 2.6), turn: 2.4, tall: 0.0,
+            hour: 300.0, gap: 10.0, dare: 0, ..base
+        },
+        Family::Plunge => Kindly {
+            id: "plunge", name: "Plunge chute", rad: 0.55, open: 1.25,
+            slope: 0.26, slope_top: 0.48, flow: 30.0, lanes: (1, 2),
+            drag: 0.74, mu: 0.075, ending: Ending::Freefall,
+            long: (14.0, 45.0), fall: (4.0, 13.0), turn: 20.0, tall: 1.20,
+            hour: 240.0, gap: 14.0, dare: 2, ..base
+        },
+    }
+}
+
+impl Kindly {
+    /// Is the shell a closed pipe?
+    pub fn closed(&self) -> bool {
+        self.open > 3.0
+    }
+    /// Height of the top of the wall above the invert.
+    pub fn wall(&self) -> f64 {
+        self.rad * (1.0 - cos(min(self.open, PI * 0.9995)))
+    }
+    /// Width over the outside of the shell, which is what has to fit.
+    pub fn wide(&self) -> f64 {
+        let half = if self.closed() { self.rad } else { self.rad * max(sin(self.open), 0.45) };
+        2.0 * (half + SKIN + LIP)
+    }
+    /// A radius about the centreline that nothing else may enter: the shell,
+    /// its flange, and a rider's arm out of an open one.
+    pub fn envelope(&self) -> f64 {
+        self.rad + SKIN + LIP + FLANGE + if self.closed() { 0.0 } else { REACH }
+    }
+    /// How far the splash pool must be kept deep, and how deep.
+    pub fn splash(&self) -> (f64, f64) {
+        // Deeper and longer the faster and heavier what arrives is.
+        let deep = limit(0.90 + 0.10 * self.riders + 0.22 * self.rad, 0.90, 1.45);
+        let long = limit(6.0 + 2.6 * self.rad + 1.1 * self.riders, 6.0, 15.0);
+        (deep, long)
+    }
+    /// EN 1069-1 sorts slides into types by slope and by the speed the rider
+    /// reaches. This is which of them this family is built as.
+    pub fn en_type(&self, top: f64, fall: f64) -> &'static str {
+        if fall <= 3.0 && self.slope_top <= 0.70 {
+            "1 or 2, a children's slide"
+        } else if self.rad > 1.4 && self.slope_top <= 0.35 && fall <= 8.0 && top <= 8.0 {
+            "7, a wide slide"
+        } else if self.lanes.1 > 1 && self.slope_top <= 0.20 {
+            if self.slope_top <= 0.13 { "6.1, parallel lanes" } else { "6.2, parallel lanes" }
+        } else if self.slope_top >= 0.20 {
+            "5, a high speed slide"
+        } else if self.slope_top > 0.13 {
+            "4, a speed slide"
+        } else {
+            "3, a slide"
+        }
+    }
+}
+
+/// Thickness of the laminate, in metres. Hand laid glass fibre in a water
+/// slide shell is of this order; what you read from outside is not the
+/// thickness itself but the edge it is rolled over into.
+pub const SKIN: f64 = 0.008;
+/// The rolled edge at the top of an open shell: the laminate turns outward
+/// and back on itself, which reads as an edge about this thick.
+pub const LIP: f64 = 0.048;
+/// How far the bolted flange stands out past the outside of the shell.
+pub const FLANGE: f64 = 0.072;
+/// How far a rider in an open flume can put an arm out of it.
+pub const REACH: f64 = 0.42;
+
+// ====================================================================
+//  riders and limits
+// ====================================================================
+
+/// One rider, as the run down needs them.
+#[derive(Clone, Copy)]
+pub struct Rider {
+    pub name: &'static str,
+    pub mass: f64,
+}
+
+pub const LIGHT: Rider = Rider { name: "light rider, 42 kg", mass: 42.0 };
+pub const HEAVY: Rider = Rider { name: "heavy rider, 112 kg", mass: 112.0 };
+pub const MIDDLE: Rider = Rider { name: "rider of 78 kg", mass: 78.0 };
+
+/// The limits a ride is held to. Each is named in the rule table with its
+/// source or with a note that it is a convention of ours.
+#[derive(Clone, Copy)]
+pub struct Lim {
+    /// Greatest speed, in metres a second.
+    pub speed: f64,
+    /// Greatest force on the rider, as a share of gravity.
+    pub force: f64,
+    /// Greatest sideways force left after the shell is banked.
+    pub side: f64,
+    /// Least force pressing the rider into an open shell.
+    pub press: f64,
+    /// Least speed anywhere before the brake, in metres a second.
+    pub stop: f64,
+    /// Clear height kept between the rider and the top of the wall.
+    pub board: f64,
+    /// Clear air kept between one ride and anything else.
+    pub clear: f64,
+    /// Greatest bank an open shell is built to, in radians.
+    pub bank: f64,
+    /// Greatest negative force, as a share of gravity: how far the rider may
+    /// be unloaded over a crest.
+    pub light: f64,
+}
+
+/// The general limits. Type 5 slides are let out to their own ceiling in
+/// `loosen`, because that is what the standard does.
+pub const LIMITS: Lim = Lim {
+    speed: 14.0, force: 2.6, side: 1.5, press: 0.12, stop: 1.1,
+    board: 0.25, clear: 0.60, bank: 1.05, light: -0.20,
+};
+
+/// EN 1069-1 lets a high speed slide, its Type 5, past 14 m/s; a Type 3
+/// slide it holds to 8 m/s and a Type 4 to 14 m/s. This picks the ceiling
+/// for a family out of that.
+pub fn loosen(k: &Kindly) -> Lim {
+    let mut l = LIMITS;
+    if k.slope_top >= 0.20 {
+        // Type 5. The standard sets no ceiling, so ours stands: a rider who
+        // leaves the flume at this speed can still be stopped in a trough of
+        // the length we build.
+        l.speed = 22.0;
+    } else if k.slope_top > 0.13 {
+        l.speed = 14.0;
+    } else {
+        l.speed = 8.0;
+    }
+    if matches!(k.ending, Ending::Freefall) {
+        l.press = -0.05;
+    }
+    if k.closed() {
+        l.bank = 1.35;
+    }
+    l
+}
+
+// ====================================================================
+//  the run down
+// ====================================================================
+
+/// What happened to one rider on the way down.
+#[derive(Clone)]
+pub struct Run {
+    pub v: Vec<f64>,
+    /// Force into the shell, as a share of gravity.
+    pub force: Vec<f64>,
+    /// Sideways force left after the bank, as a share of gravity.
+    pub side: Vec<f64>,
+    /// How far up the wall the rider is carried, in metres.
+    pub climb: Vec<f64>,
+    /// The bank the shell wants at each point, in radians.
+    pub want: Vec<f64>,
+    pub time: f64,
+    pub top: f64,
+    pub peak: f64,
+    pub peak_side: f64,
+    pub peak_climb: f64,
+    pub least: f64,
+    pub end: f64,
+    pub ok: bool,
+    /// Where it went wrong, as a share of the length.
+    pub at: f64,
+    /// 0 none, 1 stops, 2 too fast, 3 too much force, 4 too much sideways,
+    /// 5 over the wall, 6 lifted off, 7 thrown out of a closed pipe.
+    pub fault: u8,
+}
+
+pub fn fault_name(f: u8) -> &'static str {
+    match f {
+        0 => "none",
+        1 => "the rider stops",
+        2 => "too fast",
+        3 => "too much force on the rider",
+        4 => "too much sideways force",
+        5 => "the rider is carried over the wall",
+        6 => "the rider is lifted off the shell",
+        7 => "the rider is thrown round the pipe",
+        _ => "unknown",
+    }
+}
+
+trait MinOne {
+    fn min_one(self) -> f64;
+}
+impl MinOne for f64 {
+    fn min_one(self) -> f64 {
+        max(self, 1.0)
+    }
+}
+
+/// The angle whose tangent is y over x, for x above zero.
+fn lean(y: f64, x: f64) -> f64 {
+    angle(y, max(x, 1e-9))
+}
+
+/// Sends one rider down a centreline. `bank` is the bank the shell is built
+/// with at each point. `brake` is the point from which the rider is meant to
+/// slow, which is the end of the flume for a slide that ends in water.
+pub fn ride_down(at: &[V3], bank: &[f64], step: f64, k: &Kindly, who: &Rider, lim: &Lim, brake: usize) -> Run {
+    let n = at.len();
+    let mass = who.mass * k.riders + k.craft;
+    let drag = k.drag * k.riders.min_one() / mass;
+    let mut r = Run {
+        v: vec![0.0; n], force: vec![0.0; n], side: vec![0.0; n], climb: vec![0.0; n],
+        want: vec![0.0; n], time: 0.0, top: 0.0, peak: 0.0, peak_side: 0.0,
+        peak_climb: 0.0, least: 9.9, end: 0.0, ok: true, at: 0.0, fault: 0,
+    };
+    if n < 4 {
+        r.ok = false;
+        r.fault = 1;
+        return r;
+    }
+    // The push off the tub, and the water that comes down with the rider.
+    let mut v: f64 = 1.2;
+    let wall = k.wall();
+    let mut bad = 0u8;
+    for i in 0..n {
+        let a = at[if i > 0 { i - 1 } else { 0 }];
+        let b = at[if i + 1 < n { i + 1 } else { n - 1 }];
+        let d = unit(sub(b, a));
+        let fall = -d.z;
+        let flat = root(max(1.0 - fall * fall, 0.0));
+        // How hard the line turns over its length: the curvature, split into
+        // the part that bends it sideways and the part that bends it up.
+        let d0 = unit(sub(at[i], a));
+        let d1 = unit(sub(b, at[i]));
+        let near = max(len(sub(at[i], a)), 1e-6) * 0.5 + max(len(sub(b, at[i])), 1e-6) * 0.5;
+        let turn = mul(sub(d1, d0), 1.0 / max(near, 1e-6));
+        let left = unit(cross(p3(0.0, 0.0, 1.0), d));
+        let up = cross(d, left);
+        let kl = dot(turn, left);
+        let ku = dot(turn, up);
+        let vv = v * v;
+        // What the shell must give the rider, in the shell's own axes.
+        let n0 = G * flat + ku * vv;
+        let l0 = kl * vv;
+        r.want[i] = limit(lean(l0, max(n0, 0.4)), -lim.bank, lim.bank);
+        let (c, s) = (cos(bank[i]), sin(bank[i]));
+        let nn = n0 * c + l0 * s;
+        let ls = l0 * c - n0 * s;
+        let force = root(nn * nn + ls * ls);
+        // Where round the section the rider is carried, and how high that is.
+        let phi = abs(lean(ls, max(nn, 0.05)));
+        let climb = k.rad * (1.0 - cos(min(phi, k.open)));
+        r.v[i] = v;
+        r.force[i] = force / G;
+        r.side[i] = abs(ls) / G;
+        r.climb[i] = climb;
+        r.top = max(r.top, v);
+        r.peak = max(r.peak, force / G);
+        r.peak_side = max(r.peak_side, abs(ls) / G);
+        r.peak_climb = max(r.peak_climb, climb);
+        r.least = min(r.least, nn / G);
+        let mut hurt = 0u8;
+        if force / G > lim.force {
+            hurt = 3;
+        }
+        if abs(ls) / G > lim.side {
+            hurt = 4;
+        }
+        if v > lim.speed {
+            hurt = 2;
+        }
+        if k.closed() {
+            if phi > 2.35 || (phi > 1.6 && force < G * 0.25) {
+                hurt = 7;
+            }
+        } else {
+            if climb > wall - lim.board {
+                hurt = 5;
+            }
+            if nn < lim.press * G {
+                hurt = 6;
+            }
+        }
+        if nn / G < lim.light {
+            hurt = 6;
+        }
+        if i > 3 && i < brake && v < lim.stop {
+            hurt = 1;
+        }
+        if hurt != 0 && bad == 0 {
+            bad = hurt;
+            r.at = i as f64 / (n - 1) as f64;
+        }
+        // Along the shell: gravity, friction, air and water.
+        let along = G * fall - k.mu * force - drag * vv;
+        let next = vv + 2.0 * along * step;
+        r.time += step / max(v, 0.6);
+        v = root(max(next, 0.0));
+        if v < 0.03 && i + 2 < n {
+            v = 0.0;
+        }
+    }
+    if bad != 0 {
+        r.ok = false;
+        r.fault = bad;
+    }
+    r.end = v;
+    r
+}
+
+// ====================================================================
+//  the plan: what shape is wanted
+// ====================================================================
+
+/// One move of a plan. The numbers are what is wanted; what the physics
+/// allows at the speed of the moment is what is built.
+#[derive(Clone, Copy, Debug)]
+pub enum Move {
+    /// A straight run of so many metres.
+    Straight(f64),
+    /// A helix: turns, radius in metres, and which hand (-1 or 1).
+    Helix(f64, f64, f64),
+    /// One bend: how far round in radians, radius, hand.
+    Bend(f64, f64, f64),
+    /// Two bends the other way about: how far round each, radius, first hand.
+    Ess(f64, f64, f64),
+    /// A steep straight of so many metres of fall at so steep a slope.
+    Drop(f64, f64),
+    /// A crest that unloads the rider: metres over the top.
+    Crest(f64),
+    /// A run uphill of so many metres of rise.
+    Uphill(f64),
+    /// Into a cone of so many metres across, and out again.
+    Cone(f64),
+    /// Into a bowl of so many metres across, so many times round.
+    Round(f64, f64),
+    /// Up a wall so many metres high and back down.
+    Wall(f64),
+    /// A flat run of so many metres: the brake, or a landing.
+    Flat(f64),
+}
+
+impl Move {
+    /// How long the move is along the flume, in metres, roughly.
+    pub fn long(&self) -> f64 {
+        match *self {
+            Move::Straight(l) => l,
+            Move::Helix(t, r, _) => t * TAU * r,
+            Move::Bend(a, r, _) => abs(a) * r,
+            Move::Ess(a, r, _) => 2.0 * abs(a) * r,
+            Move::Drop(f, s) => f / max(s, 0.05),
+            Move::Crest(l) => l,
+            Move::Uphill(h) => h / 0.11,
+            Move::Cone(d) => d * 1.9,
+            Move::Round(d, t) => t * PI * d * 0.82,
+            Move::Wall(h) => h * 3.2,
+            Move::Flat(l) => l,
+        }
+    }
+    /// How much the move turns the plan in plan view, in radians, signed.
+    pub fn turn(&self) -> f64 {
+        match *self {
+            Move::Helix(t, _, h) => t * TAU * h,
+            Move::Bend(a, _, h) => a * h,
+            Move::Ess(_, _, _) => 0.0,
+            Move::Round(_, t) => t * TAU,
+            _ => 0.0,
+        }
+    }
+}
+
+/// A plan is a list of moves and the ground rules the line is laid under.
+#[derive(Clone)]
+pub struct Plan {
+    pub moves: Vec<Move>,
+    /// Furthest from and nearest to the middle of the site.
+    pub room: f64,
+    pub hold: f64,
+    /// Half width and half depth of a hall, if the ride is in one.
+    pub walls: Option<(f64, f64)>,
+    /// Where the exit should land, if the park cares.
+    pub aim: Option<V2>,
+}
+
+/// Draws a plan for a family: a shape somebody would want to ride, in the
+/// vocabulary of moves, with its sizes taken from the family's own radii.
+pub fn plan_for(k: &Kindly, f: Family, fall: f64, rng: &mut Rng) -> Vec<Move> {
+    let hand = if rng.chance(0.5) { 1.0 } else { -1.0 };
+    // A helix wants a radius a rider can take at the speed of that part of
+    // the ride, and one the shell is really moulded in: the trade's curve
+    // radii run 3.0, 4.25 and 6.0 m for a 1200 mm tube.
+    let shelf = [3.0, 4.25, 6.0, 7.5, 9.0, 11.0, 14.0];
+    let pick = |rng: &mut Rng, least: f64| -> f64 {
+        let mut best = shelf[shelf.len() - 1];
+        for s in shelf.iter() {
+            if *s >= least {
+                best = *s;
+                break;
+            }
+        }
+        max(best, least) * rng.range(1.0, 1.35)
+    };
+    let r1 = pick(rng, k.turn);
+    let r2 = pick(rng, k.turn * 1.3);
+    let mut v: Vec<Move> = Vec::new();
+    match f {
+        Family::Body | Family::Tube | Family::Lightline => {
+            // Out of the tub, round, down, round again, and out flat: the
+            // shape of nearly every open flume there is.
+            v.push(Move::Straight(rng.range(6.0, 13.0)));
+            let coils = rng.range(1.4, 2.6);
+            v.push(Move::Helix(coils, r1, hand));
+            v.push(Move::Straight(rng.range(8.0, 22.0)));
+            if rng.chance(0.65) {
+                v.push(Move::Ess(rng.range(0.7, 1.4), r2, -hand));
+            }
+            let coils2 = rng.range(1.2, 2.4);
+            v.push(Move::Helix(coils2, r2, if rng.chance(0.6) { -hand } else { hand }));
+            if rng.chance(0.4) {
+                v.push(Move::Bend(rng.range(0.8, 2.0), r1, hand));
+            }
+            v.push(Move::Straight(rng.range(6.0, 14.0)));
+        }
+        Family::Snake | Family::Through => {
+            v.push(Move::Straight(rng.range(8.0, 16.0)));
+            let n = 3 + rng.below(4);
+            let mut h = hand;
+            for i in 0..n {
+                let r = if i % 2 == 0 { r1 } else { r2 };
+                v.push(Move::Helix(rng.range(1.1, 2.3), r, h));
+                v.push(Move::Straight(rng.range(7.0, 20.0)));
+                if rng.chance(0.5) {
+                    v.push(Move::Ess(rng.range(0.6, 1.3), r * 1.3, -h));
+                }
+                h = -h;
+            }
+            v.push(Move::Straight(rng.range(6.0, 12.0)));
+        }
+        Family::Aquarium => {
+            v.push(Move::Straight(rng.range(7.0, 14.0)));
+            v.push(Move::Helix(rng.range(1.3, 2.3), r1, hand));
+            v.push(Move::Straight(rng.range(16.0, 30.0)));
+            v.push(Move::Bend(rng.range(1.0, 2.2), r2, -hand));
+            v.push(Move::Straight(rng.range(8.0, 16.0)));
+        }
+        Family::Racer | Family::Spiral => {
+            // Lanes may not cross, so a racer turns together and gently, and
+            // what it has instead of turns is a run of humps.
+            v.push(Move::Straight(rng.range(5.0, 10.0)));
+            let humps = 2 + rng.below(4);
+            for _ in 0..humps {
+                v.push(Move::Drop(rng.range(1.8, 4.2), rng.range(0.20, 0.34)));
+                v.push(Move::Straight(rng.range(4.0, 9.0)));
+            }
+            if rng.chance(0.5) {
+                v.push(Move::Bend(rng.range(0.4, 1.1), pick(rng, k.turn), hand));
+            }
+            v.push(Move::Straight(rng.range(6.0, 12.0)));
+            v.push(Move::Flat(rng.range(14.0, 26.0)));
+        }
+        Family::Speed => {
+            v.push(Move::Straight(rng.range(2.5, 5.0)));
+            v.push(Move::Drop(fall * rng.range(0.70, 0.88), rng.range(0.50, 0.80)));
+            v.push(Move::Straight(rng.range(4.0, 9.0)));
+            v.push(Move::Flat(max(20.0, fall * rng.range(1.5, 2.1))));
+        }
+        Family::Capsule => {
+            v.push(Move::Drop(fall * rng.range(0.74, 0.92), rng.range(0.62, 0.95)));
+            v.push(Move::Straight(rng.range(4.0, 10.0)));
+            v.push(Move::Flat(max(20.0, fall * rng.range(1.5, 2.2))));
+        }
+        Family::Loop => {
+            v.push(Move::Drop(fall * rng.range(0.55, 0.72), rng.range(0.55, 0.82)));
+            v.push(Move::Wall(rng.range(4.5, 8.0)));
+            v.push(Move::Straight(rng.range(5.0, 11.0)));
+            v.push(Move::Flat(max(18.0, fall * rng.range(1.2, 1.8))));
+        }
+        Family::Tube2 | Family::Saucer => {
+            v.push(Move::Straight(rng.range(7.0, 14.0)));
+            v.push(Move::Helix(rng.range(1.0, 2.1), r1, hand));
+            v.push(Move::Straight(rng.range(9.0, 20.0)));
+            v.push(Move::Ess(rng.range(0.8, 1.6), r2, -hand));
+            if rng.chance(0.55) {
+                v.push(Move::Helix(rng.range(0.9, 1.8), r2, -hand));
+            }
+            v.push(Move::Straight(rng.range(7.0, 14.0)));
+        }
+        Family::Raft | Family::Wide => {
+            v.push(Move::Straight(rng.range(8.0, 16.0)));
+            v.push(Move::Bend(rng.range(1.0, 2.4), pick(rng, k.turn * 1.4), hand));
+            v.push(Move::Straight(rng.range(10.0, 22.0)));
+            if rng.chance(0.7) {
+                v.push(Move::Ess(rng.range(0.9, 1.7), pick(rng, k.turn * 1.6), -hand));
+            }
+            if rng.chance(0.5) {
+                v.push(Move::Helix(rng.range(0.9, 1.6), pick(rng, k.turn * 1.5), -hand));
+            }
+            v.push(Move::Straight(rng.range(8.0, 16.0)));
+        }
+        Family::Funnel => {
+            v.push(Move::Straight(rng.range(7.0, 14.0)));
+            v.push(Move::Bend(rng.range(0.8, 2.0), pick(rng, k.turn * 1.3), hand));
+            v.push(Move::Straight(rng.range(8.0, 16.0)));
+            v.push(Move::Cone(rng.range(15.0, 21.0)));
+            v.push(Move::Straight(rng.range(9.0, 18.0)));
+        }
+        Family::Tantrum => {
+            v.push(Move::Straight(rng.range(6.0, 12.0)));
+            let n = 2 + rng.below(3);
+            for _ in 0..n {
+                v.push(Move::Cone(rng.range(7.0, 11.0)));
+                v.push(Move::Straight(rng.range(5.0, 11.0)));
+            }
+            v.push(Move::Straight(rng.range(5.0, 10.0)));
+        }
+        Family::Bowl | Family::Dropout => {
+            v.push(Move::Straight(rng.range(7.0, 14.0)));
+            v.push(Move::Helix(rng.range(0.9, 1.8), r1, hand));
+            v.push(Move::Straight(rng.range(7.0, 15.0)));
+            v.push(Move::Round(rng.range(11.0, 17.0), rng.range(1.4, 2.6)));
+            v.push(Move::Straight(rng.range(4.0, 10.0)));
+        }
+        Family::Boomerang | Family::Halfpipe => {
+            v.push(Move::Straight(rng.range(7.0, 15.0)));
+            if rng.chance(0.5) {
+                v.push(Move::Bend(rng.range(0.7, 1.6), pick(rng, k.turn * 1.4), hand));
+            }
+            v.push(Move::Wall(rng.range(5.0, 9.0)));
+            if matches!(f, Family::Boomerang) {
+                v.push(Move::Wall(rng.range(4.0, 7.5)));
+            }
+            v.push(Move::Straight(rng.range(8.0, 16.0)));
+        }
+        Family::Constrictor => {
+            v.push(Move::Straight(rng.range(6.0, 12.0)));
+            let n = 2 + rng.below(3);
+            let mut h = hand;
+            for _ in 0..n {
+                v.push(Move::Helix(rng.range(1.0, 2.0), r1, h));
+                v.push(Move::Straight(rng.range(6.0, 13.0)));
+                h = -h;
+            }
+            v.push(Move::Straight(rng.range(5.0, 11.0)));
+        }
+        Family::Coaster => {
+            v.push(Move::Straight(rng.range(7.0, 13.0)));
+            let n = 2 + rng.below(4);
+            let mut h = hand;
+            for _ in 0..n {
+                v.push(Move::Drop(rng.range(3.0, 7.0), rng.range(0.22, 0.42)));
+                v.push(Move::Uphill(rng.range(1.6, 4.2)));
+                v.push(Move::Helix(rng.range(0.8, 1.7), r1, h));
+                h = -h;
+            }
+            v.push(Move::Straight(rng.range(6.0, 13.0)));
+        }
+        Family::Zerog => {
+            v.push(Move::Straight(rng.range(6.0, 12.0)));
+            v.push(Move::Helix(rng.range(1.0, 2.0), r1, hand));
+            v.push(Move::Drop(rng.range(5.0, 11.0), rng.range(0.30, 0.52)));
+            v.push(Move::Crest(rng.range(5.0, 10.0)));
+            v.push(Move::Straight(rng.range(7.0, 15.0)));
+            if rng.chance(0.5) {
+                v.push(Move::Helix(rng.range(0.9, 1.7), r2, -hand));
+            }
+            v.push(Move::Straight(rng.range(6.0, 12.0)));
+        }
+        Family::Rock => {
+            v.push(Move::Straight(rng.range(5.0, 11.0)));
+            v.push(Move::Ess(rng.range(0.6, 1.4), pick(rng, k.turn), hand));
+            v.push(Move::Straight(rng.range(7.0, 16.0)));
+            if rng.chance(0.5) {
+                v.push(Move::Bend(rng.range(0.6, 1.5), pick(rng, k.turn * 1.2), -hand));
+            }
+            v.push(Move::Straight(rng.range(5.0, 12.0)));
+        }
+        Family::Toddler => {
+            v.push(Move::Straight(rng.range(2.0, 4.0)));
+            if rng.chance(0.4) {
+                v.push(Move::Drop(rng.range(0.5, 1.1), rng.range(0.22, 0.38)));
+            }
+            v.push(Move::Straight(rng.range(2.0, 5.0)));
+        }
+        Family::Plunge => {
+            v.push(Move::Straight(rng.range(2.0, 5.0)));
+            v.push(Move::Drop(fall * rng.range(0.6, 0.85), rng.range(0.34, 0.56)));
+            v.push(Move::Straight(rng.range(2.5, 6.0)));
+        }
+    }
+    v
+}
+
+// ====================================================================
+//  the line, built forward
+// ====================================================================
+
+/// What a move asks of the line at the point the march has reached.
+struct Want {
+    /// The curvature wanted in plan, in one over metres, signed.
+    bend: f64,
+    /// The slope wanted, as a share, or none to let the speed decide.
+    slope: Option<f64>,
+    /// How much the line should climb instead of fall.
+    rise: f64,
+    /// Is the move over?
+    done: bool,
+}
+
+/// Builds the centreline forward under the rider's limits. At every step the
+/// bend is clamped to what the speed allows, eased in over a few metres so
+/// that no shell is kinked, and the slope is picked from the window between
+/// stalling the light rider and running the heavy rider past the limit.
+pub fn march(
+    from: V3, head: f64, end_z: f64, k: &Kindly, lim: &Lim,
+    plan: &Plan, step: f64, rng: &mut Rng,
+) -> (Vec<V3>, Vec<f64>, Vec<usize>) {
+    let mass_l = LIGHT.mass * k.riders + k.craft;
+    let mass_h = HEAVY.mass * k.riders + k.craft;
+    let drag_l = k.drag * k.riders.min_one() / mass_l;
+    let drag_h = k.drag * k.riders.min_one() / mass_h;
+    let cap = lim.speed * 0.84;
+    let floor = lim.stop * 1.9;
+    let tail = match k.ending {
+        Ending::Trough => max(1.8 * (from.z - end_z), 14.0),
+        Ending::Freefall => 3.0,
+        _ => 4.0 + 3.2 * k.rad,
+    };
+    let mut at = from;
+    let mut a = head;
+    let mut out = vec![at];
+    let mut bank = vec![0.0];
+    let mut mark = vec![0usize];
+    let mut vh: f64 = 1.2;
+    let mut vl: f64 = 1.2;
+    let mut c: f64 = 0.0;
+    let mut s: f64 = k.slope * 0.8;
+    let mut gone = 0.0;
+    let mut which = 0usize;
+    let mut done_in_move = 0.0;
+    let mut tailing = -1.0;
+    // How fast the bend may come on: a shell is bent, not kinked. A metre of
+    // flume may add this much curvature, which is what makes the entry to a
+    // bend bearable and is why a real one has a clothoid in it.
+    let dc = step / max(5.5 * k.rad + 2.0, 3.0) / max(k.turn, 1.0) * 2.4;
+    let ds = 0.040 * step;
+    let most = k.long.1 * 1.25;
+    loop {
+        let flat = root(max(1.0 - s * s, 0.0));
+        let vh2 = vh * vh;
+        // --- how hard the line may bend here --------------------------
+        let roof = lim.force * G;
+        let hold = G * flat;
+        let by_force = root(max(roof * roof - hold * hold, 0.0)) / max(flat * vh2, 1e-6);
+        // What the bank cannot take, the rider takes sideways.
+        let by_bank = (G * sin(lim.bank) + lim.side * G * cos(lim.bank)) / max(vh2, 1e-6);
+        let c_max = min(min(by_force, by_bank), 1.0 / k.turn) * 0.92;
+        // --- what the move wants --------------------------------------
+        let w = ask(plan, which, done_in_move, k, c_max, gone, rng);
+        if w.done {
+            which += 1;
+            done_in_move = 0.0;
+            if which >= plan.moves.len() && tailing < 0.0 {
+                tailing = 0.0;
+            }
+        }
+        let mut want = w.bend;
+        // --- and what the site wants ----------------------------------
+        let r = root(at.x * at.x + at.y * at.y);
+        let aim_now = match plan.aim {
+            Some(q) if tailing >= 0.0 => Some(q),
+            _ => None,
+        };
+        let steer = if let Some(q) = aim_now {
+            Some(angle(q.y - at.y, q.x - at.x))
+        } else if r > plan.room {
+            Some(angle(-at.y, -at.x))
+        } else if r < plan.hold {
+            Some(angle(at.y, at.x))
+        } else if let Some((hw, hd)) = plan.walls {
+            if abs(at.x) > hw - 2.0 || abs(at.y) > hd - 2.0 {
+                Some(angle(-at.y, -at.x))
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        if let Some(to) = steer {
+            let mut d = to - a;
+            while d > PI {
+                d -= TAU;
+            }
+            while d < -PI {
+                d += TAU;
+            }
+            let push = if aim_now.is_some() { 0.9 } else { 0.7 };
+            want = lerp(want, limit(d * 0.40, -1.0, 1.0) * c_max, push);
+        }
+        c = limit(limit(want, -c_max, c_max), c - dc, c + dc);
+        // --- the slope ------------------------------------------------
+        let force_h = root(hold * hold + (c * flat * vh2) * (c * flat * vh2));
+        let vl2 = vl * vl;
+        let force_l = root(hold * hold + (c * flat * vl2) * (c * flat * vl2));
+        // Steep enough that the light rider keeps moving.
+        let short = limit((floor * 1.35 - vl) / max(floor, 1.0), -0.5, 1.0) * 1.3;
+        let lo = (k.mu * force_l + drag_l * vl2 + short) / G;
+        // Shallow enough that the heavy rider stays under the speed limit.
+        let spare = limit((cap - vh) / max(cap * 0.22, 1.0), -1.4, 1.0) * 1.6;
+        let hi = (k.mu * force_h + drag_h * vh2 + spare) / G;
+        let mut want_s = match w.slope {
+            Some(q) => max(q, min(lo, hi)),
+            None => lerp(min(lo, hi), max(lo, hi), 0.55),
+        };
+        if w.rise > 0.0 {
+            // Uphill: only as far up as the speed in hand will carry it, and
+            // the jets that a slide of this kind has add their share.
+            want_s = -min(w.rise, max(vh2 / (2.6 * G * max(1.0, 1.0 / max(w.rise, 0.2))), 0.02));
+        }
+        if tailing >= 0.0 {
+            want_s = min(want_s, if matches!(k.ending, Ending::Trough) { 0.028 } else { 0.055 });
+        }
+        s = limit(limit(want_s, -0.16, k.slope_top * 1.6), s - ds, s + ds);
+        // --- forward ---------------------------------------------------
+        let flat = root(max(1.0 - s * s, 0.0));
+        a += c * step;
+        at = p3(at.x + flat * cos(a) * step, at.y + flat * sin(a) * step, at.z - s * step);
+        bank.push(limit(lean(c * flat * vh2, max(G * flat, 0.4)), -lim.bank, lim.bank));
+        out.push(at);
+        mark.push(few(which, plan.moves.len().max(1) - 1));
+        gone += step;
+        done_in_move += step;
+        vh = root(max(vh2 + 2.0 * (G * s - k.mu * force_h - drag_h * vh2) * step, 0.0));
+        vl = root(max(vl2 + 2.0 * (G * s - k.mu * force_l - drag_l * vl2) * step, 0.0));
+        if tailing >= 0.0 {
+            tailing += step;
+            if tailing > tail {
+                break;
+            }
+        } else if at.z <= end_z || gone > most {
+            tailing = 0.0;
+        }
+        if gone > most + tail + 6.0 * step {
+            break;
+        }
+    }
+    // The bank is eased along the line: a shell cannot twist from one
+    // segment to the next.
+    for _ in 0..4 {
+        let was = bank.clone();
+        for i in 1..bank.len() - 1 {
+            bank[i] = (was[i - 1] + 2.0 * was[i] + was[i + 1]) / 4.0;
+        }
+    }
+    if k.closed() {
+        for b in bank.iter_mut() {
+            *b *= 0.80;
+        }
+    }
+    (out, bank, mark)
+}
+
+/// What the move at `which` asks for, `done` metres into it.
+fn ask(plan: &Plan, which: usize, done: f64, k: &Kindly, c_max: f64, _gone: f64, _rng: &mut Rng) -> Want {
+    if which >= plan.moves.len() {
+        return Want { bend: 0.0, slope: None, rise: 0.0, done: false };
+    }
+    let mv = plan.moves[which];
+    let long = mv.long();
+    let over = done >= long;
+    match mv {
+        Move::Straight(_) | Move::Flat(_) => Want {
+            bend: 0.0,
+            slope: if matches!(mv, Move::Flat(_)) { Some(0.012) } else { None },
+            rise: 0.0,
+            done: over,
+        },
+        Move::Helix(_, r, h) => Want { bend: min(1.0 / r, c_max) * h, slope: None, rise: 0.0, done: over },
+        Move::Bend(_, r, h) => Want { bend: min(1.0 / r, c_max) * h, slope: None, rise: 0.0, done: over },
+        Move::Ess(_, r, h) => {
+            let hand = if done < long * 0.5 { h } else { -h };
+            Want { bend: min(1.0 / r, c_max) * hand, slope: None, rise: 0.0, done: over }
+        }
+        Move::Drop(_, sl) => Want { bend: 0.0, slope: Some(sl), rise: 0.0, done: over },
+        Move::Crest(_) => {
+            // Over the top: the line rounds off so the rider is light for a
+            // moment, then falls away under them.
+            let t = limit(done / max(long, 1.0), 0.0, 1.0);
+            Want { bend: 0.0, slope: Some(lerp(0.02, 0.44, smooth(t))), rise: 0.0, done: over }
+        }
+        Move::Uphill(h) => Want { bend: 0.0, slope: None, rise: h / max(long, 1.0), done: over },
+        Move::Cone(d) => {
+            // The cone: in at the bottom, up the far wall, back down, out.
+            // What the line does is swing hard one way and back.
+            let t = limit(done / max(long, 1.0), 0.0, 1.0);
+            let r = max(d * 0.42, k.turn);
+            let hand = if t < 0.5 { 1.0 } else { -1.0 };
+            let ease = sin(limit(t * 2.0, 0.0, 1.0) * PI).max_at(0.35);
+            Want { bend: min(1.0 / r, c_max) * hand * ease, slope: None, rise: 0.0, done: over }
+        }
+        Move::Round(d, _) => {
+            let r = max(d * 0.46, k.turn);
+            Want { bend: min(1.0 / r, c_max), slope: None, rise: 0.0, done: over }
+        }
+        Move::Wall(h) => {
+            // Up the wall: a hard swing one way, the slope dying away as it
+            // climbs, then back.
+            let t = limit(done / max(long, 1.0), 0.0, 1.0);
+            let r = max(h * 0.75, k.turn);
+            let hand = if t < 0.5 { 1.0 } else { -1.0 };
+            let up = if t < 0.4 { 0.0 } else if t < 0.6 { (t - 0.4) * 2.0 } else { 0.0 };
+            Want {
+                bend: min(1.0 / r, c_max) * hand * sin(limit(t * 2.0, 0.0, 1.0) * PI).max_at(0.4),
+                slope: None,
+                rise: up * h * 0.14,
+                done: over,
+            }
+        }
+    }
+}
+
+trait MaxAt {
+    fn max_at(self, f: f64) -> f64;
+}
+impl MaxAt for f64 {
+    fn max_at(self, f: f64) -> f64 {
+        max(abs(self), f)
+    }
+}
+
+// ====================================================================
+//  what a park asks for, and what it gets back
+// ====================================================================
+
+/// What a park asks of this file for one ride.
+pub struct Ask {
+    pub family: Family,
+    /// The lip of the start tub, in world co-ordinates.
+    pub from: V3,
+    /// Which way the flume leaves the platform, in radians.
+    pub head: f64,
+    /// The deck at the foot of it.
+    pub ground: f64,
+    /// How far out from the middle of the site the line may reach.
+    pub room: f64,
+    /// How near the middle it may come: the stair tower stands there.
+    pub hold: f64,
+    /// Half width and half depth of a hall, if the ride is in one.
+    pub walls: Option<(f64, f64)>,
+    /// Where the exit should land, if the park cares.
+    pub aim: Option<V2>,
+    /// How many lanes; 0 lets the family choose.
+    pub lanes: usize,
+}
+
+/// A ride: the line, what the riders do on it, and what it needs.
+pub struct Ride {
+    pub kind: Family,
+    pub name: String,
+    pub at: Vec<V3>,
+    pub bank: Vec<f64>,
+    /// Which move of the plan each point belongs to.
+    pub mark: Vec<usize>,
+    pub step: f64,
+    pub lanes: usize,
+    /// Width over all the lanes together.
+    pub gauge: f64,
+    pub light: Run,
+    pub heavy: Run,
+    pub plan: Vec<Move>,
+    /// From which point the rider is meant to be slowing down.
+    pub brake: usize,
+    /// How far round the line turns in all, in radians.
+    pub turned: f64,
+    /// How many times it changes which way it turns.
+    pub swaps: usize,
+    /// How many separate falls of more than two metres.
+    pub drops: usize,
+    pub score: f64,
+}
+
+impl Ride {
+    pub fn long(&self) -> f64 {
+        (self.at.len() - 1) as f64 * self.step
+    }
+    pub fn fall(&self) -> f64 {
+        self.at[0].z - self.at[self.at.len() - 1].z
+    }
+    pub fn slope(&self) -> f64 {
+        self.fall() / max(self.long(), 1.0)
+    }
+    pub fn end(&self) -> V3 {
+        self.at[self.at.len() - 1]
+    }
+    /// Which way the flume points where it ends.
+    pub fn out(&self) -> f64 {
+        let n = self.at.len();
+        angle(self.at[n - 1].y - self.at[n - 3].y, self.at[n - 1].x - self.at[n - 3].x)
+    }
+    /// The rectangle in plan the landing needs kept clear.
+    pub fn room(&self) -> [f64; 4] {
+        let k = kindly(self.kind);
+        let e = self.end();
+        let a = self.out();
+        let (deep, long) = k.splash();
+        let _ = deep;
+        let reach = match k.ending {
+            Ending::Trough => 4.0,
+            _ => long + 3.0,
+        };
+        let w = k.wide() * 1.6 + 3.2;
+        let far = p2(e.x + cos(a) * reach, e.y + sin(a) * reach);
+        [min(e.x, far.x) - w, min(e.y, far.y) - w, max(e.x, far.x) + w, max(e.y, far.y) + w]
+    }
+}
+
+/// Litres a second the ride takes, over all its lanes.
+pub fn flow(r: &Ride) -> f64 {
+    kindly(r.kind).flow * r.lanes as f64
+}
+
+/// Riders an hour, at the dispatch this family is run at.
+pub fn capacity(r: &Ride) -> f64 {
+    let k = kindly(r.kind);
+    // The dispatch may not be quicker than the ride lets one rider get clear
+    // of the next: a rider is sent when the one before has left the flume.
+    let gap = max(k.gap, r.heavy.time * 0.42);
+    3600.0 / gap * k.riders * r.lanes as f64
+}
+
+/// The rectangle the exit needs. For the park, so it keeps its deck and its
+/// swimmers off it.
+pub fn exit_room(r: &Ride) -> [f64; 4] {
+    r.room()
+}
+
+/// Why tries were thrown away, so the search can say what it is short of.
+#[derive(Clone, Copy, Default)]
+pub struct Tally {
+    pub tried: usize,
+    /// 0 drop wrong, 1 too short or long, 2 clash with something else,
+    /// 3 crosses itself, 4 off the ground, and 5 to 11 the rider faults.
+    pub lost: [usize; 12],
+}
+
+pub fn why(i: usize) -> &'static str {
+    match i {
+        0 => "the drop does not suit the family",
+        1 => "too short or too long",
+        2 => "it runs into something else",
+        3 => "it runs into itself",
+        4 => "it goes under the ground",
+        _ => fault_name((i - 5) as u8),
+    }
+}
+
+/// Searches for a line for one ride. Draws nothing.
+pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -> (Option<Ride>, Tally) {
+    let k = kindly(ask.family);
+    let lim = loosen(&k);
+    let step = if k.rad > 1.0 { 1.3 } else { 1.0 };
+    let env = k.envelope() + lim.clear;
+    let mut best: Option<Ride> = None;
+    let mut t = Tally::default();
+    let end_z = ask.ground
+        + match k.ending {
+            Ending::Trough => 0.30,
+            Ending::Freefall => 3.2,
+            _ => 1.15,
+        };
+    let drop = ask.from.z - end_z;
+    if drop < k.fall.0 * 0.70 || drop > k.fall.1 * 1.8 {
+        t.lost[0] += 1;
+        return (None, t);
+    }
+    for _ in 0..tries {
+        t.tried += 1;
+        let plan = Plan {
+            moves: plan_for(&k, ask.family, drop, rng),
+            room: ask.room,
+            hold: ask.hold,
+            walls: ask.walls,
+            aim: ask.aim,
+        };
+        let (at, bank, mark) = march(ask.from, ask.head, end_z, &k, &lim, &plan, step, rng);
+        if at.len() < 10 {
+            t.lost[1] += 1;
+            continue;
+        }
+        let long = (at.len() - 1) as f64 * step;
+        if long < k.long.0 * 0.7 || long > k.long.1 * 1.45 {
+            t.lost[1] += 1;
+            continue;
+        }
+        let brake = match k.ending {
+            Ending::Trough => {
+                let back = max(1.8 * drop, 14.0) / step;
+                max(4.0, at.len() as f64 - back) as usize
+            }
+            _ => at.len(),
+        };
+        let light = ride_down(&at, &bank, step, &k, &LIGHT, &lim, brake);
+        let heavy = ride_down(&at, &bank, step, &k, &HEAVY, &lim, brake);
+        if !light.ok || !heavy.ok {
+            let bad = if !heavy.ok { heavy.fault } else { light.fault };
+            t.lost[5 + few(bad as usize, 6)] += 1;
+            continue;
+        }
+        if matches!(k.ending, Ending::Trough) && heavy.end > 3.2 {
+            t.lost[5] += 1;
+            continue;
+        }
+        // On the ground, and clear of everything already standing.
+        let mut clash = 0u8;
+        let near = ask.hold + k.wide();
+        for q in at.iter() {
+            if q.z < ask.ground - 0.05 {
+                clash = 4;
+                break;
+            }
+            if len(p3(q.x - ask.from.x, q.y - ask.from.y, 0.0)) < near {
+                continue;
+            }
+            if !claim.free(*q, env, who) {
+                clash = 2;
+                break;
+            }
+        }
+        if clash == 0 {
+            // And clear of itself. Points far apart along the line may not
+            // come within two envelopes of each other.
+            let skip = (3.4 * env / step).floor() as usize + 2;
+            'own: for i in 0..at.len() {
+                let mut j = i + skip;
+                while j < at.len() {
+                    if len(sub(at[i], at[j])) < 2.0 * k.envelope() + 0.30 {
+                        clash = 3;
+                        break 'own;
+                    }
+                    j += 1;
+                }
+            }
+        }
+        if clash != 0 {
+            t.lost[clash as usize] += 1;
+            continue;
+        }
+        // The shape, measured: how far round it turns in all, how often it
+        // changes hand, and how many separate falls there are in it.
+        let (mut turned, mut swaps, mut drops) = (0.0, 0usize, 0usize);
+        let mut was = 0.0;
+        let mut falling = false;
+        let mut fell = 0.0;
+        for i in 1..at.len() - 1 {
+            let a0 = angle(at[i].y - at[i - 1].y, at[i].x - at[i - 1].x);
+            let a1 = angle(at[i + 1].y - at[i].y, at[i + 1].x - at[i].x);
+            let mut d = a1 - a0;
+            while d > PI {
+                d -= TAU;
+            }
+            while d < -PI {
+                d += TAU;
+            }
+            turned += abs(d);
+            if d * was < -1e-5 && abs(d) > 0.004 {
+                swaps += 1;
+            }
+            if abs(d) > 0.004 {
+                was = d;
+            }
+            let fall = at[i].z - at[i + 1].z;
+            if fall > step * 0.16 {
+                falling = true;
+                fell += fall;
+            } else if falling {
+                if fell > 2.0 {
+                    drops += 1;
+                }
+                falling = false;
+                fell = 0.0;
+            }
+        }
+        if falling && fell > 2.0 {
+            drops += 1;
+        }
+        // A good ride is long for its height, quick but not frightening,
+        // turns enough to be worth the climb, and stays in sight.
+        let home = match ask.walls {
+            Some((hw, hd)) => {
+                let mut inside = 0.0;
+                for q in at.iter() {
+                    if abs(q.x) < hw && abs(q.y) < hd {
+                        inside += 1.0;
+                    }
+                }
+                inside / at.len() as f64
+            }
+            None => 1.0,
+        };
+        let score = long * 0.05 + heavy.top * 1.5 + turned * 2.4 + swaps as f64 * 1.6
+            - abs(heavy.peak - 1.9) * 6.0 - abs(heavy.time - 26.0) * 0.22 + home * 26.0;
+        let keep = match &best {
+            Some(b) => score > b.score,
+            None => true,
+        };
+        if keep {
+            let lanes = if ask.lanes > 0 {
+                few(many(ask.lanes, k.lanes.0), k.lanes.1)
+            } else if k.lanes.1 > k.lanes.0 {
+                k.lanes.0 + rng.below(k.lanes.1 - k.lanes.0 + 1)
+            } else {
+                k.lanes.0
+            };
+            best = Some(Ride {
+                kind: ask.family,
+                name: k.name.to_string(),
+                at,
+                bank,
+                mark,
+                step,
+                lanes,
+                gauge: k.wide() * lanes as f64 + 0.10 * (lanes as f64 - 1.0),
+                light,
+                heavy,
+                plan: plan.moves.clone(),
+                brake,
+                turned,
+                swaps,
+                drops,
+                score,
+            });
+        }
+    }
+    (best, t)
+}
+
+// ====================================================================
+//  the shell
+// ====================================================================
+
+/// The frame of the flume at each point: along, left and up, with the up
+/// turned by the bank so that the shell leans into its bends.
+pub fn axes(at: &[V3], bank: &[f64]) -> Vec<(V3, V3, V3)> {
+    let n = at.len();
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        let a = at[if i > 0 { i - 1 } else { 0 }];
+        let b = at[if i + 1 < n { i + 1 } else { n - 1 }];
+        let d = unit(sub(b, a));
+        let flat = unit(cross(p3(0.0, 0.0, 1.0), d));
+        let up = cross(d, flat);
+        let (c, s) = (cos(bank[i]), sin(bank[i]));
+        out.push((d, add(mul(flat, c), mul(up, -s)), add(mul(up, c), mul(flat, s))));
+    }
+    out
+}
+
+/// The section of the shell, as a closed loop of (across, up) in the frame
+/// of the flume, measured from the invert where the rider sits.
+///
+/// An open flume is one moulding: the inside face up one side, over a rolled
+/// edge at the top, down the outside, under the bottom, and up over the
+/// other edge. The laminate is of the order of 8 mm, which nobody would see;
+/// what is seen is the edge it is rolled into, which is about 50 mm, and the
+/// way the shell thickens towards it. A closed pipe is two mouldings bolted
+/// together down both sides, so it has a seam at the spring line as well.
+pub fn section(k: &Kindly, lod: u8) -> Vec<(f64, f64)> {
+    let ri = k.rad;
+    let fine = if lod > 0 { 2 } else { 1 };
+    let mut v: Vec<(f64, f64)> = Vec::new();
+    let at = |r: f64, a: f64| (r * sin(a), k.rad - r * cos(a));
+    if k.closed() {
+        // Outside, the whole way round, and the inside back the other way:
+        // two loops, so the pipe reads as a pipe from without and within.
+        let ro = ri + SKIN + 0.010;
+        let n = 20 / fine;
+        for j in 0..=n {
+            v.push(at(ro, -PI + TAU * j as f64 / n as f64));
+        }
+        for j in 0..=n {
+            v.push(at(ri, PI - TAU * j as f64 / n as f64));
+        }
+        return v;
+    }
+    // How thick the shell is at an angle: the laminate, swelling into the
+    // rolled edge over the last fifteen degrees or so.
+    let fat = |a: f64| -> f64 {
+        SKIN + LIP * smooth(limit((abs(a) - (k.open - 0.30)) / 0.30, 0.0, 1.0))
+    };
+    let n = max(8.0, (k.open * 7.0 / fine as f64).floor()) as usize;
+    // Up the inside.
+    for j in 0..=n {
+        let a = lerp(-k.open, k.open, j as f64 / n as f64);
+        v.push(at(ri, a));
+    }
+    // Over the rolled edge: a half round joining the inside to the outside.
+    let bead = |a: f64, back: bool| -> Vec<(f64, f64)> {
+        let ro = ri + fat(a);
+        let (pi_, po) = (at(ri, a), at(ro, a));
+        let c = ((pi_.0 + po.0) * 0.5, (pi_.1 + po.1) * 0.5);
+        let r = len(p3(po.0 - c.0, po.1 - c.1, 0.0));
+        // The edge is rolled away from the channel, which is up and out.
+        let t = (cos(a), sin(a));
+        let a0 = angle(pi_.1 - c.1, pi_.0 - c.0);
+        let mut out = Vec::new();
+        let m = 5 / fine + 2;
+        for j in 1..m {
+            let b = a0 + PI * j as f64 / m as f64 * if back { -1.0 } else { 1.0 };
+            let (dx, dy) = (cos(b) * r, sin(b) * r);
+            out.push((c.0 + dx + t.0 * 0.004, c.1 + dy + t.1 * 0.004));
+        }
+        out
+    };
+    for q in bead(k.open, false) {
+        v.push(q);
+    }
+    // Down the outside.
+    for j in 0..=n {
+        let a = lerp(k.open, -k.open, j as f64 / n as f64);
+        v.push(at(ri + fat(a), a));
+    }
+    for q in bead(-k.open, true) {
+        v.push(q);
+    }
+    v
+}
+
+/// Where the outside of the shell is at an angle, for a saddle to sit on.
+pub fn outside(k: &Kindly, a: f64) -> (f64, f64) {
+    let fat = if k.closed() {
+        SKIN + 0.010
+    } else {
+        SKIN + LIP * smooth(limit((abs(a) - (k.open - 0.30)) / 0.30, 0.0, 1.0))
+    };
+    let r = k.rad + fat;
+    (r * sin(a), k.rad - r * cos(a))
+}
+
+/// Builds the shell of one lane of a ride: the mouldings, the flange at each
+/// joint with its bolts, the seam of a closed pipe, and the water in it.
+/// `off` moves the lane sideways for a racer. Returns the joint points.
+pub fn shell(m: &mut Model, r: &Ride, off: f64, mat: Mat, clear: bool, lk: &Look, rng: &mut Rng) -> Vec<usize> {
+    let k = kindly(r.kind);
+    let fr = axes(&r.at, &r.bank);
+    let n = r.at.len();
+    let prof = section(&k, m.lod);
+    let cols = prof.len();
+    // A point of the section at hoop `i`, pushed out by `grow`.
+    let put = |i: usize, q: (f64, f64), grow: f64| -> V3 {
+        let (_, left, up) = fr[i];
+        let mid = add(r.at[i], mul(left, off));
+        // The outward direction at this point of the section, from the
+        // centre of the invert circle.
+        let c = add(mid, mul(up, k.rad));
+        let p = add(add(mid, mul(left, q.0)), mul(up, q.1));
+        if grow.abs() < 1e-9 {
+            return p;
+        }
+        let d = unit(sub(p, c));
+        add(p, mul(d, grow))
+    };
+    m.el(Kind::Bridge, "flume shell");
+    let old = m.tint;
+    // Where the joints fall. Every moulding is its own part, so the tint
+    // steps at each joint, which is what you see down a real one.
+    let seg = lk.seg;
+    let long = (n - 1) as f64 * r.step;
+    let mut joints: Vec<usize> = Vec::new();
+    let mut s = seg;
+    while s < long - 0.4 {
+        joints.push(min((s / r.step).floor(), (n - 2) as f64) as usize);
+        s += seg;
+    }
+    // The mouldings, one grid each, so that nothing is smoothed across a
+    // joint and each one takes its own shade of the gel coat.
+    let mut edges: Vec<usize> = vec![0];
+    for j in joints.iter() {
+        edges.push(*j);
+    }
+    edges.push(n - 1);
+    for w in 0..edges.len() - 1 {
+        let (a, b) = (edges[w], edges[w + 1]);
+        if b <= a {
+            continue;
+        }
+        m.tint = rng.range(-14.0, 8.0) as i8;
+        let mut g = Vec::new();
+        for i in a..=b {
+            let mut row = Vec::new();
+            for q in prof.iter() {
+                row.push(put(i, *q, 0.0));
+            }
+            g.push(row);
+        }
+        m.grid(if clear && w % 3 == 1 { Mat::Glass } else { mat }, &g, true, 2);
+    }
+    m.tint = old;
+    // The flange at each joint: a ring standing proud of the outside, two
+    // plates back to back, with the bolts that hold them.
+    m.el(Kind::Bridge, "flume flange");
+    let ring = |m: &mut Model, i: usize, grow: f64, u0: f64, u1: f64| {
+        let mut g = Vec::new();
+        for (t, gr) in [(u0, 0.0), (u0, grow), (u1, grow), (u1, 0.0)] {
+            let mut row = Vec::new();
+            for q in prof.iter() {
+                let at = put(i, *q, gr);
+                let (d, _, _) = fr[i];
+                row.push(add(at, mul(d, t)));
+            }
+            g.push(row);
+        }
+        m.grid(Mat::ShellWhite, &g, true, 0);
+    };
+    for j in joints.iter() {
+        ring(m, *j, FLANGE, -0.024, 0.024);
+    }
+    // The bolts. Round the outside of the flange, at the pitch a maker would
+    // set them at. They are small, but a slide without them is a toy.
+    if m.lod == 0 {
+        m.el(Kind::Bridge, "flange bolts");
+        let pitch = 0.17;
+        let mut walk: Vec<f64> = Vec::new();
+        if k.closed() {
+            let n_b = max(8.0, (TAU * (k.rad + FLANGE) / pitch).floor()) as usize;
+            for b in 0..n_b {
+                walk.push(-PI + TAU * b as f64 / n_b as f64);
+            }
+        } else {
+            let n_b = max(5.0, (2.0 * k.open * (k.rad + FLANGE) / pitch).floor()) as usize;
+            for b in 0..=n_b {
+                walk.push(lerp(-k.open, k.open, b as f64 / n_b as f64));
+            }
+        }
+        for j in joints.iter() {
+            let (d, left, up) = fr[*j];
+            let mid = add(r.at[*j], mul(left, off));
+            for a in walk.iter() {
+                let q = outside(&k, *a);
+                let c = add(mid, mul(up, k.rad));
+                let p = add(add(mid, mul(left, q.0)), mul(up, q.1));
+                let out = unit(sub(p, c));
+                let head = add(p, mul(out, FLANGE * 0.72));
+                m.bar(Mat::Steel, add(head, mul(d, -0.030)), add(head, mul(d, 0.030)), 0.022, 0.022);
+            }
+        }
+    }
+    // A closed pipe is two mouldings: the seam runs the whole length on both
+    // sides, and that is the line you read a tube slide by.
+    if k.closed() {
+        m.el(Kind::Bridge, "pipe seam");
+        for hand in [-1.0, 1.0] {
+            let a = hand * PI / 2.0;
+            let q = outside(&k, a);
+            let mut g = Vec::new();
+            for i in 0..n {
+                let (_, left, up) = fr[i];
+                let mid = add(r.at[i], mul(left, off));
+                let c = add(mid, mul(up, k.rad));
+                let p = add(add(mid, mul(left, q.0)), mul(up, q.1));
+                let out = unit(sub(p, c));
+                g.push(vec![add(p, mul(out, 0.004)), add(p, mul(out, FLANGE * 0.62))]);
+            }
+            m.grid(Mat::ShellWhite, &g, false, 1);
+        }
+    }
+    // The water, a sheet in the bottom of the channel, thinner the faster it
+    // runs. Where the rider is thrown up a bend it runs up with them.
+    m.el(Kind::Bridge, "flume water");
+    let wet = min(k.open, 1.05);
+    let mut w = Vec::new();
+    for i in 0..n {
+        let mut row = Vec::new();
+        let swing = limit(r.bank[i] * 0.8, -0.7, 0.7);
+        for j in 0..7 {
+            let a = lerp(-wet, wet, j as f64 / 6.0) + swing;
+            let deep = 0.030 + 0.030 * (1.0 - limit(r.heavy.v[i] / 12.0, 0.0, 1.0));
+            let (_, left, up) = fr[i];
+            let mid = add(r.at[i], mul(left, off));
+            let c = add(mid, mul(up, k.rad));
+            let rr = k.rad - deep;
+            row.push(add(c, mul(unit(sub(add(add(mid, mul(left, k.rad * sin(a))), mul(up, k.rad - k.rad * cos(a))), c)), rr)));
+        }
+        w.push(row);
+    }
+    m.grid(Mat::Water, &w, false, 1);
+    // Rings of light inside a closed pipe, which is how a dark one is lit.
+    if k.closed() && clear && m.lod == 0 {
+        m.el(Kind::Ornament, "light ring");
+        let mut s = seg * 2.0;
+        while s < long {
+            let i = min((s / r.step).floor(), (n - 2) as f64) as usize;
+            let (d, left, up) = fr[i];
+            let mid = add(r.at[i], mul(left, off));
+            let c = add(mid, mul(up, k.rad));
+            let mut g = Vec::new();
+            for t in [-0.05, 0.05] {
+                let mut row = Vec::new();
+                for b in 0..17 {
+                    let a = -PI + TAU * b as f64 / 16.0;
+                    let p = add(add(c, mul(left, (k.rad - 0.01) * sin(a))), mul(up, -(k.rad - 0.01) * cos(a)));
+                    row.push(add(p, mul(d, t)));
+                }
+                g.push(row);
+            }
+            m.grid([Mat::AmberLight, Mat::GreenLight, Mat::RedLight][(s / seg) as usize % 3], &g, true, 0);
+            s += seg * 2.0;
+        }
+    }
+    joints
+}
+
+
+/// A round tube between two points, which is what every steel member of a
+/// water slide really is.
+pub fn pipe(m: &mut Model, mat: Mat, a: V3, b: V3, r: f64) {
+    let d = sub(b, a);
+    let l = len(d);
+    if l < 1e-4 || r < 1e-4 {
+        return;
+    }
+    let d = mul(d, 1.0 / l);
+    let mut side = cross(d, p3(0.0, 0.0, 1.0));
+    if len(side) < 1e-5 {
+        side = p3(1.0, 0.0, 0.0);
+    }
+    let side = unit(side);
+    let up = cross(d, side);
+    let n = if m.lod == 0 { 10 } else { 6 };
+    let mut g = Vec::new();
+    for e in [a, b] {
+        let mut row = Vec::new();
+        for j in 0..=n {
+            let t = TAU * j as f64 / n as f64;
+            row.push(add(e, add(mul(side, r * cos(t)), mul(up, r * sin(t)))));
+        }
+        g.push(row);
+    }
+    m.grid(mat, &g, true, 1);
+    for (e, s) in [(a, -1.0), (b, 1.0)] {
+        let mut poly = Vec::new();
+        for j in 0..n {
+            let t = TAU * j as f64 / n as f64 * s;
+            poly.push(add(e, add(mul(side, r * cos(t)), mul(up, r * sin(t)))));
+        }
+        for j in 2..n {
+            m.tri(mat, poly[0], poly[j - 1], poly[j]);
+        }
+    }
+}
+
+// ====================================================================
+//  supports
+// ====================================================================
+
+/// What one arm carries: a point under the flume, the bank of the shell
+/// there, and the section it has to cradle.
+#[derive(Clone, Copy)]
+pub struct Arm {
+    pub to: V3,
+    pub along: V3,
+    pub left: V3,
+    pub up: V3,
+    pub rad: f64,
+    pub open: f64,
+    pub closed: bool,
+    pub load: f64,
+    pub span: f64,
+}
+
+/// One mast. A mast may carry more than one arm, at more than one height,
+/// which is how a real park gets four slides past each other on one stalk.
+pub struct Prop {
+    pub at: V2,
+    pub foot: f64,
+    pub dia: f64,
+    pub arms: Vec<Arm>,
+    /// A portal: a second leg, where one leg would be a silly cantilever.
+    pub twin: Option<V2>,
+}
+
+impl Prop {
+    pub fn top(&self) -> f64 {
+        let mut z: f64 = self.foot;
+        for a in self.arms.iter() {
+            z = max(z, a.to.z - a.rad);
+        }
+        z
+    }
+    /// The worst moment at the foot, in kilonewton metres: every arm's load
+    /// times its reach, added as vectors in plan.
+    pub fn moment(&self) -> f64 {
+        let (mut mx, mut my) = (0.0, 0.0);
+        for a in self.arms.iter() {
+            mx += a.load * (a.to.x - self.at.x);
+            my += a.load * (a.to.y - self.at.y);
+        }
+        root(mx * mx + my * my)
+    }
+    pub fn load(&self) -> f64 {
+        let mut s = 0.0;
+        for a in self.arms.iter() {
+            s += a.load;
+        }
+        s
+    }
+    pub fn reach(&self) -> f64 {
+        let mut r: f64 = 0.0;
+        for a in self.arms.iter() {
+            r = max(r, len(p3(a.to.x - self.at.x, a.to.y - self.at.y, 0.0)));
+        }
+        r
+    }
+}
+
+/// Dead and live load on one support, in kilonewtons: the shell and its
+/// steel, the water running in it, and the riders over that span. Our own
+/// figures, from the mass of the laminate and the water it holds.
+pub fn support_load(k: &Kindly, space: f64, lanes: f64) -> f64 {
+    // Laminate of 8 mm at about 1500 kg per cubic metre, over the wetted
+    // arc, plus the runner it is bolted to.
+    let arc = if k.closed() { TAU } else { 2.0 * k.open + 1.0 };
+    let shell = arc * k.rad * SKIN * 1500.0 * 0.00981 + 0.45;
+    // Water: a sheet 50 mm deep over the invert.
+    let water = 2.0 * k.rad * 0.05 * 9.81;
+    // Riders: a dispatch of them, over the span.
+    let live = (HEAVY.mass * k.riders + k.craft) * 9.81 / 1000.0 * 1.5;
+    (shell + water + live) * space * lanes
+}
+
+/// The outside diameter of the hollow round section that carries a load over
+/// a height: by the yield of grade S275 steel with a factor of 1.5, and by
+/// Euler's buckling load with a factor of 1.8, chosen from a ladder of
+/// sections that are really rolled.
+pub fn column_size(load: f64, high: f64) -> (f64, f64) {
+    const SIZES: [f64; 10] = [0.0889, 0.1143, 0.1397, 0.1683, 0.1937, 0.2191, 0.2731, 0.3239, 0.4064, 0.4572];
+    for d in SIZES.iter() {
+        let t = d / 32.0;
+        let mid = d - t;
+        let area = PI * mid * t;
+        let second = PI * mid * mid * mid * t / 8.0;
+        // A mast held only at its foot buckles at a length of twice its own.
+        let eff = high * 2.0;
+        let euler = PI * PI * 210.0e9 * second / max(eff * eff, 1.0);
+        let safe = min(275.0e6 * area / 1.5, euler / 1.8) / 1000.0;
+        if safe > load {
+            return (*d, safe);
+        }
+    }
+    (0.4572, 0.0)
+}
+
+/// The outside diameter of an arm that has to carry a load at a reach,
+/// chosen by bending: the stress in the section at the root stays under the
+/// yield of S275 with a factor of 1.5.
+pub fn arm_size(load: f64, reach: f64) -> (f64, f64) {
+    const SIZES: [f64; 9] = [0.0889, 0.1143, 0.1397, 0.1683, 0.1937, 0.2191, 0.2731, 0.3239, 0.4064];
+    let moment = load * 1000.0 * max(reach, 0.2);
+    for d in SIZES.iter() {
+        let t = d / 32.0;
+        let inner = d - 2.0 * t;
+        let z = PI * (d * d * d * d - inner * inner * inner * inner) / (32.0 * d);
+        if 275.0e6 / 1.5 * z > moment {
+            return (*d, 275.0e6 / 1.5 * z / 1000.0 / max(reach, 0.2));
+        }
+    }
+    (0.4064, 0.0)
+}
+
+/// The side of the square concrete pad under a mast, and how deep it is, so
+/// that the pad will not be turned over by the moment the arms put on it.
+/// Concrete at 24 kN per cubic metre, a factor of 1.5 against overturning,
+/// and the ground taken to carry 150 kPa.
+pub fn footing_size(load: f64, moment: f64) -> (f64, f64) {
+    let mut b: f64 = 0.9;
+    let mut deep: f64 = 0.65;
+    for _ in 0..40 {
+        let weight = b * b * deep * 24.0;
+        let hold = (weight + load) * b * 0.5;
+        let press = (weight + load) / (b * b);
+        // The load must also stay inside the middle third of the pad, or a
+        // corner of it lifts.
+        let e = moment / max(weight + load, 1.0);
+        if hold > moment * 1.5 && press < 150.0 && e < b / 6.0 {
+            return (b, deep);
+        }
+        b += 0.12;
+        if b > 2.0 {
+            deep += 0.08;
+        }
+        if b > 4.4 {
+            break;
+        }
+    }
+    (b, deep)
+}
+
+/// The register of masts on a site. Rides ask it to carry a point; it hands
+/// the work to a mast that is already there if one is near enough, and that
+/// is how several slides come to share one stalk.
+pub struct Masts {
+    pub list: Vec<Prop>,
+    /// How far an arm may reach out from a mast.
+    pub reach: f64,
+}
+
+impl Masts {
+    pub fn new() -> Masts {
+        Masts { list: Vec::new(), reach: 3.4 }
+    }
+    /// Asks for a point under a flume to be carried. Returns false if there
+    /// is nowhere to stand a mast, which is a reason to move the line.
+    pub fn carry(
+        &mut self,
+        to: V3,
+        fr: (V3, V3, V3),
+        k: &Kindly,
+        load: f64,
+        span: f64,
+        ground: &dyn Fn(f64, f64) -> f64,
+        claim: &Claim,
+        who: u16,
+        rng: &mut Rng,
+    ) -> bool {
+        let under = to.z - k.rad - SKIN;
+        // A mast already standing, near enough to reach and clear of the
+        // shell it would have to pass, takes another arm.
+        let mut best: Option<usize> = None;
+        let mut near = self.reach;
+        for (i, p) in self.list.iter().enumerate() {
+            let d = len(p3(p.at.x - to.x, p.at.y - to.y, 0.0));
+            if d > self.reach || d < 0.25 {
+                continue;
+            }
+            // Two arms may not sit on top of one another.
+            let mut tight = false;
+            for a in p.arms.iter() {
+                if abs(a.to.z - to.z) < 1.1 && len(p3(a.to.x - to.x, a.to.y - to.y, 0.0)) < 1.4 {
+                    tight = true;
+                }
+            }
+            if tight || p.foot > under - 1.2 {
+                continue;
+            }
+            if d < near {
+                near = d;
+                best = Some(i);
+            }
+        }
+        if let Some(i) = best {
+            let at = self.list[i].at;
+            self.list[i].arms.push(Arm {
+                to, along: fr.0, left: fr.1, up: fr.2,
+                rad: k.rad, open: k.open, closed: k.closed(), load,
+                span: len(p3(at.x - to.x, at.y - to.y, 0.0)),
+            });
+            return true;
+        }
+        // Otherwise a new mast. It stands to one side, so that the line of
+        // them is not under the flume and in the way of the path beneath.
+        let mut tries = 0;
+        while tries < 14 {
+            tries += 1;
+            let hand = if tries % 2 == 0 { 1.0 } else { -1.0 };
+            let out = lerp(0.35, self.reach * 0.92, rng.range(0.0, 1.0));
+            let at = p2(to.x + fr.1.x * out * hand, to.y + fr.1.y * out * hand);
+            let foot = ground(at.x, at.y);
+            if under - foot < 0.55 {
+                return false;
+            }
+            // Nothing may be in the way of the mast over its whole height:
+            // not a flume, not a stair, not a door, not a swimmer.
+            let mut clear = true;
+            let mut z = foot + 0.4;
+            while z < under - 0.3 {
+                if !claim.free(p3(at.x, at.y, z), 0.55, who) {
+                    clear = false;
+                    break;
+                }
+                z += 0.8;
+            }
+            if !clear {
+                continue;
+            }
+            self.list.push(Prop {
+                at,
+                foot,
+                dia: 0.1683,
+                arms: vec![Arm {
+                    to, along: fr.0, left: fr.1, up: fr.2,
+                    rad: k.rad, open: k.open, closed: k.closed(), load,
+                    span: out,
+                }],
+                twin: None,
+            });
+            let _ = span;
+            return true;
+        }
+        false
+    }
+
+    /// Sizes and draws every mast: the footing, the base plate with its
+    /// holding-down bolts, the mast, each arm with its saddle, the ties that
+    /// hold a long arm, and the bracing of a tall one.
+    pub fn draw(&mut self, m: &mut Model, lk: &Look, claim: &mut Claim, who: u16, rng: &mut Rng) -> (usize, f64, f64, f64) {
+        let mut fat: f64 = 0.0;
+        let mut worst: f64 = 0.0;
+        let mut pad: f64 = 0.0;
+        for p in self.list.iter_mut() {
+            let top = p.top();
+            let high = top - p.foot;
+            let load = p.load();
+            let moment = p.moment();
+            let (d, _) = column_size(load * 1.35, high);
+            p.dia = d;
+            fat = max(fat, d);
+            worst = max(worst, load);
+            let (b, deep) = footing_size(load, moment);
+            pad = max(pad, b);
+            // The footing: a pad in the ground, its top a little proud of it
+            // so that the plate above never stands in water.
+            m.el(Kind::Footing, "flume footing");
+            m.cube(Mat::Concrete, p.at.x - b * 0.5, p.at.y - b * 0.5, p.foot - deep,
+                   p.at.x + b * 0.5, p.at.y + b * 0.5, p.foot + 0.09);
+            // The base plate, thick, square, and its four holding-down bolts.
+            m.el(Kind::Footing, "base plate");
+            let pl = d * 2.1;
+            m.cube(lk.frame, p.at.x - pl * 0.5, p.at.y - pl * 0.5, p.foot + 0.09,
+                   p.at.x + pl * 0.5, p.at.y + pl * 0.5, p.foot + 0.115);
+            if m.lod == 0 {
+                for sx in [-1.0, 1.0] {
+                    for sy in [-1.0, 1.0] {
+                        let (bx, by) = (p.at.x + sx * pl * 0.36, p.at.y + sy * pl * 0.36);
+                        m.drum(Mat::Steel, bx, by, 0.019, p.foot + 0.115, p.foot + 0.165, 6);
+                    }
+                }
+                // The stiffeners that a real plate is welded to the mast with.
+                for q in 0..4 {
+                    let a = PI * 0.5 * q as f64 + PI * 0.25;
+                    let (ux, uy) = (cos(a), sin(a));
+                    m.bar(lk.frame,
+                          p3(p.at.x + ux * d * 0.45, p.at.y + uy * d * 0.45, p.foot + 0.115),
+                          p3(p.at.x + ux * d * 0.95, p.at.y + uy * d * 0.95, p.foot + 0.115),
+                          0.014, 0.42);
+                }
+            }
+            m.el(Kind::Column, "flume mast");
+            m.drum(lk.frame, p.at.x, p.at.y, d * 0.5, p.foot + 0.115, top, if m.lod == 0 { 14 } else { 8 });
+            // A cap on the top of the mast, as every hollow one has.
+            m.el(Kind::Column, "mast cap");
+            m.drum(lk.frame, p.at.x, p.at.y, d * 0.56, top, top + 0.016, 12);
+            claim.block(p3(p.at.x - d, p.at.y - d, p.foot), p3(p.at.x + d, p.at.y + d, top), who);
+            // The arms.
+            let many_arms = p.arms.len() > 1;
+            for a in p.arms.iter() {
+                let under = a.to.z - a.rad - SKIN - 0.02;
+                let root = p3(p.at.x, p.at.y, under);
+                let tip = p3(a.to.x, a.to.y, under);
+                let span = len(sub(tip, root));
+                let (ad, _) = arm_size(a.load, span);
+                m.el(Kind::Beam, "flume arm");
+                if span > 0.22 {
+                    pipe(m, lk.frame, root, tip, ad * 0.5);
+                    // A tie back up the mast, where the arm reaches far: it
+                    // is what stops a cantilever of this length drooping.
+                    if span > 1.5 {
+                        let up = p3(p.at.x, p.at.y, min(under + span * 0.95, a.to.z + a.rad * 0.4));
+                        m.el(Kind::Beam, "arm tie");
+                        pipe(m, lk.frame, up, add(tip, mul(unit(sub(root, tip)), span * 0.22)), ad * 0.26);
+                    }
+                }
+                // The saddle: a cradle bent to the shell and to its banking,
+                // bolted under a joint, with two short legs onto the arm.
+                saddle(m, a, lk);
+                let _ = many_arms;
+            }
+            // A tall mast on its own is tied back: two ties down to a small
+            // pad, in the plane across the line, which is how they stand.
+            if high > 7.0 && p.arms.len() == 1 {
+                let a = p.arms[0];
+                m.el(Kind::Beam, "mast bracing");
+                for hand in [-1.0, 1.0] {
+                    let out = p3(p.at.x + a.left.x * hand * high * 0.34,
+                                 p.at.y + a.left.y * hand * high * 0.34, p.foot + 0.1);
+                    pipe(m, lk.frame, p3(p.at.x, p.at.y, p.foot + high * 0.62), out, d * 0.20);
+                    m.el(Kind::Footing, "brace footing");
+                    m.cube(Mat::Concrete, out.x - 0.4, out.y - 0.4, p.foot - 0.5, out.x + 0.4, out.y + 0.4, p.foot + 0.06);
+                    m.el(Kind::Beam, "mast bracing");
+                }
+            }
+            let _ = rng;
+        }
+        (self.list.len(), fat, worst, pad)
+    }
+}
+
+/// The cradle under one shell: a band bent to the outside of the section at
+/// the banking of that point, and the two legs that carry it to the arm.
+pub fn saddle(m: &mut Model, a: &Arm, lk: &Look) {
+    let k = Kindly { rad: a.rad, open: a.open, ..kindly(Family::Body) };
+    let arc = if a.closed { 1.15 } else { min(a.open * 0.80, 1.15) };
+    let n = if m.lod == 0 { 9 } else { 5 };
+    let wide = limit(a.rad * 0.30, 0.18, 0.40);
+    m.el(Kind::Beam, "saddle");
+    let mut g = Vec::new();
+    for t in [-wide * 0.5, wide * 0.5] {
+        let mut row = Vec::new();
+        for j in 0..=n {
+            let b = lerp(-arc, arc, j as f64 / n as f64);
+            let (across, up) = outside(&k, b);
+            let c = add(a.to, mul(a.up, a.rad));
+            let p = add(add(a.to, mul(a.left, across)), mul(a.up, up));
+            let out = unit(sub(p, c));
+            row.push(add(add(p, mul(out, 0.012)), mul(a.along, t)));
+        }
+        g.push(row);
+    }
+    m.grid(lk.frame, &g, false, 1);
+    // The outside of the band, so it reads as a bent plate and not a film.
+    let mut h = Vec::new();
+    for t in [-wide * 0.5, wide * 0.5] {
+        let mut row = Vec::new();
+        for j in 0..=n {
+            let b = lerp(-arc, arc, j as f64 / n as f64);
+            let (across, up) = outside(&k, b);
+            let c = add(a.to, mul(a.up, a.rad));
+            let p = add(add(a.to, mul(a.left, across)), mul(a.up, up));
+            let out = unit(sub(p, c));
+            row.push(add(add(p, mul(out, 0.040)), mul(a.along, t)));
+        }
+        h.push(row);
+    }
+    m.grid(lk.frame, &h, false, 1);
+    // The legs: from the ends of the band down to the arm under it.
+    let under = a.to.z - a.rad - SKIN - 0.02;
+    for hand in [-1.0, 1.0] {
+        let (across, up) = outside(&k, arc * hand);
+        let p = add(add(a.to, mul(a.left, across)), mul(a.up, up));
+        let down = p3(p.x, p.y, under);
+        m.bar(lk.frame, p, down, 0.052, 0.052);
+    }
+}
+
+// ====================================================================
+//  the start
+// ====================================================================
+
+/// The start of a ride, as an attendant stands at it: a tub of moving water
+/// with jets into it, a grab bar over it, the gate, the queue rail, the sign
+/// with the rules on it, the light that says go, and for a raft slide the
+/// conveyor that brings the rafts up and the place they are stacked.
+pub fn start_tub(m: &mut Model, at: V3, head: f64, k: &Kindly, lanes: usize, deck: f64, lk: &Look, rng: &mut Rng) {
+    let (c, s) = (cos(head), sin(head));
+    let l = along(p2(at.x - c * 3.4, at.y - s * 3.4), p2(at.x, at.y));
+    let w = k.wide() * lanes as f64 * 0.5 + 0.5;
+    let lip = at.z;
+    // The tub: a moulded box, open at the front where the flume takes over.
+    m.el(Kind::Bridge, "start tub");
+    let shell = lk.shell[0];
+    m.block(shell, &l, 0.0, l.l, -w, -w + 0.09, lip - 0.52, lip + 0.16);
+    m.block(shell, &l, 0.0, l.l, w - 0.09, w, lip - 0.52, lip + 0.16);
+    m.block(shell, &l, 0.0, 0.09, -w, w, lip - 0.52, lip + 0.30);
+    m.block(shell, &l, 0.0, l.l, -w, w, lip - 0.52, lip - 0.43);
+    m.el(Kind::Bridge, "start water");
+    m.block(Mat::Water, &l, 0.09, l.l, -w + 0.09, w - 0.09, lip - 0.43, lip - 0.19);
+    // The jets at the back of the tub, which is where the water comes from.
+    if m.lod == 0 {
+        m.el(Kind::Bridge, "water jet");
+        let jets = max(2.0, (2.0 * w / 0.55).floor()) as usize;
+        for i in 0..jets {
+            let v = lerp(-w + 0.3, w - 0.3, i as f64 / max(jets as f64 - 1.0, 1.0));
+            let a = l.at(0.10, v, lip - 0.30);
+            let b = l.at(0.34, v, lip - 0.28);
+            pipe(m, Mat::Chrome, a, b, 0.038);
+        }
+    }
+    // The grab bar over the mouth: the rider holds it and lets go.
+    m.el(Kind::Railing, "grab bar");
+    pipe(m, Mat::Chrome, l.at(l.l - 0.55, -w + 0.05, lip + 0.95), l.at(l.l - 0.55, w - 0.05, lip + 0.95), 0.021);
+    for v in [-w + 0.07, w - 0.07] {
+        pipe(m, Mat::Chrome, l.at(l.l - 0.55, v, lip + 0.16), l.at(l.l - 0.55, v, lip + 0.95), 0.021);
+    }
+    // The gate the attendant holds shut between dispatches.
+    m.el(Kind::Door, "start gate");
+    let open = rng.chance(0.5);
+    let swing = if open { 1.25 } else { 0.0 };
+    let gl = along(l.flat(l.l - 2.3, -w + 0.1), l.flat(l.l - 2.3 + swing, w - 0.1));
+    m.block(lk.trim, &gl, 0.0, gl.l, -0.02, 0.02, lip + 0.35, lip + 1.05);
+    m.block(lk.trim, &gl, 0.0, gl.l, -0.02, 0.02, lip + 0.12, lip + 0.22);
+    // The queue rail behind it, on both sides.
+    m.el(Kind::Railing, "queue rail");
+    for hand in [-1.0, 1.0] {
+        let a = l.flat(-0.2, hand * (w + 0.75));
+        let b = l.flat(-6.5, hand * (w + 0.75));
+        m.rail(lk.trim, a, b, deck, 1.02, 1.3);
+    }
+    // The sign: who may ride, and how.
+    m.el(Kind::Ornament, "rider sign");
+    let sx = l.flat(l.l - 3.2, w + 0.55);
+    let post = p3(sx.x, sx.y, deck);
+    pipe(m, Mat::Steel, post, p3(sx.x, sx.y, deck + 2.25), 0.030);
+    let sl = along(l.flat(l.l - 3.2 - 0.45, w + 0.55), l.flat(l.l - 3.2 + 0.45, w + 0.55));
+    m.block(Mat::SignBlue, &sl, 0.0, sl.l, -0.02, 0.02, deck + 1.35, deck + 2.25);
+    // The height stick beside it, marked where the rule says.
+    if k.tall > 0.01 {
+        m.el(Kind::Ornament, "height stick");
+        let hx = l.flat(l.l - 4.2, w + 0.55);
+        m.bar(Mat::ShellWhite, p3(hx.x, hx.y, deck), p3(hx.x, hx.y, deck + 1.65), 0.11, 0.035);
+        let hl = along(l.flat(l.l - 4.35, w + 0.55), l.flat(l.l - 4.05, w + 0.55));
+        m.block(Mat::RedPaint, &hl, 0.0, hl.l, -0.021, 0.021, deck + k.tall - 0.02, deck + k.tall + 0.02);
+        m.check("slide.sign", 1.0, 1.0, false);
+    }
+    // The light over the mouth: red while the one before is still in it.
+    m.el(Kind::Ornament, "start light");
+    let tx = l.flat(l.l - 0.9, -(w + 0.5));
+    pipe(m, Mat::Steel, p3(tx.x, tx.y, deck), p3(tx.x, tx.y, deck + 2.5), 0.034);
+    let go = rng.chance(0.5);
+    m.drum(if go { Mat::GreenLight } else { Mat::RedLight }, tx.x, tx.y, 0.085, deck + 2.3, deck + 2.46, 10);
+    m.drum(if go { Mat::DarkMetal } else { Mat::AmberLight }, tx.x, tx.y, 0.085, deck + 2.10, deck + 2.26, 10);
+    // Where the attendant stands, and sees both the queue and the mouth.
+    m.el(Kind::Furniture, "attendant's place");
+    let ax = l.flat(l.l - 1.9, -(w + 1.3));
+    m.cube(lk.deck, ax.x - 0.45, ax.y - 0.45, deck, ax.x + 0.45, ax.y + 0.45, deck + 0.14);
+    m.spot("attendant", p2(ax.x, ax.y), p2(at.x, at.y));
+    // A raft slide needs its rafts brought up and somewhere to stack them.
+    if k.craft > 15.0 {
+        m.el(Kind::Beam, "raft conveyor");
+        let b0 = l.flat(-1.0, -(w + 2.6));
+        let b1 = l.flat(-9.0, -(w + 2.6));
+        let bl = along(b0, b1);
+        m.block(Mat::DarkMetal, &bl, 0.0, bl.l, -0.75, 0.75, deck + 0.78, deck + 0.90);
+        for hand in [-1.0, 1.0] {
+            m.block(lk.frame, &bl, 0.0, bl.l, hand * 0.78 - 0.04, hand * 0.78 + 0.04, deck + 0.60, deck + 1.02);
+        }
+        m.el(Kind::Furniture, "rafts waiting");
+        for i in 0..3 + rng.below(4) {
+            let q = l.flat(-1.4 - i as f64 * 1.1, -(w + 1.2));
+            m.lathe(Mat::Rubber, q.x, q.y, &[(0.0, deck + 0.02), (0.78, deck + 0.05), (0.86, deck + 0.22), (0.62, deck + 0.30), (0.42, deck + 0.10), (0.0, deck + 0.10)], 14, 0.0, TAU, 1);
+        }
+    }
+}
+
+// ====================================================================
+//  the exits
+// ====================================================================
+
+/// Where a ride ends and how it lets the rider out. Everything a park needs
+/// to keep its deck and its swimmers clear of.
+pub struct Exit {
+    pub kind: Ending,
+    /// Middle of the water or of the trough.
+    pub at: V2,
+    /// The way it points.
+    pub out: V2,
+    pub half: V2,
+    pub deep: f64,
+    /// Where somebody walks out of it onto the deck.
+    pub step_out: V2,
+}
+
+impl Exit {
+    /// Positive inside the water, and how far in.
+    pub fn inside(&self, x: f64, y: f64) -> f64 {
+        let (dx, dy) = (x - self.at.x, y - self.at.y);
+        let a = dx * self.out.x + dy * self.out.y;
+        let b = -dx * self.out.y + dy * self.out.x;
+        min(self.half.x - abs(a), self.half.y - abs(b))
+    }
+}
+
+/// The grating along the side of a trough, where the water the rider brings
+/// with them goes back to the tank.
+fn grate(m: &mut Model, a: V2, b: V2, z: f64, w: f64) {
+    m.el(Kind::Slab, "drain grate");
+    let l = along(a, b);
+    m.block(Mat::DarkMetal, &l, 0.0, l.l, -w * 0.5, w * 0.5, z - 0.12, z - 0.10);
+    if m.lod > 0 {
+        return;
+    }
+    let n = max(2.0, (l.l / 0.09).floor()) as usize;
+    for i in 0..n {
+        let u = l.l * i as f64 / n as f64;
+        m.block(Mat::Steel, &l, u, u + 0.055, -w * 0.5, w * 0.5, z - 0.10, z - 0.02);
+    }
+}
+
+/// A flight of shallow steps out of water, with a rail beside it.
+pub fn water_steps(m: &mut Model, at: V2, out: V2, top: f64, deep: f64, w: f64, lk: &Look) {
+    m.el(Kind::Stair, "steps out of the water");
+    let n = max(2.0, (deep / 0.16).floor()) as usize;
+    for i in 0..n {
+        let d = i as f64 + 1.0;
+        let c = p2(at.x + out.x * d * 0.34, at.y + out.y * d * 0.34);
+        let l = along(p2(c.x - out.y * w * 0.5, c.y + out.x * w * 0.5), p2(c.x + out.y * w * 0.5, c.y - out.x * w * 0.5));
+        m.block(lk.tank, &l, 0.0, l.l, -0.17, 0.17, top - deep, top - deep + (n - i) as f64 * deep / n as f64);
+    }
+    m.el(Kind::Railing, "pool rail");
+    for hand in [-1.0, 1.0] {
+        let a = p2(at.x + out.y * hand * w * 0.5, at.y - out.x * hand * w * 0.5);
+        let b = p2(a.x + out.x * (n as f64 * 0.34 + 0.6), a.y + out.y * (n as f64 * 0.34 + 0.6));
+        pipe(m, Mat::Chrome, p3(a.x, a.y, top - deep * 0.3), p3(b.x, b.y, top + 0.95), 0.021);
+        pipe(m, Mat::Chrome, p3(b.x, b.y, top), p3(b.x, b.y, top + 0.95), 0.021);
+    }
+}
+
+/// Builds the end of a ride. A pool at the foot of the flume, a trough with
+/// a brake for a slide that arrives fast, or open air over deep water.
+pub fn exit(m: &mut Model, r: &Ride, lk: &Look, ground: f64, claim: &mut Claim, who: u16, rng: &mut Rng) -> Exit {
+    let k = kindly(r.kind);
+    let e = r.end();
+    let a = r.out();
+    let (c, s) = (cos(a), sin(a));
+    let (deep, want_long) = k.splash();
+    match k.ending {
+        Ending::Trough => {
+            // A long flat trough with water in it, which is the brake. The
+            // rider slides to a stop and climbs out of the end of it.
+            let n = r.at.len();
+            let from = few(r.brake, n - 3);
+            let fr = axes(&r.at, &r.bank);
+            let w = k.wide() * r.lanes as f64 * 0.5 + 0.30;
+            m.el(Kind::Slab, "run-out trough");
+            let mut floor = Vec::new();
+            let mut lhs = Vec::new();
+            let mut rhs = Vec::new();
+            for i in from..n {
+                let (_, left, up) = fr[i];
+                let base = add(r.at[i], mul(up, -0.02));
+                let p = add(base, mul(left, w));
+                let q = add(base, mul(left, -w));
+                floor.push(vec![p, q]);
+                lhs.push(vec![p, add(p, mul(up, 0.60))]);
+                rhs.push(vec![add(q, mul(up, 0.60)), q]);
+            }
+            let mat = lk.shell[0];
+            m.grid(mat, &floor, false, 1);
+            m.grid(mat, &lhs, false, 1);
+            m.grid(mat, &rhs, false, 1);
+            m.el(Kind::Slab, "brake water");
+            let mut wet = Vec::new();
+            for i in from..n {
+                let (_, left, up) = fr[i];
+                // The water deepens along the trough: that is the brake.
+                let t = (i - from) as f64 / max((n - from) as f64 - 1.0, 1.0);
+                let base = add(r.at[i], mul(up, 0.06 + 0.16 * smooth(t)));
+                wet.push(vec![add(base, mul(left, w - 0.06)), add(base, mul(left, -(w - 0.06)))]);
+            }
+            m.grid(Mat::Water, &wet, false, 1);
+            // Out of the end: three steps and a rail, onto the deck.
+            let end = r.at[n - 1];
+            m.el(Kind::Stair, "steps out of the trough");
+            for i in 0..3 {
+                let o = add(end, mul(p3(c, s, 0.0), 0.45 + i as f64 * 0.36));
+                m.cube(lk.deck, o.x - w - 0.2, o.y - w - 0.2, ground - 0.02, o.x + w + 0.2, o.y + w + 0.2, end.z + 0.03 - i as f64 * (end.z - ground) / 3.0);
+            }
+            m.el(Kind::Railing, "trough rail");
+            for hand in [-1.0, 1.0] {
+                let p = p2(end.x - s * hand * (w + 0.1), end.y + c * hand * (w + 0.1));
+                let q = p2(p.x + c * 2.4, p.y + s * 2.4);
+                m.rail(lk.trim, p, q, ground, 1.02, 1.2);
+            }
+            grate(m, p2(end.x - s * (w + 0.25), end.y + c * (w + 0.25)),
+                  p2(r.at[from].x - s * (w + 0.25), r.at[from].y + c * (w + 0.25)), ground, 0.30);
+            for q in r.at[from..n].iter() {
+                claim.mark(*q, k.rad + 0.8, who);
+            }
+            let mid = p2((end.x + r.at[from].x) * 0.5, (end.y + r.at[from].y) * 0.5);
+            Exit {
+                kind: Ending::Trough,
+                at: mid,
+                out: p2(c, s),
+                half: p2((n - from) as f64 * r.step * 0.5, w + 0.5),
+                deep: 0.22,
+                step_out: p2(end.x + c * 1.6, end.y + s * 1.6),
+            }
+        }
+        _ => {
+            // A pool. The mouth of the flume stands a little over the water,
+            // the water is kept at full depth for the length the rule asks,
+            // and then the floor rises to where people wade out.
+            let free = matches!(k.ending, Ending::Freefall);
+            let long = want_long + rng.range(1.0, 3.5) + if free { 3.0 } else { 0.0 };
+            let wide = k.wide() * r.lanes as f64 * rng.range(1.7, 2.4) + 2.2;
+            let top = e.z - if free { e.z - ground - 0.25 } else { 0.22 };
+            let cx = e.x + c * (long * 0.5 + 0.7);
+            let cy = e.y + s * (long * 0.5 + 0.7);
+            let deep = if free { deep + 0.55 } else { deep };
+            let shape = move |x: f64, y: f64| -> f64 {
+                let (u, v) = ((x - cx) * c + (y - cy) * s, -(x - cx) * s + (y - cy) * c);
+                min(long * 0.5 - abs(u), wide * 0.5 - abs(v))
+            };
+            let f = crate::slides::field(cx - long, cy - long, cx + long, cy + long, 0.4, &shape);
+            m.el(Kind::Terrain, "splash pool");
+            let hold = want_long * 0.55;
+            let depth = move |p: V2| -> f64 {
+                let u = (p.x - cx) * c + (p.y - cy) * s;
+                // Full depth under the mouth and for the length the rule
+                // asks, then rising to the shallow end people walk out of.
+                let past = (u + long * 0.5) - hold;
+                deep - limit(past / max(long - hold, 1.0), 0.0, 1.0) * (deep - 0.45)
+            };
+            let rim = crate::slides::graded(m, lk.tank, &f, &|p| top - depth(p));
+            site::fill(m, Mat::Water, &f, top - 0.04);
+            tank_wall(m, &rim, &depth, top, lk.tank, lk.deck);
+            let out = p2(cx + c * (long * 0.5 - 1.0), cy + s * (long * 0.5 - 1.0));
+            water_steps(m, out, p2(c, s), top, 0.45, 1.4, lk);
+            grate(m, p2(cx - s * (wide * 0.5 + 0.3), cy + c * (wide * 0.5 + 0.3)),
+                  p2(cx + c * long * 0.4 - s * (wide * 0.5 + 0.3), cy + s * long * 0.4 + c * (wide * 0.5 + 0.3)), top, 0.26);
+            // The lifeguard, where the arrival can be seen.
+            crate::slides::guard_chair(m, p2(cx - s * (wide * 0.5 + 1.6), cy + c * (wide * 0.5 + 1.6)), angle(-c, s), lk, rng);
+            claim.block(p3(cx - long * 0.6, cy - long * 0.6, top - 1.6), p3(cx + long * 0.6, cy + long * 0.6, top + 0.25), who);
+            m.check("slide.splash", deep, 0.90, false);
+            Exit {
+                kind: k.ending,
+                at: p2(cx, cy),
+                out: p2(c, s),
+                half: p2(long * 0.5, wide * 0.5),
+                deep,
+                step_out: p2(out.x + c * 1.4, out.y + s * 1.4),
+            }
+        }
+    }
+}
+
+// ====================================================================
+//  building one ride
+// ====================================================================
+
+/// What came of building a ride.
+pub struct Parts {
+    pub mouldings: usize,
+    pub props: usize,
+    pub exit: Exit,
+    /// Points of the line a support could not be found for.
+    pub unheld: usize,
+}
+
+/// Draws one ride whole: the start tub, every lane of the shell, the
+/// supports under it, and the end of it.
+pub fn build(
+    m: &mut Model,
+    r: &Ride,
+    lk: &Look,
+    ground: &dyn Fn(f64, f64) -> f64,
+    masts: &mut Masts,
+    claim: &mut Claim,
+    who: u16,
+    rng: &mut Rng,
+) -> Parts {
+    let k = kindly(r.kind);
+    let fr = axes(&r.at, &r.bank);
+    let n = r.at.len();
+    let head = angle(r.at[2].y - r.at[0].y, r.at[2].x - r.at[0].x);
+    let deck = r.at[0].z - 0.16;
+    start_tub(m, r.at[0], head, &k, r.lanes, deck, lk, rng);
+    // The lanes. One flume is one lane in the middle; a racer is a bank of
+    // them side by side, each its own moulding, all on the same runner.
+    let mut joints = Vec::new();
+    let clear = matches!(r.kind, Family::Lightline | Family::Aquarium | Family::Through) || rng.chance(0.18);
+    for i in 0..r.lanes {
+        let off = (i as f64 - (r.lanes as f64 - 1.0) * 0.5) * (k.wide() + 0.10);
+        let mat = lk.shell[(i + lk.seed as usize) % lk.shell.len()];
+        joints = shell(m, r, off, mat, clear, lk, rng);
+    }
+    // The supports. One goes under a flange joint, because that is where a
+    // shell is stiff enough to be held, and they are spaced by the load.
+    let lanes = r.lanes as f64;
+    let space = limit(3.6 + 2.6 * k.rad, 4.6, 9.0);
+    let load = support_load(&k, space, lanes);
+    let mut unheld = 0;
+    let mut props = 0;
+    let mut last = -99.0;
+    for j in joints.iter() {
+        let s = *j as f64 * r.step;
+        if s - last < space - 0.6 {
+            continue;
+        }
+        let at = r.at[*j];
+        if at.z - k.rad - ground(at.x, at.y) < 0.55 {
+            last = s;
+            continue;
+        }
+        // A racer is held under the whole bank of lanes, not under one.
+        let wide = Kindly { rad: k.rad * lanes.min_one().max_at(1.0), ..k };
+        let hold = if r.lanes > 1 { &wide } else { &k };
+        if masts.carry(at, fr[*j], hold, load, space, ground, claim, who, rng) {
+            props += 1;
+        } else {
+            unheld += 1;
+        }
+        last = s;
+    }
+    let ex = exit(m, r, lk, ground(r.end().x, r.end().y), claim, who, rng);
+    // The space the ride takes is recorded, so nothing is built into it.
+    for i in 0..n {
+        claim.mark(r.at[i], k.envelope(), who);
+    }
+    Parts { mouldings: joints.len() + 1, props, exit: ex, unheld }
+}
+
+// ====================================================================
+//  the stair tower
+// ====================================================================
+
+pub struct Tow {
+    pub at: V2,
+    pub w: f64,
+    pub d: f64,
+    pub levels: usize,
+    pub rise: f64,
+    pub top: f64,
+    pub stair_w: f64,
+    pub columns: f64,
+    pub load: f64,
+}
+
+/// The tower a slide starts from: a square of columns, a flight of stairs
+/// turning about the middle of it, a landing at every level, a rail round
+/// every edge, bracing in the sides that have no stair in them, and a roof
+/// over the top so that the attendant is out of the sun.
+pub fn tower(
+    m: &mut Model, at: V2, turn: f64, levels: usize, rise: f64, stair_w: f64,
+    lift: bool, lk: &Look, claim: &mut Claim, who: u16, rng: &mut Rng,
+) -> (Tow, Vec<(V3, f64)>) {
+    let w = stair_w * 2.0 + 1.5 + rng.range(0.0, 1.2);
+    let d = w + rng.range(-0.4, 1.6) + if lift { 2.2 } else { 0.0 };
+    let top = levels as f64 * rise;
+    // Every landing carries a queue: people at 4 per square metre is what a
+    // crowd on a stair landing weighs, and that is what the columns take.
+    let load = w * d * 4.0 * 0.75 * levels as f64;
+    let (dia, _) = column_size(load / 4.0, rise * 1.1);
+    let (c, s) = (cos(turn), sin(turn));
+    let put = |u: f64, v: f64| p2(at.x + c * u - s * v, at.y + s * u + c * v);
+    m.el(Kind::Column, "tower column");
+    let posts = [(-w * 0.5, -d * 0.5), (w * 0.5, -d * 0.5), (w * 0.5, d * 0.5), (-w * 0.5, d * 0.5)];
+    for q in posts.iter() {
+        let p = put(q.0, q.1);
+        m.drum(lk.frame, p.x, p.y, dia * 0.5, -0.6, top + 0.4, if m.lod == 0 { 12 } else { 6 });
+        m.el(Kind::Footing, "tower footing");
+        let (b, deep) = footing_size(load / 4.0, load / 4.0 * 0.4);
+        m.cube(Mat::Concrete, p.x - b * 0.5, p.y - b * 0.5, -deep, p.x + b * 0.5, p.y + b * 0.5, 0.08);
+        m.el(Kind::Column, "tower column");
+    }
+    // A column up the middle of a tall one, which is what a stair turns on.
+    if levels > 4 {
+        let p = put(0.0, 0.0);
+        m.drum(lk.frame, p.x, p.y, dia * 0.42, -0.6, top + 0.4, 10);
+    }
+    let mut starts: Vec<(V3, f64)> = Vec::new();
+    let mut go = rng.below(4);
+    for k in 1..=levels {
+        let z = k as f64 * rise;
+        // The landing.
+        m.el(Kind::Slab, "landing");
+        for (a, b) in [(-w * 0.5, w * 0.5)] {
+            let l = along(put(a, -d * 0.5), put(b, -d * 0.5));
+            m.block(lk.deck, &l, 0.0, l.l, 0.0, d, z - 0.14, z);
+        }
+        m.el(Kind::Beam, "landing beam");
+        for v in [-d * 0.5, d * 0.5] {
+            pipe(m, lk.frame, p3(put(-w * 0.5, v).x, put(-w * 0.5, v).y, z - 0.22),
+                 p3(put(w * 0.5, v).x, put(w * 0.5, v).y, z - 0.22), dia * 0.34);
+        }
+        for u in [-w * 0.5, w * 0.5] {
+            pipe(m, lk.frame, p3(put(u, -d * 0.5).x, put(u, -d * 0.5).y, z - 0.22),
+                 p3(put(u, d * 0.5).x, put(u, d * 0.5).y, z - 0.22), dia * 0.34);
+        }
+        // The stair up to it, turning a quarter at each landing so the
+        // tower stays square, as nearly all of them do.
+        m.el(Kind::Stair, "tower stair");
+        let steps = max(6.0, (rise / 0.175).floor()) as usize;
+        let side = go % 4;
+        let (fu, fv) = match side {
+            0 => (0.0, -1.0),
+            1 => (1.0, 0.0),
+            2 => (0.0, 1.0),
+            _ => (-1.0, 0.0),
+        };
+        let run = (d * 0.5 + w * 0.5) * 0.92;
+        for i in 0..steps {
+            let t = i as f64 / steps as f64;
+            let u = fu * (run * 0.5 - run * t) + fv * (w * 0.5 - stair_w * 0.5);
+            let v = fv * (run * 0.5 - run * t) - fu * (d * 0.5 - stair_w * 0.5);
+            let p = put(u, v);
+            let l = along(p2(p.x - c * 0.14, p.y - s * 0.14), p2(p.x + c * 0.14, p.y + s * 0.14));
+            m.block(lk.deck, &l, 0.0, l.l, -stair_w * 0.5, stair_w * 0.5, z - rise + t * rise, z - rise + (t + 1.0 / steps as f64) * rise);
+        }
+        m.check("stair.rise", rise / steps as f64, 0.19, true);
+        m.check("stair.width", stair_w, 1.10, false);
+        go += 1;
+        // The rail round the landing: everywhere a person could fall.
+        m.el(Kind::Railing, "landing rail");
+        let edge = [(-w * 0.5, -d * 0.5), (w * 0.5, -d * 0.5), (w * 0.5, d * 0.5), (-w * 0.5, d * 0.5)];
+        for i in 0..4 {
+            let a = put(edge[i].0, edge[i].1);
+            let b = put(edge[(i + 1) % 4].0, edge[(i + 1) % 4].1);
+            m.rail(lk.trim, a, b, z, 1.10, 1.2);
+        }
+        // Where a slide may leave this landing, and which way.
+        let out = turn + PI * 0.5 * (rng.below(4) as f64) + rng.range(-0.5, 0.5);
+        let p = put(cos(out - turn) * w * 0.5, sin(out - turn) * d * 0.5);
+        starts.push((p3(p.x, p.y, z + 0.22), out));
+        if k >= 2 && levels > 3 {
+            // Bracing in one side, where the stair is not.
+            m.el(Kind::Beam, "tower bracing");
+            let (u0, v0) = (posts[(k + 1) % 4].0, posts[(k + 1) % 4].1);
+            let (u1, v1) = (posts[(k + 2) % 4].0, posts[(k + 2) % 4].1);
+            let a = put(u0, v0);
+            let b = put(u1, v1);
+            pipe(m, lk.frame, p3(a.x, a.y, z - rise), p3(b.x, b.y, z), dia * 0.26);
+            pipe(m, lk.frame, p3(b.x, b.y, z - rise), p3(a.x, a.y, z), dia * 0.26);
+        }
+    }
+    // The lift, where rafts or a wheelchair have to come up.
+    if lift {
+        m.el(Kind::Elevator, "lift");
+        let p = put(0.0, d * 0.5 - 1.1);
+        m.cube(Mat::Glass, p.x - 1.0, p.y - 1.0, 0.0, p.x + 1.0, p.y + 1.0, top + 1.2);
+        for q in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+            m.el(Kind::Column, "lift post");
+            m.drum(lk.frame, p.x + q.0, p.y + q.1, 0.07, 0.0, top + 1.4, 8);
+        }
+    }
+    // The roof over the top landing.
+    m.el(Kind::Roof, "tower roof");
+    let hang = 0.6;
+    let pitch = rng.range(0.25, 0.8);
+    let ridge = top + 2.5 + pitch;
+    let corners = [put(-w * 0.5 - hang, -d * 0.5 - hang), put(w * 0.5 + hang, -d * 0.5 - hang),
+                   put(w * 0.5 + hang, d * 0.5 + hang), put(-w * 0.5 - hang, d * 0.5 + hang)];
+    let mid0 = put(0.0, -d * 0.5 - hang);
+    let mid1 = put(0.0, d * 0.5 + hang);
+    let roof = lk.trim;
+    m.quad(roof, p3(corners[0].x, corners[0].y, top + 2.5), p3(mid0.x, mid0.y, ridge),
+           p3(mid1.x, mid1.y, ridge), p3(corners[3].x, corners[3].y, top + 2.5));
+    m.quad(roof, p3(mid0.x, mid0.y, ridge), p3(corners[1].x, corners[1].y, top + 2.5),
+           p3(corners[2].x, corners[2].y, top + 2.5), p3(mid1.x, mid1.y, ridge));
+    m.el(Kind::Column, "roof post");
+    for q in posts.iter() {
+        let p = put(q.0, q.1);
+        m.drum(lk.frame, p.x, p.y, dia * 0.34, top + 0.4, top + 2.5, 8);
+    }
+    claim.block(p3(at.x - w * 0.5 - 0.4, at.y - d * 0.5 - 0.4, -1.0), p3(at.x + w * 0.5 + 0.4, at.y + d * 0.5 + 0.4, top + 2.6), who);
+    (Tow { at, w, d, levels, rise, top, stair_w, columns: dia, load }, starts)
+}
+
+// ====================================================================
+//  one slide tower on a small site
+// ====================================================================
+
+/// The catalogue type "water-slide": one stair tower, the slides that leave
+/// it, their supports, their landings, the deck between them and the way
+/// back to the foot of the stair.
+pub fn site(m: &mut Model, size: f64, platforms: usize, rng: &mut Rng) -> f64 {
+    let lk = crate::slides::look(rng);
+    let rise = rng.range(2.55, 2.95);
+    // How many rides this site is for. A small one is a single flume, which
+    // is what most pools in the world actually have.
+    let want = limit(1.0 + (size - 0.60) * 5.4, 1.0, 9.0).floor() as usize;
+    let levels = if platforms > 0 {
+        platforms
+    } else {
+        max(3.0, min(3.0 + size * 3.0, 9.0)).floor() as usize
+    };
+    m.storeys.clear();
+    for k in 0..levels + 1 {
+        m.storeys.push(Storey { level: k as f64 * rise, height: rise });
+    }
+    m.occ = Occ::Assembly;
+    let room = 34.0 + 22.0 * levels as f64 * max(size, 0.6);
+    m.el(Kind::Terrain, "ground");
+    m.drum(Mat::Grass, 0.0, 0.0, room + 60.0, -0.8, -0.03, 72);
+    let mut claim = Claim::new(room + 50.0, -3.0, levels as f64 * rise + 22.0, 1.0);
+    // The families on this site. The first is always a plain open flume:
+    // the slide that every pool starts with and the one that has to be
+    // right before anything else is worth drawing.
+    let mut want_fam: Vec<Family> = vec![Family::Body];
+    let pool: Vec<Family> = vec![
+        Family::Tube, Family::Tube2, Family::Racer, Family::Speed, Family::Raft,
+        Family::Bowl, Family::Body, Family::Lightline, Family::Funnel, Family::Wide,
+        Family::Snake, Family::Boomerang, Family::Constrictor, Family::Capsule,
+        Family::Spiral, Family::Zerog, Family::Saucer, Family::Dropout,
+    ];
+    while want_fam.len() < want {
+        want_fam.push(pool[rng.below(pool.len())]);
+    }
+    let lift = want_fam.iter().any(|f| kindly(*f).craft > 15.0);
+    let stair_w = rng.range(1.25, 1.95);
+    let (tw, starts) = tower(m, p2(0.0, 0.0), rng.range(0.0, TAU), levels, rise, stair_w, lift, &lk, &mut claim, 5, rng);
+    let hold = len(p3(tw.w, tw.d, 0.0)) * 0.6 + 2.5;
+    // Each ride is designed, then built, in turn: a later one has to keep
+    // clear of every earlier one, and of every mast already standing.
+    let mut masts = Masts::new();
+    let mut rides: Vec<Ride> = Vec::new();
+    let mut exits: Vec<Exit> = Vec::new();
+    let mut mouldings = 0;
+    let mut unheld = 0;
+    let mut tried = 0;
+    let mut lost = [0usize; 12];
+    let ground = |_x: f64, _y: f64| 0.0;
+    let mut use_start: Vec<usize> = (0..starts.len()).collect();
+    for (n, fam) in want_fam.iter().enumerate() {
+        let k = kindly(*fam);
+        // From a platform high enough for the family and not yet used.
+        let mut best: Option<usize> = None;
+        for (i, s) in use_start.iter().enumerate() {
+            let z = starts[*s].0.z;
+            if z < k.fall.0 * 0.8 || z > k.fall.1 * 1.7 {
+                continue;
+            }
+            best = Some(i);
+            if rng.chance(0.5) {
+                break;
+            }
+        }
+        let si = match best {
+            Some(i) => use_start.remove(i),
+            None => continue,
+        };
+        let (from, head) = starts[si];
+        let ask = Ask {
+            family: *fam,
+            from,
+            head,
+            ground: 0.0,
+            room,
+            hold,
+            walls: None,
+            aim: None,
+            lanes: 0,
+        };
+        let (got, t) = design(&ask, &claim, 10 + n as u16, rng, 90);
+        tried += t.tried;
+        for i in 0..12 {
+            lost[i] += t.lost[i];
+        }
+        if let Some(r) = got {
+            let p = build(m, &r, &lk, &ground, &mut masts, &mut claim, 10 + n as u16, rng);
+            mouldings += p.mouldings;
+            unheld += p.unheld;
+            exits.push(p.exit);
+            rides.push(r);
+        }
+    }
+    let (props, fat, worst_load, pad) = masts.draw(m, &lk, &mut claim, 60, rng);
+    // The deck: paving under the tower and round every landing, so that the
+    // way from the water back to the stair is dry and has no step in it.
+    let wet: Vec<([f64; 2], [f64; 2], [f64; 2])> =
+        exits.iter().map(|e| ([e.at.x, e.at.y], [e.out.x, e.out.y], [e.half.x, e.half.y])).collect();
+    let inside = move |x: f64, y: f64| -> f64 {
+        let mut v: f64 = -1.0e9;
+        for (c, u, h) in wet.iter() {
+            let (dx, dy) = (x - c[0], y - c[1]);
+            let a = dx * u[0] + dy * u[1];
+            let b = -dx * u[1] + dy * u[0];
+            v = max(v, min(h[0] - abs(a), h[1] - abs(b)));
+        }
+        v
+    };
+    let near_tower = move |x: f64, y: f64| -> f64 { 9.0 - root(x * x + y * y) };
+    m.el(Kind::Slab, "deck");
+    let f = crate::slides::field(-room - 8.0, -room - 8.0, room + 8.0, room + 8.0, 0.8,
+        &|x, y| min(max(near_tower(x, y), inside(x, y) + 3.4), -inside(x, y)));
+    crate::slides::graded(m, lk.deck, &f, &|_| 0.0);
+    // A path from every landing back to the foot of the stair.
+    let mut walks = 0;
+    for e in exits.iter() {
+        m.el(Kind::Road, "way back to the stair");
+        let from = e.step_out;
+        let n = 14;
+        for i in 0..n {
+            let (t0, t1) = (i as f64 / n as f64, (i as f64 + 1.0) / n as f64);
+            let at = |t: f64| p2(lerp(from.x, 0.0, smooth(t)), lerp(from.y, 0.0, smooth(t)));
+            let l = along(at(t0), at(t1));
+            m.block(Mat::Paving, &l, 0.0, l.l, -1.2, 1.2, -0.02, 0.014);
+        }
+        walks += 1;
+    }
+    // Trees and lamps, where no slide, pool, mast or path is.
+    let mut plants = 0;
+    for _ in 0..(60.0 * size) as usize {
+        let a = rng.range(0.0, TAU);
+        let rr = rng.range(14.0, room + 32.0);
+        let (x, y) = (rr * cos(a), rr * sin(a));
+        if inside(x, y) > -2.5 || near_tower(x, y) > -2.0 || !claim.free(p3(x, y, 3.0), 3.2, 62) {
+            continue;
+        }
+        m.leaves = 0;
+        m.tree(x, y, 0.0, rng.range(4.0, 11.0), rng.below(3) as u8, rng);
+        claim.mark(p3(x, y, 3.0), 2.8, 62);
+        plants += 1;
+    }
+    // ---- what it is, in numbers -----------------------------------
+    let (mut flow_all, mut hour_all, mut long_all) = (0.0, 0.0, 0.0);
+    let (mut fastest, mut hardest) = (0.0f64, 0.0f64);
+    for r in rides.iter() {
+        flow_all += flow(r);
+        hour_all += capacity(r);
+        long_all += r.long() * r.lanes as f64;
+        fastest = max(fastest, r.heavy.top);
+        hardest = max(hardest, r.heavy.peak);
+    }
+    m.fact("Tower", format!(
+        "{} landings {} m apart, {} m to the top, a stair {} m wide, columns {} mm for {} kN",
+        tw.levels, (tw.rise * 100.0).floor() / 100.0, tw.top.floor(),
+        (tw.stair_w * 100.0).floor() / 100.0, (tw.columns * 1000.0) as i64, tw.load as i64));
+    say_rides(m, &rides, &exits);
+    m.fact("Supports", format!(
+        "{} masts under {} mouldings, the biggest {} mm across carrying {} kN on a pad {} m square; sized by S275 yield with a factor of 1.5, by Euler buckling with 1.8, arms by bending, pads against overturning with 1.5",
+        props, mouldings, (fat * 1000.0) as i64, worst_load as i64, (pad * 10.0).floor() / 10.0));
+    m.fact("Water", format!("{} litres a second over {} slides, {} m of flume in all", flow_all as i64, rides.len(), long_all as i64));
+    m.fact("Capacity", format!("{} riders an hour", hour_all as i64));
+    m.fact("Search", format!("{} lines tried; thrown away: {}", tried, lost_words(&lost)));
+    m.fact("Grounds", format!("{} ways back from the water to the stair, {} trees", walks, plants));
+    // ---- the tests -------------------------------------------------
+    m.check("slide.built", rides.len() as f64, 1.0, false);
+    m.check("slide.held", unheld as f64, 0.0, true);
+    m.check("slide.speed", fastest, 22.0, true);
+    m.check("slide.force", hardest, 2.6, true);
+    m.check("park.path", if walks == exits.len() { 1.0 } else { 0.0 }, 1.0, false);
+    let gap = clearances(&rides, &masts);
+    m.fact("Clearance", format!("the nearest two things come is {} m", (gap * 100.0).floor() / 100.0));
+    m.check("slide.clear", gap, 0.60, false);
+    wanted(m, &rides, &exits, props, unheld, gap);
+    // Where a rider's eye is, half way down the first slide.
+    if let Some(r) = rides.first() {
+        let i = r.at.len() / 2;
+        let e = r.at[i];
+        let f = axes(&r.at, &r.bank)[i];
+        let eye = add(e, mul(f.2, 0.95));
+        let to = add(eye, mul(f.0, 8.0));
+        m.fact("Lookout", format!("{},{},{},{},{},{}",
+            (eye.x * 100.0).floor() / 100.0, (eye.y * 100.0).floor() / 100.0, (eye.z * 100.0).floor() / 100.0,
+            (to.x * 100.0).floor() / 100.0, (to.y * 100.0).floor() / 100.0, (to.z * 100.0).floor() / 100.0));
+    }
+    m.focus = Some([-room, -room, 0.0, room, room, tw.top + 6.0]);
+    tw.top + 3.0
+}
+
+fn lost_words(lost: &[usize; 12]) -> String {
+    let mut out = String::new();
+    for i in 0..12 {
+        if lost[i] == 0 {
+            continue;
+        }
+        if !out.is_empty() {
+            out.push_str(", ");
+        }
+        out.push_str(&format!("{} {}", lost[i], why(i)));
+    }
+    if out.is_empty() {
+        out.push_str("none");
+    }
+    out
+}
+
+/// How near any two parts of the whole site come to each other: every ride
+/// against every other, and every ride against every mast.
+pub fn clearances(rides: &Vec<Ride>, masts: &Masts) -> f64 {
+    let mut worst: f64 = 99.0;
+    for a in 0..rides.len() {
+        let ka = kindly(rides[a].kind);
+        for b in a + 1..rides.len() {
+            let kb = kindly(rides[b].kind);
+            let want = ka.envelope() + kb.envelope();
+            for p in rides[a].at.iter().step_by(2) {
+                for q in rides[b].at.iter().step_by(2) {
+                    let d = len(sub(*p, *q)) - want;
+                    if d < worst {
+                        worst = d;
+                    }
+                }
+            }
+        }
+        // And against the masts, leaving out the one that holds it.
+        for m in masts.list.iter() {
+            let mut own = false;
+            for arm in m.arms.iter() {
+                for p in rides[a].at.iter() {
+                    if len(sub(*p, arm.to)) < 0.3 {
+                        own = true;
+                    }
+                }
+            }
+            if own {
+                continue;
+            }
+            for p in rides[a].at.iter().step_by(2) {
+                if p.z > m.top() + 0.2 {
+                    continue;
+                }
+                let d = len(p3(p.x - m.at.x, p.y - m.at.y, 0.0)) - ka.envelope() - m.dia * 0.5;
+                if d < worst {
+                    worst = d;
+                }
+            }
+        }
+    }
+    worst
+}
+
+/// What each ride is, in the words a park would print beside it.
+pub fn say_rides(m: &mut Model, rides: &Vec<Ride>, exits: &Vec<Exit>) {
+    for (i, r) in rides.iter().enumerate() {
+        let k = kindly(r.kind);
+        let end = match exits.get(i).map(|e| e.kind) {
+            Some(Ending::Trough) => "a trough with a water brake",
+            Some(Ending::Freefall) => "open air over deep water",
+            Some(Ending::Park) => "a pool of the park",
+            _ => "a splash pool",
+        };
+        m.fact(&format!("Slide {}", i + 1), format!(
+            "{}{}, {} m long, {} m of fall, {} per cent average, {} m a second at the fastest, {} g at the worst, {} seconds, turns {} degrees in {} changes of hand and {} falls, EN 1069-1 type {}, ends in {}{}",
+            k.name,
+            if r.lanes > 1 { format!(", {} lanes", r.lanes) } else { String::new() },
+            r.long() as i64, (r.fall() * 10.0).floor() / 10.0, (r.slope() * 100.0).floor(),
+            (r.heavy.top * 10.0).floor() / 10.0, (r.heavy.peak * 100.0).floor() / 100.0,
+            r.heavy.time as i64, (r.turned * 57.3).floor(), r.swaps, r.drops,
+            k.en_type(r.heavy.top, r.fall()), end,
+            if k.tall > 0.01 { format!(", {} cm to ride", (k.tall * 100.0) as i64) } else { String::new() }));
+    }
+}
+
+/// The graded tests: would somebody want to ride this, and would the person
+/// who has to sign for it believe the drawing?
+pub fn wanted(m: &mut Model, rides: &Vec<Ride>, exits: &Vec<Exit>, props: usize, unheld: usize, gap: f64) {
+    let mut marks: Vec<(String, f64)> = Vec::new();
+    let mut add_mark = |name: &str, got: f64| marks.push((name.to_string(), limit(got, 0.0, 1.0)));
+    // Is there anything here at all?
+    add_mark("there is a ride", if rides.is_empty() { 0.0 } else { 1.0 });
+    // Does every ride stand up?
+    add_mark("every shell is held", if props > 0 && unheld == 0 { 1.0 } else if props > 0 { 0.4 } else { 0.0 });
+    add_mark("nothing touches anything", limit(gap / 0.6, 0.0, 1.0));
+    // Is it worth climbing for? A ride of twenty seconds and a few turns is.
+    let mut worth = 0.0;
+    for r in rides.iter() {
+        let t = limit(r.heavy.time / 25.0, 0.0, 1.0);
+        let turn = limit(r.turned / 9.0, 0.0, 1.0);
+        let hand = limit(r.swaps as f64 / 3.0, 0.0, 1.0);
+        worth += (t + turn + hand) / 3.0;
+    }
+    add_mark("worth the climb", worth / max(rides.len() as f64, 1.0));
+    // Is every ride a different shape, not a different colour?
+    let mut apart = 0.0;
+    let mut pairs = 0.0;
+    for a in 0..rides.len() {
+        for b in a + 1..rides.len() {
+            let d = abs(rides[a].turned - rides[b].turned) / 6.0
+                + abs(rides[a].long() - rides[b].long()) / 60.0
+                + abs(rides[a].fall() - rides[b].fall()) / 8.0
+                + abs(rides[a].swaps as f64 - rides[b].swaps as f64) / 3.0
+                + abs(rides[a].drops as f64 - rides[b].drops as f64) / 2.0;
+            apart += limit(d / 2.0, 0.0, 1.0);
+            pairs += 1.0;
+        }
+    }
+    add_mark("no two the same shape", if pairs < 0.5 { 1.0 } else { apart / pairs });
+    // Can everybody get out of the water and back to the stair?
+    add_mark("a way out of every landing", if exits.len() == rides.len() && !rides.is_empty() { 1.0 } else { 0.0 });
+    let mut total = 0.0;
+    let mut words = String::new();
+    for (n, v) in marks.iter() {
+        total += *v;
+        if !words.is_empty() {
+            words.push_str(", ");
+        }
+        words.push_str(&format!("{} {}", n, (v * 100.0).floor() as i64));
+    }
+    let score = total / max(marks.len() as f64, 1.0);
+    m.fact("Would somebody want it", format!("{} out of 100. {}", (score * 100.0).floor() as i64, words));
+    m.check("want.slide", score, 0.60, false);
+}
