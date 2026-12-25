@@ -160,7 +160,7 @@ impl Hand<'_> {
         // What would be cut by a wall is left out unless it is square.
         let whole = r == s && y1 > self.y + y.1 - e;
         if r[1] - r[0] < 0.02 || r[3] - r[2] < 0.02 || y1 - y0 < 0.01 || !whole && shape != Shape::Block { return false }
-        if solid && y0 < 2.3 && y1 > 0.05 && self.site.keep.iter().any(|k| r[0] < k[1] - e && r[1] > k[0] + e && r[2] < k[3] - e && r[3] > k[2] + e) { return false }
+        if solid && y0 < self.site.head.max(2.3) && y1 > 0.05 && self.site.keep.iter().any(|k| r[0] < k[1] - e && r[1] > k[0] + e && r[2] < k[3] - e && r[3] > k[2] + e) { return false }
         self.out.parts.push(Part { shape, b: [r[0], r[1], y0, y1, r[2], r[3]], p, stuff, solid, loose: self.loose });
         true
     }
@@ -423,8 +423,8 @@ fn partitions(o: &mut Hand, r: &Inside, maze: bool) {
                 if maze || o.rng.chance(0.25) { continue }
                 let c = o.rng.range(door + 0.4, len - door - 0.4);
                 for v in [(0.0, c - door), (c + door, len)] { o.block(&f, v, (0.0, high), (-half, half), r.stuff[1]); }
-                o.block(&f, (c - door, c + door), (2.3, high), (-half, half), r.stuff[1]);
-                for v in [(c - door, c - door + 0.07), (c + door - 0.07, c + door)] { o.trim(&f, v, (0.0, 2.3), (-half - 0.03, half + 0.03), r.stuff[3]) }
+                // Where the floor is kept free there is no lintel, and then no frame.
+                if o.block(&f, (c - door, c + door), (2.3, high), (-half, half), r.stuff[1]) { for v in [(c - door, c - door + 0.07), (c + door - 0.07, c + door)] { o.trim(&f, v, (0.0, 2.3), (-half - 0.03, half + 0.03), r.stuff[3]) } }
                 o.out.checks.push(Found { rule: "door.clear", value: door * 2.0, ok: true });
             } else {
                 o.block(&f, (-half, len + half), (0.0, high), (-half, half), if maze && r.stuff[1] == Stuff::Green { Stuff::Green } else { r.stuff[1] });
@@ -878,7 +878,7 @@ fn walk(s: &Site, parts: &[Part], p: &Plan) -> (Vec<bool>, Vec<bool>) {
         }
     }
     let doors = s.keep.iter().map(|k| { let i = cell(k); stand[i].iter().zip(&on[i]).any(|(y, o)| y.abs() < 0.02 && *o) }).collect();
-    let bays = (0..p.h.len()).map(|b| (0..nx * nz).any(|i| ((i % nx) as f64 + 0.5) * g / p.b[0] >= (b % p.nx) as f64 && ((i % nx) as f64 + 0.5) * g / p.b[0] < (b % p.nx + 1) as f64 && ((i / nx) as f64 + 0.5) * g / p.b[1] >= (b / p.nx) as f64 && ((i / nx) as f64 + 0.5) * g / p.b[1] < (b / p.nx + 1) as f64 && stand[i].iter().zip(&on[i]).any(|(y, o)| *o && (y - p.h[b]).abs() < 0.02))).collect();
+    let bays = (0..p.h.len()).map(|b| (0..nx * nz).any(|i| ((i % nx) as f64 + 0.5) * g / p.b[0] >= (b % p.nx) as f64 && ((i % nx) as f64 + 0.5) * g / p.b[0] < (b % p.nx + 1) as f64 && ((i / nx) as f64 + 0.5) * g / p.b[1] >= (b / p.nx) as f64 && ((i / nx) as f64 + 0.5) * g / p.b[1] < (b / p.nx + 1) as f64 && stand[i].iter().zip(&on[i]).any(|(y, o)| *o && ((y - p.h[b]).abs() < 0.02 || *y < 0.0 && p.h[b] == 0.0)))).collect();
     (doors, bays)
 }
 
