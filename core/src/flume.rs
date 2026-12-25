@@ -871,8 +871,12 @@ pub fn plan_for(k: &Kindly, f: Family, fall: f64, rng: &mut Rng) -> Vec<Move> {
             // what it has instead of turns is a run of humps.
             v.push(Move::Straight(rng.range(5.0, 10.0)));
             let humps = 2 + rng.below(4);
+            // The humps share out the drop that exists. Picking a height
+            // for each of them and hoping is how a racer ends up digging
+            // its way into the ground halfway along.
+            let each = limit(fall * rng.range(0.62, 0.80) / humps as f64, 1.2, 4.2);
             for _ in 0..humps {
-                v.push(Move::Drop(rng.range(1.8, 4.2), rng.range(0.20, 0.34)));
+                v.push(Move::Drop(each * rng.range(0.82, 1.18), rng.range(0.20, 0.34)));
                 v.push(Move::Straight(rng.range(4.0, 9.0)));
             }
             if rng.chance(0.5) {
@@ -1224,9 +1228,15 @@ pub fn march(
             None => lerp(min(lo, hi), max(lo, hi), 0.55),
         };
         if w.rise > 0.0 {
-            // Uphill: only as far up as the speed in hand will carry it, and
-            // the jets that a slide of this kind has add their share.
-            want_s = -min(w.rise, max(vh2 / (2.6 * G * max(1.0, 1.0 / max(w.rise, 0.2))), 0.02));
+            // Uphill: only as far up as the speed in hand will carry it. A
+            // rider's speed is a height: v squared over twice g is how far
+            // they can climb before they stop, and the light one is the one
+            // who has to make it. Half of what is left is taken in any one
+            // step, and a reserve is kept so nobody arrives at the top of a
+            // wave wall at walking pace and slides back down it.
+            let spare = (vl2 - floor * floor * 1.35) / (2.0 * G);
+            let rate = max(spare, 0.0) * 0.5 / max(step, 0.1);
+            want_s = -min(w.rise, rate);
         }
         if tailing >= 0.0 {
             want_s = min(want_s, if matches!(k.ending, Ending::Trough) { 0.028 } else { 0.055 });
