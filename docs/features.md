@@ -6,14 +6,14 @@ This is the list we work through. A part is **in** when the generator draws it b
 
 | No | Part | Room round it | Height | Most in one park |
 |---|---|---|---|---|
-| 1 | mushroom fall | 3.8 m | 3.4 m | 3 |
+| 1 | mushroom fall | 3.8 m | 3.8 m | 3 |
 | 2 | umbrella of water | 3.4 m | 3.4 m | 2 |
 | 3 | row of tipping flowers | 3.6 m | 3.6 m | 2 |
 | 4 | arch of jets | 3.6 m | 2.8 m | 3 |
 | 5 | water cannon | 1.6 m | 1.7 m | 5 |
 | 6 | ring of geysers | 3.2 m | 2.4 m | 3 |
 | 7 | hoop tunnel | 4.6 m | 2.8 m | 2 |
-| 8 | elephant slide | 4.8 m | 2.7 m | 1 |
+| 8 | elephant slide | 5.4 m | 2.7 m | 1 |
 | 9 | frog slide | 4.0 m | 2.0 m | 2 |
 | 10 | whale | 4.6 m | 3.2 m | 1 |
 | 11 | turtle | 2.4 m | 1.0 m | 3 |
@@ -32,11 +32,11 @@ This is the list we work through. A part is **in** when the generator draws it b
 | 24 | lighthouse with a slide | 5.0 m | 5.2 m | 1 |
 | 25 | little castle | 5.6 m | 5.0 m | 1 |
 | 26 | pyramid of ropes | 5.4 m | 4.6 m | 1 |
-| 27 | fort with bridges and slides | 13.2 m | 8.6 m | 1 |
-| 28 | smaller fort | 9.2 m | 6.4 m | 1 |
+| 27 | fort with bridges and slides | 16.6 m | 8.6 m | 1 |
+| 28 | smaller fort | 13.6 m | 6.4 m | 1 |
 | 29 | shell seat | 2.0 m | 1.3 m | 2 |
 | 30 | water bells | 2.6 m | 2.5 m | 2 |
-| 31 | snake over the water | 4.4 m | 1.9 m | 1 |
+| 31 | snake over the water | 5.2 m | 1.9 m | 1 |
 | 32 | starfish | 2.0 m | 0.5 m | 3 |
 | 33 | coral bush | 1.8 m | 1.7 m | 4 |
 
@@ -91,21 +91,21 @@ This is the list we work through. A part is **in** when the generator draws it b
 
 | No | Part | Room round it | Height | Most in one park |
 |---|---|---|---|---|
-| 76 | rock with a waterfall | 6.0 m | 4.6 m | 2 |
+| 76 | rock with a waterfall | 6.6 m | 4.6 m | 2 |
 | 77 | grotto | 5.8 m | 3.2 m | 1 |
 | 78 | boulders | 3.2 m | 1.8 m | 7 |
-| 79 | bamboo | 2.4 m | 7.5 m | 7 |
+| 79 | bamboo | 3.0 m | 7.6 m | 7 |
 | 80 | tree fern | 3.4 m | 4.2 m | 7 |
 | 81 | pine | 3.2 m | 7.0 m | 4 |
 | 82 | banana plant | 3.0 m | 3.8 m | 7 |
 | 83 | house in the tree | 5.2 m | 7.6 m | 2 |
 | 84 | rope bridge | 7.2 m | 3.4 m | 2 |
-| 85 | small pavilion | 4.6 m | 4.6 m | 2 |
+| 85 | small pavilion | 4.8 m | 6.0 m | 2 |
 | 86 | totem | 1.6 m | 4.3 m | 3 |
 | 87 | fallen log | 3.6 m | 1.0 m | 3 |
 | 88 | lily pond | 4.0 m | 0.6 m | 3 |
 | 89 | flowering tree | 4.0 m | 5.2 m | 5 |
-| 90 | temple stones | 4.8 m | 3.6 m | 1 |
+| 90 | temple stones | 5.8 m | 3.6 m | 1 |
 | 91 | bird of paradise flower | 1.8 m | 1.9 m | 8 |
 | 92 | stone lantern | 1.2 m | 1.7 m | 4 |
 | 93 | hanging vines | 3.2 m | 4.4 m | 3 |
@@ -186,7 +186,7 @@ This is the list we work through. A part is **in** when the generator draws it b
 
 ## Missing
 
-150. Slides that join and share one way out
+150. Slides that part, one lane left and one right (joining is written, see the checks)
 151. Slides that part in two
 152. Trapdoor start
 153. Slide through a rock or an aquarium

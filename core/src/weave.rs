@@ -105,6 +105,8 @@ pub struct Line {
     pub big: Vec<Big>,
     pub loops: usize,
     pub passes: usize,
+    /// The slide it joins, and on which side.
+    pub dock: Option<(usize, f64)>,
     a: f64,
     c: f64,
     s: f64,
@@ -132,11 +134,64 @@ pub struct Course<'a> {
     /// off, wrong way out, in something's way; and loops: not level, too
     /// small, in something's way.
     pub why: std::cell::Cell<[usize; 8]>,
+    pub docks: &'a [Dock],
 }
 
 fn add_one(mut v: [usize; 8], i: usize) -> [usize; 8] {
     v[i] += 1;
     v
+}
+
+/// The end of a slide that stands already, wide enough for a second and a
+/// third to come in beside it.
+#[derive(Clone, Copy)]
+pub struct Dock {
+    pub e: V3,
+    pub a: f64,
+    /// Half the width of the first, and of the water it lands in.
+    pub half: f64,
+    pub water: f64,
+    pub left: bool,
+    pub right: bool,
+}
+
+/// The shortest way from one pose to another with bends of one radius, as
+/// its length and the bend it begins with.
+fn way(p: V2, a: f64, q: V2, b: f64, r: f64) -> Option<(f64, f64)> {
+    let around = |x: f64| {
+        let mut v = x % TAU;
+        if v < 0.0 {
+            v += TAU;
+        }
+        // A hair short of a whole turn is no turn at all.
+        if v > TAU - 0.06 { 0.0 } else { v }
+    };
+    let mut best: Option<(f64, f64)> = None;
+    for s1 in [1.0, -1.0] {
+        for s2 in [1.0, -1.0] {
+            let c1 = p2(p.x - sin(a) * r * s1, p.y + cos(a) * r * s1);
+            let c2 = p2(q.x - sin(b) * r * s2, q.y + cos(b) * r * s2);
+            let d = dist2(c1, c2);
+            let th = angle(c2.y - c1.y, c2.x - c1.x);
+            let (h, straight) = if s1 == s2 {
+                (th, d)
+            } else {
+                if d < 2.0 * r + 0.01 {
+                    continue;
+                }
+                let l = root(d * d - 4.0 * r * r);
+                (th + s1 * angle(2.0 * r, l), l)
+            };
+            let one = around(s1 * (h - a)) * r;
+            let two = around(s2 * (b - h)) * r;
+            let all = one + straight + two;
+            if best.map_or(true, |v| all < v.0) {
+                let bend = if one > 0.4 { s1 / r } else if straight > 0.4 { 0.0 } else { s2 / r };
+                best = Some((all, bend));
+            }
+        }
+    }
+    best
 }
 
 fn turned(d: V3) -> f64 {
@@ -326,7 +381,7 @@ impl<'a> Course<'a> {
         // that sets how high it may be.
         let tilt = rng.range(0.40, 0.66);
         let vm2 = (q.vh * q.vh + q.vl * q.vl) * 0.5;
-        let high = (q.vl * q.vl / (2.0 * G) - 1.2) / 1.2 * rng.range(0.62, 1.0);
+        let high = (q.vl * q.vl / (2.0 * G) - 0.9) / 1.15 * rng.range(0.80, 1.0);
         let tight = high / (2.1 * sin(tilt));
         if tight < 3.4 {
             self.why.set(add_one(self.why.get(), 6));
@@ -341,6 +396,13 @@ impl<'a> Course<'a> {
         let up = add(mul(side, cos(tilt)), p3(0.0, 0.0, sin(tilt)));
         let shift = self.k.stack() + self.step + 0.35;
         let sink = min(q.s, 0.10);
+        // Square to the plane it is wound in, and downward, so that the way
+        // out passes under the way in with the room of a slide between.
+        let under = add(mul(side, sin(tilt)), p3(0.0, 0.0, -cos(tilt)));
+        if p.z - shift - self.end_z < 2.0 {
+            self.why.set(add_one(self.why.get(), 5));
+            return false;
+        }
         let n = ceil(long / self.step) as usize;
         let fine = 12;
         let (mut x, mut y, mut psi) = (0.0, 0.0, 0.0);
@@ -354,7 +416,7 @@ impl<'a> Course<'a> {
                 psi += kap * e;
             }
             let t = (i as f64 + 1.0) / n as f64;
-            let at = add(add(p, mul(d, x)), add(mul(up, y), add(mul(side, -shift * smooth(t)), p3(0.0, 0.0, -sink * self.step * (i as f64 + 1.0) * (1.0 - t) * 0.5))));
+            let at = add(add(p, mul(d, x)), add(mul(up, y), add(mul(under, shift * 1.12 * smooth(t)), p3(0.0, 0.0, -sink * self.step * (i as f64 + 1.0) * (1.0 - t) * 0.5))));
             q.at.push(at);
             q.mark.push(LOOP);
             q.bank.push(0.0);
@@ -396,7 +458,15 @@ impl<'a> Course<'a> {
     /// from the push of gravity and of the wall, and kept if it comes out
     /// where a flume can take it on.
     fn shape(&self, q: &mut Line, form: Form, rng: &mut Rng) -> bool {
-        if !self.run(q, 6.0, 0.0, None, 0.0) || abs(q.c) > 0.03 {
+        let mut level = 0;
+        while level < 5 || (level < 20 && (q.s > 0.10 || abs(q.c) > 0.01)) {
+            level += 1;
+            if !self.run(q, self.step, 0.0, Some(0.085), 0.0) {
+                self.why.set(add_one(self.why.get(), 1));
+                return false;
+            }
+        }
+        if abs(q.c) > 0.03 {
             self.why.set(add_one(self.why.get(), 1));
             return false;
         }
@@ -587,6 +657,78 @@ impl<'a> Course<'a> {
         }
         q.vl > self.lim.stop * 1.2 && q.vh < self.cap() * 1.04
     }
+    /// Steers in beside a slide that stands already, runs along it for the
+    /// last metres and comes out into the same water.
+    fn join(&self, from: &Line, i: usize, side: f64, r: f64) -> Option<Line> {
+        let d = &self.docks[i];
+        let off = d.half + self.half.max(self.k.envelope()) + self.lim.clear + 0.12;
+        if off + self.half > d.water - 0.3 {
+            return None;
+        }
+        let (c, s) = (cos(d.a), sin(d.a));
+        let e = p2(d.e.x - s * off * side, d.e.y + c * off * side);
+        let run_in = 15.0;
+        let gate = p2(e.x - c * run_in, e.y - s * run_in);
+        let mut q = from.clone();
+        let mut on_line = false;
+        for step in 0..150 {
+            let p = q.at[q.at.len() - 1];
+            let (u, v) = ((p.x - e.x) * c + (p.y - e.y) * s, -(p.x - e.x) * s + (p.y - e.y) * c);
+            let mut off_by = (q.a - d.a) % TAU;
+            if off_by > PI {
+                off_by -= TAU;
+            }
+            if off_by < -PI {
+                off_by += TAU;
+            }
+            if !on_line && abs(v) < 1.8 && abs(off_by) < 0.35 && u > -run_in - 3.0 && u < -9.0 {
+                on_line = true;
+            }
+            let (left, bend) = if on_line {
+                (-u, limit(-(0.10 * v + 0.62 * off_by), -1.0 / r, 1.0 / r))
+            } else {
+                let w = way(p2(p.x, p.y), q.a, gate, d.a, r)?;
+                (w.0 + run_in, w.1)
+            };
+            if on_line && u > -self.step * 0.5 {
+                if abs(v) < 0.22 && abs(off_by) < 0.05 && p.z < self.end_z + 0.02 {
+                    q.dock = Some((i, side));
+                    q.fun += 40.0;
+                    return Some(q);
+                }
+                return None;
+            }
+            let fall = (p.z - self.end_z) / max(left - 7.0, 1.0);
+            if step == 0 && (fall < 0.035 || fall > max(self.k.slope_top, 0.2) * 1.05) {
+                return None;
+            }
+            self.go(&mut q, bend, Some(limit(fall, 0.0, 0.30)), 0.0, false);
+            if q.vl < self.lim.stop * 1.15 || q.vh > self.cap() || !self.clear(&q) {
+                return None;
+            }
+            self.notice(&mut q);
+        }
+        None
+    }
+    /// The bank is eased, as a shell cannot twist from piece to piece.
+    fn eased(&self, mut q: Line) -> Line {
+        let asked = q.bank.clone();
+        for _ in 0..4 {
+            let was = q.bank.clone();
+            for i in 1..was.len() - 1 {
+                if q.mark[i - 1] + q.mark[i] + q.mark[i + 1] == 0 {
+                    q.bank[i] = (was[i - 1] + 2.0 * was[i] + was[i + 1]) / 4.0;
+                }
+            }
+        }
+        for i in 0..asked.len() {
+            q.bank[i] = limit(q.bank[i], asked[i] - 0.45, asked[i] + 0.45);
+            if self.k.closed() && q.mark[i] == 0 {
+                q.bank[i] *= 0.80;
+            }
+        }
+        q
+    }
     /// The way home: a last bend towards open floor, down to the ground, and
     /// a straight run into the water.
     fn home(&self, q: &Line, rng: &mut Rng) -> Option<Line> {
@@ -631,24 +773,13 @@ impl<'a> Course<'a> {
                 }
             }
         }
-        // The bank is eased, as a shell cannot twist from piece to piece.
-        let asked = q.bank.clone();
-        for _ in 0..4 {
-            let was = q.bank.clone();
-            for i in 1..was.len() - 1 {
-                if q.mark[i - 1] + q.mark[i] + q.mark[i + 1] == 0 {
-                    q.bank[i] = (was[i - 1] + 2.0 * was[i] + was[i + 1]) / 4.0;
-                }
-            }
-        }
-        for i in 0..asked.len() {
-            q.bank[i] = limit(q.bank[i], asked[i] - 0.45, asked[i] + 0.45);
-            if self.k.closed() && q.mark[i] == 0 {
-                q.bank[i] *= 0.80;
-            }
-        }
-        Some(q)
+        Some(self.eased(q))
     }
+}
+
+/// How many landings are tried from one place.
+fn few_docks(n: usize) -> usize {
+    if n < 6 { n } else { 6 }
 }
 
 /// The big shapes a family is known by, in the order the rider meets them.
@@ -683,7 +814,7 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
     let mut seen: Vec<f64> = Vec::new();
     let list = wants(f, from.z - c.end_z, rng);
     let first = Line {
-        at: vec![from], bank: vec![0.0], mark: vec![0], big: Vec::new(), loops: 0, passes: 0,
+        at: vec![from], bank: vec![0.0], mark: vec![0], big: Vec::new(), loops: 0, passes: 0, dock: None,
         a: head, c: 0.0, s: max(c.k.slope * 0.8, c.k.mu * 1.7), vh: 1.6, vl: 1.6, fun: 0.0, next: 0, hand: 1.0, under: None, value: 0.0,
     };
     let mut beam = vec![first];
@@ -698,6 +829,21 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
         let mut young: Vec<Line> = Vec::new();
         for q in beam.iter() {
             let left = q.at[q.at.len() - 1].z - c.end_z;
+            if left < 14.0 && !c.docks.is_empty() && !matches!(c.k.ending, Ending::Trough | Ending::Freefall) {
+                c.claim.dock.set(true);
+                let i = rng.below(c.docks.len());
+                for j in 0..few_docks(c.docks.len()) {
+                    let n = (i + j) % c.docks.len();
+                    for (side, open) in [(1.0, c.docks[n].left), (-1.0, c.docks[n].right)] {
+                        if open {
+                            if let Some(h) = c.join(q, n, side, (c.k.turn + c.half) * rng.range(1.08, 1.5)) {
+                                done.push(c.eased(h));
+                            }
+                        }
+                    }
+                }
+                c.claim.dock.set(false);
+            }
             if left < 7.0 {
                 for _ in 0..5 {
                     if let Some(h) = c.home(q, rng) {
@@ -731,7 +877,7 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
                             };
                             c.dive(&mut n, want, if form == Form::Wall { rng.range(0.42, 0.6) } else { rng.range(0.32, 0.58) }) && c.shape(&mut n, form, rng)
                         }
-                        None => c.dive(&mut n, rng.range(10.0, 11.4), rng.range(0.62, 0.80)) && c.looping(&mut n, rng),
+                        None => c.dive(&mut n, rng.range(11.4, 13.0), rng.range(0.62, 0.80)) && c.looping(&mut n, rng),
                     };
                     n.next += 1;
                     ok
@@ -989,7 +1135,7 @@ mod tests {
             let lim = loosen(&k);
             let open = |_: V3| true;
             let step = if k.rad > 1.0 { 1.3 } else { 1.0 };
-            let c = Course { half: k.wide() * 0.5, lim, step, end_z: 1.15, open: &open, claim: &claim, who: 3, k, why: std::cell::Cell::new([0; 8]) };
+            let c = Course { half: k.wide() * 0.5, lim, step, end_z: 1.15, open: &open, claim: &claim, who: 3, k, why: std::cell::Cell::new([0; 8]), docks: &[] };
             let mut rng = Rng::new(5);
             let mut lost = Vec::new();
             let got = thread(&c, f, p3(0.0, 0.0, 26.0), 0.4, &mut lost, &mut rng);

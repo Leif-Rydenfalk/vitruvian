@@ -80,11 +80,11 @@ pub const THINGS: &[Thing] = &[
     t("popcorn wagon", Deck, 1.4, 2.9, 2, popcorn), t("lockers under a roof", Deck, 1.9, 2.8, 3, locker_wall), t("strength game", Deck, 0.9, 4.6, 1, high_striker),
     t("little wheel", Deck, 3.0, 6.6, 1, little_wheel), t("carousel", Deck, 3.6, 4.8, 1, carousel), t("stage", Deck, 4.4, 5.6, 1, stage),
     // in the green
-    t("rock with a waterfall", Green, 3.0, 4.6, 2, rock_fall), t("grotto", Green, 2.9, 3.2, 1, grotto), t("boulders", Green, 1.6, 1.8, 7, boulders),
-    t("bamboo", Green, 1.2, 7.5, 7, bamboo), t("tree fern", Green, 1.7, 4.2, 7, tree_fern), t("pine", Green, 1.6, 7.0, 4, pine),
+    t("rock with a waterfall", Green, 3.3, 4.6, 2, rock_fall), t("grotto", Green, 2.9, 3.2, 1, grotto), t("boulders", Green, 1.6, 1.8, 7, boulders),
+    t("bamboo", Green, 1.5, 7.6, 7, bamboo), t("tree fern", Green, 1.7, 4.2, 7, tree_fern), t("pine", Green, 1.6, 7.0, 4, pine),
     t("banana plant", Green, 1.5, 3.8, 7, banana), t("house in the tree", Green, 2.6, 7.6, 2, tree_house), t("rope bridge", Green, 3.6, 3.4, 2, rope_bridge),
-    t("small pavilion", Green, 2.3, 4.6, 2, pavilion), t("totem", Green, 0.8, 4.3, 3, totem), t("fallen log", Green, 1.8, 1.0, 3, fallen_log),
-    t("lily pond", Green, 2.0, 0.6, 3, lily_pond), t("flowering tree", Green, 2.0, 5.2, 5, flower_tree), t("temple stones", Green, 2.4, 3.6, 1, temple),
+    t("small pavilion", Green, 2.4, 6.0, 2, pavilion), t("totem", Green, 0.8, 4.3, 3, totem), t("fallen log", Green, 1.8, 1.0, 3, fallen_log),
+    t("lily pond", Green, 2.0, 0.6, 3, lily_pond), t("flowering tree", Green, 2.0, 5.2, 5, flower_tree), t("temple stones", Green, 2.9, 3.6, 1, temple),
     t("bird of paradise flower", Green, 0.9, 1.9, 8, paradise), t("stone lantern", Green, 0.6, 1.7, 4, stone_lantern), t("hanging vines", Green, 1.6, 4.4, 3, vines),
     // on the sand
     t("sand castle", Beach, 1.1, 0.9, 4, sand_castle), t("rowing boat on the sand", Beach, 1.9, 1.1, 2, rowing_boat), t("volley net", Beach, 3.4, 2.5, 1, volley),

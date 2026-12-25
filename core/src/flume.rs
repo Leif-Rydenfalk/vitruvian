@@ -1473,6 +1473,8 @@ pub struct Ask {
     pub aim: Option<V2>,
     /// How many lanes; 0 lets the family choose.
     pub lanes: usize,
+    /// Slides that stand already and have room beside them at the end.
+    pub docks: Vec<weave::Dock>,
 }
 
 /// A ride: the line, what the riders do on it, and what it needs.
@@ -1505,6 +1507,8 @@ pub struct Ride {
     pub loops: usize,
     /// How many times it passes over or under another slide.
     pub passes: usize,
+    /// It comes out beside another slide, into the same water.
+    pub dock: Option<(usize, f64)>,
 }
 
 impl Ride {
@@ -1662,7 +1666,7 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
     let near0 = ask.hold + k.wide();
     let open = |q: V3| len(p3(q.x - ask.from.x, q.y - ask.from.y, 0.0)) < near0 || claim.free(q, env, who);
     let list = if threads {
-        let c = weave::Course { k, lim, step, end_z, half, open: &open, claim, who, why: std::cell::Cell::new([0; 8]) };
+        let c = weave::Course { k, lim, step, end_z, half, open: &open, claim, who, why: std::cell::Cell::new([0; 8]), docks: &ask.docks };
         weave::thread(&c, ask.family, ask.from, ask.head, &mut t.words, rng)
     } else {
         Vec::new()
@@ -1730,6 +1734,7 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
             continue;
         }
         // On the ground, and clear of everything already standing.
+        claim.dock.set(threads && list[go].dock.is_some());
         let mut clash = 0u8;
         let near = ask.hold + k.wide();
         for q in at.iter() {
@@ -1756,6 +1761,7 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
                 }
             }
         }
+        claim.dock.set(false);
         if clash == 0 {
             // And clear of itself. Points far apart along the line may not
             // come within two envelopes of each other. Every second point is
@@ -1869,6 +1875,7 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
                 big: if threads { list[go].big.clone() } else { Vec::new() },
                 loops: if threads { list[go].loops } else { 0 },
                 passes: if threads { list[go].passes } else { 0 },
+                dock: if threads { list[go].dock } else { None },
             });
         }
     }
@@ -2899,6 +2906,15 @@ pub fn exit(m: &mut Model, r: &Ride, lk: &Look, ground: f64, claim: &mut Claim, 
     let a = r.out();
     let (c, s) = (cos(a), sin(a));
     let (deep, want_long) = k.splash();
+    // Who joins another slide lands in its water and has none of their own.
+    if r.dock.is_some() {
+        let long = want_long * 0.5;
+        return Exit {
+            kind: k.ending, at: p2(e.x + c * long, e.y + s * long), out: p2(c, s), half: p2(long * 0.8, 0.8), deep,
+            step_out: p2(e.x + c * want_long, e.y + s * want_long),
+        };
+    }
+    let own = if claim.exact { crate::slides::LANDING } else { who };
     match k.ending {
         Ending::Trough => {
             // A long flat trough with water in it, which is the brake. The
@@ -2950,7 +2966,7 @@ pub fn exit(m: &mut Model, r: &Ride, lk: &Look, ground: f64, claim: &mut Claim, 
             grate(m, p2(end.x - s * (w + 0.25), end.y + c * (w + 0.25)),
                   p2(r.at[from].x - s * (w + 0.25), r.at[from].y + c * (w + 0.25)), ground, 0.30);
             for q in r.at[from..n].iter() {
-                claim.mark(*q, k.rad + 0.8, who);
+                claim.mark(*q, k.rad + 0.8, own);
             }
             let mid = p2((end.x + r.at[from].x) * 0.5, (end.y + r.at[from].y) * 0.5);
             Exit {
@@ -2969,6 +2985,8 @@ pub fn exit(m: &mut Model, r: &Ride, lk: &Look, ground: f64, claim: &mut Claim, 
             let free = matches!(k.ending, Ending::Freefall);
             let long = want_long + rng.range(1.0, 3.5) + if free { 3.0 } else { 0.0 };
             let wide = k.wide() * r.lanes as f64 * rng.range(1.7, 2.4) + 2.2;
+            // In a hall the water is wide enough for others to come in beside.
+            let wide = if claim.exact && r.lanes == 1 && !free { max(wide, (k.wide() * 1.6 + 2.3) * 2.0) } else { wide };
             let top = e.z - if free { e.z - ground - 0.25 } else { 0.22 };
             let cx = e.x + c * (long * 0.5 + 0.7);
             let cy = e.y + s * (long * 0.5 + 0.7);
@@ -2996,7 +3014,7 @@ pub fn exit(m: &mut Model, r: &Ride, lk: &Look, ground: f64, claim: &mut Claim, 
                   p2(cx + c * long * 0.4 - s * (wide * 0.5 + 0.3), cy + s * long * 0.4 + c * (wide * 0.5 + 0.3)), top, 0.26);
             // The lifeguard, where the arrival can be seen.
             crate::slides::guard_chair(m, p2(cx - s * (wide * 0.5 + 1.6), cy + c * (wide * 0.5 + 1.6)), angle(-c, s), lk, rng);
-            claim.block(p3(cx - long * 0.6, cy - long * 0.6, top - 1.6), p3(cx + long * 0.6, cy + long * 0.6, top + 0.25), who);
+            claim.block(p3(cx - long * 0.6, cy - long * 0.6, top - 1.6), p3(cx + long * 0.6, cy + long * 0.6, top + 0.25), own);
             m.check("slide.plunge", deep, 0.914, false);
             Exit {
                 kind: k.ending,
@@ -3464,7 +3482,7 @@ pub fn site(m: &mut Model, size: f64, platforms: usize, rng: &mut Rng) -> f64 {
             hold,
             walls: None,
             aim: None,
-            lanes: 0,
+            lanes: 0, docks: Vec::new(),
         };
         let (got, t) = design(&ask, &claim, 10 + n as u16, rng, 55);
         tried += t.tried;
@@ -3907,7 +3925,7 @@ mod tests {
             hold: 7.0,
             walls: None,
             aim: None,
-            lanes: 0,
+            lanes: 0, docks: Vec::new(),
         };
         let (got, t) = design(&ask, &claim, 11, &mut rng, 60);
         (got, t)

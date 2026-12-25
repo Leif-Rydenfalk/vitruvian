@@ -394,12 +394,16 @@ pub struct Claim {
     map: Vec<Vec<u32>>,
     /// Masts may stand in the shallow pool that slides keep out of.
     pub wade: bool,
+    /// A slide that joins another may cross the floor kept for its landing.
+    pub dock: std::cell::Cell<bool>,
     /// The thickest ball in it, so that the search looks far enough.
     fat: f64,
 }
 
 /// The owner of the air kept free over a pool.
 pub const POOL: u16 = 92;
+/// The owner of the floor kept free where slides come out.
+pub const LANDING: u16 = 95;
 
 impl Claim {
     /// Gives back all that one owner had taken.
@@ -413,7 +417,7 @@ impl Claim {
     pub fn new(half: f64, low: f64, high: f64, step: f64) -> Claim {
         let n = max(4.0, (2.0 * half / step).floor() + 2.0) as usize;
         let nz = max(3.0, ((high - low) / step).floor() + 2.0) as usize;
-        Claim { x0: -half, y0: -half, z0: low, step, nx: n, ny: n, nz, own: vec![0; n * n * nz], exact: false, balls: Vec::new(), poles: Vec::new(), map: vec![Vec::new(); 64 * 64], wade: false, fat: 0.0 }
+        Claim { x0: -half, y0: -half, z0: low, step, nx: n, ny: n, nz, own: vec![0; n * n * nz], exact: false, balls: Vec::new(), poles: Vec::new(), map: vec![Vec::new(); 64 * 64], wade: false, dock: std::cell::Cell::new(false), fat: 0.0 }
     }
     /// Which of the 64 by 64 squares of the plan a point lies in.
     fn square(&self, v: f64, from: f64) -> usize {
@@ -508,7 +512,7 @@ impl Claim {
             for j in cj - n..cj + n + 1 {
                 for i in ci - n..ci + n + 1 {
                     if let Some(x) = self.index(i, j, k) {
-                        if self.own[x] != 0 && self.own[x] != who + 1 && !(self.wade && self.own[x] == POOL + 1) {
+                        if self.own[x] != 0 && self.own[x] != who + 1 && !(self.wade && self.own[x] == POOL + 1) && !(self.dock.get() && self.own[x] == LANDING + 1) {
                             return false;
                         }
                     }
