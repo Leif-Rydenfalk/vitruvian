@@ -486,139 +486,12 @@ pub fn seg_gap(a0: V3, a1: V3, b0: V3, b1: V3) -> f64 {
 
 /// How a candidate line is steered: a list of turns in plan, a profile of
 /// slope, and how far from the tower it may wander.
-struct Plan {
-    /// Signed curvature and length of each move.
-    moves: Vec<(f64, f64)>,
-    /// Slope at a few knots along the way, before it is scaled to the fall.
-    shape: Vec<f64>,
-    long: f64,
-    room: f64,
-    hold: f64,
-}
-
-/// Walks a plan out into a centreline. The steering keeps the line inside
-/// `room` of the tower and outside `hold` of it, by bending towards or away
-/// from the axis, which is what a real layout does when it runs out of land.
-fn trace(from: V3, head: f64, drop: f64, p: &Plan, turn: f64, step: f64, tail: f64) -> Vec<V3> {
-    let n = max(10.0, (p.long / step).floor()) as usize;
-    let mut fall = Vec::new();
-    let mut sum = 0.0;
-    let knots = p.shape.len();
-    for i in 0..n {
-        let t = i as f64 / (n - 1) as f64;
-        let k = t * (knots - 1) as f64;
-        let a = min(k.floor(), (knots - 2) as f64);
-        let f = lerp(p.shape[a as usize], p.shape[a as usize + 1], k - a);
-        // The last stretch is laid flat, which is what lets a rider leave.
-        let left = (1.0 - t) * p.long;
-        let f = if left < tail { min(f, 0.09) } else { f };
-        let f = max(f, 0.006);
-        fall.push(f);
-        sum += f;
-    }
-    let scale = drop / max(sum * step, 1e-6);
-    let mut at = from;
-    let mut a = head;
-    let mut out = vec![at];
-    let mut gone = 0.0;
-    let mut which = 0;
-    let mut left = if p.moves.is_empty() { p.long } else { p.moves[0].1 };
-    for i in 0..n {
-        let mut k = if p.moves.is_empty() { 0.0 } else { p.moves[which].0 };
-        left -= step;
-        if left <= 0.0 && which + 1 < p.moves.len() {
-            which += 1;
-            left = p.moves[which].1;
-        }
-        let r = root(at.x * at.x + at.y * at.y);
-        // Steer back towards the tower when the land runs out, and away from
-        // the tower when the line would cut into it.
-        if r > p.room * 0.70 || r < p.hold {
-            let want = if r < p.hold { angle(at.y, at.x) } else { angle(-at.y, -at.x) };
-            let mut d = want - a;
-            while d > PI {
-                d -= TAU;
-            }
-            while d < -PI {
-                d += TAU;
-            }
-            let push = if r < p.hold {
-                limit((p.hold - r) / max(p.hold * 0.5, 1.0), 0.0, 1.0)
-            } else {
-                limit((r - p.room * 0.70) / max(p.room * 0.28, 1.0), 0.0, 1.0)
-            };
-            k = lerp(k, limit(d * 0.5, -1.0, 1.0) / turn, push);
-        }
-        // The last stretch runs straight, so that the pool can be set square.
-        if (n - i) as f64 * step < tail {
-            k = 0.0;
-        }
-        let k = limit(k, -1.0 / turn, 1.0 / turn);
-        a += k * step;
-        let f = fall[i] * scale;
-        let rise = -f * step;
-        let flat = root(max(step * step - rise * rise, 0.0));
-        at = p3(at.x + flat * cos(a), at.y + flat * sin(a), at.z + rise);
-        out.push(at);
-        gone += step;
-        if gone > p.long + step {
-            break;
-        }
-    }
-    out
-}
-
-/// One ride: a line in space, the bank of its shell, and the story of the
-/// light and heavy riders on it.
-#[derive(Clone)]
-pub struct Ride {
-    pub kind: Family,
-    pub name: String,
-    pub at: Vec<V3>,
-    pub bank: Vec<f64>,
-    pub step: f64,
-    pub lanes: usize,
-    /// Across the lanes, from the centre of the first.
-    pub gauge: f64,
-    pub light: Run,
-    pub heavy: Run,
-    pub brake: usize,
-    pub tries: usize,
-    /// Why candidates were thrown away: physics, clearance, land, shape,
-    /// then one count for each limit that the rider broke.
-    pub lost: [usize; 11],
-    pub score: f64,
-}
-
-impl Ride {
-    pub fn long(&self) -> f64 {
-        (self.at.len() - 1) as f64 * self.step
-    }
-    pub fn fall(&self) -> f64 {
-        self.at[0].z - self.at[self.at.len() - 1].z
-    }
-    pub fn slope(&self) -> f64 {
-        self.fall() / max(self.long(), 1e-6)
-    }
-    /// Riders an hour, from the time one rider takes and the gap the next is
-    /// held back by, over the lanes.
-    pub fn capacity(&self) -> f64 {
-        let k = kindly(self.kind);
-        let gap = max(self.heavy.time * 0.45, 7.0);
-        3600.0 / gap * self.lanes as f64 * k.riders
-    }
-}
-
-/// Searches for a ride of one family from a start on a tower. Hundreds of
-/// lines are tried; each is simulated, repaired where the rider is too fast
-/// or too slow, tested for clearance, and the best kept.
 pub fn design(
     kind: Family,
     from: V3,
     head: f64,
     ground: f64,
-    room: f64,
-    hold: f64,
+    w: &Wish,
     near: f64,
     claim: &Claim,
     who: u16,
@@ -632,108 +505,32 @@ pub fn design(
     let mut best: Option<Ride> = None;
     let mut lost = [0usize; 11];
     let mut done = 0;
+    let end_z = ground + if k.ending == 1 { 0.25 } else { 1.15 };
     for _ in 0..tries {
         done += 1;
-        // The fall is fixed by where the start stands; the length follows
-        // from the slope the family is built to.
-        let drop = from.z - ground - if k.ending == 1 { 0.2 } else { 1.1 };
-        if drop < k.fall.0 * 0.6 || drop > k.fall.1 * 1.6 {
+        let drop = from.z - end_z;
+        if drop < k.fall.0 * 0.6 || drop > k.fall.1 * 1.7 {
             lost[2] += 1;
             continue;
         }
-        let want = rng.range(k.slope.0, k.slope.1);
-        let mut long = limit(drop / want, k.long.0, k.long.1);
-        let tail = if k.ending == 1 { max(1.7 * drop, 12.0) } else { 4.0 };
-        long += tail;
-        // The slope profile: steep where the rider must gather speed, easier
-        // where they must be held, and flat at the end.
-        let knots = 5 + rng.below(3);
-        let mut shape = Vec::new();
-        for i in 0..knots {
-            let t = i as f64 / (knots - 1) as f64;
-            shape.push(rng.range(0.5, 1.5) * (1.25 - 0.55 * t) * (1.0 + 0.35 * sin(t * 6.0 + rng.unit())));
+        let (at, bank) = march(from, head, end_z, &k, lim, w, step, rng);
+        if at.len() < 10 {
+            lost[3] += 1;
+            continue;
         }
-        // The turns: a few arcs, now one way and now the other.
-        let n_moves = 2 + rng.below(6);
-        let mut moves = Vec::new();
-        for _ in 0..n_moves {
-            let r = k.turn * rng.range(1.0, 4.5);
-            let c = if rng.chance(0.22) { 0.0 } else { (if rng.chance(0.5) { 1.0 } else { -1.0 }) / r };
-            moves.push((c, rng.range(10.0, 60.0)));
-        }
-        let plan = Plan { moves, shape, long, room, hold };
-        // Up to six passes: simulate, then ease the slope where the rider is
-        // over a limit and steepen it where they would come to a stop.
-        let mut at = trace(from, head, drop, &plan, k.turn, step, tail);
-        let mut bank = vec![0.0; at.len()];
-        let mut plan = plan;
-        let mut got: Option<(Run, Run)> = None;
-        let mut worst = 0u8;
-        for pass in 0..10 {
-            let brake = if k.ending == 1 {
-                max(4.0, (at.len() as f64 - tail / step).floor()) as usize
-            } else {
-                at.len()
-            };
-            let mid = ride_down(&at, &bank, step, &k, &MIDDLE, lim, brake);
-            for i in 0..bank.len() {
-                bank[i] = if k.closed() { mid.want[i] * 0.72 } else { mid.want[i] };
-            }
-            // Smooth the bank: a shell cannot twist from one segment to the
-            // next, so it is eased over about six metres.
-            for _ in 0..3 {
-                let was = bank.clone();
-                for i in 1..bank.len() - 1 {
-                    bank[i] = (was[i - 1] + 2.0 * was[i] + was[i + 1]) / 4.0;
-                }
-            }
-            let light = ride_down(&at, &bank, step, &k, &LIGHT, lim, brake);
-            let heavy = ride_down(&at, &bank, step, &k, &HEAVY, lim, brake);
-            if light.ok && heavy.ok && (k.ending != 1 || heavy.end < 3.0) {
-                got = Some((light, heavy));
-                break;
-            }
-            worst = if !heavy.ok { heavy.fault } else if !light.ok { light.fault } else { 7 };
-            if pass == 9 {
-                break;
-            }
-            // Repair: where the heavy rider went over, take slope away; where
-            // the light rider nearly stopped, give it back.
-            let knots = plan.shape.len();
-            let mut edit = plan.shape.clone();
-            for i in 0..at.len() {
-                let t = i as f64 / max((at.len() - 1) as f64, 1.0);
-                let j = min((t * (knots - 1) as f64 + 0.5).floor(), (knots - 1) as f64) as usize;
-                if heavy.v[i] > lim.speed * 0.92 || heavy.force[i] > lim.force * 0.9 {
-                    edit[j] *= 0.78;
-                }
-                if light.v[i] < lim.stop * 2.0 && i > 3 && i < brake {
-                    edit[j] *= 1.22;
-                }
-            }
-            if k.ending == 1 && heavy.end > 3.0 {
-                plan.long += tail * 0.35;
-            }
-            // A ride that is over a limit all the way down is not mended by
-            // moving slope about: it wants to be longer, or shorter.
-            if heavy.fault == 2 || heavy.fault == 3 || heavy.fault == 5 {
-                plan.long = min(plan.long * 1.18, k.long.1 + tail);
-            }
-            if light.fault == 1 {
-                plan.long = max(plan.long * 0.86, k.long.0 * 0.6 + tail);
-            }
-            plan.shape = edit;
-            at = trace(from, head, drop, &plan, k.turn, step, tail);
-            bank = vec![0.0; at.len()];
-        }
-        let (light, heavy) = match got {
-            Some(x) => x,
-            None => {
-                lost[0] += 1;
-                lost[4 + few(worst as usize, 6)] += 1;
-                continue;
-            }
+        let brake = if k.ending == 1 {
+            max(4.0, (at.len() as f64 - max(1.7 * drop, 12.0) / step).floor()) as usize
+        } else {
+            at.len()
         };
+        let light = ride_down(&at, &bank, step, &k, &LIGHT, lim, brake);
+        let heavy = ride_down(&at, &bank, step, &k, &HEAVY, lim, brake);
+        if !light.ok || !heavy.ok || (k.ending == 1 && heavy.end > 3.2) {
+            lost[0] += 1;
+            let bad = if !heavy.ok { heavy.fault } else if !light.ok { light.fault } else { 0 };
+            lost[4 + few(bad as usize, 6)] += 1;
+            continue;
+        }
         // Clearance: the rider's envelope against everything already placed.
         // The first metres are left out: there the flume is bolted to the
         // tower it starts from, and that is where it belongs.
@@ -771,27 +568,29 @@ pub fn design(
             lost[1] += 1;
             continue;
         }
-        let brake = if k.ending == 1 {
-            max(4.0, (at.len() as f64 - tail / step).floor()) as usize
-        } else {
-            at.len()
-        };
         let long = (at.len() - 1) as f64 * step;
-        let slope = drop / long;
-        if slope < k.slope.0 * 0.75 || slope > k.slope.1 * 1.3 {
+        if long < k.long.0 * 0.7 || long > k.long.1 * 1.4 {
             lost[3] += 1;
             continue;
         }
-        // A good ride is long for its height, quick but not frightening, and
-        // turns enough to be worth climbing for.
+        // A good ride is long for its height, quick but not frightening,
+        // turns enough to be worth climbing for, and stays where it can be
+        // looked at.
         let mut bends = 0.0;
+        let mut inside = 0.0;
         for i in 1..at.len() - 1 {
             let a = unit(sub(at[i], at[i - 1]));
             let b = unit(sub(at[i + 1], at[i]));
             bends += len(sub(b, a));
+            if let Some((hw, hd)) = w.walls {
+                if abs(at[i].x) < hw && abs(at[i].y) < hd {
+                    inside += 1.0;
+                }
+            }
         }
+        let home = if w.walls.is_some() { inside / (at.len() as f64) } else { 1.0 };
         let score = long * 0.05 + heavy.top * 1.6 + bends * 2.2 - abs(heavy.peak - 1.9) * 6.0
-            - abs(heavy.time - 26.0) * 0.25;
+            - abs(heavy.time - 26.0) * 0.25 + home * 26.0;
         let keep = match &best {
             Some(b) => score > b.score,
             None => true,
@@ -819,6 +618,181 @@ pub fn design(
         b.lost = lost;
     }
     (best, done, lost)
+}
+
+// ------------------------------------------------- the line, built forward
+
+/// What the line is asked to do besides hold: where it may go, where it must
+/// not, and whether it may leave the building and come back.
+pub struct Wish {
+    /// Furthest and nearest from the middle of the site.
+    pub room: f64,
+    pub hold: f64,
+    /// Half width and half depth of the hall, if there is one.
+    pub walls: Option<(f64, f64)>,
+    /// How much of the line may be outside those walls, as a share.
+    pub outside: f64,
+    /// Where the line should try to end, if anywhere.
+    pub aim: Option<V2>,
+}
+
+/// Builds the line forward under the rider's own limits. At every step the
+/// radius is chosen from the speed the rider has there and the force that
+/// speed would make, and the slope from how fast the heavy rider is going
+/// and how slowly the light one is. What varies between rides is which
+/// legal value is taken, never whether the result holds, so almost every
+/// line that comes out of this is a line that can be ridden.
+pub fn march(from: V3, head: f64, end_z: f64, k: &Kindly, lim: &Lim, w: &Wish, step: f64, rng: &mut Rng) -> (Vec<V3>, Vec<f64>) {
+    let mass_l = LIGHT.mass * k.riders + k.craft;
+    let mass_h = HEAVY.mass * k.riders + k.craft;
+    let drag_l = k.drag * k.riders.min_one() / mass_l;
+    let drag_h = k.drag * k.riders.min_one() / mass_h;
+    let cap = lim.speed * 0.86;
+    let floor = lim.stop * 1.9;
+    // The wander: a few numbers that say which of the legal values to take.
+    let knots = 4 + rng.below(5);
+    let mut wave: Vec<f64> = Vec::new();
+    for _ in 0..knots {
+        wave.push(rng.range(-1.0, 1.0));
+    }
+    let turns = 3 + rng.below(6);
+    let mut spin: Vec<(f64, f64)> = Vec::new();
+    for _ in 0..turns {
+        spin.push((rng.range(-1.0, 1.0), rng.range(9.0, 46.0)));
+    }
+    let keen = rng.range(0.45, 1.0);
+    // How long the line is allowed to be before it must find its end.
+    let most = k.long.1 * rng.range(0.8, 1.15);
+    let tail = if k.ending == 1 { max(1.7 * (from.z - end_z), 12.0) } else { 5.0 + 3.0 * k.rad };
+    let mut at = from;
+    let mut a = head;
+    let mut out = vec![at];
+    let mut bank = vec![0.0];
+    let mut vh: f64 = 1.2;
+    let mut vl: f64 = 1.2;
+    let mut c: f64 = 0.0;
+    let mut s: f64 = k.slope.0;
+    let mut which = 0;
+    let mut left = spin[0].1;
+    let mut gone = 0.0;
+    let mut away = 0.0;
+    let mut tailing = -1.0;
+    let dc = step / 9.0 / max(k.turn, 1.0);
+    let ds = 0.035 * step;
+    loop {
+        let flat = root(max(1.0 - s * s, 0.0));
+        let vh2 = vh * vh;
+        // --- the radius: from the force the speed would make ------------
+        let roof = lim.force * G;
+        let hold_down = G * flat;
+        let c_force = root(max(roof * roof - hold_down * hold_down, 0.0)) / max(flat * vh2, 1e-6);
+        // The shell cannot be banked past the limit, and what the bank does
+        // not take, the rider takes sideways.
+        let c_bank = 1.35 * G / max(vh2, 1e-6);
+        let c_max = min(min(c_force, c_bank), 1.0 / k.turn) * 0.9;
+        // Where the line wants to go: its own rhythm, and the pull of the
+        // ground it is allowed to use.
+        let mut want = spin[which].0 * c_max * keen;
+        left -= step;
+        if left <= 0.0 {
+            which = (which + 1) % spin.len();
+            left = spin[which].1;
+        }
+        let r = root(at.x * at.x + at.y * at.y);
+        let aim_now = match w.aim {
+            Some(q) if tailing >= 0.0 || gone > most * 0.62 => Some(q),
+            _ => None,
+        };
+        let steer = if let Some(q) = aim_now {
+            Some(angle(q.y - at.y, q.x - at.x))
+        } else if r > w.room * 0.72 {
+            Some(angle(-at.y, -at.x))
+        } else if r < w.hold {
+            Some(angle(at.y, at.x))
+        } else if let Some((hw, hd)) = w.walls {
+            // Inside the hall is where the line is worth looking at. It may
+            // go out and come back, but not live out there.
+            let outish = abs(at.x) > hw - 2.0 || abs(at.y) > hd - 2.0;
+            if outish {
+                away += step;
+            }
+            if outish && away > most * w.outside {
+                Some(angle(-at.y, -at.x))
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        if let Some(to) = steer {
+            let mut d = to - a;
+            while d > PI {
+                d -= TAU;
+            }
+            while d < -PI {
+                d += TAU;
+            }
+            let push = if aim_now.is_some() { 1.0 } else { 0.75 };
+            want = lerp(want, limit(d * 0.35, -1.0, 1.0) * c_max, push);
+        }
+        // A shell is bent, not kinked: the radius comes on over a few
+        // metres, which is what makes the entry to a bend bearable.
+        c = limit(limit(want, -c_max, c_max), c - dc, c + dc);
+        // --- the slope: fast enough for the light one, slow enough for
+        // the heavy one ------------------------------------------------
+        let force_h = root(hold_down * hold_down + (c * flat * vh2) * (c * flat * vh2));
+        let vl2 = vl * vl;
+        let force_l = root(hold_down * hold_down + (c * flat * vl2) * (c * flat * vl2));
+        let spare = limit((cap - vh) / max(cap * 0.22, 1.0), -1.4, 1.0) * 1.6;
+        let hi = (k.mu * force_h + drag_h * vh2 + spare) / G;
+        let short = limit((floor * 1.35 - vl) / max(floor, 1.0), -0.5, 1.0) * 1.3;
+        let lo = (k.mu * force_l + drag_l * vl2 + short) / G;
+        // Which of the legal slopes: the ride's own rhythm again.
+        let t = gone / max(most, 1.0);
+        let kk = t * (knots - 1) as f64;
+        let j = min(kk.floor(), (knots - 2) as f64);
+        let mix = (lerp(wave[j as usize], wave[j as usize + 1], kk - j) + 1.0) / 2.0;
+        let mut want_s = lerp(min(lo, hi), max(lo, hi), mix);
+        if tailing >= 0.0 {
+            // The last stretch is laid flat, which is what lets a rider off.
+            want_s = min(want_s, if k.ending == 1 { 0.03 } else { 0.06 });
+        }
+        s = limit(limit(want_s, 0.004, k.slope.1 * 1.7), s - ds, s + ds);
+        // --- forward ----------------------------------------------------
+        let flat = root(max(1.0 - s * s, 0.0));
+        a += c * step;
+        at = p3(at.x + flat * cos(a) * step, at.y + flat * sin(a) * step, at.z - s * step);
+        bank.push(limit(lean(c * flat * vh2, max(G * flat, 0.4)), -lim.bank, lim.bank));
+        out.push(at);
+        gone += step;
+        vh = root(max(vh2 + 2.0 * (G * s - k.mu * force_h - drag_h * vh2) * step, 0.0));
+        vl = root(max(vl2 + 2.0 * (G * s - k.mu * force_l - drag_l * vl2) * step, 0.0));
+        if tailing >= 0.0 {
+            tailing += step;
+            if tailing > tail {
+                break;
+            }
+        } else if at.z <= end_z || gone > most {
+            tailing = 0.0;
+        }
+        if gone > most + tail + 4.0 * step {
+            break;
+        }
+    }
+    // The bank is eased along the line: a shell cannot twist from one
+    // segment to the next.
+    for _ in 0..3 {
+        let was = bank.clone();
+        for i in 1..bank.len() - 1 {
+            bank[i] = (was[i - 1] + 2.0 * was[i] + was[i + 1]) / 4.0;
+        }
+    }
+    if k.closed() {
+        for b in bank.iter_mut() {
+            *b *= 0.78;
+        }
+    }
+    (out, bank)
 }
 
 // ------------------------------------------------------- what it is made of
@@ -2025,6 +1999,8 @@ pub fn put_rides(
     room: f64,
     hold: f64,
     near: f64,
+    walls: Option<(f64, f64)>,
+    pools: &Vec<V2>,
     claim: &mut Claim,
     lk: &Look,
     rng: &mut Rng,
@@ -2055,7 +2031,15 @@ pub fn put_rides(
         let (at, head, _) = starts[pick];
         let who = 20 + nth as u16;
         let lanes = if k.lanes.1 > k.lanes.0 { k.lanes.0 + rng.below(k.lanes.1 - k.lanes.0 + 1) } else { k.lanes.0 };
-        let (found, done, lost) = design(*fam, at, head, ground, room, hold, near, claim, who, &LIMITS, rng, tries);
+        // Most rides end at a splash pool of their own, but one that ends
+        // in a pool of the park is steered to it.
+        let aim = if k.ending == 2 && !pools.is_empty() {
+            Some(pools[nth % pools.len()])
+        } else {
+            None
+        };
+        let wish = Wish { room, hold, walls, outside: if rng.chance(0.34) { 0.26 } else { 0.0 }, aim };
+        let (found, done, lost) = design(*fam, at, head, ground, &wish, near, claim, who, &LIMITS, rng, tries);
         out.tries += done;
         for i in 0..11 {
             out.lost[i] += lost[i];
@@ -2297,24 +2281,60 @@ pub fn whole(m: &mut Model, size: f64, roofed: bool, rng: &mut Rng) -> f64 {
     }
     }
 
-    // --- the tower and its rides ---------------------------------------
-    let tx = rng.range(-0.22, 0.22) * w;
-    let ty = -4.0 * size + rng.range(-0.1, 0.1) * d;
-    let stair_w = rng.range(1.3, 2.1);
+    // --- the towers and their rides -------------------------------------
+    // Several towers of different height, so that the slides of a park are
+    // not all one long fall and all one queue.
+    let pools: Vec<V2> = vec![
+        p2((act.0 + act.2) / 2.0, (act.1 + act.3) / 2.0),
+        p2((wave.0 + wave.2) / 2.0, lerp(wave.1, wave.3, 0.72)),
+        p2((kid.0 + kid.2) / 2.0, (kid.1 + kid.3) / 2.0),
+    ];
+    let towers = 2 + rng.below(if size > 1.2 { 3 } else { 2 });
+    let mut near_t = 9.0;
+    // The line is kept off its own tower by what the tower has claimed, not
+    // by a ring round the middle of the site: there are several towers.
+    let hold_t = 0.0;
+    let mut tall: f64 = 0.0;
+    let mut starts: Vec<(V3, f64, usize)> = Vec::new();
+    let mut load = 0.0;
+    let mut stairs = 0;
+    for n in 0..towers {
+        // Each tower stands on its own ground, away from the next, and
+        // reaches its own height.
+        let t = (n as f64 + 0.5) / towers as f64;
+        let tx = lerp(-w * 0.34, w * 0.34, t) + rng.range(-0.06, 0.06) * w;
+        let ty = rng.range(-0.30, 0.16) * d;
+        let lv = max(3.0, (levels as f64 * rng.range(0.52, 1.0)).floor()) as usize;
+        let stair_w = rng.range(1.3, 2.1);
+        let (tw, got) = tower(m, p2(tx, ty), 0.0, lv, rise, stair_w, rng.chance(0.5), &lk, &mut claim, 5 + n as u16, rng);
+        for q in got.iter() {
+            starts.push(*q);
+        }
+        near_t = max(near_t, len(p3(tw.w, tw.d, 0.0)) * 0.6 + 3.0);
+        load = max(load, tw.load);
+        tall = max(tall, tw.top);
+        stairs += 1;
+    }
+    m.fact("Towers", format!("{} of them, {} stairs, the tallest frame carries {} kN", towers, stairs, load as i64));
+    // The rides: as many as the starts and the room allow, from a mix that
+    // is different in every park.
     let want: Vec<Family> = {
-        let mut v = vec![Family::Body, Family::Tube, Family::Tube, Family::Raft, Family::Racer, Family::Speed, Family::Bowl, Family::Body, Family::Boomerang, Family::Wide];
-        // A park takes the rides its tower can serve, in its own order.
+        let mut v: Vec<Family> = Vec::new();
+        for f in FAMILIES.iter() {
+            v.push(*f);
+            if rng.chance(0.45) {
+                v.push(*f);
+            }
+        }
         for i in 0..v.len() {
             let j = rng.below(v.len());
             v.swap(i, j);
         }
-        v.truncate(6 + rng.below(5));
+        v.truncate(9 + rng.below(7));
         v
     };
-    let lift = want.contains(&Family::Raft) || want.contains(&Family::Boomerang);
-    let (tw, starts) = tower(m, p2(tx, ty), 0.0, levels, rise, stair_w, lift, &lk, &mut claim, 5, rng);
-    let room = max(hw, hd) * rng.range(0.80, 1.05);
-    let rides = put_rides(m, &starts, &want, 0.0, room, max(tw.w, tw.d) * 0.8, len(p3(tw.w, tw.d, 0.0)) * 0.6 + 3.0, &mut claim, &lk, rng, 260);
+    let room = max(hw, hd) * rng.range(0.85, 1.12);
+    let rides = put_rides(m, &starts, &want, 0.0, room, hold_t, near_t, Some((hw - 1.0, hd - 1.0)), &pools, &mut claim, &lk, rng, 110);
     let (bad, worst) = clearances(m, &rides.list, &claim);
 
     // --- the deck: everywhere inside that is not water ------------------
@@ -2500,7 +2520,7 @@ pub fn whole(m: &mut Model, size: f64, roofed: bool, rng: &mut Rng) -> f64 {
     if roofed {
     m.fact("Hall", format!("{} by {} m, {} m to the eaves and {} m at the ridge, {} bays of {} m on {}", w as i64, d as i64, high as i64, (high + camber) as i64, bays, (bay * 10.0) as i64 as f64 / 10.0, if arched { "glulam arches" } else { "steel trusses" }));
     } else {
-    m.fact("Grounds", format!("{} by {} m in the open, fenced, with the tower {} m high", w as i64, d as i64, tw.top as i64));
+    m.fact("Grounds", format!("{} by {} m in the open, fenced, with the tallest tower {} m high", w as i64, d as i64, tall as i64));
     }
     m.fact("Water", format!("{} m2 in all: wave pool {}, river {}, activity pool {}, children {}", water as i64, wave_area as i64, river_area as i64, act_area as i64, kid_area as i64));
     say_rides(m, &rides, worst);
@@ -2513,8 +2533,8 @@ pub fn whole(m: &mut Model, size: f64, roofed: bool, rng: &mut Rng) -> f64 {
     m.check("park.cars", visitors as f64 / max(made as f64, 1.0), 3.4, true);
     m.check("pool.watch", if chairs > 0 { 12.0 } else { 99.0 }, 18.0, true);
     wanted_tests(m, &rides, water, chairs, made, visitors, roofed);
-    m.focus = Some([-hw - 10.0, -hd - yard, 0.0, hw + 10.0, hd + 10.0, if roofed { high + camber + 6.0 } else { tw.top + 8.0 }]);
-    if roofed { high + camber } else { max(tw.top + 3.0, 12.0) }
+    m.focus = Some([-hw - 10.0, -hd - yard, 0.0, hw + 10.0, hd + 10.0, if roofed { high + camber + 6.0 } else { tall + 8.0 }]);
+    if roofed { high + camber } else { max(tall + 3.0, 12.0) }
 }
 
 /// A whole water park under one roof.
@@ -2555,7 +2575,7 @@ pub fn one_tower(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     };
     let lift = want.contains(&Family::Raft);
     let (tw, starts) = tower(m, p2(0.0, 0.0), 0.0, levels, rise, stair_w, lift, &lk, &mut claim, 5, rng);
-    let rides = put_rides(m, &starts, &want, 0.0, room, max(tw.w, tw.d) * 0.8, len(p3(tw.w, tw.d, 0.0)) * 0.6 + 3.0, &mut claim, &lk, rng, 300);
+    let rides = put_rides(m, &starts, &want, 0.0, room, max(tw.w, tw.d) * 0.8, len(p3(tw.w, tw.d, 0.0)) * 0.6 + 3.0, None, &Vec::new(), &mut claim, &lk, rng, 150);
     let (_, worst) = clearances(m, &rides.list, &claim);
     // The deck: paving under the tower and round every landing, so that the
     // way from a splash pool back to the stair is dry and step free.
