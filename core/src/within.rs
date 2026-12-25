@@ -2066,6 +2066,7 @@ struct Told {
     loose: usize,
     eyes: Vec<(String, V3, V2)>,
     parks: Vec<String>,
+    search: Vec<String>,
 }
 
 /// The edges of a tracing, put end to end.
@@ -2134,6 +2135,7 @@ fn rides(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, open: &mut 
         let (p, q) = (c.world(p2(at.x, at.y)), c.world(p2(to.x, to.y)));
         told.eyes.push((format!("Park {n} {name}"), p3(p.x, p.y, c.z + at.z), q));
     }
+    told.search.push(made.search.clone());
     told.parks.push(format!(
         "{}, {:.0} by {:.0} m and {:.0} m high, {} floors of galleries: {} slides of {} kinds, {:.0} m of them, {} run together, from up to {:.0} m; {} things of {} sorts; {:.0} m2 of water; {}",
         c.name, c.b[2] - c.b[0], c.b[3] - c.b[1], c.h, c.galleries.len(), made.slides, made.kinds, made.metres, made.joined, made.high, made.things, made.sorts, made.water, made.said));
@@ -3278,7 +3280,7 @@ pub fn build(m: &mut Model, floors: usize, size: f64, d: &Dials, rng: &mut Rng) 
         }
     }
     let mut paint = Paints { list: vec![(0, 0, W)] };
-    let mut told = Told { rides: 0, long: 0.0, high: 0.0, houses: 0, loose: 0, eyes: Vec::new(), parks: Vec::new() };
+    let mut told = Told { rides: 0, long: 0.0, high: 0.0, houses: 0, loose: 0, eyes: Vec::new(), parks: Vec::new(), search: Vec::new() };
     let budget = 3_600_000 / cells.len().max(1);
     for i in 0..cells.len() {
         let mut one = Rng::new(rng.next());
@@ -3409,6 +3411,7 @@ pub fn build(m: &mut Model, floors: usize, size: f64, d: &Dials, rng: &mut Rng) 
     m.fact("Slides", format!("{} slides, the longest {:.0} m, from up to {:.0} m", told.rides, told.long, told.high));
     for (i, p) in told.parks.iter().enumerate() {
         m.fact(&format!("Park {}", i + 1), p.clone());
+        m.fact(&format!("Park {} search", i + 1), told.search[i].clone());
     }
     for (name, at, to) in told.eyes.iter() {
         stand(m, name, *at, *to);

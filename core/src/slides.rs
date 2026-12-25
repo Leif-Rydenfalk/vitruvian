@@ -3817,7 +3817,10 @@ pub fn lane_pool(m: &mut Model, x0: f64, y0: f64, lanes: usize, long: f64, lane:
 pub fn changing(m: &mut Model, r: [f64; 4], places: usize, lk: &Look, rng: &mut Rng) -> (usize, usize, usize) {
     let (x0, y0, x1, y1) = (r[0], r[1], r[2], r[3]);
     let (w, d) = (x1 - x0, y1 - y0);
-    let spine = max(2.0, min(2.6, w * 0.16));
+    // In a narrow room the lane gives way, so that a single cubicle still
+    // fits on each side of it.
+    let slim = (w - 2.0) / 2.0 - 0.6 < 1.6;
+    let spine = if slim { limit(w - 3.6, 1.2, 2.0) } else { max(2.0, min(2.6, w * 0.16)) };
     // The spine runs from the dry door to the wet one, down the middle.
     let sx = (x0 + x1) / 2.0;
     m.el(Kind::Slab, "changing floor");
@@ -3836,10 +3839,10 @@ pub fn changing(m: &mut Model, r: [f64; 4], places: usize, lk: &Look, rng: &mut 
         for side in 0..2 {
             let far = if side == 0 { x0 + 0.3 } else { sx + spine / 2.0 + 0.3 };
             let room = if side == 0 { sx - spine / 2.0 - 0.6 - x0 } else { x1 - 0.6 - (sx + spine / 2.0) };
-            if room < 1.6 {
+            if room < 1.18 {
                 continue;
             }
-            if is_cub {
+            if is_cub || room < 1.6 {
                 let n = few(max(1.0, (room / 1.12).floor()) as usize, 8);
                 cubicles(m, far, by, n, 1.5, 0.0, lk, rng);
                 cub += n;
@@ -3908,7 +3911,8 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let side = max(1.0, (room_w - 2.0) / 2.0 - 1.0);
     let n_side = min(max(4.0, (side / 0.34).floor()), 26.0);
     let n_cub = min(max(1.0, (side / 1.12).floor()), 8.0);
-    let per_three = 2.0 * n_side + 2.0 * n_cub;
+    // Too narrow for lockers beside the lane: one cubicle a side and bay.
+    let per_three = if room_w < 6.9 { 6.0 } else { 2.0 * n_side + 2.0 * n_cub };
     let per_room = ceil(want_places / 2.0);
     let bays = max(3.0, ceil(per_room / max(per_three, 1.0)) * 3.0);
     let band = 9.5 + 3.4 + 5.6 + 2.6 * bays;

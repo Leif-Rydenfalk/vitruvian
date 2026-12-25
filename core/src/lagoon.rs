@@ -508,7 +508,7 @@ fn cut(ring: &Vec<Spot>, k: usize, at: f64, more: bool) -> Vec<Spot> {
         if (va >= 0.0) != (vb >= 0.0) {
             let t = va / (va - vb);
             let mut c = a;
-            for j in 0..9 {
+            for j in 0..c.len() {
                 c[j] = lerp(a[j], b[j], t);
             }
             out.push(c);
