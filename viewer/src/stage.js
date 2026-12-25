@@ -1,3 +1,4 @@
+import { Ground } from './ground.js'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
@@ -130,7 +131,7 @@ export class Stage {
     this.painted = Promise.resolve()
     this.controls.addEventListener('change', () => this.moved())
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement)
-    addEventListener('keydown', e => this.walk && !e.target.matches?.('input,select') && (this.keys.add(e.code), this.moved(), e.code.startsWith('Arrow') && e.preventDefault()))
+    addEventListener('keydown', e => this.walk && !e.target.matches?.('input,select,textarea') && (this.keys.add(e.code), this.moved(), (e.code.startsWith('Arrow') || e.code === 'Space') && e.preventDefault()))
     addEventListener('keyup', e => this.keys.delete(e.code))
     addEventListener('blur', () => this.keys.clear())
     this.turns()
@@ -623,6 +624,13 @@ export class Stage {
     this.camera.near = 0.05
     this.camera.updateProjectionMatrix()
     this.camera.position.set(x, y, z)
+    this.fall = 0
+    // Plants give way, and a door opens for whoever comes.
+    if (this.solidOf !== this.meshes[0]) {
+      this.solidOf = this.meshes[0]
+      for (const m of this.meshes) m.updateWorldMatrix(true, false)
+      this.solid = new Ground(this.meshes, n => ['leaf', 'grass', 'blossom', 'water', 'door', 'curtain', 'crop'].includes(n))
+    }
     this.camera.rotation.set(pitch, yaw, 0, 'YXZ')
     this.moved()
   }
@@ -661,6 +669,7 @@ export class Stage {
 
   leave() {
     if (!this.walk) return
+    document.exitPointerLock?.()
     this.walk = null
     this.keys.clear()
     const [p, t, fov] = this.back
@@ -681,7 +690,18 @@ export class Stage {
 
   turns() {
     let held = null
-    this.canvas.addEventListener('pointerdown', e => (held = [e.clientX, e.clientY]))
+    this.canvas.addEventListener('pointerdown', e => {
+      held = [e.clientX, e.clientY]
+      // While walking the mouse turns the head, until Escape.
+      if (this.walk && e.pointerType === 'mouse') this.canvas.requestPointerLock?.()
+    })
+    this.canvas.addEventListener('pointermove', e => {
+      if (!this.walk || document.pointerLockElement !== this.canvas) return
+      held = null
+      this.walk.yaw -= e.movementX * 0.0022
+      this.walk.pitch = Math.max(-1.4, Math.min(1.4, this.walk.pitch - e.movementY * 0.0022))
+      this.moved()
+    })
     addEventListener('pointerup', () => (held = null))
     addEventListener('pointermove', e => {
       if (!held || !this.walk) return
@@ -699,14 +719,39 @@ export class Stage {
     if (k.has('KeyE') || k.has('ArrowRight')) walk.yaw -= dt * 1.6
     const ahead = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0)
     const side = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0)
-    if (ahead || side) {
-      const v = (k.has('ShiftLeft') ? 9 : 3.2) * dt
-      const f = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw))
-      const r = new THREE.Vector3(-f.z, 0, f.x)
-      const next = camera.position.clone().addScaledVector(f, ahead * v).addScaledVector(r, side * v)
-      const y = this.floor(next.x, camera.position.y - 0.9, next.z)
-      next.y += (y + 1.65 - next.y) * Math.min(1, dt * 12)
-      camera.position.copy(next)
+    const EYE = 1.65
+    const p = camera.position
+    const v = (k.has('ShiftLeft') || k.has('ShiftRight') ? 8 : 3) * dt
+    const f = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw))
+    const r = new THREE.Vector3(-f.z, 0, f.x)
+    const way = f.multiplyScalar(ahead).addScaledVector(r, side)
+    if (way.lengthSq() > 0) way.normalize()
+    if (k.has('KeyF')) {
+      // Fly: through everything, to look from anywhere.
+      const up = (k.has('Space') ? 1 : 0) - (k.has('KeyC') ? 1 : 0)
+      p.addScaledVector(way, v * 2.5)
+      p.y += up * v * 2.5
+      this.fall = 0
+    } else {
+      const feet = p.y - EYE
+      // Short steps, so that nobody runs through a wall.
+      const n = Math.max(1, Math.ceil(v / 0.15))
+      for (let i = 0; i < n; i++) {
+        p.addScaledVector(way, v / n)
+        this.solid.push(p, p.y - EYE, 0.24)
+      }
+      const y = this.solid.below(p.x, p.z, feet + 0.5)
+      const gap = y - feet
+      const stands = gap > -0.35 && this.fall <= 0
+      if (y === -Infinity) this.fall = 0
+      else if (stands && k.has('Space')) (this.fall = 3.6), (p.y += this.fall * dt)
+      else if (stands) (this.fall = 0), (p.y += gap * Math.min(1, dt * 14))
+      else {
+        this.fall -= 9.81 * dt
+        p.y = Math.max(y + EYE, p.y + this.fall * dt)
+        if (p.y <= y + EYE) this.fall = 0
+        this.moved()
+      }
     }
     camera.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ')
   }

@@ -7,3 +7,7 @@ g5|kind=grown&seed=7|0.62|0.3
 g6|kind=grown&seed=8|0.62|0.3
 c1|kind=grown&seed=1&parts=villa*5:3,bridge*4:2,tower*5:30,castle*8:5&cut=6.4|0.4|1.1
 c3|kind=grown-palace&seed=3&cut=2.9|0.4|1.1
+r1|kind=grown&seed=1&parts=villa*5:3,bridge*4:2,tower*5:30,castle*8:5|0|0|0|great hall
+r2|kind=grown-palace&seed=3|0|0|0|library
+r3|kind=grown&seed=4|0|0|0|living room
+r4|kind=grown&seed=1&parts=castle*9:4|0|0|0|chapel
