@@ -41,6 +41,55 @@ fn every_style_meets_the_rules() {
     }
 }
 
+/// Every model says one of three things about its structure, and a model that
+/// was never calculated never claims to meet its rules.
+#[test]
+fn every_type_says_whether_it_stands() {
+    use vitruvian::bones::{FAILS, PICTURE, STANDS};
+    let mut pictures = Vec::new();
+    for e in catalogue::ENTRIES {
+        for seed in [1, 2] {
+            let ask = format!("kind={};seed={seed}", e.id);
+            let m = build(&ask);
+            let said = m.facts.iter().find(|f| f.0 == "Structure verdict").map_or(String::new(), |f| f.1.clone());
+            assert!(said.starts_with(STANDS) || said.starts_with(FAILS) || said.starts_with(PICTURE), "{ask} says nothing about its structure");
+            let status = m.facts.iter().find(|f| f.0 == "Status").map_or(String::new(), |f| f.1.clone());
+            assert!(!status.is_empty(), "{ask} has no status at all");
+            if said.starts_with(PICTURE) {
+                assert!(status.starts_with("A picture, not a building"), "{ask} was not calculated but says: {status}");
+                pictures.push(format!("{} ({})", e.id, e.group));
+            } else {
+                assert!(!status.starts_with("A picture"), "{ask} was calculated but says: {status}");
+                // A calculated building names what carries it.
+                assert!(m.facts.iter().any(|f| f.0 == "Structure"), "{ask} was calculated but says nothing of what carries it");
+            }
+            if said.starts_with(FAILS) {
+                assert!(status.starts_with("Concept only"), "{ask} fails its structure but says: {status}");
+            }
+        }
+    }
+    pictures.dedup();
+    println!("PICTURES {}: {}", pictures.len(), pictures.join(", "));
+}
+
+/// The bad example this rule has to catch: a cave lounge and a dream city
+/// used to pass for buildings that meet every rule, with no calculation of
+/// any kind behind them.
+#[test]
+fn a_model_without_a_calculation_is_a_picture() {
+    use vitruvian::bones::{PICTURE, STANDS};
+    for ask in ["kind=dream-city;seed=1", "kind=interior-cave;seed=1", "kind=room-merge;seed=1"] {
+        let m = build(ask);
+        let said = m.facts.iter().find(|f| f.0 == "Structure verdict").map_or(String::new(), |f| f.1.clone());
+        let status = m.facts.iter().find(|f| f.0 == "Status").map_or(String::new(), |f| f.1.clone());
+        println!("{ask}\n  verdict: {said}\n  status:  {status}");
+        // Either it was calculated and stands, or it owns up to being a picture.
+        assert!(said.starts_with(STANDS) || said.starts_with(PICTURE), "{ask}: {said}");
+        assert_eq!(said.starts_with(PICTURE), status.starts_with("A picture, not a building"), "{ask}: {status}");
+        assert!(!said.starts_with(PICTURE) || !status.starts_with("Meets all"), "{ask} meets all its rules without a calculation: {status}");
+    }
+}
+
 #[test]
 fn a_broken_rule_is_reported() {
     let mut m = vitruvian::model::Model::new();
@@ -191,7 +240,18 @@ fn stands(ask: &str, m: &vitruvian::model::Model) -> bool {
         }
     }
     let status = m.facts.iter().find(|f| f.0 == "Status").map_or("", |f| f.1.as_str());
-    assert!(whole != status.starts_with("Concept only"), "{ask} does not say what it is: {status}");
+    let said = m.facts.iter().find(|f| f.0 == "Structure verdict").map_or("", |f| f.1.as_str());
+    // Three things may be said, and one of them always is.
+    let picture = said.starts_with(vitruvian::bones::PICTURE);
+    assert!(said.starts_with(vitruvian::bones::STANDS) || said.starts_with(vitruvian::bones::FAILS) || picture, "{ask} says nothing about its structure: {said:?}");
+    if picture {
+        // What was never calculated is never called a building.
+        assert!(status.starts_with("A picture, not a building"), "{ask} was not calculated but says: {status}");
+        println!("PICTURE {ask}: {said}");
+    } else {
+        assert!(whole != status.starts_with("Concept only"), "{ask} does not say what it is: {status}");
+    }
+    assert!(whole || !status.starts_with("Meets all"), "{ask} claims to meet its rules: {status}");
     whole
 }
 

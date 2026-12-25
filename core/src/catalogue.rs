@@ -668,16 +668,32 @@ fn one(spec: &Spec) -> Option<Model> {
     None
 }
 
-/// Says whether a design meets every rule that was measured on it.
+/// Says whether a design meets every rule that was measured on it. A design
+/// whose structure was never calculated may not be called a building at all,
+/// however many other rules it keeps: it is then a picture, and says so.
 fn verdict(m: &mut Model) {
-    if m.checks.is_empty() {
-        return;
+    // Every model carries a verdict on its structure. One that reached this
+    // point without being calculated says that plainly.
+    if !m.facts.iter().any(|f| f.0 == "Structure verdict") {
+        bones::uncounted(m, "no structural calculation was run on this model");
     }
+    let said = m.facts.iter().find(|f| f.0 == "Structure verdict").map_or(String::new(), |f| f.1.clone());
+    let picture = said.starts_with(bones::PICTURE);
+    let why = said.rsplit(": ").next().unwrap_or("").to_string();
     let bad: Vec<&str> = m.checks.iter().filter(|c| c.failed > 0).map(|c| c.rule).collect();
-    let text = if bad.is_empty() {
-        format!("Meets all {} rules that could be measured on it. An engineer, an architect and the authority must still approve it", m.checks.len())
+    let rest = if m.checks.is_empty() {
+        "Nothing else on it could be measured either".to_string()
+    } else if bad.is_empty() {
+        format!("Its other {} measured rules are kept", m.checks.len())
     } else {
+        format!("{} of its {} other measured rules are not met ({})", bad.len(), m.checks.len(), bad.join(", "))
+    };
+    let text = if picture {
+        format!("A picture, not a building: the structure was not calculated ({}), so nothing here is known to stand. {}", why, rest)
+    } else if !bad.is_empty() {
         format!("Concept only, not to be built: {} of {} rules are not met ({})", bad.len(), m.checks.len(), bad.join(", "))
+    } else {
+        format!("Meets all {} rules that could be measured on it, and its structure was calculated and stands. An engineer, an architect and the authority must still approve it", m.checks.len())
     };
     m.fact("Status", text);
 }
@@ -1156,7 +1172,7 @@ fn structure(m: &mut Model, e: &Entry) {
     // A room without the building round it, and places off the Earth, have no
     // structure to follow.
     if e.group == "Interiors" || e.group == "Space" || e.id == "room-merge" {
-        m.fact("Structure", "Not calculated for a single room".to_string());
+        bones::uncounted(m, "it is a single room, or a place off the Earth, with no building round it to carry");
         return;
     }
     bones::stand(m, trade, light || old, alone);

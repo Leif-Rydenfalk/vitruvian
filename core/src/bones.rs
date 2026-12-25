@@ -14,6 +14,69 @@
 use crate::math::*;
 use crate::model::*;
 
+/// The three things that may be said about the structure of a model. Every
+/// model carries one of them as the fact "Structure verdict". Nothing else in
+/// the program may claim that a design meets its rules while the verdict is
+/// the third one.
+pub const STANDS: &str = "Calculated and stands";
+pub const FAILS: &str = "Calculated and fails";
+pub const PICTURE: &str = "Not calculated, therefore a picture and not a building";
+
+/// Sets a fact, in the place of one of the same name.
+fn only(m: &mut Model, key: &str, value: String) {
+    for f in m.facts.iter_mut() {
+        if f.0 == key {
+            f.1 = value;
+            return;
+        }
+    }
+    m.fact(key, value);
+}
+
+/// Says that the structure of this model was never calculated, and why. A
+/// model in that state is a picture: it may not be called a building and no
+/// rule of it may be called met.
+pub fn uncounted(m: &mut Model, why: &str) {
+    only(m, "Structure", format!("Not calculated: {}", why));
+    only(m, "Structure verdict", format!("{}: {}", PICTURE, why));
+}
+
+/// Reads the checks of the structure back and says plainly what they came to:
+/// how many places were measured, and for each rule that failed, what failed,
+/// in how many places, and by how much at the worst of them.
+fn told(m: &mut Model) {
+    let (mut tested, mut failed) = (0, 0);
+    let mut bad: Vec<String> = Vec::new();
+    for c in m.checks.iter() {
+        if !c.rule.starts_with("struct.") {
+            continue;
+        }
+        tested += c.tested;
+        failed += c.failed;
+        if c.failed == 0 {
+            continue;
+        }
+        let r = crate::rules::rule(c.rule);
+        // How far the worst place is past its limit, as a factor.
+        let over = if r.low { c.worst / max(size(r.bound), 1e-9) } else { max(size(r.bound), 1e-9) / max(c.worst, 1e-9) };
+        bad.push(format!("{} in {} of {} places, worst {} times its limit", c.rule.trim_start_matches("struct."), c.failed, c.tested, tidy(over)));
+    }
+    if tested == 0 {
+        uncounted(m, "no floor, wall, column or footing of it could be measured");
+        return;
+    }
+    if failed == 0 {
+        only(m, "Structure verdict", format!("{}: {} places measured, every one inside its limit", STANDS, tested));
+        return;
+    }
+    let place = m.facts.iter().find(|f| f.0 == "Structure unsolved").map(|f| f.1.clone());
+    let mut text = format!("{}: {}", FAILS, bad.join("; "));
+    if let Some(p) = place {
+        text.push_str(&format!(". Where: {}", p));
+    }
+    only(m, "Structure verdict", text);
+}
+
 /// One member that the building needs.
 pub struct Member {
     pub storey: i32,
@@ -993,6 +1056,7 @@ struct Report {
 /// terraces of their own are taken one by one.
 pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
     if m.spaces.is_empty() || m.plan.is_empty() {
+        uncounted(m, if m.spaces.is_empty() { "it has no rooms to load" } else { "it has no walls or columns in its plan" });
         return;
     }
     let mut sites: Vec<usize> = Vec::new();
@@ -1023,7 +1087,7 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
         all.faults.extend(r.faults);
     }
     if all.ground.is_empty() {
-        m.fact("Structure", "Not calculated: this building has no walls or columns in its plan".to_string());
+        uncounted(m, "no wall and no column of it reaches the ground");
         return;
     }
     let mut text = String::new();
@@ -1042,6 +1106,7 @@ pub fn stand(m: &mut Model, trade: Trade, home: bool, alone: bool) {
     if !all.faults.is_empty() {
         m.fact("Structure unsolved", all.faults.join("; "));
     }
+    told(m);
 }
 
 fn single(m: &mut Model, trade: Trade, home: bool, alone: bool, part: Option<usize>) -> Option<Report> {

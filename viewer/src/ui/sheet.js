@@ -149,11 +149,14 @@ export function initSheet(app) {
     const tested = model.checks.reduce((n, c) => n + c.tested, 0)
     const seen = Number(/finds (\d+) fault/.exec(fact('Status') ?? '')?.[1] ?? 0)
     const unmet = (model.asked ?? []).filter(a => !a.ok).length
+    // A model whose structure was never calculated is a picture, and says so
+    // before it says anything about rules it happens to keep.
+    const picture = (fact('Structure verdict') ?? '').startsWith('Not calculated')
     const stamp = el('button', {
       type: 'button',
-      className: `stamp${failed || unmet || seen ? ' bad' : ''}`,
+      className: `stamp${failed || unmet || seen || picture ? ' bad' : ''}`,
       onclick: () => show('rules'),
-    }, unmet ? `${count(unmet)} of yours unmet` : failed ? `concept, ${count(failed)} of ${count(tested)} fail` : seen ? `concept, ${count(seen)} faults seen` : tested ? `all ${count(tested)} pass` : 'none to check')
+    }, picture ? 'a picture, not calculated' : unmet ? `${count(unmet)} of yours unmet` : failed ? `concept, ${count(failed)} of ${count(tested)} fail` : seen ? `concept, ${count(seen)} faults seen` : tested ? `all ${count(tested)} pass` : 'none to check')
     const cells = [cell('Type', app.entry.name), cell('Seed', String(app.spec.seed))]
     const size = SIZE.find(n => fact(n))
     if (size) cells.push(cell(size, fact(size)))

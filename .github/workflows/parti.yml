@@ -14,38 +14,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal && rustup default stable && mkdir -p out
-      - run: set -o pipefail && cargo run --release -p vitruvian --example dream 120 2>&1 | tee out/dream.txt
-        shell: bash
-      - run: timeout 900 cargo run --release -p vitruvian --example crank 2>&1 | tee out/crank.txt || true
+      - run: set -o pipefail && cargo run --release -p vitruvian --example verdicts 2 2>&1 | tee out/verdicts.txt
         shell: bash
       - run: |
-          cargo run --release -p vitruvian -- rules > out/rules.md 2>/dev/null
-          cargo run --release -p vitruvian -- moves > out/moves.md 2>/dev/null
-          cargo test --release -p vitruvian 2>&1 | grep -E "^test |test result|panicked|breaks|^error" | cut -c1-300 | tail -80 | tee out/test.txt
-        shell: bash
-      - run: set -o pipefail && cargo run --release -p vitruvian --example villas 1 33 grown 2>&1 | tee out/grown.txt && cargo run --release -p vitruvian --example villas 1 9 grown-steps 2>&1 | tee out/steps.txt && cargo run --release -p vitruvian --example villas 1 9 grown-palace 2>&1 | tee out/palace.txt && cargo run --release -p vitruvian --example villas 1 161 2>&1 | tee out/villas.txt
+          cargo test --release -p vitruvian 2>&1 | grep -E "^test |test result|panicked|breaks|^error|PICTURE|verdict:|status:" | cut -c1-320 | tail -120 | tee out/test.txt
         shell: bash
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: plans, path: out }
-  shots:
-    runs-on: ubuntu-latest
-    env: { CARGO_PROFILE_RELEASE_LTO: "false", CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16" }
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with: { node-version: 24 }
-      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
-      - run: cargo build --release -p vitruvian-wasm --target wasm32-unknown-unknown
-      - working-directory: viewer
-        run: mkdir -p public && cp ../target/wasm32-unknown-unknown/release/vitruvian_wasm.wasm public/core.wasm && npm install --no-audit --no-fund && npm run build
-      - run: |
-          npm i --no-save --no-audit playwright && npx playwright install --with-deps chromium >/dev/null
-          (cd viewer/dist && python3 -m http.server 4173 >/dev/null 2>&1 & sleep 1)
-          timeout 1500 node scripts/shots.mjs http://localhost:4173/ scripts/shots.txt out && cat out/log.txt
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: shots, path: out }
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: site, path: viewer/dist }

@@ -205,7 +205,7 @@ export function initRules(app) {
     const mine = []
     const fact = n => model?.facts.find(f => f[0] === n)?.[1]
     if (fact('Status')) mine.push(el('p', { className: 'note' }, `${fact('Status')}.`))
-    for (const [name, title] of [['Structure', 'What carries it'], ['Foundation', 'Foundation'], ['Mended', 'Changed so that it stands'], ['Inspector', 'Inspector'], ['Structure unsolved', 'What does not stand']]) {
+    for (const [name, title] of [['Structure verdict', 'Does it stand'], ['Structure', 'What carries it'], ['Foundation', 'Foundation'], ['Mended', 'Changed so that it stands'], ['Inspector', 'Inspector'], ['Structure unsolved', 'What does not stand']]) {
       if (fact(name)) mine.push(el('p', { className: 'note' }, el('b', {}, `${title}: `), fact(name)))
     }
     const failing = here.filter(r => got[r.id].failed > 0)
