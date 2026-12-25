@@ -26,6 +26,16 @@ fn main() {
                 println!("  FAIL {} {}/{}", rules::rule(c.rule).id, c.failed, c.tested);
                 *all.entry(format!("rule {}", c.rule)).or_default() += 1;
             }
+            for x in m.facts.iter().filter(|x| matches!(x.0.as_ref(), "Rooms short of daylight" | "Structure unsolved" | "Doors above the ground")) {
+                println!("  {}: {}", x.0, x.1.chars().take(500).collect::<String>());
+            }
+            if m.checks.iter().any(|c| c.rule == "exit.count" && c.failed > 0) {
+                for f in 0..m.storeys.len() {
+                    let on = |s: &&vitruvian::model::Space| s.storey == f as i32;
+                    let people: f64 = m.spaces.iter().filter(on).filter(|s| s.load > 0.0).map(|s| (s.area / s.load).ceil()).sum();
+                    println!("  storey {f}: {people} people, {} stairs that lead out", m.spaces.iter().filter(on).filter(|s| s.exit).count());
+                }
+            }
             let mut seen: BTreeMap<String, (usize, String)> = BTreeMap::new();
             for f in inspect::inspect(&m).findings.iter() {
                 let e = seen.entry(f.id.to_string()).or_insert((0, format!("storey {} {}: {}", f.storey, f.place, f.text)));

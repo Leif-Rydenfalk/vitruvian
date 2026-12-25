@@ -1861,6 +1861,24 @@ pub fn fireplace(m: &mut Model, f: &Feel, look: Look, h: f64, rich: f64, rng: &m
     if rich > 0.45 {
         m.cube(if old_look { f.wood } else { stone }, -0.07, 0.0, shelf - 0.04, w + 0.07, d + 0.08, shelf);
     }
+    // What burns in the grate is part of the fireplace it lies in.
+    let hearth_z = 0.035;
+    if old_look {
+        for i in 0..4 {
+            let x = lerp(o0 + 0.14, o1 - 0.34, i as f64 / 3.0);
+            m.bar(Mat::DarkTimber, p3(x, 0.14, hearth_z + 0.05 * (i % 2) as f64), p3(x + 0.24, 0.34, hearth_z + 0.04), 0.075, 0.075);
+        }
+    } else {
+        m.cube(Mat::DarkMetal, o0 + 0.06, 0.06, hearth_z, o1 - 0.06, 0.3, hearth_z + 0.06);
+        for i in 0..5 {
+            let x = lerp(o0 + 0.1, o1 - 0.1, i as f64 / 4.0);
+            m.bar(Mat::DarkTimber, p3(x, 0.1, hearth_z + 0.06), p3(x + 0.1, 0.3, hearth_z + 0.14), 0.06, 0.06);
+        }
+    }
+    for i in 0..5 {
+        let x = lerp(o0 + 0.15, o1 - 0.15, i as f64 / 4.0);
+        m.lathe(Mat::AmberLight, x, 0.2, &[(0.0, hearth_z + 0.08), (0.05, hearth_z + 0.17), (0.022, hearth_z + 0.3), (0.0, hearth_z + 0.4 + 0.06 * (i % 2) as f64)], 8, 0.0, TAU, 1);
+    }
     // The breast above, and a mirror or a picture over the shelf.
     let top = shelf + 0.055;
     if old_look {
@@ -1879,37 +1897,18 @@ pub fn fireplace(m: &mut Model, f: &Feel, look: Look, h: f64, rich: f64, rng: &m
             }
         }
     }
-    // What is in the grate, and the irons beside it.
-    m.el(Kind::Furniture, "fire");
-    let hearth_z = 0.035;
-    if old_look {
-        for i in 0..4 {
-            let x = lerp(o0 + 0.14, o1 - 0.34, i as f64 / 3.0);
-            m.bar(Mat::DarkTimber, p3(x, 0.14, hearth_z + 0.05 * (i % 2) as f64), p3(x + 0.24, 0.34, hearth_z + 0.04), 0.075, 0.075);
-        }
-    } else {
-        m.cube(Mat::DarkMetal, o0 + 0.06, 0.06, hearth_z, o1 - 0.06, 0.3, hearth_z + 0.06);
-        for i in 0..5 {
-            let x = lerp(o0 + 0.1, o1 - 0.1, i as f64 / 4.0);
-            m.bar(Mat::DarkTimber, p3(x, 0.1, hearth_z + 0.06), p3(x + 0.1, 0.3, hearth_z + 0.14), 0.06, 0.06);
-        }
-    }
-    for i in 0..5 {
-        let x = lerp(o0 + 0.15, o1 - 0.15, i as f64 / 4.0);
-        m.lathe(Mat::AmberLight, x, 0.2, &[(0.0, hearth_z + 0.08), (0.05, hearth_z + 0.17), (0.022, hearth_z + 0.3), (0.0, hearth_z + 0.4 + 0.06 * (i % 2) as f64)], 8, 0.0, TAU, 1);
-    }
-    // Fire irons and a basket of logs.
+    // Fire irons and a basket of logs, on the hearth before the jambs.
     m.el(Kind::Furniture, "fire irons");
     for i in 0..3 {
-        let x = w + 0.2 + i as f64 * 0.055;
+        let x = w - 0.33 + i as f64 * 0.055;
         m.bar(f.metal, p3(x, d + 0.2, 0.04), p3(x, d + 0.2, 0.72), 0.014, 0.014);
     }
-    m.lathe(f.metal, w + 0.28, d + 0.2, &[(0.0, 0.03), (0.07, 0.04), (0.06, 0.07), (0.02, 0.1), (0.02, 0.76), (0.035, 0.8)], 8, 0.0, TAU, 1);
+    m.lathe(f.metal, w - 0.25, d + 0.2, &[(0.0, 0.03), (0.07, 0.04), (0.06, 0.07), (0.02, 0.1), (0.02, 0.76), (0.035, 0.8)], 8, 0.0, TAU, 1);
     m.el(Kind::Furniture, "log basket");
-    m.lathe(f.wood, -0.3, d + 0.2, &[(0.0, 0.03), (0.2, 0.04), (0.24, 0.34), (0.22, 0.34), (0.18, 0.06)], 12, 0.0, TAU, 1);
+    m.lathe(f.wood, 0.24, d + 0.2, &[(0.0, 0.03), (0.2, 0.04), (0.24, 0.34), (0.22, 0.34), (0.18, 0.06)], 12, 0.0, TAU, 1);
     for i in 0..4 {
         let a = i as f64 * 1.6;
-        m.bar(Mat::DarkTimber, p3(-0.3 + 0.12 * cos(a), d + 0.1, 0.3), p3(-0.3 + 0.12 * cos(a), d + 0.32, 0.36), 0.06, 0.06);
+        m.bar(Mat::DarkTimber, p3(0.24 + 0.12 * cos(a), d + 0.1, 0.3), p3(0.24 + 0.12 * cos(a), d + 0.32, 0.36), 0.06, 0.06);
     }
     // On the shelf: candlesticks, a clock, a vase.
     m.el(Kind::Furniture, "mantelpiece");

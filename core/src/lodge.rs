@@ -274,7 +274,11 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
         } else {
             cells.push(Cell { r, f, name: "", id: 0, ways: Vec::new(), at: (0, 0, 0) });
         }
-        // The largest room gets the first purpose of the floor.
+        // The first purpose of the floor goes to the largest room with enough
+        // daylight, if one is not much smaller than the largest of all. After
+        // that the rooms take the list by size, and what people live in is
+        // passed over where the wall lets in too little light: a store or a
+        // pantry goes there, as in any house with thick walls.
         let list: &[&str] = match use_ {
             Use::Tower => TOWER[if f + 1 == n && f > 1 { 3 } else { min(f as f64, 2.0) as usize }],
             Use::Hall => HALL[min(f as f64, 3.0) as usize],
@@ -283,16 +287,43 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
             Use::Chapel => &["chapel"],
         };
         let size = |c: &Cell| (c.r[2] - c.r[0]) * (c.r[3] - c.r[1]);
-        for k in 0..cells.len() - first {
-            let mut best = first;
-            let mut most = -1.0;
-            for i in first..cells.len() {
-                if cells[i].name.is_empty() && size(&cells[i]) > most + 1e-6 {
-                    most = size(&cells[i]);
-                    best = i;
+        let fit = |c: &Cell| {
+            let side = min(c.r[2] - c.r[0], c.r[3] - c.r[1]);
+            side > 2.14 && size(c) > 6.6 && lights(s, fl, &c.r).1 > size(c) * 0.081
+        };
+        let mut order: Vec<usize> = (first..cells.len()).collect();
+        // Sorted by hand, because the dialect sorts no floats.
+        for a in 1..order.len() {
+            let mut b = a;
+            while b > 0 && size(&cells[order[b]]) > size(&cells[order[b - 1]]) + 1e-6 {
+                order.swap(b - 1, b);
+                b -= 1;
+            }
+        }
+        let most = size(&cells[order[0]]);
+        let mut lead = 0;
+        for (x, i) in order.iter().enumerate() {
+            if fit(&cells[*i]) && size(&cells[*i]) > most * 0.6 {
+                lead = x;
+                break;
+            }
+        }
+        let i = order.remove(lead);
+        order.insert(0, i);
+        let mut used = vec![0usize; list.len()];
+        for (x, i) in order.iter().enumerate() {
+            let light = x == 0 || fit(&cells[*i]);
+            // The purpose used least so far, the earliest on the list first.
+            let mut best = (usize::MAX, 0);
+            for (y, name) in list.iter().enumerate() {
+                if (light || !lived(name)) && used[y] < best.0 {
+                    best = (used[y], y);
                 }
             }
-            cells[best].name = list[k % list.len()];
+            cells[*i].name = if best.0 == usize::MAX { "store" } else { list[best.1] };
+            if best.0 < usize::MAX {
+                used[best.1] += 1;
+            }
         }
         for c in cells[first..].iter_mut() {
             let q = c.r;
