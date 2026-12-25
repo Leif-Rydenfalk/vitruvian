@@ -87,6 +87,18 @@ pub struct Form {
     phase: f64,
 }
 
+/// How high a room should be. Palladio takes one of three means of the width and the length, or the width itself; here it
+/// is measured against what the kind of place feels right at, and against `most`, what there is room for. One in four is
+/// kept low on purpose, so that the next one is felt.
+pub fn height(r: &Inside, width: f64, depth: f64, most: f64, rng: &mut Rng) -> f64 {
+    let (lo, hi) = crate::insides::FAMILIES[r.family].2;
+    let lo = lo.max(2.6).min(most);
+    let (a, b) = (width.min(depth), width.max(depth));
+    if rng.chance(0.25) { return rng.range(lo, (lo * 1.35).min(most).max(lo)) }
+    let mean = match rng.below(4) { 0 => (a + b) * 0.5, 1 => sqrt(a * b), 2 => 2.0 * a * b / (a + b), _ => a };
+    (mean * rng.range(0.55, 1.0)).min(hi.max(lo * 1.7)).min(most).max(lo)
+}
+
 impl Form {
     pub fn flat(s: &Site) -> Form { Form { cover: Flat, outline: Outline::Square, spring: s.height, corner: [[0.0; 2]; 4], bays: [1, 1], w: s.width, d: s.depth, h: s.height, phase: 0.0 } }
 

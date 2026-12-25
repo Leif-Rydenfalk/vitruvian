@@ -131,3 +131,15 @@ fn solid(q: &vitruvian::venue::Part, x: f64, y: f64, z: f64) -> bool {
         _ => true,
     }
 }
+
+#[test]
+fn rooms_are_as_high_as_they_are_wide_or_low_on_purpose() {
+    let mut rng = vitruvian::math::Rng::new(9);
+    for i in INSIDES.iter() {
+        let mut all = vec![];
+        for _ in 0..60 { let h = vitruvian::form::height(i, 22.0, 34.0, 20.0, &mut rng); assert!((2.6..=20.0).contains(&h), "{} {h}", i.id); all.push(h) }
+        let (lo, hi) = all.iter().fold((99.0f64, 0.0f64), |m, h| (m.0.min(*h), m.1.max(*h)));
+        assert!(hi > lo * 1.2, "{}: always {lo:.1} to {hi:.1} m", i.id);
+        assert!(vitruvian::form::height(i, 4.0, 5.0, 3.0, &mut rng) <= 3.0);
+    }
+}
