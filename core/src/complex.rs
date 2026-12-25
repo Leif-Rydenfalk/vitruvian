@@ -3472,7 +3472,8 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
         // The plots of a village, a farm, a playground or a market hall.
         let clear_high = pl.levels[h.t].z + pl.levels[h.t].h - h.truss - z;
         let mut homes: Vec<Nested> = Vec::new();
-        for (n, plot) in plots.iter().filter(|o| o.0 == i && !m.bare).enumerate() {
+        let bare = m.bare;
+        for (n, plot) in plots.iter().filter(|o| o.0 == i && !bare).enumerate() {
             let (at, half, turn) = (plot.1, plot.2, plot.3);
             let use_ = uses[i];
             if use_ == 1 && half.x > 4.0 && half.y > 3.4 {
