@@ -485,7 +485,7 @@ pub fn guard(m: &mut Model, k: &Kin, a: V2, b: V2, z: f64, fall: f64, style: usi
                 let c = if i % 4 == 0 { k.bright[0] } else { k.panel };
                 m.block(c, &l, u - 0.016, u + 0.016, -0.016, 0.016, z + low, z + high - 0.07);
             }
-            m.check("play.trap.head", if l.l / n as f64 < 3.5 * IN { 1.0 } else { 0.0 }, 1.0, false);
+            m.check("play.trap.head", if (l.l / n as f64) < 3.5 * IN { 1.0 } else { 0.0 }, 1.0, false);
         }
         // A panel with portholes, each wider than a head.
         1 => {
@@ -511,7 +511,7 @@ pub fn guard(m: &mut Model, k: &Kin, a: V2, b: V2, z: f64, fall: f64, style: usi
                 let zz = z + low + (high - low - 0.07) * j as f64 / rows as f64;
                 m.limb(k.rope, l.at(0.0, 0.0, zz), l.at(l.l, 0.0, zz), 0.009, 0.009, 3);
             }
-            m.check("play.trap.head", if l.l / n as f64 >= 9.0 * IN { 1.0 } else { 0.0 }, 1.0, false);
+            m.check("play.trap.head", if (l.l / n as f64) >= 9.0 * IN { 1.0 } else { 0.0 }, 1.0, false);
         }
     }
     for u in [0.0, l.l] {
@@ -1792,7 +1792,8 @@ mod tests {
             let mut r = Rng::new(seed);
             let mut seen: Vec<u64> = Vec::new();
             for _ in 0..8 {
-                let s = swing_plan(r.below(6), 2, &mut r);
+                let form = r.below(6);
+                let s = swing_plan(form, 2, &mut r);
                 assert!(!seen.contains(&s.print), "two swings alike at seed {}", seed);
                 seen.push(s.print);
             }
