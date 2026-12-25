@@ -1105,7 +1105,7 @@ struct Want {
 /// stalling the light rider and running the heavy rider past the limit.
 pub fn march(
     from: V3, head: f64, end_z: f64, k: &Kindly, lim: &Lim,
-    plan: &Plan, step: f64, rng: &mut Rng,
+    plan: &Plan, step: f64, sight: Option<&dyn Fn(V3) -> bool>, rng: &mut Rng,
 ) -> (Vec<V3>, Vec<f64>, Vec<usize>) {
     let mass_l = LIGHT.mass * k.riders + k.craft;
     let mass_h = HEAVY.mass * k.riders + k.craft;
@@ -1188,6 +1188,41 @@ pub fn march(
         } else {
             None
         };
+        // --- and what stands in the way --------------------------------
+        // In a building the line looks a few metres ahead. Where it would
+        // meet steel, a wall, the roof or itself, it takes the nearest
+        // heading that is open, as whoever lays it out would do.
+        let mut dodge: Option<f64> = None;
+        if let Some(open) = sight {
+            let gap = k.stack() + step * 0.5;
+            let past = out.len().saturating_sub((9.0 / step) as usize);
+            let see = |h: f64| -> f64 {
+                let mut far = 0.0;
+                for i in 1..6 {
+                    let d = i as f64 * 1.5;
+                    let q = p3(at.x + cos(h) * d, at.y + sin(h) * d, at.z - s * d);
+                    if !open(q) || out[..past].iter().any(|o| len(sub(*o, q)) < gap) {
+                        break;
+                    }
+                    far = d;
+                }
+                far
+            };
+            if gone > 2.5 && see(a) < 7.4 {
+                let hand = if c < 0.0 { -1.0 } else { 1.0 };
+                let mut most = -1.0e9;
+                for turn in [0.0, 0.3, 0.6, 0.95, 1.35, 1.8, 2.4] {
+                    for side in [hand, -hand] {
+                        let q = see(a + side * turn) - turn * 1.1 - if side == hand { 0.0 } else { 0.9 };
+                        if q > most {
+                            most = q;
+                            dodge = Some(a + side * turn);
+                        }
+                    }
+                }
+            }
+        }
+        let steer = if dodge.is_some() { dodge } else { steer };
         if tailing >= 0.0 {
             // The last stretch runs out straight: a flume that is still
             // turning as it reaches the water cannot be climbed out of, and
@@ -1203,8 +1238,8 @@ pub fn march(
             while d < -PI {
                 d += TAU;
             }
-            let push = if aim_now.is_some() { 0.9 } else { 0.7 };
-            want = lerp(want, limit(d * 0.40, -1.0, 1.0) * c_max, push);
+            let push = if dodge.is_some() { 1.0 } else if aim_now.is_some() { 0.9 } else { 0.7 };
+            want = lerp(want, limit(d * if dodge.is_some() { 1.6 } else { 0.40 }, -1.0, 1.0) * c_max, push);
         }
         c = limit(limit(want, -c_max, c_max), c - dc, c + dc);
         // --- the slope ------------------------------------------------
@@ -1540,6 +1575,16 @@ pub struct Tally {
 
 impl Tally {
     /// What the nearest miss looked like, in words.
+    /// What the lines were lost to, in words.
+    pub fn losses(&self) -> String {
+        let mut said = Vec::new();
+        for i in 0..14 {
+            if self.lost[i] > 0 {
+                said.push(format!("{} {}", self.lost[i], why(i)));
+            }
+        }
+        said.join(", ")
+    }
     pub fn miss(&self) -> String {
         format!("nearest miss: {} g, {} m/s, {} g sideways, {} of the way down a line of {} m",
             (self.near_force * 100.0).floor() / 100.0,
@@ -1582,6 +1627,8 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
         return (None, t);
     }
     let mut good = 0;
+    let near0 = ask.hold + k.wide();
+    let open = |q: V3| len(p3(q.x - ask.from.x, q.y - ask.from.y, 0.0)) < near0 || claim.free(q, env, who);
     for _ in 0..tries {
         if good >= 10 {
             break;
@@ -1594,7 +1641,7 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
             walls: ask.walls,
             aim: ask.aim,
         };
-        let (at, bank, mark) = march(ask.from, ask.head, end_z, &k, &lim, &plan, step, rng);
+        let (at, bank, mark) = march(ask.from, ask.head, end_z, &k, &lim, &plan, step, if ask.walls.is_some() { Some(&open) } else { None }, rng);
         if at.len() < 10 {
             t.lost[1] += 1;
             continue;
@@ -2692,7 +2739,7 @@ pub fn start_tub(m: &mut Model, at: V3, head: f64, k: &Kindly, lanes: usize, dec
     m.drum(if go { Mat::DarkMetal } else { Mat::AmberLight }, tx.x, tx.y, 0.085, deck + 2.10, deck + 2.26, 10);
     // Where the attendant stands, and sees both the queue and the mouth.
     m.el(Kind::Furniture, "attendant's place");
-    let ax = l.flat(l.l - 1.9, -(w + 1.3));
+    let ax = l.flat(l.l - 1.9, -(w + 0.68));
     m.cube(lk.deck, ax.x - 0.45, ax.y - 0.45, deck, ax.x + 0.45, ax.y + 0.45, deck + 0.14);
     m.spot("attendant", p2(ax.x, ax.y), p2(at.x, at.y));
     // A raft slide needs its rafts brought up and somewhere to stack them.

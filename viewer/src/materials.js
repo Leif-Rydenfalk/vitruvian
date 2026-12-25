@@ -12,7 +12,7 @@ const LOOK = {
   'aqua fibreglass': { roughness: 0.22, metalness: 0.02 }, 'lagoon fibreglass': { roughness: 0.22, metalness: 0.02 },
   'citrus fibreglass': { roughness: 0.22, metalness: 0.02 }, 'coral fibreglass': { roughness: 0.22, metalness: 0.02 },
   'violet fibreglass': { roughness: 0.22, metalness: 0.02 }, 'lime fibreglass': { roughness: 0.22, metalness: 0.02 },
-  'white fibreglass': { roughness: 0.24, metalness: 0.02 }, 'pool tile': { roughness: 0.18, metalness: 0.02 }, 'wet deck': { roughness: 0.72 },
+  'white fibreglass': { roughness: 0.24, metalness: 0.02 }, 'pool tile': { roughness: 0.18, metalness: 0.02 }, 'wet deck': { roughness: 1 },
   // Molten rock gives light; wet stone keeps a sheen; moss takes both away.
   lava: { glow: 4.5, roughness: 0.62 }, 'wet stone': { roughness: 0.34, metalness: 0.04 }, moss: { roughness: 1 },
 }

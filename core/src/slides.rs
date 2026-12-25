@@ -2572,7 +2572,7 @@ pub fn whole(m: &mut Model, size: f64, roofed: bool, rng: &mut Rng) -> f64 {
     let band = 19.0 + 4.0 * size;
     let people = ((wave_area + act_area) / 2.2 + (river_area + kid_area) / 2.8) as usize;
     let visitors = (people as f64 * 1.9) as usize;
-    let front = front_of_house(m, -hw + 1.0, -hd + 0.6, w - 2.0, band, people, &lk, rng);
+    let front = front_of_house(m, -hw + 1.0, -hd + 0.6, w - 2.0, band, people, &[], &lk, rng);
     // The plant room, in the corner behind the wave chamber.
     let flow = rides.flow + (wave_area * deep_wave * 1.3 + river_area * river_d + act_area * 1.4 + kid_area * 0.4) / 6.0 / 3.6;
     plant_room(m, hw + 2.5, hd - 16.0, 18.0 * size, 11.0, flow, &lk, rng);
@@ -2874,7 +2874,7 @@ fn room_box(m: &mut Model, r: [f64; 4], z: f64, h: f64, t: f64, name: &str, load
 /// wide as the people it serves, the changing rooms with their cubicles and
 /// lockers, the toilets, the showers that stand between the changing rooms
 /// and the deck, and somewhere to eat.
-pub fn front_of_house(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people: usize, lk: &Look, rng: &mut Rng) -> String {
+pub fn front_of_house(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people: usize, posts: &[f64], lk: &Look, rng: &mut Rng) -> String {
     // IBC 1005.3: a level way out is 5.1 mm a person, never under 1.118 m.
     let cw = max(max(people as f64 * 0.0051, 1.118), 2.8);
     m.check("park.escape", cw / max(people as f64, 1.0), 0.0051, false);
@@ -2911,7 +2911,7 @@ pub fn front_of_house(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people
         let mut gx = if bankn == 0 { x0 + 1.6 } else { x0 + w * 0.5 + lane };
         let stop = if bankn == 0 { x0 + w * 0.5 - lane } else { x0 + w - 1.6 };
         while made < gates && gx + 0.9 < stop {
-            gx += gate(m, gx, y0 + hall_d * 0.52, 0.0, made == 0, lk, rng);
+            gx += gate(m, gx, y0 + hall_d * 0.52, 0.0, made == 0, lk, rng) + 0.42;
             made += 1;
         }
     }
@@ -2926,7 +2926,14 @@ pub fn front_of_house(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people
         let r = [x, rooms_y, x + ww, y0 + band];
         let mut doors = vec![(0usize, ww * 0.5, cw * 0.6, cor)];
         if i == 0 || i == 1 || i == 5 {
-            doors.push((2, ww * 0.5, 1.8, OUTSIDE));
+            // The door to the deck stands between two posts of the hall.
+            let mut u = ww * 0.5;
+            for q in posts.iter() {
+                if abs(x + ww - u - *q) < 1.7 {
+                    u = x + ww - (*q + 1.75);
+                }
+            }
+            doors.push((2, limit(u, 1.3, ww - 1.3), 1.8, OUTSIDE));
         }
         // Each room draws its own west wall; only the last one draws an east
         // wall, so that the row is closed at both ends and nowhere twice.

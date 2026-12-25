@@ -176,6 +176,12 @@ const RECIPES = {
     const e = step(0.002, 0.007, d)
     return [e * 0.006 + 0.0016 * n, tone(c, (0.68 + 0.18 * id + 0.24 * n) * mix(0.42, 1, e)), 0.92]
   }],
+  // Ribbed deck tiles, 300 by 300, as they are laid round a pool.
+  'wet deck': [1.2, 1.2, 1024, (x, y, c) => {
+    const [d, id] = bond(x, y, 1.2, 1.2, 4, 4, 0), e = step(0.0012, 0.0034, d), n = fbm(x, y, 10, 10, 3, 4)
+    const rib = 0.5 + 0.5 * Math.cos(x * 2 * Math.PI * 80)
+    return [e * (0.0016 + 0.0006 * rib), tone(c, (0.66 + 0.1 * id + 0.12 * n + 0.04 * rib) * mix(0.62, 1, e)), mix(0.9, 0.5, e)]
+  }],
   'wall tile': [0.8, 0.8, 512, (x, y, c) => {
     const [d, id] = bond(x, y, 0.8, 0.8, 4, 4, 0), e = step(0.001, 0.0028, d)
     return [e * 0.002, tone(c, (0.95 + 0.05 * id) * mix(0.7, 1, e)), mix(0.9, 0.1, e)]

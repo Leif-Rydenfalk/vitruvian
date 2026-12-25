@@ -70,7 +70,7 @@ pub const MATS: [(Mat, &str, u32); 76] = [
     (Mat::Citrus, "citrus fibreglass", 0xf0bb1c), (Mat::Coral, "coral fibreglass", 0xe6512c),
     (Mat::Violet, "violet fibreglass", 0x7a4bab), (Mat::Lime, "lime fibreglass", 0x6cbd40),
     (Mat::ShellWhite, "white fibreglass", 0xedf1f2),
-    (Mat::WetDeck, "wet deck", 0xcfd3cd), (Mat::PoolTile, "pool tile", 0x2f90b5),
+    (Mat::WetDeck, "wet deck", 0xc3b8a6), (Mat::PoolTile, "pool tile", 0x2f90b5),
     (Mat::Pool, "pool water", 0x2fb3cf),
 ];
 

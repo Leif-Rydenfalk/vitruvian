@@ -125,7 +125,9 @@ pub struct Hall {
     pub post: [Sect; 3],
     pub pad: [(f64, f64); 3],
     pub rod: f64,
-    pub used: [f64; 5],
+    /// The posts and rails that hold the glass of a gable against the wind.
+    pub wind: [Sect; 2],
+    pub used: [f64; 7],
     pub sums: String,
 }
 
@@ -220,20 +222,31 @@ pub fn frame(rng: &mut Rng, size: f64) -> (Hall, Vec<String>) {
             let diag = root(bay * bay + low * low) / bay;
             let area = push * diag / FY;
             let rod = ceil(max(root(area * 4.0 / PI), 0.024) * 250.0) / 250.0;
-            let used = [p.1, a.1, b.1, max(post[0].1, max(post[1].1, post[2].1)), area / (PI * rod * rod / 4.0)];
+            // The glass of a gable is up to twelve metres tall. It hangs on
+            // posts that stand from floor to roof, never more than four and a
+            // half metres apart, with a rail between them every three metres.
+            let (wp, wr) = match (beam_for(ridge, 1.5 * WIND * 4.5, WIND * 4.5, 200.0), beam_for(4.5, 1.5 * WIND * 3.0, WIND * 3.0, 200.0)) {
+                (Some(x), Some(y)) => (x, y),
+                _ => {
+                    glass *= 0.94;
+                    gave.push(format!("the glass span came down to {:.1} m, so that the gable is lower", glass));
+                    continue;
+                }
+            };
+            let used = [p.1, a.1, b.1, max(post[0].1, max(post[1].1, post[2].1)), area / (PI * rod * rod / 4.0), wp.1, wr.1];
             let sums = format!(
                 "Calculated. Loads: snow {:.2}, glass roof {:.2}, metal roof {:.2} kN/m2, wind {:.2} kN/m2 on the walls, with 1.35 and 1.5 on them (EN 1990). \
                  Purlins {} every {:.1} m over {:.1} m, {:.0} percent used. Rafters {} over {:.1} m under metal ({:.0} percent) and {} over {:.1} m under glass ({:.0} percent), sag under span/250. \
                  Posts {} at the changing rooms, {} at the ridge with {:.0} kN, {} at the glass, fixed at the foot against {:.1} kN/m of wind ({:.0} percent). \
-                 Pads {:.1}, {:.1} and {:.1} m square. Two crossed rods of {:.0} mm in the braced bays ({:.0} percent). S355 steel; section values are the usual tabulated ones, not re-read. \
+                 Pads {:.1}, {:.1} and {:.1} m square. Two crossed rods of {:.0} mm in the braced bays ({:.0} percent). The gables hang on posts {} every 4.5 m at most ({:.0} percent) and rails {} every 3 m ({:.0} percent). S355 steel; section values are the usual tabulated ones, not re-read. \
                  Not calculated: joints, glass, fire, drifted snow, uplift, heat movement",
                 SNOW, dead[1], dead[0], WIND, p.0 .0, gap, bay, p.1 * 100.0, a.0 .0, slope[0], a.1 * 100.0, b.0 .0, slope[1], b.1 * 100.0,
-                post[0].0 .0, post[1].0 .0, load[1], post[2].0 .0, gust, used[3] * 100.0, pad[0].0, pad[1].0, pad[2].0, rod * 1000.0, used[4] * 100.0
+                post[0].0 .0, post[1].0 .0, load[1], post[2].0 .0, gust, used[3] * 100.0, pad[0].0, pad[1].0, pad[2].0, rod * 1000.0, used[4] * 100.0, wp.0 .0, wp.1 * 100.0, wr.0 .0, wr.1 * 100.0
             );
             return (
                 Hall {
                     bays, bay, glass, metal, ridge, low, back, purlin: p.0, gap, rafter: [a.0, b.0],
-                    post: [post[0].0, post[1].0, post[2].0], pad, rod, used, sums,
+                    post: [post[0].0, post[1].0, post[2].0], pad, rod, wind: [wp.0, wr.0], used, sums,
                 },
                 gave,
             );
@@ -423,9 +436,8 @@ fn skin(m: &mut Model, h: &Hall) {
 /// A wall of glass on a plinth from `a` to `b`, up to whatever `top` says,
 /// with an upright every 1.25 m and a rail every 1.5 m. `skip` leaves out
 /// the panes where a door stands.
-fn curtain(m: &mut Model, a: V2, b: V2, z0: f64, top: &dyn Fn(V2) -> f64, doors: &[(f64, f64)]) {
+fn curtain(m: &mut Model, a: V2, b: V2, z0: f64, top: &dyn Fn(V2) -> f64, n: usize, doors: &[(f64, f64)]) {
     let l = along(a, b);
-    let n = max(1.0, (l.l / 1.25).floor()) as usize;
     let w = l.l / n as f64;
     let at_door = |u: f64| doors.iter().any(|d| u > d.0 - d.1 / 2.0 - 0.01 && u < d.0 + d.1 / 2.0 + 0.01);
     m.el(Kind::Wall, "plinth");
@@ -449,7 +461,8 @@ fn curtain(m: &mut Model, a: V2, b: V2, z0: f64, top: &dyn Fn(V2) -> f64, doors:
     for i in 0..=n {
         let u = i as f64 * w;
         let t = top(l.flat(u, 0.0));
-        m.block(PAINT, &l, u - 0.03, u + 0.03, -0.09, 0.09, z0, t);
+        let foot = if doors.iter().any(|d| abs2(u - d.0) < d.1 / 2.0 - 0.1) { 2.32 } else if doors.iter().any(|d| abs2(u - d.0) < d.1 / 2.0 + 0.1) { 0.0 } else { z0 };
+        m.block(PAINT, &l, u - 0.03, u + 0.03, -0.09, 0.09, foot, t);
     }
     for i in 0..n {
         let (u0, u1) = (i as f64 * w, (i as f64 + 1.0) * w);
@@ -490,6 +503,7 @@ struct Pool {
     lobes: Vec<(V2, V2, f64)>,
     /// Rectangles that must stay dry, with the deck round them.
     dry: Vec<[f64; 4]>,
+    feet: Vec<V2>,
     deep: f64,
 }
 
@@ -513,6 +527,11 @@ impl Pool {
             let out = if dx > 0.0 && dy > 0.0 { root(dx * dx + dy * dy) } else { max(dx, dy) };
             v = min(v, out);
         }
+        // Steel does not stand in pool water: every post keeps an island of
+        // deck round its foot.
+        for p in self.feet.iter() {
+            v = min(v, dist2(*p, p2(x, y)) - 1.15);
+        }
         v
     }
     /// How deep it is: level with the deck at the edge and one in fourteen
@@ -529,29 +548,79 @@ fn floors(m: &mut Model, h: &Hall, pool: &Pool, exits: &[flume::Exit], lk: &Look
     let step = 0.5;
     let room = |x: f64, y: f64| min(min(x + hx, hx - x), min(y - y0, y1 - y));
     let landing = |x: f64, y: f64| exits.iter().fold(-1.0e6, |v: f64, e| max(v, e.inside(x, y)));
-    m.el(Kind::Slab, "deck");
-    let f = slides::field(-hx - 1.0, y0 - 1.0, hx + 1.0, y1 + 1.0, step, &|x, y| min(room(x, y), min(-pool.at(x, y) - 0.45, -landing(x, y))));
-    slides::graded(m, lk.deck, &f, &|_| 0.0);
-    // The edge: a grate that the wash runs into, then a dark line that shows
-    // a swimmer where the water starts.
-    m.el(Kind::Slab, "overflow grate");
-    let f = slides::field(-hx, y0, hx, y1, step, &|x, y| min(pool.at(x, y) + 0.45, -pool.at(x, y) - 0.15));
-    slides::graded(m, Mat::ShellWhite, &f, &|_| 0.0);
-    m.el(Kind::Slab, "dark edge line");
-    let f = slides::field(-hx, y0, hx, y1, step, &|x, y| min(pool.at(x, y) + 0.15, -pool.at(x, y)));
-    slides::graded(m, Mat::Lagoon, &f, &|_| 0.0);
-    m.el(Kind::Slab, "pool floor");
-    let f = slides::field(-hx, y0, hx, y1, step, &|x, y| pool.at(x, y));
-    slides::graded(m, Mat::PoolTile, &f, &|p| -pool.depth(p.x, p.y));
-    m.el(Kind::Slab, "pool water");
-    let f = slides::field(-hx, y0, hx, y1, step, &|x, y| pool.at(x, y) - 0.4);
-    slides::graded(m, Mat::Pool, &f, &|_| -0.03);
-    // The ground outside stops at the walls, so that no grass runs under the
-    // pool.
+    // One net of triangles for all of it. Each layer takes the part of every
+    // triangle that lies between two distances from the water, so that where
+    // one layer stops the next begins on exactly the same line.
+    let nx = ceil(2.0 * hx / step) as usize;
+    let ny = ceil((y1 - y0) / step) as usize;
+    let (sx, sy) = (2.0 * hx / nx as f64, (y1 - y0) / ny as f64);
+    let _ = room;
+    let spot = |i: usize, j: usize| -> [f64; 4] {
+        let (x, y) = (-hx + i as f64 * sx, y0 + j as f64 * sy);
+        [x, y, pool.at(x, y), landing(x, y)]
+    };
+    let net: Vec<Vec<[f64; 4]>> = (0..=ny).map(|j| (0..=nx).map(|i| spot(i, j)).collect()).collect();
+    let cut = |ring: Vec<[f64; 4]>, k: usize, at: f64, more: bool| -> Vec<[f64; 4]> {
+        let mut out: Vec<[f64; 4]> = Vec::new();
+        for i in 0..ring.len() {
+            let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+            let (va, vb) = if more { (a[k] - at, b[k] - at) } else { (at - a[k], at - b[k]) };
+            if va >= 0.0 {
+                out.push(a);
+            }
+            if (va >= 0.0) != (vb >= 0.0) {
+                let t = va / (va - vb);
+                out.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t), lerp(a[3], b[3], t)]);
+            }
+        }
+        out
+    };
+    let layers: [(&str, Mat, f64, f64, u8); 5] = [
+        ("deck", lk.deck, -1.0e5, -0.45, 0),
+        ("overflow grate", Mat::ShellWhite, -0.45, -0.15, 0),
+        ("dark edge line", Mat::Lagoon, -0.15, 0.0, 0),
+        ("pool floor", Mat::WetDeck, 0.0, 1.0e5, 1),
+        ("pool water", Mat::Pool, 0.35, 1.0e5, 2),
+    ];
+    let up = p3(0.0, 0.0, 1.0);
+    for (name, mat, lo, hi, how) in layers {
+        m.el(Kind::Slab, name);
+        for j in 0..ny {
+            for i in 0..nx {
+                let q = [net[j][i], net[j][i + 1], net[j + 1][i + 1], net[j + 1][i]];
+                for t in [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] {
+                    let mut ring = cut(cut(t.to_vec(), 2, lo, true), 2, hi, false);
+                    if how == 0 {
+                        ring = cut(ring, 3, 0.0, false);
+                    }
+                    let z = |p: &[f64; 4]| p3(p[0], p[1], match how { 0 => 0.0, 1 => -limit(p[2] / 14.0, 0.0, pool.deep), _ => -0.03 });
+                    for k in 2..ring.len() {
+                        m.tri_n(mat, z(&ring[0]), z(&ring[k - 1]), z(&ring[k]), up, up, up);
+                    }
+                }
+            }
+        }
+    }
+    // The ground outside goes from the walls to where the land begins.
     m.el(Kind::Terrain, "ground");
-    let far = hx + 46.0;
-    let f = slides::field(-far, -far, far, far, 2.0, &|x, y| min(-min(min(x + hx + 0.3, hx + 0.3 - x), min(y - y0 + 0.3, y1 + 0.3 - y)), far - 2.0 - root(x * x + y * y)));
-    slides::graded(m, Mat::Grass, &f, &|_| -0.06);
+    let c = [p2(-hx - 0.3, y0 - 0.3), p2(hx + 0.3, y0 - 0.3), p2(hx + 0.3, y1 + 0.3), p2(-hx - 0.3, y1 + 0.3)];
+    for k in 0..4 {
+        for i in 0..14 {
+            let at = |t: f64| p2(lerp(c[k].x, c[(k + 1) % 4].x, t), lerp(c[k].y, c[(k + 1) % 4].y, t));
+            let (a, b) = (at(i as f64 / 14.0), at((i as f64 + 1.0) / 14.0));
+            let mut last = (a, b);
+            for r in [30.0, 60.0, 100.0, 146.0] {
+                let far = |p: V2| {
+                    let l = dist2(p, p2(0.0, 0.0));
+                    let r = max(r, l + 0.01 * r);
+                    p2(p.x / l * r, p.y / l * r)
+                };
+                let next = (far(a), far(b));
+                m.quad(Mat::Grass, p3(last.0.x, last.0.y, -0.06), p3(next.0.x, next.0.y, -0.06), p3(next.1.x, next.1.y, -0.06), p3(last.1.x, last.1.y, -0.06));
+                last = next;
+            }
+        }
+    }
     m.el(Kind::Road, "path round the hall");
     let ring = |x: f64, y: f64| {
         let out = max(max(-x - hx, x - hx), max(y0 - y, y - y1));
@@ -581,14 +650,14 @@ fn ship(m: &mut Model, at: V2, turn: f64, floor: f64, long: f64, hull: Mat, slid
     let (c, s) = (cos(turn), sin(turn));
     let put = |u: f64, v: f64, z: f64| p3(at.x + c * u - s * v, at.y + s * u + c * v, z);
     let beam = long * rng.range(0.30, 0.34);
-    let deck = rng.range(1.35, 1.55);
-    let aft = deck + 0.85;
+    let deck = rng.range(1.0, 1.2);
+    let aft = deck + 0.72;
     // Half width at the rail and at the foot, and the height of the rail.
     let rim = |t: f64| -> f64 {
         let bow = limit((t - 0.52) / 0.48, 0.0, 1.0);
         beam / 2.0 * (1.0 - 0.94 * bow * bow) * lerp(0.86, 1.0, limit(t / 0.25, 0.0, 1.0))
     };
-    let foot = |t: f64| rim(t) * 0.72;
+    let foot = |t: f64| rim(t) * 0.62;
     let rail = |t: f64| -> f64 {
         let bow = limit((t - 0.6) / 0.4, 0.0, 1.0);
         if t < 0.27 { aft + 1.1 } else { deck + 1.1 + 0.75 * bow * bow }
@@ -623,6 +692,17 @@ fn ship(m: &mut Model, at: V2, turn: f64, floor: f64, long: f64, hull: Mat, slid
                     m.hexa(mat, [a, b, b1, a1, d, e, e1, d1]);
                 }
             }
+        }
+    }
+    m.el(Kind::Window, "ship window");
+    for o in [-1.0, 1.0] {
+        for t in [0.12, 0.60, 0.72] {
+            let k = (deck - 0.42 + floor) / (rail(t) + floor);
+            let half = 0.24 / long;
+            let g = |a: f64, b: f64, x: f64| side(t + a * half, k + b * 0.24 / (rail(t) + floor), o, x);
+            m.bar(Mat::Citrus, g(-1.3, 0.0, 0.05), g(1.3, 0.0, 0.05), 0.12, 0.62);
+            m.bar(Mat::Lamp, g(-0.95, 0.0, 0.085), g(0.95, 0.0, 0.085), 0.1, 0.46);
+            m.bar(Mat::Citrus, g(0.0, -1.0, 0.14), g(0.0, 1.0, 0.14), 0.04, 0.04);
         }
     }
     // The stern is a flat wall of planks with a window in it.
@@ -752,8 +832,9 @@ fn ship(m: &mut Model, at: V2, turn: f64, floor: f64, long: f64, hull: Mat, slid
         m.bar(Mat::Timber, put(us - wide / 2.0, v + 0.145, z - 0.03), put(us + wide / 2.0, v + 0.145, z - 0.03), 0.29, 0.06);
     }
     let run = (steps - 1) as f64 * 0.29;
+    m.el(Kind::Railing, "ship stair rail");
     for e in [-1.0, 1.0] {
-        let u = us + e * (wide / 2.0 + 0.03);
+        let u = us + e * (wide / 2.0 + 0.08);
         m.bar(Mat::DarkTimber, put(u, vs + run, -floor + 0.05), put(u, vs, deck - 0.12), 0.06, 0.26);
         for k in 0..4 {
             let t = k as f64 / 3.0;
@@ -818,6 +899,9 @@ fn wave(m: &mut Model, at: V2, turn: f64, floor: f64, rng: &mut Rng) {
         let u = -back + i as f64 * 0.285;
         let z = -floor + (i as f64 + 1.0) * rise;
         let l = along(p2(put(u, 0.0, 0.0).x, put(u, 0.0, 0.0).y), p2(put(0.6, 0.0, 0.0).x, put(0.6, 0.0, 0.0).y));
+        if i + 1 == steps {
+            m.el(Kind::Slab, "wave top");
+        }
         m.block(Mat::ShellWhite, &l, 0.0, if i + 1 == steps { l.l } else { 0.285 }, -w, w, -floor, z);
     }
     let front = top * 2.1;
@@ -991,7 +1075,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         let ask = flume::Ask {
             family: *fam,
             from,
-            head: rng.range(-0.5, 0.5),
+            head: rng.range(-0.7, 0.7),
             ground: 0.0,
             room: 400.0,
             hold: 5.0,
@@ -999,7 +1083,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             aim: Some(p2(hx - 9.0, h.yr() + h.glass * 0.5)),
             lanes: 1,
         };
-        let (got, t) = flume::design(&ask, &claim, 10, rng, 260);
+        let (got, t) = flume::design(&ask, &claim, 10, rng, 700);
         tried += t.tried;
         if let Some(r) = got {
             let q = r.room();
@@ -1009,7 +1093,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             }
         }
         if k == 3 {
-            m.fact("Slide", format!("no line was found in {} tries: {}", tried, t.miss()));
+            m.fact("Slide", format!("no line was found in {} tries: {}", tried, t.losses()));
         }
     }
 
@@ -1025,6 +1109,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             (p2(lerp(left, right, rng.range(0.2, 0.45)), h.yr() + 1.0), p2(lerp(left, right, rng.range(0.55, 0.8)), h.yr() + 0.6), h.metal * rng.range(0.36, 0.44)),
         ],
         dry: Vec::new(),
+        feet: (0..=h.bays).map(|i| p2(-hx + i as f64 * h.bay, h.yr())).collect(),
         deep: rng.range(0.8, 0.95),
     };
     if let Some(r) = &ride {
@@ -1059,18 +1144,65 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     // above the changing rooms.
     let top = |p: V2| h.roof(p.y) - 0.02;
     let (sw, se, ne, nw) = (p2(-hx, y0), p2(hx, y0), p2(hx, y1), p2(-hx, y1));
-    let wide = 2.5;
-    let d1 = 1.25 * ((h.wide() * 0.55 / 1.25).floor() + 0.0);
-    let snap = |l: f64, u: f64| {
-        let n = max(1.0, (l / 1.25).floor());
-        let w = l / n;
-        ((u / w).floor() * w, w * 2.0)
-    };
-    let gable = snap(h.wide(), d1);
-    curtain(m, se, ne, 0.45, &top, &[gable]);
-    curtain(m, nw, sw, 0.45, &top, &[gable]);
-    let long = [snap(h.long(), h.long() * 0.22), snap(h.long(), h.long() * 0.76)];
-    curtain(m, ne, nw, 0.45, &top, &long);
+    // The panes are cut to the bays, six to a bay, so that every post of the
+    // hall stands behind an upright and every door in the middle of a bay.
+    let pane = h.bay / 6.0;
+    let long = [(1.5 * h.bay, 2.0 * pane), (h.long() - 1.5 * h.bay, 2.0 * pane)];
+    curtain(m, ne, nw, 0.45, &top, h.bays * 6, &long);
+    // A gable is two walls, one under each slope, with an even number of
+    // panes in each; the way out is in the glass half.
+    let even = |l: f64| 2 * max(2.0, (l / 2.5 + 0.5).floor()) as usize;
+    let (ng, nm) = (even(h.glass), even(h.metal));
+    let wg = h.glass / ng as f64;
+    let door_at = |from: f64| ((from / wg / 2.0).floor() * 2.0 + 1.0) * wg;
+    let mut outs = vec![(ne, nw, long[0], p2(0.0, 1.0)), (ne, nw, long[1], p2(0.0, 1.0))];
+    for e in [1.0, -1.0] {
+        let x = hx * e;
+        let (lo, mid, hi) = (p2(x, y0), p2(x, h.yr()), p2(x, y1));
+        let u = door_at(h.glass * if e > 0.0 { 0.62 } else { 0.72 });
+        if e > 0.0 {
+            curtain(m, mid, hi, 0.45, &top, ng, &[(u, 2.0 * wg)]);
+            curtain(m, lo, mid, 0.45, &top, nm, &[]);
+            outs.push((mid, hi, (u, 2.0 * wg), p2(1.0, 0.0)));
+        } else {
+            curtain(m, hi, mid, 0.45, &top, ng, &[(h.glass - u, 2.0 * wg)]);
+            curtain(m, mid, lo, 0.45, &top, nm, &[]);
+            outs.push((hi, mid, (h.glass - u, 2.0 * wg), p2(-1.0, 0.0)));
+        }
+        // What holds the glass up against the wind.
+        let xi = x - e * (h.wind[0].1 / 2.0 + 0.12);
+        let mut ys = vec![y0, h.yr(), y1];
+        for (from, w, n) in [(y0, h.metal / nm as f64, nm), (h.yr(), wg, ng)] {
+            let every = max(2.0, 2.0 * (4.5 / w / 2.0).floor()) as usize;
+            for k in (every..n).step_by(every) {
+                let y = from + k as f64 * w;
+                if n as f64 * w + from - y < 1.0 {
+                    continue;
+                }
+                ys.push(y);
+                m.el(Kind::Column, "gable post");
+                let s = &h.wind[0];
+                let zt = h.roof(y) - h.purlin.1 - 0.02;
+                m.cube(PAINT, xi - s.1 / 2.0, y - s.2 / 2.0, 0.0, xi - s.1 / 2.0 + s.3, y + s.2 / 2.0, zt);
+                m.cube(PAINT, xi + s.1 / 2.0 - s.3, y - s.2 / 2.0, 0.0, xi + s.1 / 2.0, y + s.2 / 2.0, zt);
+                m.cube(PAINT, xi - s.1 / 2.0 + s.3, y - s.4 / 2.0, 0.0, xi + s.1 / 2.0 - s.3, y + s.4 / 2.0, zt);
+                m.cube(Mat::Steel, xi - 0.24, y - 0.16, 0.0, xi + 0.24, y + 0.16, 0.02);
+                m.el(Kind::Footing, "gable pad");
+                m.cube(Mat::Concrete, xi - 0.6, y - 0.6, -0.9, xi + 0.6, y + 0.6, -0.12);
+            }
+        }
+        ys.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        m.el(Kind::Beam, "gable rail");
+        for w in ys.windows(2) {
+            let mut z = 3.0;
+            while z < min(h.roof(w[0]), h.roof(w[1])) - 0.9 {
+                let s = &h.wind[1];
+                let xr = x - e * 0.17;
+                m.block(PAINT, &along(p2(xr, w[0]), p2(xr, w[1])), 0.0, w[1] - w[0], -0.05, 0.05, z - s.2 / 2.0, z + s.2 / 2.0);
+                z += 3.0;
+            }
+        }
+    }
     m.el(Kind::Wall, "metal wall over the rooms");
     let l = along(sw, se);
     m.block(Mat::Whitewash, &l, 0.0, l.l, 0.12, 0.32, 3.3, h.back + 0.02);
@@ -1082,7 +1214,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let dry = h.long() * h.wide() - wet;
     let people = min(wet / 2.2 + dry / 6.0, wet / 1.4).floor();
     let band = 7.2 + max(people * 0.0051, 2.8) + 9.6;
-    let front = slides::front_of_house(m, -hx + 0.4, y0 - 0.1 - band, h.long() - 0.8, band, people as usize, &lk, rng);
+    let front = slides::front_of_house(m, -hx + 0.4, y0 - 0.1 - band, h.long() - 0.8, band, people as usize, &feet.iter().map(|p| p.x).collect::<Vec<f64>>(), &lk, rng);
     m.fact("Rooms", front);
     m.el(Kind::Roof, "roof of the rooms");
     let (a, b) = (y0 - 0.3 - band, y0 - 0.12);
@@ -1097,10 +1229,14 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let id = m.space("pool hall", -hx + 0.3, y0 + 0.3, hx - 0.3, y1 - 0.3, h.low, h.long() * h.wide() / max(people, 1.0), true);
     m.spaces[id].glazing = h.long() * h.glass * 0.8;
     m.spaces[id].exit = true;
-    for (a, b, d, dir) in [(se, ne, gable, p2(1.0, 0.0)), (nw, sw, gable, p2(-1.0, 0.0)), (ne, nw, long[0], p2(0.0, 1.0)), (ne, nw, long[1], p2(0.0, 1.0))] {
+    let mut gates = Vec::new();
+    for (a, b, d, dir) in outs {
         way_out(m, a, b, d.0, d.1);
         let p = along(a, b).flat(d.0, 0.0);
-        m.link(id, OUTSIDE, p.x, p.y, max(d.1, wide * 0.9) - 0.2);
+        m.link(id, OUTSIDE, p.x, p.y, d.1 - 0.2);
+        let g = along(a, b);
+        m.line(2, g.flat(d.0 - d.1 / 2.0, 0.0), g.flat(d.0 + d.1 / 2.0, 0.0), 0.2);
+        gates.push(p);
         m.spot("way out", p, dir);
     }
 
@@ -1187,18 +1323,18 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             && !(x < at.x + 4.6 && abs2(y - at.y) < 4.0)
             && exits.iter().all(|e| e.inside(x, y) < -1.0 - r)
             && taken.iter().all(|q| dist2(p2(x, y), q.0) > q.1 + r)
-            && dist2(p2(x, y), p2(hx, 0.0)) > 3.0
-            && dist2(p2(x, y), p2(-hx, 0.0)) > 3.0
+            && gates.iter().all(|g| dist2(p2(x, y), *g) > 2.9 + r)
             && claim.free(p3(x, y, 1.0), 0.5, 71)
     };
     let mut beds = 0;
     let mut x = -hx + 11.5;
     while x < hx - 2.0 {
         let y = y1 - 1.7;
-        let by_door = [long[0], long[1]].iter().any(|d| abs2((hx - x) - d.0) < 2.4);
-        if !by_door && on_deck(x, y + 0.1, 0.25, &taken) {
+        let by_door = gates.iter().any(|g| dist2(p2(x + 0.35, y), *g) < 2.9);
+        if !by_door && on_deck(x + 0.35, y + 0.1, 0.0, &taken) {
             slides::sun_bed(m, x + 0.35, y + 0.95, 0.0, PI + rng.range(-0.05, 0.05), rng);
             beds += 1;
+            taken.push((p2(x + 0.35, y), 0.9));
             x += if beds % 2 == 0 { 1.9 } else { 0.95 };
         } else {
             x += 0.5;
@@ -1307,6 +1443,15 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         if d < 8.5 || d > 15.0 || !claim.free(p3(p.x, p.y, 2.4), 1.0, 73) || taken.iter().any(|q| dist2(p, q.0) < q.1 + 1.2) {
             continue;
         }
+        // Nothing big close by between the eye and the ship.
+        let l = along(p, aim);
+        if taken.iter().any(|q| {
+            let u = (q.0.x - p.x) * l.d.x + (q.0.y - p.y) * l.d.y;
+            let v = abs2(-(q.0.x - p.x) * l.d.y + (q.0.y - p.y) * l.d.x);
+            u > 0.0 && u < 6.5 && v < q.1 + 0.4 + u * 0.12
+        }) {
+            continue;
+        }
         // Looking back towards the tower, with the glass on the left.
         let want = abs2(angle(aim.y - p.y, aim.x - p.x) - PI);
         let want = min(want, TAU - want);
@@ -1317,8 +1462,8 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     }
     let e = eye.0;
     m.fact("Lookout", format!("{:.2},{:.2},{:.2},{:.2},{:.2},{:.2}", e.x, e.y, 2.5, aim.x, aim.y, 2.1));
-    for (name, x, y) in [("Stand", -hx + 11.5, y1 - 3.0), ("Stand 2", hx - 2.2, y0 + 3.0), ("Stand 3", 0.0, y0 + 2.0)] {
-        let head = angle(-(y - yg), -(x - 0.0)) * 180.0 / PI;
+    for (name, x, y) in [("Stand", -hx + 11.5, y1 - 3.0), ("Stand 2", hx - 2.2, y0 + 3.0), ("Stand 3", -h.bay * 1.5, y0 + 2.0)] {
+        let head = angle(yg - y, -x) * 180.0 / PI - 90.0;
         m.fact(name, format!("{:.2} {:.2} {:.2} {:.1}", x, y, 1.65, head));
     }
     let _ = &stands;
