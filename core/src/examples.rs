@@ -225,7 +225,7 @@ pub const EXAMPLES: &[Example] = &[
     ("bran", "Bran Castle", "Bran", "keep", 4, 60, "hill-ward,rock-crag,gabled-palas,round-towers,cone-roofs,twin-gate,white-claytile,romanesque,bare-ward"),
 ];
 
-pub const GRAMMARS: &[&Grammar] = &[&bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR, &estate::GRAMMAR, &fuse::GRAMMAR, &crag::GRAMMAR, &hall::GRAMMAR, &landmark::GRAMMAR, &keep::GRAMMAR, &chamber::GRAMMAR, &dread::MINSTER, &dread::CITADEL, &newcast::NEWCASTLE, &crate::dream::GRAMMAR, &crate::cave::GRAMMAR, &quarter::GRAMMAR, &crate::real::GRAMMAR, &crate::parti::GRAMMAR];
+pub const GRAMMARS: &[&Grammar] = &[&bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR, &estate::GRAMMAR, &fuse::GRAMMAR, &crag::GRAMMAR, &hall::GRAMMAR, &landmark::GRAMMAR, &keep::GRAMMAR, &chamber::GRAMMAR, &dread::MINSTER, &dread::CITADEL, &newcast::NEWCASTLE, &crate::dream::GRAMMAR, &crate::cave::GRAMMAR, &quarter::GRAMMAR, &crate::real::GRAMMAR, &crate::parti::GRAMMAR, &crate::mega::DECK, &crate::mega::GROVE, &crate::mega::AXIS, &crate::mega::NIGHT];
 
 /// The family of a word in the grammar of a type. Families of different
 /// grammars get different numbers.

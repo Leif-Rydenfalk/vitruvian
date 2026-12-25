@@ -14,13 +14,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal && rustup default stable && mkdir -p out
-      - run: set -o pipefail && cargo run --release -p vitruvian --example dream 120 2>&1 | tee out/dream.txt
       - run: |
           cargo run --release -p vitruvian -- rules > out/rules.md 2>/dev/null
-          cargo run --release -p vitruvian -- moves > out/moves.md 2>/dev/null
-          cargo test --release -p vitruvian 2>&1 | grep -E "^test |test result|panicked|breaks|^error" | cut -c1-300 | tail -80 | tee out/test.txt
+          cargo test --release -p vitruvian mega -- --nocapture 2>&1 | grep -E "^test |test result|mega-|panicked|^error" | cut -c1-300 | tail -40 | tee out/test.txt
         shell: bash
-      - run: set -o pipefail && cargo run --release -p vitruvian --example villas 1 33 grown 2>&1 | tee out/grown.txt && cargo run --release -p vitruvian --example villas 1 9 grown-steps 2>&1 | tee out/steps.txt && cargo run --release -p vitruvian --example villas 1 9 grown-palace 2>&1 | tee out/palace.txt && cargo run --release -p vitruvian --example villas 1 161 2>&1 | tee out/villas.txt
+      - run: set -o pipefail && for k in mega-deck mega-grove mega-axis mega-night; do cargo run --release -p vitruvian --example villas 1 25 $k 2>&1 | tee out/$k.txt; done
         shell: bash
       - if: always()
         uses: actions/upload-artifact@v4

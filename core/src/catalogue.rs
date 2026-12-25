@@ -40,6 +40,7 @@ use crate::site;
 use crate::space;
 use crate::moves;
 use crate::tower;
+use crate::mega;
 
 pub struct Entry {
     pub id: &'static str,
@@ -197,6 +198,10 @@ entries! {
     "composed" "Composed quarter" "Composed" "Any parts together, each on a lot of its own" NO, ("Lots", 2, 30, 12), "";
     "metropolis" "Metropolis" "Settlements" "A whole city by a river" ("Tallest, m", 160, 800, 420), ("Across, m", 2000, 8000, 4000), "";
     "real-city" "Real city" "Settlements" "Stockholm, Umea, Paris, Barcelona, Amsterdam, New York, each from its own planning rules" ("Storeys at most", 3, 40, 24), ("Across, m", 240, 900, 470), "";
+    "mega-deck" "City on a deck" "Megastructures" "A deck on legs over an older city, designed by the engine" ("Deck height, m", 120, 1400, 420), ("Deck size, m", 600, 4000, 1800), "";
+    "mega-grove" "Grove of giant columns" "Megastructures" "A coffered roof with skylights over a meadow" ("Roof height, m", 200, 1600, 820), ("Bay, m", 300, 1600, 760), "";
+    "mega-axis" "City plain with one axis" "Megastructures" "An endless plain, one axis, a head at its end" ("Head height, m", 200, 2000, 900), ("Across, m", 800, 5000, 2200), "";
+    "mega-night" "Night city of decks and trains" "Megastructures" "Lit tower in fog, elevated roads, docks, hanging train" ("Tower height, m", 150, 1400, 620), ("Across, m", 400, 2000, 900), "";
 }
 
 pub struct Spec {
@@ -895,6 +900,7 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
             t
         }
         "real-city" => crate::real::build(m, &spec.moves, &spec.parts, wide, fl, rng),
+        "mega-deck" | "mega-grove" | "mega-axis" | "mega-night" => mega::build(m, id, &spec.moves, wide, fl as f64, rng),
         _ if e.group == "Towers" => {
             business = true;
             let form = match id {

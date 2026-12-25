@@ -1,3 +1,9 @@
 # Pictures drawn on every push to a parti branch. See shots.mjs.
-g1|kind=grown&seed=1&parts=villa*5:3,bridge*4:2,tower*5:30,castle*8:5|0.62|0.3
-r2|kind=grown-palace&seed=3|0|0|0|library
+# The seven recreations, each from the viewpoint of its reference.
+m1|kind=mega-deck&seed=11&moves=splay-legs,band,spires,old-city,motorway,slots,pale|lookout
+m2|kind=mega-grove&seed=7&moves=square-grid,flared,square-lights,plain-shaft,meadow,pale|lookout
+m3|kind=mega-deck&seed=23&moves=one-column,disc,bare,cloud,quays,rim,pale|lookout
+m4|kind=mega-axis&seed=5&moves=needle,colonnade,river-loop,cliffs,dense-low,sand|lookout
+m5|kind=mega-axis&seed=9&moves=beacon-drum,boulevard,river-loop,upper-plate,dense-low,pale|lookout
+m6|kind=mega-night&seed=3&moves=stepped-tower,elevated-road,docks,fog,warm-bands,dark|lookout
+m7|kind=mega-night&seed=4&moves=ridge,hanging-train,wet-street,clear-night,cold-bands,dark|lookout
