@@ -115,7 +115,7 @@ pub const THINGS: &[Thing] = &[
     t("diver's helmet", Deck, 1.2, 2.4, 1, diver_helmet),
     t("yellow submarine", Deck, 2.4, 2.7, 1, submarine),
     // the great pieces
-    t("machine to surf on", Deck, 4.6, 2.7, 1, surf_sheet),
+    t("machine to surf on", Deck, 5.1, 3.5, 1, surf_sheet),
     t("wall to climb over a pool", Deck, 3.6, 5.1, 1, climb_wall),
     t("ropes from post to post", Deck, 4.7, 7.0, 1, rope_course),
     t("bumping boats", Deck, 4.5, 1.2, 1, bumper_boats),

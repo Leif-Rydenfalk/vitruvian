@@ -2606,7 +2606,7 @@ impl Masts {
             // In a hall it lies under the tiles, where nobody trips on it.
             // Where two meet they are poured one after the other, each a few
             // millimetres lower than the last.
-            let proud = if claim.exact { -0.055 } else { 0.09 } - 0.003 * (i % 9) as f64;
+            let proud = if claim.exact { -0.055 } else { 0.09 } - 0.002 * (i % 25) as f64;
             m.el(Kind::Footing, "flume footing");
             m.cube(Mat::Concrete, p.at.x - b * 0.5, p.at.y - b * 0.5, p.foot - deep,
                    p.at.x + b * 0.5, p.at.y + b * 0.5, p.foot + proud);
@@ -2905,6 +2905,10 @@ pub fn start_tub(m: &mut Model, at: V3, head: f64, k: &Kindly, lanes: usize, dec
         // higher than a hand reaches.
         // Two raft slides that start side by side share one pile.
         let q = l.flat(l.l - 3.75, -(w + 0.95));
+        // Dice of its own: whether a pile lies here must not change how the
+        // masts are thrown, or the slide built is not the one that was tried.
+        let mut own = Rng::new(rng.next());
+        let rng = &mut own;
         let there = m.world(q);
         let shared = m.spots.iter().any(|s| (s.0 == "rafts" && dist2(s.1, there) < 1.6) || (s.0 == "attendant" && dist2(s.1, there) < 1.75));
         if !shared {

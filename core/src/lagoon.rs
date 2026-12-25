@@ -1147,7 +1147,7 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
     }
     // Rough, bright tiles wherever feet are wet: round the play pool and
     // round every place a slide comes out.
-    let wet_tile = [Mat::Aqua, Mat::Mosaic, Mat::Lagoon, Mat::Citrus][rng.below(4)];
+    let wet_tile = [Mat::PoolTile, Mat::Mosaic, Mat::WetDeck, Mat::GlazedTile][rng.below(4)];
     let dry = [hall, (LAGOON, -rings, false), (RIVER, -0.3, false), (GARDEN, -1.0, false)];
     let mut ring = dry.to_vec();
     ring.extend([(PLAY, -2.4, true), (PLAY, -0.45, false), (LAND, 0.0, false)]);
