@@ -2450,7 +2450,7 @@ pub fn whole(m: &mut Model, size: f64, roofed: bool, rng: &mut Rng) -> f64 {
     m.fact("Deck", format!("{} lifeguard chairs, {} sun beds, {} parasols, {} plants", chairs, beds, shades, plants));
     m.fact("Front of house", front);
     m.fact("Plant", format!("{} l/s through the plant room, pipes and surge tank sized from it", flow as i64));
-    m.fact("Car park", format!("{} bays of which {} accessible and {} of those for a van, in {} rows, reached from the street", made, acc, vans, rows));
+    m.fact("Car park", format!("{} bays of which {} accessible and {} of those for a van, reached from the street", made, acc, vans));
     m.check("park.cars", visitors as f64 / max(made as f64, 1.0), 3.4, true);
     m.check("pool.watch", if chairs > 0 { 12.0 } else { 99.0 }, 18.0, true);
     wanted_tests(m, &rides, water, chairs, made, visitors, roofed);
