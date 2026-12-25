@@ -1,0 +1,43 @@
+//! Castles by their rooms: how many, what they are for, what stands in them,
+//! and every fault the inspector finds, with nothing left out.
+//! `keeps 6` builds six seeds of every kind of castle.
+use std::collections::BTreeMap;
+use vitruvian::{catalogue, inspect, model::Kind, rules};
+
+const KINDS: [&str; 8] = ["keep", "castle-hill", "castle-moat", "castle-ridge", "chateau", "castle-japan", "abbey-mount", "walled-city"];
+
+fn main() {
+    let seeds: u32 = std::env::args().nth(1).and_then(|a| a.parse().ok()).unwrap_or(4);
+    let mut all: BTreeMap<String, usize> = BTreeMap::new();
+    for kind in KINDS {
+        for seed in 1..=seeds {
+            let start = std::time::Instant::now();
+            let m = catalogue::build(&catalogue::parse(&format!("kind={kind};seed={seed}"))).expect("known type");
+            let ms = start.elapsed().as_millis();
+            let mut names: BTreeMap<&str, usize> = BTreeMap::new();
+            for s in m.spaces.iter() {
+                *names.entry(s.name.as_str()).or_default() += 1;
+            }
+            let pieces = m.elems.iter().filter(|e| e.kind == Kind::Furniture).count();
+            println!("\n{kind} {seed}: {ms} ms, {}k triangles, {} rooms, {} doors, {pieces} pieces of furniture", m.triangles() / 1000, m.spaces.len(), m.doors.len());
+            println!("  rooms: {}", names.iter().map(|(n, k)| format!("{n} {k}")).collect::<Vec<_>>().join(", "));
+            for c in m.checks.iter().filter(|c| c.failed > 0) {
+                println!("  FAIL {} {}/{}", rules::rule(c.rule).id, c.failed, c.tested);
+                *all.entry(format!("rule {}", c.rule)).or_default() += 1;
+            }
+            let mut seen: BTreeMap<String, (usize, String)> = BTreeMap::new();
+            for f in inspect::inspect(&m).findings.iter() {
+                let e = seen.entry(f.id.to_string()).or_insert((0, format!("storey {} {}: {}", f.storey, f.place, f.text)));
+                e.0 += 1;
+            }
+            for (r, (n, first)) in seen {
+                println!("  FAULT {r} x{n}, first: {first}");
+                *all.entry(format!("fault {r}")).or_default() += 1;
+            }
+        }
+    }
+    println!("\nCastles with each failure, of {}:", KINDS.len() * seeds as usize);
+    for (k, n) in all {
+        println!("  {n:>3} {k}");
+    }
+}
