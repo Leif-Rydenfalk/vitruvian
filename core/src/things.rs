@@ -4281,14 +4281,14 @@ pub fn draw(m: &mut Model, s: &Spec, f: &Feel, look: Look, rng: &mut Rng) {
             let id = id_of(s);
             if s.plump > 0.45 {
                 if id == "tub-chair" || id == "egg-chair" || id == "pouffe" {
-                    draw_round_seat(m, s, f, look, rng);
+                    draw_round_seat(m, s, f, look);
                 } else {
-                    draw_lounge(m, s, f, look, rng);
+                    draw_lounge(m, s, f, look);
                 }
             } else if id == "bar-stool" || id == "stool" || id == "office-chair" {
-                draw_round_seat(m, s, f, look, rng);
+                draw_round_seat(m, s, f, look);
             } else {
-                draw_hard(m, s, f, look, rng);
+                draw_hard(m, s, f, look);
             }
         }
         TABLE => draw_table(m, s, f, look, rng),
