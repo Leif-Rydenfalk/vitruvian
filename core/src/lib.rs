@@ -65,6 +65,7 @@ pub mod shell;
 pub mod site;
 pub mod space;
 pub mod tower;
+pub mod beside;
 pub mod canon;
 pub mod canoncut;
 pub mod canonlive;

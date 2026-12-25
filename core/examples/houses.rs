@@ -23,6 +23,11 @@ fn main() {
             let b: u64 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(200);
             seeds(a, b);
         }
+        "beside" => {
+            let seed: u64 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(7);
+            let w = plain::design(seed);
+            println!("{}", vitruvian::beside::text(&w));
+        }
         "page" => {
             let out = args.get(2).cloned().unwrap_or_else(|| String::from("out/rulebook.html"));
             let w = plain::design(7);

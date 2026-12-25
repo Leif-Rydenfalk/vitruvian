@@ -64,6 +64,7 @@ mod shell;
 mod site;
 mod space;
 mod tower;
+mod beside;
 mod canon;
 mod canoncut;
 mod canonlive;

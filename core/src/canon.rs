@@ -374,6 +374,13 @@ pub fn page(w: &Works, title: &str) -> String {
     s.push_str(".law{background:#e7d7d7}.engineering{background:#d9e2ef}.convention{background:#e6e3d6}.taste{background:#e9dfe9}\n");
     s.push_str(".ok{color:#1a7f37;font-weight:bold}.no{color:#b4252a;font-weight:bold}.na{color:#6a645b}\n");
     s.push_str("table{border-collapse:collapse;font-size:13px;margin:10px 0}td,th{padding:3px 10px 3px 0;text-align:left}\n");
+    s.push_str(".beside td,.beside th{padding:4px 12px 4px 0;border-bottom:1px solid #e6e1d8;text-align:right}\n");
+    s.push_str(".beside td:first-child,.beside th:first-child{text-align:left}\n");
+    s.push_str(".beside tr.far td{background:#f6e7e7}.beside .ours{font-weight:bold}\n");
+    s.push_str(".small{font-size:11px;color:#6a645b}.est{color:#b4252a}\n");
+    s.push_str(".reason{font-size:13px;background:#f6e7e7;padding:8px 10px;margin:6px 0}\n");
+    s.push_str(".sources{font-size:12px;color:#3a362f}.sources li{margin-bottom:5px}\n");
+    s.push_str(".lede{font-size:14px;color:#3a362f}\n");
     s.push_str("</style></head><body>\n<header>\n");
     s.push_str(&format!("<h1>Rule book</h1><p>{} rules, measured on <b>{}</b>.</p>\n", b.len(), esc(title)));
     // The score board.
@@ -426,6 +433,7 @@ pub fn page(w: &Works, title: &str) -> String {
         s.push_str(&picture(c, f.worst, g.worst, f.tested > 0, g.tested > 0));
         s.push_str("</div></div>\n");
     }
+    s.push_str(&crate::beside::html(w));
     s.push_str("</main></body></html>\n");
     s
 }

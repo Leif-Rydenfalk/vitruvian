@@ -858,16 +858,8 @@ pub fn raise(m: &mut Model, w: &Works, rng: &mut Rng) -> f64 {
     }
     m.fact("Rule book", format!("{} of {} rules measured on this house are met", most - bad, most));
     // What was calculated, and by what.
-    m.fact(
-        "Structure",
-        format!(
-            "floor joists {}, roof {}, foundation {} wide at {} deep, all sized before the plan was drawn",
-            w.frame_of.first().map(|s| s.as_str()).unwrap_or("not asked"),
-            w.frame_of.get(1).map(|s| s.as_str()).unwrap_or("not asked"),
-            fmt(w.base.wide),
-            fmt(w.base.deep)
-        ),
-    );
+    let said = if w.asked.is_empty() { String::from("nothing was asked of the structure: this is a picture, not a building") } else { w.asked.join("; ") };
+    m.fact("Structure", format!("{}; foundation {} wide at {} deep", said, fmt(w.base.wide), fmt(w.base.deep)));
     let top = w.levels[w.levels.len() - 1].z + w.roof.ridge + 0.1;
     m.top = top;
     top
