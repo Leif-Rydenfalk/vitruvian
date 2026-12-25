@@ -766,41 +766,93 @@ pub struct SwingPlan {
     pub pivot: f64,
     pub rope: f64,
     pub spread: f64,
-    pub seats: Vec<u8>,
+    /// The seats of each bay, never more than two in one.
+    pub per: Vec<Vec<u8>>,
     pub lean: f64,
     pub print: u64,
 }
 
+impl SwingPlan {
+    pub fn count(&self) -> usize {
+        let mut n = 0;
+        for b in self.per.iter() {
+            n += b.len();
+        }
+        n
+    }
+    pub fn has(&self, sort: u8) -> bool {
+        for b in self.per.iter() {
+            if b.contains(&sort) {
+                return true;
+            }
+        }
+        false
+    }
+}
+
+/// How wide each kind of seat is: a belt, a cradle, a nest, a disc.
+pub fn seat_wide(sort: u8) -> f64 {
+    match sort {
+        1 => 0.38,
+        2 => 0.9,
+        3 => 0.6,
+        _ => 0.45,
+    }
+}
+
+/// What one bay of seats takes up: the seats themselves, 30 in from each
+/// post, and 24 in between two seats. These are the clearances of table 7.
+pub fn bay_needs(seats: &Vec<u8>) -> f64 {
+    let mut need = 2.0 * 30.0 * IN;
+    for s in seats.iter() {
+        need += seat_wide(*s);
+    }
+    if seats.len() > 1 {
+        need += 24.0 * IN * (seats.len() - 1) as f64;
+    }
+    need
+}
+
 pub fn swing_plan(form: usize, age: u8, rng: &mut Rng) -> SwingPlan {
     let bays = 1 + rng.below(if age == 0 { 2 } else { 3 });
-    let bay = rng.range(2.2, 3.0);
     let pivot = if age == 0 { rng.range(2.0, 2.4) } else { rng.range(2.35, 2.95) };
     let rope = pivot - rng.range(0.45, 0.75);
     let spread = rng.range(0.53, 0.66);
-    let mut seats = Vec::new();
-    for i in 0..bays {
-        let n = 1 + rng.below(2);
-        for _ in 0..n {
-            seats.push(if age == 0 {
-                1
-            } else if i == 0 && rng.chance(0.3) {
-                2
-            } else if rng.chance(0.12) {
-                3
-            } else {
-                0
-            });
+    let mut per: Vec<Vec<u8>> = Vec::new();
+    for b in 0..bays {
+        let sort = if age == 0 {
+            1
+        } else if b == 0 && rng.chance(0.3) {
+            2
+        } else if rng.chance(0.12) {
+            3
+        } else {
+            0
+        };
+        let mut seats = vec![sort];
+        // A nest takes a bay to itself; the others go in pairs often enough.
+        if sort != 2 && rng.chance(0.45) {
+            seats.push(if age == 0 { 1 } else { 0 });
         }
+        per.push(seats);
     }
+    // The bay is as wide as its fullest bay of seats asks for.
+    let mut want: f64 = 2.2;
+    for seats in per.iter() {
+        want = max(want, bay_needs(seats));
+    }
+    let bay = want + rng.range(0.08, 0.45);
     let lean = rng.range(0.18, 0.42);
     let mut print = form as u64 * 1_000_003 + bays as u64 * 10_007;
     for v in [pivot, rope, bay, spread, lean] {
         print = print.wrapping_mul(31).wrapping_add((v * 10000.0) as u64);
     }
-    for s in seats.iter() {
-        print = print.wrapping_mul(7).wrapping_add(*s as u64);
+    for seats in per.iter() {
+        for s in seats.iter() {
+            print = print.wrapping_mul(7).wrapping_add(*s as u64 + 1);
+        }
     }
-    SwingPlan { form, bays, bay, pivot, rope, spread, seats, lean, print }
+    SwingPlan { form, bays, bay, pivot, rope, spread, per, lean, print }
 }
 
 /// Draws a swing in the present frame, running along x. Returns how far the
@@ -882,33 +934,26 @@ pub fn swing(m: &mut Model, k: &Kin, s: &SwingPlan, rng: &mut Rng) -> f64 {
     if s.form != 4 && s.form != 5 {
         m.bar(k.beam, p3(-half - 0.25, 0.0, beam_z), p3(half + 0.25, 0.0, beam_z), t * 0.9, t * 0.9);
     }
-    // The seats, spread over the bays, never more than two in one.
+    // The seats, set out in each bay with the clearances kept first and
+    // whatever is left shared out on both sides.
     let mut places: Vec<(f64, u8)> = Vec::new();
-    let mut at = 0;
     for b in 0..s.bays {
-        if at >= s.seats.len() {
-            break;
-        }
-        let left = s.seats.len() - at;
-        let bays_left = s.bays - b;
-        let n = min(2.0, ceil(left as f64 / bays_left as f64)) as usize;
-        m.check("play.swing.bay", n as f64, 2.0, true);
+        let seats = &s.per[b];
+        m.check("play.swing.bay", seats.len() as f64, 2.0, true);
         let x0 = -half + b as f64 * s.bay;
-        for i in 0..n {
-            places.push((x0 + s.bay * (i as f64 + 1.0) / (n as f64 + 1.0), s.seats[at + i]));
+        let slack = max(s.bay - bay_needs(seats), 0.0) / 2.0;
+        let mut u = x0 + 30.0 * IN + slack;
+        for q in seats.iter() {
+            let w = seat_wide(*q);
+            places.push((u + w / 2.0, *q));
+            u += w + 24.0 * IN;
         }
-        at += n;
     }
     m.el(Kind::Furniture, "swing seat");
     let mut lowest: f64 = 9.0;
     for (u, sort) in places.iter() {
         let (u, sort) = (*u, *sort);
-        let seat_w = match sort {
-            1 => 0.38,
-            2 => 0.9,
-            3 => 0.6,
-            _ => 0.45,
-        };
+        let seat_w = seat_wide(sort);
         let drop = if sort == 1 { s.rope - 0.12 } else { s.rope };
         let z = s.pivot - drop;
         lowest = min(lowest, z);
@@ -946,27 +991,23 @@ pub fn swing(m: &mut Model, k: &Kin, s: &SwingPlan, rng: &mut Rng) -> f64 {
     // The clearances of table 7, measured on what was drawn.
     m.check("play.swing.ground", lowest, 12.0 * IN, false);
     for i in 0..places.len() {
-        let wide = match places[i].1 {
-            2 => 0.9,
-            3 => 0.6,
-            _ => 0.45,
-        };
-        let frame = min(mag(places[i].0 + half), mag(half - places[i].0)) - wide / 2.0;
-        m.check("play.swing.frame", frame, 30.0 * IN, false);
+        let wide = seat_wide(places[i].1);
+        // The nearest post of the frame, not only the posts at the ends.
+        let mut near: f64 = 99.0;
+        for j in 0..s.bays + 1 {
+            near = min(near, mag(places[i].0 - (-half + j as f64 * s.bay)));
+        }
+        m.check("play.swing.frame", near - wide / 2.0, 30.0 * IN, false);
         m.check("play.swing.side", if places[i].1 == 3 { 20.0 * IN } else { s.spread }, 20.0 * IN, false);
         for j in 0..places.len() {
             if i >= j {
                 continue;
             }
-            let other = match places[j].1 {
-                2 => 0.9,
-                3 => 0.6,
-                _ => 0.45,
-            };
+            let other = seat_wide(places[j].1);
             m.check("play.swing.seats", mag(places[i].0 - places[j].0) - (wide + other) / 2.0, 24.0 * IN, false);
         }
     }
-    if s.seats.contains(&1) {
+    if s.has(1) {
         m.check("play.swing.pivot", s.pivot, 96.0 * IN, true);
         m.check("play.swing.pivot", s.pivot, 47.0 * IN, false);
     }
@@ -1342,7 +1383,7 @@ fn lay_out(m: &mut Model, k: &Kin, pick: &Vec<usize>, y: &mut Yard, rng: &mut Rn
         decks.push(Tower {
             at: p2(core.x + away * cos(a), core.y + away * sin(a)),
             size: rng.range(1.6, 2.3),
-            level: limit(rng.range(0.9, 2.5), 0.45, k.rated),
+            level: limit(rng.range(0.85, 1.95), 0.45, min(k.rated, 6.0 * FT)),
             open: [0, 0, 0, 0],
             roof: rng.below(4),
         });
@@ -1403,7 +1444,8 @@ fn lay_out(m: &mut Model, k: &Kin, pick: &Vec<usize>, y: &mut Yard, rng: &mut Rn
     for i in 0..decks.len() {
         let t = decks[i];
         let a = i as f64 / decks.len() as f64 * TAU + PI;
-        let low = p3(t.at.x + cos(a) * (t.size / 2.0 + 0.7), t.at.y + sin(a) * (t.size / 2.0 + 0.7), 0.0);
+        let run = t.level / rng.range(2.2, 3.4);
+        let low = p3(t.at.x + cos(a) * (t.size / 2.0 + run), t.at.y + sin(a) * (t.size / 2.0 + run), 0.0);
         let head = p3(t.at.x + cos(a) * t.size / 2.0, t.at.y + sin(a) * t.size / 2.0, t.level);
         foot = hold(foot, p2(low.x, low.y));
         match i % 3 {
@@ -1435,17 +1477,20 @@ fn lay_out(m: &mut Model, k: &Kin, pick: &Vec<usize>, y: &mut Yard, rng: &mut Rn
         let half = s.bays as f64 * s.bay / 2.0 + 0.9;
         let (lo, hi) = band(age);
         let reach = 2.0 * s.pivot;
+        // The free height of fall of a swing is the height of its seat at
+        // rest, not the height of the beam it hangs from.
+        let seat = s.pivot - s.rope;
         for _ in 0..60 {
             let flat = rng.chance(0.5);
             let way = if flat { 0.0 } else { PI / 2.0 };
             let at = p2(rng.range(-w / 2.0 + half, w / 2.0 - half), rng.range(min(lo + 3.0, hi - 3.0), max(hi - 3.0, lo + 3.0)));
             let (bx, by) = if flat { (half, 0.8) } else { (0.8, half) };
-            let (zx, zy) = if flat { (half + 0.9, reach) } else { (reach, half + 0.9) };
+            let (zx, zy) = if flat { (half + ZONE, reach) } else { (reach, half + ZONE) };
             let it = Item {
                 name: format!("swing {}", i + 1),
                 foot: [at.x - bx, at.y - by, at.x + bx, at.y + by],
                 zone: [at.x - zx, at.y - zy, at.x + zx, at.y + zy],
-                fall: s.pivot, tall: 0.0, kids: s.seats.len(), age,
+                fall: seat, tall: 0.0, kids: s.count(), age,
                 share: false, reachable: age == 0, sort: "swing", print: s.print,
             };
             if !y.free(&it) {
@@ -1457,7 +1502,7 @@ fn lay_out(m: &mut Model, k: &Kin, pick: &Vec<usize>, y: &mut Yard, rng: &mut Rn
             m.frame = keep;
             m.el(Kind::Terrain, "soft surface");
             m.cube(k.soft, it.zone[0], it.zone[1], -0.1, it.zone[2], it.zone[3], -0.012);
-            m.check("play.fall", s.pivot / max(k.rated, 1e-6), 1.0, true);
+            m.check("play.fall", seat / max(k.rated, 1e-6), 1.0, true);
             m.check("play.zone.swing", reach / max(s.pivot, 1e-6), 2.0, false);
             prints.push(s.print);
             top = max(top, s.pivot + 0.5);
@@ -1585,19 +1630,64 @@ fn lay_out(m: &mut Model, k: &Kin, pick: &Vec<usize>, y: &mut Yard, rng: &mut Rn
             break;
         }
     }
-    // Where the grown-ups sit, in sight of the children.
-    let seats = 3 + rng.below(3);
-    for i in 0..seats {
-        let a = i as f64 / seats as f64 * TAU + rng.range(0.0, 0.6);
-        let at = p2(
-            limit(core.x + cos(a) * w * 0.33, -w / 2.0 + 1.4, w / 2.0 - 1.4),
-            limit(core.y + sin(a) * d * 0.33, -d / 2.0 + 1.4, d / 2.0 - 1.4),
-        );
-        bench(m, k, at, angle(core.y - at.y, core.x - at.x) - PI / 2.0, rng);
-        y.seats.push(at);
-        if i == 0 {
-            shade(m, k, p2(at.x, at.y + 0.5), rng.range(2.3, 3.2), rng);
+    // Where the grown-ups sit. A bench goes beside whatever is furthest from
+    // any seat so far, until nothing is left out of sight.
+    let least = 3 + rng.below(3);
+    let mut sat = 0;
+    for round in 0..16 {
+        let mut worst = -1.0;
+        let mut aim: Option<(V2, [f64; 4])> = None;
+        for it in y.items.iter() {
+            if it.sort == "tree" {
+                continue;
+            }
+            let c = p2((it.foot[0] + it.foot[2]) / 2.0, (it.foot[1] + it.foot[3]) / 2.0);
+            let mut near = 1.0e9;
+            for q in y.seats.iter() {
+                near = min(near, dist2(c, *q));
+            }
+            if near > worst {
+                worst = near;
+                aim = Some((c, it.zone));
+            }
         }
+        if sat >= least && worst <= 16.0 {
+            break;
+        }
+        let (c, zone) = match aim {
+            Some(v) => v,
+            None => break,
+        };
+        // Just outside that thing's use zone, looking back at it.
+        let out = max(zone[2] - zone[0], zone[3] - zone[1]) / 2.0 + 1.5;
+        let mut found = None;
+        for t in 0..16 {
+            let a = (t as f64 / 16.0 + 0.13 * round as f64) * TAU;
+            let at = p2(
+                limit(c.x + cos(a) * out, -w / 2.0 + 1.4, w / 2.0 - 1.4),
+                limit(c.y + sin(a) * out, -d / 2.0 + 1.4, d / 2.0 - 1.4),
+            );
+            let probe = Item {
+                name: "bench".to_string(),
+                foot: [at.x - 1.3, at.y - 0.6, at.x + 1.3, at.y + 0.6],
+                zone: [at.x - 1.3, at.y - 0.6, at.x + 1.3, at.y + 0.6],
+                fall: 0.0, tall: 0.0, kids: 0, age: 3, share: true, reachable: true, sort: "bench", print: 5,
+            };
+            if y.free(&probe) {
+                found = Some(at);
+                break;
+            }
+        }
+        let at = match found {
+            Some(v) => v,
+            None => continue,
+        };
+        bench(m, k, at, angle(c.y - at.y, c.x - at.x) - PI / 2.0, rng);
+        y.seats.push(at);
+        if sat == 0 {
+            shade(m, k, p2(at.x + (c.x - at.x) * 0.12, at.y + (c.y - at.y) * 0.12), rng.range(2.3, 3.2), rng);
+        }
+        sat += 1;
     }
     // Trees, out of every use zone.
     for _ in 0..18 {
