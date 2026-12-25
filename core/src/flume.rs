@@ -3175,7 +3175,9 @@ pub fn site(m: &mut Model, size: f64, platforms: usize, rng: &mut Rng) -> f64 {
         if n == 0 {
             for q in REAL.iter() {
                 if q.family == *fam {
-                    aim_z = q.fall + 1.15;
+                    // Where the maker publishes a band, aim at the middle
+                    // of it, not at its bottom edge.
+                    aim_z = if q.fall_hi > q.fall { (q.fall + q.fall_hi) * 0.5 } else { q.fall } + 1.15;
                     break;
                 }
             }
@@ -3525,9 +3527,9 @@ pub struct Real {
 pub const REAL: [Real; 7] = [
     Real {
         id: "open-1200", name: "a 1200 mm open body flume", family: Family::Body,
-        fall: 6.0, long: 60.0, slope: 0.10, speed: 8.0, hour: 150.0, bore: 1200.0,
+        fall: 6.0, long: 60.0, slope: 0.10, speed: 8.0, hour: 0.0, bore: 1200.0,
         fall_hi: 15.0, long_hi: 100.0, slope_hi: 0.13, speed_is_cap: true,
-        note: "the makers publish ranges, not one slide: a start height of 1.5 m to over 15 m, a length of 40 to 100 m, a gradient of 10 to 12 per cent for a slide of this type and up to 8 m/s. The middle of each range is used here",
+        note: "no throughput is published for this section, so ours is only reported; the makers publish ranges, not one slide: a start height of 1.5 m to over 15 m, a length of 40 to 100 m, a gradient of 10 to 12 per cent for a slide of this type and up to 8 m/s. The middle of each range is used here",
         source: "Aquarena tube slides product page; Pol-Glass tube slide catalogue, which gives an optimal length of 60 to 100 m and an average slope of 10 to 13 per cent for its 1000 and 1200 mm sections",
     },
     Real {
