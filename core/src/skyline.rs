@@ -1483,7 +1483,8 @@ pub fn shaft_extra(m: &mut Model, sh: &Shape, lift: f64, rng: &mut Rng) {
 /// The part of a wall thickness that grows outwards as the core thickens
 /// downwards, so that the shafts inside keep their size all the way.
 fn core_wall(floors: usize, f: usize) -> (f64, f64) {
-    let t = limit(ceil((0.15 + 0.0125 * (floors - min(f, floors) as usize) as f64) * 20.0) / 20.0, 0.25, 1.1);
+    let left = if f >= floors { 0 } else { floors - f };
+    let t = limit(ceil((0.15 + 0.0125 * left as f64) * 20.0) / 20.0, 0.25, 1.1);
     (t, (t - 0.25) / 2.0)
 }
 
@@ -1504,7 +1505,8 @@ fn core_floor(m: &mut Model, c: &Core, z: f64, h: f64, clear: f64, floors: usize
         return (hall, sa, sb);
     }
     let (t, grow) = core_wall(floors, f);
-    let t2 = limit(ceil((0.18 + 0.005 * (floors - min(f, floors)) as f64) * 20.0) / 20.0, 0.2, 0.5);
+    let left = if f >= floors { 0 } else { floors - f };
+    let t2 = limit(ceil((0.18 + 0.005 * left as f64) * 20.0) / 20.0, 0.2, 0.5);
     let thin = (t2 - 0.2) / 2.0;
     let gate = vec![door(c.shaft + c.pass / 2.0, 1.2, 2.15), door(c.cw - c.shaft - c.pass / 2.0, 1.2, 2.15)];
     m.wall(Kind::Wall, Mat::Interior, p2(kx0, ky0 - grow), p2(kx1, ky0 - grow), z, clear + 0.1, t, &gate);
