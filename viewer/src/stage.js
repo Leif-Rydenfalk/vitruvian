@@ -625,14 +625,19 @@ export class Stage {
     this.camera.updateProjectionMatrix()
     this.camera.position.set(x, y, z)
     this.fall = 0
+    this.sort()
+    this.camera.rotation.set(pitch, yaw, 0, 'YXZ')
+    this.moved()
+  }
+
+  /** Sorts the floors and walls, once for each design. */
+  sort() {
     // Plants give way, and a door opens for whoever comes.
     if (this.solidOf !== this.meshes[0]) {
       this.solidOf = this.meshes[0]
       for (const m of this.meshes) m.updateWorldMatrix(true, false)
       this.solid = new Ground(this.meshes, n => ['leaf', 'grass', 'blossom', 'water', 'door', 'curtain', 'crop'].includes(n))
     }
-    this.camera.rotation.set(pitch, yaw, 0, 'YXZ')
-    this.moved()
   }
 
   /** Walks in from the street. */
@@ -644,6 +649,7 @@ export class Stage {
 
   /** Stands in a corner of a room and looks across it. */
   enterRoom([, storey, , ...c], turn = 0) {
+    this.sort()
     const at = [0, 1, 2, 3].map(i => new THREE.Vector2(c[i * 2], c[i * 2 + 1]))
     const mid = at.reduce((a, b) => a.add(b), new THREE.Vector2()).multiplyScalar(0.25)
     const z = c[8] ?? this.model.storeys[storey]?.[0] ?? 0
@@ -657,7 +663,7 @@ export class Stage {
       for (const side of [-0.6, -0.35, -0.12, 0.12, 0.35, 0.6]) {
         for (const drop of [-0.05, -0.35]) {
           const way = new THREE.Vector3(dir.x * Math.cos(side) - dir.y * Math.sin(side), drop, -(dir.x * Math.sin(side) + dir.y * Math.cos(side))).normalize()
-          const d = new THREE.Raycaster(new THREE.Vector3(from.x, z + 1.45, -from.y), way, 0, 12).intersectObjects(this.meshes, false)[0]?.distance ?? 12
+          const d = this.solid.sight(new THREE.Vector3(from.x, z + 1.45, -from.y), way, 12)
           far += Math.min(d, 6) - (d < 1.1 ? 8 : 0)
         }
       }

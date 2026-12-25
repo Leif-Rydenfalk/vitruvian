@@ -731,6 +731,9 @@ fn heaven(m: &mut Model, k: &Kin, r: [f64; 4], z: f64, h: f64, tall: bool, turn:
             4 => root(max(0.0, 1.0 - min(1.0, a * a + b * b))),
             _ => smooth(0.5 + 0.5 * b * if r[1] < 0.0 { -1.0 } else { 1.0 }),
         };
+        // Towards the windows every shape rises, so that none cuts the light.
+        let far = d * if r[1] < 0.0 { v } else { 1.0 - v };
+        let up = 1.0 - (1.0 - up) * smooth(limit((far - 0.3) / 1.7, 0.0, 1.0));
         top - drop * (1.0 - up)
     };
     let mut g: Vec<Vec<V3>> = Vec::new();
@@ -1316,7 +1319,7 @@ fn raise(m: &mut Model, acts: &Vec<Act>, bays: &Vec<Bay>, core: &Vec<bool>, unit
                 let entry = if what == Use::Lobby && f == units[u].f { l / 2.0 } else { -1.0 };
                 facade(m, &st, p, q, z, RISE, &segs, entry, f, f + 1 == b.top, light && f > 3);
                 if entry > 0.0 {
-                    m.spot(if doors == 0 { "door" } else { "garden" }, p2((x[i] + x[i + 1]) / 2.0, yy), p2(0.0, -1.0));
+                    m.spot(if doors == 0 { "door" } else { "side" }, p2((x[i] + x[i + 1]) / 2.0, yy), p2(0.0, -1.0));
                     doors += 1;
                     let form = acts[b.act].form;
                     if !(form == Form::Palace && acts[b.act].high > 2 && acts[b.act].bays % 2 == 1 && units[u].a > 2 && i + 3 < n && b.south > 8.5) {

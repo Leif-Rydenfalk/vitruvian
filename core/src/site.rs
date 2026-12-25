@@ -460,6 +460,29 @@ pub fn plot(m: &mut Model, modern: bool, rich: f64, sort: u8, rng: &mut Rng) -> 
     let mut way = route(&foot, away(door, 1.1), gate);
     way.insert(0, away(door, 0.1));
     paths.push((way, 0.65 + 0.2 * rich));
+    // Every other front door has a way as well: to a gate of its own if it is
+    // far from the first, and otherwise into the nearest way.
+    let mut more: Vec<V2> = Vec::new();
+    for s in m.spots.clone().iter().filter(|s| s.0 == "side") {
+        let at = away((s.1, s.2), 1.1);
+        let mut near = paths[0].0[0];
+        for (l, _) in paths.iter() {
+            for p in l.iter() {
+                if dist2(*p, at) < dist2(near, at) {
+                    near = *p;
+                }
+            }
+        }
+        let x = limit(at.x, site.west + 3.0, site.east - 3.0);
+        let own = p2(x, site.road(x) + 6.1);
+        let alone = dist2(near, at) > dist2(own, at) * 1.1;
+        let mut l = route(&foot, at, if alone { own } else { near });
+        l.insert(0, away((s.1, s.2), 0.1));
+        if alone {
+            more.push(own);
+        }
+        paths.push((l, 0.7));
+    }
     let mut drive: Vec<V2> = Vec::new();
     let mut gaps = Vec::new();
     if let Some(g) = garage {
@@ -628,6 +651,9 @@ pub fn plot(m: &mut Model, modern: bool, rich: f64, sort: u8, rng: &mut Rng) -> 
     let drives = field(&|p, _| if drive.is_empty() { -9.0 } else { 1.65 + 0.5 * smooth((4.0 - dist2(p, drive[0])) / 3.0) - off(&drive, p) });
     let gates = |p: V2| -> f64 {
         let mut d = dist2(p, gate) - 0.95;
+        for g in more.iter() {
+            d = min(d, dist2(p, *g) - 0.95);
+        }
         for g in gaps.iter() {
             d = min(d, dist2(p, p2(*g, site.road(*g) + 6.2)) - 2.1);
         }

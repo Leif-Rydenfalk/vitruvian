@@ -70,6 +70,22 @@ export class Ground {
     return best
   }
 
+  /** How far one sees from a point in a direction. */
+  sight(o, d, far) {
+    const t = this.t, seen = new Set()
+    const flat = Math.hypot(d.x, d.z)
+    let best = far
+    for (let s = 0; s <= far; s += CELL / 4) {
+      if (s > best + CELL) break
+      const k = this.row(o.z + d.z * s) * this.nx + this.col(o.x + d.x * s)
+      if (seen.has(k)) continue
+      seen.add(k)
+      for (let j = this.start[k]; j < this.start[k + 1]; j++) best = Math.min(best, cross(t, this.list[j], o, d))
+      if (flat < 1e-6) break
+    }
+    return best
+  }
+
   /** Pushes a standing body, feet at y, out of the walls round it. */
   push(at, y, r, low = 0.5, high = 1.7) {
     const t = this.t
@@ -114,4 +130,21 @@ export class Ground {
     }
     return hit
   }
+}
+
+// Where a ray meets a triangle, or never.
+function cross(t, i, o, d) {
+  const ax = t[i], ay = t[i + 1], az = t[i + 2]
+  const ux = t[i + 3] - ax, uy = t[i + 4] - ay, uz = t[i + 5] - az, vx = t[i + 6] - ax, vy = t[i + 7] - ay, vz = t[i + 8] - az
+  const px = d.y * vz - d.z * vy, py = d.z * vx - d.x * vz, pz = d.x * vy - d.y * vx
+  const det = ux * px + uy * py + uz * pz
+  if (Math.abs(det) < 1e-10) return Infinity
+  const sx = o.x - ax, sy = o.y - ay, sz = o.z - az
+  const a = (sx * px + sy * py + sz * pz) / det
+  if (a < 0 || a > 1) return Infinity
+  const qx = sy * uz - sz * uy, qy = sz * ux - sx * uz, qz = sx * uy - sy * ux
+  const b = (d.x * qx + d.y * qy + d.z * qz) / det
+  if (b < 0 || a + b > 1) return Infinity
+  const s = (vx * qx + vy * qy + vz * qz) / det
+  return s > 0 ? s : Infinity
 }
