@@ -2090,6 +2090,9 @@ pub struct Prop {
     pub arms: Vec<Arm>,
     /// A portal: a second leg, where one leg would be a silly cantilever.
     pub twin: Option<V2>,
+    /// Sideways force at the top, in kilonewtons: wind on the shell it
+    /// carries plus what a banked bend throws out of it.
+    pub side: f64,
 }
 
 impl Prop {
@@ -2108,7 +2111,10 @@ impl Prop {
             mx += a.load * (a.to.x - self.at.x);
             my += a.load * (a.to.y - self.at.y);
         }
-        root(mx * mx + my * my)
+        // The arms hang their load out to one side, and the wind and the
+        // bends push at the top. Both turn the mast about its foot, and the
+        // pad has to hold both down.
+        root(mx * mx + my * my) + self.side * max(self.top() - self.foot, 0.3)
     }
     pub fn load(&self) -> f64 {
         let mut s = 0.0;
@@ -2146,21 +2152,53 @@ pub fn support_load(k: &Kindly, space: f64, lanes: f64) -> f64 {
 /// Euler's buckling load with a factor of 1.8, chosen from a ladder of
 /// sections that are really rolled.
 pub fn column_size(load: f64, high: f64) -> (f64, f64) {
+    column_sized(load, high, 0.0)
+}
+
+/// The same, but with a horizontal force at the top as well, in kN. This is
+/// what really decides the mast under a water slide. A free standing mast
+/// carrying a flume ten metres up is not governed by its weight, which is
+/// small, but by what pushes it sideways: wind on the shell, and the side
+/// load a loaded raft throws out of a banked bend. Sizing such a mast on
+/// weight alone gives a scaffold pole, which is what it then looks like.
+/// Axial stress and bending stress are added and kept under the yield of
+/// grade S275 with a factor of 1.5; buckling is checked as before.
+pub fn column_sized(load: f64, high: f64, side: f64) -> (f64, f64) {
     const SIZES: [f64; 10] = [0.0889, 0.1143, 0.1397, 0.1683, 0.1937, 0.2191, 0.2731, 0.3239, 0.4064, 0.4572];
+    let moment = side * 1000.0 * max(high, 0.3);
     for d in SIZES.iter() {
         let t = d / 32.0;
         let mid = d - t;
         let area = PI * mid * t;
         let second = PI * mid * mid * mid * t / 8.0;
+        let z = second * 2.0 / d;
         // A mast held only at its foot buckles at a length of twice its own.
         let eff = high * 2.0;
         let euler = PI * PI * 210.0e9 * second / max(eff * eff, 1.0);
-        let safe = min(275.0e6 * area / 1.5, euler / 1.8) / 1000.0;
+        // What is left of the yield once the bending has taken its share.
+        let room = 275.0e6 / 1.5 - moment / max(z, 1e-9);
+        if room <= 0.0 {
+            continue;
+        }
+        let safe = min(room * area, euler / 1.8) / 1000.0;
         if safe > load {
             return (*d, safe);
         }
     }
     (0.4572, 0.0)
+}
+
+/// The sideways force on one mast, in kN: wind across the shell it holds,
+/// plus the side load a bend throws out of it. Wind at 0.6 kN per square
+/// metre is an ordinary design pressure for a low open structure in a
+/// temperate place, and the shell presents its own width to it.
+pub fn side_load(k: &Kindly, space: f64, lanes: f64, force: f64) -> f64 {
+    let face = (k.rad * 2.0 + SKIN + LIP) * lanes * space;
+    let wind = 0.6 * face;
+    // The rider and the water push out of a banked bend, and the shell
+    // passes that to whatever is holding it up.
+    let swing = (HEAVY.mass * k.riders + 50.0 * space) * G * force * 0.001 * 0.35;
+    wind + swing
 }
 
 /// The outside diameter of an arm that has to carry a load at a reach,
@@ -2230,6 +2268,7 @@ impl Masts {
         k: &Kindly,
         load: f64,
         span: f64,
+        side: f64,
         ground: &dyn Fn(f64, f64) -> f64,
         claim: &Claim,
         who: u16,
@@ -2267,6 +2306,8 @@ impl Masts {
                 rad: k.rad, open: k.open, closed: k.closed(), load,
                 span: len(p3(at.x - to.x, at.y - to.y, 0.0)),
             });
+            // A mast that carries a second flume carries its wind too.
+            self.list[i].side += side;
             return true;
         }
         // Otherwise a new mast. It stands to one side, so that the line of
@@ -2305,6 +2346,7 @@ impl Masts {
                     span: out,
                 }],
                 twin: None,
+                side,
             });
             let _ = span;
             return true;
@@ -2324,7 +2366,7 @@ impl Masts {
             let high = top - p.foot;
             let load = p.load();
             let moment = p.moment();
-            let (d, _) = column_size(load * 1.35, high);
+            let (d, _) = column_sized(load * 1.35, high, p.side);
             p.dia = d;
             fat = max(fat, d);
             worst = max(worst, load);
@@ -2827,6 +2869,10 @@ pub fn build(
     let lanes = r.lanes as f64;
     let space = limit(3.6 + 2.6 * k.rad, 4.6, 9.0);
     let load = support_load(&k, space, lanes);
+    // What pushes a mast sideways: wind on the shell it holds and the side
+    // load the worst bend throws out of it. On a free standing mast ten
+    // metres tall this, not the weight, is what decides the section.
+    let push = side_load(&k, space, lanes, r.heavy.peak_side / G + 0.25);
     let mut unheld = 0;
     let mut props = 0;
     let mut last = -99.0;
@@ -2859,7 +2905,7 @@ pub fn build(
         // tried: what matters is the span the shell has to carry, not the
         // exact joint it is held at. Only a span nearly twice what the
         // load allows is counted as a shell nobody is holding up.
-        if masts.carry(at, fr[*j], hold, load, space, ground, claim, who, rng) {
+        if masts.carry(at, fr[*j], hold, load, space, push, ground, claim, who, rng) {
             props += 1;
             last = s;
         } else if s - last > space * 1.9 {
