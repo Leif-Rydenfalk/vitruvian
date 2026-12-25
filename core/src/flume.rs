@@ -1147,10 +1147,30 @@ pub fn march(
         if tailing >= 0.0 {
             want_s = min(want_s, if matches!(k.ending, Ending::Trough) { 0.028 } else { 0.055 });
         }
-        // A shell is bent, not kinked, so the slope changes over a length;
-        // but it may be taken off quicker than it is put on, because that is
-        // the direction that keeps a rider inside the limits.
-        s = limit(limit(want_s, -0.16, k.slope_top * 1.6), s - ds * 2.2, s + ds);
+        // The family's own band is the ceiling, not a suggestion. A 1200 mm
+        // open flume is built at nine to thirteen per cent, and a line that
+        // runs at twenty is not that slide any more: it is a different type
+        // under the standard, it arrives too fast, and it will not match the
+        // real slide it is laid beside. Only a move that asks for a steep
+        // straight, which is what a speed slide is made of, may go past it.
+        let roof_s = max(k.slope_top * 1.12, w.slope.unwrap_or(0.0));
+        // Bending the line upwards costs force just as bending it sideways
+        // does: a flume that flattens out under a rider presses them into
+        // the shell, and if it is turning at the same time the two add. So
+        // the rate the slope may change at is itself limited by the force
+        // that is left after gravity, and then the bend is cut back to what
+        // is left after that. Leaving this out is what makes a line that
+        // looks perfectly reasonable throw 2.8 g at the bottom of a helix.
+        let spare_up = max(lim.force * G * 0.92 - G * flat, 0.5);
+        let ds_now = min(ds, spare_up / max(vh2, 1.0) * step);
+        let s_was = s;
+        s = limit(limit(want_s, -0.16, roof_s), s - ds_now * 1.8, s + ds_now);
+        let kv = (s - s_was) / step;
+        let flat_now = root(max(1.0 - s * s, 0.0));
+        let n_need = G * flat_now + kv * vh2;
+        let roof_f = lim.force * G * 0.94;
+        let room = root(max(roof_f * roof_f - n_need * n_need, 0.0));
+        c = limit(c, -room / max(flat_now * vh2, 1e-6), room / max(flat_now * vh2, 1e-6));
         // --- forward ---------------------------------------------------
         let flat = root(max(1.0 - s * s, 0.0));
         a += c * step;
@@ -1604,7 +1624,13 @@ pub fn axes(at: &[V3], bank: &[f64]) -> Vec<(V3, V3, V3)> {
 /// what is seen is the edge it is rolled into, which is about 50 mm, and the
 /// way the shell thickens towards it. A closed pipe is two mouldings bolted
 /// together down both sides, so it has a seam at the spring line as well.
-pub fn section(k: &Kindly, lod: u8) -> Vec<Vec<(f64, f64)>> {
+///
+/// The answer is a list of strips with a tag: 0 is the face the rider slides
+/// on, which is moulded in a pale gel coat on nearly every real slide, and 1
+/// is the outside and the rolled edge, which is the colour the slide is
+/// known by. A flume that is one colour inside and out is the clearest sign
+/// that nobody looked at a real one.
+pub fn section(k: &Kindly, lod: u8) -> Vec<(Vec<(f64, f64)>, u8)> {
     let ri = k.rad;
     let fine = if lod > 0 { 2 } else { 1 };
     let mut v: Vec<(f64, f64)> = Vec::new();
@@ -1623,7 +1649,7 @@ pub fn section(k: &Kindly, lod: u8) -> Vec<Vec<(f64, f64)>> {
         for j in 0..=n {
             ins.push(at(ri, PI - TAU * j as f64 / n as f64));
         }
-        return vec![out, ins];
+        return vec![(out, 1), (ins, 0)];
     }
     // How thick the shell is at an angle: the laminate, swelling into the
     // rolled edge over the last fifteen degrees or so.
@@ -1631,10 +1657,11 @@ pub fn section(k: &Kindly, lod: u8) -> Vec<Vec<(f64, f64)>> {
         SKIN + LIP * smooth(limit((abs(a) - (k.open - 0.30)) / 0.30, 0.0, 1.0))
     };
     let n = max(8.0, (k.open * 7.0 / fine as f64).floor()) as usize;
-    // Up the inside.
+    // Up the inside: the face the rider is on, moulded pale.
+    let mut face = Vec::new();
     for j in 0..=n {
         let a = lerp(-k.open, k.open, j as f64 / n as f64);
-        v.push(at(ri, a));
+        face.push(at(ri, a));
     }
     // Over the rolled edge: a half round joining the inside to the outside.
     let bead = |a: f64, back: bool| -> Vec<(f64, f64)> {
@@ -1654,10 +1681,14 @@ pub fn section(k: &Kindly, lod: u8) -> Vec<Vec<(f64, f64)>> {
         }
         out
     };
+    // The rolled edge, the outside, and the other rolled edge: one strip in
+    // the colour of the slide, starting and ending where the pale face does,
+    // so the two together close the moulding into a solid thing with a real
+    // edge that is seen from below.
+    v.push(at(ri, k.open));
     for q in bead(k.open, false) {
         v.push(q);
     }
-    // Down the outside.
     for j in 0..=n {
         let a = lerp(k.open, -k.open, j as f64 / n as f64);
         v.push(at(ri + fat(a), a));
@@ -1665,11 +1696,8 @@ pub fn section(k: &Kindly, lod: u8) -> Vec<Vec<(f64, f64)>> {
     for q in bead(-k.open, true) {
         v.push(q);
     }
-    // Close the loop back on itself, so the moulding is a solid thing with
-    // an inside, an outside and a real edge, and is seen from below.
-    let first = v[0];
-    v.push(first);
-    vec![v]
+    v.push(at(ri, -k.open));
+    vec![(face, 0), (v, 1)]
 }
 
 /// Where the outside of the shell is at an angle, for a saddle to sit on.
@@ -1691,6 +1719,9 @@ pub fn shell(m: &mut Model, r: &Ride, off: f64, mat: Mat, clear: bool, lk: &Look
     let fr = axes(&r.at, &r.bank);
     let n = r.at.len();
     let loops = section(&k, m.lod);
+    // The face the rider is on is pale on nearly every real slide: a white
+    // or near-white gel coat inside, the colour of the ride outside.
+    let pale = if mat == Mat::ShellWhite { Mat::Marble } else { Mat::ShellWhite };
     // A point of the section at hoop `i`, pushed out by `grow`.
     let put = |i: usize, q: (f64, f64), grow: f64| -> V3 {
         let (_, left, up) = fr[i];
@@ -1730,8 +1761,15 @@ pub fn shell(m: &mut Model, r: &Ride, off: f64, mat: Mat, clear: bool, lk: &Look
             continue;
         }
         m.tint = rng.range(-14.0, 8.0) as i8;
-        let shade = if clear && w % 3 == 1 { Mat::Glass } else { mat };
-        for prof in loops.iter() {
+        let see_through = clear && w % 3 == 1;
+        for (prof, tag) in loops.iter() {
+            let shade = if see_through {
+                Mat::Glass
+            } else if *tag == 0 {
+                pale
+            } else {
+                mat
+            };
             let mut g = Vec::new();
             for i in a..=b {
                 let mut row = Vec::new();
@@ -1740,7 +1778,7 @@ pub fn shell(m: &mut Model, r: &Ride, off: f64, mat: Mat, clear: bool, lk: &Look
                 }
                 g.push(row);
             }
-            m.grid(shade, &g, true, 2);
+            m.grid(shade, &g, k.closed(), 2);
         }
     }
     m.tint = old;
