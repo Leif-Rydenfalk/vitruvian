@@ -2372,8 +2372,8 @@ fn lights(m: &mut Model, name: &str, room: &Room, f: &Feel, s: &decor::Scheme, p
             let y = lerp(r[1] + rd / (ny as f64 * 2.0), r[3] - rd / (ny as f64 * 2.0), if ny == 1 { 0.5 } else { j as f64 / (ny - 1) as f64 });
             // A crown of candles hangs low. In an old room it moves to the
             // nearest place clear of the bed, the hearth and the racks, which
-            // stand against the walls, and of the crown before it. It stays
-            // where it was if there is none. Over a table it is welcome.
+            // stand against the walls, and of the crown before it. The
+            // first stays where it was if there is none. Over a table it is welcome.
             let ring = limit(room.h * 0.22, 0.4, 0.8);
             let tall = |q: &[f64; 4]| q[0] < r[0] + 0.15 || q[1] < r[1] + 0.15 || q[2] > r[2] - 0.15 || q[3] > r[3] - 0.15;
             let over = |x: f64, y: f64| {
@@ -2384,15 +2384,21 @@ fn lights(m: &mut Model, name: &str, room: &Room, f: &Feel, s: &decor::Scheme, p
             let (mut x, mut y) = (x, y);
             if olden(room.look) && over(x, y) {
                 let e = ring + 0.15;
+                let mut found = false;
                 'seek: for k in 1..11 {
                     for a in 0..12 {
                         let a = a as f64 / 12.0 * TAU;
                         let (u, v) = (x + 0.25 * k as f64 * cos(a), y + 0.25 * k as f64 * sin(a));
                         if u > r[0] + e && u < r[2] - e && v > r[1] + e && v < r[3] - e && !over(u, v) {
                             (x, y) = (u, v);
+                            found = true;
                             break 'seek;
                         }
                     }
+                }
+                if !found && !hung.is_empty() {
+                    // No room for another crown: the first one lights it.
+                    continue;
                 }
             }
             hung.push(p2(x, y));

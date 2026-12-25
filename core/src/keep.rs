@@ -1905,7 +1905,7 @@ fn block(m: &mut Model, k: &Look, use_: Use, w: f64, d: f64, foot: f64, n: usize
         for i in 0..4 {
             lit[i] = openings(k, along(c[i], c[(i + 1) % 4]).l, sh, sort, i == 0 && f == 0);
         }
-        floors.push(lodge::Floor { z: f as f64 * sh + 0.02, h: sh - if f + 1 == n { 0.42 } else { 0.27 }, lit });
+        floors.push(lodge::Floor { z: f as f64 * sh + 0.02, h: sh - if f + 1 == n { 0.42 } else if use_ == Use::State { 0.36 } else { 0.27 }, lit });   // the wide rooms of state need deeper joists
     }
     let gate = floors[0].lit[0].iter().find(|o| o.fill == Fill::Door).map(|o| o.w).unwrap_or(1.6);
     let mut inner = lodge::Shell { r: clear, c: [-x, -y, x, y], floors, wall: k.stone, trim: k.trim, door: (0, 0.0, gate), back: None };
