@@ -27,6 +27,7 @@ use crate::kit::*;
 use crate::math::*;
 use crate::model::*;
 use crate::site;
+use crate::weave;
 use crate::slides::{abs, few, many, tank_wall, Claim, Look, G};
 
 // ====================================================================
@@ -1475,6 +1476,7 @@ pub struct Ask {
 }
 
 /// A ride: the line, what the riders do on it, and what it needs.
+#[derive(Clone)]
 pub struct Ride {
     pub kind: Family,
     pub name: String,
@@ -1498,6 +1500,11 @@ pub struct Ride {
     /// How many separate falls of more than two metres.
     pub drops: usize,
     pub score: f64,
+    /// The cones, walls and bowls in it, and how many loops it has.
+    pub big: Vec<weave::Big>,
+    pub loops: usize,
+    /// How many times it passes over or under another slide.
+    pub passes: usize,
 }
 
 impl Ride {
@@ -1609,10 +1616,30 @@ pub fn why(i: usize) -> &'static str {
 
 /// Searches for a line for one ride. Draws nothing.
 pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -> (Option<Ride>, Tally) {
-    let k = kindly(ask.family);
+    let mut k = kindly(ask.family);
+    // In a building a line is threaded between what stands there already.
+    let threads = ask.walls.is_some();
+    if threads {
+        k.turn = min(k.turn, 9.0);
+    }
     let lim = loosen(&k);
     let step = if k.rad > 1.0 { 1.3 } else { 1.0 };
-    let env = k.envelope() + lim.clear;
+    // How many lanes side by side decides how much room the line needs, so
+    // when it is threaded that is settled first. Two or three tubes wound
+    // together as one bundle are built as well as racers.
+    let bundle = if !threads {
+        0
+    } else if ask.lanes > 0 {
+        few(many(ask.lanes, k.lanes.0), k.lanes.1)
+    } else if k.lanes.1 > k.lanes.0 {
+        k.lanes.0 + rng.below(few(k.lanes.1, 6) - k.lanes.0 + 1)
+    } else if k.rad < 0.7 && !matches!(ask.family, Family::Loop | Family::Zerog | Family::Dropout | Family::Constrictor) && rng.chance(0.3) {
+        2 + rng.below(2)
+    } else {
+        1
+    };
+    let half = max(k.wide() * bundle as f64 + 0.10 * (bundle as f64 - 1.0), k.wide()) * 0.5;
+    let env = max(k.envelope(), if bundle > 1 { half + 0.12 } else { 0.0 }) + lim.clear;
     let mut best: Option<Ride> = None;
     let mut t = Tally::default();
     let end_z = ask.ground
@@ -1622,38 +1649,56 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
             _ => 1.15,
         };
     let drop = ask.from.z - end_z;
-    if drop < k.fall.0 * 0.70 || drop > k.fall.1 * 1.8 {
+    if drop < k.fall.0 * 0.70 || drop > k.fall.1 * if threads { 4.0 } else { 1.8 } {
         t.lost[0] += 1;
         return (None, t);
     }
     let mut good = 0;
     let near0 = ask.hold + k.wide();
     let open = |q: V3| len(p3(q.x - ask.from.x, q.y - ask.from.y, 0.0)) < near0 || claim.free(q, env, who);
-    for _ in 0..tries {
-        if good >= 10 {
+    let list = if threads {
+        let c = weave::Course { k, lim, step, end_z, half, open: &open, claim, who };
+        weave::thread(&c, ask.family, ask.from, ask.head, rng)
+    } else {
+        Vec::new()
+    };
+    if threads && list.is_empty() {
+        t.tried += 1;
+        t.lost[2] += 1;
+    }
+    for go in 0..if threads { list.len() } else { tries } {
+        if good >= if threads { 1 } else { 10 } {
             break;
         }
         t.tried += 1;
-        let plan = Plan {
-            moves: plan_for(&k, ask.family, drop, rng),
-            room: ask.room,
-            hold: if ask.walls.is_some() { 0.0 } else { ask.hold },
-            walls: ask.walls,
-            aim: ask.aim,
+        let (at, bank, mark, moves) = if threads {
+            (list[go].at.clone(), list[go].bank.clone(), list[go].mark.clone(), Vec::new())
+        } else {
+            let plan = Plan {
+                moves: plan_for(&k, ask.family, drop, rng),
+                room: ask.room,
+                hold: ask.hold,
+                walls: ask.walls,
+                aim: ask.aim,
+            };
+            let (at, bank, mark) = march(ask.from, ask.head, end_z, &k, &lim, &plan, step, None, rng);
+            (at, bank, mark, plan.moves)
         };
-        let (at, bank, mark) = march(ask.from, ask.head, end_z, &k, &lim, &plan, step, if ask.walls.is_some() { Some(&open) } else { None }, rng);
         if at.len() < 10 {
             t.lost[1] += 1;
             continue;
         }
         let long = (at.len() - 1) as f64 * step;
-        if long < k.long.0 * 0.7 || long > k.long.1 * 1.45 {
+        // The longest slide there is runs for 1,111 m (Penang). What limits
+        // one here is its height; the family's own length is for a slide
+        // that stands alone.
+        if long < k.long.0 * 0.7 || long > if threads { 1111.0 } else { k.long.1 * 1.45 } {
             t.lost[1] += 1;
             continue;
         }
         let brake = match k.ending {
             Ending::Trough => {
-                let back = max(1.8 * drop, 14.0) / step;
+                let back = max(1.8 * if threads { min(drop, 15.0) } else { drop }, 14.0) / step;
                 max(4.0, at.len() as f64 - back) as usize
             }
             // A rider about to drop into deep water is not judged on the
@@ -1718,7 +1763,7 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
             'own: for i in (0..n).step_by(2) {
                 let mut j = i + skip;
                 while j < n {
-                    if len(sub(at[i], at[j])) < want {
+                    if mark[i] < weave::BIG && mark[j] < weave::BIG && len(sub(at[i], at[j])) < want {
                         clash = 3;
                         break 'own;
                     }
@@ -1790,7 +1835,9 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
             None => true,
         };
         if keep {
-            let lanes = if ask.lanes > 0 {
+            let lanes = if threads {
+                bundle
+            } else if ask.lanes > 0 {
                 few(many(ask.lanes, k.lanes.0), k.lanes.1)
             } else if k.lanes.1 > k.lanes.0 {
                 k.lanes.0 + rng.below(k.lanes.1 - k.lanes.0 + 1)
@@ -1808,12 +1855,15 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
                 gauge: k.wide() * lanes as f64 + 0.10 * (lanes as f64 - 1.0),
                 light,
                 heavy,
-                plan: plan.moves.clone(),
+                plan: moves,
                 brake,
                 turned,
                 swaps,
                 drops,
                 score,
+                big: if threads { list[go].big.clone() } else { Vec::new() },
+                loops: if threads { list[go].loops } else { 0 },
+                passes: if threads { list[go].passes } else { 0 },
             });
         }
     }
@@ -2271,7 +2321,7 @@ pub fn column_size(load: f64, high: f64) -> (f64, f64) {
 /// Axial stress and bending stress are added and kept under the yield of
 /// grade S275 with a factor of 1.5; buckling is checked as before.
 pub fn column_sized(load: f64, high: f64, side: f64) -> (f64, f64) {
-    const SIZES: [f64; 10] = [0.0889, 0.1143, 0.1397, 0.1683, 0.1937, 0.2191, 0.2731, 0.3239, 0.4064, 0.4572];
+    const SIZES: [f64; 16] = [0.0889, 0.1143, 0.1397, 0.1683, 0.1937, 0.2191, 0.2731, 0.3239, 0.4064, 0.4572, 0.508, 0.610, 0.711, 0.813, 0.914, 1.016];
     let moment = side * 1000.0 * max(high, 0.3);
     for d in SIZES.iter() {
         let t = d / 32.0;
@@ -2292,7 +2342,7 @@ pub fn column_sized(load: f64, high: f64, side: f64) -> (f64, f64) {
             return (*d, safe);
         }
     }
-    (0.4572, 0.0)
+    (1.016, 0.0)
 }
 
 /// The sideways force on one mast, in kN: wind across the shell it holds,
@@ -2986,12 +3036,42 @@ pub fn build(
     start_tub(m, r.at[0], head, &k, r.lanes, deck, lk, rng);
     // The lanes. One flume is one lane in the middle; a racer is a bank of
     // them side by side, each its own moulding, all on the same runner.
-    let mut joints = Vec::new();
+    let mut joints: Vec<usize> = Vec::new();
+    // Where a big shape takes over, the flume stops, and starts again behind.
+    let mut parts: Vec<(usize, usize)> = Vec::new();
+    let mut a = 0;
+    for b in r.big.iter() {
+        parts.push((a, b.from));
+        a = b.to;
+    }
+    parts.push((a, n - 1));
     let clear = matches!(r.kind, Family::Lightline | Family::Aquarium | Family::Through) || rng.chance(0.18);
     for i in 0..r.lanes {
         let off = (i as f64 - (r.lanes as f64 - 1.0) * 0.5) * (k.wide() + 0.10);
         let mat = lk.shell[(i + lk.seed as usize) % lk.shell.len()];
-        joints = shell(m, r, off, mat, clear, lk, rng);
+        joints.clear();
+        for (a, b) in parts.iter() {
+            if *b < *a + 3 {
+                continue;
+            }
+            if r.big.is_empty() {
+                joints = shell(m, r, off, mat, clear, lk, rng);
+                continue;
+            }
+            let mut q = r.clone();
+            q.at = r.at[*a..=*b].to_vec();
+            q.bank = r.bank[*a..=*b].to_vec();
+            q.heavy.v = r.heavy.v[*a..=*b].to_vec();
+            joints.push(*a + 1);
+            for j in shell(m, &q, off, mat, clear, lk, rng) {
+                joints.push(*a + j);
+            }
+            joints.push(*b - 1);
+        }
+    }
+    let mut unheld = 0;
+    for b in r.big.iter() {
+        unheld += weave::build(m, b, &r.at, k.rad, lk, claim, who, rng);
     }
     // The supports. One goes under a flange joint, because that is where a
     // shell is stiff enough to be held, and they are spaced by the load.
@@ -3002,11 +3082,13 @@ pub fn build(
     // load the worst bend throws out of it. On a free standing mast ten
     // metres tall this, not the weight, is what decides the section.
     let push = side_load(&k, space, lanes, r.heavy.peak_side / G + 0.25);
-    let mut unheld = 0;
     let mut props = 0;
     let mut last = -99.0;
     for j in joints.iter() {
         let s = *j as f64 * r.step;
+        if parts.iter().any(|p| p.0 > 0 && *j == p.0 + 1) {
+            last = -99.0;
+        }
         if s - last < space - 0.6 {
             continue;
         }
@@ -3045,7 +3127,7 @@ pub fn build(
     let ex = exit(m, r, lk, ground(r.end().x, r.end().y), claim, who, rng);
     // The space the ride takes is recorded, so nothing is built into it.
     for i in 0..n {
-        claim.pipe(r.at[i], k.envelope(), who);
+        claim.pipe(r.at[i], if r.lanes > 1 { max(k.envelope(), r.gauge * 0.5 + 0.12) } else { k.envelope() }, who);
     }
     Parts { mouldings: joints.len() + 1, props, exit: ex, unheld }
 }
@@ -3064,6 +3146,8 @@ pub struct Tow {
     pub stair_w: f64,
     pub columns: f64,
     pub load: f64,
+    /// Places at the two sides of each landing where another slide may leave.
+    pub sides: Vec<(V3, f64)>,
 }
 
 /// The tower a slide starts from: a square of columns, a flight of stairs
@@ -3126,6 +3210,7 @@ pub fn tower(
         m.block(Mat::Concrete, &l, 0.0, l.l, 0.0, d + 1.0, -0.25, 0.0);
     }
     let mut starts: Vec<(V3, f64)> = Vec::new();
+    let mut sides: Vec<(V3, f64)> = Vec::new();
     // A slide tower stair is a dog leg: one flight up one side of the
     // tower, a half landing at the far end, one flight back up the other
     // side, and a full landing where the slides leave. Two flights of
@@ -3219,6 +3304,10 @@ pub fn tower(
         let out = turn + PI + rng.range(-0.75, 0.75);
         let p = put(-w * 0.5 - 0.1, rng.range(-d * 0.4, d * 0.4));
         starts.push((p3(p.x, p.y, z1 + 0.22), out));
+        for hand in [-1.0, 1.0] {
+            let p = put(-w * 0.5 + land * 0.5, hand * (d * 0.5 + 0.1));
+            sides.push((p3(p.x, p.y, z1 + 0.22), turn + hand * PI * 0.5 + hand * 0.25));
+        }
         if k >= 2 && levels > 3 {
             // Bracing in one side, where the stair is not.
             m.el(Kind::Beam, "tower bracing");
@@ -3260,7 +3349,7 @@ pub fn tower(
         m.drum(lk.frame, p.x, p.y, dia * 0.34, top + 0.4, top + 2.5, 8);
     }
     claim.block(p3(at.x - w * 0.5 - 0.4, at.y - d * 0.5 - 0.4, -1.0), p3(at.x + w * 0.5 + 0.4, at.y + d * 0.5 + 0.4, top + 2.6), who);
-    (Tow { at, w, d, levels, rise, top, stair_w, columns: dia, load }, starts)
+    (Tow { at, w, d, levels, rise, top, stair_w, columns: dia, load, sides }, starts)
 }
 
 // ====================================================================

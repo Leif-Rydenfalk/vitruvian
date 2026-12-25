@@ -392,13 +392,15 @@ pub struct Claim {
     balls: Vec<(V3, f64, u16)>,
     poles: Vec<(V2, f64, f64, u16)>,
     map: Vec<Vec<u32>>,
+    /// The thickest ball in it, so that the search looks far enough.
+    fat: f64,
 }
 
 impl Claim {
     pub fn new(half: f64, low: f64, high: f64, step: f64) -> Claim {
         let n = max(4.0, (2.0 * half / step).floor() + 2.0) as usize;
         let nz = max(3.0, ((high - low) / step).floor() + 2.0) as usize;
-        Claim { x0: -half, y0: -half, z0: low, step, nx: n, ny: n, nz, own: vec![0; n * n * nz], exact: false, balls: Vec::new(), poles: Vec::new(), map: vec![Vec::new(); 64 * 64] }
+        Claim { x0: -half, y0: -half, z0: low, step, nx: n, ny: n, nz, own: vec![0; n * n * nz], exact: false, balls: Vec::new(), poles: Vec::new(), map: vec![Vec::new(); 64 * 64], fat: 0.0 }
     }
     /// Which of the 64 by 64 squares of the plan a point lies in.
     fn square(&self, v: f64, from: f64) -> usize {
@@ -413,20 +415,34 @@ impl Claim {
         let k = self.square(p.y, self.y0) * 64 + self.square(p.x, self.x0);
         self.map[k].push(self.balls.len() as u32);
         self.balls.push((p, r, who));
+        self.fat = max(self.fat, r);
+    }
+    /// Whose pipe is right above or right below this point, if any.
+    pub fn passing(&self, p: V3, who: u16) -> Option<u16> {
+        for j in self.square(p.y - 1.2, self.y0)..=self.square(p.y + 1.2, self.y0) {
+            for i in self.square(p.x - 1.2, self.x0)..=self.square(p.x + 1.2, self.x0) {
+                for n in self.map[j * 64 + i].iter() {
+                    let (q, _, w) = self.balls[*n as usize];
+                    if w != who && dist2(p2(p.x, p.y), p2(q.x, q.y)) < 1.2 && abs(p.z - q.z) < 9.0 {
+                        return Some(w);
+                    }
+                }
+            }
+        }
+        None
     }
     /// Takes the room of a mast.
     pub fn pole(&mut self, at: V2, r: f64, top: f64, who: u16) {
         self.poles.push((at, r, top, who));
     }
     /// True if no pipe and no mast of another owner comes within `r`.
-    fn apart(&self, p: V3, r: f64, who: u16) -> bool {
+    pub fn apart(&self, p: V3, r: f64, who: u16) -> bool {
         for (at, thick, top, w) in self.poles.iter() {
             if *w != who && p.z < top + 0.2 && dist2(*at, p2(p.x, p.y)) < r + thick {
                 return false;
             }
         }
-        // No pipe is thicker than four metres.
-        let far = r + 4.0;
+        let far = r + self.fat;
         for j in self.square(p.y - far, self.y0)..=self.square(p.y + far, self.y0) {
             for i in self.square(p.x - far, self.x0)..=self.square(p.x + far, self.x0) {
                 for n in self.map[j * 64 + i].iter() {
@@ -3019,7 +3035,7 @@ pub fn front_of_house(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people
             }
             2 | 3 => {
                 let n = max(3.0, (ww / 1.0 - 1.0).floor()) as usize;
-                toilets(m, x + 0.5, rooms_y + 2.6, few(n, 10), 0.0, lk, rng);
+                toilets(m, x + 0.5, rooms_y + 3.0, few(n, 10), 0.0, lk, rng);
                 said.push(format!("{} cubicles of toilets", few(n, 10)));
             }
             5 => {
@@ -3287,75 +3303,6 @@ pub fn fern(m: &mut Model, x: f64, y: f64, z: f64, high: f64, rng: &mut Rng) {
         let a = i as f64 * 2.39996 + rng.range(-0.2, 0.2);
         frond(m, p3(x, y, z), a, high * rng.range(0.9, 1.25), rng.range(0.8, 1.35), rng.range(1.0, 1.9), wide, 4);
     }
-}
-
-/// Somebody in a bathing suit: standing, walking, or lying on a bed. They
-/// give the eye the size of everything else. The body is a row of ovals,
-/// measured from life, with a skin drawn over them.
-pub fn guest(m: &mut Model, x: f64, y: f64, z: f64, face: f64, lying: bool, rng: &mut Rng) {
-    m.el(Kind::Ornament, "guest");
-    let skin = [Mat::SkinFair, Mat::SkinTan, Mat::SkinFair, Mat::SkinDark, Mat::SkinTan][rng.below(5)];
-    let suit = [Mat::Coral, Mat::Lagoon, Mat::Citrus, Mat::Aqua, Mat::Violet, Mat::DarkMetal, Mat::RedPaint][rng.below(7)];
-    let hair = [Mat::DarkTimber, Mat::Rubber, Mat::Timber, Mat::Rubber, Mat::Crop][rng.below(5)];
-    let k = if rng.chance(0.25) { rng.range(0.62, 0.85) } else { rng.range(0.92, 1.07) };
-    let whole = rng.chance(0.5);
-    let (c, s) = (cos(face), sin(face));
-    let stride = if lying { 0.04 } else { rng.range(0.02, 0.28) };
-    // u is forward, v to the left, h up from the soles.
-    let put = |u: f64, v: f64, h: f64| {
-        let (u, v, h) = (u * k, v * k, h * k);
-        if lying {
-            // On the back, head towards the raised end.
-            p3(x + c * (h - 0.85) + s * v, y + s * (h - 0.85) - c * v, z + 0.12 + u + max(h - 1.05, 0.0) * 0.45)
-        } else {
-            p3(x + c * u - s * v, y + s * u + c * v, z + h)
-        }
-    };
-    let part = |m: &mut Model, mat: Mat, rows: &[[f64; 5]], n: usize| {
-        let mut g: Vec<Vec<V3>> = Vec::new();
-        for [u, v, h, ru, rv] in rows.iter() {
-            let mut ring = Vec::new();
-            for i in 0..n {
-                let a = i as f64 / n as f64 * TAU;
-                ring.push(put(u + ru * cos(a), v + rv * sin(a), *h));
-            }
-            g.push(ring);
-        }
-        m.grid(mat, &g, true, 1);
-    };
-    for e in [-1.0, 1.0] {
-        let w = |h: f64| e * stride * (1.0 - h / 0.92) + 0.05 * sin(PI * h / 0.92);
-        let v = |h: f64| e * (0.10 - 0.012 * h);
-        let mut leg = Vec::new();
-        for (h, r) in [(0.0, 0.034), (0.09, 0.037), (0.20, 0.045), (0.34, 0.058), (0.47, 0.051), (0.55, 0.058), (0.72, 0.078), (0.90, 0.088)] {
-            leg.push([w(h), v(h), h, r * 1.08, r]);
-        }
-        part(m, skin, &leg, 8);
-        part(m, skin, &[[w(0.0) + 0.05, v(0.0), 0.0, 0.125, 0.044], [w(0.0) + 0.045, v(0.0), 0.035, 0.11, 0.040], [w(0.0) + 0.01, v(0.0), 0.075, 0.05, 0.034]], 8);
-        let arm = |h: f64| -e * stride * 0.8 * (1.42 - h) + 0.10 * limit((1.08 - h) * 3.0, 0.0, 1.0);
-        let mut a = Vec::new();
-        for (h, o, r) in [(0.70, 0.245, 0.018), (0.76, 0.25, 0.034), (0.84, 0.255, 0.026), (0.98, 0.262, 0.036), (1.08, 0.255, 0.036), (1.24, 0.232, 0.044), (1.36, 0.205, 0.050), (1.43, 0.165, 0.036)] {
-            a.push([arm(h), e * o, h, r * 1.05, r]);
-        }
-        part(m, skin, &a, 7);
-    }
-    let trunk = [[0.0, 0.0, 0.82, 0.095, 0.150], [-0.012, 0.0, 0.91, 0.118, 0.168], [0.0, 0.0, 1.00, 0.102, 0.148], [0.004, 0.0, 1.09, 0.090, 0.130],
-        [0.012, 0.0, 1.21, 0.108, 0.148], [0.012, 0.0, 1.31, 0.116, 0.166], [0.0, 0.0, 1.41, 0.088, 0.170], [-0.008, 0.0, 1.455, 0.062, 0.110],
-        [-0.006, 0.0, 1.49, 0.052, 0.058], [0.004, 0.0, 1.56, 0.048, 0.050]];
-    part(m, skin, &trunk, 12);
-    // The suit is the same body, a finger thicker.
-    let cut = if whole { 6 } else { 3 };
-    let mut worn: Vec<[f64; 5]> = trunk[..cut].to_vec();
-    for w in worn.iter_mut() {
-        w[3] += 0.008;
-        w[4] += 0.008;
-    }
-    part(m, suit, &worn, 12);
-    part(m, skin, &[[0.022, 0.0, 1.525, 0.030, 0.026], [0.024, 0.0, 1.55, 0.066, 0.050], [0.020, 0.0, 1.60, 0.086, 0.066], [0.014, 0.0, 1.66, 0.094, 0.074],
-        [0.006, 0.0, 1.71, 0.088, 0.070], [0.0, 0.0, 1.75, 0.050, 0.042], [0.0, 0.0, 1.76, 0.0, 0.0]], 10);
-    let long = if whole && rng.chance(0.6) { 1.40 } else { 1.56 };
-    part(m, hair, &[[-0.050, 0.0, long, 0.040, 0.050], [-0.030, 0.0, 1.62, 0.070, 0.078], [-0.018, 0.0, 1.68, 0.088, 0.084], [-0.006, 0.0, 1.735, 0.088, 0.074],
-        [-0.004, 0.0, 1.775, 0.046, 0.040], [-0.004, 0.0, 1.784, 0.0, 0.0]], 10);
 }
 
 /// A round hut with a thatched roof on posts and a counter: where one buys a

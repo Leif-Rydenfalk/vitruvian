@@ -585,10 +585,10 @@ fn cloud(m: &mut Model, x: f64, y: f64, z: f64, size: f64, top: f64, rng: &mut R
 
 pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let step = rng.range(10.0, 12.0);
-    let a = rng.range(46.0, 56.0) * root(size);
+    let a = rng.range(60.0, 74.0) * root(size);
     let f = a * rng.range(0.74, 0.86);
     let h = arch(a, f, rng.range(2.1, 2.7), step);
-    let bays = (rng.range(8.0, 11.0) * size + 0.5).floor() as usize;
+    let bays = (rng.range(9.0, 12.0) * size + 0.5).floor() as usize;
     let l2 = bays as f64 * step / 2.0;
     let ribs = (PI * a / step + 0.5).floor() as usize;
     let s = Hall { l2, bays, xb: l2 + a * rng.range(0.46, 0.58), ribs, ring: a * 0.11, h };
@@ -719,13 +719,13 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         let rise = rng.range(3.0, 3.35);
         let clear = s.roof(at.x - 5.0, at.y * 1.06) - s.h.deep - 4.6;
         let most = max(2.0, (clear / rise).floor()) as usize;
-        let levels = min(most as f64, [8.0, 6.0, 5.0][i] + rng.below(2) as f64) as usize;
+        let levels = min(most as f64, [14.0, 10.0, 9.0][i] + rng.below(3) as f64) as usize;
         let (tw, starts) = flume::tower(m, *at, out + PI, levels, rise, rng.range(1.4, 1.9), i == 0, &lk, &mut claim, 5 + i as u16, rng);
         said.push(format!("{} landings, {:.1} m", levels, tw.top));
         if tw.top > peak.0 {
             peak = (tw.top, *at, tw.w);
         }
-        for (p, head) in starts {
+        for (p, head) in starts.into_iter().chain(tw.sides.iter().copied()) {
             from.push((p, head, len(p3(tw.w, tw.d, 0.0)) * 0.5 + 1.5, *at));
         }
     }
@@ -733,8 +733,8 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     from.sort_by(|a, b| b.0.z.partial_cmp(&a.0.z).unwrap());
     use flume::Family::*;
     let kinds = [
-        Tube, Raft, Body, Funnel, Snake, Racer, Lightline, Bowl, Speed, Tube2, Wide, Spiral,
-        Constrictor, Boomerang, Saucer, Zerog, Capsule, Dropout,
+        Funnel, Loop, Raft, Tube, Boomerang, Bowl, Racer, Halfpipe, Snake, Tantrum, Tube2, Body,
+        Coaster, Dropout, Lightline, Speed, Spiral, Zerog, Saucer, Constrictor, Wide, Capsule,
     ];
     let mut count = vec![0usize; kinds.len()];
     let strong = [Mat::Coral, Mat::Citrus, Mat::Aqua, Mat::Lime, Mat::Violet, Mat::Lagoon, Mat::RedPaint];
@@ -748,8 +748,11 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     // Twice round: the second time for the landings that found nothing.
     let mut used = vec![false; from.len()];
     let mut known = 0;
-    for (n, (p, head, hold, _)) in from.iter().enumerate().chain(from.iter().enumerate()).chain(from.iter().enumerate()) {
-        if used[n] {
+    let mut searched = 0;
+    let fine = m.lod;
+    m.lod = 1;
+    for (n, (p, head, hold, _)) in from.iter().enumerate().chain(from.iter().enumerate()) {
+        if used[n] || rides.len() >= 26 || searched > 80 {
             continue;
         }
         // What suits this height, the kinds that are not here yet first.
@@ -757,12 +760,13 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         for (i, k) in kinds.iter().enumerate() {
             let q = flume::kindly(*k);
             let fall = p.z - 1.15;
-            if fall >= q.fall.0 * 0.85 && fall <= q.fall.1 * 1.35 {
-                can.push((count[i] as f64 * 10.0 + rng.range(0.0, 6.0), i));
+            if fall >= q.fall.0 * 0.85 && fall <= q.fall.1 * if q.slope_top > 0.25 { 1.6 } else { 3.6 } {
+                can.push((count[i] as f64 * 10.0 + if i < 11 { 0.0 } else { 3.0 } + rng.range(0.0, 6.0), i));
             }
         }
         can.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
-        for (_, i) in can.iter().take(6) {
+        for (_, i) in can.iter().take(2) {
+            searched += 1;
             let mut aim = mid;
             for _ in 0..30 {
                 aim = p2(rng.range(-l2 - a * 0.8, deck_x + 6.0), rng.range(-0.8, 0.8) * a);
@@ -774,7 +778,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
                 family: kinds[*i], from: *p, head: *head + rng.range(-0.35, 0.35), ground: 0.0, room: 900.0, hold: *hold,
                 walls: Some((l2 + a - 7.0, a - 6.0)), aim: Some(aim), lanes: 0,
             };
-            let who = 10 + n as u16;
+            let who = 100 + n as u16;
             let (got, t) = flume::design(&ask, &claim, who, rng, 90);
             tried += t.tried;
             for q in 0..14 {
@@ -821,6 +825,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         }
     }
     let (props, fat, worst, pad) = masts.draw(m, &lk, &mut claim, 60, rng);
+    m.lod = fine;
 
     // ---- the pool to play in, where the deck is widest ---------------------
     let landing = |x: f64, y: f64| exits.iter().fold(-1.0e6, |v: f64, e| max(v, e.inside(x, y)));
@@ -974,23 +979,53 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         }
     }
     // The hall is one air, but its ends are round and a room is recorded as a
-    // box, so it is written down as three that are open to one another.
-    let ends = [
-        m.space("slide end", -l2 - a * 0.62, -a * 0.74, -l2, a * 0.74, min(s.h.high(a * 0.8), 20.0), ground[0] / max(people, 1.0), true),
-        m.space("lagoon end", l2, -a * 0.74, s.xb - 0.5, a * 0.74, min(s.h.high(a * 0.8), 20.0), ground[0] / max(people, 1.0), true),
-    ];
-    let id = m.space("water hall", -l2, -a + 0.2, l2, a - 0.2, min(s.h.high(a * 0.8), 20.0), ground[0] / max(people, 1.0), true);
+    // box. So each end is written down as a row of boxes that step in with the
+    // curve and stand open to one another, with a step wherever a door is.
+    let tall = min(s.h.high(a * 0.8), 20.0);
+    let load = ground[0] / max(people, 1.0);
+    let id = m.space("water hall", -l2, -a + 0.2, l2, a - 0.2, tall, load, true);
     m.spaces[id].exit = true;
     m.spaces[id].glazing = ground[0] * 0.4;
-    for (k, e) in [-1.0, 1.0].iter().enumerate() {
-        m.spaces[ends[k]].exit = true;
-        m.spaces[ends[k]].glazing = ground[0] * 0.1;
-        m.link(id, ends[k], e * l2, 0.0, a);
-        m.line(4, p2(e * l2, -a / 2.0), p2(e * l2, a / 2.0), 0.1);
+    // The room each way out opens from, found as the boxes are made.
+    let mut of: Vec<usize> = vec![id; outs.len()];
+    for (side, name) in [(-1.0, "slide end"), (1.0, "lagoon end")] {
+        let end = if side > 0.0 { min(s.xb - 0.5 - l2, a - 0.3) } else { a - 0.3 };
+        let mut cuts: Vec<f64> = Vec::new();
+        for (p, _, _, _) in outs.iter() {
+            let d = p.x * side - l2;
+            if d > 0.5 {
+                cuts.push(min(d, end));
+            }
+        }
+        for q in 1..=6 {
+            let d = end * q as f64 / 6.0;
+            if q == 6 || cuts.iter().all(|c| abs(*c - d) > 2.5) {
+                cuts.push(d);
+            }
+        }
+        cuts.sort_by(|p, q| p.partial_cmp(q).unwrap());
+        cuts.dedup_by(|p, q| abs(*p - *q) < 0.05);
+        let (mut was, mut back) = (0.0, id);
+        for d in cuts.iter() {
+            let half = root(max(a * a - d * d, 1.0)) - 0.2;
+            let (x0, x1) = (side * (l2 + was), side * (l2 + d));
+            let n = m.space(name, min(x0, x1), -half, max(x0, x1), half, tall, load, true);
+            m.spaces[n].exit = true;
+            m.spaces[n].glazing = ground[0] * 0.03;
+            m.link(back, n, x0, 0.0, 2.0 * half);
+            m.line(4, p2(x0, -half), p2(x0, half), 0.1);
+            for (k, (p, _, _, _)) in outs.iter().enumerate() {
+                let o = p.x * side - l2;
+                if o > 0.5 && min(o, end) > was + 0.01 && min(o, end) <= d + 0.06 {
+                    of[k] = n;
+                }
+            }
+            was = *d;
+            back = n;
+        }
     }
-    for (p, dir, _, w) in outs.iter() {
-        let from = if p.x < -l2 { ends[0] } else if p.x > l2 { ends[1] } else { id };
-        m.link(from, OUTSIDE, p.x, p.y, *w);
+    for (k, (p, dir, _, w)) in outs.iter().enumerate() {
+        m.link(of[k], OUTSIDE, p.x, p.y, *w);
         m.spot("way out", *p, *dir);
     }
 
@@ -1147,7 +1182,6 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     // The beach: rows of beds that follow the shore, a way through every
     // twelve metres, a parasol here and there, palms between.
     let mut beds = 0;
-    let mut guests = 0;
     let cloth = |m: &mut Model, x: f64, y: f64, z: f64, rng: &mut Rng| slides::shade(m, x, y, z, rng);
     for k in 0..tiers + 1 {
         let back = if k == 0 { sand - 3.1 } else { sand + tier * (k as f64 - 1.0) + 0.55 };
@@ -1166,11 +1200,6 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
                     continue;
                 }
                 slides::sun_bed(m, q.x, q.y, z, t - PI / 2.0, rng);
-                if rng.chance(0.3) {
-                    let (bx, by) = (q.x + 1.0 * cos(t) - 0.34 * sin(t) * -1.0, q.y + 1.0 * sin(t) - 0.34 * cos(t));
-                    slides::guest(m, bx, by, z + 0.36, t, true, rng);
-                    guests += 1;
-                }
                 beds += 1;
                 if beds % 6 == 0 {
                     cloth(m, q.x + 1.0 * cos(t + 0.02), q.y + 1.0 * sin(t + 0.02), z, rng);
@@ -1340,6 +1369,11 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     m.fact("Slides", format!("{} slides of {} kinds from three towers ({}), {:.0} m of slide in all, {} masts, the largest {:.0} mm across with {:.0} kN on a pad of {:.1} m. {} lines tried, thrown away: {}",
         rides.len(), count.iter().filter(|c| **c > 0).count(), said.join("; "), long, props, fat * 1000.0, worst, pad, tried,
         (0..14).filter(|i| lost[*i] > 0).map(|i| format!("{} {}", lost[i], flume::why(i))).collect::<Vec<_>>().join(", ")));
+    let loops: usize = rides.iter().map(|r| r.loops).sum();
+    let shapes = |f: crate::weave::Form| rides.iter().map(|r| r.big.iter().filter(|b| b.form == f).count()).sum::<usize>();
+    m.fact("Shapes", format!("{} loops, {} cones, {} bowls, {} wave walls, {} wide troughs; {} times one slide passes over or under another; {} slides are bundles of lanes side by side",
+        loops, shapes(crate::weave::Form::Cone), shapes(crate::weave::Form::Bowl), shapes(crate::weave::Form::Wall), shapes(crate::weave::Form::Pipe),
+        rides.iter().map(|r| r.passes).sum::<usize>(), rides.iter().filter(|r| r.lanes > 1).count()));
     m.fact("Lagoon", format!("{:.0} m2 against a painted sky, its floor 1 in 13 down to 1.35 m, an island with a bridge, {} terraces of 15 cm, {} beds, {} palms and bushes, {} lifeguards who see {:.0} percent of the water within 18 m",
         ground[2], tiers, beds, plants, chairs, 100.0 * (1.0 - unseen.len() as f64 / max(all as f64, 1.0))));
     m.fact("In the water", things.join(", "));
@@ -1353,36 +1387,16 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         m.fact(name, format!("{:.2} {:.2} {:.2} {:.1}", p.x, p.y, floor(p.x, p.y) + 1.65, head));
     };
     let on = |t: f64, more: f64| p2(c1.x + (shore(t) + more) * cos(t), c1.y + (shore(t) + more) * sin(t));
-    let mut eyes = vec![on(PI * 0.80, 10.0), p2(deck_x + 1.0, a * 0.12), on(PI * 1.2, 2.0), p2(-l2 - a * 0.1, a * 0.32)];
+    let eyes = vec![on(PI * 0.80, 10.0), p2(deck_x + 1.0, a * 0.12), on(PI * 1.2, 2.0), p2(-l2 - a * 0.1, a * 0.32)];
     stand(m, "Beach", eyes[0], c1);
     stand(m, "Slide deck", eyes[1], p2(far, 0.0));
     stand(m, "Shore", eyes[2], p2(-l2, a * 0.2));
     stand(m, "Side", p2(-l2 - a * 0.1, a * 0.32), p2(-l2 * 0.4, -a * 0.4));
     if has_play {
         let t = angle(c2.y - pc.y, c2.x - pc.x) + PI;
-        eyes.push(p2(pc.x + (pr + 1.2) * cos(t), pc.y + (pr + 1.2) * sin(t)));
         stand(m, "Play", p2(pc.x + (pr + 1.2) * cos(t), pc.y + (pr + 1.2) * sin(t)), pc);
     }
-    // The people, who show how big it all is.
-    for _ in 0..1500 {
-        if guests > 460 {
-            break;
-        }
-        let q = p2(rng.range(-l2 - a, s.xb - 2.0), rng.range(-a, a));
-        let (l, p) = (lagoon(q.x, q.y), played(q.x, q.y));
-        if eyes.iter().any(|e| dist2(*e, q) < 5.0) || s.inside(q.x, q.y) < s.h.deep + 1.0 || landing(q.x, q.y) > -0.6 || river(q.x, q.y) > -0.5 || (garden(q.x, q.y) > 0.0 && path(q.x, q.y) < 0.3)
-            || !claim.free(p3(q.x, q.y, 1.2), 0.3, 91) || set.iter().any(|b| dist2(b.0, q) < b.1 + 0.4) || plan.iter().any(|t| dist2(t.0, q) < 8.0) {
-            continue;
-        }
-        let z = if l > 0.0 { bed(l) } else if p > 0.0 { -play.depth(q.x, q.y) } else { floor(q.x, q.y) };
-        // Nobody stands between the beds, and nobody stands out of depth.
-        if (l < -4.0 && l > -rings - 2.0) || low - z > 1.2 || (p > 0.0 && play.lobes.len() > 0 && rng.chance(0.4)) {
-            continue;
-        }
-        slides::guest(m, q.x, q.y, z, rng.range(0.0, TAU), false, rng);
-        guests += 1;
-    }
-    m.fact("On the deck", format!("{} huts, {} green beds, {} guests drawn for scale", huts, green, guests));
+    m.fact("On the deck", format!("{} huts, {} green beds", huts, green));
     m.focus = Some([-l2 - a - 4.0, -a - band - 4.0, 0.0, l2 + a + 4.0, a + 4.0, f + 1.0]);
     f + 1.0
 }
@@ -1415,7 +1429,7 @@ mod tests {
     fn every_arch_stands() {
         for seed in 1..60 {
             let mut r = Rng::new(seed);
-            let a = r.range(46.0, 56.0);
+            let a = r.range(60.0, 74.0);
             let h = arch(a, a * r.range(0.74, 0.86), r.range(2.1, 2.7), r.range(10.0, 12.0));
             assert!(h.used <= 1.0, "seed {seed}: {}", h.used);
             assert!(abs(h.high(0.0) - h.f) < 1e-6 && h.high(a) < 1e-6);

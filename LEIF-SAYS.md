@@ -161,3 +161,9 @@ Nobody tidies this file up. New words go at the end.
 > Still way too simple. doesnt look clsoe to what i want. a lot more slides and detail and variety and shapes and more compelx slides and higher up and a lot biggger places.
 
 > even you should see this doesnt evne come clsoe to mtch the refrecne footage quality.wtf are you doing
+
+> no humans and its still horrible. i cna tell you it doesnt evne come close to the qulaity of real water parsk and the variety of slides is horrible nad slides need sot be able to merge and overlap and go under and over eachtother and be a lot bigger and hae a lot more twists and turns nad loops and thsoe bugger ones. youre is horrible
+
+> like add 100 more features not jsut these. hudnreds of more feature suntil it maches exactly you cansee yourself. ad sooo much more.
+
+> i mean you can see yourslef. all pf the rules that make up modern water parks amnd slides. thats al ot of rules and feuters to add to the procedrual genrator. but once you do every single water park on earth can be defiend using a set rules in our genrator and billions and billions of variations and different ones and we can mearge features with other systems. its s omuch fun if you do this right. but right now its a good tart but looks like simple crap
