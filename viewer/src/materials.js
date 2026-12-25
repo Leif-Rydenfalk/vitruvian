@@ -8,6 +8,11 @@ const LOOK = {
   'car paint': { roughness: 0.38, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.04 },
   lamp: { glow: 9 }, 'red light': { glow: 8 }, 'amber light': { glow: 8 }, 'green light': { glow: 8 },
   water: { roughness: 0.04, metalness: 0 },
+  // Gel-coated glass fibre: a hard, bright, faintly glossy shell.
+  'aqua fibreglass': { roughness: 0.22, metalness: 0.02 }, 'lagoon fibreglass': { roughness: 0.22, metalness: 0.02 },
+  'citrus fibreglass': { roughness: 0.22, metalness: 0.02 }, 'coral fibreglass': { roughness: 0.22, metalness: 0.02 },
+  'violet fibreglass': { roughness: 0.22, metalness: 0.02 }, 'lime fibreglass': { roughness: 0.22, metalness: 0.02 },
+  'white fibreglass': { roughness: 0.24, metalness: 0.02 }, 'pool tile': { roughness: 0.18, metalness: 0.02 }, 'wet deck': { roughness: 0.72 },
   // Molten rock gives light; wet stone keeps a sheen; moss takes both away.
   lava: { glow: 4.5, roughness: 0.62 }, 'wet stone': { roughness: 0.34, metalness: 0.04 }, moss: { roughness: 1 },
 }
@@ -61,6 +66,13 @@ export function makeMaterials(table) {
     if (glow) (m.emissive = new THREE.Color(rgb)), (m.emissiveIntensity = glow * 0.5)
     if (name === 'glass') Object.assign(m, { color: new THREE.Color(0x9fb4b4), roughness: 0.02, metalness: 0.1, transparent: true, opacity: 0.24, depthWrite: false, envMapIntensity: 1.5 })
     if (name === 'coated glass') Object.assign(m, { roughness: 0.06, metalness: 0.85, transparent: true, opacity: 0.88, envMapIntensity: 1.9 })
+    // Pool water: blue where it is deep, the tiles seen through it, and no more
+    // than a little of the sky on top.
+    if (name === 'pool water') {
+      const w = new THREE.MeshPhysicalMaterial({ name, color: rgb, vertexColors: true, side: THREE.DoubleSide, roughness: 0.16, metalness: 0, specularIntensity: 0.4, transparent: true, opacity: 0.66, depthWrite: false })
+      w.userData.rgb = rgb
+      return w
+    }
     // Leaded lights are dark from without and alight from within, so they
     // carry a little of their own colour whichever side you stand on.
     if (name === 'stained glass') Object.assign(m, { roughness: 0.14, metalness: 0, transparent: true, opacity: 0.78, emissive: new THREE.Color(rgb), emissiveIntensity: 0.55, envMapIntensity: 2.4 })
@@ -68,7 +80,7 @@ export function makeMaterials(table) {
   })
   const photo = live.map(m => {
     if (m.name === 'glass') return new THREE.MeshStandardMaterial({ name: 'glass', color: 0xf0f6f4, roughness: 0, metalness: 1, transparent: true, opacity: 0.11, side: THREE.DoubleSide })
-    if (m.name === 'water') return new THREE.MeshPhysicalMaterial({ name: 'water', color: 0xc8ecec, roughness: 0.01, transmission: 1, ior: 1.33, thickness: 0, side: THREE.DoubleSide })
+    if (m.name === 'water' || m.name === 'pool water') return new THREE.MeshPhysicalMaterial({ name: m.name, color: 0xc8ecec, roughness: 0.01, transmission: 1, ior: 1.33, thickness: 0, side: THREE.DoubleSide })
     const c = m.clone()
     if (m.emissiveIntensity && LOOK[m.name]?.glow) c.emissiveIntensity = LOOK[m.name].glow * 3
     return c

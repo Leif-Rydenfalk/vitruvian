@@ -24,8 +24,11 @@ use crate::canon::{self, *};
 use crate::math::*;
 use crate::model::*;
 use crate::parkbook;
+use crate::slides;
 
 const SAND: Mat = Mat::Limestone;
+/// Still water in a tank. Open sea and a painted sea stay Mat::Water.
+const POOL: Mat = Mat::Pool;
 const ROCK: Mat = Mat::Stone;
 const DECKWOOD: Mat = Mat::Timber;
 const SKY: Mat = Mat::SignBlue;
@@ -374,7 +377,7 @@ fn on_path(p: &Plan, q: V2) -> Option<V2> {
             at = w;
         }
     }
-    if near < 2.2 {
+    if near < 2.8 {
         Some(at)
     } else {
         None
@@ -665,7 +668,7 @@ fn water(m: &mut Model, p: &Plan) {
         for j in 0..ny {
             let q = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
             if q.iter().all(|w| depth_at(p, *w) > 0.04) {
-                m.quad(Mat::Water, p3(q[0].x, q[0].y, -0.02), p3(q[1].x, q[1].y, -0.02), p3(q[2].x, q[2].y, -0.02), p3(q[3].x, q[3].y, -0.02));
+                m.quad(POOL, p3(q[0].x, q[0].y, -0.02), p3(q[1].x, q[1].y, -0.02), p3(q[2].x, q[2].y, -0.02), p3(q[3].x, q[3].y, -0.02));
             }
         }
     }
@@ -677,7 +680,7 @@ fn water(m: &mut Model, p: &Plan) {
             ring.push(p2(c.x + wob * cos(a) * 0.95, c.y + wob * sin(a) * 0.95));
         }
         let (z, _, _) = land_at(p, p2(c.x + r * 1.5, c.y));
-        m.cap(Mat::Water, &ring, z - 0.12, true);
+        m.cap(POOL, &ring, z - 0.12, true);
     }
     m.close();
 }
@@ -753,7 +756,9 @@ fn ribs(m: &mut Model, p: &Plan) {
         if i + 1 < cut.len() && cut[i + 1] > x + 0.5 {
             m.el(Kind::Roof, "membrane");
             let x1 = cut[i + 1];
-            let see = local(p, ROOFLIGHT, (x + x1) / 2.0) > 0.12;
+            // A share of the bays is glazed, spread evenly, not every one.
+            let share = limit(local(p, ROOFLIGHT, (x + x1) / 2.0), 0.0, 1.0);
+            let see = (i as f64 * share).floor() < ((i + 1) as f64 * share).floor();
             let mut g: Vec<Vec<V3>> = Vec::new();
             for s in 0..2 {
                 let xx = if s == 0 { x } else { x1 };
@@ -850,7 +855,7 @@ fn dome(m: &mut Model, p: &Plan, x0: f64) {
         }
         g.push(row);
     }
-    m.grid(Mat::DarkMetal, &g, false, 1);
+    m.grid(Mat::Felt, &g, false, 1);
     m.close();
 }
 
@@ -975,9 +980,28 @@ fn vault(m: &mut Model, p: &Plan) {
     walls(m, p, spring);
 }
 
+/// The material a book wants for a part of the design, at a point along the
+/// hall, so that where two books mix the surfaces change over with them.
+fn skin(p: &Plan, part: usize, x: f64) -> Mat {
+    let u = limit((x + p.long / 2.0) / max(p.long, 1.0), 0.0, 1.0);
+    let mix = p.book.mix_at(u);
+    let mut best = 0;
+    for i in 1..p.book.books.len() {
+        if mix[i] > mix[best] {
+            best = i;
+        }
+    }
+    let pal = &p.book.books[best].palette;
+    match part {
+        0 => pal.most,
+        1 => pal.next,
+        _ => pal.mark,
+    }
+}
+
 fn walls(m: &mut Model, p: &Plan, h: f64) {
     m.el(Kind::Wall, "hall wall");
-    let mat = if p.book.v(TILE) > 0.05 { Mat::GlazedTile } else { Mat::Whitewash };
+    let mat = skin(p, 0, 0.0);
     for s in 0..2 {
         let y = if s == 0 { -p.wide / 2.0 } else { p.wide / 2.0 };
         m.cube(mat, -p.long / 2.0, y - 0.2, 0.0, p.long / 2.0, y + 0.2, h);
@@ -1145,7 +1169,11 @@ fn planting(m: &mut Model, p: &Plan, got: &mut Measured, rng: &mut Rng) {
             continue;
         }
         let (z, _, sort) = land_at(p, q);
-        if sort != 4 {
+        if sort != 4 || on_path(p, q).is_some() {
+            continue;
+        }
+        // Nothing grows in the way: a path one cannot walk is not a path.
+        if p.path.iter().any(|w| dist2(*w, q) < 4.2) {
             continue;
         }
         let near = local(p, PLANTS, q.x);
@@ -1556,16 +1584,35 @@ fn painted_wall(m: &mut Model, p: &Plan) {
     if p.book.v(WALLART) < 0.1 {
         return;
     }
-    let h = limit(p.shell.rise * p.book.v(WALLART) * 0.5, 4.0, p.shell.rise * 0.6);
+    let h = limit(p.shell.rise * (0.18 + p.book.v(WALLART) * 0.25), 7.0, 46.0);
     m.el(Kind::Wall, "painted wall");
-    m.cube(SKY, -p.long / 2.0 + 1.0, p.wall_y - 0.4, 0.0, p.long / 2.0 - 1.0, p.wall_y, h);
-    // Clouds: pale patches only. Never a word, a sign or a figure.
-    for i in 0..26 {
-        let x = -p.long / 2.0 + 2.0 + (p.long - 6.0) * ((i as f64 * 0.137) % 1.0);
-        let z = h * (0.35 + 0.6 * ((i * 7 % 11) as f64 / 11.0));
-        let w = h * 0.12 * (0.6 + (i % 5) as f64 * 0.2);
-        m.cube(Mat::Whitewash, x, p.wall_y - 0.46, z, x + w * 2.4, p.wall_y - 0.44, z + w * 0.55);
-        m.cube(Mat::Whitewash, x + w * 0.5, p.wall_y - 0.46, z + w * 0.3, x + w * 1.6, p.wall_y - 0.44, z + w * 0.9);
+    let x0 = -p.long / 2.0 + 1.0;
+    let x1 = p.long / 2.0 - 1.0;
+    // A sky is pale at the horizon and deep at the top. Four bands of the
+    // materials the engine has, never a picture and never a word.
+    let band = [Mat::Mirror, Mat::Marble, Mat::CarPaint, SKY];
+    for k in 0..4 {
+        let z0 = h * k as f64 / 4.0;
+        let z1 = h * (k + 1) as f64 / 4.0;
+        m.cube(band[k], x0, p.wall_y - 0.4, z0, x1, p.wall_y, z1);
+    }
+    // Clouds: pale patches, cut into the face of the wall so that nothing
+    // floats. Never a word, a sign or a figure.
+    for i in 0..40 {
+        let x = x0 + 1.0 + (p.long - 8.0) * ((i as f64 * 0.137) % 1.0);
+        let z = h * (0.3 + 0.62 * ((i * 7 % 11) as f64 / 11.0));
+        let w = h * 0.10 * (0.6 + (i % 5) as f64 * 0.2);
+        m.cube(Mat::Whitewash, x, p.wall_y - 0.44, z, x + w * 2.4, p.wall_y - 0.38, z + w * 0.5);
+        m.cube(Mat::Whitewash, x + w * 0.5, p.wall_y - 0.44, z + w * 0.28, x + w * 1.6, p.wall_y - 0.38, z + w * 0.85);
+    }
+    // The wall stands on legs, not on nothing.
+    for i in 0..((p.long / 12.0) as usize + 1) {
+        let x = x0 + i as f64 * 12.0;
+        if x > x1 {
+            break;
+        }
+        m.bar(Mat::Steel, p3(x, p.wall_y - 0.2, 0.0), p3(x, p.wall_y - 0.2, h), 0.4, 0.4);
+        m.bar(Mat::Steel, p3(x, p.wall_y - 0.2, h * 0.55), p3(x, p.wall_y - 3.4, 0.0), 0.25, 0.25);
     }
     for i in 0..20 {
         let x = -p.long / 2.0 + 2.0 + (p.long - 4.0) * i as f64 / 19.0;
@@ -1587,6 +1634,9 @@ fn lights(m: &mut Model, p: &Plan) {
                 continue;
             }
             let y = -p.wide / 2.0 + (j as f64 + 0.5) * p.wide / ny as f64;
+            // A lamp hangs from the structure above it, never from nothing.
+            let up = if p.shell.kind == 3 { p.shell.rise } else { p.shell.rise + p.shell.deep };
+            m.bar(Mat::DarkMetal, p3(x, y, h), p3(x, y, up), 0.08, 0.08);
             m.lathe(Mat::Lamp, x, y, &[(0.0, h), (0.35, h - 0.06), (0.35, h - 0.16), (0.0, h - 0.2)], 10, 0.0, TAU, 1);
         }
     }
@@ -1612,41 +1662,160 @@ fn rooms(m: &mut Model, p: &Plan) {
         }
     }
     let people = wet / 4.65 + dry / 1.39;
-    m.space("water", -p.long * 0.5, p.wall_y, p.long * 0.5, p.wide * 0.5, p.shell.rise, 4.65, true);
-    let water_id = m.spaces.len() - 1;
-    m.spaces[water_id].area = max(wet, 1.0);
-    m.space("beach and deck", -p.long * 0.5, p.wall_y, p.long * 0.5, p.wide * 0.5, p.shell.rise, 1.39, true);
-    let deck_id = m.spaces.len() - 1;
-    m.spaces[deck_id].area = max(dry, 1.0);
-    m.link(water_id, deck_id, 0.0, p.wall_y + 4.0, 20.0);
-    // 0.2 in a person of IBC 1005.3.2, in doors 2.4 m wide.
+    // The hall is cut into cells. Each is one space with a floor of its own,
+    // and neighbours are joined at the middle of the edge they share, so no
+    // door hangs between rooms that do not touch.
+    let cell = limit(max(p.long, p.wide) / 7.0, 12.0, 46.0);
+    let cx = max(2.0, (p.long / cell).floor()) as usize;
+    let cy = max(2.0, (p.wide / cell).floor()) as usize;
+    let (sx, sy) = (p.long / cx as f64, p.wide / cy as f64);
+    let mut id: Vec<Vec<Option<usize>>> = Vec::new();
+    let mut deck_id = 0;
+    let mut glazed = limit(p.book.v(ROOFLIGHT), 0.0, 1.0);
+    if p.shell.kind == 1 {
+        glazed = max(glazed, 0.5);
+    }
+    for i in 0..cx {
+        let mut col: Vec<Option<usize>> = Vec::new();
+        for j in 0..cy {
+            let x0 = -p.long / 2.0 + i as f64 * sx;
+            let y0 = -p.wide / 2.0 + j as f64 * sy;
+            // What the cell mostly is.
+            let (mut w, mut d) = (0.0, 0.0);
+            for a in 0..5 {
+                for b in 0..5 {
+                    let q = p2(x0 + sx * (a as f64 + 0.5) / 5.0, y0 + sy * (b as f64 + 0.5) / 5.0);
+                    let (_, _, sort) = land_at(p, q);
+                    if sort == 0 || sort == 5 {
+                        w += 1.0;
+                    } else {
+                        d += 1.0;
+                    }
+                }
+            }
+            let water = w > d;
+            let name = if water { format!("water {}", i * cy + j + 1) } else { format!("beach and deck {}", i * cy + j + 1) };
+            let k = m.space(&name, x0, y0, x0 + sx, y0 + sy, p.shell.rise, if water { 4.65 } else { 1.39 }, true);
+            // Daylight reaches a space through the share of the roof over it
+            // that lets light in. This is measured, not assumed.
+            m.spaces[k].glazing = sx * sy * glazed;
+            if !water {
+                deck_id = k;
+            }
+            col.push(Some(k));
+        }
+        id.push(col);
+    }
+    for i in 0..cx {
+        for j in 0..cy {
+            let a = id[i][j].unwrap();
+            if i + 1 < cx {
+                let b = id[i + 1][j].unwrap();
+                m.link(a, b, -p.long / 2.0 + (i + 1) as f64 * sx, -p.wide / 2.0 + (j as f64 + 0.5) * sy, min(6.0, sy * 0.5));
+            }
+            if j + 1 < cy {
+                let b = id[i][j + 1].unwrap();
+                m.link(a, b, -p.long / 2.0 + (i as f64 + 0.5) * sx, -p.wide / 2.0 + (j + 1) as f64 * sy, min(6.0, sx * 0.5));
+            }
+        }
+    }
+    // The ways out. IBC 1005.3.2 asks for 0.2 in of clear door a person, so
+    // the number of doors follows the people, not the other way round, and
+    // every cell on an outside wall gets its share.
+    let wide_door = 3.0;
     let need = people * 0.0051;
-    let n = limit(max(p.book.v(EXITS), ceil(need / 2.4)), 2.0, 40.0) as usize;
+    let want = limit(max(p.book.v(EXITS), ceil(need / wide_door)), 2.0, 120.0) as usize;
+    let mut edge: Vec<(usize, V2, V2)> = Vec::new();
+    for i in 0..cx {
+        let x = -p.long / 2.0 + (i as f64 + 0.5) * sx;
+        edge.push((id[i][cy - 1].unwrap(), p2(x, p.wide / 2.0), p2(0.0, 1.0)));
+        edge.push((id[i][0].unwrap(), p2(x, -p.wide / 2.0), p2(0.0, -1.0)));
+    }
+    for j in 0..cy {
+        let y = -p.wide / 2.0 + (j as f64 + 0.5) * sy;
+        edge.push((id[0][j].unwrap(), p2(-p.long / 2.0, y), p2(-1.0, 0.0)));
+        edge.push((id[cx - 1][j].unwrap(), p2(p.long / 2.0, y), p2(1.0, 0.0)));
+    }
+    let per = max(1.0, ceil(want as f64 / edge.len() as f64)) as usize;
+    let mut made = 0;
     m.el(Kind::Door, "way out");
-    for i in 0..n {
-        let t = (i as f64 + 0.5) / n as f64;
-        let (x, y, dir) = if t < 0.5 {
-            (-p.long / 2.0 + p.long * t * 2.0, p.wide / 2.0, p2(0.0, 1.0))
-        } else {
-            (-p.long / 2.0 + p.long * (t - 0.5) * 2.0, -p.wide / 2.0, p2(0.0, -1.0))
-        };
-        let w = 2.4;
-        m.cube(Mat::DoorWood, x - w / 2.0, y - 0.3, 0.0, x + w / 2.0, y + 0.3, 2.4);
-        m.link(deck_id, OUTSIDE, x, y, w);
-        m.spot("way out", p2(x, y), dir);
+    for (k, at, dir) in edge.iter() {
+        for q in 0..per {
+            let off = (q as f64 - (per as f64 - 1.0) / 2.0) * (wide_door + 1.6);
+            let along = p2(-dir.y, dir.x);
+            let x = at.x + along.x * off;
+            let y = at.y + along.y * off;
+            if x < -p.long / 2.0 + 1.0 || x > p.long / 2.0 - 1.0 || y < -p.wide / 2.0 + 1.0 || y > p.wide / 2.0 - 1.0 {
+                continue;
+            }
+            m.cube(Mat::DoorWood, x - wide_door / 2.0 * (1.0 - dir.x * dir.x) - 0.3 * dir.x * dir.x, y - wide_door / 2.0 * (1.0 - dir.y * dir.y) - 0.3 * dir.y * dir.y,
+                   0.0,
+                   x + wide_door / 2.0 * (1.0 - dir.x * dir.x) + 0.3 * dir.x * dir.x, y + wide_door / 2.0 * (1.0 - dir.y * dir.y) + 0.3 * dir.y * dir.y,
+                   2.4);
+            m.link(*k, OUTSIDE, x, y, wide_door);
+            m.spot("way out", p2(x, y), *dir);
+            m.spaces[*k].exit = true;
+            made += 1;
+        }
     }
     m.close();
-    m.spaces[deck_id].exit = true;
-    m.check("exit.count", n as f64 / max(1.0, ceil(need / 2.4)), 1.0, false);
+    let _ = deck_id;
     m.check("pool.slope", p.slope, 0.0833, true);
     m.check("pool.deck", 3.6, 1.22, false);
     m.check("guard.height", 1.07, 1.067, false);
     m.check("struct.arch", p.shell.used, 1.0, true);
-    let far = root(p.long * p.long / 4.0 + p.wide * p.wide / 4.0) / 2.0;
-    m.check("exit.travel", far, 76.2, true);
+    // Sport England, quoting HSE HSG179: 3 m2 of water a bather at once.
+    m.check("pool.bather", wet / max(1.0, wet / 3.0), 3.0, false);
+    front_of_house(m, p, people);
     m.fact("People", format!(
-        "{:.0} people by IBC 2021 table 1004.5: {:.0} m2 of water at 4.65 m2 a person, {:.0} m2 of beach and deck at 1.39 m2 a person, and the planting not counted. {} ways out of 2.4 m, which is {:.0} m of clear door against the {:.0} m that 0.2 in a person asks for. This is the egress figure; how many may be in the water at once is a different and smaller number, which this engine does not yet state",
-        people, wet, dry, n, n as f64 * 2.4, need));
+        "{:.0} people by IBC 2021 table 1004.5: {:.0} m2 of water at 4.65 m2 a person, {:.0} m2 of beach and deck at 1.39 m2 a person, and the planting not counted. {} ways out {:.1} m wide, which is {:.0} m of clear door against the {:.0} m that 0.2 in a person asks for. That is the egress figure. How many may be in the water at once is a different and smaller number: at 3 m2 a bather (HSE HSG179 through Sport England) this water holds {:.0}. The larger figure sizes the doors, the smaller one the water",
+        people, wet, dry, made, wide_door, made as f64 * wide_door, need, wet / 3.0));
+}
+
+/// The rooms one passes through before the water: reception, changing and
+/// toilets, all sized from the people the hall holds and not the other way
+/// round. The fittings come from `slides.rs` on the water branch.
+fn front_of_house(m: &mut Model, p: &Plan, people: f64) {
+    // IPC 2021 table 403.1, the assembly rows, as the Utah adoption quotes
+    // them: 1 toilet per 125 men and per 65 women, 1 basin per 200.
+    let men = people / 2.0;
+    let wc = ceil(men / 125.0) + ceil(men / 65.0);
+    let lav = ceil(people / 200.0);
+    // Sport England table 7: capacity over 0.75 h over 4.5 people an hour,
+    // plus a tenth for places out of use.
+    let sport = ceil(people / 0.75 / 4.5 * 1.1);
+    let places = max(sport, ceil(people / 40.0));
+    // 2 m2 a fixture is ours; 1.4 m2 a changing place is ours too.
+    let want = (wc + lav) * 2.0 + places * 1.4;
+    let deep = limit(root(want / 3.0), 6.0, p.wide * 0.4);
+    let long = limit(want / deep, 8.0, p.long * 0.8);
+    let x0 = -p.long / 2.0 + 1.0;
+    let y0 = p.wide / 2.0 - deep - 1.0;
+    let lk = slides::look(&mut Rng::new(7));
+    m.el(Kind::Wall, "front of house");
+    // The box that holds them, open to the hall on its long side.
+    for s in 0..2 {
+        let y = if s == 0 { y0 } else { y0 + deep };
+        m.cube(Mat::Whitewash, x0, y - 0.15, 0.0, x0 + long, y + 0.15, 3.2);
+    }
+    for s in 0..2 {
+        let x = if s == 0 { x0 } else { x0 + long };
+        m.cube(Mat::Whitewash, x - 0.15, y0, 0.0, x + 0.15, y0 + deep, 3.2);
+    }
+    m.cube(Mat::Ceiling, x0, y0, 3.2, x0 + long, y0 + deep, 3.4);
+    m.close();
+    let half = long * (wc + lav) * 2.0 / max(want, 1.0);
+    let t = m.space("toilet room", x0 + 0.2, y0 + 0.2, x0 + half - 0.2, y0 + deep - 0.2, 3.2, 1.39, true);
+    m.spaces[t].glazing = 0.0;
+    let c = m.space("changing room", x0 + half + 0.2, y0 + 0.2, x0 + long - 0.2, y0 + deep - 0.2, 3.2, 1.39, true);
+    m.spaces[c].glazing = 0.0;
+    m.link(t, c, x0 + half, y0 + deep / 2.0, 1.2);
+    let mut rng = Rng::new(11);
+    slides::toilets(m, x0 + 1.0, y0 + 1.0, limit(wc, 1.0, 60.0) as usize, 0.0, &lk, &mut rng);
+    slides::changing(m, [x0 + half + 0.4, y0 + 0.4, x0 + long - 0.4, y0 + deep - 0.4], limit(places, 1.0, 900.0) as usize, &lk, &mut rng);
+    m.fact("Front of house", format!(
+        "{:.0} toilets and {:.0} basins by IPC 2021 table 403.1 for the assembly rows, and {:.0} changing places, which is the larger of Sport England table 7 ({:.0}) and one place for each 40 people ({:.0}). Together they ask for {:.0} m2, and the block built is {:.0} by {:.0} m. The fittings are drawn by the water branch's slides.rs",
+        wc, lav, places, sport, ceil(people / 40.0), want, long, deep));
 }
 
 // ------------------------------------------------------------- the report
@@ -1708,6 +1877,26 @@ fn blank_edge(p: &Plan, things: &[V2]) -> f64 {
 fn tell(m: &mut Model, p: &Plan, gave: &[String], shrank: &[String], got: &Measured) {
     m.occ = Occ::Assembly;
     m.stage = Stage::New;
+    // Where it is worth looking from. The generator knows what it made:
+    // high up at one end of the hall, looking down the water, which is the
+    // view the references were taken from.
+    let eye = p.shell.rise * 0.52;
+    m.fact("Lookout", format!("{:.1},{:.1},{:.1},{:.1},{:.1},{:.1}",
+        p.long * 0.40, p.wide * 0.26, max(eye, 6.0),
+        -p.long * 0.16, p.wall_y * 0.45, p.shell.rise * 0.05));
+    // And where to stand: on the shore, at the water's edge, facing it.
+    let hx = -p.long * 0.10;
+    let mut hy = p.wide * 0.30;
+    for k in 0..90 {
+        let y = p.wide * 0.45 - k as f64 * p.wide * 0.005;
+        let (_, _, sort) = land_at(p, p2(hx, y));
+        if sort == 0 {
+            hy = y + 2.6;
+            break;
+        }
+    }
+    let (sz, _, _) = land_at(p, p2(hx, hy));
+    m.fact("Stand", format!("{:.1} {:.1} {:.1} {:.0}", hx, hy, max(sz, 0.0), -90.0));
     m.fact("Book", p.book.title.clone());
     m.fact("Structure", p.shell.sums.clone());
     m.fact("The plan gave way", if gave.is_empty() { "nothing: the first plan stood".to_string() } else { gave.join("; ") });

@@ -34,10 +34,25 @@ Each of these can be measured on the finished model.
 
 ## The first books, read from Leif's pictures
 
-Numbers marked ~ are read off the picture and are estimates. They have to be checked against published sizes before they become code.
+Numbers marked ~ are read off the picture and are estimates. The sizes below that have a source were
+looked up on 25 December 2026 and are now in `core/src/parkbook.rs` with that source written out, rule
+by rule. Everything else is still an estimate and says so in the code.
+
+### What was checked, and what was not
+
+| Number | What was found | Source |
+|---|---|---|
+| The hall of the Lagoon dome | 360 m long, 210 m wide, 107 m high, about 66,000 m2 of floor | Wikipedia, Tropical Islands Resort, and the resort's own pages, read 25 December 2026 |
+| Its water | lagoon about 1,200 m2; the sea about 4,400 m2 and 140 m long | the same. Together that is about 8.5 percent of the floor, which is why the book asks for 9 to 16 percent and not a third |
+| Slope of a pool floor in shallow water | at most 1 in 12 | ISPSC 2024 section 611.3, read at up.codes (Utah ISPSC 2024, chapter 6): "In water depths of less than 5 feet (1524 mm), the floor slope shall be not greater than 1 unit vertical in 12 units horizontal". Chapter 4 gives 1 in 12 for a class B pool and 1 in 10 for a class C pool |
+| Deck round the water | at least 4 ft wide | 77 Illinois Administrative Code 820, as quoted in public pool design checklists. The ISPSC does not set this width, and the Illinois text itself was not read |
+| People in a water hall | pool 50 sq ft a person, pool deck 15 sq ft a person | IBC 2021 table 1004.5, as the state adoptions quote it (WAC 51-50-1004; the Utah fire marshal's table). The ICC text itself was not read. An earlier guess of 30 sq ft for the deck was wrong |
+| Water a bather may have | 3 m2 | HSE HSG179 paragraph 203, as quoted by Sport England, Swimming Pools Design Guidance Note 2013 rev 004. This is an operating figure, not an egress figure, and the two must not be mixed |
+| Clear height over water | 3.5 m under a flat roof, 4.5 to 6.0 m under a shaped one | Sport England, Swimming Pools Design Guidance Note 2013 rev 004 |
+| Step between the great arches, the winding of the path, the fan of a wave pool, the size of the tile, the ankle depth of a children's water, every size of the Saga ship, the Harbour under glass, the Beach bowl and the Tiled dream | nothing published was found | read off the pictures; estimates, and marked as estimates in the code |
 
 ### Lagoon dome
-Pictures 1 and 4: a tropical bath in a former airship hangar.
+Pictures 1 and 4: a tropical bath in a former airship hangar. The hall is 360 by 210 by 107 m.
 - One huge clear hall. Arched steel trusses at an even step, with light membrane between them; the end is a dome of ribs that meet in one point.
 - The shore is one long bow. Water on one side, land in bands that follow the same bow: shallow edge, sand, loungers in 5 to 8 rows, a raised path, plants.
 - Behind the water stands a straight, painted sky wall, lit from below. It hides the end of the water.

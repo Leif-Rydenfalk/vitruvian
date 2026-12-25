@@ -37,6 +37,7 @@ use crate::estate;
 use crate::keep;
 use crate::living;
 use crate::site;
+use crate::slides;
 use crate::space;
 use crate::moves;
 use crate::tower;
@@ -69,6 +70,11 @@ entries! {
     "grown" "Growing building" "Grown" "One building that turns from villa to bridge, tower, castle or palace" NO, ("Width", 90, 110, 100), "";
     "grown-steps" "Staircase of storeys" "Grown" "One storey at one end and ten at the other, wider and wider" NO, ("Width", 90, 110, 100), "";
     "grown-palace" "Great palace" "Grown" "Up to thirty bays with two storey halls" NO, ("Width", 90, 110, 100), "";
+    "water-baths" "Town baths" "Water" "An indoor pool for a town: lanes, a toddler pool, two flumes, changing rooms, a cafe" NO, ("Size, percent", 80, 150, 100), "";
+    "water-slide" "Water slide tower" "Water" "One tower, its flumes, their pools and the way back to the stair" ("Platforms", 3, 9, 5), ("Size, percent", 60, 160, 100), "";
+    "water-park" "Water park" "Water" "Towers, flumes, wave pool, river, pools, changing rooms, car park" NO, ("Size, percent", 70, 170, 100), "";
+    "water-hall" "Indoor water park" "Water" "The whole park under one long-span roof, walked from the door to the deck" NO, ("Size, percent", 70, 170, 100), "";
+    "water-park-wild" "Water park, scaled up" "Water" "The same rules at ten times the size: a tall tower, many flumes, a park for ten thousand" NO, ("Size, percent", 110, 240, 170), "";
     "estate" "Villa estate" "Houses" "House, guest houses, pool, gardens and gates" ("Storeys", 1, 3, 2), ("Plot, m", 60, 140, 84), "invented";
     "farmhouse" "Farmhouse" "Houses" "Any style" ("Storeys", 1, 3, 2), ("Width", 9, 24, 14), "invented";
     "student-house" "Luxury student residence" "Houses" "Any style" ("Storeys", 2, 5, 4), ("Width", 14, 26, 19), "invented";
@@ -771,6 +777,15 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
     let marble = Mat::Marble;
     let half = PI / 2.0;
     let height = match id {
+        "water-slide" => {
+            let n = if spec.floors > 0 { within(spec.floors, e.floors) as usize } else { 0 };
+            let _ = n;
+            slides::one_tower(m, wide / 100.0, rng)
+        }
+        "water-baths" => slides::baths(m, wide / 100.0, rng),
+        "water-park" => slides::park(m, wide / 100.0, rng),
+        "water-hall" => slides::hall(m, wide / 100.0, rng),
+        "water-park-wild" => slides::whole(m, wide / 100.0, rng.chance(0.5), rng),
         "modern-villa" => {
             let beds = if spec.beds <= 0 { 3 + rng.below(3) } else if spec.beds > 7 { 7 } else { spec.beds as usize };
             let t = crate::villa::build(m, &spec.moves, beds, wide / 100.0, rng);
@@ -1162,6 +1177,14 @@ fn structure(m: &mut Model, e: &Entry) {
     // structure to follow.
     if e.group == "Interiors" || e.group == "Space" || e.id == "room-merge" {
         m.fact("Structure", "Not calculated for a single room".to_string());
+        return;
+    }
+    if e.group == "Water" {
+        // The frames of a water park are sized in its own module, from the
+        // load each flume support and each platform really carries, and the
+        // answer is in the facts. The building lane's calculation is for
+        // walls and floors, which a park has few of.
+        m.fact("Structure", "Flume supports, the tower frame and the roof are sized in the water module, by yield and by Euler buckling; see Supports and Hall".to_string());
         return;
     }
     bones::stand(m, trade, light || old, alone);
