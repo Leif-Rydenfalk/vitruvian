@@ -1563,8 +1563,10 @@ pub fn exit_room(r: &Ride) -> [f64; 4] {
 }
 
 /// Why tries were thrown away, so the search can say what it is short of.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 pub struct Tally {
+    /// What a threaded search came to when it came to nothing.
+    pub words: Vec<String>,
     pub tried: usize,
     /// 0 drop wrong, 1 too short or long, 2 clash with something else,
     /// 3 crosses itself, 4 off the ground, 5 to 12 the rider faults, and
@@ -1621,6 +1623,10 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
     let threads = ask.walls.is_some();
     if threads {
         k.turn = min(k.turn, 9.0);
+        // A raft that is to swing up a wall needs the speed of a Type 4.
+        if matches!(ask.family, Family::Raft | Family::Boomerang | Family::Halfpipe | Family::Tube2 | Family::Saucer | Family::Funnel) {
+            k.slope_top = max(k.slope_top, 0.14);
+        }
     }
     let lim = loosen(&k);
     let step = if k.rad > 1.0 { 1.3 } else { 1.0 };
@@ -1658,7 +1664,7 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
     let open = |q: V3| len(p3(q.x - ask.from.x, q.y - ask.from.y, 0.0)) < near0 || claim.free(q, env, who);
     let list = if threads {
         let c = weave::Course { k, lim, step, end_z, half, open: &open, claim, who };
-        weave::thread(&c, ask.family, ask.from, ask.head, rng)
+        weave::thread(&c, ask.family, ask.from, ask.head, &mut t.words, rng)
     } else {
         Vec::new()
     };

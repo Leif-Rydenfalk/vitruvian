@@ -149,8 +149,10 @@ impl<'a> Course<'a> {
     /// to keep moving, and how steep it may be for the heavy one.
     fn go(&self, q: &mut Line, want: f64, slope: Option<f64>, rise: f64, tail: bool) {
         let (k, lim, step) = (&self.k, &self.lim, self.step);
-        let floor = lim.stop * 1.9;
-        let cap = self.cap();
+        // The light rider keeps a pace worth having; only a drop may use the
+        // whole of the speed that is allowed.
+        let floor = max(lim.stop * 1.9, 3.1);
+        let cap = if slope.is_some() || k.slope_top > 0.2 { self.cap() } else { min(self.cap(), 9.0) };
         let dc = step / max(5.5 * k.rad + 2.0, 3.0) / max(k.turn, 1.0) * 2.4;
         let ds = 0.040 * step;
         let (vh2, vl2) = (q.vh * q.vh, q.vl * q.vl);
@@ -177,7 +179,7 @@ impl<'a> Course<'a> {
         // spends, and a slide that spends it slowly is a long one.
         let mut want_s = match slope {
             Some(w) => max(w, min(lo, hi)),
-            None => lerp(min(lo, hi), max(lo, hi), 0.36),
+            None => max(lerp(min(lo, hi), max(lo, hi), 0.36), lo),
         };
         if rise > 0.0 {
             let spare = (vl2 - floor * floor * 1.35) / (2.0 * G);
@@ -286,17 +288,27 @@ impl<'a> Course<'a> {
     /// A loop leaned over on its side, as the trade builds them: the bend
     /// comes on slowly, so the rider is pressed down and never thrown.
     fn looping(&self, q: &mut Line, rng: &mut Rng) -> bool {
-        if !self.run(q, 5.0, 0.0, None, 0.0) || abs(q.c) > 0.02 {
+        for i in 0..12 {
+            if !self.run(q, self.step, 0.0, None, 0.0) {
+                return false;
+            }
+            if i > 3 && q.s < 0.10 && abs(q.c) < 0.02 {
+                break;
+            }
+        }
+        if q.s > 0.12 || abs(q.c) > 0.02 {
             return false;
         }
-        let tilt = rng.range(0.55, 0.82);
+        // The light rider has to come over the top with speed to spare, and
+        // that sets how high it may be.
+        let tilt = rng.range(0.40, 0.66);
         let vm2 = (q.vh * q.vh + q.vl * q.vl) * 0.5;
-        let tight = max(vm2 / (rng.range(1.35, 1.75) * G), 3.6);
-        let long = TAU * tight / 0.75;
-        let high = 2.05 * tight * sin(tilt);
-        if q.vl * q.vl / (2.0 * G) < high * 1.12 + 1.0 {
+        let high = (q.vl * q.vl / (2.0 * G) - 1.2) / 1.2 * rng.range(0.62, 1.0);
+        let tight = high / (2.1 * sin(tilt));
+        if tight < 3.6 {
             return false;
         }
+        let long = TAU * tight / 0.70;
         let hand = q.hand;
         let from = q.at.len();
         let p = q.at[from - 1];
@@ -311,7 +323,7 @@ impl<'a> Course<'a> {
         for i in 0..n {
             for j in 0..fine {
                 let t = (i as f64 + (j as f64 + 0.5) / fine as f64) / n as f64;
-                let kap = min(min(t / 0.25, (1.0 - t) / 0.25), 1.0) / tight * long / (n as f64 * self.step);
+                let kap = min(min(t / 0.30, (1.0 - t) / 0.30), 1.0) / tight * long / (n as f64 * self.step);
                 let e = self.step / fine as f64;
                 x += cos(psi + kap * e * 0.5) * e;
                 y += sin(psi + kap * e * 0.5) * e;
@@ -557,7 +569,10 @@ impl<'a> Course<'a> {
         let mut n = 0;
         while q.at[q.at.len() - 1].z > self.end_z + 0.01 {
             n += 1;
-            if n > 70 || !self.run(&mut q, self.step, 0.0, None, 0.0) {
+            // The last three metres are steeper: the splash at the end is
+            // what people stand and watch, and it carries the light rider in.
+            let low = q.at[q.at.len() - 1].z - self.end_z < 3.2 && q.vh < min(self.cap(), 9.0) * 0.8;
+            if n > 70 || !self.run(&mut q, self.step, 0.0, if low { Some(0.19) } else { None }, 0.0) {
                 return None;
             }
         }
@@ -567,7 +582,10 @@ impl<'a> Course<'a> {
             Ending::Freefall => 3.0,
             _ => 4.0 + 3.2 * self.k.rad,
         };
-        for _ in 0..ceil(tail / self.step) as usize {
+        for i in 0..ceil(tail / self.step) as usize {
+            if q.vl < self.lim.stop * 1.2 && ((i + 5) as f64) * self.step < tail {
+                return None;
+            }
             self.go(&mut q, 0.0, None, 0.0, true);
             if !self.clear(&q) {
                 return None;
@@ -630,7 +648,8 @@ fn wants(f: Family, fall: f64, rng: &mut Rng) -> Vec<Option<Form>> {
 
 /// Lays lines from a start to the ground and gives back the ones that got
 /// there, the best first.
-pub fn thread(c: &Course, f: Family, from: V3, head: f64, rng: &mut Rng) -> Vec<Line> {
+pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>, rng: &mut Rng) -> Vec<Line> {
+    let mut seen: Vec<f64> = Vec::new();
     let list = wants(f, from.z - c.end_z, rng);
     let first = Line {
         at: vec![from], bank: vec![0.0], mark: vec![0], big: Vec::new(), loops: 0, passes: 0,
@@ -644,6 +663,7 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, rng: &mut Rng) -> Vec<
         if beam.is_empty() || done.len() >= 9 {
             break;
         }
+        seen.push(beam.iter().fold(1.0e6, |a: f64, q| min(a, q.at[q.at.len() - 1].z)));
         let mut young: Vec<Line> = Vec::new();
         for q in beam.iter() {
             let left = q.at[q.at.len() - 1].z - c.end_z;
@@ -725,6 +745,10 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, rng: &mut Rng) -> Vec<
         young.sort_by(|a, b| b.value.partial_cmp(&a.value).unwrap());
         young.truncate(12);
         beam = young;
+    }
+    if done.is_empty() {
+        let low = seen.iter().fold(from.z, |a: f64, b| min(a, *b));
+        lost.push(format!("{:?} from {:.0} m: {} rounds, down to {:.0} m", f, from.z, seen.len(), low));
     }
     let worth = |q: &Line| q.fun - 40.0 * (list.len() as f64 - (q.big.len() + q.loops) as f64);
     done.sort_by(|a, b| worth(b).partial_cmp(&worth(a)).unwrap());
@@ -922,15 +946,17 @@ mod tests {
             claim.exact = true;
             let mut k = kindly(f);
             k.turn = min(k.turn, 9.0);
+            k.slope_top = max(k.slope_top, 0.14);
             let lim = loosen(&k);
             let open = |_: V3| true;
             let step = if k.rad > 1.0 { 1.3 } else { 1.0 };
             let c = Course { half: k.wide() * 0.5, lim, step, end_z: 1.15, open: &open, claim: &claim, who: 3, k };
             let mut rng = Rng::new(5);
-            let got = thread(&c, f, p3(0.0, 0.0, 26.0), 0.4, &mut rng);
+            let mut lost = Vec::new();
+            let got = thread(&c, f, p3(0.0, 0.0, 26.0), 0.4, &mut lost, &mut rng);
             let need = wants(f, 25.0, &mut Rng::new(1)).len();
             if got.is_empty() || (need > 0 && got.iter().all(|q| q.big.len() + q.loops == 0)) {
-                bad.push(format!("{:?}: {} lines, {:?} shapes", f, got.len(), got.iter().map(|q| q.big.len() + q.loops).collect::<Vec<_>>()));
+                bad.push(format!("{:?}: {} lines, {:?}, {:?} shapes", f, got.len(), lost, got.iter().map(|q| q.big.len() + q.loops).collect::<Vec<_>>()));
             }
         }
         assert!(bad.is_empty(), "{}", bad.join("; "));

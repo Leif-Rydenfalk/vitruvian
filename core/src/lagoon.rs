@@ -704,6 +704,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let deck_x = c2.x - rg - river_w - 4.0;
     let mid = p2((deck_x - l2 - a) / 2.0 + 2.0, 0.0);
     let mut masts = flume::Masts::new();
+    masts.reach = 5.0;
     let mut rides: Vec<flume::Ride> = Vec::new();
     let mut exits: Vec<flume::Exit> = Vec::new();
     let mut said = Vec::new();
@@ -749,10 +750,11 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let mut used = vec![false; from.len()];
     let mut known = 0;
     let mut searched = 0;
+    let mut stuck: Vec<String> = Vec::new();
     let fine = m.lod;
     m.lod = 1;
     for (n, (p, head, hold, _)) in from.iter().enumerate().chain(from.iter().enumerate()) {
-        if used[n] || rides.len() >= 26 || searched > 80 {
+        if used[n] || rides.len() >= 26 || searched > 230 {
             continue;
         }
         // What suits this height, the kinds that are not here yet first.
@@ -765,7 +767,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             }
         }
         can.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
-        for (_, i) in can.iter().take(2) {
+        for (_, i) in can.iter().take(4) {
             searched += 1;
             let mut aim = mid;
             for _ in 0..30 {
@@ -781,6 +783,9 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             let who = 100 + n as u16;
             let (got, t) = flume::design(&ask, &claim, who, rng, 90);
             tried += t.tried;
+            if stuck.len() < 9 {
+                stuck.extend(t.words.iter().cloned());
+            }
             for q in 0..14 {
                 lost[q] += t.lost[q];
             }
@@ -1371,6 +1376,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         (0..14).filter(|i| lost[*i] > 0).map(|i| format!("{} {}", lost[i], flume::why(i))).collect::<Vec<_>>().join(", ")));
     let loops: usize = rides.iter().map(|r| r.loops).sum();
     let shapes = |f: crate::weave::Form| rides.iter().map(|r| r.big.iter().filter(|b| b.form == f).count()).sum::<usize>();
+    m.fact("Stuck", stuck.join(", "));
     m.fact("Shapes", format!("{} loops, {} cones, {} bowls, {} wave walls, {} wide troughs; {} times one slide passes over or under another; {} slides are bundles of lanes side by side",
         loops, shapes(crate::weave::Form::Cone), shapes(crate::weave::Form::Bowl), shapes(crate::weave::Form::Wall), shapes(crate::weave::Form::Pipe),
         rides.iter().map(|r| r.passes).sum::<usize>(), rides.iter().filter(|r| r.lanes > 1).count()));
