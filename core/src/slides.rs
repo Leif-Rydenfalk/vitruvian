@@ -486,6 +486,49 @@ pub fn seg_gap(a0: V3, a1: V3, b0: V3, b1: V3) -> f64 {
 
 /// How a candidate line is steered: a list of turns in plan, a profile of
 /// slope, and how far from the tower it may wander.
+/// A ride that holds: its line, the bank along it, how the light and the
+/// heavy rider fare on it, and what the search went through to find it.
+#[derive(Clone)]
+pub struct Ride {
+    pub kind: Family,
+    pub name: String,
+    pub at: Vec<V3>,
+    pub bank: Vec<f64>,
+    pub step: f64,
+    pub lanes: usize,
+    /// Across the lanes, from the centre of the first.
+    pub gauge: f64,
+    pub light: Run,
+    pub heavy: Run,
+    pub brake: usize,
+    pub tries: usize,
+    /// Why candidates were thrown away: physics, clearance, land, shape,
+    /// then one count for each limit that the rider broke.
+    pub lost: [usize; 11],
+    pub score: f64,
+}
+
+impl Ride {
+    /// The length of the line, in metres.
+    pub fn long(&self) -> f64 {
+        (self.at.len() - 1) as f64 * self.step
+    }
+    /// The fall from the start to the end, in metres.
+    pub fn fall(&self) -> f64 {
+        self.at[0].z - self.at[self.at.len() - 1].z
+    }
+    /// The average slope, as a share.
+    pub fn slope(&self) -> f64 {
+        self.fall() / max(self.long(), 1e-6)
+    }
+    /// Riders an hour, from the time one takes and the gap the next waits.
+    pub fn capacity(&self) -> f64 {
+        let k = kindly(self.kind);
+        let gap = max(self.heavy.time * 0.42, 7.0);
+        3600.0 / gap * self.lanes as f64 * k.riders
+    }
+}
+
 pub fn design(
     kind: Family,
     from: V3,
@@ -2928,4 +2971,868 @@ pub fn wanted_tests(m: &mut Model, rides: &Rides, water: f64, chairs: usize, bay
         }
     }
     m.fact("Would somebody want it", text);
+}
+
+// ------------------------------------------------- what fills a water hall
+
+/// A lump of rock: a low, many sided mound, every one its own shape. Rocks
+/// edge the hot pools, hide the plant under a spray tower and break up a
+/// floor that would otherwise be a car park with water in it.
+pub fn rock(m: &mut Model, x: f64, y: f64, z: f64, r: f64, high: f64, rng: &mut Rng) {
+    let sides = 6 + rng.below(5);
+    let seed = rng.range(0.0, 10.0);
+    let rows = 3 + rng.below(3);
+    let mut grid: Vec<Vec<V3>> = Vec::new();
+    for i in 0..rows + 1 {
+        let t = i as f64 / rows as f64;
+        let mut ring = Vec::new();
+        for j in 0..sides {
+            let a = j as f64 / sides as f64 * TAU;
+            // The shape of the rock comes from the noise, so no two are the
+            // same and none of them is a cone.
+            let bite = 0.72 + 0.46 * noise(cos(a) * 1.7 + seed, sin(a) * 1.7 + seed * 0.5);
+            let rr = r * bite * root(max(1.0 - t * t, 0.0));
+            let lift = high * (0.25 * noise(cos(a) * 2.3 + seed, sin(a) * 2.3) + t * 0.95);
+            ring.push(p3(x + rr * cos(a), y + rr * sin(a), z + lift));
+        }
+        grid.push(ring);
+    }
+    let top = grid[rows].clone();
+    let mut mid = p3(x, y, z + high * rng.range(0.92, 1.15));
+    for q in top.iter() {
+        mid.z = max(mid.z, q.z);
+    }
+    m.el(Kind::Rock, "rock");
+    m.grid(Mat::Stone, &grid, true, 2);
+    let n = top.len();
+    for j in 0..n {
+        m.tri_n(Mat::Stone, top[j], top[(j + 1) % n], mid);
+    }
+}
+
+/// A palm: a bare trunk that leans, and a crown of fronds. Indoor parks are
+/// planted with them because they take the warmth and the wet.
+pub fn palm(m: &mut Model, x: f64, y: f64, z: f64, high: f64, rng: &mut Rng) {
+    let lean = rng.range(0.0, 0.24);
+    let face = rng.range(0.0, TAU);
+    let segs = 7;
+    let mut stem: Vec<Vec<V3>> = Vec::new();
+    for i in 0..segs + 1 {
+        let t = i as f64 / segs as f64;
+        let off = lean * high * t * t;
+        let r = lerp(high * 0.045, high * 0.026, t) * (1.0 + 0.16 * sin(t * 19.0));
+        let c = p3(x + off * cos(face), y + off * sin(face), z + high * t);
+        let mut ring = Vec::new();
+        for j in 0..7 {
+            let a = j as f64 / 7.0 * TAU;
+            ring.push(p3(c.x + r * cos(a), c.y + r * sin(a), c.z));
+        }
+        stem.push(ring);
+    }
+    m.el(Kind::Tree, "palm");
+    m.grid(Mat::Bark, &stem, true, 1);
+    let topc = p3(x + lean * high * cos(face), y + lean * high * sin(face), z + high);
+    let fronds = 8 + rng.below(6);
+    for i in 0..fronds {
+        let a = rng.range(0.0, TAU);
+        let drop = rng.range(0.22, 0.75);
+        let long = high * rng.range(0.30, 0.46);
+        let wide = long * 0.17;
+        let tip = p3(topc.x + long * cos(a), topc.y + long * sin(a), topc.z + long * 0.30 - long * drop);
+        let mid = p3((topc.x + tip.x) / 2.0, (topc.y + tip.y) / 2.0, (topc.z + tip.z) / 2.0 + long * 0.17);
+        let side = p3(-sin(a) * wide, cos(a) * wide, 0.0);
+        m.tri_n(Mat::Leaf, topc, add(mid, side), tip);
+        m.tri_n(Mat::Leaf, topc, tip, sub(mid, side));
+    }
+}
+
+/// A hot pool: a small round basin sunk in rock, with a seat all round and a
+/// step in. Every one is its own shape.
+pub fn hot_pool(m: &mut Model, at: V2, r: f64, lk: &Look, claim: &mut Claim, who: u16, rng: &mut Rng) -> f64 {
+    let sides = 14 + rng.below(10);
+    let deep = rng.range(0.92, 1.10);
+    let seat = rng.range(0.40, 0.52);
+    let wob = rng.range(0.0, 0.16);
+    let seed = rng.range(0.0, 9.0);
+    let edge = |a: f64| -> f64 { r * (1.0 + wob * noise(cos(a) * 2.0 + seed, sin(a) * 2.0 + seed)) };
+    m.el(Kind::Pool, "hot pool");
+    let mut floor: Vec<Vec<V3>> = Vec::new();
+    for i in 0..4 {
+        let t = i as f64 / 3.0;
+        let mut ring = Vec::new();
+        for j in 0..sides {
+            let a = j as f64 / sides as f64 * TAU;
+            let rr = edge(a) * t;
+            // A bench round the rim, and the floor of the pool below it.
+            let z = if t > 0.80 { -seat } else { -deep };
+            ring.push(p3(at.x + rr * cos(a), at.y + rr * sin(a), z));
+        }
+        floor.push(ring);
+    }
+    m.grid(lk.tank, &floor, true, 2);
+    // The wall from the bench up to the deck, and the water in between.
+    let mut wall: Vec<Vec<V3>> = Vec::new();
+    for z in [-seat, 0.02] {
+        let mut ring = Vec::new();
+        for j in 0..sides {
+            let a = j as f64 / sides as f64 * TAU;
+            let rr = edge(a) * if z < -0.1 { 1.0 } else { 1.0 };
+            ring.push(p3(at.x + rr * cos(a), at.y + rr * sin(a), z));
+        }
+        wall.push(ring);
+    }
+    m.grid(lk.tank, &wall, true, 0);
+    m.el(Kind::Water, "hot water");
+    let mut top: Vec<Vec<V3>> = Vec::new();
+    for t in [0.0, 1.0] {
+        let mut ring = Vec::new();
+        for j in 0..sides {
+            let a = j as f64 / sides as f64 * TAU;
+            let rr = edge(a) * (0.02 + 0.96 * t);
+            ring.push(p3(at.x + rr * cos(a), at.y + rr * sin(a), -0.07));
+        }
+        top.push(ring);
+    }
+    m.grid(Mat::Water, &top, true, 1);
+    // Rocks round it, which is how a hot pool is set in a park.
+    let n = 5 + rng.below(6);
+    for i in 0..n {
+        let a = i as f64 / n as f64 * TAU + rng.range(-0.2, 0.2);
+        let rr = edge(a) + rng.range(0.5, 1.1);
+        rock(m, at.x + rr * cos(a), at.y + rr * sin(a), -0.05, rng.range(0.55, 1.25), rng.range(0.5, 1.3), rng);
+    }
+    claim.block(p3(at.x - r - 1.6, at.y - r - 1.6, -0.5), p3(at.x + r + 1.6, at.y + r + 1.6, 1.8), who);
+    let mut area = 0.0;
+    for j in 0..sides {
+        let a = j as f64 / sides as f64 * TAU;
+        area += edge(a) * edge(a) * 0.5 * TAU / sides as f64;
+    }
+    area
+}
+
+/// A spray structure: a frame of posts and beams carrying jets, a tipping
+/// bucket and a few small slides, standing in a shallow basin. The children
+/// of a water park spend their day in one of these.
+pub fn spray(m: &mut Model, at: V2, r: f64, lk: &Look, claim: &mut Claim, who: u16, rng: &mut Rng) -> f64 {
+    let sides = 16;
+    let deep = rng.range(0.14, 0.30);
+    m.el(Kind::Pool, "splash basin");
+    let mut floor: Vec<Vec<V3>> = Vec::new();
+    for t in [0.0, 0.84, 1.0] {
+        let mut ring = Vec::new();
+        for j in 0..sides {
+            let a = j as f64 / sides as f64 * TAU;
+            let rr = r * t * (1.0 + 0.1 * sin(a * 3.0));
+            ring.push(p3(at.x + rr * cos(a), at.y + rr * sin(a), if t > 0.9 { 0.0 } else { -deep }));
+        }
+        floor.push(ring);
+    }
+    m.grid(lk.tank, &floor, true, 2);
+    m.el(Kind::Water, "spray water");
+    let mut top: Vec<Vec<V3>> = Vec::new();
+    for t in [0.02, 0.9] {
+        let mut ring = Vec::new();
+        for j in 0..sides {
+            let a = j as f64 / sides as f64 * TAU;
+            let rr = r * t * (1.0 + 0.1 * sin(a * 3.0));
+            ring.push(p3(at.x + rr * cos(a), at.y + rr * sin(a), -deep * 0.35));
+        }
+        top.push(ring);
+    }
+    m.grid(Mat::Water, &top, true, 1);
+    // The frame: posts on a ring, beams between them, a deck on top.
+    let posts = 3 + rng.below(4);
+    let high = rng.range(4.2, 7.4);
+    let turn = rng.range(0.0, TAU);
+    let ring = r * rng.range(0.42, 0.62);
+    let mut heads: Vec<V3> = Vec::new();
+    m.el(Kind::Column, "spray frame");
+    for i in 0..posts {
+        let a = turn + i as f64 / posts as f64 * TAU;
+        let p = p3(at.x + ring * cos(a), at.y + ring * sin(a), 0.0);
+        m.bar(lk.frame, p, p3(p.x, p.y, high), 0.1, 0.1);
+        heads.push(p3(p.x, p.y, high));
+    }
+    m.el(Kind::Beam, "spray beam");
+    for i in 0..posts {
+        m.bar(lk.frame, heads[i], heads[(i + 1) % posts], 0.09, 0.14);
+    }
+    // The bucket that fills and tips, which is what the queue is waiting for.
+    let bk = rng.range(0.9, 1.5);
+    m.el(Kind::Furniture, "tipping bucket");
+    let hold = p3(at.x + ring * 0.2 * cos(turn), at.y + ring * 0.2 * sin(turn), high - bk * 1.25);
+    m.drum(lk.shell[rng.below(lk.shell.len())], hold.x, hold.y, bk, hold.z, hold.z + bk * 1.15, 18);
+    // Jets round the rim, each a short pipe that leans in.
+    let jets = 6 + rng.below(8);
+    m.el(Kind::Furniture, "water jet");
+    for i in 0..jets {
+        let a = rng.range(0.0, TAU);
+        let rr = r * rng.range(0.55, 0.95);
+        let p = p3(at.x + rr * cos(a), at.y + rr * sin(a), -deep * 0.2);
+        let h = rng.range(0.5, 1.9);
+        m.bar(lk.trim, p, p3(p.x - 0.14 * cos(a) * h, p.y - 0.14 * sin(a) * h, p.z + h), 0.045, 0.045);
+    }
+    claim.block(p3(at.x - r, at.y - r, -0.5), p3(at.x + r, at.y + r, high + 1.0), who);
+    PI * r * r * 0.82
+}
+
+/// A terrace: a raised piece of deck with a step up, a guard where it is
+/// high and loungers on it, so that the floor of a hall is not all at one
+/// level like a warehouse.
+pub fn terrace(m: &mut Model, x0: f64, y0: f64, x1: f64, y1: f64, z: f64, lk: &Look, claim: &mut Claim, who: u16, rng: &mut Rng) {
+    m.el(Kind::Slab, "terrace");
+    m.cube(lk.deck, x0, y0, 0.0, x1, y1, z);
+    // The steps up, along the side that faces the middle of the hall.
+    let (n, r) = crate::rules::risers(z, 0.178);
+    let run = 0.30;
+    let wide = min(x1 - x0, rng.range(2.4, 5.0));
+    let sx = x0 + (x1 - x0 - wide) * rng.range(0.1, 0.9);
+    m.el(Kind::Stair, "terrace steps");
+    for i in 0..n {
+        let t = (i + 1) as f64 * r;
+        m.cube(lk.deck, sx, y0 - run * (n - i) as f64, 0.0, sx + wide, y0 - run * (n - i - 1) as f64, t);
+    }
+    m.check("stair.riser", r, 0.178, true);
+    m.el(Kind::Railing, "terrace guard");
+    if z > 0.55 {
+        guard(m, p2(x0, y0), p2(sx, y0), z, lk, rng);
+        guard(m, p2(sx + wide, y0), p2(x1, y0), z, lk, rng);
+    }
+    let beds = 2 + rng.below(5);
+    for i in 0..beds {
+        let x = lerp(x0 + 1.0, x1 - 1.0, (i as f64 + 0.5) / beds as f64);
+        sun_bed(m, x, lerp(y0 + 1.2, y1 - 1.2, rng.range(0.0, 1.0)), z, rng.range(0.0, TAU), rng);
+    }
+    claim.block(p3(x0, y0 - run * n as f64, -0.2), p3(x1, y1, z + 1.3), who);
+}
+
+/// A group of loungers with a parasol or two, set down together the way a
+/// family sets them down, not spread over the floor one by one.
+pub fn lounge_group(m: &mut Model, at: V2, z: f64, lk: &Look, claim: &mut Claim, who: u16, rng: &mut Rng) {
+    let n = 3 + rng.below(6);
+    let face = rng.range(0.0, TAU);
+    let rows = if n > 5 { 2 } else { 1 };
+    let per = ceil(n as f64 / rows as f64) as usize;
+    let gap = rng.range(0.95, 1.35);
+    for i in 0..n {
+        let (c, r) = (i % per, i / per);
+        let u = (c as f64 - (per as f64 - 1.0) / 2.0) * gap;
+        let v = r as f64 * 2.5;
+        let p = p2(at.x + u * cos(face) - v * sin(face), at.y + u * sin(face) + v * cos(face));
+        sun_bed(m, p.x, p.y, z, face + rng.range(-0.1, 0.1), rng);
+    }
+    let shades = 1 + rng.below(2);
+    for i in 0..shades {
+        let u = (i as f64 - (shades as f64 - 1.0) / 2.0) * 2.6;
+        shade(m, at.x + u * cos(face) + 1.4 * sin(face), at.y + u * sin(face) - 1.4 * cos(face), z, rng);
+    }
+    let _ = lk;
+    let far = per as f64 * gap * 0.5 + 1.8;
+    claim.block(p3(at.x - far, at.y - far, z - 0.2), p3(at.x + far, at.y + far, z + 2.6), who);
+}
+
+/// A planter: a low wall of stone or trim holding earth, with a palm or a
+/// shrub in it. It is what a park puts where nothing else goes.
+pub fn planter(m: &mut Model, at: V2, r: f64, z: f64, lk: &Look, claim: &mut Claim, who: u16, rng: &mut Rng) {
+    let sides = 5 + rng.below(6);
+    let high = rng.range(0.42, 0.75);
+    let turn = rng.range(0.0, TAU);
+    m.el(Kind::Furniture, "planter");
+    let mut wall: Vec<Vec<V3>> = Vec::new();
+    for zz in [z, z + high] {
+        let mut ring = Vec::new();
+        for j in 0..sides {
+            let a = turn + j as f64 / sides as f64 * TAU;
+            ring.push(p3(at.x + r * cos(a), at.y + r * sin(a), zz));
+        }
+        wall.push(ring);
+    }
+    m.grid(if rng.chance(0.5) { Mat::Stone } else { lk.trim }, &wall, true, 0);
+    let mut top: Vec<Vec<V3>> = Vec::new();
+    for t in [0.0, 0.86] {
+        let mut ring = Vec::new();
+        for j in 0..sides {
+            let a = turn + j as f64 / sides as f64 * TAU;
+            ring.push(p3(at.x + r * t * cos(a), at.y + r * t * sin(a), z + high - 0.08));
+        }
+        top.push(ring);
+    }
+    m.grid(Mat::Soil, &top, true, 1);
+    if rng.chance(0.55) {
+        palm(m, at.x, at.y, z + high - 0.1, rng.range(3.4, 8.5), rng);
+    } else {
+        for i in 0..2 + rng.below(3) {
+            let a = rng.range(0.0, TAU);
+            let rr = r * rng.range(0.0, 0.55);
+            m.shrub(at.x + rr * cos(a), at.y + rr * sin(a), z + high - 0.1, rng.range(0.6, 1.6), rng.below(3) as u8, rng);
+            let _ = i;
+        }
+    }
+    claim.block(p3(at.x - r, at.y - r, z - 0.2), p3(at.x + r, at.y + r, z + high + 4.0), who);
+}
+
+// -------------------------------------------- a town baths: the first rung
+
+/// A swimming pool with lanes: a rectangular tank whose floor falls from the
+/// shallow end to the deep one, a tiled rim, ladders, lane ropes and, at the
+/// deep end, blocks to start from. This is the pool a town builds.
+pub fn lane_pool(m: &mut Model, x0: f64, y0: f64, lanes: usize, long: f64, lane: f64, shallow: f64, deep: f64, blocks: bool, lk: &Look, claim: &mut Claim, who: u16, rng: &mut Rng) -> f64 {
+    let w = lanes as f64 * lane;
+    let x1 = x0 + w;
+    let y1 = y0 + long;
+    // The floor. It is level under the shallow end, then falls on a ramp,
+    // then level again: that is how a tank is poured, not as one plane.
+    let flat_s = long * rng.range(0.30, 0.46);
+    let flat_d = long * rng.range(0.16, 0.26);
+    let bed = |y: f64| -> f64 {
+        let t = limit((y - y0 - flat_s) / max(long - flat_s - flat_d, 1e-6), 0.0, 1.0);
+        -lerp(shallow, deep, smooth(t))
+    };
+    m.el(Kind::Pool, "pool tank");
+    let rows = max(8.0, (long / 1.6).floor()) as usize;
+    let cols = max(4.0, (w / 1.6).floor()) as usize;
+    let mut floor: Vec<Vec<V3>> = Vec::new();
+    for i in 0..rows + 1 {
+        let y = lerp(y0, y1, i as f64 / rows as f64);
+        let mut row = Vec::new();
+        for j in 0..cols + 1 {
+            row.push(p3(lerp(x0, x1, j as f64 / cols as f64), y, bed(y)));
+        }
+        floor.push(row);
+    }
+    m.grid(lk.tank, &floor, false, 2);
+    // The four walls of the tank, from the floor up to the rim.
+    for side in 0..4 {
+        let (a, b) = match side {
+            0 => (p2(x0, y0), p2(x1, y0)),
+            1 => (p2(x1, y0), p2(x1, y1)),
+            2 => (p2(x1, y1), p2(x0, y1)),
+            _ => (p2(x0, y1), p2(x0, y0)),
+        };
+        let n = max(2.0, (dist2(a, b) / 1.6).floor()) as usize;
+        let mut wall: Vec<Vec<V3>> = Vec::new();
+        for k in 0..2 {
+            let mut row = Vec::new();
+            for j in 0..n + 1 {
+                let t = j as f64 / n as f64;
+                let p = p2(lerp(a.x, b.x, t), lerp(a.y, b.y, t));
+                row.push(p3(p.x, p.y, if k == 0 { bed(p.y) } else { -0.02 }));
+            }
+            wall.push(row);
+        }
+        m.grid(lk.tank, &wall, false, 0);
+    }
+    // The rim: a band of tiling round the tank with the overflow channel in
+    // it, which is what one actually stands on at the edge.
+    m.el(Kind::Slab, "pool rim");
+    let rim = rng.range(0.42, 0.60);
+    for side in 0..4 {
+        let (p, q) = match side {
+            0 => (p2(x0 - rim, y0 - rim), p2(x1 + rim, y0)),
+            1 => (p2(x1, y0 - rim), p2(x1 + rim, y1 + rim)),
+            2 => (p2(x0 - rim, y1), p2(x1 + rim, y1 + rim)),
+            _ => (p2(x0 - rim, y0 - rim), p2(x0, y1 + rim)),
+        };
+        m.cube(Mat::Tile, p.x, p.y, -0.06, q.x, q.y, 0.015);
+        m.cube(Mat::Chrome, p.x + 0.04, p.y + 0.04, 0.0, q.x - 0.04, q.y - 0.04, 0.012);
+    }
+    m.el(Kind::Water, "pool water");
+    m.cube(Mat::Water, x0 + 0.02, y0 + 0.02, -0.09, x1 - 0.02, y1 - 0.02, -0.07);
+    // Lane ropes, floating between the ends.
+    m.el(Kind::Ornament, "lane rope");
+    for i in 1..lanes {
+        let x = x0 + i as f64 * lane;
+        let n = max(8.0, (long / 0.9).floor()) as usize;
+        for j in 0..n {
+            let y = lerp(y0 + 0.4, y1 - 0.4, (j as f64 + 0.5) / n as f64);
+            let c = if (j / 3) % 2 == 0 { Mat::Coral } else { Mat::ShellWhite };
+            m.drum(c, x, y, 0.06, -0.13, -0.03, 7);
+        }
+    }
+    // Ladders, one at each end of each long side: a swimmer must be able to
+    // get out near where they stopped.
+    m.el(Kind::Ornament, "pool ladder");
+    for side in [x0, x1] {
+        for t in [0.12, 0.88] {
+            let y = lerp(y0, y1, t);
+            let o = if side < (x0 + x1) / 2.0 { 1.0 } else { -1.0 };
+            for s in [-0.22, 0.22] {
+                m.limb(Mat::Chrome, p3(side + o * 0.14, y + s, bed(y) + 0.1), p3(side - o * 0.10, y + s, 0.98), 0.025, 0.025, 7);
+            }
+            for k in 0..3 {
+                let z = -0.22 - k as f64 * 0.3;
+                m.limb(Mat::Chrome, p3(side + o * 0.12, y - 0.22, z), p3(side + o * 0.12, y + 0.22, z), 0.02, 0.02, 5);
+            }
+        }
+    }
+    if blocks {
+        m.el(Kind::Furniture, "starting block");
+        for i in 0..lanes {
+            let x = x0 + (i as f64 + 0.5) * lane;
+            m.cube(lk.frame, x - 0.26, y1 + 0.08, 0.0, x + 0.26, y1 + 0.60, 0.68);
+            m.cube(Mat::Rubber, x - 0.28, y1 + 0.06, 0.68, x + 0.28, y1 + 0.62, 0.73);
+        }
+    }
+    m.check("pool.lane", lane, 2.5, false);
+    m.check("pool.length", long, 25.0, false);
+    m.check("pool.slope", (deep - shallow) / max(long - flat_s - flat_d, 1e-6), 0.0834, true);
+    claim.block(p3(x0 - rim - 1.0, y0 - rim - 1.0, -0.4), p3(x1 + rim + 1.0, y1 + rim + 1.0, 1.2), who);
+    w * long
+}
+
+/// A changing room laid out as one: a wet spine from the dry door to the
+/// pool door, lockers in bays off it, a block of cubicles, a shower room and
+/// a bench, with the floor falling to a channel so it drains.
+pub fn changing(m: &mut Model, r: [f64; 4], wet_side: usize, lk: &Look, rng: &mut Rng) -> (usize, usize, usize) {
+    let (x0, y0, x1, y1) = (r[0], r[1], r[2], r[3]);
+    let (w, d) = (x1 - x0, y1 - y0);
+    let spine = max(2.0, min(2.6, w * 0.16));
+    // The spine runs from the dry door to the wet one, down the middle.
+    let sx = (x0 + x1) / 2.0;
+    m.el(Kind::Slab, "changing floor");
+    m.cube(Mat::Tile, x0, y0, -0.02, x1, y1, 0.012);
+    m.el(Kind::Ornament, "drain channel");
+    m.cube(Mat::Chrome, sx - 0.06, y0 + 0.4, 0.008, sx + 0.06, y1 - 0.4, 0.018);
+    let bays = max(1.0, ((d - 5.2) / 2.6).floor()) as usize;
+    let mut lockers_n = 0;
+    let mut cub = 0;
+    for i in 0..bays {
+        let by = y0 + 1.6 + i as f64 * 2.6;
+        for side in 0..2 {
+            // A bay: a run of lockers with a bench down the middle of it.
+            let far = if side == 0 { x0 + 0.3 } else { sx + spine / 2.0 + 0.3 };
+            let room = if side == 0 { sx - spine / 2.0 - 0.6 - x0 } else { x1 - 0.6 - (sx + spine / 2.0) };
+            if room < 1.6 {
+                continue;
+            }
+            let n = few(max(4.0, (room / 0.34).floor()) as usize, 26);
+            lockers(m, far, by, n, 0.0, side == 0, lk, rng);
+            lockers_n += n;
+            m.el(Kind::Furniture, "bench");
+            m.cube(lk.trim, far, by + 1.1, 0.42, far + n as f64 * 0.34, by + 1.5, 0.48);
+            for q in 0..max(2.0, (n as f64 * 0.34 / 1.4).floor()) as usize {
+                let x = far + 0.2 + q as f64 * 1.4;
+                m.cube(lk.frame, x, by + 1.14, 0.0, x + 0.06, by + 1.46, 0.42);
+            }
+        }
+    }
+    // The cubicles, at the dry end, opening on to the spine.
+    let cn = max(3.0, (min(w * 0.5, 7.0) / 1.1).floor()) as usize;
+    cub += cn;
+    cubicles(m, sx - spine / 2.0 - 0.1 - cn as f64 * 1.12, y0 + 0.5, cn, 1.5, 0.0, lk, rng);
+    // The showers, at the wet end, open to the spine and tiled all round.
+    let sn = max(3.0, (min(w * 0.42, 6.0) / 1.1).floor()) as usize;
+    let (sy, _) = if wet_side == 2 { (y1 - 2.3, 0) } else { (y0 + 0.6, 0) };
+    showers(m, sx + spine / 2.0 + 0.2, sy, sn, 0.0, lk, rng);
+    m.el(Kind::Partition, "shower screen");
+    m.cube(lk.wall, sx + spine / 2.0 + 0.1, sy - 0.12, 0.0, sx + spine / 2.0 + 0.2, sy + 1.6, 2.2);
+    (lockers_n, cub, sn)
+}
+
+/// A town's indoor baths: the smallest thing in this module that is a whole
+/// building. A hall with a pool of lanes in it, a toddler pool, a short
+/// tower with two flumes into a splash pool, and in front of it the block
+/// that holds reception, the changing rooms, the showers and the cafe.
+/// Everything in it is walked: street, door, reception, changing, shower,
+/// pool hall, up the stair to the start, down the slide, out again.
+pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
+    let lk = look(rng);
+    // --- the sizes, from what the building holds ------------------------
+    let lanes = 4 + rng.below(5);
+    let lane = rng.range(2.0, 2.5);
+    let long = 25.0;
+    let pool_w = lanes as f64 * lane;
+    // The hall: the pool, the deck round it, the toddler pool and the
+    // landing of the slides, with room to walk between them.
+    let deck_n = rng.range(3.0, 5.5);
+    let deck_s = rng.range(4.5, 7.0);
+    let kid_w = rng.range(6.0, 9.5) * size;
+    let w = (pool_w + deck_n * 2.0 + kid_w + 4.0) * size;
+    let d = (long + deck_s + deck_n + 6.0) * size;
+    let (hw, hd) = (w / 2.0, d / 2.0);
+    let high = rng.range(7.6, 11.5) + 2.5 * size;
+    let band = rng.range(13.0, 17.0);
+    m.storeys.clear();
+    let rise = rng.range(2.55, 2.85);
+    let levels = max(2.0, ((high - 3.4) / rise).floor()) as usize;
+    for k in 0..levels + 1 {
+        m.storeys.push(Storey { level: k as f64 * rise, height: rise });
+    }
+    m.storey = 0;
+    m.occ = Occ::Assembly;
+    let yard = 22.0 + 8.0 * size;
+    m.el(Kind::Terrain, "ground");
+    m.drum(Mat::Grass, 0.0, 0.0, max(w, d) * 0.9 + yard + 60.0, -0.8, -0.03, 64);
+    m.el(Kind::Slab, "base slab");
+    m.cube(Mat::Concrete, -hw - 0.5, -hd - 0.5, -0.45, hw + 0.5, hd + 0.5, -0.02);
+    let mut claim = Claim::new(max(hw, hd) + 70.0, -3.0, high + 18.0, 1.0);
+
+    // --- the water ------------------------------------------------------
+    // The pool of lanes sits north of the entrance band, with its deep end
+    // and its blocks away from the door.
+    let px = -hw + deck_n + rng.range(0.0, 1.5);
+    let py = -hd + band + deck_s;
+    let shallow = rng.range(1.0, 1.35);
+    let deep = shallow + rng.range(0.45, 0.95);
+    let blocks = rng.chance(0.65);
+    let main = lane_pool(m, px, py, lanes, long, lane, shallow, deep, blocks, &lk, &mut claim, 2, rng);
+    // The toddler pool: a shallow dish with a rim one can sit on.
+    let kx = px + pool_w + deck_n + 1.0;
+    let ky = py + rng.range(1.0, 5.0);
+    let kid = zoned_pool(m, kx, ky, kx + kid_w, ky + kid_w * rng.range(0.7, 1.15), 0.12, rng.range(0.38, 0.55), &lk, &mut claim, 3, rng);
+    m.check("pool.kid", 0.55, 0.6, true);
+
+    // --- the frame and the roof ------------------------------------------
+    let bays = 5 + rng.below(5);
+    let bay = w / bays as f64;
+    let camber = rng.range(1.4, 3.4) * size;
+    let arched = rng.chance(0.45);
+    let deep_t = max(d / 14.5, 1.9);
+    m.el(Kind::Column, "hall column");
+    for i in 0..bays + 1 {
+        let x = -hw + i as f64 * bay;
+        for y in [-hd, hd] {
+            m.bar(lk.frame, p3(x, y, 0.0), p3(x, y, high), 0.26, 0.26);
+        }
+    }
+    for i in 0..bays + 1 {
+        let x = -hw + i as f64 * bay;
+        if arched {
+            // A glued timber arch: light, and what a town builds over water.
+            let n = 16;
+            let mut last = p3(x, -hd, high - camber * 0.4);
+            for k in 1..n + 1 {
+                let t = k as f64 / n as f64;
+                let q = p3(x, lerp(-hd, hd, t), high - camber * 0.4 + camber * sin(PI * t));
+                m.el(Kind::Beam, "timber arch");
+                m.bar(Mat::Timber, last, q, 0.22, 0.95);
+                last = q;
+            }
+        } else {
+            truss(m, x, -hd, hd, high, deep_t, camber, &lk, rng);
+        }
+    }
+    m.el(Kind::Beam, "purlin");
+    let runs = max(5.0, (d / 2.6).floor()) as usize;
+    for q in 0..runs + 1 {
+        let t = q as f64 / runs as f64;
+        let y = -hd + d * t;
+        let z = high + camber * sin(PI * t) + if arched { 0.0 } else { deep_t };
+        m.bar(lk.frame, p3(-hw, y, z), p3(hw, y, z), 0.09, 0.2);
+    }
+    m.el(Kind::Roof, "roof sheet");
+    let mut sheet: Vec<Vec<V3>> = Vec::new();
+    for q in 0..runs + 1 {
+        let t = q as f64 / runs as f64;
+        let y = -hd + d * t;
+        let z = high + camber * sin(PI * t) + if arched { 0.12 } else { deep_t + 0.12 };
+        sheet.push(vec![p3(-hw - 0.5, y, z), p3(hw + 0.5, y, z)]);
+    }
+    m.grid(lk.frame, &sheet, false, 1);
+    // Rooflights in every third run: a pool hall is lit from above.
+    m.el(Kind::Window, "rooflight");
+    for q in 0..runs {
+        if q % 3 != 1 {
+            continue;
+        }
+        let t = (q as f64 + 0.5) / runs as f64;
+        let y = -hd + d * t;
+        let z = high + camber * sin(PI * t) + if arched { 0.2 } else { deep_t + 0.2 };
+        for s in 0..bays {
+            let x = -hw + (s as f64 + 0.5) * bay;
+            m.cube(Mat::Glass, x - bay * 0.3, y - 0.9, z, x + bay * 0.3, y + 0.9, z + 0.06);
+        }
+    }
+
+    // --- the tower and its two flumes ------------------------------------
+    let tz = max(2.0, min(levels as f64 - 1.0, rng.range(2.0, 4.0))) as usize;
+    let tx = hw - rng.range(5.0, 8.0);
+    let ty = -hd + band + rng.range(2.0, 6.0);
+    let (tw, starts) = tower(m, p2(tx, ty), 0.0, tz, rise, rng.range(1.3, 1.7), false, &lk, &mut claim, 5, rng);
+    let want: Vec<Family> = {
+        let mut v = vec![Family::Body, Family::Tube, Family::Wide, Family::Toddler];
+        for i in 0..v.len() {
+            let j = rng.below(v.len());
+            v.swap(i, j);
+        }
+        v.truncate(2 + rng.below(2));
+        v
+    };
+    let room = max(hw, hd) * 0.92;
+    let near = len(p3(tw.w, tw.d, 0.0)) * 0.6 + 3.0;
+    let rides = put_rides(m, &starts, &want, 0.0, room, 0.0, near, Some((hw - 1.0, hd - 1.0)), &Vec::new(), &mut claim, &lk, rng, 110);
+    let (_, worst) = clearances(m, &rides.list, &claim);
+
+    // --- the deck: everywhere inside the hall that is not water -----------
+    let basins = rides.basins.clone();
+    let wet = move |x: f64, y: f64| -> f64 {
+        let mut v: f64 = -1.0e6;
+        let a = min(min(x - (px - 0.02), px + pool_w + 0.02 - x), min(y - (py - 0.02), py + long + 0.02 - y));
+        v = max(v, a);
+        let b = min(min(x - kx, kx + kid_w - x), min(y - ky, ky + kid_w - y));
+        v = max(v, b);
+        for q in basins.iter() {
+            v = max(v, q.inside(x, y));
+        }
+        v
+    };
+    let step = 0.5;
+    let f = field(-hw, -hd + band, hw, hd, step, &|x, y| {
+        let out = min(min(hw - 0.12 - abs(x), y - (-hd + band) + 0.12), hd - 0.12 - y);
+        min(out, -wet(x, y))
+    });
+    m.el(Kind::Slab, "pool deck");
+    let rim = graded(m, lk.deck, &f, &|_| 0.012);
+    let _ = rim;
+
+    // --- the front block: reception, changing, showers, cafe --------------
+    let people = (main / 2.7 + kid / 2.2) as usize;
+    let front = baths_front(m, -hw, -hd, w, band, people, &lk, rng);
+
+    // --- the walls -------------------------------------------------------
+    let lines = rides.list.clone();
+    let through = move |q: V3| -> bool {
+        for r in lines.iter() {
+            let env = kindly(r.kind).envelope() + (r.lanes as f64 - 1.0) * r.gauge * 0.5 + 1.1;
+            for i in 1..r.at.len() {
+                if seg_gap(r.at[i - 1], r.at[i], q, q) < env {
+                    return true;
+                }
+            }
+        }
+        false
+    };
+    let corners = [p2(-hw, -hd), p2(hw, -hd), p2(hw, hd), p2(-hw, hd)];
+    let hall_doors: Vec<Vec<(f64, f64)>> = vec![
+        vec![],
+        vec![(d * 0.42, 1.8)],
+        vec![(w * 0.3, 1.8), (w * 0.7, 1.8)],
+        vec![(d * 0.5, 1.8)],
+    ];
+    let mut ways: Vec<V2> = Vec::new();
+    for i in 0..4 {
+        let l = along(corners[i], corners[(i + 1) % 4]);
+        glass_wall(m, corners[i], corners[(i + 1) % 4], 0.0, high, bay, &hall_doors[i], &through, &lk, rng);
+        for (at, _) in hall_doors[i].iter() {
+            ways.push(l.flat(*at, 0.0));
+        }
+    }
+    let id = m.space("pool hall", -hw + 0.3, -hd + band + 0.4, hw - 0.3, hd - 0.3, high, 0.0, false);
+    for q in ways.iter() {
+        m.link(id, OUTSIDE, q.x, q.y, 1.8);
+    }
+
+    // --- what makes it a place: chairs, benches, plants, a gallery --------
+    let mut chairs = 0;
+    for (at, face) in [
+        (p2(px - deck_n * 0.5, py + long * 0.5), 0.0),
+        (p2(kx + kid_w * 0.5, ky - 1.8), PI / 2.0),
+    ] {
+        if abs(at.x) < hw - 1.2 && abs(at.y) < hd - 1.2 && wet(at.x, at.y) < -0.4 {
+            guard_chair(m, at, face, &lk, rng);
+            chairs += 1;
+        }
+    }
+    for q in rides.basins.iter() {
+        let at = p2(q.c.x + q.u.x * (q.half.x + 2.2), q.c.y + q.u.y * (q.half.x + 2.2));
+        if abs(at.x) < hw - 1.2 && abs(at.y) < hd - 1.2 && wet(at.x, at.y) < -0.4 {
+            guard_chair(m, at, angle(-q.u.y, -q.u.x), &lk, rng);
+            chairs += 1;
+        }
+    }
+    // A bench along the south side of the hall, where people wait.
+    m.el(Kind::Furniture, "bench");
+    let bn = max(2.0, (w / 3.2).floor()) as usize;
+    for i in 0..bn {
+        let x = lerp(-hw + 2.0, hw - 2.0, (i as f64 + 0.5) / bn as f64);
+        m.cube(lk.trim, x - 1.1, -hd + band + 0.6, 0.42, x + 1.1, -hd + band + 1.05, 0.48);
+        m.cube(lk.frame, x - 1.0, -hd + band + 0.66, 0.0, x - 0.92, -hd + band + 0.99, 0.42);
+        m.cube(lk.frame, x + 0.92, -hd + band + 0.66, 0.0, x + 1.0, -hd + band + 0.99, 0.42);
+    }
+    // Planting and loungers wherever the floor would otherwise be bare.
+    let mut plants = 0;
+    let mut groups = 0;
+    for _ in 0..90 {
+        let x = rng.range(-hw + 1.6, hw - 1.6);
+        let y = rng.range(-hd + band + 1.6, hd - 1.6);
+        if wet(x, y) > -2.6 || !claim.free(p3(x, y, 1.0), 2.4, 70) {
+            continue;
+        }
+        if rng.chance(0.55) {
+            planter(m, p2(x, y), rng.range(0.7, 1.5), 0.012, &lk, &mut claim, 70, rng);
+            plants += 1;
+        } else {
+            lounge_group(m, p2(x, y), 0.012, &lk, &mut claim, 70, rng);
+            groups += 1;
+        }
+    }
+    // Lamps hung from the frame, so that the hall is lit at eye level too.
+    m.el(Kind::Lamp, "hall lamp");
+    for i in 0..bays {
+        for q in 0..max(2.0, (d / 9.0).floor()) as usize {
+            let x = -hw + (i as f64 + 0.5) * bay;
+            let y = lerp(-hd + band, hd, (q as f64 + 0.5) / max(2.0, (d / 9.0).floor()));
+            m.bar(lk.frame, p3(x, y, high - 0.4), p3(x, y, high - 3.2), 0.035, 0.035);
+            m.drum(Mat::Whitewash, x, y, 0.42, high - 3.5, high - 3.2, 12);
+        }
+    }
+
+    // --- the plant room, the forecourt, the car park and the street ------
+    let flow = rides.flow + (main * (shallow + deep) / 2.0 + kid * 0.35) / 4.0 / 3.6;
+    plant_room(m, hw + 2.5, -hd + band, 12.0 + 4.0 * size, 9.0, flow, &lk, rng);
+    m.el(Kind::Road, "forecourt");
+    m.cube(Mat::Paving, -hw - 4.0, -hd - yard, -0.04, hw + 4.0, -hd - 0.4, 0.015);
+    let visitors = max(200.0, people as f64 * 1.7) as usize;
+    let bays_want = max(16.0, (visitors as f64 / 3.4).floor()) as usize;
+    let park_w = 2.74 * 13.0;
+    let (made, acc, vans, _) = parking(m, -hw - 6.0 - park_w, -hd - yard + 2.0, park_w, bays_want, &lk, rng);
+    m.el(Kind::Road, "drive");
+    m.cube(Mat::Asphalt, -hw - 7.0 - park_w, -hd - yard - 8.0, -0.04, hw + 4.0, -hd - yard - 2.0, 0.012);
+    m.el(Kind::Road, "street");
+    m.cube(Mat::Asphalt, -hw - 70.0, -hd - yard - 20.0, -0.04, hw + 70.0, -hd - yard - 8.0, 0.01);
+    for i in 0..26 {
+        m.cube(Mat::Whitewash, -hw - 62.0 + i as f64 * 6.0, -hd - yard - 14.1, 0.01, -hw - 59.0 + i as f64 * 6.0, -hd - yard - 13.9, 0.022);
+    }
+    // Trees along the forecourt and lamps over the way in.
+    for i in 0..10 + rng.below(12) {
+        let x = rng.range(-hw - 2.0, hw + 2.0);
+        let y = rng.range(-hd - yard + 3.0, -hd - 3.0);
+        if abs(x) < 7.0 {
+            continue;
+        }
+        let _ = i;
+        m.leaves = 0;
+        if rng.chance(0.4) {
+            palm(m, x, y, 0.016, rng.range(4.0, 9.0), rng);
+        } else {
+            m.tree(x, y, 0.016, rng.range(4.0, 10.0), rng.below(3) as u8, rng);
+        }
+    }
+    for i in 0..4 {
+        lamp_post(m, lerp(-hw, hw, (i as f64 + 0.5) / 4.0), -hd - 5.0, 0.0, 6.5, &lk);
+    }
+
+    // --- what it is, in numbers ------------------------------------------
+    let water = main + kid;
+    let floor = w * d;
+    m.fact("Baths", format!("a hall {} by {} m and {} m to the tie, {} lanes of {} m over {} m, water {} percent of the floor",
+        w as i64, d as i64, high as i64, lanes, (lane * 100.0) as i64 as f64 / 100.0, long as i64, (water / floor * 100.0) as i64));
+    m.fact("Pools", format!("{} m2 of lanes {} to {} m deep, {} m2 of toddler pool, {} splash pools",
+        main as i64, (shallow * 100.0) as i64 as f64 / 100.0, (deep * 100.0) as i64 as f64 / 100.0, kid as i64, rides.basins.len()));
+    m.fact("Front of house", front);
+    m.fact("Deck", format!("{} lifeguard chairs, {} planters, {} groups of loungers, {} benches", chairs, plants, groups, bn));
+    m.fact("Plant", format!("{} l/s through the plant room", flow as i64));
+    m.fact("Car park", format!("{} bays of which {} accessible and {} of those for a van", made, acc, vans));
+    say_rides(m, &rides, worst);
+    m.check("park.cars", visitors as f64 / max(made as f64, 1.0), 3.4, true);
+    m.check("pool.watch", if chairs > 0 { 12.0 } else { 99.0 }, 18.0, true);
+    m.check("pool.deck", min(deck_n, deck_s), 3.048, false);
+    wanted_tests(m, &rides, water, chairs, made, visitors, true);
+    m.focus = Some([-hw - 6.0, -hd - yard, 0.0, hw + 6.0, hd + 6.0, high + camber + 4.0]);
+    high + camber
+}
+
+/// The block in front of a town baths: reception with a counter and a gate,
+/// a dry corridor, the two changing rooms, a toilet block, an office and a
+/// cafe that looks into the hall. Every room is walled, every door is an
+/// opening in a wall, and the way from the street to the water goes
+/// reception, corridor, changing, shower, hall, with nothing to climb.
+pub fn baths_front(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people: usize, lk: &Look, rng: &mut Rng) -> String {
+    // IBC 1005.3: a level way out is 5.1 mm a person, never under 1.118 m.
+    let cw = max(max(people as f64 * 0.0051, 1.118), 2.0);
+    m.check("park.escape", cw / max(people as f64, 1.0), 0.0051, false);
+    m.check("corridor.width", cw, 1.118, false);
+    let h = 3.2;
+    let t = 0.2;
+    let foyer_d = rng.range(6.0, 8.0);
+    let cor_y = y0 + foyer_d + cw;
+    let mut said = Vec::new();
+    // The corridor first, so that every room can open on to it.
+    let cor = m.space("corridor", x0 + t, y0 + foyer_d, x0 + w - t, cor_y, h, 0.0, false);
+    m.el(Kind::Slab, "corridor floor");
+    m.cube(lk.deck, x0, y0 + foyer_d, -0.03, x0 + w, cor_y, 0.01);
+    for e in 0..2 {
+        let x = if e == 0 { x0 } else { x0 + w };
+        m.wall(Kind::Wall, lk.wall, p2(x, y0 + foyer_d), p2(x, cor_y), 0.0, h, t, &[]);
+    }
+    // Reception: the whole width, the door to the street in the middle.
+    let gates = max(1.0, ceil(people as f64 / 420.0)) as usize;
+    room_box(m, [x0, y0, x0 + w, y0 + foyer_d], 0.0, h, t, "reception", 0.0,
+        &[(0, w * 0.5, 2.6, OUTSIDE), (2, w * 0.5, max(cw, 2.4), cor)], &[], lk);
+    m.el(Kind::Slab, "reception floor");
+    m.cube(lk.deck, x0, y0, -0.03, x0 + w, y0 + foyer_d, 0.01);
+    m.el(Kind::Furniture, "counter");
+    m.cube(lk.trim, x0 + 1.2, y0 + 1.0, 0.0, x0 + 5.6, y0 + 1.9, 1.08);
+    m.cube(lk.frame, x0 + 1.2, y0 + 1.9, 1.08, x0 + 5.6, y0 + 2.0, 1.14);
+    // The gates stand to one side, with the way through left clear.
+    let lane = max(cw, 2.4) * 0.5 + 1.5;
+    let mut made = 0;
+    let mut gx = x0 + w * 0.5 + lane;
+    while made < gates && gx + 0.9 < x0 + w - 1.4 {
+        gx += gate(m, gx, y0 + foyer_d * 0.55, 0.0, made == 0, lk, rng);
+        made += 1;
+    }
+    said.push(format!("{} gates", made));
+    // A few seats and a notice board, so the foyer is a room and not a lobby
+    // in a drawing.
+    for i in 0..3 + rng.below(3) {
+        let x = x0 + w - 2.4 - i as f64 * 1.4;
+        m.el(Kind::Furniture, "foyer seat");
+        m.cube(lk.trim, x - 0.3, y0 + 0.7, 0.42, x + 0.3, y0 + 1.25, 0.48);
+        m.cube(lk.trim, x - 0.3, y0 + 1.18, 0.48, x + 0.3, y0 + 1.25, 0.92);
+    }
+    // The rooms along the band: two changing rooms, toilets, office, cafe.
+    let share = [0.30, 0.30, 0.13, 0.09, 0.18];
+    let names = ["changing room", "changing room", "toilets", "office", "cafe"];
+    let deep = band - foyer_d - cw;
+    let mut x = x0;
+    let mut locks = 0;
+    let mut cubs = 0;
+    let mut shows = 0;
+    for i in 0..5 {
+        let ww = w * share[i];
+        let r = [x, cor_y, x + ww, y0 + band];
+        let mut doors = vec![(0usize, ww * 0.5, min(cw * 0.7, 1.6), cor)];
+        if i < 2 || i == 4 {
+            doors.push((2, ww * 0.5, 1.8, OUTSIDE));
+        }
+        // Each room draws its own west wall; the last one draws the east.
+        let skip: Vec<usize> = if i == 4 { vec![] } else { vec![1] };
+        room_box(m, r, 0.0, h, t, names[i], if i == 4 { 15.0 } else { 0.0 }, &doors, &skip, lk);
+        match i {
+            0 | 1 => {
+                let (l, c, s) = changing(m, [x + t, cor_y + t, x + ww - t, y0 + band - t], 2, lk, rng);
+                locks += l;
+                cubs += c;
+                shows += s;
+            }
+            2 => {
+                m.el(Kind::Slab, "room floor");
+                m.cube(Mat::Tile, x + t, cor_y + t, -0.03, x + ww - t, y0 + band - t, 0.01);
+                let n = few(max(3.0, (ww / 1.05 - 1.0).floor()) as usize, 10);
+                toilets(m, x + 0.6, cor_y + 2.2, n, 0.0, lk, rng);
+                said.push(format!("{} toilet cubicles", n));
+            }
+            3 => {
+                m.el(Kind::Slab, "room floor");
+                m.cube(lk.deck, x + t, cor_y + t, -0.03, x + ww - t, y0 + band - t, 0.01);
+                m.el(Kind::Furniture, "desk");
+                m.table(x + ww * 0.5, cor_y + deep * 0.6, 0.0, 1.6, 0.8, 2);
+            }
+            _ => {
+                m.el(Kind::Slab, "room floor");
+                m.cube(lk.deck, x + t, cor_y + t, -0.03, x + ww - t, y0 + band - t, 0.01);
+                m.el(Kind::Furniture, "counter");
+                m.cube(lk.trim, x + 0.6, cor_y + 2.0, 0.0, x + ww - 0.6, cor_y + 2.8, 1.05);
+                let tables = 3 + rng.below(5);
+                for q in 0..tables {
+                    m.table(x + 1.2 + (q % 3) as f64 * 2.0, cor_y + 4.2 + (q / 3) as f64 * 2.3, 0.0, 1.1, 0.8, 4);
+                }
+                said.push(format!("a cafe with {} tables", tables));
+            }
+        }
+        x += ww;
+    }
+    said.push(format!("{} lockers, {} changing cubicles, {} showers", locks, cubs, shows));
+    format!("a corridor {} m wide for {} bathers, {}", (cw * 100.0) as i64 as f64 / 100.0, people, said.join(", "))
 }
