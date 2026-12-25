@@ -334,20 +334,20 @@ fn niche(m: &mut Model, l: &Line, w: f64, h: f64, shelves: usize, rng: &mut Rng)
     let was = m.tint;
     m.tint = -24;
     // The line runs with the room on its right.
-    m.block(c.stone, l, u - w / 2.0 - 0.28, u - w / 2.0, -0.9, 0.12, 0.0, spring);
-    m.block(c.stone, l, u + w / 2.0, u + w / 2.0 + 0.28, -0.9, 0.12, 0.0, spring);
+    m.block(Mat::Stone, l, u - w / 2.0 - 0.28, u - w / 2.0, -0.9, 0.12, 0.0, spring);
+    m.block(Mat::Stone, l, u + w / 2.0, u + w / 2.0 + 0.28, -0.9, 0.12, 0.0, spring);
     let n = 16;
     for i in 0..n {
         let f = |i: usize, r: f64, v: f64| { let a = PI - i as f64 / n as f64 * PI; l.at(u + r * cos(a), v, spring + r * sin(a)) };
         let (r0, r1) = (w / 2.0, w / 2.0 + 0.28);
-        m.hexa(c.stone, [f(i, r0, 0.12), f(i + 1, r0, 0.12), f(i + 1, r0, -0.9), f(i, r0, -0.9), f(i, r1, 0.12), f(i + 1, r1, 0.12), f(i + 1, r1, -0.9), f(i, r1, -0.9)]);
+        m.hexa(Mat::Stone, [f(i, r0, 0.12), f(i + 1, r0, 0.12), f(i + 1, r0, -0.9), f(i, r0, -0.9), f(i, r1, 0.12), f(i + 1, r1, 0.12), f(i + 1, r1, -0.9), f(i, r1, -0.9)]);
         // The back of it, lit from below the shelves.
         m.tint = 10;
-        m.tri(c.stone, l.at(u, -0.62, spring), f(i + 1, r0, -0.62), f(i, r0, -0.62));
+        m.tri(Mat::Stone, l.at(u, -0.62, spring), f(i + 1, r0, -0.62), f(i, r0, -0.62));
         m.tint = -24;
     }
     m.tint = 10;
-    m.quad(c.stone, l.at(u - w / 2.0, -0.62, 0.0), l.at(u + w / 2.0, -0.62, 0.0), l.at(u + w / 2.0, -0.62, spring), l.at(u - w / 2.0, -0.62, spring));
+    m.quad(Mat::Stone, l.at(u - w / 2.0, -0.62, 0.0), l.at(u + w / 2.0, -0.62, 0.0), l.at(u + w / 2.0, -0.62, spring), l.at(u - w / 2.0, -0.62, spring));
     let _ = top;
     m.tint = was;
     for s in 0..shelves {
@@ -604,7 +604,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
     }
 
     // ----------------------------------------------------------------- the rock
-    c.stoneCALL
+    shell(m, &c, p[5] == 1);
     let light = |m: &mut Model, x: f64, y: f64, z: f64| {
         m.el(Kind::Ornament, "roof lamp");
         m.lathe(Mat::DarkMetal, x, y, &[(0.07, z - 0.12), (0.07, z + 0.4)], 10, 0.0, TAU, 1);
