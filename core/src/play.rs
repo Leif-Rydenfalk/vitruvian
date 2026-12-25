@@ -1382,7 +1382,7 @@ fn lay_out(m: &mut Model, k: &Kin, pick: &Vec<usize>, y: &mut Yard, rng: &mut Rn
         let away = rng.range(2.8, 4.4);
         decks.push(Tower {
             at: p2(core.x + away * cos(a), core.y + away * sin(a)),
-            size: rng.range(1.6, 2.3),
+            size: rng.range(1.9, 2.8),
             level: limit(rng.range(0.85, 1.95), 0.45, min(k.rated, 6.0 * FT)),
             open: [0, 0, 0, 0],
             roof: rng.below(4),
@@ -1515,10 +1515,11 @@ fn lay_out(m: &mut Model, k: &Kin, pick: &Vec<usize>, y: &mut Yard, rng: &mut Rn
     }
     // The smaller things, each tried until its zone is free.
     let mut small: Vec<(&'static str, u8)> = vec![("seesaw", 1), ("rocker", 0), ("rocker", 0), ("carousel", 2), ("sandpit", 0), ("net", 2)];
-    if w > 32.0 {
-        small.push(("rocker", 1));
-        small.push(("seesaw", 2));
-        small.push(("net", 1));
+    // More ground for more things, so that a wide place is not half empty.
+    let more = ((w * d) / 230.0) as usize;
+    let sorts: [(&'static str, u8); 6] = [("rocker", 1), ("seesaw", 2), ("net", 1), ("rocker", 2), ("sandpit", 1), ("seesaw", 0)];
+    for i in 0..more {
+        small.push(sorts[i % 6]);
     }
     for (what, age) in small {
         let (lo, hi) = band(age);
@@ -1634,7 +1635,7 @@ fn lay_out(m: &mut Model, k: &Kin, pick: &Vec<usize>, y: &mut Yard, rng: &mut Rn
     // any seat so far, until nothing is left out of sight.
     let least = 3 + rng.below(3);
     let mut sat = 0;
-    for round in 0..16 {
+    for round in 0..26 {
         let mut worst = -1.0;
         let mut aim: Option<(V2, [f64; 4])> = None;
         for it in y.items.iter() {
@@ -1658,11 +1659,13 @@ fn lay_out(m: &mut Model, k: &Kin, pick: &Vec<usize>, y: &mut Yard, rng: &mut Rn
             Some(v) => v,
             None => break,
         };
-        // Just outside that thing's use zone, looking back at it.
-        let out = max(zone[2] - zone[0], zone[3] - zone[1]) / 2.0 + 1.5;
+        // Just outside that thing's use zone, looking back at it. Where
+        // every spot round it is taken, the search steps further out.
+        let near = max(zone[2] - zone[0], zone[3] - zone[1]) / 2.0 + 1.5;
         let mut found = None;
-        for t in 0..16 {
-            let a = (t as f64 / 16.0 + 0.13 * round as f64) * TAU;
+        for t in 0..16 * 6 {
+            let a = ((t % 16) as f64 / 16.0 + 0.13 * round as f64) * TAU;
+            let out = near + (t / 16) as f64 * 2.2;
             let at = p2(
                 limit(c.x + cos(a) * out, -w / 2.0 + 1.4, w / 2.0 - 1.4),
                 limit(c.y + sin(a) * out, -d / 2.0 + 1.4, d / 2.0 - 1.4),
@@ -1690,7 +1693,7 @@ fn lay_out(m: &mut Model, k: &Kin, pick: &Vec<usize>, y: &mut Yard, rng: &mut Rn
         sat += 1;
     }
     // Trees, out of every use zone.
-    for _ in 0..18 {
+    for _ in 0..18 + ((w * d) / 110.0) as usize {
         let at = p2(rng.range(-w / 2.0, w / 2.0), rng.range(-d / 2.0, d / 2.0));
         let it = Item {
             name: "tree".to_string(),
@@ -1727,48 +1730,84 @@ fn walks(m: &mut Model, k: &Kin, y: &Yard, gate: V2, rng: &mut Rng) -> usize {
     let wide = rng.range(1.6, 2.2);
     m.check("play.route", wide, 1.525, false);
     m.check("play.route.slope", 0.0, 0.0625, true);
-    let spine = p2(gate.x, 0.0);
-    let mut ends: Vec<V2> = Vec::new();
+    // The main walk: in at the gate, then a gentle sweep to the far end.
+    let bends = 2 + rng.below(3);
+    let mut spine: Vec<V2> = vec![gate, p2(gate.x, -y.d / 2.0 + 1.0)];
+    for i in 0..bends {
+        let t = (i + 1) as f64 / bends as f64;
+        spine.push(p2(
+            limit(gate.x + rng.range(-0.26, 0.26) * y.w, -y.w / 2.0 + 1.6, y.w / 2.0 - 1.6),
+            -y.d / 2.0 + 1.0 + (y.d - 2.0) * t,
+        ));
+    }
+    for i in 1..spine.len() {
+        pave(m, spine[i - 1], spine[i], wide);
+        let p = spine[i];
+        m.cube(Mat::Paving, p.x - wide / 2.0, p.y - wide / 2.0, -0.02, p.x + wide / 2.0, p.y + wide / 2.0, 0.03);
+    }
+    // A spur from the nearest point on the walk to everything, stopping at
+    // the edge of the use zone rather than inside it.
+    let mut dead = 0;
+    let mut ends: Vec<(V2, f64)> = Vec::new();
     for it in y.items.iter() {
         if it.sort == "tree" {
             continue;
         }
-        ends.push(p2((it.foot[0] + it.foot[2]) / 2.0, (it.foot[1] + it.foot[3]) / 2.0));
+        let c = p2((it.foot[0] + it.foot[2]) / 2.0, (it.foot[1] + it.foot[3]) / 2.0);
+        ends.push((c, max(it.zone[2] - it.zone[0], it.zone[3] - it.zone[1]) / 2.0 + 0.2));
     }
     for s in y.seats.iter() {
-        ends.push(*s);
+        ends.push((*s, 1.1));
     }
-    let mut legs: Vec<(V2, V2)> = vec![(gate, spine)];
-    for e in ends.iter() {
-        // A leg stops at the edge of a use zone, not inside it.
-        let l = max(dist2(spine, *e), 1e-6);
-        let keep = max(l - 1.7, 0.5);
-        legs.push((spine, p2(spine.x + (e.x - spine.x) * keep / l, spine.y + (e.y - spine.y) * keep / l)));
-    }
-    let mut dead = 0;
-    for (a, b) in legs.iter() {
-        let l = along(*a, *b);
-        if l.l < 0.3 {
+    for (c, edge) in ends.iter() {
+        let from = nearest(&spine, *c);
+        let l = max(dist2(from, *c), 1e-6);
+        let keep = l - edge;
+        // Close enough to the walk already.
+        if keep < 0.3 {
             continue;
         }
-        m.block(Mat::Paving, &l, 0.0, l.l, -wide / 2.0, wide / 2.0, -0.02, 0.03);
-        let mut found = dist2(*b, spine) < 0.6;
-        for e in ends.iter() {
-            if dist2(*b, *e) < 3.4 {
-                found = true;
-            }
-        }
-        if !found {
+        let to = p2(from.x + (c.x - from.x) * keep / l, from.y + (c.y - from.y) * keep / l);
+        pave(m, from, to, wide * 0.8);
+        if dist2(to, *c) > edge + 1.2 {
             dead += 1;
         }
     }
-    // A transfer platform by the frame, for a child who cannot climb.
+    // A transfer platform by the walk, for a child who cannot climb.
     let high = rng.range(12.0, 17.0) * IN;
     m.el(Kind::Slab, "transfer platform");
     m.check("play.transfer", high, 18.0 * IN, true);
     m.check("play.transfer", high, 11.0 * IN, false);
-    m.cube(k.deck, spine.x + 1.3, spine.y - 0.4, 0.0, spine.x + 1.3 + 24.0 * IN, spine.y - 0.4 + 14.0 * IN, high);
+    let at = spine[spine.len() / 2];
+    m.cube(k.deck, at.x + wide / 2.0, at.y - 0.3, 0.0, at.x + wide / 2.0 + 24.0 * IN, at.y - 0.3 + 14.0 * IN, high);
     dead
+}
+
+/// A strip of paving from one point to another.
+fn pave(m: &mut Model, a: V2, b: V2, wide: f64) {
+    let l = along(a, b);
+    if l.l < 0.25 {
+        return;
+    }
+    m.block(Mat::Paving, &l, 0.0, l.l, -wide / 2.0, wide / 2.0, -0.02, 0.03);
+}
+
+/// The point on a walk that is nearest to somewhere.
+fn nearest(way: &Vec<V2>, p: V2) -> V2 {
+    let mut best = way[0];
+    let mut far = 1.0e9;
+    for i in 1..way.len() {
+        let (a, b) = (way[i - 1], way[i]);
+        let l2 = (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y);
+        let t = if l2 < 1e-9 { 0.0 } else { limit(((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l2, 0.0, 1.0) };
+        let q = p2(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+        let d = dist2(q, p);
+        if d < far {
+            far = d;
+            best = q;
+        }
+    }
+    best
 }
 
 /// The numbers and the design tests that this place answers for itself.

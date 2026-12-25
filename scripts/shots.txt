@@ -1,14 +1,11 @@
 # Pictures drawn on every push to a parti branch. See shots.mjs.
-p1|kind=playground&seed=1|0.55|0.28
-p2|kind=playground&seed=2|0.55|0.28
-p3|kind=playground&seed=3|0.55|0.28
-p4|kind=playground&seed=4|0.55|0.28
-p5|kind=playground&seed=5|0.55|0.28
-p6|kind=playground&seed=6|0.55|0.28
-p7|kind=playground&seed=9|0.55|0.28
-p8|kind=playground&seed=12|0.55|0.28
-n1|kind=playground&seed=3|0.30|0.10|0.6
-n2|kind=playground&seed=5|0.30|0.10|2.1
-n3|kind=playground&seed=12|0.26|0.06|3.6
-t1|kind=playground&seed=2|0.95|0.85
-t2|kind=playground&seed=7|0.95|0.85
+playground-ship-mound|kind=playground&seed=3|0.55|0.28
+playground-castle-split|kind=playground&seed=5|0.55|0.28
+playground-forest-wide|kind=playground&seed=12|0.55|0.28
+playground-from-the-gate|kind=playground&seed=3|0.26|0.07|2.9
+playground-swings-close|kind=playground&seed=5|0.22|0.05|1.4
+hall-outside|kind=play-hall&seed=2|0.62|0.26
+hall-roof-and-park|kind=play-hall&seed=5|0.72|0.52
+hall-saw-roof|kind=play-hall&seed=7|0.60|0.24
+hall-inside-the-frame|kind=play-hall&seed=2|0.0|0.0|1|play hall
+hall-inside-the-cafe|kind=play-hall&seed=5|0.0|0.0|0|cafe

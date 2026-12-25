@@ -54,6 +54,7 @@ pub mod planned;
 pub mod quarter;
 pub mod real;
 pub mod play;
+pub mod playhall;
 pub mod plaza;
 pub mod plants;
 pub mod region;

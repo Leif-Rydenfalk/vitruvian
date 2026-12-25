@@ -53,6 +53,7 @@ mod planned;
 mod quarter;
 mod real;
 mod play;
+mod playhall;
 mod plaza;
 mod plants;
 mod region;
