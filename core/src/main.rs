@@ -24,6 +24,16 @@ mod export;
 mod folk;
 mod furnish;
 mod frame;
+#[allow(dead_code)]
+mod groundwork;
+#[allow(dead_code)]
+mod sizing;
+#[allow(dead_code)]
+mod steelwork;
+#[allow(dead_code)]
+mod stonework;
+#[allow(dead_code)]
+mod woodwork;
 mod fuse;
 mod gothic;
 mod grow;

@@ -212,13 +212,19 @@ pub struct Build {
     pub spacing: f64,
     /// The worst demand as a share of what the member can take, 0 to 1.
     pub used: f64,
+    /// True where the thrust line leaves the middle third, so joints open on
+    /// one face. The piece still stands, by Heyman's safe theorem, as long
+    /// as the line stays inside the masonry: this is how almost every old
+    /// dome and vault actually works, cracks and all. It is not a fault, but
+    /// a generator should know, because a cracked arch moves.
+    pub cracks: bool,
     /// Where the numbers come from.
     pub source: &'static str,
 }
 
 impl Build {
     pub fn new(what: String, source: &'static str) -> Build {
-        Build { what, parts: Vec::new(), depth: 0.0, weight: 0.0, thrust: 0.0, bearing: 0.0, spacing: 0.0, used: 0.0, source }
+        Build { what, parts: Vec::new(), depth: 0.0, weight: 0.0, thrust: 0.0, bearing: 0.0, spacing: 0.0, used: 0.0, cracks: false, source }
     }
     pub fn add(&mut self, name: &'static str, a: V3, b: V3, w: f64, d: f64, mat: Mat) {
         self.parts.push(Piece { name, a, b, w, d, mat });
@@ -341,15 +347,29 @@ pub fn steel_post(h: f64, area: f64, r: f64, k: &Book) -> f64 {
 /// thickness `t`, carrying `n` kN per m with a moment of `m` kNm per m.
 /// This is the no tension rule: the eccentricity may not pass t/6.
 ///
-/// Rankine's middle third rule, as every masonry handbook sets it out, and
-/// the stricter of the two conditions Heyman uses: his safe theorem asks only
-/// that the thrust stay inside the masonry, the middle third asks that no
-/// joint opens at all.
+/// Rankine's middle third rule, as every masonry handbook sets it out. It is
+/// the stricter of the two conditions in use: Heyman's safe theorem asks
+/// only that the thrust stay inside the masonry, the middle third asks that
+/// no joint opens at all. Over one, a joint opens.
 pub fn middle_third(n: f64, moment: f64, t: f64) -> f64 {
     if n <= 1e-9 || t <= 0.0 {
         return 9.0;
     }
     (size(moment) / n) / (t / 6.0)
+}
+
+/// Heyman's own condition: the thrust line stays inside the masonry, so the
+/// eccentricity does not pass half the thickness. Over one, the piece turns
+/// about an edge and falls.
+///
+/// Heyman, The stone skeleton (1966) and The masonry arch (1982): masonry
+/// has no tension, does not slide and does not crush, and a structure stands
+/// if any line of thrust can be found inside it.
+pub fn inside_the_stone(n: f64, moment: f64, t: f64) -> f64 {
+    if n <= 1e-9 || t <= 0.0 {
+        return 9.0;
+    }
+    (size(moment) / n) / (t / 2.0)
 }
 
 /// How much of a masonry section is used in compression, with the thrust at
@@ -449,6 +469,30 @@ pub fn glulam_depths() -> Vec<f64> {
         d += 0.08;
     }
     out
+}
+
+/// The longest single piece of this material a yard can get, m.
+///
+/// This is the limit that catches the roofs nobody could ever have built:
+/// the stress may be fine and the timber still not exist. The greatest oaks
+/// gave beams of about ten metres, and the hammerbeams of Westminster Hall
+/// are under eight. Modern sawn softwood is cut to six metres as a rule and
+/// to about thirteen as a special order. Glulam is made up from short
+/// boards, so it is limited by the lorry and not by the tree. Steel is
+/// rolled to about eighteen metres and spliced beyond that.
+///
+/// These lengths are ours, after the carpentry literature (Hewett 1980,
+/// Salzman 1952) and the practice of timber yards, and they are estimated:
+/// no table was read.
+pub fn longest_piece(s: Stuff) -> f64 {
+    match s {
+        Stuff::Oak => 10.0,
+        Stuff::Softwood => 13.0,
+        Stuff::Glulam => 40.0,
+        Stuff::Steel => 18.0,
+        Stuff::Concrete => 24.0,
+        _ => 1.5,
+    }
 }
 
 /// The stock a material is cut from.

@@ -34,11 +34,14 @@ pub struct FloorAsk {
     /// Holes in the floor, each as [along the span, across, length, width],
     /// measured from the first bearing. Stairs and hearths.
     pub holes: Vec<[f64; 4]>,
+    /// Whether a post may stand in the middle of the room. A hall or a
+    /// ballroom says no, and then the joists have to reach on their own.
+    pub posts_allowed: bool,
 }
 
 impl FloorAsk {
     pub fn new(span: f64, wide: f64) -> FloorAsk {
-        FloorAsk { span, wide, live: 2.0, dead: 0.7, room: 0.0, of: Stuff::Softwood, holes: Vec::new() }
+        FloorAsk { span, wide, live: 2.0, dead: 0.7, room: 0.0, of: Stuff::Softwood, holes: Vec::new(), posts_allowed: true }
     }
 }
 
@@ -64,12 +67,14 @@ pub fn timber_floor(a: &FloorAsk) -> Answer {
     }
     let k = book(a.of);
     // First try joists alone, the shallowest that works.
-    if let Some(b) = joists(a, &k, a.span) {
+    if let Some(mut b) = joists(a, &k, a.span) {
+        trim(&mut b, a, &k, a.span);
         return Ok(b);
     }
     // Then a principal beam down the middle, halving the joist span, with
     // posts under the beam at the spacing a room can carry.
     let half = a.span / 2.0;
+    if a.posts_allowed {
     if let Some(mut b) = joists(a, &k, half) {
         let beam = beam_in(a, &k, half, a.wide);
         match beam {
@@ -93,8 +98,9 @@ pub fn timber_floor(a: &FloorAsk) -> Answer {
             None => {}
         }
     }
+    }
     // Nothing fits. Say what would.
-    let most = longest_joist(a, &k);
+    let most = joist_reach(a, &k);
     Err(no(
         "the floor spans further than a timber joist can carry",
         &format!("shorten the span to {} m, or put a wall or a beam under it at that spacing", tidy(most)),
@@ -138,9 +144,11 @@ fn joists(a: &FloorAsk, k: &Book, span: f64) -> Option<Build> {
     None
 }
 
-/// The longest span the deepest joist in stock will carry, for the message
-/// that comes back with a refusal.
-fn longest_joist(a: &FloorAsk, k: &Book) -> f64 {
+/// The longest span the deepest joist in stock will carry under this load.
+/// Published span tables for sawn softwood at domestic loads give about 4.7
+/// to 5.0 m for the deepest common joist, which is the figure this should
+/// land near.
+pub fn joist_reach(a: &FloorAsk, k: &Book) -> f64 {
     let all = stock(a.of);
     let mut best: f64 = 0.0;
     for (w, d) in all.iter() {
@@ -387,7 +395,25 @@ pub fn roof_as(a: &RoofAsk, t: Truss) -> Answer {
     let rad = a.pitch / 180.0 * PI;
     let rise = a.span / 2.0 * sin(rad) / max(cos(rad), 0.08);
     let slope = a.span / 2.0 / max(cos(rad), 0.08);
+    // No piece of timber longer than a yard can get it. This is the limit
+    // that catches roofs whose numbers work and whose timbers do not exist.
+    let longest = longest_piece(a.of);
+    if slope > longest {
+        return Err(no(
+            &format!("the rafter of a {} m roof at {} degrees is {} m long in one piece, and {} is got in lengths up to {} m", tidy(a.span), tidy(a.pitch), tidy(slope), k.name, tidy(longest)),
+            &format!("bring the span under {} m at this pitch, lower the pitch, scarf the rafter over a purlin carried on posts, or build the roof in glulam or steel", tidy(longest * 2.0 * cos(rad))),
+            slope,
+            longest,
+            "m in one piece",
+            "ours, after the lengths reported in the carpentry literature (Hewett 1980, Salzman 1952) and the practice of timber yards; estimated",
+        ));
+    }
     let all = stock(a.of);
+    // A roof whose trusses stand apart has common rafters of its own at
+    // about 400 mm, carried on purlins, and the truss carries the purlins.
+    // One at the rafter spacing has no purlins and each rafter does it all.
+    let trussed = a.spacing > 1.2;
+    let rafter_gap = if trussed { 0.4 } else { a.spacing };
     // How far the rafter bends between its held points.
     let share = match t {
         // The collar holds the rafter near two thirds of the way up, so the
@@ -398,14 +424,43 @@ pub fn roof_as(a: &RoofAsk, t: Truss) -> Answer {
         Truss::CrownPost | Truss::KingPost | Truss::QueenPost => 0.55,
         Truss::Couple => 1.0,
     };
-    let bend_span = slope * share;
+    // The common rafter spans from purlin to purlin, which is a third of the
+    // slope in a trussed roof; in a common rafter roof it spans the share of
+    // the slope that nothing holds.
+    let bend_span = if trussed { slope / 3.0 } else { slope * share };
+    let common = RoofAsk {
+        span: a.span, pitch: a.pitch, spacing: rafter_gap, cover: a.cover,
+        snow: a.snow, of: a.of, tie_allowed: a.tie_allowed, attic: a.attic,
+    };
     for (w, d) in all.iter() {
-        let (la, ll, plan) = roof_load(a, &k, *w, *d);
+        let (la, ll, per_rafter) = roof_load(&common, &k, *w, *d);
+        // Per metre of plan, for the thrust and the weight.
+        let plan = per_rafter / rafter_gap;
         let used = beam_used(bend_span, la, ll, *w, *d, &k, ROOF_BOW);
         if used > 1.0 {
             continue;
         }
-        // The thrust at the foot, from the couple taken as a three pin arch.
+        // In a trussed roof the principal rafter of the truss carries the
+        // purlins over the distance between the points that hold it.
+        let mut most = used;
+        if trussed {
+            let truss_span = slope * share;
+            let on = plan * a.spacing;
+            let mut found = false;
+            for (pw, pd) in all.iter() {
+                if beam_used(truss_span, on + k.heavy * pw * pd, on * 0.3, *pw, *pd, &k, ROOF_BOW) <= 1.0 && *pd <= 0.9 {
+                    most = max(most, beam_used(truss_span, on + k.heavy * pw * pd, on * 0.3, *pw, *pd, &k, ROOF_BOW));
+                    found = true;
+                    break;
+                }
+            }
+            if !found {
+                continue;
+            }
+        }
+        let used = most;
+        // The thrust at the foot, per metre of wall, from the couple taken
+        // as a three pin arch.
         let push = if tied(t) {
             0.0
         } else if t == Truss::Hammerbeam || t == Truss::ArchBrace {
@@ -417,12 +472,12 @@ pub fn roof_as(a: &RoofAsk, t: Truss) -> Answer {
             plan * a.span * a.span / (8.0 * max(rise, 0.3))
         };
         let mut b = Build::new(
-            format!("{} roof in {}, rafters {} x {} mm at {} mm, pitch {} degrees", truss_name(t), k.name, mm(*w), mm(*d), mm(a.spacing), tidy(a.pitch)),
+            format!("{} roof in {}, rafters {} x {} mm at {} mm{}, pitch {} degrees", truss_name(t), k.name, mm(*w), mm(*d), mm(rafter_gap), if trussed { format!(", trusses at {} m on purlins", tidy(a.spacing)) } else { String::new() }, tidy(a.pitch)),
             "rafters sized in bending and shear by EN 1995-1-1 sections 6.1.6 and 6.1.7, deflection by table 1604.3 of the International Building Code; the thrust is the three pin arch value W L squared over 8 r, which every carpentry text gives",
         );
         b.depth = rise;
-        b.weight = plan / max(a.spacing, 0.01);
-        b.thrust = push / max(a.spacing, 0.01);
+        b.weight = plan;
+        b.thrust = push;
         b.bearing = 0.1;
         b.spacing = a.spacing;
         b.used = used;
@@ -430,6 +485,7 @@ pub fn roof_as(a: &RoofAsk, t: Truss) -> Answer {
         for s in [-1.0, 1.0] {
             b.add("rafter", p3(a.span / 2.0 + s * a.span / 2.0, 0.0, 0.0), p3(a.span / 2.0, 0.0, rise), *w, *d, k.mat);
         }
+        let pull_at_the_feet = plan * a.span * a.span / (8.0 * max(rise, 0.3)) * a.spacing;
         let joint = match t {
             Truss::Couple => Ok(()),
             Truss::Collar => {
@@ -449,7 +505,7 @@ pub fn roof_as(a: &RoofAsk, t: Truss) -> Answer {
             Truss::CrownPost | Truss::KingPost | Truss::QueenPost => {
                 // The tie beam takes the whole thrust as tension, and the
                 // joint at its end has to hold that tension.
-                let pull = plan * a.span * a.span / (8.0 * max(rise, 0.3));
+                let pull = pull_at_the_feet;
                 let tie = tie_beam(a, &k, pull, t);
                 match tie {
                     Err(e) => Err(e),
@@ -559,6 +615,16 @@ pub fn roof_as(a: &RoofAsk, t: Truss) -> Answer {
 /// large truss from the seventeenth century on has iron straps at the feet.
 fn tie_beam(a: &RoofAsk, k: &Book, pull: f64, t: Truss) -> Result<(f64, f64, f64), Why> {
     let all = stock(a.of);
+    if a.span > longest_piece(a.of) {
+        return Err(no(
+            &format!("a tie beam across {} m cannot be got in one piece of {}", tidy(a.span), k.name),
+            "scarf the tie over a post or an arcade, or use a roof whose feet are tied by the floor instead",
+            a.span,
+            longest_piece(a.of),
+            "m in one piece",
+            "ours, after the lengths reported in the carpentry literature; estimated",
+        ));
+    }
     for (w, d) in all.iter() {
         // A tie beam of a queen post roof may carry an attic floor as well.
         let (la, ll) = if a.attic {
@@ -621,6 +687,16 @@ pub fn tower_roof(radius: f64, pitch: f64, sides: usize, cover: f64, snow_on_gro
     let c = max(cos(rad), 0.08);
     let rise = radius * sin(rad) / c;
     let slope = radius / c;
+    if slope > longest_piece(of) {
+        return Err(no(
+            &format!("the rafters of a {} m cone at {} degrees are {} m long, and {} is got in lengths up to {} m", tidy(radius * 2.0), tidy(pitch), tidy(slope), k.name, tidy(longest_piece(of))),
+            &format!("bring the tower under {} m across, lower the pitch, or frame the cone in steel or glulam", tidy(2.0 * longest_piece(of) * c)),
+            slope,
+            longest_piece(of),
+            "m in one piece",
+            "ours, after the lengths reported in the carpentry literature; estimated",
+        ));
+    }
     let all = stock(of);
     // The rafters stand at about 500 mm at the eaves, which is where they are
     // furthest apart.

@@ -72,11 +72,15 @@ pub struct WallAsk {
     /// Length of wall between things that hold it across: a cross wall, a
     /// buttress, a tower. Zero means nothing holds it.
     pub between: f64,
+    /// True where the generator has already drawn the wall and is asking
+    /// whether THAT thickness stands. Then no thicker one is offered: the
+    /// answer is yes or no.
+    pub fixed: bool,
 }
 
 impl WallAsk {
     pub fn new(height: f64, of: Stuff) -> WallAsk {
-        WallAsk { height, above: 0.0, floor: 0.0, eccent: 0.0, thrust: 0.0, of, want: 0.0, held: true, between: 0.0 }
+        WallAsk { height, above: 0.0, floor: 0.0, eccent: 0.0, thrust: 0.0, of, want: 0.0, held: true, between: 0.0, fixed: false }
     }
 }
 
@@ -97,13 +101,14 @@ pub fn wall(a: &WallAsk) -> Answer {
     // effective height equal to its real height; one free at the top is
     // twice as slender, as a cantilever.
     let hef = a.height * if a.held { 1.0 } else { 2.0 };
-    let steps: Vec<f64> = thickness_steps(a.of).into_iter().filter(|t| a.want <= 0.0 || *t >= a.want - 1e-6).collect();
+    let steps: Vec<f64> = if a.fixed && a.want > 0.0 {
+        vec![a.want]
+    } else {
+        thickness_steps(a.of).into_iter().filter(|t| a.want <= 0.0 || *t >= a.want - 1e-6).collect()
+    };
     let mut first: Option<Why> = None;
     for t in steps.iter() {
         let t = *t;
-        if a.want > 0.0 && t > a.want + 0.08 && first.is_some() {
-            // Only report the first thickness past the one asked for.
-        }
         let own = k.heavy * t * a.height;
         // At mid height, half the weight of this storey is in play.
         let n = a.above + a.floor + own / 2.0;
@@ -131,11 +136,16 @@ pub fn wall(a: &WallAsk) -> Answer {
             continue;
         }
         let out_of_third = middle_third(n, moment, t);
+        // EN 1996-1-1 section 6.1.2.2 allows the thrust to run off the middle
+        // of the wall, and simply takes the load on what is left: it limits
+        // the eccentricity to 0.45 of the thickness. The middle third is not
+        // the limit for a wall, it is the line past which a joint opens.
+        let too_far = (size(e) / t) / 0.45;
         let fall = slender_factor(hef, t, e, &k);
-        let used = max(masonry_used(n, e, t, &k) / max(fall, 0.02), out_of_third);
+        let used = max(masonry_used(n, e, t, &k) / max(fall, 0.02), too_far);
         if used > 1.0 {
             if first.is_none() {
-                let why = if out_of_third > 1.0 { "the thrust line runs outside the middle third, so a joint opens on one face" } else { "the stone is crushed where the load bears" };
+                let why = if too_far > 1.0 { "the thrust line runs off the wall altogether: more than 0.45 of its thickness off the middle" } else { "the stone is crushed where the load bears" };
                 first = Some(no(
                     &format!("a {} mm {} wall will not carry {} kN per m with the thrust {} m off its middle: {}", mm(t), k.name, tidy(n), tidy(e), why),
                     &format!("thicken the wall to about {} mm, buttress it, bring the floor bearing back to the middle, or tie the roof so that it stops pushing", mm(t * max(root(used), 1.1))),
@@ -148,13 +158,14 @@ pub fn wall(a: &WallAsk) -> Answer {
             continue;
         }
         let mut b = Build::new(
-            format!("{} wall {} mm{}", k.name, mm(t), if a.of == Stuff::Brick || a.of == Stuff::LimeBrick { format!(" ({})", bricks(t)) } else { String::new() }),
-            "EN 1996-1-1 section 6.1.2.2 for the eccentric load, annex G for the slenderness, section 5.5.1.4 for the slenderness limit, and Rankine's middle third rule for the thrust line",
+            format!("{} wall {} mm{}{}", k.name, mm(t), if a.of == Stuff::Brick || a.of == Stuff::LimeBrick { format!(" ({})", bricks(t)) } else { String::new() }, if out_of_third > 1.0 { ", with the thrust line outside the middle third, so the bed joints open on one face" } else { "" }),
+            "EN 1996-1-1 section 6.1.2.2 for the eccentric load and its 0.45 limit on eccentricity, annex G for the slenderness, section 5.5.1.4 for the slenderness limit; the middle third is Rankine's and marks where a joint opens",
         );
         b.depth = t;
         b.weight = own;
         b.bearing = t;
         b.used = used;
+        b.cracks = out_of_third > 1.0;
         b.add("wall", p3(0.0, 0.0, a.height / 2.0), p3(1.0, 0.0, a.height / 2.0), t, a.height, k.mat);
         return Ok(b);
     }
@@ -206,6 +217,7 @@ pub fn wall_run(storeys: usize, each: &WallAsk, floor_each: f64, roof_thrust: f6
             want: max(each.want, least),
             held: each.held,
             between: each.between,
+            fixed: false,
         };
         let b = wall(&ask)?;
         least = b.depth;
@@ -244,14 +256,15 @@ pub fn buttress(a: &WallAsk, spacing: f64, wide: f64) -> Answer {
         // the height for a wall load that grows with depth, and at the head
         // for a roof thrust.
         let moment = push * a.height * 0.8 - butt_weight * (base / 2.0 - t / 2.0 - out / 2.0);
-        if middle_third(n, moment, base) <= 1.0 {
+        if inside_the_stone(n, moment, base) <= 1.0 {
             let mut b = Build::new(
                 format!("{} buttresses {} m wide standing {} m out, every {} m", k.name, tidy(wide), tidy(out), tidy(spacing)),
                 "overturning about the base with the resultant kept inside the middle third, after the gravity wall check of the masonry handbooks",
             );
             b.depth = out;
             b.weight = butt_weight / spacing;
-            b.used = middle_third(n, moment, base);
+            b.used = inside_the_stone(n, moment, base);
+            b.cracks = middle_third(n, moment, base) > 1.0;
             b.spacing = spacing;
             // Drawn as a stepped pier, as a buttress is built: wider at the
             // foot, set back in stages.
@@ -360,19 +373,22 @@ pub fn opening(a: &WallAsk, width: f64, head: Head) -> Answer {
             let ring = max(width * 0.1, 0.14);
             let w = k.heavy * t * rise * 0.6 + wall_above * 0.4;
             let line = thrust_line(width, rise, ring, head == Head::Pointed);
-            if line.1 > 1.0 {
+            // Heyman: the arch stands while the line stays inside the stones,
+            // which is three times the middle third.
+            if line.1 > 3.0 {
                 return Err(no(
-                    &format!("the thrust line of this arch runs outside the middle third of a {} mm ring", mm(ring)),
-                    &format!("deepen the ring to about {} mm, or raise the arch", mm(ring * line.1)),
-                    line.1,
+                    &format!("the thrust line of this arch runs outside a {} mm ring altogether", mm(ring)),
+                    &format!("deepen the ring to about {} mm, or raise the arch", mm(ring * line.1 / 3.0)),
+                    line.1 / 3.0,
                     1.0,
-                    "of the middle third",
+                    "of the ring",
                     "the thrust line found by fitting the funicular of an even load inside the ring, after Heyman, The Masonry Arch (1982)",
                 ));
             }
+            b.cracks = line.1 > 1.0;
             arch_ring(&mut b, width, rise, t, ring, 0.0, k.mat, "voussoir");
             b.thrust = w * width * width / (8.0 * rise);
-            (format!("{} {} arch, span {} m, rise {} m, ring {} mm", k.name, match head { Head::Round => "round", Head::Pointed => "pointed", _ => "segmental" }, tidy(width), tidy(rise), mm(ring)), line.1)
+            (format!("{} {} arch, span {} m, rise {} m, ring {} mm", k.name, match head { Head::Round => "round", Head::Pointed => "pointed", _ => "segmental" }, tidy(width), tidy(rise), mm(ring)), line.1 / 3.0)
         }
     };
     // The pier beside the opening. It carries half of each opening either
@@ -382,7 +398,7 @@ pub fn opening(a: &WallAsk, width: f64, head: Head) -> Answer {
     while pier <= 8.0 {
         let n = on_pier * (1.0 + 0.0) + k.heavy * t * pier * a.height;
         let moment = b.thrust * a.height * 0.5;
-        if masonry_used(n / pier, moment / max(n, 1e-9) * 0.0 + 0.0, t, &k) <= 1.0 && middle_third(n, moment, pier) <= 1.0 {
+        if masonry_used(n / pier, 0.0, t, &k) <= 1.0 && inside_the_stone(n, moment, pier) <= 1.0 {
             break;
         }
         pier += 0.1;
@@ -493,13 +509,13 @@ pub fn vault(span: f64, rise: f64, t: f64, over: f64, of: Stuff) -> Answer {
         ));
     }
     let line = thrust_line(span, rise, t, false);
-    if line.1 > 1.0 {
+    if line.1 > 3.0 {
         return Err(no(
-            &format!("the thrust line of a {} m vault runs outside the middle third of a {} mm shell", tidy(span), mm(t)),
-            &format!("thicken the shell to about {} mm, raise the vault, or load the haunches so that the line comes down inside", mm(t * line.1)),
-            line.1,
+            &format!("the thrust line of a {} m vault runs outside a {} mm shell altogether", tidy(span), mm(t)),
+            &format!("thicken the shell to about {} mm, raise the vault, or load the haunches so that the line comes down inside", mm(t * line.1 / 3.0)),
+            line.1 / 3.0,
             1.0,
-            "of the middle third",
+            "of the shell",
             "thrust line after Heyman, The Masonry Arch (1982)",
         ));
     }
@@ -512,7 +528,7 @@ pub fn vault(span: f64, rise: f64, t: f64, over: f64, of: Stuff) -> Answer {
     let h = rise + span / 4.0;
     while abut <= 8.0 {
         let n = k.heavy * abut * h + w * span / 2.0;
-        if middle_third(n, push * h * 0.5, abut) <= 1.0 {
+        if inside_the_stone(n, push * h * 0.5, abut) <= 1.0 {
             break;
         }
         abut += 0.05;
@@ -535,7 +551,8 @@ pub fn vault(span: f64, rise: f64, t: f64, over: f64, of: Stuff) -> Answer {
     b.weight = w;
     b.thrust = push;
     b.bearing = abut;
-    b.used = line.1;
+    b.used = line.1 / 3.0;
+    b.cracks = line.1 > 1.0;
     let rings = limit(ceil(span), 2.0, 30.0) as usize;
     for i in 0..rings {
         let y = -span / 2.0 + span * (i as f64 + 0.5) / rings as f64;
@@ -575,23 +592,30 @@ pub fn dome(radius: f64, t: f64, drum_height: f64, drum_t: f64, of: Stuff) -> An
             "Heyman, On shell solutions for masonry domes (1967): a hemisphere of uniform thickness needs about 0.042 of its radius",
         ));
     }
-    // Each slice taken as an arch of span 2R and rise R.
-    let w = k.heavy * t * 1.6;
-    let push = w * (2.0 * radius) * (2.0 * radius) / (8.0 * radius);
+    // Each slice of the dome taken as an arch of span 2R and rise R. The
+    // weight of a lune over a hemisphere is gamma t R squared per radian,
+    // so the even load that stands for it is gamma t R per metre of span,
+    // and the thrust works out at half gamma t R per metre of the base
+    // ring. That is an upper bound: the shell above the crack still carries
+    // hoop compression and helps, so the real thrust is lower. The
+    // substitution is ours and estimated.
+    let w = k.heavy * t;
+    let push = 0.5 * k.heavy * t * radius;
     // The chain that holds the ring in: T equals H times R.
     let chain = push * radius;
     // The drum must take the push without the thrust line leaving its middle
     // third. This is the check that a thin drum fails.
     let n_drum = k.heavy * drum_t * drum_height + w * radius;
+    let out = inside_the_stone(n_drum, push * drum_height, max(drum_t, 1e-6));
     let stray = middle_third(n_drum, push * drum_height, max(drum_t, 1e-6));
-    if drum_height > 0.0 && stray > 1.0 {
+    if drum_height > 0.0 && out > 1.0 {
         return Err(no(
             &format!("the drum is too thin for the dome: {} mm under a dome of {} m radius", mm(drum_t), tidy(radius)),
-            &format!("thicken the drum to about {} mm, buttress it, or put a chain of {} kN round the springing", mm(drum_t * stray), tidy(chain)),
-            stray,
+            &format!("thicken the drum to about {} mm, buttress it, or put a chain of {} kN round the springing", mm(drum_t * out), tidy(chain)),
+            out,
             1.0,
-            "of the middle third",
-            "the dome slice taken as an arch after Heyman (1967); the drum by overturning with the resultant inside the middle third",
+            "of the drum",
+            "the dome slice taken as an arch after Heyman (1967); the drum by Heyman's condition that the thrust line stay inside the masonry",
         ));
     }
     let mut b = Build::new(
@@ -602,7 +626,8 @@ pub fn dome(radius: f64, t: f64, drum_height: f64, drum_t: f64, of: Stuff) -> An
     b.weight = w;
     b.thrust = push;
     b.bearing = drum_t;
-    b.used = max(least / t, stray);
+    b.used = max(least / t, out);
+    b.cracks = stray > 1.0;
     // Drawn as meridian ribs and rings, which is how a dome of two shells is
     // actually built.
     let ribs = limit(ceil(radius * 1.5), 8.0, 48.0) as usize;
@@ -650,14 +675,15 @@ pub fn castle_wall(height: f64, want: f64, dressed: bool, walk: bool) -> Answer 
         // earth where it is backed. Taken as 1.5 kN per m2 of face, which is
         // ours, in the place of a wind calculation.
         let push = 1.5 * height;
-        if middle_third(own, push * height / 2.0, base) <= 1.0 && height / t <= SLENDER {
+        if inside_the_stone(own, push * height / 2.0, base) <= 1.0 && height / t <= SLENDER {
             let mut b = Build::new(
                 format!("{} curtain wall {} mm at the top and {} mm at the base, battered one in twelve{}", k.name, mm(t), mm(base), if walk { ", with a wall walk and a parapet" } else { "" }),
                 "overturning with the resultant inside the middle third; the 1.5 kN per m2 standing for wind is ours, and the slenderness limit is EN 1996-1-1 section 5.5.1.4",
             );
             b.depth = base;
             b.weight = own;
-            b.used = middle_third(own, push * height / 2.0, base);
+            b.used = inside_the_stone(own, push * height / 2.0, base);
+            b.cracks = middle_third(own, push * height / 2.0, base) > 1.0;
             b.bearing = base;
             // The two faces and the core between them, drawn as what they are.
             b.add("outer face", p3(0.0, -t / 2.0 + 0.2, height / 2.0), p3(1.0, -t / 2.0 + 0.2, height / 2.0), 0.4, height, k.mat);
@@ -705,7 +731,7 @@ pub fn round_tower(outer: f64, height: f64, want: f64, of: Stuff, floors: f64) -
         // slenderness is measured on that.
         let hef = height;
         let push = 1.5 * height;
-        let ok_third = middle_third(n, push * height / 2.0, t) <= 1.0;
+        let ok_third = inside_the_stone(n, push * height / 2.0, t) <= 1.0;
         if hef / t <= SLENDER && masonry_used(n, 0.0, t, &k) <= 1.0 && ok_third {
             let mut b = Build::new(
                 format!("{} round tower {} m across the outside, wall {} mm, {} m across inside", k.name, tidy(outer), mm(t), tidy(inner)),

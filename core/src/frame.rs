@@ -1,10 +1,79 @@
-//! Designs the columns of a building, from the roof down.
+//! The structure library. Every generator asks this BEFORE it places
+//! anything, and where the answer is no, the PLAN changes: a shorter span, a
+//! pier, a thicker wall, another roof. The check is never changed to suit
+//! the drawing.
+//!
+//! Ask with one of the functions below. Each gives back either a `Build`,
+//! which is a buildable assembly with real members in it, its depth, its
+//! weight, the sideways push it makes and the bearing it needs, or a `Why`,
+//! which says what fails, by how much, against what limit, from what source,
+//! and what the plan would have to become instead.
+//!
+//! ```ignore
+//! match frame::roof(&frame::RoofAsk { span: 9.0, pitch: 45.0, ..new }) {
+//!     Ok(b) => { frame::raise(m, &b, a, c, z); wall_ask.thrust = b.thrust; }
+//!     Err(w) => { // the hall is too wide: put an arcade down the middle
+//!     }
+//! }
+//! ```
+//!
+//! The workshops:
+//! * `sizing.rs`   what things are made of and how a piece is checked
+//! * `stonework.rs` walls, openings, castle walls, round towers, arches,
+//!   vaults, domes, stone stairs, chimneys, retaining walls
+//! * `woodwork.rs` floors, trimmers, principal beams, roof carpentry of
+//!   every span, tower roofs, glulam arches
+//! * `steelwork.rs` concrete slabs, beams, columns, walls and cores, steel
+//!   beams and columns, composite floors, long span trusses, cantilevers
+//! * `groundwork.rs` footings, stepped footings, rafts, piles, and whether
+//!   the building has a lateral system at all
+//!
+//! # What this library does NOT cover
+//!
+//! It is a first sizing for a design study. It does not replace a structural
+//! engineer, and these are the things it knows nothing about:
+//!
+//! * fire, and anything that follows from it: cover to steel, charring of
+//!   timber, the strength of anything hot
+//! * the detailing of reinforcement: laps, anchorage, bar spacing, cover
+//!   beyond a flat allowance, punching shear at a flat slab column head
+//! * connections in steel, of any kind
+//! * joints in timber, except the pegged mortice and tenon and plain bearing
+//! * lateral torsional buckling of a beam whose top nothing holds
+//! * second order effects: the extra moment a leaning building makes in its
+//!   own columns
+//! * progressive collapse, blast, impact, and what happens when one member
+//!   is taken away
+//! * fatigue, vibration, and whether a floor feels lively underfoot
+//! * settlement, consolidation, heave, groundwater, slopes that slide
+//! * any dynamic analysis of an earthquake: only the equivalent lateral
+//!   force method is here, which is not enough for an irregular building
+//! * creep and shrinkage beyond the flat long term factors in the codes
+//! * durability, damp, frost, the weather, and time
+//! * temperature, and the movement joints a long building needs
+//! * the national annex of any one country
+//! * buildability: whether a crane reaches, whether the piece fits on a
+//!   lorry, and whether anybody still knows how to cut the joint
+//!
+//! Where a value is remembered rather than read from the standard, the
+//! source line says so and the word "estimated" appears in it. Nothing in
+//! here is invented and then given a clause number.
+//!
+//! The rest of this file is the older part of the library: it designs the
+//! columns of a building from the roof down, so that nothing stands on
+//! nothing.
 //!
 //! A column that stands on an upper storey goes on to the ground. Where the
 //! storey below is narrower it leans in, where it meets the core it ends on
 //! the wall of the core, and where two come close they join. A storey that is
 //! wider than the one above gets new columns, along its edge first and then
-//! wherever a floor would span too far. So nothing stands on nothing.
+//! wherever a floor would span too far.
+
+pub use crate::groundwork::*;
+pub use crate::sizing::*;
+pub use crate::steelwork::*;
+pub use crate::stonework::*;
+pub use crate::woodwork::*;
 
 use crate::math::*;
 use crate::model::*;
