@@ -2324,7 +2324,7 @@ fn furniture(m: &Model, ls: &Vec<Lump>, bits: &Vec<Bit>, runs: &Vec<(usize, usiz
                     if it.lo.z < s.level - 0.6 || it.lo.z > s.level + s.height + 0.2 {
                         continue;
                     }
-                    near = min(near, quad_dist(&s.corners, mid));
+                    near = min(near, space_dist(s, mid));
                     if near <= 0.0 {
                         break;
                     }

@@ -637,6 +637,23 @@ impl Net {
     }
 }
 
+/// The part of a polygon where a value is not less than nothing.
+fn halved(ring: &Vec<V2>, val: &dyn Fn(&V2) -> f64) -> Vec<V2> {
+    let mut out = Vec::new();
+    for i in 0..ring.len() {
+        let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+        let (u, v) = (val(&a), val(&b));
+        if u >= 0.0 {
+            out.push(a);
+        }
+        if (u > 0.0 && v < 0.0) || (u < 0.0 && v > 0.0) {
+            let t = u / (u - v);
+            out.push(p2(lerp(a.x, b.x, t), lerp(a.y, b.y, t)));
+        }
+    }
+    out
+}
+
 /// The room, or the corridor, that a point lies in.
 fn place(pl: &Plan, k: usize, net: &Net, of: &Vec<Vec<(i32, i32)>>, p: V2) -> i32 {
     let c = pl.code(k, p);
@@ -985,6 +1002,10 @@ fn divide(pl: &Plan, k: usize, posts: &Vec<V2>, rng: &mut Rng) -> (Net, Vec<Vec<
                 let c = net.cell(pl.half, g.flat(g.l / 2.0, *v));
                 wet[c]
             });
+            let there = there && [0.45, -0.45].iter().any(|v| {
+                let c = place(pl, k, &net, &of, g.flat(g.l / 2.0, *v));
+                c == WAY || c == HALL || (c >= 0 && c as usize != r && net.rooms[c as usize].niche && !net.rooms[c as usize].shut)
+            });
             if there {
                 spots.push((clear(q, r), q));
             }
@@ -1255,7 +1276,7 @@ fn plan(size: f64, floors: usize, d: &Dials, rng: &mut Rng) -> Plan {
     // arms, bays and courts has less.
     let off = |v: (f64, f64)| {
         let q = v.1 / root(max(v.0, 0.01));
-        max(0.34 - q, 0.0) + max(q - 0.43, 0.0)
+        max(0.34 - q, 0.0) + max(q - 0.46, 0.0)
     };
     for _ in 0..40 {
         if off(sum) <= 0.0 {
@@ -1268,8 +1289,11 @@ fn plan(size: f64, floors: usize, d: &Dials, rng: &mut Rng) -> Plan {
             sum = v;
         }
     }
-    let sum = sum.0;
+    let (sum, broad) = sum;
     base.size = root(area / max(sum, 0.2));
+    // A slide needs a hall of some thirty metres, and the hall a ring of rooms.
+    let broadest = if d.asked("hall.wide") { d.get("hall.wide", 0.0) / 0.74 } else if d.asked("level.area") { 0.0 } else { 22.5 * root(size) };
+    base.size = max(base.size, broadest / max(broad, 0.05));
     // How it changes on the way up.
     let way = rng.below(6);
     let slope = rng.range(0.04, 0.12);
@@ -1407,7 +1431,7 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
                 best = (r, q);
             }
         }
-        if best.0 < if first { great * (1.0 - 0.6 * go as f64 / 160.0) } else { 6.0 } {
+        if best.0 < if first { great * (1.0 - 0.3 * go as f64 / 160.0) } else { 6.0 } {
             continue;
         }
         let mut parts = vec![some_part(rng, 1.0)];
@@ -1435,7 +1459,7 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
             tries += 1;
         }
         let wide = |h: &Hole, k: usize| grid.iter().fold(0.0, |v: f64, p| max(v, h.at(k, *p)));
-        if tries == 14 || wide(&h, b) < if first { great * (0.92 - 0.6 * go as f64 / 160.0) } else { 5.0 } {
+        if tries == 14 || wide(&h, b) < if first { great * (0.92 - 0.3 * go as f64 / 160.0) } else { 5.0 } {
             continue;
         }
         // Under other levels only as wide as steel can carry them.
@@ -1472,7 +1496,7 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
         let every = d.get("park.every", (2 + rng.below(4)) as f64) as usize;
         let open = d.get("park.mouth", rng.range(7.5, 11.0));
         let less = d.get("park.less", rng.range(0.0, 7.0)) / 100.0;
-        if t - b >= every + 2 && r > 13.0 && (rng.chance(0.75) || d.asked("park.every")) {
+        if t - b >= every + 2 && r > 13.0 && (rng.chance(0.75) || t - b > 5 || d.asked("park.every")) {
             let size = min(open, r - 5.5);
             let mut a = some_part(rng, 1.0);
             a.sort = [Sort::Disc, Sort::Disc, Sort::Pill, Sort::Poly, Sort::Star][rng.below(5)];
@@ -2589,7 +2613,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
         // Where a slide could come out: a straight run in, and floor before it.
         let places = |claim: &Claim, rng: &mut Rng| {
             let mut v: Vec<(V2, f64)> = Vec::new();
-            for _ in 0..1500 {
+            for _ in 0..6000 {
                 if v.len() >= 24 {
                     break;
                 }
@@ -2798,7 +2822,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
             }
         }
         feet.extend(masts.list.iter().map(|q| (q.at, q.foot, q.dia)));
-        said.push(format!("hall {}{} over {} levels, {:.0} m high: {} slides from {} places", from_hall + 1, if through { format!(" through to hall {}", i + 1) } else { String::new() }, h.t - h.b + 1, pl.levels[h.t].z + pl.levels[h.t].h - base, rides.len(), from.len()));
+        said.push(format!("hall {}{} over {} levels, {:.0} m high, {:.0} m wide: {} slides from {} places", from_hall + 1, if through { format!(" through to hall {}", i + 1) } else { String::new() }, h.t - h.b + 1, pl.levels[h.t].z + pl.levels[h.t].h - base, deep * 2.0, rides.len(), from.len()));
         all.extend(rides);
     }
     m.lod = fine;
@@ -3120,7 +3144,33 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
         let flat = Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 };
         let d = pl.cores.iter().find(|c| c.top >= k).map(|c| c.door()).unwrap_or(p2(0.0, 0.0));
         let way = m.space("corridor and gallery", d.x - 1.0, d.y - 1.0, d.x + 1.0, d.y + 1.0, h - SLAB, load, false);
-        let parts = net.parts(&pl, &of);
+        let mut parts = net.parts(&pl, &of);
+        // What the coarse net left of a room inside a shaft is cut off along
+        // the four sides of it.
+        for c in pl.cores.iter().filter(|c| c.top >= k) {
+            for room in parts.iter_mut() {
+                let mut out: Vec<Vec<V2>> = Vec::new();
+                for ring in room.iter() {
+                    if ring.iter().all(|p| dist2(*p, c.at) > 7.0) {
+                        out.push(ring.clone());
+                        continue;
+                    }
+                    let mut rest = ring.clone();
+                    for (nx, ny, d) in [(1.0, 0.0, HW), (-1.0, 0.0, HW), (0.0, 1.0, HD), (0.0, -1.0, HD)] {
+                        let far = |p: &V2| {
+                            let q = turned(p2(p.x - c.at.x, p.y - c.at.y), -c.turn);
+                            q.x * nx + q.y * ny - d
+                        };
+                        let beyond = halved(&rest, &far);
+                        if beyond.len() > 2 {
+                            out.push(beyond);
+                        }
+                        rest = halved(&rest, &|p| -far(p));
+                    }
+                }
+                *room = out;
+            }
+        }
         m.spaces[way].parts = parts[net.rooms.len()].clone();
         m.spaces[way].area = net.way_area + net.hall_area + net.rooms.iter().filter(|r| r.niche && !r.shut).map(|r| r.area).sum::<f64>();
         let mut ids = vec![way; net.rooms.len()];
@@ -3236,7 +3286,21 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
             let ways: Vec<(V2, f64)> = pl.levels[k].ways.iter().map(|q| (*q, 1.05)).collect();
             for (p, q) in all_without(s.a, s.b, &ways) {
                 let glass = facade(m, &look, p, q, (run.0 + dist2(s.a, p), run.1), z, z + h - if k + 1 < count { SLAB } else { 0.0 }, k);
-                m.line(if glass { 1 } else { 0 }, p, q, 0.2);
+                // The line is cut where a wall between two rooms meets it.
+                let g = along(p, q);
+                let mut cuts = vec![0.0, g.l];
+                for w in net.walls.iter() {
+                    for e in [w.a, w.b] {
+                        let u = (e.x - p.x) * g.dx + (e.y - p.y) * g.dy;
+                        if u > 0.02 && u < g.l - 0.02 && dist2(g.flat(u, 0.0), e) < 0.05 {
+                            cuts.push(u);
+                        }
+                    }
+                }
+                cuts.sort_by(|a, b| a.partial_cmp(b).unwrap());
+                for i in 1..cuts.len() {
+                    m.line(if glass { 1 } else { 0 }, g.flat(cuts[i - 1], 0.0), g.flat(cuts[i], 0.0), 0.2);
+                }
             }
             for (w, r) in ways.iter() {
                 if let Some((p, q)) = within(s.a, s.b, *w, *r) {
