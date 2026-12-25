@@ -1077,6 +1077,20 @@ fn across(cells: &Vec<Cell>, i: usize, side: usize, hh: f64) -> usize {
             mate = j;
         }
     }
+    // A spine or a cross wall is thicker than the probe is long, so within
+    // one building it is tried again on the far side of such a wall.
+    if mate == NONE && k.name != TURRET {
+        let far = step(mid(a, b), p2(d.y, -d.x), CROSS + 0.3);
+        for j in 0..cells.len() {
+            if j != i && cells[j].part == k.part && cells[j].name != TURRET && mag(cells[j].level - k.level) < 0.3 {
+                let deep = in_quad(&cells[j].c, far);
+                if deep > 0.05 && deep > best.0 {
+                    best = (deep, 0.0);
+                    mate = j;
+                }
+            }
+        }
+    }
     mate
 }
 
@@ -1557,7 +1571,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
         let well = if out_stair { 0.0 } else { sr + 0.25 };
         // A floor that would span further than its joists reach is halved by
         // a cross wall, which is how every great tower of this size is built.
-        let cross = keep_t && 2.0 * k > JOIST + 0.1;
+        let cross = keep_t && 2.0 * k > JOIST;
         let mut lowest = t.foot;
         let mut highest = t.foot;
         for (f, name) in names.iter().enumerate() {
@@ -1576,14 +1590,22 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
             if cross {
                 // Two rooms, each within a joist span of the cross wall.
                 let half = (2.0 * k - CROSS) / 2.0;
-                let aisle = if min(half, 2.0 * k) > JOIST + 0.1 { 0.5 } else { 0.0 };
+                let aisle = if min(half, 2.0 * k) > JOIST { 0.5 } else { 0.0 };
                 let back = if name.is_empty() { "study" } else { behind(name, 1, f) };
-                for (nm, v0, v1) in [(*name, -k, -k + half), (back, k - half, k)] {
+                let mut parts = vec![(*name, -k, k, -k, -k + half)];
+                if *name == "great hall" {
+                    // The low end of the hall lies behind the cross wall.
+                    parts.push(("screens passage", -k, -k + 2.8, k - half, k));
+                    parts.push(("buttery", -k + 2.8, k, k - half, k));
+                } else {
+                    parts.push((back, -k, k, k - half, k));
+                }
+                for (nm, u0, u1, v0, v1) in parts {
                     if nm.is_empty() {
                         continue;
                     }
                     let lofty = lofty && nm == *name;
-                    let c = [corner(-k, v0), corner(k, v0), corner(k, v1), corner(-k, v1)];
+                    let c = [corner(u0, v0), corner(u1, v0), corner(u1, v1), corner(u0, v1)];
                     let (zn, li, _) = room_of(nm);
                     let cell = Cell {
                         name: nm, c, storey: 0, level: z, clear: if lofty { hh * 2.0 - DECK } else { hh - DECK }, zone: zn, light: li,
@@ -1604,7 +1626,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
                     hole: if f == 0 { 0.0 } else { well }, shaft: well > 0.1,
                     way_out: well > 0.1 && wards.iter().any(|w| mag(w.level + 0.35 - t.foot) < 1.4),
                     glass: 0.0,
-                    aisle: if 2.0 * k > JOIST + 0.1 && !keep_t { 0.5 } else { 0.0 },
+                    aisle: if 2.0 * k > JOIST && !keep_t { 0.5 } else { 0.0 },
                 };
                 if free(&cells, &cell, hh) {
                     cells.push(cell);
@@ -1622,11 +1644,14 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
             continue;
         }
         if out_stair {
+            // Not where the cross wall ends, but beside it, or its doors
+            // would open on to masonry.
+            let foot = step(step(t.at, d, k), e, if cross { -0.5 * k } else { 0.0 });
             // The turret stands out from the face the tower is turned to, and
             // its treads reach a metre into the room behind it.
             flights.push(Flight {
-                at: step(t.at, d, k + sr), r: sr, from: lowest, to: highest, sort: 0, era: t.era,
-                mouth: step(t.at, d, k), face: d,
+                at: step(foot, d, sr), r: sr, from: lowest, to: highest, sort: 0, era: t.era,
+                mouth: foot, face: d,
             });
         } else {
             flights.push(Flight { at: t.at, r: sr, from: lowest, to: highest, sort: 1, era: t.era,
@@ -1704,7 +1729,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
         // looks like when it is built.
         let k = &cells[i];
         let span = min(dist2(k.c[0], k.c[1]), dist2(k.c[0], k.c[3]));
-        if !k.tall && k.aisle < 0.01 && span > JOIST + 0.1 {
+        if !k.tall && k.aisle < 0.01 && span > JOIST {
             cells[i].aisle = 0.5;
         }
     }
@@ -2056,12 +2081,12 @@ fn lay_range(
                 let most = if tall { SPAN } else { JOIST };
                 let whole = *name == "screens passage" || *name == "cross passage"
                     || *name == "gallery" || *name == "mural passage" || *name == "hall";
-                if tall || whole || span <= most + 0.1 {
+                if tall || whole || span <= most {
                     // One room the whole depth of the range. Only where even
                     // the shorter way is further than the timber reaches does
                     // a row of piers come down its middle, and that is what
                     // an aisled hall is.
-                    let aisle = if span > most + 0.1 { 0.5 } else { 0.0 };
+                    let aisle = if span > most { 0.5 } else { 0.0 };
                     let cell = Cell {
                         name, c: [a, b, c, d], storey: 0, level: z, clear, zone, light,
                         era, part, owner: NONE, tall, mural: true, hole: 0.0, shaft: false, way_out: false,
@@ -3730,15 +3755,18 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
             for g in p.links.iter() {
                 // The door has to belong to the two rooms this wall divides,
                 // and it has to stand on the line of this wall.
-                let stair = !g.up && (g.a == i || g.b == i) && (g.a < n && p.cells[g.a].name == TURRET);
-                let pair = !g.up && (stair || (g.a == i && (g.b == mate || g.b == OUTSIDE))
-                    || (g.b == i && (g.a == mate || g.a == OUTSIDE))
-                    || (mate != NONE && ((g.a == mate && g.b == i) || (g.b == mate && g.a == i))));
-                if !pair || l < g.w + 0.7 {
+                if g.up || g.a != i && g.b != i {
+                    continue;
+                }
+                let other = if g.a == i { g.b } else { g.a };
+                let stair = g.a < n && p.cells[g.a].name == TURRET;
+                if l < g.w + 0.7 {
                     continue;
                 }
                 let off = (g.at.x - a.x) * d.y - (g.at.y - a.y) * d.x;
-                if mag(off) > 0.6 {
+                let along_ = (g.at.x - a.x) * d.x + (g.at.y - a.y) * d.y;
+                let near = if other < n && p.cells[other].part == k.part { CROSS + 0.1 } else { 0.6 };
+                if mag(off) > near || along_ < 0.0 || along_ > l {
                     continue;
                 }
                 let u = limit(
@@ -3752,7 +3780,6 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                     door(u, g.w, head)
                 });
                 m.check("door.clear", g.w - 0.14, 0.815, false);
-                let other = if g.a == i { g.b } else { g.a };
                 // The door is recorded on the face of the wall, a hair into
                 // the room, so that it lies between the two rooms it names.
                 let on = step(step(a, d, u), out, -0.02);
@@ -3769,7 +3796,17 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                 // floors each side of it, so it is a bearing wall of real
                 // thickness and not a partition.
                 let spine = p.cells[mate].part == k.part && p.cells[mate].mural != k.mural;
-                let t = if spine { SPINE } else { 0.6 };
+                // A thick wall fills the whole gap between the two rooms, and
+                // the floor goes on through its doors.
+                let gap = max(0.0, -in_quad(&p.cells[mate].c, mid(a, b)));
+                let spine = spine || gap > 0.3;
+                let t = if gap > 0.3 { gap } else if spine { SPINE } else { 0.6 };
+                let (a, b) = if gap > 0.3 { (step(a, out, gap / 2.0), step(b, out, gap / 2.0)) } else { (a, b) };
+                if gap > 0.3 && full {
+                    m.el(Kind::Slab, "threshold");
+                    let h = gap / 2.0;
+                    m.prism(dress, &vec![step(a, out, -h), step(b, out, -h), step(b, out, h), step(a, out, h)].into_iter().rev().collect::<Vec<V2>>(), k.level - 0.14, k.level);
+                }
                 if full {
                     m.wall(if spine { Kind::Wall } else { Kind::Partition }, wall, a, b, k.level, k.clear + if spine { DECK } else { 0.0 }, t, &opens);
                 } else {
