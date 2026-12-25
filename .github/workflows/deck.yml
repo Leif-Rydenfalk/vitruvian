@@ -1,0 +1,19 @@
+name: Deck
+on:
+  push:
+    branches: [main]
+    paths: [deck/**, .github/workflows/deck.yml]
+  pull_request:
+    paths: [deck/**, .github/workflows/deck.yml]
+permissions:
+  contents: read
+jobs:
+  plans:
+    name: Plans seen from above
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: node deck/test.mjs 2
