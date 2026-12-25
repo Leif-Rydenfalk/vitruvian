@@ -605,6 +605,8 @@ enum Way {
     Grotto,
     Books,
     Garden,
+    /// One great stair in the middle, and a star on each side.
+    Arena,
 }
 
 struct Kindred {
@@ -633,6 +635,7 @@ const KINDS: &[Kindred] = &[
     Kindred { way: Way::Court, name: "court with galleries", r: (13.0, 28.0), h: (12.0, 32.0), like: 1.3, looks: &[1, 3, 4, 5, 6, 7, 8], forms: &[0, 1, 2, 3, 6, 7, 8, 9, 10], dial: "like.court" },
     Kindred { way: Way::Grotto, name: "grotto", r: (9.0, 24.0), h: (5.0, 12.0), like: 0.7, looks: &[9], forms: &[4, 6, 7, 10, 5], dial: "like.grotto" },
     Kindred { way: Way::Books, name: "library", r: (9.0, 24.0), h: (4.4, 10.0), like: 0.7, looks: &[3, 5, 6, 7], forms: &[0, 1, 3, 5, 6, 8, 12, 13], dial: "like.books" },
+    Kindred { way: Way::Arena, name: "arena", r: (20.0, 36.0), h: (13.0, 26.0), like: 0.9, looks: &[4, 5, 6, 9, 10, 3], forms: &[0, 2, 3, 7, 8, 9, 10, 12], dial: "like.arena" },
     Kindred { way: Way::Garden, name: "winter garden", r: (10.0, 24.0), h: (6.0, 14.0), like: 0.8, looks: &[0, 1, 5, 6, 11], forms: &[0, 1, 2, 3, 6, 7, 9, 10], dial: "like.garden" },
 ];
 
@@ -774,7 +777,7 @@ impl Cell {
                 let w = 1.3 + 0.5 * noise(p.x * 0.2, p.y * 0.2, self.seed);
                 self.off_way(p) - w
             }
-            Way::Slides | Way::Pools | Way::Garden | Way::Grotto | Way::Wood => {
+            Way::Slides | Way::Pools | Way::Garden | Way::Grotto | Way::Wood | Way::Arena => {
                 if let Some(w) = self.brim {
                     return min(self.inside(p) - w, self.off_way(p) - 0.95);
                 }
@@ -842,6 +845,10 @@ impl Cell {
             _ => rise * smooth(min(v / 4.0, 1.0)) * limit(0.6 + 0.6 * noise(p.x * 0.14, p.y * 0.14, self.seed + 9), 0.0, 1.0),
         }
     }
+    /// The foot of the great stair of an arena, from its middle.
+    fn great(&self) -> f64 {
+        limit(self.deep * 0.36, 3.4, 9.5)
+    }
     fn rise(&self) -> f64 {
         // Over the highest gallery one must still stand upright at the wall.
         let most = self.galleries.last().map(|g| max(self.h - g - 2.9, 0.0)).unwrap_or(1.0e3);
@@ -856,7 +863,7 @@ impl Cell {
     /// Lowest and highest height it takes in the building.
     fn reach(&self) -> (f64, f64) {
         let dig = match self.way {
-            Way::Flood | Way::Pools | Way::Slides | Way::Garden | Way::Grotto | Way::Wood => 1.6,
+            Way::Flood | Way::Pools | Way::Slides | Way::Garden | Way::Grotto | Way::Wood | Way::Arena => 1.6,
             _ => 0.0,
         };
         (self.z - self.down - dig - 0.45, self.z + self.h + 0.45)
@@ -1100,6 +1107,10 @@ fn space(near: Way, shrink: f64, d: &Dials, rng: &mut Rng) -> Cell {
             }
         }
         c.skin = skin(k.looks[rng.below(k.looks.len())], d, rng);
+        if k.way == Way::Arena {
+            c.skin.bright *= 0.7;
+            c.dark = false;
+        }
         c.vault = [0, 1, 1, 2, 3, 4, 5][rng.below(7)];
         c.exits = 2 + (r / 7.0) as usize + rng.below(2);
         match k.way {
@@ -1154,6 +1165,14 @@ fn space(near: Way, shrink: f64, d: &Dials, rng: &mut Rng) -> Cell {
             }
         }
         c.basin = Some(f);
+    }
+    if c.way == Way::Arena && deep > 9.0 && rng.chance(0.7) {
+        // Water round the stair in the middle, with a bridge from each door.
+        let a = c.great() + 1.1;
+        let w = min(rng.range(1.6, 3.6), deep - a - 2.6);
+        if w > 1.0 {
+            c.basin = Some(Form { add: vec![Bit::Drop(mid, a + w, 1.0, 0.0, 0.0)], cut: vec![Bit::Drop(mid, a, 1.0, 0.0, 0.0)], name: "moat" });
+        }
     }
     if c.way == Way::Pools && rng.chance(0.62) {
         c.brim = Some(rng.range(0.7, 1.9));
@@ -1660,6 +1679,8 @@ fn hang(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, d: &Dials, r
     let gap = d.get("light.apart", if big { rng.range(3.0, 5.2) } else { rng.range(1.9, 3.4) });
     let missing = d.get("light.missing", [0.0, 0.0, 0.1, 0.35][rng.below(4)] * 100.0) / 100.0;
     let sort = match c.way {
+        // Only the bowls, the stars and a few lamps along the wall.
+        Way::Arena => 4,
         Way::Grotto => 3,
         Way::Wood | Way::Village => 0,
         Way::Passage | Way::Stair | Way::Chute => [0, 1, 1, 2, 4][rng.below(5)],
@@ -1691,7 +1712,7 @@ fn hang(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, d: &Dials, r
                     continue;
                 }
             }
-            if c.inside(p) < max(a, b) + 0.25 || rng.chance(missing) {
+            if c.way == Way::Arena || c.inside(p) < max(a, b) + 0.25 || rng.chance(missing) {
                 continue;
             }
             let z = c.top(p);
@@ -2280,6 +2301,7 @@ fn draw(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, homes: &Vec<
 
     // ---- floors -------------------------------------------------------
     let wet = if c.basin.is_some() || c.way == Way::Flood { c.way != Way::Bowls } else { false };
+    let mut hot: Vec<Lamp> = Vec::new();
     let deep = if wet { [0.4, 0.8, 1.1, 1.3][rng.below(4)] } else { 0.0 };
     let green = matches!(c.way, Way::Wood) || (c.way == Way::Garden && rng.chance(0.6)) || (c.way == Way::Village && rng.chance(0.7));
     {
@@ -2498,7 +2520,16 @@ fn draw(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, homes: &Vec<
                 m.quad(tank, p3(p.x, p.y, -deep - 0.12), p3(q.x, q.y, -deep - 0.12), p3(q.x, q.y, zq), p3(p.x, p.y, zp));
             }
             paint.el(m, Kind::Terrain, "water", me, W);
-            lay(m, Mat::Pool, &t.tiles, &|_| -0.12, true);
+            // In an arena it may be lit from below, red as lava.
+            let red = c.way == Way::Arena && c.seed % 100 < d.get("light.lava", 45.0) as u64;
+            lay(m, if red { Mat::Lava } else { Mat::Pool }, &t.tiles, &|_| -0.12, true);
+            if red {
+                let a = c.great() + 2.2;
+                for i in 0..12 {
+                    let t = i as f64 / 12.0 * TAU;
+                    hot.push(Lamp { at: p3(c.mid.x + a * cos(t), c.mid.y + a * sin(t), 0.1), power: 1.6, tint: [1.0, 0.36, 0.1], sort: 1, out: p2(0.0, 0.0) });
+                }
+            }
         }
     }
 
@@ -2683,6 +2714,7 @@ fn draw(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, homes: &Vec<
         }
     }
 
+    c.lamps.extend(hot);
     furnish(m, paint, me, c, homes, green, &mut taken, d, told, rng);
     m.frame = was;
     hang(m, paint, me, c, d, rng);
@@ -2704,8 +2736,91 @@ fn largest_half(c: &Cell, far: f64) -> f64 {
     y
 }
 
+/// The middle of an arena: a stair that rises on all sides to one place to
+/// stand, bowls of light on its corners, and two stars that face each other.
+fn arena(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, taken: &mut Vec<(V2, f64)>, rng: &mut Rng) {
+    let r = c.great();
+    let sides = [4, 4, 6, 8, 32][rng.below(5)];
+    let turn = rng.range(0.0, TAU);
+    // Three tenths deep where it is walked, whatever the corners need.
+    let tread = 0.3 / cos(PI / sides as f64);
+    let n = min(((r - 1.7) / tread).floor(), 22.0) as usize;
+    let rise = 0.165;
+    let mid = c.mid;
+    // Every step a coat of its own: the walls of the room, turn by turn.
+    let coats = [c.skin.floor, c.skin.stripe, c.skin.post];
+    m.check("stair.riser", rise, 0.178, true);
+    m.check("stair.tread", tread * cos(PI / sides as f64), 0.279, false);
+    for part in 0..2 {
+        paint.el(m, Kind::Stair, "great stair", me, coats[part].1);
+        for i in 0..n {
+            let (a, z) = (r - tread * i as f64, rise * i as f64);
+            let line = if part == 0 { vec![(a, z + rise), (if i + 1 == n { 0.0 } else { a - tread }, z + rise)] } else { vec![(a, z), (a, z + rise)] };
+            m.lathe(coats[part].0, mid.x, mid.y, &line, sides, turn, turn + TAU, 0);
+        }
+    }
+    taken.push((mid, r + 0.6));
+    // Bowls of light where its corners are.
+    let bowls = if sides > 8 { 6 } else { sides };
+    paint.el(m, Kind::Ornament, "bowl of light", me, c.skin.post.1);
+    for i in 0..bowls {
+        let t = turn + i as f64 * TAU / bowls as f64;
+        let p = p2(mid.x + (r + 0.45) * cos(t), mid.y + (r + 0.45) * sin(t));
+        if c.off_way(p) < 1.5 || c.inside(p) < 1.0 {
+            continue;
+        }
+        m.lathe(c.skin.post.0, p.x, p.y, &[(0.3, 0.0), (0.16, 0.25), (0.12, 1.2), (0.34, 1.5), (0.42, 1.62), (0.36, 1.62)], 14, 0.0, TAU, 1);
+        m.lathe(Mat::Lamp, p.x, p.y, &[(0.36, 1.58), (0.2, 1.78), (0.0, 1.95)], 12, 0.0, TAU, 1);
+        c.lamps.push(Lamp { at: p3(p.x, p.y, 1.9), power: 1.3, tint: [1.0, 0.72, 0.42], sort: 1, out: p2(0.0, 0.0) });
+    }
+    // The stars, on opposite sides, as far out as the room lets them.
+    let glow = hue(rng.unit(), rng.range(0.3, 0.8), 1.0);
+    for k in 0..24 {
+        let a = turn + k as f64 * PI / 24.0;
+        let reach = |s: f64| {
+            let mut u = r + 2.0;
+            while c.inside(p2(mid.x + s * (u + 1.0) * cos(a), mid.y + s * (u + 1.0) * sin(a))) > 2.2 {
+                u += 0.5;
+            }
+            u
+        };
+        let (u, v) = (reach(1.0), -reach(-1.0));
+        let at = [p2(mid.x + u * cos(a), mid.y + u * sin(a)), p2(mid.x + v * cos(a), mid.y + v * sin(a))];
+        if min(u, -v) < r + 4.0 || at.iter().any(|p| c.off_way(*p) < 2.6 || c.pool(*p) > -1.4) {
+            continue;
+        }
+        for p in at {
+            let q = min(1.5, c.h * 0.1);
+            let foot = 1.2;
+            paint.el(m, Kind::Ornament, "plinth", me, c.skin.stripe.1);
+            m.lathe(c.skin.stripe.0, p.x, p.y, &[(1.3, 0.0), (1.3, 0.3), (1.0, 0.3), (0.8, foot - 0.2), (1.0, foot), (0.0, foot)], 5, a, a + TAU, 0);
+            paint.el(m, Kind::Ornament, "lit star", me, glow);
+            // It looks towards the stair.
+            let side = p2(-sin(a), cos(a));
+            let z = foot + q * 0.86;
+            let ring: Vec<V3> = (0..10).map(|i| {
+                let t = PI / 2.0 + i as f64 * PI / 5.0;
+                let w = if i % 2 == 0 { q } else { q * 0.46 };
+                p3(p.x + side.x * w * cos(t), p.y + side.y * w * cos(t), z + w * sin(t))
+            }).collect();
+            let (f, b) = (p3(p.x + 0.34 * cos(a), p.y + 0.34 * sin(a), z), p3(p.x - 0.34 * cos(a), p.y - 0.34 * sin(a), z));
+            for i in 0..10 {
+                let (g, h) = (ring[i], ring[(i + 1) % 10]);
+                m.tri(Mat::Whitewash, f, g, h);
+                m.tri(Mat::Whitewash, b, h, g);
+            }
+            c.lamps.push(Lamp { at: p3(p.x - 0.6 * (p.x - mid.x) / max(u, 1.0), p.y - 0.6 * (p.y - mid.y) / max(u, 1.0), z), power: 5.0, tint: glow, sort: 1, out: p2(0.0, 0.0) });
+            taken.push((p, 2.2));
+        }
+        break;
+    }
+}
+
 fn furnish(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, homes: &Vec<Nested>, green: bool, taken: &mut Vec<(V2, f64)>, d: &Dials, told: &mut Told, rng: &mut Rng) {
     let was = m.frame;
+    if c.way == Way::Arena {
+        arena(m, paint, me, c, taken, rng);
+    }
     let c = &*c;
     match c.way {
         Way::Pools => {
@@ -3212,7 +3327,7 @@ fn bake(m: &mut Model, cells: &Vec<Cell>, paint: &Paints, d: &Dials) {
                 let (nx, ny, nz) = (b.nrm[v * 4] as f64 / 127.0, b.nrm[v * 4 + 1] as f64 / 127.0, b.nrm[v * 4 + 2] as f64 / 127.0);
                 let n = unit(p3(nx * c.c + ny * c.s, -nx * c.s + ny * c.c, nz));
                 let p = p3(q.x + n.x * 0.3, q.y + n.y * 0.3, b.pos[v * 3 + 2] as f64 - c.z + n.z * 0.3);
-                let l = if r.mat == Mat::Lamp as usize { [2.6, 2.6, 2.6] } else if el.name == "lit window" { [1.5, 1.5, 1.5] } else { g.on(p, n) };
+                let l = if r.mat == Mat::Lamp as usize { [2.6, 2.6, 2.6] } else if el.name == "lit window" { [1.5, 1.5, 1.5] } else if el.name == "lit star" { [2.4, 2.4, 2.4] } else { g.on(p, n) };
                 for h in 0..3 {
                     // Kept as its root, so that the dark has its steps too.
                     lit[r.mat][v * 3 + h] = (root(limit(l[h] * tint[h] / 4.0, 0.0, 1.0)) * 255.0) as u8;

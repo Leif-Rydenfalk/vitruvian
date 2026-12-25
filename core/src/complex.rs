@@ -1254,7 +1254,8 @@ fn set_sway(d: &Dials, rng: &mut Rng) -> (f64, f64, f64) {
 }
 
 fn plan(size: f64, floors: usize, d: &Dials, rng: &mut Rng) -> Plan {
-    let count = if floors > 0 { floors } else { 3 + rng.below(8) };
+    // A hall needs a level to look down from, so two are the least.
+    let count = if floors > 0 { floors.max(2) } else { 3 + rng.below(8) };
     // The more levels, the less each needs to hold.
     // Never less than a hall for slides with a ring of rooms around it, and
     // not more in all than one house can bring out of its doors.

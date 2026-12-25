@@ -41,3 +41,7 @@ x36|kind=within&seed=2|0|0|0|fact:In the slideway
 x37|kind=within&seed=6|0|0|0|fact:In the slideway
 x38|kind=within&seed=1|0|0|0|fact:In the exit stair
 x39|kind=within&seed=3|0|0|0|fact:In the sunken hall
+x40|kind=within&seed=4&set=like.arena=6|0|0|0|fact:In the arena
+x41|kind=within&seed=7&set=like.arena=6|0|0|0|fact:In the arena
+x42|kind=within&seed=8&set=like.arena=6|0|0|0|fact:In the arena
+x43|kind=within&seed=9&set=like.arena=6|0|0|0|fact:In the arena
