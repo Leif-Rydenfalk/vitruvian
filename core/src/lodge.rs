@@ -227,10 +227,52 @@ fn wide(r: &[f64; 4], door: f64) -> bool {
     door - r[0] > PASS + PART + 2.4 && r[2] - door > PASS + PART + 2.4 && r[3] - r[1] > CELL + PART + 1.5
 }
 
+/// The same shell, held back where a building that stands already has rooms in
+/// it. Wings run into the main building; its wall is the end of their rooms.
+/// Only the sides without a door or a stair give way.
+fn clear_of(m: &Model, s: &Shell) -> Shell {
+    let mut r = s.r;
+    let mut floors: Vec<Floor> = s.floors.iter().map(|f| Floor { z: f.z, h: f.h, lit: f.lit.clone() }).collect();
+    let up = m.base.z + m.frame.z;
+    let (o, a, b) = (m.world(p2(0.0, 0.0)), m.world(p2(1.0, 0.0)), m.world(p2(0.0, 1.0)));
+    let (a, b) = (p2(a.x - o.x, a.y - o.y), p2(b.x - o.x, b.y - o.y));
+    for q in m.spaces.iter() {
+        if !floors.iter().any(|f| up + f.z < q.level + q.height - 0.1 && q.level < up + f.z + f.h - 0.1) {
+            continue;
+        }
+        let mut t = [1.0e18f64, 1.0e18, -1.0e18, -1.0e18];
+        for c in q.corners.iter() {
+            let c = p2(c.x - o.x, c.y - o.y);
+            let (x, y) = (c.x * a.x + c.y * a.y, c.x * b.x + c.y * b.y);
+            t = [min(t[0], x), min(t[1], y), max(t[2], x), max(t[3], y)];
+        }
+        if t[3] < r[1] + 0.05 || t[1] > r[3] - 0.05 {
+            continue;
+        }
+        // 0.9 m is the thickness of the wall between, and against it stands
+        // one of our own, since the other building may be the shorter one.
+        let (west, east) = (t[2] - r[0], r[2] - t[0]);
+        if west > 0.01 && west < 2.5 && west < east {
+            r[0] = t[2] + 0.9 + PART;
+            floors.iter_mut().for_each(|f| f.lit[3].clear());
+        } else if east > 0.01 && east < 2.5 && east < west && wide(&s.r, s.door.1) {
+            r[2] = t[0] - 0.9 - PART;
+            floors.iter_mut().for_each(|f| f.lit[1].clear());
+        }
+    }
+    if s.back.is_some() || (wide(&s.r, s.door.1) && !wide(&r, s.door.1)) {
+        // The stair would have to move, and the holes for it are cut.
+        return Shell { r: s.r, c: s.c, floors: s.floors.iter().map(|f| Floor { z: f.z, h: f.h, lit: f.lit.clone() }).collect(), wall: s.wall, trim: s.trim, door: s.door, back: s.back };
+    }
+    Shell { r, c: s.c, floors, wall: s.wall, trim: s.trim, door: s.door, back: s.back }
+}
+
 pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
     if m.bare || m.lod > 0 || s.floors.is_empty() {
         return;
     }
+    let full = s.r;
+    let s = &clear_of(m, s);
     let r = s.r;
     let (w, d) = (r[2] - r[0], r[3] - r[1]);
     if w < 3.0 || d < 3.0 {
@@ -247,6 +289,15 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
         for f in 0..n {
             let next = if f + 1 < n { s.floors[f + 1].z - s.floors[f].z } else { s.floors[f].h };
             m.storeys.push(Storey { level: up + s.floors[f].z, height: next });
+        }
+    }
+    for (side, x) in [(0, r[0] - PART / 2.0), (2, r[2] + PART / 2.0)] {
+        if r[side] != full[side] {
+            for (f, fl) in s.floors.iter().enumerate() {
+                m.storey = f as i32;
+                m.stand_on(fl.z);
+                m.wall(Kind::Partition, s.wall, p2(x, r[1]), p2(x, r[3]), fl.z, fl.h - 0.02, PART, &[]);
+            }
         }
     }
     let (at, dx, dw) = s.door;
