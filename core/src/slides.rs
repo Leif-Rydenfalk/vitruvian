@@ -711,6 +711,7 @@ pub fn march(from: V3, head: f64, end_z: f64, k: &Kindly, lim: &Lim, w: &Wish, s
     let mut a = head;
     let mut out = vec![at];
     let mut bank = vec![0.0];
+    let mut need = vec![0.0];
     let mut vh: f64 = 1.2;
     let mut vl: f64 = 1.2;
     let mut c: f64 = 0.0;
@@ -805,7 +806,14 @@ pub fn march(from: V3, head: f64, end_z: f64, k: &Kindly, lim: &Lim, w: &Wish, s
         let flat = root(max(1.0 - s * s, 0.0));
         a += c * step;
         at = p3(at.x + flat * cos(a) * step, at.y + flat * sin(a) * step, at.z - s * step);
-        bank.push(limit(lean(c * flat * vh2, max(G * flat, 0.4)), -lim.bank, lim.bank));
+        // The bank is set by the rider who needs the LEAST of it: bank a
+        // shell for the heavy rider and the light one is thrown up the far
+        // wall, which is how somebody comes out of a flume.
+        let want_h = lean(c * flat * vh2, max(G * flat, 0.4));
+        let want_l = lean(c * flat * vl2, max(G * flat, 0.4));
+        let b = if abs(want_h) < abs(want_l) { want_h } else { want_l };
+        bank.push(limit(b, -lim.bank, lim.bank));
+        need.push(b);
         out.push(at);
         gone += step;
         vh = root(max(vh2 + 2.0 * (G * s - k.mu * force_h - drag_h * vh2) * step, 0.0));
@@ -823,16 +831,18 @@ pub fn march(from: V3, head: f64, end_z: f64, k: &Kindly, lim: &Lim, w: &Wish, s
         }
     }
     // The bank is eased along the line: a shell cannot twist from one
-    // segment to the next.
+    // segment to the next. After the easing it is cut back again to what
+    // the turn at that point asks for, because a straight length that is
+    // banked throws the rider sideways for no reason at all.
+    let roll = if k.closed() { lim.bank } else { 0.62 };
     for _ in 0..3 {
         let was = bank.clone();
         for i in 1..bank.len() - 1 {
             bank[i] = (was[i - 1] + 2.0 * was[i] + was[i + 1]) / 4.0;
         }
-    }
-    if k.closed() {
-        for b in bank.iter_mut() {
-            *b *= 0.78;
+        for i in 0..bank.len() {
+            let most = min(abs(need[i]), roll);
+            bank[i] = limit(bank[i], -most, most);
         }
     }
     (out, bank)
@@ -939,7 +949,7 @@ pub fn flume(m: &mut Model, r: &Ride, off: f64, mat: Mat, lk: &Look, rng: &mut R
             }
             w.push(row);
         }
-        m.grid(Mat::Water, &w, false, 1);
+        m.grid(Mat::Pool, &w, false, 1);
     }
     // Flanges. Every segment is moulded on its own, so the ring that joins it
     // to the next is a real part, and the rhythm of them is what you see.
@@ -1165,7 +1175,7 @@ pub fn start_tub(m: &mut Model, at: V3, head: f64, k: &Kindly, mat: Mat, lk: &Lo
     put(m, 2.0 * w - 0.14, 2.0 * w, 0.0, l, z, z + lip, mat);
     put(m, 0.0, 2.0 * w, l - 0.14, l, z, z + lip + 0.35, mat);
     m.el(Kind::Slab, "tub water");
-    put(m, 0.14, 2.0 * w - 0.14, 0.0, l - 0.14, z + 0.06, z + 0.1, Mat::Water);
+    put(m, 0.14, 2.0 * w - 0.14, 0.0, l - 0.14, z + 0.06, z + 0.1, Mat::Pool);
     m.el(Kind::Ornament, "water inlet");
     put(m, w - 0.12, w + 0.12, l - 0.3, l - 0.06, z + 0.18, z + 0.46, Mat::Chrome);
     put(m, w - 0.07, w + 0.07, l - 0.2, l - 0.12, z + 0.46, z + 1.5, lk.frame);
@@ -1217,7 +1227,7 @@ pub fn splash_pool(m: &mut Model, at: V3, head: f64, k: &Kindly, lk: &Look, clai
         deep - limit((u - long * 0.18) / max(long * 0.42, 1.0), 0.0, 1.0) * (deep - 0.42)
     };
     let rim = graded(m, lk.tank, &f, &|p| top - depth(p));
-    site::fill(m, Mat::Water, &f, top - 0.05);
+    site::fill(m, Mat::Pool, &f, top - 0.05);
     tank_wall(m, &rim, &depth, top, lk.tank, lk.deck);
     // The way out: a flight of shallow steps in the shallow end, with a rail.
     let out = p2(cx + c * (long * 0.5 - 0.9), cy + s * (long * 0.5 - 0.9));
@@ -1283,7 +1293,7 @@ pub fn run_out(m: &mut Model, r: &Ride, mat: Mat, lk: &Look, claim: &mut Claim, 
         let base = add(r.at[i], mul(up, 0.09));
         wet.push(vec![add(base, mul(left, w - 0.08)), add(base, mul(left, -(w - 0.08)))]);
     }
-    m.grid(Mat::Water, &wet, false, 1);
+    m.grid(Mat::Pool, &wet, false, 1);
     let end = r.at[n - 1];
     let d = unit(sub(end, r.at[n - 2]));
     m.el(Kind::Stair, "run-out steps");
@@ -1391,28 +1401,83 @@ pub fn bridge(m: &mut Model, a: V2, b: V2, z: f64, w: f64, lk: &Look, rng: &mut 
 
 /// A lifeguard chair, high enough to see the floor of the water it watches.
 pub fn guard_chair(m: &mut Model, at: V2, face: f64, lk: &Look, rng: &mut Rng) {
-    let h = rng.range(1.7, 2.3);
-    m.el(Kind::Furniture, "lifeguard chair");
-    for (dx, dy) in [(-0.4, -0.4), (0.4, -0.4), (-0.4, 0.4), (0.4, 0.4)] {
-        let (c, s) = (cos(face), sin(face));
-        let (x, y) = (at.x + c * dx - s * dy, at.y + s * dx + c * dy);
-        m.limb(lk.frame, p3(x, y, 0.0), p3(at.x + (x - at.x) * 0.45, at.y + (y - at.y) * 0.45, h), 0.045, 0.04, 6);
-    }
-    let f = m.seat(at.x, at.y, 0.0, 0);
-    m.cube(Mat::ShellWhite, -0.55, -0.5, h, 0.55, 0.5, h + 0.08);
-    m.cube(Mat::ShellWhite, -0.55, 0.42, h + 0.08, 0.55, 0.5, h + 0.95);
-    m.cube(lk.frame, -0.58, -0.54, h + 0.08, -0.5, 0.5, h + 0.6);
-    m.cube(lk.frame, 0.5, -0.54, h + 0.08, 0.58, 0.5, h + 0.6);
-    m.el(Kind::Ornament, "rescue tube");
-    m.cube(Mat::RedPaint, -0.5, -0.52, h + 0.62, 0.2, -0.42, h + 0.74);
-    m.frame = f;
-    m.el(Kind::Stair, "chair steps");
+    // A lifeguard sits high enough to see the bottom of the pool, with a
+    // ladder up to the seat and a shade over it.
+    let high = rng.range(1.75, 2.45);
+    let foot = rng.range(0.52, 0.72);
     let (c, s) = (cos(face), sin(face));
-    for i in 0..4 {
-        let d = 0.55 + i as f64 * 0.26;
-        let z = h - (i as f64 + 1.0) * h / 5.0;
-        let o = p2(at.x - c * d, at.y - s * d);
-        m.cube(lk.frame, o.x - 0.3, o.y - 0.3, z - 0.04, o.x + 0.3, o.y + 0.3, z);
+    let put = |u: f64, v: f64| p2(at.x + c * u - s * v, at.y + s * u + c * v);
+    m.el(Kind::Furniture, "lifeguard chair");
+    // Four legs, splayed, so that it stands without being bolted down.
+    let mut head: Vec<V2> = Vec::new();
+    for (u, v) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+        let low = put(u * foot, v * foot);
+        let top = put(u * foot * 0.52, v * foot * 0.52);
+        m.bar(lk.frame, p3(low.x, low.y, 0.0), p3(top.x, top.y, high), 0.055, 0.055);
+        head.push(top);
+    }
+    // Two rails round the legs, which is what stops it racking. They sit on
+    // the line between the feet and the head of each leg.
+    for z in [high * 0.34, high * 0.68] {
+        let t = z / high;
+        let leg = |i: usize| -> V2 {
+            let (u, v) = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)][i];
+            put(u * foot * lerp(1.0, 0.52, t), v * foot * lerp(1.0, 0.52, t))
+        };
+        for i in 0..4 {
+            let (p, q) = (leg(i), leg((i + 1) % 4));
+            m.bar(lk.frame, p3(p.x, p.y, z), p3(q.x, q.y, z), 0.03, 0.03);
+        }
+    }
+    let _ = &head;
+    // The seat: a platform, a back and two arms.
+    let seat = high;
+    let sw = foot * 1.15;
+    let fw = put(0.0, 0.0);
+    m.cube(lk.trim, fw.x - sw, fw.y - sw, seat, fw.x + sw, fw.y + sw, seat + 0.07);
+    let back = put(-sw * 0.92, 0.0);
+    m.cube(lk.trim, back.x - 0.08, back.y - sw, seat + 0.07, back.x + 0.08, back.y + sw, seat + 0.78);
+    for v in [-1.0, 1.0] {
+        let arm = put(0.0, v * sw * 0.92);
+        m.bar(lk.frame, p3(arm.x, arm.y, seat + 0.07), p3(arm.x, arm.y, seat + 0.34), 0.03, 0.03);
+        m.bar(lk.frame, p3(arm.x - sw * 0.8, arm.y, seat + 0.34), p3(arm.x + sw * 0.8, arm.y, seat + 0.34), 0.03, 0.03);
+    }
+    // The ladder on the back of it.
+    let lad = put(-foot * 1.1, 0.0);
+    for v in [-0.2, 0.2] {
+        let r = put(-foot * 1.1, v);
+        m.bar(lk.frame, p3(r.x, r.y, 0.0), p3(r.x, r.y, seat + 0.1), 0.028, 0.028);
+    }
+    let steps = max(3.0, (seat / 0.3).floor()) as usize;
+    for i in 1..steps {
+        let z = seat * i as f64 / steps as f64;
+        let (p, q) = (put(-foot * 1.1, -0.2), put(-foot * 1.1, 0.2));
+        m.bar(Mat::Chrome, p3(p.x, p.y, z), p3(q.x, q.y, z), 0.022, 0.022);
+    }
+    let _ = lad;
+    // A shade over the seat, and the ring and the pole that go with the job.
+    if rng.chance(0.75) {
+        let post = put(0.0, 0.0);
+        m.bar(lk.frame, p3(post.x, post.y, seat + 0.8), p3(post.x, post.y, seat + 1.65), 0.035, 0.035);
+        let r = rng.range(0.9, 1.3);
+        let mut cone: Vec<Vec<V3>> = Vec::new();
+        for t in [0.0, 1.0] {
+            let mut ring = Vec::new();
+            for j in 0..9 {
+                let a = j as f64 / 8.0 * TAU;
+                ring.push(p3(post.x + r * t * cos(a), post.y + r * t * sin(a), seat + 1.65 - 0.28 * t));
+            }
+            cone.push(ring);
+        }
+        m.grid(Mat::Fabric, &cone, true, 1);
+    }
+    let ring = put(-foot * 1.3, sw);
+    m.el(Kind::Ornament, "rescue ring");
+    for j in 0..10 {
+        let a = j as f64 / 10.0 * TAU;
+        let b = (j + 1) as f64 / 10.0 * TAU;
+        m.bar(Mat::Coral, p3(ring.x, ring.y + 0.3 * cos(a), seat * 0.55 + 0.3 * sin(a)),
+            p3(ring.x, ring.y + 0.3 * cos(b), seat * 0.55 + 0.3 * sin(b)), 0.05, 0.05);
     }
 }
 
@@ -1911,7 +1976,7 @@ pub fn wave_pool(m: &mut Model, x0: f64, y0: f64, x1: f64, y1: f64, deep: f64, l
     let rim = graded(m, lk.tank, &f, &|p| -depth(p));
     // Water only where the floor is below the surface.
     let wet = field(x0 - 2.0, lo - 2.0, x1 + 2.0, hi + 2.0, 0.6, &|x, y| min(shape(x, y), depth(p2(x, y)) - 0.04));
-    site::fill(m, Mat::Water, &wet, -0.05);
+    site::fill(m, Mat::Pool, &wet, -0.05);
     tank_wall(m, &rim, &depth, 0.0, lk.tank, lk.deck);
     m.check("pool.beach", beach, 0.125, true);
     // The wave chamber: cells with gates, behind a wall at the deep end.
@@ -1957,7 +2022,7 @@ pub fn lazy_river(m: &mut Model, loop_: &Vec<V2>, wide: f64, deep: f64, lk: &Loo
         let o = site::off(&line, p);
         -deep + 0.1 * (o / max(wide * 0.5, 1.0)) * (o / max(wide * 0.5, 1.0))
     });
-    site::fill(m, Mat::Water, &f, -0.06);
+    site::fill(m, Mat::Pool, &f, -0.06);
     tank_wall(m, &rim, &|_| deep, 0.0, lk.tank, lk.deck);
     // A way in, and a way out, at the two ends of a straight stretch.
     for k in [0usize, line.len() / 2] {
@@ -2003,7 +2068,7 @@ pub fn zoned_pool(m: &mut Model, x0: f64, y0: f64, x1: f64, y1: f64, shallow: f6
     let f = field(x0 - 1.5, y0 - 1.5, x1 + 1.5, y1 + 1.5, 0.5, &shape);
     m.el(Kind::Terrain, "pool");
     let rim = graded(m, lk.tank, &f, &|p| -depth(p));
-    site::fill(m, Mat::Water, &f, -0.06);
+    site::fill(m, Mat::Pool, &f, -0.06);
     tank_wall(m, &rim, &depth, 0.0, lk.tank, lk.deck);
     m.check("pool.slope", slope, 0.0834, true);
     pool_stair(m, p2(cx, y0 + 0.2), p2(0.0, 1.0), 0.0, shallow, 1.5, lk);
@@ -2709,6 +2774,22 @@ fn i_unused(_x: usize) -> usize {
 fn room_box(m: &mut Model, r: [f64; 4], z: f64, h: f64, t: f64, name: &str, load: f64, doors: &[(usize, f64, f64, usize)], skip: &[usize], lk: &Look) -> usize {
     let c = [p2(r[0], r[1]), p2(r[2], r[1]), p2(r[2], r[3]), p2(r[0], r[3])];
     let id = m.space(name, r[0] + t, r[1] + t, r[2] - t, r[3] - t, h, load, false);
+    // A room has a ceiling. Without one a changing room looks up into the
+    // roof trusses of the hall, which is not a room one would undress in.
+    m.el(Kind::Slab, "ceiling");
+    m.cube(Mat::Ceiling, r[0], r[1], z + h, r[2], r[3], z + h + 0.12);
+    // Lamps in it, on a grid, so the room is lit from its own ceiling.
+    let (rw, rd) = (r[2] - r[0], r[3] - r[1]);
+    let nx = max(1.0, (rw / 3.6).floor()) as usize;
+    let ny = max(1.0, (rd / 3.6).floor()) as usize;
+    m.el(Kind::Ornament, "ceiling lamp");
+    for i in 0..nx {
+        for j in 0..ny {
+            let x = lerp(r[0] + 1.0, r[2] - 1.0, (i as f64 + 0.5) / nx as f64);
+            let y = lerp(r[1] + 1.0, r[3] - 1.0, (j as f64 + 0.5) / ny as f64);
+            m.cube(Mat::Whitewash, x - 0.56, y - 0.14, z + h - 0.07, x + 0.56, y + 0.14, z + h);
+        }
+    }
     for i in 0..4 {
         if skip.contains(&i) {
             continue;
@@ -2740,7 +2821,7 @@ fn room_box(m: &mut Model, r: [f64; 4], z: f64, h: f64, t: f64, name: &str, load
 /// and the deck, and somewhere to eat.
 pub fn front_of_house(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people: usize, lk: &Look, rng: &mut Rng) -> String {
     // IBC 1005.3: a level way out is 5.1 mm a person, never under 1.118 m.
-    let cw = max(max(people as f64 * 0.0051, 1.118), 2.2);
+    let cw = max(max(people as f64 * 0.0051, 1.118), 2.8);
     m.check("park.escape", cw / max(people as f64, 1.0), 0.0051, false);
     m.check("corridor.width", cw, 1.118, false);
     let h = 3.3;
@@ -3094,7 +3175,7 @@ pub fn hot_pool(m: &mut Model, at: V2, r: f64, lk: &Look, claim: &mut Claim, who
         }
         top.push(ring);
     }
-    m.grid(Mat::Water, &top, true, 1);
+    m.grid(Mat::Pool, &top, true, 1);
     // Rocks round it, which is how a hot pool is set in a park.
     let n = 5 + rng.below(6);
     for i in 0..n {
@@ -3140,7 +3221,7 @@ pub fn spray(m: &mut Model, at: V2, r: f64, lk: &Look, claim: &mut Claim, who: u
         }
         top.push(ring);
     }
-    m.grid(Mat::Water, &top, true, 1);
+    m.grid(Mat::Pool, &top, true, 1);
     // The frame: posts on a ring, beams between them, a deck on top.
     let posts = 3 + rng.below(4);
     let high = rng.range(4.2, 7.4);
@@ -3302,7 +3383,22 @@ pub fn lane_pool(m: &mut Model, x0: f64, y0: f64, lanes: usize, long: f64, lane:
         }
         floor.push(row);
     }
-    m.grid(lk.tank, &floor, false, 2);
+    m.grid(Mat::PoolTile, &floor, false, 2);
+    // The lane lines, painted on the floor of the tank and up the end walls:
+    // without them a pool reads as a tiled room with a dip in it.
+    m.el(Kind::Ornament, "lane line");
+    for i in 0..lanes {
+        let x = x0 + (i as f64 + 0.5) * lane;
+        let n = max(6.0, (long / 1.4).floor()) as usize;
+        for j in 0..n {
+            let (ya, yb) = (lerp(y0 + 0.6, y1 - 0.6, j as f64 / n as f64), lerp(y0 + 0.6, y1 - 0.6, (j as f64 + 1.0) / n as f64));
+            m.cube(Mat::DarkMetal, x - 0.12, ya, bed((ya + yb) / 2.0) + 0.004, x + 0.12, yb, bed((ya + yb) / 2.0) + 0.012);
+        }
+        // The cross at each end, where a swimmer turns.
+        for y in [y0 + 1.6, y1 - 1.6] {
+            m.cube(Mat::DarkMetal, x - 0.6, y - 0.1, bed(y) + 0.004, x + 0.6, y + 0.1, bed(y) + 0.012);
+        }
+    }
     // The four walls of the tank, from the floor up to the rim.
     for side in 0..4 {
         let (a, b) = match side {
@@ -3322,7 +3418,7 @@ pub fn lane_pool(m: &mut Model, x0: f64, y0: f64, lanes: usize, long: f64, lane:
             }
             wall.push(row);
         }
-        m.grid(lk.tank, &wall, false, 0);
+        m.grid(Mat::PoolTile, &wall, false, 0);
     }
     // The rim: a band of tiling round the tank with the overflow channel in
     // it, which is what one actually stands on at the edge.
@@ -3339,7 +3435,7 @@ pub fn lane_pool(m: &mut Model, x0: f64, y0: f64, lanes: usize, long: f64, lane:
         m.cube(Mat::Chrome, p.x + 0.04, p.y + 0.04, 0.0, q.x - 0.04, q.y - 0.04, 0.012);
     }
     m.el(Kind::Ornament, "pool water");
-    m.cube(Mat::Water, x0 + 0.02, y0 + 0.02, -0.09, x1 - 0.02, y1 - 0.02, -0.07);
+    m.cube(Mat::Pool, x0 + 0.02, y0 + 0.02, -0.09, x1 - 0.02, y1 - 0.02, -0.07);
     // Lane ropes, floating between the ends.
     m.el(Kind::Ornament, "lane rope");
     for i in 1..lanes {
@@ -3446,8 +3542,8 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let pool_w = lanes as f64 * lane;
     // The hall: the pool, the deck round it, the toddler pool and the
     // landing of the slides, with room to walk between them.
-    let deck_n = rng.range(3.0, 5.5);
-    let deck_s = rng.range(4.5, 7.0);
+    let deck_n = rng.range(3.1, 4.4);
+    let deck_s = rng.range(3.6, 5.4);
     let kid_w = rng.range(6.0, 9.5) * size;
     let w = (pool_w + deck_n * 2.0 + kid_w + 4.0) * size;
     let d = (long + deck_s + deck_n + 6.0) * size;
@@ -3653,23 +3749,56 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         m.cube(lk.frame, x - 1.0, -hd + band + 0.66, 0.0, x - 0.92, -hd + band + 0.99, 0.42);
         m.cube(lk.frame, x + 0.92, -hd + band + 0.66, 0.0, x + 1.0, -hd + band + 0.99, 0.42);
     }
-    // Planting and loungers wherever the floor would otherwise be bare.
+    // Planting, loungers and rocks wherever the floor would otherwise be
+    // bare. Each piece takes its own number in the record of taken space,
+    // so that the next one keeps away from it instead of standing in it.
     let mut plants = 0;
     let mut groups = 0;
-    for _ in 0..90 {
+    let mut rocks = 0;
+    let mut tag = 70u16;
+    for _ in 0..300 {
         let x = rng.range(-hw + 1.6, hw - 1.6);
         let y = rng.range(-hd + band + 1.6, hd - 1.6);
-        if wet(x, y) > -2.6 || !claim.free(p3(x, y, 1.0), 2.4, 70) {
+        if wet(x, y) > -2.4 || !claim.free(p3(x, y, 1.0), 2.6, tag) {
             continue;
         }
-        if rng.chance(0.55) {
-            planter(m, p2(x, y), rng.range(0.7, 1.5), 0.012, &lk, &mut claim, 70, rng);
+        tag += 1;
+        let roll = rng.below(10);
+        if roll < 4 {
+            planter(m, p2(x, y), rng.range(0.7, 1.6), 0.012, &lk, &mut claim, tag, rng);
             plants += 1;
-        } else {
-            lounge_group(m, p2(x, y), 0.012, &lk, &mut claim, 70, rng);
+        } else if roll < 8 {
+            lounge_group(m, p2(x, y), 0.012, &lk, &mut claim, tag, rng);
             groups += 1;
+        } else {
+            let r = rng.range(0.6, 1.4);
+            rock(m, x, y, 0.012, r, rng.range(0.4, 1.1), rng);
+            claim.block(p3(x - r, y - r, -0.2), p3(x + r, y + r, 1.6), tag);
+            rocks += 1;
         }
     }
+    // How much of the floor is still bare, measured on a two metre grid: a
+    // hall with a field of empty paving in it is not a place.
+    let mut bare = 0.0;
+    let mut cells = 0.0;
+    let mut used = 0.0;
+    let gx = max(4.0, (w / 2.0).floor()) as usize;
+    let gy = max(4.0, ((d - band) / 2.0).floor()) as usize;
+    for i in 0..gx {
+        for j in 0..gy {
+            let x = lerp(-hw, hw, (i as f64 + 0.5) / gx as f64);
+            let y = lerp(-hd + band, hd, (j as f64 + 0.5) / gy as f64);
+            cells += 1.0;
+            if wet(x, y) > -0.2 {
+                used += 1.0;
+            } else if claim.free(p3(x, y, 1.0), 1.4, 9999) {
+                bare += 1.0;
+            } else {
+                used += 1.0;
+            }
+        }
+    }
+    m.check("park.bare", bare / max(cells, 1.0), 0.55, true);
     // Lamps hung from the frame, so that the hall is lit at eye level too.
     m.el(Kind::Ornament, "hall lamp");
     for i in 0..bays {
@@ -3724,7 +3853,9 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     m.fact("Pools", format!("{} m2 of lanes {} to {} m deep, {} m2 of toddler pool, {} splash pools",
         main as i64, (shallow * 100.0) as i64 as f64 / 100.0, (deep * 100.0) as i64 as f64 / 100.0, kid as i64, rides.basins.len()));
     m.fact("Front of house", front);
-    m.fact("Deck", format!("{} lifeguard chairs, {} planters, {} groups of loungers, {} benches", chairs, plants, groups, bn));
+    m.fact("Deck", format!("{} lifeguard chairs, {} planters, {} groups of loungers, {} rocks, {} benches, {} percent of the floor still bare",
+        chairs, plants, groups, rocks, bn, (bare / max(cells, 1.0) * 100.0) as i64));
+    let _ = used;
     m.fact("Plant", format!("{} l/s through the plant room", flow as i64));
     m.fact("Car park", format!("{} bays of which {} accessible and {} of those for a van", made, acc, vans));
     say_rides(m, &rides, worst);
@@ -3743,12 +3874,12 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
 /// reception, corridor, changing, shower, hall, with nothing to climb.
 pub fn baths_front(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people: usize, lk: &Look, rng: &mut Rng) -> String {
     // IBC 1005.3: a level way out is 5.1 mm a person, never under 1.118 m.
-    let cw = max(max(people as f64 * 0.0051, 1.118), 2.0);
+    let cw = max(max(people as f64 * 0.0051, 1.118), rng.range(2.6, 3.4));
     m.check("park.escape", cw / max(people as f64, 1.0), 0.0051, false);
     m.check("corridor.width", cw, 1.118, false);
-    let h = 3.2;
+    let h = rng.range(2.75, 3.1);
     let t = 0.2;
-    let foyer_d = rng.range(6.0, 8.0);
+    let foyer_d = rng.range(7.0, 9.5);
     let cor_y = y0 + foyer_d + cw;
     let mut said = Vec::new();
     // The corridor first, so that every room can open on to it.

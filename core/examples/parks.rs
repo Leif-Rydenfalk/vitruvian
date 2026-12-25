@@ -63,10 +63,11 @@ fn main() {
                 }
                 let found: Vec<String> = r.findings.iter().filter(|f| f.severity != vitruvian::inspect::NOTE).take(5).map(|f| format!("{}: {}", f.id, f.text)).collect();
                 lines.lock().unwrap().insert(seed, format!(
-                    "{seed}: {} triangles, {ms} ms | {} | {} | {} | {} | {}",
+                    "{seed}: {} triangles, {ms} ms | {} | {} | {} | {} | {} | {}",
                     m.triangles(),
                     said.join(", "),
                     fact("Rides"),
+                    fact("Search"),
                     fact("Clearance"),
                     fact("Would somebody want it").chars().take(260).collect::<String>(),
                     found.join(" ;; ").chars().take(400).collect::<String>()

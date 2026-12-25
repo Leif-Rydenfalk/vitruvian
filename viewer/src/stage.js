@@ -298,7 +298,7 @@ export class Stage {
       g.setAttribute('color', new THREE.BufferAttribute(data.color, 3))
       const mesh = new THREE.Mesh(g, this.materials[i])
       const name = this.materials[i].name
-      mesh.castShadow = name !== 'glass' && name !== 'water'
+      mesh.castShadow = name !== 'glass' && name !== 'water' && name !== 'pool water'
       mesh.receiveShadow = name !== 'glass'
       mesh.renderOrder = name === 'glass' ? 2 : 0
       mesh.userData.material = i
@@ -636,7 +636,7 @@ export class Stage {
     if (this.solidOf !== this.meshes[0]) {
       this.solidOf = this.meshes[0]
       for (const m of this.meshes) m.updateWorldMatrix(true, false)
-      this.solid = new Ground(this.meshes, n => ['leaf', 'grass', 'blossom', 'water', 'door', 'curtain', 'crop'].includes(n))
+      this.solid = new Ground(this.meshes, n => ['leaf', 'grass', 'blossom', 'water', 'pool water', 'door', 'curtain', 'crop'].includes(n))
     }
   }
 

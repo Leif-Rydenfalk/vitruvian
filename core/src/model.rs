@@ -36,10 +36,12 @@ pub enum Mat {
     /// Non-slip deck tiling round water, and the blue tiling of a pool tank.
     WetDeck,
     PoolTile,
+    /// Water in a pool or a slide: one sees the tiles through it.
+    Pool,
 }
 
 /// Name and base colour (sRGB). A renderer may ignore the colour.
-pub const MATS: [(Mat, &str, u32); 75] = [
+pub const MATS: [(Mat, &str, u32); 76] = [
     (Mat::Stone, "stone", 0x9d968a), (Mat::Limestone, "limestone", 0xd3c7ab), (Mat::Marble, "marble", 0xe6e2d8),
     (Mat::Brick, "brick", 0x9a4f38), (Mat::Plaster, "plaster", 0xe4d8c0), (Mat::Concrete, "concrete", 0xa9a8a3),
     (Mat::Timber, "timber", 0xa9794a), (Mat::DarkTimber, "dark timber", 0x4a3526), (Mat::Thatch, "thatch", 0xa48a57),
@@ -69,6 +71,7 @@ pub const MATS: [(Mat, &str, u32); 75] = [
     (Mat::Violet, "violet fibreglass", 0x7a4bab), (Mat::Lime, "lime fibreglass", 0x6cbd40),
     (Mat::ShellWhite, "white fibreglass", 0xedf1f2),
     (Mat::WetDeck, "wet deck", 0xcfd3cd), (Mat::PoolTile, "pool tile", 0x2f90b5),
+    (Mat::Pool, "pool water", 0x2fb3cf),
 ];
 
 pub fn mat_name(m: Mat) -> &'static str {
