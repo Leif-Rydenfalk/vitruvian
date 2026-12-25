@@ -227,6 +227,7 @@ pub const EXAMPLES: &[Example] = &[
     // The sizes and the number of storeys are estimated from what is widely
     // published and were not checked against a survey, so they are studies of
     // the idea and not models of the works themselves.
+    ("after-hedingham", "After Hedingham Castle", "Essex", "castle-grown", 4, 60, "plain-moat,square-keep,norman-gothic,well-stables,twin-gate,crenels,grey-ashlar,wall-chambers,lordly"),
     ("after-bodiam", "After Bodiam Castle", "East Sussex", "castle-grown", 3, 62, "plain-moat,square-keep,water-castle,well-stables,twin-gate,machicolated,grey-ashlar,undercrofts,lordly"),
     ("after-carcassonne", "After the Cite de Carcassonne", "Carcassonne", "castle-grown", 4, 230, "rock-knoll,square-keep,concentric,village-ward,barbican,cone-roofs,grey-ashlar,mural-ways,garrison"),
     ("after-krak", "After Krak des Chevaliers", "Homs", "castle-grown", 5, 155, "hill-spur,round-keep,concentric,well-stables,bent-gate,machicolated,honey-ashlar,undercrofts,monastic"),

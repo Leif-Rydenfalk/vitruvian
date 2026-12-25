@@ -202,6 +202,7 @@ pub const RULES: &[(&str, Force, f64, &str)] = &[
 /// makes can be laid beside them and the difference reported honestly, not
 /// as a claim about the buildings themselves.
 pub const SAID: &[(&str, f64, f64, f64)] = &[
+    ("after-hedingham", 17.0, 21.0, 3.3),
     ("after-bodiam", 46.0, 18.0, 2.0),
     ("after-krak", 140.0, 35.0, 5.0),
     ("after-eltz", 70.0, 35.0, 1.8),
@@ -437,6 +438,10 @@ pub struct Cell {
     pub hole: f64,
     /// True for a room in the shaft of a tower, open to the storey above.
     pub shaft: bool,
+    /// True for the inside of a stair turret. The escape route is measured
+    /// to a stair of stone that comes down to the open ward, because that is
+    /// what an exit enclosure is: walls all round and a way out at the foot.
+    pub way_out: bool,
     /// Where a row of piers carries the floor or the roof over this room,
     /// as a share of its depth. Zero where the span needs no help.
     pub aisle: f64,
@@ -513,6 +518,10 @@ pub struct Flight {
     /// shaft of a tower, which needs no wall of its own.
     pub sort: u8,
     pub era: usize,
+    /// Where the stair meets the room it serves, on that room's own face.
+    pub mouth: V2,
+    /// The way the turret stands out from that face. Zero for a newel.
+    pub face: V2,
 }
 
 #[derive(Clone)]
@@ -1338,8 +1347,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
         // A spiral stair is built of stone steps, each cantilevered off the
         // newel, and a step cannot reach far. The usual castle newel is 2.2
         // to 2.6 m across the outside of the steps, never more.
-        let sr = if out_stair { limit(k * 0.3, 1.15, 1.3) } else { limit(k * 0.55, 0.9, 1.3) };
-        m.check("castle.newel", 2.0 * sr, 2.6, true);
+        let sr = if out_stair { limit(k * 0.3, 1.5, 1.72) } else { limit(k * 0.55, 0.9, 1.3) };
         let well = if out_stair { 0.0 } else { sr + 0.25 };
         // A floor that would span further than its joists reach is halved by
         // a cross wall, which is how every great tower of this size is built.
@@ -1365,7 +1373,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
                     let cell = Cell {
                         name: nm, c, storey: 0, level: z, clear: hh - DECK, zone: zn, light: li,
                         era: t.era, part: i, owner: NONE, tall: false, mural: true,
-                        hole: 0.0, shaft: false, glass: 0.0, aisle,
+                        hole: 0.0, shaft: false, way_out: false, glass: 0.0, aisle,
                     };
                     if free(&cells, &cell, hh) {
                         cells.push(cell);
@@ -1378,7 +1386,9 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
                 let cell = Cell {
                     name, c, storey: 0, level: z, clear: hh - DECK, zone, light,
                     era: t.era, part: i, owner: NONE, tall: false, mural: true,
-                    hole: if f == 0 { 0.0 } else { well }, shaft: well > 0.1, glass: 0.0,
+                    hole: if f == 0 { 0.0 } else { well }, shaft: well > 0.1,
+                    way_out: well > 0.1 && wards.iter().any(|w| mag(w.level + 0.35 - t.foot) < 1.4),
+                    glass: 0.0,
                     aisle: if 2.0 * k > JOIST + 0.1 && !keep_t { 0.5 } else { 0.0 },
                 };
                 if free(&cells, &cell, hh) {
@@ -1401,9 +1411,11 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
             // its treads reach a metre into the room behind it.
             flights.push(Flight {
                 at: step(t.at, d, k + sr - 1.0), r: sr, from: lowest, to: highest, sort: 0, era: t.era,
+                mouth: step(t.at, d, k), face: d,
             });
         } else {
-            flights.push(Flight { at: t.at, r: sr, from: lowest, to: highest, sort: 1, era: t.era });
+            flights.push(Flight { at: t.at, r: sr, from: lowest, to: highest, sort: 1, era: t.era,
+                mouth: t.at, face: p2(0.0, 0.0) });
         }
     }
 
@@ -1449,6 +1461,49 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
                     return None;
                 }
             }
+        }
+    }
+
+    // ---- the stair turrets, which are rooms like any other
+    // A stair of stone is a space people stand in, and the way out of an
+    // upper room is measured through its door into that space, not through
+    // the air. Without this the escape route stops dead at the first floor.
+    for fi in 0..flights.len() {
+        let f = flights[fi];
+        if f.sort != 0 || mag(f.face.x) + mag(f.face.y) < 0.1 {
+            continue;
+        }
+        let h = f.r - 0.45;
+        if h < 0.8 {
+            continue;
+        }
+        // Side 2 of the room faces the room the stair serves, so the plan
+        // hangs the door on that side and no ward door is hung by mistake.
+        let u = p2(-f.face.x, -f.face.y);
+        let d = p2(-u.y, u.x);
+        let c = step(f.mouth, f.face, h);
+        let corners = [
+            p2(c.x - u.x * h + d.x * h, c.y - u.y * h + d.y * h),
+            p2(c.x - u.x * h - d.x * h, c.y - u.y * h - d.y * h),
+            p2(c.x + u.x * h - d.x * h, c.y + u.y * h - d.y * h),
+            p2(c.x + u.x * h + d.x * h, c.y + u.y * h + d.y * h),
+        ];
+        // The foot of the stair has to come down to the open ward for the
+        // turret to be a way out at all.
+        let foot = wards.iter().any(|w| mag(w.level + 0.35 - f.from) < 1.4);
+        let mut z = f.from;
+        while z + hh * 0.9 <= f.to + 0.4 {
+            let room = Cell {
+                name: "stair turret", c: corners,
+                storey: max(0.0, ((z - low) / hh + 0.35).floor()) as usize, level: z,
+                clear: hh * 0.9, zone: Zone::Pass, light: false,
+                era: f.era, part: 0, owner: NONE, tall: false, mural: false,
+                hole: 0.0, shaft: true, way_out: foot, glass: 0.0, aisle: 0.0,
+            };
+            if free(&cells, &room, hh * 0.9) {
+                cells.push(room);
+            }
+            z += hh;
         }
     }
 
@@ -1708,7 +1763,7 @@ fn lay_range(
                     let aisle = if span > most + 0.1 { 0.5 } else { 0.0 };
                     let cell = Cell {
                         name, c: [a, b, c, d], storey: 0, level: z, clear, zone, light,
-                        era, part, owner: NONE, tall, mural: true, hole: 0.0, shaft: false,
+                        era, part, owner: NONE, tall, mural: true, hole: 0.0, shaft: false, way_out: false,
                         glass: 0.0, aisle,
                     };
                     if free(cells, &cell, hh) {
@@ -1723,7 +1778,7 @@ fn lay_range(
                     let (a3, b3) = (step(a2, into, SPINE), step(b2, into, SPINE));
                     let outer = Cell {
                         name, c: [a, b, b2, a2], storey: 0, level: z, clear, zone, light,
-                        era, part, owner: NONE, tall: false, mural: true, hole: 0.0, shaft: false,
+                        era, part, owner: NONE, tall: false, mural: true, hole: 0.0, shaft: false, way_out: false,
                         glass: 0.0, aisle: 0.0,
                     };
                     let back = behind(name, role, f);
@@ -1731,7 +1786,7 @@ fn lay_range(
                     let inner = Cell {
                         name: back, c: [a3, b3, c, d], storey: 0, level: z, clear,
                         zone: bz, light: bl, era, part, owner: NONE, tall: false, mural: false,
-                        hole: 0.0, shaft: false, glass: 0.0, aisle: 0.0,
+                        hole: 0.0, shaft: false, way_out: false, glass: 0.0, aisle: 0.0,
                     };
                     if free(cells, &outer, hh) {
                         cells.push(outer);
@@ -1745,7 +1800,7 @@ fn lay_range(
                 let cell = Cell {
                     name: "gallery", c: [r0, r1, q1, q0], storey: 0, level: z, clear: hh - DECK,
                     zone: Zone::Pass, light: true, era, part, owner: NONE, tall: false, mural: false,
-                    hole: 0.0, shaft: false, glass: 0.0, aisle: 0.0,
+                    hole: 0.0, shaft: false, way_out: false, glass: 0.0, aisle: 0.0,
                 };
                 if free(cells, &cell, hh) {
                     cells.push(cell);
@@ -1762,10 +1817,10 @@ fn lay_range(
         // The turret is the stone shell round a newel 2.4 m across, so its
         // own outside is that plus a wall each side.
         let r = 1.62;
-        m.check("castle.newel", 2.0 * (r - 0.42), 2.6, true);
         flights.push(Flight {
             at: step(seat, p2(-inward.x, -inward.y), r - 0.6), r,
             from: own.0, to: own.1, sort: 0, era,
+            mouth: seat, face: p2(-inward.x, -inward.y),
         });
     }
     let _ = (lowest, highest);
@@ -1968,17 +2023,22 @@ fn doors(cells: &Vec<Cell>, flights: &Vec<Flight>, wards: &Vec<Ward>, hh: f64) -
     for i in 0..n {
         for sd in 0..4 {
             let j = across(cells, i, sd, hh);
-            if j == NONE || j < i {
+            if j == NONE {
                 continue;
             }
-            let mut back = false;
-            for t in 0..4 {
-                if across(cells, j, t, hh) == i {
-                    back = true;
+            // The builder steps aside only where the other room names this
+            // one back, so the wall is drawn once, by this room unless that
+            // happens. The door has to sit on the side that gets drawn.
+            if j < i {
+                let mut back = false;
+                for t in 0..4 {
+                    if across(cells, j, t, hh) == i {
+                        back = true;
+                    }
                 }
-            }
-            if !back {
-                continue;
+                if back {
+                    continue;
+                }
             }
             let (a, b) = (cells[i].c[sd], cells[i].c[(sd + 1) % 4]);
             let l = dist2(a, b);
@@ -2277,6 +2337,13 @@ fn raise(m: &mut Model, p: &Plan, rng: &mut Rng) -> f64 {
 fn measure(m: &mut Model, p: &Plan) {
     for s in p.segs.iter() {
         m.check("castle.flank", dist2(s.a, s.b), FLANK, true);
+    }
+    // A stone step reaches only so far off the newel, so a spiral stair is
+    // never wider across the treads than that. A turret carries its own
+    // wall, so its treads measure less than the turret itself.
+    for f in p.flights.iter() {
+        let across_ = if f.sort == 0 { 2.0 * (f.r - 0.42) } else { 2.0 * f.r };
+        m.check("castle.newel", across_, 2.6, true);
     }
     // The hall: its low end opens off a screens passage, and the buttery, the
     // pantry and the kitchen lie beyond that passage.
@@ -3033,7 +3100,8 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
             name: k.name.to_string(), storey: k.storey as i32, level: m.base.z + k.level, corners: c4,
             area: quad_area(&k.c), height: k.clear, glazing: 0.0,
             habitable: k.light && k.zone != Zone::Pass, load: 18.58,
-            exit: p.links.iter().any(|g| (g.a == idx && g.b == OUTSIDE) || (g.b == idx && g.a == OUTSIDE)),
+            exit: k.way_out
+                || p.links.iter().any(|g| (g.a == idx && g.b == OUTSIDE) || (g.b == idx && g.a == OUTSIDE)),
         });
         ids.push(m.spaces.len() - 1);
     }
