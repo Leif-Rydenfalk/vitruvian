@@ -49,7 +49,11 @@ impl Hand<'_> {
     }
     fn loose_shape(&mut self, shape: Shape, m: &Room, u: (f64, f64), y: (f64, f64), v: (f64, f64), p: [f64; 2], stuff: Stuff) { self.part(shape, false, m.t.span(u, v), y, [p[0], p[1], 0.0, 0.0, 0.0], stuff); }
     /// A round tube along u.
-    fn tube(&mut self, m: &Room, u: (f64, f64), y: f64, v: f64, q: f64, stuff: Stuff) { self.loose_shape(Shape::Drum, m, u, (y - q, y + q), (v - q, v + q), [m.t.axis(), 0.0], stuff) }
+    fn tube(&mut self, m: &Room, u: (f64, f64), y: f64, v: f64, q: f64, stuff: Stuff) {
+        // In lengths, as pipes come: a thing is drawn where its middle is, and nobody sees one of forty metres.
+        let (n, e) = bays(u.1 - u.0, 5.0);
+        for i in 0..n { let a = u.0 + e * i as f64; self.loose_shape(Shape::Drum, m, (a, a + e), (y - q, y + q), (v - q, v + q), [m.t.axis(), 0.0], stuff) }
+    }
     /// A lamp on a wall whose face is at `v` and looks along `s`.
     fn sconce(&mut self, m: &Room, u: f64, y: f64, v: f64, s: f64, tint: usize, power: f64) {
         let q = m.t.span((u - 0.6, u + 0.6), (v, v + s * 0.6));
@@ -102,8 +106,10 @@ pub fn compose(site: &Site, a: &Agreed, rng: &mut Rng) -> Option<Venue> {
     let along = if w > d + 0.5 { true } else if d > w + 0.5 { false } else { rng.chance(0.5) };
     let dir = if along { DIRS[0] } else { DIRS[1] };
     let s = if rng.chance(0.5) { 1.0 } else { -1.0 };
+    // High rooms with their lamps far up need more of it for the same floor.
+    let more = match scene { Scene::Metro => 2.2, Scene::Atrium => 2.6, Scene::Platform => 1.5, _ => 1.0 };
     let (hu, hv) = if along { (w * 0.5, d * 0.5) } else { (d * 0.5, w * 0.5) };
-    let m = Room { t: Turn { c: [w * 0.5, d * 0.5], d: [dir[0] * s, dir[1] * s] }, hu, hv, h, r, flux: a.light * 0.0235 * w * d };
+    let m = Room { t: Turn { c: [w * 0.5, d * 0.5], d: [dir[0] * s, dir[1] * s] }, hu, hv, h, r, flux: a.light * 0.0235 * w * d * more };
     let mut form = Form::flat(site);
     let mut o = Hand { site, out: Venue { levels: 1, ..Default::default() }, rng: Rng::new(rng.next()), loose: 0, y: 0.0 };
     let done = match scene {
@@ -117,6 +123,7 @@ pub fn compose(site: &Site, a: &Agreed, rng: &mut Rng) -> Option<Venue> {
     if !done { return None }
     let mut out = o.out;
     out.argued.push(format!("scene: {scene:?}"));
+    out.scheme = Some(crate::light::choose(r, h, a.light, rng));
     out.lamps.retain(|l| l.at[0] > 0.02 && l.at[2] > 0.02 && l.at[0] < w - 0.02 && l.at[2] < d - 0.02 && l.at[1] <= form.ceiling(l.at[0], l.at[2]) + 0.05);
     if out.lamps.is_empty() { return None }
     let p = Plan { nx: 1, nz: 1, b: [w, d], h: vec![0.0], used: vec![false], fixed: vec![false], flights: vec![] };
@@ -236,8 +243,9 @@ fn metro(o: &mut Hand, m: &Room, form: &mut Form) -> bool {
     let reach = o.rng.range(0.5, 0.72);
     for i in 0..n { let u = -hu + b * i as f64;
         for j in 0..lines { let v = hv * reach * (j as f64 * 2.0 / (lines - 1) as f64 - 1.0); let y = roof((v.abs() + wide) * if v < 0.0 { -1.0 } else { 1.0 }) - 0.10; if o.rng.chance(0.05) { continue } o.panel(m, (u + gap * 0.5, u + b - gap * 0.5), y, (v - wide, v + wide), each, tint) }
-        // Ribs: short straight pieces that follow the curve.
-        if i > 0 && i % 2 == 0 { let k = 18; for j in 0..k { let (a, c) = (hv * (j as f64 * 2.0 / k as f64 - 1.0), hv * ((j + 1) as f64 * 2.0 / k as f64 - 1.0)); let (p, q) = (roof(a), roof(c)); let y = p.min(q); o.trim(&t, (u - 0.09, u + 0.09), ((y - 0.05).max(form.spring - 0.3), (y + (p - q).abs() + 0.02).min(h)), (a, c), Stuff::Steel) } }
+        // Ribs: a wall as thick as a hand, with the vault taken out of it a little smaller.
+        if i > 0 && i % 2 == 0 { let q = t.span((u - 0.11, u + 0.11), (-hv, hv)); let c = t.at(0.0, 0.0); let (ax, mid) = if t.axis() == 0.0 { (0.0, c[1]) } else { (2.0, c[0]) };
+            o.part(Shape::Bore, true, q, (form.spring, h), [ax, mid, form.spring, hv - 0.16, h - form.spring - 0.16], m.r.stuff[1]); }
     }
     // Benches cut from the wall, ducts above them, slabs of another stone below.
     for s in [-1.0, 1.0] { let v = s * hv;
@@ -322,71 +330,98 @@ fn underpass(o: &mut Hand, m: &Room, a: &Agreed) -> bool {
     true
 }
 
-/// A hall with its floors round it: columns at the edge of the hole, a stair up, and planters below.
+/// A hall with its floors round it: on all sides, on three, on two or on one, bridges where two face each other,
+/// columns at the edge of the hole, stairs along it and something planted below.
 fn atrium(o: &mut Hand, m: &Room) -> bool {
     let (t, hu, hv, h) = (m.t, m.hu, m.hv, m.h);
     let storey = ceil((o.site.head + 0.5) * 2.0).max(7.0) * 0.5;
     if h < storey + 2.6 || hv < 7.0 { return false }
     let floors = (((h - 2.4) / storey) as usize).clamp(1, 4);
     let slab = 0.5;
-    let wide = (hv * o.rng.range(0.32, 0.46)).clamp(2.6, 5.5);
-    let (wall, foot) = (m.r.stuff[1], m.r.stuff[3]);
-    let oval = o.rng.chance(0.35);
+    let most = (hv * 0.5).clamp(2.6, 6.5);
+    // How deep the floors are on each side: v low, v high, u low, u high. Nought is a bare wall.
+    let mut side = [0.0; 4];
+    for (i, w) in side.iter_mut().enumerate() { if i == 1 || o.rng.chance(if i == 0 { 0.72 } else { 0.6 }) { *w = ceil(o.rng.range(2.6, most) * 2.0) * 0.5 } }
+    let all = side.iter().all(|w| *w > 0.0);
+    let (wall, foot, under) = (m.r.stuff[1], m.r.stuff[3], m.r.stuff[2]);
+    let oval = all && o.rng.chance(0.4);
     let step = if o.rng.chance(0.4) { o.rng.range(0.3, 0.8) } else { 0.0 };
-    let (n, b) = bays((hu - wide) * 2.0, o.rng.range(4.6, 6.4));
-    let (k, c) = bays((hv - wide) * 2.0, o.rng.range(4.6, 6.4));
     let g = o.rng.range(0.26, 0.4);
     let round = o.rng.chance(0.7);
     let tint = m.r.tint;
-    let each = m.flux * 0.55 / (floors * (n + k) * 2) as f64;
-    let run = 0.55;
-    let steps = (storey / 0.5) as usize;
+    let (steps, run) = ((storey / 0.5) as usize, 0.55);
     let long = steps as f64 * run;
-    if long + 2.0 > (hu - wide) * 2.0 { return false }
+    // The hole of floor f.
+    let hole = |f: usize| { let q = step * f.max(1) as f64 - step; let e = |w: f64| if w > 0.0 { w + q } else { 0.0 }; ((-hu + e(side[2]), hu - e(side[3])), (-hv + e(side[0]), hv - e(side[1]))) };
+    let (hou, hov) = hole(1);
+    if long + 3.0 > hou.1 - hou.0 || hov.1 - hov.0 < 4.5 { return false }
+    // Where the stairs stand along it.
+    let at = o.rng.range(hou.0 + 0.6, hou.1 - long - 1.2);
+    let turn = side[0] > 0.0 && o.rng.chance(0.6);
+    let (n, b) = bays(hou.1 - hou.0, o.rng.range(4.6, 6.8));
+    let bridge = if side[0] > 0.0 && o.rng.chance(0.6) { let w = o.rng.range(1.8, 3.4); let room = [(hou.0 + 0.4, at - 1.4 - w), (at + long + 1.4, hou.1 - 0.4 - w)]; let k = if room[0].1 - room[0].0 > room[1].1 - room[1].0 { room[0] } else { room[1] }; if k.1 > k.0 { let u = o.rng.range(k.0, k.1); Some((u, u + w)) } else { None } } else { None };
+    let lamps = floors * (n + 1) * side.iter().take(2).filter(|w| **w > 0.0).count();
+    let each = m.flux * 0.5 / lamps as f64;
     for f in 1..=floors {
         let y = storey * f as f64;
-        let e = wide + step * (f - 1) as f64;
-        let (iu, iv) = (hu - e, hv - e);
-        if iv < 2.0 { break }
+        let ((u0, u1), (v0, v1)) = hole(f);
+        if u1 - u0 < 4.0 || v1 - v0 < 3.0 { break }
         let face = (y - slab, y);
-        if oval && f > 1 { o.oval(m, (-hu, hu), face, (-hv, hv), (0.0, 0.0), (iu, iv), m.r.stuff[2]) }
-        else { for v in [(-hv, -iv), (iv, hv)] { o.block(&t, (-hu, hu), face, v, m.r.stuff[2]); } for u in [(-hu, -iu), (iu, hu)] { o.block(&t, u, face, (-iv, iv), m.r.stuff[2]); }
-            // The edge of a floor is what you see of it from below.
-            for (v, s) in [(-iv, 1.0), (iv, -1.0)] { o.trim(&t, (-iu, iu), (y - slab - 0.08, y + 0.12), (v, v + s * 0.06), foot); o.trim(&t, (-iu, iu), (y - slab - 0.10, y - slab - 0.08), (v, v + s * 0.05), glow(tint)) }
-            for (u, s) in [(-iu, 1.0), (iu, -1.0)] { o.trim(&t, (u, u + s * 0.06), (y - slab - 0.08, y + 0.12), (-iv, iv), foot) } }
+        if oval && f > 1 { o.oval(m, (-hu, hu), face, (-hv, hv), ((u0 + u1) * 0.5, (v0 + v1) * 0.5), ((u1 - u0) * 0.5, (v1 - v0) * 0.5), under) }
+        else {
+            for (i, v) in [(-hv, v0), (v1, hv)].into_iter().enumerate() { if side[i] > 0.0 { o.block(&t, (-hu, hu), face, v, under); } }
+            for (i, u) in [(-hu, u0), (u1, hu)].into_iter().enumerate() { if side[i + 2] > 0.0 { o.block(&t, u, face, (v0, v1), under); } }
+            // The edge of a floor is what you see of it from below, and there is light behind it.
+            for (i, (v, s)) in [(v0, 1.0), (v1, -1.0)].into_iter().enumerate() { if side[i] > 0.0 { o.trim(&t, (u0, u1), (y - slab - 0.08, y + 0.12), (v, v + s * 0.06), foot); o.trim(&t, (u0, u1), (y - slab - 0.10, y - slab - 0.08), (v, v + s * 0.05), glow(tint)); let (k, e) = bays(u1 - u0, 6.0); for i in 0..k { o.round_light(m, u0 + e * (i as f64 + 0.5), y - slab - 0.25, v + s * 0.35, 8.0, 0.55, tint) } } }
+            for (i, (u, s)) in [(u0, 1.0), (u1, -1.0)].into_iter().enumerate() { if side[i + 2] > 0.0 { o.trim(&t, (u, u + s * 0.06), (y - slab - 0.08, y + 0.12), (v0, v1), foot) } }
+        }
+        if let Some(u) = bridge { if !(oval && f > 1) && (f % 2 == 1 || floors < 3) { o.block(&t, u, face, (v0, v1), under); for q in [(u.0 - 0.06, u.0), (u.1, u.1 + 0.06)] { o.trim(&t, q, (y - slab - 0.08, y + 0.12), (v0, v1), foot) } o.panel(m, (u.0 + 0.4, u.1 - 0.4), y - slab - 0.02, ((v0 + v1) * 0.5 - 0.2, (v0 + v1) * 0.5 + 0.2), each, tint) } }
         // Shops, or rooms, behind each floor.
-        for i in 0..n { let u = -(hu - wide) + b * (i as f64 + 0.5); for s in [-1.0, 1.0] { let v = s * hv;
-            let q = t.span((u - b * 0.45, u + b * 0.45), (v - s * 0.4, v)); let y0 = storey * (f - 1) as f64; if y0 < 1.0 && o.site.keep.iter().any(|k| q[0] < k[1] && q[1] > k[0] && q[2] < k[3] && q[3] > k[2]) { continue }
-            let lit = o.rng.chance(0.16);
-            o.trim(&t, (u - b * 0.40, u + b * 0.40), (y0, y0 + 2.5), (v - s * 0.03, v), if lit { glow(tint) } else { Stuff::Pane }); if lit { o.round_light(m, u, y0 + 1.5, v - s * 0.8, 7.0, 0.8, tint) }
-            let mut x = y0 + 0.1; if !lit { while x < y0 + 2.4 { o.trim(&t, (u - b * 0.40, u + b * 0.40), (x, x + 0.025), (v - s * 0.06, v - s * 0.03), Stuff::Steel); x += 0.17 } }
+        for i in 0..n { let u = hou.0 + b * (i as f64 + 0.5); for (j, s) in [(0, -1.0), (1, 1.0)] { let v = s * hv; let y0 = y - storey;
+            let q = t.span((u - b * 0.45, u + b * 0.45), (v - s * 0.4, v)); if y0 < 1.0 && o.site.keep.iter().any(|k| q[0] < k[1] && q[1] > k[0] && q[2] < k[3] && q[3] > k[2]) { continue }
+            let lit = o.rng.chance(0.2);
+            o.trim(&t, (u - b * 0.40, u + b * 0.40), (y0, y0 + 2.5), (v - s * 0.03, v), if lit { glow(tint) } else { Stuff::Pane });
+            if lit { o.round_light(m, u, y0 + 1.5, v - s * 0.8, 8.0, 0.9, tint) } else { let mut x = y0 + 0.1; while x < y0 + 2.4 { o.trim(&t, (u - b * 0.40, u + b * 0.40), (x, x + 0.025), (v - s * 0.06, v - s * 0.03), Stuff::Steel); x += 0.17 } }
             for q in [(u - b * 0.44, u - b * 0.40), (u + b * 0.40, u + b * 0.44)] { o.trim(&t, q, (y0, y0 + 2.55), (v - s * 0.12, v), foot) } o.trim(&t, (u - b * 0.44, u + b * 0.44), (y0 + 2.5, y0 + 2.85), (v - s * 0.16, v), foot);
-            if !o.rng.chance(0.25) { o.panel(m, (u - 0.6, u + 0.6), y - slab - 0.02, (s * (hv - wide * 0.5) - 0.2, s * (hv - wide * 0.5) + 0.2), each, tint) } } }
-        o.spot(&t, hu - 1.0, if f % 2 == 0 { hv - 1.0 } else { 1.0 - hv }, y, (f + 1).min(3));
+            if side[j] > 0.0 && !o.rng.chance(0.2) { let c = s * (hv - side[j] * 0.5); o.panel(m, (u - 0.6, u + 0.6), y - slab - 0.02, (c - 0.2, c + 0.2), each, tint) } } }
+        let j = if side[0] > 0.0 { f % 2 } else { 1 };
+        o.spot(&t, hu - 1.0, if j == 1 { hv - 1.0 } else { 1.0 - hv }, y, (f + 1).min(3));
     }
-    // Columns go through all of it, outside the hole.
-    let (cu, cv) = (hu - wide + g + 0.08, hv - wide + g + 0.08);
+    // Columns go through all of it, just outside the hole.
     let top = if h - storey * floors as f64 > 3.2 { storey * floors as f64 - slab } else { h };
-    for i in 0..=n { let u = -(hu - wide) + b * i as f64; for s in [-1.0, 1.0] { o.column(m, if i == 0 { -cu } else if i == n { cu } else { u }, s * cv, (0.0, top), g, round, wall, foot) } }
-    for i in 1..k { let v = -(hv - wide) + c * i as f64; for s in [-1.0, 1.0] { o.column(m, s * cu, v, (0.0, top), g, round, wall, foot) } }
-    // From floor to floor along the hole, each stair with its body under it, one above the other and turned about.
-    for f in 0..floors { let e = wide + step * f as f64; let s = if f % 2 == 0 { 1.0 } else { -1.0 }; let y0 = storey * f as f64; let v = s * (hv - e); let u0 = -long * 0.5;
-        for i in 0..steps { let u = u0 + run * i as f64; let y = y0 + 0.5 * (i + 1) as f64; let under = if f == 0 { 0.0 } else { (y - 1.3).max(y0) }; if !o.block(&t, (u, u + run), (under, y), (v - s * 1.7, v), wall) { continue }
+    for i in 0..=n { let u = (hou.0 + b * i as f64).clamp(-hu + g + 0.1, hu - g - 0.1); let u = if i == 0 && side[2] > 0.0 { hou.0 - g - 0.08 } else if i == n && side[3] > 0.0 { hou.1 + g + 0.08 } else { u }; for (j, v) in [(0, hov.0 - g - 0.08), (1, hov.1 + g + 0.08)] { if side[j] > 0.0 { o.column(m, u, v, (0.0, top), g, round, wall, foot) } } }
+    let (k, c) = bays(hov.1 - hov.0, 6.0);
+    for i in 1..k { let v = hov.0 + c * i as f64; for (j, u) in [(2, hou.0 - g - 0.08), (3, hou.1 + g + 0.08)] { if side[j] > 0.0 { o.column(m, u, v, (0.0, top), g, round, wall, foot) } } }
+    // From floor to floor along the hole, each stair with its body under it.
+    for f in 0..floors { let ((u0, u1), (v0, v1)) = hole(f + 1); if u1 - u0 < 4.0 || v1 - v0 < 3.0 { break } let s = if turn && f % 2 == 1 { -1.0 } else { 1.0 }; let y0 = storey * f as f64; let v = if s > 0.0 { v1 } else { v0 };
+        for i in 0..steps { let u = at + run * i as f64; let y = y0 + 0.5 * (i + 1) as f64; let under = if f == 0 { 0.0 } else { (y - 1.3).max(y0) }; if !o.block(&t, (u, u + run), (under, y), (v - s * 1.7, v), wall) { continue }
             for q in [0.0, 0.25] { o.trim(&t, (u + run * q * 2.0 - 0.01, u + run * q * 2.0 + 0.04), (y - 0.25 + q - 0.03, y - 0.25 + q), (v - s * 1.68, v - s * 0.02), foot) } }
     }
-    // Below: planters with a seat round them, in one line down the middle, and one of them empty.
-    let (k, e) = bays((hu - wide) * 2.0 - 2.0, o.rng.range(4.0, 6.0));
-    let big = ((hv - wide) * 0.36).clamp(0.7, 1.5);
-    let hollow = o.rng.below(k);
-    for i in 0..k { let u = -(hu - wide) + 1.0 + e * (i as f64 + 0.5); let q = big.min(e * 0.3);
-        for (a, c) in [((u - q, u + q), (-big, -big + 0.22)), ((u - q, u + q), (big - 0.22, big)), ((u - q, u - q + 0.22), (-big + 0.22, big - 0.22)), ((u + q - 0.22, u + q), (-big + 0.22, big - 0.22))] { o.block(&t, a, (0.0, 0.52), c, m.r.stuff[0]); o.trim(&t, a, (0.52, 0.57), c, foot) }
-        o.block(&t, (u - q + 0.22, u + q - 0.22), (0.0, 0.4), (-big + 0.22, big - 0.22), Stuff::Soil);
-        if i == hollow { o.spot(&t, u, 0.0, 0.4, 2); continue }
-        for _ in 0..5 { let (x, z, y) = (u + o.rng.range(-0.6, 0.6) * q, o.rng.range(-0.6, 0.6) * big, o.rng.range(0.8, 2.4)); o.loose_shape(Shape::Pillar, m, (x - 0.025, x + 0.025), (0.4, y), (z - 0.025, z + 0.025), [0.0; 2], Stuff::Wood); for k in 0..3 { let q = 0.42 - 0.1 * k as f64; let y = y - 0.12 + 0.14 * k as f64; o.loose_shape(Shape::Egg, m, (x - q, x + q), (y, y + 0.12), (z - q * 0.7, z + q * 0.7), [0.0; 2], Stuff::Green) } } }
-    // Daylight that is not: one large sheet over the hole.
-    let (a, c) = ((hu - wide) * 0.6, (hv - wide) * 0.5);
-    let (p, q) = bays(a * 2.0, 2.4);
-    for i in 0..p { let u = -a + q * i as f64; if !o.rng.chance(0.2) { o.panel(m, (u + 0.05, u + q - 0.05), h - 0.05, (-c, c), m.flux * 0.45 / p as f64, tint) } }
+    // Below: planters with a seat round them. In one line, in two, across, or one large bed with everything in it; one is always empty.
+    let (mu, mv) = ((hou.0 + hou.1) * 0.5, (hov.0 + hov.1) * 0.5 - 0.8);
+    let (lu, lv) = (hou.1 - hou.0 - 2.4, hov.1 - hov.0 - 5.0);
+    let mut beds: Vec<[f64; 4]> = vec![];
+    match o.rng.below(4) {
+        0 => { let (k, e) = bays(lu, o.rng.range(4.0, 6.0)); let q = (lv * 0.4).clamp(0.7, 1.5); for i in 0..k { beds.push([mu - lu * 0.5 + e * (i as f64 + 0.5), mv, q.min(e * 0.3), q]) } }
+        1 if lv > 5.0 => { let (k, e) = bays(lu, o.rng.range(4.5, 7.0)); for i in 0..k { for s in [-1.0, 1.0] { beds.push([mu - lu * 0.5 + e * (i as f64 + 0.5), mv + s * lv * 0.32, 1.1, 1.1]) } } }
+        2 => beds.push([mu, mv, lu * o.rng.range(0.2, 0.42), (lv * 0.36).clamp(0.8, 5.0)]),
+        _ => { let k = bays(lu, 7.0).0; for i in 0..k { beds.push([mu - lu * 0.5 + lu * (i as f64 + 0.5) / k as f64, mv, 0.8, (lv * 0.42).clamp(0.8, 4.0)]) } }
+    }
+    let hollow = o.rng.below(beds.len());
+    for (i, [u, v, a, c]) in beds.into_iter().enumerate() {
+        for (x, z) in [((u - a, u + a), (v - c, v - c + 0.22)), ((u - a, u + a), (v + c - 0.22, v + c)), ((u - a, u - a + 0.22), (v - c + 0.22, v + c - 0.22)), ((u + a - 0.22, u + a), (v - c + 0.22, v + c - 0.22))] { if o.block(&t, x, (0.0, 0.52), z, m.r.stuff[0]) { o.trim(&t, x, (0.52, 0.57), z, foot) } }
+        if !o.block(&t, (u - a + 0.22, u + a - 0.22), (0.0, 0.4), (v - c + 0.22, v + c - 0.22), Stuff::Soil) { continue }
+        if i == hollow { o.spot(&t, u, v, 0.4, 2); if a * c < 6.0 { continue } }
+        let many = ((a * c * 2.2) as usize).clamp(3, 26);
+        for _ in 0..many { let (x, z, y) = (u + o.rng.range(-0.75, 0.75) * a, v + o.rng.range(-0.75, 0.75) * c, o.rng.range(0.7, 2.6)); o.loose_shape(Shape::Pillar, m, (x - 0.025, x + 0.025), (0.4, y), (z - 0.025, z + 0.025), [0.0; 2], Stuff::Wood);
+            for k in 0..5 { let q = o.rng.range(0.16, 0.34); let (dx, dz, y) = (o.rng.range(-0.3, 0.3), o.rng.range(-0.3, 0.3), y - 0.35 + 0.13 * k as f64); o.loose_shape(Shape::Egg, m, (x + dx - q, x + dx + q), (y, y + q * 0.9), (z + dz - q, z + dz + q), [0.0; 2], Stuff::Green) } }
+    }
+    // Daylight that is not: one large sheet over the hole, whole or in strips.
+    let (a, c) = ((hou.1 - hou.0) * 0.42, (hov.1 - hov.0) * o.rng.range(0.18, 0.42));
+    let (p, q) = bays(a * 2.0, o.rng.range(1.6, 3.2));
+    let gap = o.rng.range(0.05, 0.5);
+    let cv = (hov.0 + hov.1) * 0.5;
+    for i in 0..p { let u = mu - a + q * i as f64; if !o.rng.chance(0.15) { o.panel(m, (u + gap, u + q - gap), h - 0.05, (cv - c, cv + c), m.flux * 0.5 / p as f64, tint) } }
     true
 }
 
