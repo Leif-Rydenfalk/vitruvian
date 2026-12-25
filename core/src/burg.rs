@@ -1500,6 +1500,11 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
             });
             let part = 100 + cells.len();
             lay_range(&mut cells, &mut flights, &w, &run, k, era, role, storeys, deep, hh, lived, rng, part);
+            // A range that found no room for its hall has not built one, and
+            // the next range tries again.
+            if role == 0 {
+                did_hall = cells.iter().any(|c| c.name == "great hall");
+            }
         }
         // What stands loose in the ward.
         if k + 1 < wards.len() || wards.len() == 1 {
@@ -1757,6 +1762,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
         }
         cells = out;
     }
+    let given = household(&mut cells, lived);
     let (links2, got) = doors(&cells, &flights, &wards, hh);
     links = links2;
     let _ = &links;
@@ -1829,6 +1835,9 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
             score -= 6.0;
         }
     }
+    // A plan that was drawn with its hall and kitchen is better than one where
+    // another room had to take their place.
+    score -= 4.0 * given as f64;
     // Wishes.
     let mut open_ward = 0.0;
     for w in wards.iter() {
@@ -2121,6 +2130,72 @@ fn free(cells: &Vec<Cell>, c: &Cell, hh: f64) -> bool {
         }
     }
     true
+}
+
+/// What the household of a castle cannot do without: the names that answer for
+/// each purpose, and the least floor it takes, in square metres.
+const HOUSEHOLD: [(&str, &[&str], f64); 6] = [
+    ("great hall", &["great hall", "throne room", "living room"], 36.0),
+    ("castle kitchen", &["castle kitchen", "kitchen"], 14.0),
+    ("solar", &["solar", "great chamber", "living room"], 14.0),
+    ("chapel", &["chapel"], 12.0),
+    ("medieval pantry", &["medieval pantry", "pantry", "buttery"], 5.0),
+    ("bedchamber", &["bedchamber", "chamber", "bedroom", "dormitory"], 8.0),
+];
+
+/// Whether any room serves this purpose.
+fn served(cells: &Vec<Cell>, names: &[&str]) -> bool {
+    cells.iter().any(|c| names.contains(&c.name))
+}
+
+/// Gives every purpose the household needs a room. Where the ground left no
+/// place for the range that would have held it, the best room that can be
+/// spared takes it over, as the first floor of a great tower held the hall
+/// where no other stood. Returns how many rooms had to change.
+fn household(cells: &mut Vec<Cell>, lived: bool) -> usize {
+    let mut given = 0;
+    for (name, names, least) in HOUSEHOLD.iter() {
+        if served(cells, names) || (lived && *name == "chapel") {
+            continue;
+        }
+        let hall = cells.iter().find(|c| HOUSEHOLD[0].1.contains(&c.name)).map(|c| (quad_mid(&c.c), c.level));
+        let mut best = (-1.0e9, NONE);
+        for (i, c) in cells.iter().enumerate() {
+            let many = cells.iter().filter(|o| o.name == c.name).count();
+            let spare = match c.name {
+                "store" | "chamber" | "wall chamber" | "workshop" | "wine cellar" => true,
+                "guard room" | "armoury" | "study" | "bedchamber" | "undercroft" | "stables" | "bakehouse" | "dormitory" => many > 1,
+                _ => false,
+            };
+            let area = quad_area(&c.c);
+            if !spare || c.shaft || area < *least {
+                continue;
+            }
+            let mut score = min(area, room_of(name).2);
+            // The hall and the lord's rooms stand above the ground floor,
+            // the kitchen and the pantry near the hall.
+            if *name == "great hall" || *name == "solar" || *name == "bedchamber" {
+                score += if c.storey > 0 { 12.0 } else { 0.0 };
+            }
+            if let Some((at, level)) = hall {
+                if *name != "chapel" {
+                    score -= 0.4 * dist2(quad_mid(&c.c), at) + 0.8 * mag(c.level - level);
+                }
+            }
+            if score > best.0 {
+                best = (score, i);
+            }
+        }
+        if best.1 != NONE {
+            let (zone, light, _) = room_of(name);
+            let c = &mut cells[best.1];
+            c.name = *name;
+            c.zone = zone;
+            c.light = light;
+            given += 1;
+        }
+    }
+    given
 }
 
 /// The rooms of one storey of one side of a range: name and share of the run.
@@ -2601,6 +2676,11 @@ fn measure(m: &mut Model, p: &Plan) {
     for t in p.towers.iter() {
         tall = max(tall, t.top - p.wards[t.ward].level);
     }
+    // Every purpose of the household has a room, measured on what was built.
+    let modern = p.cells.iter().any(|c| c.name == "living room");
+    let asked = HOUSEHOLD.iter().filter(|h| !(modern && h.0 == "chapel"));
+    let have = asked.clone().filter(|h| served(&p.cells, h.1)).count();
+    m.check("castle.household", have as f64 / asked.count() as f64, 1.0, false);
     m.fact("Tallest tower", format!("{:.0} m above its own ward", tall));
     // The hall: its low end opens off a screens passage, and the buttery, the
     // pantry and the kitchen lie beyond that passage.
@@ -3632,9 +3712,10 @@ fn vault(m: &mut Model, c: &[V2; 4], z: f64, rise: f64, mat: Mat) {
         for j in 0..k + 1 {
             let s = j as f64 / k as f64;
             let q = p2(lerp(p0.x, p1.x, s), lerp(p0.y, p1.y, s));
-            // A groin: the lower of the two barrels that cross here.
-            let up = min(sin(s * PI), sin(t * PI));
-            row.push(p3(q.x, q.y, z - rise * up));
+            // A groin: the higher of the two barrels that cross here. It
+            // springs from the corners and stands highest over the middle.
+            let up = max(sin(s * PI), sin(t * PI));
+            row.push(p3(q.x, q.y, z - rise * (1.0 - up)));
         }
         g.push(row);
     }

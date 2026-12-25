@@ -80,3 +80,27 @@ fn spires_are_asked_for_by_name() {
         }
     }
 }
+
+/// A castle that lost its hall to the lie of the land would pass every rule
+/// about halls, so what it must have is asked for by name.
+#[test]
+fn every_castle_has_its_household() {
+    for (name, land) in [("hill", ground(&hill, "-")), ("slope", ground(&slope, "-")), ("cliff", ground(&cliff, "62")), ("plain", ground(&plain, "-"))] {
+        for seed in 1..5 {
+            for word in ["", "moves=spires;"] {
+                let m = castle(seed, &format!("{word}{land}"));
+                let mut rooms: Vec<(String, usize)> = Vec::new();
+                for s in m.spaces.iter() {
+                    match rooms.iter_mut().find(|r| r.0 == s.name) {
+                        Some(r) => r.1 += 1,
+                        None => rooms.push((s.name.clone(), 1)),
+                    }
+                }
+                println!("{name} {seed} {word} {}", rooms.iter().map(|r| format!("{} {}", r.1, r.0)).collect::<Vec<_>>().join(", "));
+                for need in [&["great hall", "throne room", "living room"][..], &["castle kitchen", "kitchen"], &["solar", "great chamber", "living room"]] {
+                    assert!(m.spaces.iter().any(|s| need.contains(&s.name.as_str())), "{name} {seed} {word} has no {}", need[0]);
+                }
+            }
+        }
+    }
+}
