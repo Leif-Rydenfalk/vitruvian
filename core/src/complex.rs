@@ -1824,6 +1824,107 @@ fn wall(m: &mut Model, p: V2, q: V2, z0: f64, z1: f64, a: (Mat, Mat), b: (Mat, M
     }
 }
 
+/// The short bits of a line that bends are put end to end and cut again into
+/// panels of one length, with a joint at every sharp corner: glass and rails
+/// are made that way. `apart` keeps the wall of each room by itself.
+fn panels(list: &Vec<Seg>, long: f64, apart: bool) -> Vec<Seg> {
+    let n = list.len();
+    let next: Vec<Option<usize>> = (0..n).map(|i| {
+        (0..n).filter(|j| *j != i && (!apart || (list[*j].l == list[i].l && list[*j].r == list[i].r)))
+            .map(|j| (dist2(list[i].b, list[j].a), j))
+            .fold(None, |b: Option<(f64, usize)>, v| if v.0 < 0.006 && b.map(|b| v.0 < b.0).unwrap_or(true) { Some(v) } else { b })
+            .map(|b| b.1)
+    }).collect();
+    let mut led = vec![false; n];
+    for j in next.iter().flatten() {
+        led[*j] = true;
+    }
+    let mut done = vec![false; n];
+    let mut out: Vec<Seg> = Vec::new();
+    for go in 0..2 {
+        for i in 0..n {
+            if done[i] || (go == 0 && led[i]) {
+                continue;
+            }
+            let mut run: Vec<usize> = vec![i];
+            done[i] = true;
+            while let Some(j) = next[run[run.len() - 1]] {
+                if done[j] {
+                    break;
+                }
+                done[j] = true;
+                run.push(j);
+            }
+            // Where the line turns sharply, seen over half a metre.
+            let mut pts: Vec<V2> = vec![list[run[0]].a];
+            let mut at: Vec<f64> = vec![0.0];
+            for j in run.iter() {
+                let d = dist2(list[*j].a, list[*j].b);
+                if d > 1e-6 {
+                    pts.push(list[*j].b);
+                    at.push(at[at.len() - 1] + d);
+                }
+            }
+            let all = at[at.len() - 1];
+            if all < 0.01 {
+                continue;
+            }
+            let point = |u: f64| {
+                let u = limit(u, 0.0, all);
+                let mut j = 1;
+                while j + 1 < at.len() && at[j] < u {
+                    j += 1;
+                }
+                let t = limit((u - at[j - 1]) / max(at[j] - at[j - 1], 1e-9), 0.0, 1.0);
+                p2(lerp(pts[j - 1].x, pts[j].x, t), lerp(pts[j - 1].y, pts[j].y, t))
+            };
+            let bend = |u: f64| {
+                let (p, q, r) = (point(u - 0.45), point(u), point(u + 0.45));
+                let (a, b) = (dist2(p, q), dist2(q, r));
+                if a < 0.05 || b < 0.05 { 1.0 } else { ((q.x - p.x) * (r.x - q.x) + (q.y - p.y) * (r.y - q.y)) / a / b }
+            };
+            let mut cuts = vec![0.0];
+            let mut j = 1;
+            while j + 1 < at.len() {
+                let u = at[j];
+                if u > 0.6 && u < all - 0.6 && bend(u) < 0.9 {
+                    // The sharpest place near here is the corner.
+                    let mut best = (bend(u), u);
+                    let mut o = j;
+                    while o + 1 < at.len() && at[o] < u + 0.9 {
+                        if bend(at[o]) < best.0 {
+                            best = (bend(at[o]), at[o]);
+                        }
+                        o += 1;
+                    }
+                    if best.1 - cuts[cuts.len() - 1] > 0.5 {
+                        cuts.push(best.1);
+                    }
+                    j = o;
+                } else {
+                    j += 1;
+                }
+            }
+            cuts.push(all);
+            for w in 1..cuts.len() {
+                let (u0, u1) = (cuts[w - 1], cuts[w]);
+                let c = max(1.0, ((u1 - u0) / long + 0.5).floor()) as usize;
+                for e in 0..c {
+                    let (p, q) = (lerp(u0, u1, e as f64 / c as f64), lerp(u0, u1, (e as f64 + 1.0) / c as f64));
+                    let mid = (p + q) / 2.0;
+                    let mut o = 1;
+                    while o + 1 < at.len() && at[o] < mid {
+                        o += 1;
+                    }
+                    let own = run[slides::few(o - 1, run.len() - 1)];
+                    out.push(Seg { a: point(p), b: point(q), l: list[own].l, r: list[own].r });
+                }
+            }
+        }
+    }
+    out
+}
+
 fn within(a: V2, b: V2, q: V2, r: f64) -> Option<(V2, V2)> {
     let g = along(a, b);
     let u = (q.x - a.x) * g.dx + (q.y - a.y) * g.dy;
@@ -2177,7 +2278,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                 }
                 let dry = |q: V2| land(q, -0.6);
                 let ask = flume::Ask {
-                    family: kinds[*q], from: p, head: *head + rng.range(-0.35, 0.35), ground: base, room: 900.0, hold: 1.6,
+                    family: kinds[*q], from: p, head: *head + rng.range(-0.35, 0.35), ground: base, room: 900.0, hold: 3.4,
                     walls: Some((pl.half, pl.half)), aim: Some(aim), lanes: 0, docks: docks.clone(), land: Some(&dry),
                 };
                 let who = 100 + (i * 200 + n) as u16;
@@ -2185,7 +2286,12 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                 let Some(r) = got else {
                     misses[0] += 1;
                     if notes.len() < 6 {
-                        notes.push(format!("{} {}", lost.words.join(" "), lost.losses()));
+                        let line: Vec<String> = (0..8).map(|i| {
+                            let u = i as f64 * 2.0;
+                            let q = p3(p.x + u * cos(*head), p.y + u * sin(*head), p.z);
+                            format!("{:.1}:{}{}{}", h.at(*k, p2(q.x, q.y)), claim.whose(q, 0.5, who), claim.whose(q, 1.5, who), claim.whose(q, 2.5, who))
+                        }).collect();
+                        notes.push(format!("{} {} [{}] head {:.2} level {} of {}..{} grow {}", lost.words.join(" "), lost.losses(), line.join(" "), head, k, h.b, h.t, h.grow));
                     }
                     continue;
                 };
@@ -2335,6 +2441,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         let (net, of) = &nets[k];
         m.storey = k as i32;
         m.storeys.push(Storey { level: z, height: h });
+        let (panes, rails, fronts) = (panels(&net.skin, 1.5, false), panels(&net.edges, 1.25, false), panels(&net.fronts, 1.3, true));
         let id = |c: usize, s: i32| of[c].iter().find(|f| f.0 == s).map(|f| f.1).unwrap_or(NONE);
         // What each floor is made of.
         m.el(Kind::Slab, "floor");
@@ -2361,6 +2468,11 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                 memory::Floor::Dots => i % 3 == 0 && j % 3 == 0,
             };
             Some(if other { b } else { a })
+        });
+        // The screed under the floor of the halls reaches to the corridor.
+        lay(m, &pl, net, z - 0.012, true, &|code, _, p| {
+            let i = pl.holes.iter().position(|h| h.b == k && h.at(k, p) > -1.0)?;
+            if code == HALL && water(i, p) < -1.6 && exits.iter().all(|e| e.inside(p.x, p.y) < -1.6) { Some(hall_mat) } else { None }
         });
         // The floor of the halls on this level, in two stones, with its pools.
         for (i, hole) in pl.holes.iter().enumerate().filter(|h| h.1.b == k) {
@@ -2459,7 +2571,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
             m.frame = flat;
         }
         let mut opens: Vec<Vec<V2>> = vec![Vec::new(); net.doors.len()];
-        for s in net.walls.iter().chain(net.fronts.iter()) {
+        for s in net.walls.iter().chain(fronts.iter()) {
             for (i, d) in net.doors.iter().enumerate() {
                 if let Some((p, q)) = within(s.a, s.b, d.at, d.w / 2.0) {
                     opens[i].extend([p, q]);
@@ -2480,7 +2592,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         let way_wall = (white, [white, kit[2], kit[0]][rng.below(3)]);
         let holes: Vec<(V2, f64)> = net.doors.iter().map(|d| (d.at, d.w / 2.0)).collect();
         let face = |r: i32| if r >= 0 && !net.rooms[r as usize].niche { KINDS[merged[k][r as usize]].wall } else { way_wall };
-        for (s, front) in net.walls.iter().map(|s| (s, false)).chain(net.fronts.iter().map(|s| (s, true))) {
+        for (s, front) in net.walls.iter().map(|s| (s, false)).chain(fronts.iter().map(|s| (s, true))) {
             let g = along(s.a, s.b);
             let (mut a, mut b) = (face(s.l), face(s.r));
             if !front {
@@ -2519,7 +2631,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
             }
         }
         // The outer wall, and the ways out to the street.
-        for s in net.skin.iter() {
+        for s in panes.iter() {
             let ways: Vec<(V2, f64)> = pl.levels[k].ways.iter().map(|q| (*q, 1.05)).collect();
             for (p, q) in all_without(s.a, s.b, &ways) {
                 let glass = facade(m, &look, p, q, z, z + h - if k + 1 < count { SLAB } else { 0.0 }, k);
@@ -2535,7 +2647,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         }
         for w in pl.levels[k].ways.iter() {
             let mut ends = Vec::new();
-            for s in net.skin.iter() {
+            for s in panes.iter() {
                 if let Some((p, q)) = within(s.a, s.b, *w, 1.05) {
                     ends.extend([p, q]);
                 }
@@ -2548,7 +2660,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         let gates: Vec<(V2, f64)> = starts.iter().filter(|s| s.0 == k).map(|s| (s.1, s.2)).collect();
         m.el(Kind::Railing, "guard");
         m.check("guard.height", 1.12, 1.067, false);
-        for s in net.edges.iter() {
+        for s in rails.iter() {
             for (p, q) in all_without(s.a, s.b, &gates) {
                 let l = along(p, q);
                 match rail {
