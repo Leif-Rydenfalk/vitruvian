@@ -1931,11 +1931,13 @@ fn pumps(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
         m.el(Kind::Furniture, "sand filter");
         m.lathe(c, u, y, &[(r * 0.5, 0.0), (r * 0.5, 0.3), (r * 0.9, 0.45), (r, 0.8), (r, 0.5 + 1.5 * r), (r * 0.7, 0.75 + 1.8 * r), (0.0, 0.85 + 1.9 * r)], 24, 0.0, TAU, 1);
         m.tube(Mat::Steel, u, y, r, r + 0.03, 0.9, 0.98, 24, 0.0, TAU);
+        m.el(Kind::Ornament, "pipes of the filters");
         for (k, z) in [(0, 0.7), (1, 0.4 + 1.5 * r)] {
             m.limb([Mat::Lagoon, Mat::Lime][k], p3(u, y - r + 0.02, z), p3(u, y - r - 0.35, z), 0.07, 0.07, 9);
         }
         m.drum(Mat::RedPaint, u, y - r - 0.35, 0.1, 0.68 + 0.09, 0.8, 10);
     }
+    m.el(Kind::Ornament, "pipes of the filters");
     let l = (n as f64 - 1.0) / 2.0 * (2.0 * r + 0.6) + r;
     for (c, z) in [(Mat::Lagoon, 0.7), (Mat::Lime, 0.4 + 1.5 * r)] {
         m.limb(c, p3(-l, y - r - 0.35, z), p3(l, y - r - 0.35, z), 0.09, 0.09, 10);

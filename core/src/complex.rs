@@ -239,6 +239,8 @@ impl Hole {
 struct Core {
     at: V2,
     turn: f64,
+    /// The highest level it serves: a stair under a terrace ends there.
+    top: usize,
 }
 const HW: f64 = 2.5;
 const HD: f64 = 3.1;
@@ -317,8 +319,8 @@ impl Plan {
     fn basin(&self, k: usize, p: V2) -> f64 {
         self.holes.iter().filter(|h| h.b == k).fold(-1.0e3, |v, h| max(v, h.at(k, p)))
     }
-    fn core(&self, p: V2) -> f64 {
-        self.cores.iter().fold(-1.0e3, |v, c| max(v, c.inside(p)))
+    fn core(&self, k: usize, p: V2) -> f64 {
+        self.cores.iter().filter(|c| c.top >= k).fold(-1.0e3, |v, c| max(v, c.inside(p)))
     }
     fn corr(&self, k: usize, p: V2) -> f64 {
         let mut v = -1.0e3;
@@ -336,7 +338,7 @@ impl Plan {
         v
     }
     fn spot(&self, k: usize, p: V2) -> Spot {
-        [p.x, p.y, self.levels[k].out.inside(p), self.hole(k, p), self.core(p), self.corr(k, p), self.basin(k, p)]
+        [p.x, p.y, self.levels[k].out.inside(p), self.hole(k, p), self.core(k, p), self.corr(k, p), self.basin(k, p)]
     }
     /// How far a site is, in the measure of this level. The difference of two
     /// of them is a straight line, so walls are straight.
@@ -562,7 +564,7 @@ impl Net {
             }
             match of[c].iter().find(|f| f.0 == code).map(|f| f.1) {
                 Some(r) if r >= 0 => if self.rooms[r as usize].shut { usize::MAX } else if self.rooms[r as usize].niche { way } else { r as usize },
-                _ => usize::MAX,
+                _ => way,
             }
         };
         let xy = |i: usize, j: usize| p2(-pl.half + i as f64 * CELL, -pl.half + j as f64 * CELL);
@@ -880,7 +882,7 @@ fn divide(pl: &Plan, k: usize, posts: &Vec<V2>, rng: &mut Rng) -> (Net, Vec<Vec<
     let centre = |c: usize| p2(-pl.half + (c % n) as f64 * CELL + CELL / 2.0, -pl.half + (c / n) as f64 * CELL + CELL / 2.0);
     let flat: Vec<i32> = (0..n * n).map(|c| if net.whole[c] == NONE { NONE } else { place(pl, k, &net, &of, centre(c)) }).collect();
     let mut wet = vec![false; n * n];
-    let mut stack: Vec<usize> = pl.cores.iter().map(|c| net.cell(pl.half, c.door())).collect();
+    let mut stack: Vec<usize> = pl.cores.iter().filter(|c| c.top >= k).map(|c| net.cell(pl.half, c.door())).collect();
     for c in stack.iter() {
         wet[*c] = true;
     }
@@ -919,7 +921,7 @@ fn divide(pl: &Plan, k: usize, posts: &Vec<V2>, rng: &mut Rng) -> (Net, Vec<Vec<
         for p in posts.iter() {
             d = min(d, dist2(*p, q) - 0.85);
         }
-        d = min(d, abs(pl.core(q)) + 0.2);
+        d = min(d, abs(pl.core(k, q)) + 0.2);
         min(d, pl.levels[k].out.inside(q))
     };
     for r in 0..net.rooms.len() {
@@ -932,13 +934,13 @@ fn divide(pl: &Plan, k: usize, posts: &Vec<V2>, rng: &mut Rng) -> (Net, Vec<Vec<
             let q = mid(s.a, s.b);
             spots.push((clear(q, r), q));
         }
-        let want = if net.rooms[r].area > 110.0 { 2 } else { 1 };
+        let want = if net.rooms[r].area > 90.0 { 2 } else { 1 };
         for d in 0..want {
             let before: Vec<V2> = doors.iter().filter(|e| e.a == r).map(|e| e.at).collect();
             let mut best = (0.0, p2(0.0, 0.0), 0.0);
             for (c, q) in spots.iter() {
                 let apart = before.iter().fold(30.0, |v: f64, b| min(v, dist2(*b, *q)));
-                if d > 0 && apart < 6.0 {
+                if d > 0 && apart < 4.5 {
                     continue;
                 }
                 let score = min(*c, 3.0) + if d > 0 { apart * 0.2 } else { 0.0 } + rng.range(0.0, 0.8);
@@ -982,7 +984,10 @@ fn divide(pl: &Plan, k: usize, posts: &Vec<V2>, rng: &mut Rng) -> (Net, Vec<Vec<
         let (l, r) = (net.walls[w].l as usize, net.walls[w].r as usize);
         let g = along(net.walls[w].a, net.walls[w].b);
         let q = g.flat(g.l / 2.0, 0.0);
-        if g.l > 6.0 && rng.chance(0.22) && min(clear(q, l), clear(q, r)) > 1.6 && !doors.iter().any(|d| dist2(d.at, q) < 3.0) {
+        let alone = |r: usize| net.rooms[r].area > 90.0 && doors.iter().filter(|d| d.a == r || d.b == r as i32).count() < 2;
+        if (alone(l) || alone(r)) && g.l > 2.6 && min(clear(q, l), clear(q, r)) > 0.8 {
+            doors.push(Door { at: q, a: l, b: r as i32, w: 1.1 });
+        } else if g.l > 6.0 && rng.chance(0.22) && min(clear(q, l), clear(q, r)) > 1.6 && !doors.iter().any(|d| dist2(d.at, q) < 3.0) {
             doors.push(Door { at: q, a: l, b: r as i32, w: 1.6 });
         }
     }
@@ -1002,7 +1007,7 @@ fn divide(pl: &Plan, k: usize, posts: &Vec<V2>, rng: &mut Rng) -> (Net, Vec<Vec<
     }).collect();
     let mut dist = vec![1.0e9; n * n];
     let mut heap: std::collections::BTreeSet<(u64, usize)> = std::collections::BTreeSet::new();
-    for c in pl.cores.iter() {
+    for c in pl.cores.iter().filter(|c| c.top >= k) {
         let i = net.cell(pl.half, c.door());
         dist[i] = 1.4;
         heap.insert((1400, i));
@@ -1085,7 +1090,7 @@ fn route(pl: &Plan, k: usize, from: V2, to: V2, wind: f64, seed: u64) -> Option<
         let v = |x: f64| limit((x + pl.half) / c, 0.0, n as f64 - 1.0) as usize;
         v(p.y) * n + v(p.x)
     };
-    let free = |p: V2| pl.levels[k].out.inside(p) > 2.2 && pl.core(p) < -1.3 && pl.hole(k, p) < 0.0;
+    let free = |p: V2| pl.levels[k].out.inside(p) > 2.2 && pl.core(k, p) < -1.3 && pl.hole(k, p) < 0.0;
     let (s, e) = (cell(from), cell(to));
     let ok: Vec<bool> = (0..n * n).map(|i| free(at(i)) || i == s || i == e).collect();
     let mut dist = vec![1.0e9; n * n];
@@ -1164,7 +1169,9 @@ fn chord(span: f64, deep: f64, levels: f64, apart: f64) -> f64 {
 fn plan(size: f64, floors: usize, rng: &mut Rng) -> Plan {
     let count = if floors > 0 { floors } else { 3 + rng.below(6) };
     // The more levels, the less each needs to hold.
-    let area = size * size * 1500.0 * f64::powf(2.0, rng.range(0.0, 2.6)) * lerp(1.15, 0.75, (count as f64 - 3.0) / 6.0);
+    // Never less than a hall for slides with a ring of rooms around it, and
+    // not more in all than one house can bring out of its doors.
+    let area = size * size * min(2700.0 * f64::powf(2.0, rng.range(0.0, 2.1)), 56000.0 / count as f64);
     let mut base = outline(rng);
     let mut sum = 0.0;
     for j in 0..120 {
@@ -1202,7 +1209,7 @@ fn plan(size: f64, floors: usize, rng: &mut Rng) -> Plan {
         // One flight up and one down climbs 4.6 m at the most with the longest
         // stair that fits its shaft; just above that, two turns of the stair
         // would leave too little room for the head.
-        let h = if h > 4.55 && h < 4.95 { if h < 4.75 { 4.55 } else { 4.95 } } else { h };
+        let h = if h > 4.55 && h < 5.2 { if h < 4.875 { 4.55 } else { 5.2 } } else { h };
         levels.push(Level { z, h, out, paths: Vec::new(), bridges: Vec::new(), sites: Vec::new(), turn: 0.0, long: 1.0, ways: Vec::new() });
         z += h;
     }
@@ -1221,8 +1228,20 @@ fn plan(size: f64, floors: usize, rng: &mut Rng) -> Plan {
         }
     }
     let mut pl = Plan { levels, holes: Vec::new(), cores: Vec::new(), gal: rng.range(3.0, 4.6), half: half + 2.5 };
-    halls(&mut pl, rng);
-    stairs(&mut pl, 2 + (area / 1500.0) as usize, rng);
+    // A house without a hall, or with halls that leave no room for two
+    // stairs, is thrown away and thought out again.
+    for _ in 0..24 {
+        halls(&mut pl, rng);
+        stairs(&mut pl, 2 + (area / 1500.0) as usize, rng);
+        if !pl.holes.is_empty() && pl.cores.len() >= 2 {
+            break;
+        }
+        pl.holes.clear();
+        pl.cores.clear();
+        for l in pl.levels.iter_mut() {
+            l.bridges.clear();
+        }
+    }
     pl
 }
 
@@ -1233,6 +1252,11 @@ fn halls(pl: &mut Plan, rng: &mut Rng) {
     let step = 2.0;
     let n = ceil(2.0 * pl.half / step) as usize;
     let grid: Vec<V2> = (0..n * n).map(|i| p2(-pl.half + (i % n) as f64 * step, -pl.half + (i / n) as f64 * step)).collect();
+    // The great hall is as wide as its slides ask for: the longest turn of a
+    // flume has nine metres of radius, and there are the flume itself, the
+    // masts and a second line beside it. In a small house it is half of it.
+    let most = grid.iter().fold(0.0, |v: f64, p| max(v, pl.levels[0].out.inside(*p)));
+    let great = min(16.5, 0.58 * most);
     for go in 0..90 {
         if pl.holes.len() >= want {
             break;
@@ -1261,7 +1285,7 @@ fn halls(pl: &mut Plan, rng: &mut Rng) {
                 best = (r, q);
             }
         }
-        if best.0 < if first && go < 60 { 11.0 } else { 6.0 } {
+        if best.0 < if first && go < 60 { great } else { 6.0 } {
             continue;
         }
         let mut parts = vec![some_part(rng, 1.0)];
@@ -1289,7 +1313,7 @@ fn halls(pl: &mut Plan, rng: &mut Rng) {
             tries += 1;
         }
         let wide = |h: &Hole, k: usize| grid.iter().fold(0.0, |v: f64, p| max(v, h.at(k, *p)));
-        if tries == 14 || wide(&h, b) < if first && go < 60 { 9.0 } else { 5.0 } {
+        if tries == 14 || wide(&h, b) < if first && go < 60 { great * 0.92 } else { 5.0 } {
             continue;
         }
         // Under other levels only as wide as steel can carry them.
@@ -1350,7 +1374,7 @@ fn halls(pl: &mut Plan, rng: &mut Rng) {
     }
 }
 
-/// Whether a stair can stand here, straight through every level.
+/// Whether a stair can stand here, straight up to its highest level.
 fn stands(pl: &Plan, c: &Core) -> bool {
     let mut spots = Vec::new();
     for x in [-1.0, 0.0, 1.0] {
@@ -1361,9 +1385,26 @@ fn stands(pl: &Plan, c: &Core) -> bool {
     spots.push(c.spot(-1.5, -HD - 2.8));
     spots.push(c.spot(1.5, -HD - 2.8));
     spots.iter().all(|p| {
-        (0..pl.levels.len()).all(|k| pl.levels[k].out.inside(*p) > 0.7 && pl.hole(k, *p) < -0.8 && pl.basin(k, *p) < -0.8)
-            && pl.levels.iter().all(|l| l.bridges.iter().all(|b| from_line(*p, b.0, b.1) > b.2))
+        (0..=c.top).all(|k| pl.levels[k].out.inside(*p) > 0.7 && pl.hole(k, *p) < -0.8 && pl.basin(k, *p) < -0.8
+            && pl.levels[k].bridges.iter().all(|b| from_line(*p, b.0, b.1) > b.2))
     }) && pl.cores.iter().all(|o| dist2(o.at, c.at) > 13.0)
+}
+
+/// The same stair, up to the highest level where it still finds room, but
+/// never less than up to the level that asked for it.
+fn as_high(pl: &Plan, mut c: Core, least: usize) -> Option<Core> {
+    c.top = least;
+    if !stands(pl, &c) {
+        return None;
+    }
+    while c.top + 1 < pl.levels.len() {
+        c.top += 1;
+        if !stands(pl, &c) {
+            c.top -= 1;
+            break;
+        }
+    }
+    Some(c)
 }
 
 fn stairs(pl: &mut Plan, want: usize, rng: &mut Rng) {
@@ -1372,7 +1413,7 @@ fn stairs(pl: &mut Plan, want: usize, rng: &mut Rng) {
         let mut best: Option<(f64, Core)> = None;
         for _ in 0..500 {
             let at = p2(rng.range(-pl.half, pl.half), rng.range(-pl.half, pl.half));
-            let c = Core { at, turn: lean + rng.below(4) as f64 * PI / 2.0 };
+            let c = Core { at, turn: lean + rng.below(4) as f64 * PI / 2.0, top: pl.levels.len() - 1 };
             if pl.levels[0].out.inside(at) < 3.0 || !stands(pl, &c) {
                 continue;
             }
@@ -1398,7 +1439,7 @@ fn furnish(pl: &mut Plan, k: usize, rng: &mut Rng) {
     let seed = rng.next() % 9000;
     // What has to be joined: the stairs, the halls, and one or two places
     // in the middle where there is no hall.
-    let mut nodes: Vec<V2> = pl.cores.iter().map(|c| c.door()).collect();
+    let mut nodes: Vec<V2> = pl.cores.iter().filter(|c| c.top >= k).map(|c| c.door()).collect();
     let own = nodes.len();
     for h in pl.holes.iter().filter(|h| h.b <= k && k <= h.t) {
         // The point of its gallery nearest to a stair, and one across.
@@ -1411,10 +1452,10 @@ fn furnish(pl: &mut Plan, k: usize, rng: &mut Rng) {
                     r += 0.5;
                 }
                 let q = p2(h.shape.at.x + r * cos(t), h.shape.at.y + r * sin(t));
-                if pl.levels[k].out.inside(q) < 1.5 || pl.core(q) > -0.8 {
+                if pl.levels[k].out.inside(q) < 1.5 || pl.core(k, q) > -0.8 {
                     continue;
                 }
-                let d = pl.cores.iter().enumerate().fold(1.0e9, |v: f64, c| if far && c.0 == 0 { v } else { min(v, dist2(c.1.door(), q)) }) + if far { rng.range(0.0, 14.0) } else { 0.0 };
+                let d = pl.cores.iter().filter(|c| c.top >= k).enumerate().fold(1.0e9, |v: f64, c| if far && c.0 == 0 { v } else { min(v, dist2(c.1.door(), q)) }) + if far { rng.range(0.0, 14.0) } else { 0.0 };
                 if d < best.0 {
                     best = (d, q);
                 }
@@ -1429,7 +1470,7 @@ fn furnish(pl: &mut Plan, k: usize, rng: &mut Rng) {
             let mut best = (3.0, None);
             for _ in 0..60 {
                 let q = p2(rng.range(-pl.half, pl.half), rng.range(-pl.half, pl.half));
-                let r = min(pl.levels[k].out.inside(q), min(-pl.hole(k, q), min(-pl.basin(k, q), -pl.core(q)))) * rng.range(0.6, 1.0);
+                let r = min(pl.levels[k].out.inside(q), min(-pl.hole(k, q), min(-pl.basin(k, q), -pl.core(k, q)))) * rng.range(0.6, 1.0);
                 if r > best.0 {
                     best = (r, Some(q));
                 }
@@ -1469,7 +1510,7 @@ fn furnish(pl: &mut Plan, k: usize, rng: &mut Rng) {
         }
     }
     // The landing before each stair.
-    for c in pl.cores.iter() {
+    for c in pl.cores.iter().filter(|c| c.top >= k) {
         pl.levels[k].paths.push((vec![c.spot(-1.3, -HD - 1.2), c.spot(1.3, -HD - 1.2)], 3.0));
     }
     // On the ground the stairs lead straight out to the street.
@@ -1483,7 +1524,7 @@ fn furnish(pl: &mut Plan, k: usize, rng: &mut Rng) {
                 let mut ok = true;
                 while pl.levels[0].out.inside(p2(d.x + r * cos(t), d.y + r * sin(t))) > 0.0 {
                     let q = p2(d.x + r * cos(t), d.y + r * sin(t));
-                    if pl.core(q) > -1.2 && r > 1.5 || pl.basin(0, q) > -0.6 {
+                    if pl.core(0, q) > -1.2 && r > 1.5 || pl.basin(0, q) > -0.6 {
                         ok = false;
                         break;
                     }
@@ -1652,9 +1693,6 @@ fn posts(pl: &Plan, bay: f64, lean: f64) -> Vec<Post> {
     for i in -m..=m {
         for j in -m..=m {
             let at = turned(p2(i as f64 * bay, j as f64 * bay), lean);
-            if pl.core(at) > -0.5 {
-                continue;
-            }
             let mut load = 0.0;
             // From the top down: what rests on it grows.
             for k in (0..count).rev() {
@@ -1665,6 +1703,10 @@ fn posts(pl: &Plan, bay: f64, lean: f64) -> Vec<Post> {
                 }
                 if load <= 0.0 {
                     continue;
+                }
+                if pl.core(k, at) > -0.5 {
+                    // The walls of the shaft carry it from here down.
+                    break;
                 }
                 let hall = pl.holes.iter().any(|h| h.b <= k && k <= h.t && h.at(k, at) > -0.45);
                 if hall {
@@ -1952,10 +1994,11 @@ fn widest(v: &Vec<V2>, at: V2) -> (f64, V2, V2) {
 
 fn draw_core(m: &mut Model, pl: &Plan, c: &Core, k: usize, col: Mat) {
     let l = &pl.levels[k];
-    let last = k + 1 == pl.levels.len();
+    let last = k == c.top;
+    let roof = k + 1 == pl.levels.len();
     m.frame = Frame { x: c.at.x, y: c.at.y, z: l.z, c: cos(c.turn), s: sin(c.turn) };
     let t = 0.2;
-    let top = l.h - if last { 0.0 } else { SLAB };
+    let top = l.h - if roof { 0.0 } else { SLAB };
     let split = -HW + t + 2.56 + 0.06;
     m.el(Kind::Wall, "stair wall");
     let doors = [(-HW + t + 0.68, -HW + t + 0.68 + 1.2, 2.2), (split + 0.45, HW - t - 0.3, 2.15)];
@@ -2012,7 +2055,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         rounds += 1;
         nets.clear();
         frame = posts(&pl, bay, lean);
-        let mut need: Option<V2> = None;
+        let mut need: Option<(V2, usize)> = None;
         for k in 0..pl.levels.len() {
             let feet: Vec<V2> = frame.iter().filter(|p| p.k == k && !p.open).map(|p| p.at).collect();
             let mut best: Option<(f64, (Net, Vec<Vec<(i32, i32)>>), Vec<(Vec<V2>, f64)>, Vec<(V2, f64)>, f64, f64, Vec<V2>)> = None;
@@ -2038,14 +2081,14 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
             l.long = long;
             l.ways = ways;
             if bad >= reach && need.is_none() {
-                need = Some(net.0.far.1);
+                need = Some((net.0.far.1, k));
             }
             nets.push(net);
             if need.is_some() && rounds < 9 {
                 break;
             }
         }
-        let Some(q) = need else { break };
+        let Some((q, low)) = need else { break };
         if rounds >= 9 {
             break;
         }
@@ -2054,9 +2097,11 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         for _ in 0..1200 {
             let r = 26.0 * root(rng.unit());
             let t = rng.range(0.0, TAU);
-            let c = Core { at: p2(q.x + r * cos(t), q.y + r * sin(t)), turn: lean + rng.below(4) as f64 * PI / 2.0 };
-            if best.map(|b| r < b.0).unwrap_or(true) && stands(&pl, &c) {
-                best = Some((r, c));
+            let c = Core { at: p2(q.x + r * cos(t), q.y + r * sin(t)), turn: lean + rng.below(4) as f64 * PI / 2.0, top: 0 };
+            if best.map(|b| r < b.0).unwrap_or(true) {
+                if let Some(c) = as_high(&pl, c, slides::many(low, 1)) {
+                    best = Some((r, c));
+                }
             }
         }
         if let Some((_, c)) = best {
@@ -2228,7 +2273,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                 let back = p2(p.x - 2.2 * dx / g, p.y - 2.2 * dy / g);
                 let near_post = frame.iter().any(|q| q.k == k && dist2(q.at, back) < 1.7);
                 let near_bridge = pl.levels[k].bridges.iter().any(|b| from_line(p, b.0, b.1) < b.2 / 2.0 + 3.0);
-                if near_post || near_bridge || pl.core(back) > -1.2 || from.iter().any(|q| q.0 == k && dist2(q.1, p) < 5.6) {
+                if near_post || near_bridge || pl.core(k, back) > -1.2 || from.iter().any(|q| q.0 == k && dist2(q.1, p) < 5.6) {
                     continue;
                 }
                 from.push((k, p, head));
@@ -2248,7 +2293,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         let land = |p: V2, r: f64| h.at(h.b, p) > 1.3 + r && water(i, p) < -0.9 - r;
         let most = slides::few(4 + (pl.half / 7.0) as usize, 16);
         for (n, (k, rim, head)) in (0..3).flat_map(|_| from.iter().enumerate()) {
-            if used[n] || rides.len() >= most || searched > 170 {
+            if used[n] || rides.len() >= most || searched > 260 {
                 continue;
             }
             let z = pl.levels[*k].z;
@@ -2438,7 +2483,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
     let mut eyes: Vec<(String, V3, V2)> = Vec::new();
     for k in 0..count {
         let (z, h) = (pl.levels[k].z, pl.levels[k].h);
-        let (net, of) = &nets[k];
+        let (net, of) = &mut nets[k];
         m.storey = k as i32;
         m.storeys.push(Storey { level: z, height: h });
         let (panes, rails, fronts) = (panels(&net.skin, 1.5, false), panels(&net.edges, 1.25, false), panels(&net.fronts, 1.3, true));
@@ -2536,7 +2581,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         }
 
         // The rooms are recorded, so that their doors and ways can be judged.
-        let cap = pl.cores.len() as f64 * 235.0;
+        let cap = pl.cores.iter().filter(|c| c.top >= k).count() as f64 * 235.0;
         let area: f64 = net.rooms.iter().map(|r| r.area).sum::<f64>() + net.way_area + net.hall_area;
         whole_area += area;
         // Nobody is let in for whom the stairs are too narrow.
@@ -2545,7 +2590,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         longest = max(longest, net.far.0);
         lost += net.lost;
         let flat = Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 };
-        let d = pl.cores.first().map(|c| c.door()).unwrap_or(p2(0.0, 0.0));
+        let d = pl.cores.iter().find(|c| c.top >= k).map(|c| c.door()).unwrap_or(p2(0.0, 0.0));
         let way = m.space("corridor and gallery", d.x - 1.0, d.y - 1.0, d.x + 1.0, d.y + 1.0, h - SLAB, load, false);
         let parts = net.parts(&pl, &of);
         m.spaces[way].parts = parts[net.rooms.len()].clone();
@@ -2558,7 +2603,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
             m.spaces[ids[i]].parts = parts[i].clone();
             m.frame = flat;
         }
-        for c in pl.cores.iter() {
+        for c in pl.cores.iter().filter(|c| c.top >= k) {
             m.frame = Frame { x: c.at.x, y: c.at.y, z: 0.0, c: cos(c.turn), s: sin(c.turn) };
             let s = m.space("exit stair", -HW + 0.2, -HD + 0.2, 0.2, HD - 0.2, h - SLAB, 0.0, false);
             m.spaces[s].exit = true;
@@ -2570,6 +2615,24 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
             }
             m.frame = flat;
         }
+        // The walls between rooms run on until they meet the wall of the
+        // corridor or the outer wall.
+        for i in 0..net.walls.len() {
+            for end in 0..2 {
+                let p = if end == 0 { net.walls[i].a } else { net.walls[i].b };
+                let mut best = (0.45, p);
+                for s in panes.iter().chain(fronts.iter()) {
+                    let g = along(s.a, s.b);
+                    let u = limit((p.x - s.a.x) * g.dx + (p.y - s.a.y) * g.dy, 0.0, g.l);
+                    let q = g.flat(u, 0.0);
+                    if dist2(p, q) < best.0 {
+                        best = (dist2(p, q), q);
+                    }
+                }
+                if end == 0 { net.walls[i].a = best.1 } else { net.walls[i].b = best.1 }
+            }
+        }
+        let (net, of) = &nets[k];
         let mut opens: Vec<Vec<V2>> = vec![Vec::new(); net.doors.len()];
         for s in net.walls.iter().chain(fronts.iter()) {
             for (i, d) in net.doors.iter().enumerate() {
@@ -2780,7 +2843,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                 }
             }
         }
-        for c in pl.cores.iter() {
+        for c in pl.cores.iter().filter(|c| c.top >= k) {
             draw_core(m, &pl, c, k, kit[1]);
         }
         // Columns, with a head that spreads the load into the floor above.
@@ -2794,7 +2857,10 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                 // It would stand in the wall: it is a part of the wall there.
                 continue;
             }
-            m.lathe(if p.open { white } else { Mat::Concrete }, p.at.x, p.at.y, &[(r, foot), (r, up - 0.9), (r + 0.7, up)], 18, 0.0, TAU, 1);
+            m.lathe(if p.open { white } else { Mat::Concrete }, p.at.x, p.at.y, &[(r, foot), (r, up - 0.9)], 18, 0.0, TAU, 1);
+            m.el(Kind::Column, "head of a column");
+            m.lathe(if p.open { white } else { Mat::Concrete }, p.at.x, p.at.y, &[(r, up - 0.9), (r + 0.7, up)], 18, 0.0, TAU, 1);
+            m.el(Kind::Column, "column");
             m.drum(kit[(k + 1) % 3], p.at.x, p.at.y, r + 0.02, foot + 0.02, foot + if p.open { 0.1 } else { 1.1 }, 18);
         }
         m.check("struct.slab", bay / (SLAB - 0.04) / 36.0, 1.0, true);

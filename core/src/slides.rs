@@ -1712,6 +1712,7 @@ pub fn cubicles(m: &mut Model, x0: f64, y0: f64, n: usize, deep: f64, z: f64, lk
         m.cube(door, x + 0.06, y0 + ajar * 0.5, z + 0.18, x + w, y0 + 0.04 + ajar * 0.5, z + 1.95);
         m.el(Kind::Furniture, "cubicle bench");
         m.cube(lk.trim, x + 0.1, y0 + deep - 0.46, z + 0.42, x + w - 0.04, y0 + deep - 0.08, z + 0.48);
+        m.cube(lk.trim, x + 0.1, y0 + deep - 0.14, z, x + w - 0.04, y0 + deep - 0.08, z + 0.42);
         m.el(Kind::Partition, "changing cubicles");
         x += w + 0.06;
     }
