@@ -3831,7 +3831,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
 
     // The arcades that halve the span of the wide rooms, and the span every
     // other room answers for.
-    for k in p.cells.iter() {
+    for (ki, k) in p.cells.iter().enumerate() {
         if great(k) {
             // Two rows of piers leave the middle two thirds for the nave.
             let w = min(dist2(k.c[0], k.c[1]), dist2(k.c[0], k.c[3]));
@@ -3865,6 +3865,8 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
             m.block(dress, &l, u - t * 0.72, u + t * 0.72, -t * 0.72, t * 0.72, k.level, k.level + 0.3);
             m.block(dress, &l, u - t * 0.72, u + t * 0.72, -t * 0.72, t * 0.72, k.level + head - 0.3, k.level + head);
         }
+        let feet: Vec<V2> = (0..bays + 1).map(|i| l.flat(limit(l.l * i as f64 / bays as f64, t / 2.0, l.l - t / 2.0), 0.0)).collect();
+        underpin(m, p, ki, &feet, t / 2.0);
         // The arches between them, and the wall they carry.
         m.el(Kind::Vault, "arcade");
         for i in 0..bays {
@@ -4362,6 +4364,36 @@ fn square(c: &[V2; 4]) -> Option<[f64; 4]> {
     best
 }
 
+/// Piers need piers under them. Every room below that a pier comes down in
+/// carries it on, but never in front of a door: there the fault stays open
+/// for the structure to report.
+fn underpin(m: &mut Model, p: &Plan, i: usize, feet: &[V2], half: f64) {
+    let was = m.storey;
+    let k = &p.cells[i];
+    for (j, c) in p.cells.iter().enumerate() {
+        if j == i || c.level > k.level - 1.0 || c.name == TURRET {
+            continue;
+        }
+        let (_, _, dress) = stone_of(c.era, &p.pick);
+        let d = way(c.c[0], c.c[1]);
+        for f in feet {
+            if in_quad(&c.c, *f) < 0.25 || p.links.iter().any(|g| (g.a == j || g.b == j) && dist2(g.at, *f) < g.w / 2.0 + half + 0.2) {
+                continue;
+            }
+            m.storey = c.storey as i32;
+            m.stand_on(c.level);
+            m.el(Kind::Column, "undercroft pier");
+            let l = along(step(*f, d, -half), step(*f, d, half));
+            let top = c.level + c.clear;
+            m.block(dress, &l, 0.0, half * 2.0, -half, half, c.level, top);
+            m.block(dress, &l, -0.08, half * 2.0 + 0.08, -half - 0.08, half + 0.08, c.level, c.level + 0.25);
+            m.block(dress, &l, -0.1, half * 2.0 + 0.1, -half - 0.1, half + 0.1, top - 0.3, top);
+        }
+    }
+    m.storey = was;
+    m.stand_on(k.level);
+}
+
 fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, rng: &mut Rng) {
     let k = &p.cells[i];
     let r = match square(&k.c) {
@@ -4426,6 +4458,13 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, rng: &mut Rng
         };
         let done = if tall { grand::dress(m, &g, rng) } else { grand::state(m, &g, rng) };
         if done {
+            if tall {
+                let (feet, half) = grand::feet(&g);
+                let up = p2(-dir.y, dir.x);
+                let feet: Vec<V2> = feet.iter().map(|f| step(step(a, dir, f.x), up, f.y)).collect();
+                m.frame = keep;
+                underpin(m, p, i, &feet, half * 1.25);
+            }
             m.frame = keep;
             return;
         }

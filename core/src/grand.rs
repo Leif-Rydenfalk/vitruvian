@@ -55,10 +55,10 @@ impl Skin {
 
 pub fn skin(mood: Mood) -> Skin {
     match mood {
-        Mood::White => Skin { mood, wall: Mat::Whitewash, trim: Mat::Marble, web: Mat::Whitewash, metal: Mat::Gold, floor: Mat::Marble, inlay: Mat::Brick, cloth: Mat::RedPaint, round: true },
+        Mood::White => Skin { mood, wall: Mat::Whitewash, trim: Mat::Marble, web: Mat::Whitewash, metal: Mat::Gold, floor: Mat::Marble, inlay: Mat::WetStone, cloth: Mat::RedPaint, round: true },
         Mood::Night => Skin { mood, wall: Mat::Granite, trim: Mat::WetStone, web: Mat::WetStone, metal: Mat::DarkMetal, floor: Mat::WetStone, inlay: Mat::Granite, cloth: Mat::RedPaint, round: false },
-        Mood::Mountain => Skin { mood, wall: Mat::Stone, trim: Mat::Granite, web: Mat::Stone, metal: Mat::Gold, floor: Mat::Granite, inlay: Mat::Bronze, cloth: Mat::SignBlue, round: false },
-        Mood::Golden => Skin { mood, wall: Mat::Limestone, trim: Mat::Limestone, web: Mat::Plaster, metal: Mat::Gold, floor: Mat::Limestone, inlay: Mat::Granite, cloth: Mat::RedPaint, round: false },
+        Mood::Mountain => Skin { mood, wall: Mat::Stone, trim: Mat::Granite, web: Mat::Stone, metal: Mat::Gold, floor: Mat::WetStone, inlay: Mat::Bronze, cloth: Mat::SignBlue, round: false },
+        Mood::Golden => Skin { mood, wall: Mat::Limestone, trim: Mat::Limestone, web: Mat::Plaster, metal: Mat::Gold, floor: Mat::WetStone, inlay: Mat::Limestone, cloth: Mat::RedPaint, round: false },
     }
 }
 
@@ -172,6 +172,51 @@ fn axes(g: &Great, q: u8, o: V2) -> Axes {
     }
 }
 
+/// Which way the room looks, and the corner its own axes start from.
+fn turned(g: &Great) -> (u8, V2) {
+    let (rw, rd) = (g.r[2] - g.r[0], g.r[3] - g.r[1]);
+    // The way in is at the end nearest the doors.
+    let along_x = rw >= rd;
+    let mut lean = 0.0;
+    for (p, _) in g.doors.iter() {
+        lean += if along_x { p.x - (g.r[0] + g.r[2]) / 2.0 } else { p.y - (g.r[1] + g.r[3]) / 2.0 };
+    }
+    match (along_x, lean <= 0.0) {
+        (true, true) => (0u8, p2(g.r[0], g.r[1])),
+        (true, false) => (2, p2(g.r[2], g.r[3])),
+        (false, true) => (1, p2(g.r[2], g.r[1])),
+        (false, false) => (3, p2(g.r[0], g.r[3])),
+    }
+}
+
+/// The half width of a pier in a room this high.
+fn stout(h: f64) -> f64 {
+    limit(h * 0.034, 0.22, 0.36)
+}
+
+/// Where the piers of a great room come down, in the axes the room is given
+/// in, so that the rooms under it can carry them to the ground.
+pub fn feet(g: &Great) -> (Vec<V2>, f64) {
+    let (q, o) = turned(g);
+    let a = axes(g, q, o);
+    let r = stout(a.h);
+    let mut out = Vec::new();
+    if a.aisle > 1.0 {
+        for i in 0..a.bays + 1 {
+            let x = limit(i as f64 * a.bay(), r * 1.3, a.l - r * 1.3);
+            for y in [a.aisle, a.w - a.aisle] {
+                out.push(match q {
+                    0 => p2(o.x + x, o.y + y),
+                    1 => p2(o.x - y, o.y + x),
+                    2 => p2(o.x - x, o.y - y),
+                    _ => p2(o.x + y, o.y - x),
+                });
+            }
+        }
+    }
+    (out, r)
+}
+
 /// Draws the whole room. Returns false, having drawn nothing, where the room
 /// is too small for the rules to mean anything.
 pub fn dress(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
@@ -179,18 +224,7 @@ pub fn dress(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
     if min(rw, rd) < 4.6 || max(rw, rd) < 5.6 || g.h < 5.0 {
         return false;
     }
-    // The way in is at the end nearest the doors.
-    let along_x = rw >= rd;
-    let mut lean = 0.0;
-    for (p, _) in g.doors.iter() {
-        lean += if along_x { p.x - (g.r[0] + g.r[2]) / 2.0 } else { p.y - (g.r[1] + g.r[3]) / 2.0 };
-    }
-    let (q, o) = match (along_x, lean <= 0.0) {
-        (true, true) => (0u8, p2(g.r[0], g.r[1])),
-        (true, false) => (2, p2(g.r[2], g.r[3])),
-        (false, true) => (1, p2(g.r[2], g.r[1])),
-        (false, false) => (3, p2(g.r[0], g.r[3])),
-    };
+    let (q, o) = turned(g);
     let a = axes(g, q, o);
     let was = (m.frame, m.tint);
     m.seat(o.x, o.y, g.z, q);
@@ -467,7 +501,7 @@ fn vaults(m: &mut Model, a: &Axes, s: &Skin) {
 
 fn piers(m: &mut Model, a: &Axes, s: &Skin) {
     let kit = kit_of(s);
-    let r = limit(a.h * 0.034, 0.22, 0.36);
+    let r = stout(a.h);
     for i in 0..a.bays + 1 {
         let x = limit(i as f64 * a.bay(), r * 1.3, a.l - r * 1.3);
         let mut rows = vec![a.aisle, a.w - a.aisle];
