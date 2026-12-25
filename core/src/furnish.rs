@@ -2355,7 +2355,11 @@ fn lights(m: &mut Model, name: &str, room: &Room, f: &Feel, s: &decor::Scheme, p
     } else {
         (2, 2)
     };
-    for i in 0..nx {
+    // A kitchen or a stable of an older time is lit by torches on its walls and
+    // has no crown of candles, unless it has no wall to put a torch on.
+    let torches = olden(room.look) && s.use_ == decor::SERVICE && room.h > 2.4 && p.can(m, 2)
+        && (0..4).any(|q| !room.out[q] && decor::spans(room, q, 0.3).iter().any(|(a, b)| b - a >= 2.6));
+    for i in 0..if torches { 0 } else { nx } {
         for j in 0..ny {
             let x = lerp(r[0] + rw / (nx as f64 * 2.0), r[2] - rw / (nx as f64 * 2.0), if nx == 1 { 0.5 } else { i as f64 / (nx - 1) as f64 });
             let y = lerp(r[1] + rd / (ny as f64 * 2.0), r[3] - rd / (ny as f64 * 2.0), if ny == 1 { 0.5 } else { j as f64 / (ny - 1) as f64 });
@@ -3250,6 +3254,24 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
             m.check("furnish.route", 1.02, 0.3, false);
             by_wall!(m, room, z, 1.5, 0.35, 0.55, true, Side::Corner, shelves(m, 1.5, min(h - 0.4, 2.1), f, look, rng));
         }
+        "dormitory" | "infirmary" if olden(look) => {
+            // Beds with their heads to the walls, wherever a wall is free, a
+            // chest at the side of each, and a table to sit at if there is room.
+            for _ in 0..max(1.0, (area / 5.5).floor()) as usize {
+                let at = by_wall!(m, room, z, 1.7, 2.2, 0.5, false, Side::Corner, {
+                    let fr = m.seat(0.04, 0.0, 0.0, 0);
+                    bed(m, 1.0, f, look, 0.1, h, rng);
+                    m.frame = fr;
+                    m.el(Kind::Furniture, "locker");
+                    m.cube(f.wood, 1.14, 0.06, 0.0, 1.64, 0.5, 0.46);
+                    m.cube(f.metal, 1.36, 0.5, 0.26, 1.42, 0.514, 0.38);
+                });
+                if at.is_none() {
+                    break;
+                }
+            }
+            by_wall!(m, room, z, 0.9, 0.5, 0.5, true, Side::Corner, vanity(m, 0.9, f, rng));
+        }
         "ward" | "dormitory" | "treatment room" | "infirmary" => {
             // Beds along the wall, a locker beside each and a curtain between.
             let along_x = rw >= rd;
@@ -3271,8 +3293,7 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
                 m.cube(if modernish(look) { Mat::Whitewash } else { f.wood }, 0.0, 0.0, 0.0, 0.44, 0.44, 0.74);
                 m.cube(f.metal, 0.08, 0.44, 0.5, 0.36, 0.456, 0.54);
                 decor::vessel(m, 0.22, 0.22, 0.74, 0.14, 2, Mat::Glass);
-                // The track is measured from the room and not from the bed, and
-                // a dormitory of an older time has none.
+                // The track is measured from the room and not from the bed.
                 m.frame = fr;
                 if h > 2.4 && modernish(look) {
                     m.el(Kind::Furniture, "curtain track");
