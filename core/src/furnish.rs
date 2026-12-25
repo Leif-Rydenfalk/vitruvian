@@ -672,7 +672,6 @@ pub fn bed(m: &mut Model, w: f64, f: &Feel, look: Look, rich: f64, head: f64, rn
                 m.cube(wood, x - 0.05, y - 0.05, 0.0, x + 0.05, y + 0.05, top);
             }
         }
-        m.el(Kind::Furniture, "tester");
         m.cube(wood, -0.02, -0.02, top, w + 0.02, l + 0.02, top + 0.09);
         m.cube(f.cloth, 0.0, 0.0, top - 0.02, w, l, top);
         // The valance, pleated.
@@ -682,12 +681,10 @@ pub fn bed(m: &mut Model, w: f64, f: &Feel, look: Look, rich: f64, head: f64, rn
         for (a, b) in [(p3(-0.01, l, top - 0.24), p3(-0.01, 0.0, top - 0.24)), (p3(w + 0.01, 0.0, top - 0.24), p3(w + 0.01, l, top - 0.24))] {
             drape(m, f.cloth, a, b, 0.24, 5, 0.022);
         }
-        m.el(Kind::Furniture, "bed curtains");
         for x in [0.02, w - 0.02] {
             drape(m, f.cloth, p3(x, 0.05, base * 0.2), p3(x, 0.62, base * 0.2), top - 0.3, 4, 0.04);
             drape(m, f.cloth, p3(x, l - 0.6, base * 0.2), p3(x, l - 0.06, base * 0.2), top - 0.3, 4, 0.04);
         }
-        m.el(Kind::Furniture, "bed");
     }
     // Mattress, bedding and pillows.
     let mat_top = base + 0.24;

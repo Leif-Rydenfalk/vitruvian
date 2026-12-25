@@ -291,7 +291,7 @@ pub fn special(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::
                 at_wall!(m, room, z, min(2.2, max(rw, rd) - 0.6), 0.2, 0.55, true, Side::Corner, weapon_rack(m, min(2.2, max(rw, rd) - 0.6), f, rng));
             }
             for _ in 0..3 {
-                at_wall!(m, room, z, 0.55, 0.5, 0.5, false, Side::Corner, armour(m, 0.28, 0.25, 0.0, f.metal));
+                at_wall!(m, room, z, 0.78, 0.5, 0.5, false, Side::Corner, armour(m, 0.39, 0.25, 0.0, f.metal));
             }
             at_wall!(m, room, z, 1.8, 0.8, 0.7, false, Side::Middle, {
                 m.el(Kind::Furniture, "armourer's bench");

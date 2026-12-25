@@ -58,6 +58,9 @@ pub struct Shell {
     /// The door from open air: its storey, where it stands along the south
     /// wall, and its width.
     pub door: (usize, f64, f64),
+    /// The middle of a second stair along the south wall, if the house has
+    /// one. The service passage behind it has its own door in the north wall.
+    pub back: Option<f64>,
 }
 
 const TOWER: [&[&str]; 4] = [
@@ -182,6 +185,39 @@ pub fn stair_hole(r: &[f64; 4], door: f64, floors: usize) -> Vec<[f64; 4]> {
     vec![[x - 1.27, r[3] - CELL / 2.0 - 1.27, x + 1.27, r[3] - CELL / 2.0 + 1.27]]
 }
 
+/// Where a great house has its second stair: between two rooms of its smaller
+/// side, clear of towers on the corners. A floor for more than 49 people needs
+/// two ways out, and the first stair ends in the hall, so this one leads
+/// through a passage of its own to a door in the north wall.
+pub fn service(s: &Shell, use_: Use) -> Option<f64> {
+    let (r, dx) = (s.r, s.door.1);
+    let (w, d) = (r[2] - r[0], r[3] - r[1]);
+    if use_ != Use::State || s.floors.len() < 3 || !wide(&r, dx) || w * d < 700.0 {
+        return None;
+    }
+    let half = CELL / 2.0 + PART;
+    let side = if dx - r[0] > r[2] - dx { 1.0 } else { -1.0 };
+    // A tower on the corner takes up to a third of the half width.
+    let far = w * 0.32 - half;
+    let near = PASS + PART + 3.0 + half;
+    if far < near {
+        return None;
+    }
+    let want = dx + side * (near + far) / 2.0;
+    let x = between(s, want - half + PART / 2.0, min(1.0, (far - near) / 2.0));
+    Some(x + half - PART / 2.0)
+}
+
+/// The holes for both stairs.
+pub fn holes(r: &[f64; 4], door: f64, floors: usize, back: Option<f64>) -> Vec<[f64; 4]> {
+    let mut out = stair_hole(r, door, floors);
+    if let Some(x) = back {
+        let y = r[1] + CELL / 2.0;
+        out.push([x - 1.27, y - 1.27, x + 1.27, y + 1.27]);
+    }
+    out
+}
+
 /// True where there is room for a passage with rooms on both sides.
 fn wide(r: &[f64; 4], door: f64) -> bool {
     door - r[0] > PASS + PART + 2.4 && r[2] - door > PASS + PART + 2.4 && r[3] - r[1] > CELL + PART + 1.5
@@ -213,12 +249,15 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
     let split = use_ != Use::Chapel && wide(&r, dx);
     let mut cells: Vec<Cell> = Vec::new();
     let mut stairs: Vec<usize> = Vec::new();
+    let mut backs: Vec<usize> = Vec::new();
     // Columns on each side of the passage and rows from front to back.
     let rows = if split { max(1.0, ceil(d / 9.5)) as usize } else { 1 };
     let mut cols: [Vec<(f64, f64)>; 2] = [Vec::new(), Vec::new()];
+    let big = if dx - r[0] > r[2] - dx { 0 } else { 1 };
+    // Between which two columns of the smaller side the second stair stands.
+    let mut gap = 0;
     if split {
-        for side in 0..2 {
-            let (a, b) = if side == 0 { (r[0], dx - PASS - PART) } else { (dx + PASS + PART, r[2]) };
+        let fill = |a: f64, b: f64| -> Vec<(f64, f64)> {
             // No wider than a floor of joists reaches; a house of state has the
             // money for wider rooms.
             let k = max(1.0, ceil((b - a + PART) / if use_ == Use::State { 7.0 } else { 5.4 })) as usize;
@@ -227,11 +266,25 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
                 cuts.push(between(s, lerp(a, b, i as f64 / k as f64), 0.5));
             }
             cuts.push(b + PART / 2.0);
-            for i in 0..k {
-                cols[side].push((cuts[i] + PART / 2.0, cuts[i + 1] - PART / 2.0));
-            }
+            (0..k).map(|i| (cuts[i] + PART / 2.0, cuts[i + 1] - PART / 2.0)).collect()
+        };
+        for side in 0..2 {
+            let (a, b) = if side == 0 { (r[0], dx - PASS - PART) } else { (dx + PASS + PART, r[2]) };
+            let mut parts = match s.back {
+                Some(x) if side != big => vec![fill(a, x - CELL / 2.0 - PART), fill(x + CELL / 2.0 + PART, b)],
+                _ => vec![fill(a, b)],
+            };
             if side == 0 {
-                cols[side].reverse();
+                parts.reverse();
+                for p in parts.iter_mut() {
+                    p.reverse();
+                }
+            }
+            if parts.len() > 1 {
+                gap = parts[0].len();
+            }
+            for p in parts.iter() {
+                cols[side].extend(p.iter().cloned());
             }
         }
     }
@@ -241,7 +294,6 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
     };
     // The hall takes the whole of the larger side of its floor. The walls of
     // the rooms above it are timber, since no stone wall stands below them.
-    let big = if dx - r[0] > r[2] - dx { 0 } else { 1 };
     let span = {
         let c = &cols[big];
         if c.is_empty() { (r[0], r[2]) } else { (min(c[0].0, c[c.len() - 1].0), max(c[0].1, c[c.len() - 1].1)) }
@@ -350,7 +402,7 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
         order.insert(0, i);
         let mut used = vec![0usize; list.len()];
         for (x, i) in order.iter().enumerate() {
-                let light = x == 0 || fit(&cells[*i]);
+            let light = x == 0 || fit(&cells[*i]);
             // The purpose used least so far, the earliest on the list first.
             let mut best = (usize::MAX, 0);
             for (y, name) in list.iter().enumerate() {
@@ -432,6 +484,45 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
             // Walls across, with a door in every row from room to room.
             for i in 1..cols[side].len() {
                 let (a, b) = (cols[side][i - 1], cols[side][i]);
+                if let (Some(mid), true) = (s.back, side != big && i == gap) {
+                    // The second stair to the south and its passage north of
+                    // it, with a door from every room on either side.
+                    let (x0, x1, y0) = (mid - CELL / 2.0, mid + CELL / 2.0, r[1] + CELL);
+                    let way = m.space("service passage", x0, y0 + PART, x1, r[3], fl.h, 0.0, false);
+                    m.spaces[way].glazing = lights(s, fl, &[x0, y0 + PART, x1, r[3]]).1;
+                    let st = m.space("service stair", x0, r[1], x1, y0, fl.h, 0.0, false);
+                    m.spaces[st].exit = true;
+                    m.wall(Kind::Partition, s.wall, p2(x0, y0 + PART / 2.0), p2(x1, y0 + PART / 2.0), fl.z, high, PART, &[door(CELL / 2.0, 0.95, 2.1)]);
+                    m.link(way, st, mid, y0 + PART / 2.0, 0.95);
+                    if let Some(low) = backs.last() {
+                        m.link(*low, st, mid, r[1] + CELL / 2.0, 0.95);
+                    }
+                    backs.push(st);
+                    if f == 0 {
+                        m.link(way, OUTSIDE, mid, r[3] + 0.45, 1.1);
+                    }
+                    for (x, near) in [(x0 - PART / 2.0, side == 1), (x1 + PART / 2.0, side == 0)] {
+                        let col = if near { i - 1 } else { i };
+                        let mut o = Vec::new();
+                        for j in 0..rows {
+                            let y = row(j);
+                            let v = max(lerp(y.0, y.1, 0.3), y0 + PART + 0.65);
+                            if v > y.1 - 0.65 {
+                                continue;
+                            }
+                            o.push(door(v - r[1], 0.95, 2.1));
+                            for c in cells[first..].iter_mut() {
+                                if c.at == (col, side, j) {
+                                    m.link(way, c.id, x, v, 0.95);
+                                    let edge = if max(c.r[0] - x, x - c.r[0]) < PART { c.r[0] } else { c.r[2] };
+                                    c.ways.push((true, edge, v, 0.95));
+                                }
+                            }
+                        }
+                        m.wall(Kind::Partition, s.wall, p2(x, r[1]), p2(x, r[3]), fl.z, high, PART, &o);
+                    }
+                    continue;
+                }
                 let x = if side == 0 { (a.0 + b.1) / 2.0 } else { (a.1 + b.0) / 2.0 };
                 let mut o = Vec::new();
                 for j in 0..rows {
@@ -470,7 +561,10 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
     }
     if n > 1 {
         let x = if split { dx } else { r[2] - CELL / 2.0 };
-        climb(m, s, p2(x, r[3] - CELL / 2.0));
+        climb(m, s, p2(x, r[3] - CELL / 2.0), -PI / 2.0);
+        if let (Some(x), true) = (s.back, split) {
+            climb(m, s, p2(x, r[1] + CELL / 2.0), PI / 2.0);
+        }
     }
     for c in cells.iter() {
         let fl = &s.floors[c.f];
@@ -555,7 +649,8 @@ fn arcade(m: &mut Model, s: &Shell, room: &mut Room, r: &[f64; 4], under: &Vec<f
 
 /// One newel stair from the first floor to the last. Every floor is a whole
 /// number of turns above the one below, so each landing faces the door.
-fn climb(m: &mut Model, s: &Shell, at: V2) {
+/// `face` is the way to the doors at its head and foot.
+fn climb(m: &mut Model, s: &Shell, at: V2, face: f64) {
     let r = 1.25;
     m.storey = 0;
     m.check("castle.newel", 2.0 * r, 2.6, true);
@@ -568,9 +663,9 @@ fn climb(m: &mut Model, s: &Shell, at: V2) {
         let (n, rise) = crate::rules::risers(z1 - z0, 0.2);
         let turns = max(1.0, (n as f64 / 15.0 + 0.5).floor());
         let step = turns * TAU / n as f64;
-        // The step at the level of each floor faces the door, to the south.
+        // The step at the level of each floor faces the door.
         for i in 1..n + 1 {
-            let a = -PI / 2.0 - i as f64 * step;
+            let a = face - i as f64 * step;
             let z = z0 + i as f64 * rise;
             let (p, q) = (a - step * 0.55, a + step * 0.55);
             let c = [p2(at.x + 0.1 * cos(p), at.y + 0.1 * sin(p)), p2(at.x + r * cos(p), at.y + r * sin(p)), p2(at.x + r * cos(q), at.y + r * sin(q)), p2(at.x + 0.1 * cos(q), at.y + 0.1 * sin(q))];

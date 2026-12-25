@@ -1,16 +1,20 @@
 //! Castles by their rooms: how many, what they are for, what stands in them,
 //! and every fault the inspector finds, with nothing left out.
-//! `keeps 6` builds six seeds of every kind of castle.
+//! `keeps 6` builds six seeds of every kind of castle, `keeps 6 houses` six of
+//! every medieval house and burg.
 use std::collections::BTreeMap;
 use vitruvian::{catalogue, inspect, model::Kind, rules};
 
 const KINDS: [&str; 8] = ["keep", "castle-hill", "castle-moat", "castle-ridge", "chateau", "castle-japan", "abbey-mount", "walled-city"];
 
+const HOUSES: [&str; 5] = ["hall-house", "byre-house", "burgess-house", "longhouse", "castle-grown"];
+
 fn main() {
+    let kinds: &[&str] = if std::env::args().nth(2).is_some_and(|a| a == "houses") { &HOUSES } else { &KINDS };
     let seeds: u32 = std::env::args().nth(1).and_then(|a| a.parse().ok()).unwrap_or(4);
     let mut all: BTreeMap<String, usize> = BTreeMap::new();
     let mut causes: BTreeMap<String, usize> = BTreeMap::new();
-    for kind in KINDS {
+    for kind in kinds.iter() {
         for seed in 1..=seeds {
             let start = std::time::Instant::now();
             let m = catalogue::build(&catalogue::parse(&format!("kind={kind};seed={seed}"))).expect("known type");
@@ -50,7 +54,7 @@ fn main() {
             }
         }
     }
-    println!("\nCastles with each failure, of {}:", KINDS.len() * seeds as usize);
+    println!("\nCastles with each failure, of {}:", kinds.len() * seeds as usize);
     for (k, n) in all {
         println!("  {n:>3} {k}");
     }

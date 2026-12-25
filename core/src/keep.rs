@@ -1897,21 +1897,35 @@ fn block(m: &mut Model, k: &Look, use_: Use, w: f64, d: f64, foot: f64, n: usize
     let old = m.tint;
     m.tint = rng.range(-25.0, 25.0) as i8;
     let clear = [-w / 2.0 + t, -d / 2.0 + t, w / 2.0 - t, d / 2.0 - t];
-    let hole = lodge::stair_hole(&clear, 0.0, n);
+    // The openings come first, since the walls inside keep clear of them.
     let mut floors = Vec::new();
+    for f in 0..n {
+        let sort = if f == 0 { sorts[0] } else if f + 1 == n { sorts[2] } else { sorts[1] };
+        let mut lit = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
+        for i in 0..4 {
+            lit[i] = openings(k, along(c[i], c[(i + 1) % 4]).l, sh, sort, i == 0 && f == 0);
+        }
+        floors.push(lodge::Floor { z: f as f64 * sh + 0.02, h: sh - if f + 1 == n { 0.42 } else { 0.27 }, lit });
+    }
+    let gate = floors[0].lit[0].iter().find(|o| o.fill == Fill::Door).map(|o| o.w).unwrap_or(1.6);
+    let mut inner = lodge::Shell { r: clear, c: [-x, -y, x, y], floors, wall: k.stone, trim: k.trim, door: (0, 0.0, gate), back: None };
+    inner.back = lodge::service(&inner, use_);
+    if let Some(at) = inner.back {
+        // The second stair's own door to the open, in the north wall.
+        let old = std::mem::take(&mut inner.floors[0].lit[2]);
+        inner.floors[0].lit[2] = pierced(old, x - at, 1.1, min(sh - 0.6, 2.5), arch(k));
+    }
+    let hole = lodge::holes(&clear, 0.0, n, inner.back);
     m.el(Kind::Footing, "plinth");
     q.loft(m, if k.stone == Mat::Whitewash { Mat::Stone } else { k.stone }, &[(0.35, 1.0, foot), (0.12, 1.0, 0.45), (0.0, 1.0, 0.6)]);
     for f in 0..n {
         let z = f as f64 * sh;
         let sort = if f == 0 { sorts[0] } else if f + 1 == n { sorts[2] } else { sorts[1] };
-        let mut lit = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
         m.storey = f as i32;
         m.stand_on(z);
         for i in 0..4 {
-            lit[i] = openings(k, along(c[i], c[(i + 1) % 4]).l, sh, sort, i == 0 && f == 0);
-            storey_of(m, k, c[i], c[(i + 1) % 4], z, sh, t, sort, &lit[i]);
+            storey_of(m, k, c[i], c[(i + 1) % 4], z, sh, t, sort, &inner.floors[f].lit[i]);
         }
-        floors.push(lodge::Floor { z: z + 0.02, h: sh - if f + 1 == n { 0.42 } else { 0.27 }, lit });
         if k.near {
             m.el(Kind::Slab, "floor");
             lodge::floor(m, if f == 0 { Mat::FloorStone } else { Mat::FloorWood }, [-x, -y, x, y], z - 0.25, z + 0.02, if f == 0 { &[][..] } else { &hole[..] });
@@ -1947,9 +1961,8 @@ fn block(m: &mut Model, k: &Look, use_: Use, w: f64, d: f64, foot: f64, n: usize
     m.el(Kind::Ornament, "cornice");
     q.loft(m, k.trim, &[(0.0, 1.0, h - 0.4), (0.1, 1.0, h - 0.3), (0.12, 1.0, h - 0.15), (0.32, 1.0, h), (0.32, 1.0, h + 0.1), (-0.6, 1.0, h + 0.12)]);
     m.tint = old;
-    let gate = floors[0].lit[0].iter().find(|o| o.fill == Fill::Door).map(|o| o.w).unwrap_or(1.6);
     let worth = match use_ { Use::State => 1.0, Use::Hall => 0.7, _ => 0.35 };
-    lodge::lodge(m, &lodge::Shell { r: clear, c: [-x, -y, x, y], floors, wall: k.stone, trim: k.trim, door: (0, 0.0, gate) }, use_, fit(k), worth);
+    lodge::lodge(m, &inner, use_, fit(k), worth);
     h
 }
 
@@ -2280,7 +2293,7 @@ fn main(m: &mut Model, k: &Look, sort: usize, s: f64, n: usize, foot: f64, rng: 
                 m.block(k.trim, &l, e, e + 0.25, 0.0, 0.3, way_in as f64 * sh, way_in as f64 * sh + 3.1);
             }
             m.block(k.trim, &l, -1.0, 1.0, 0.0, 0.3, way_in as f64 * sh + 2.7, way_in as f64 * sh + 3.1);
-            lodge::lodge(m, &lodge::Shell { r: clear, c: [-s + 1.2, -d + 1.2, s - 1.2, d - 1.2], floors, wall: k.stone, trim: k.trim, door: (way_in, enter, 1.4) }, Use::Tower, fit(k), 0.6);
+            lodge::lodge(m, &lodge::Shell { r: clear, c: [-s + 1.2, -d + 1.2, s - 1.2, d - 1.2], floors, wall: k.stone, trim: k.trim, door: (way_in, enter, 1.4), back: None }, Use::Tower, fit(k), 0.6);
             let t = crown(m, &keep, k.crown % 2, &q, h, rng);
             let roof_ = roof_over(m, k, s * 1.3, d * 1.3, h + 0.4, rng);
             let mut best = max(t, roof_);
@@ -2788,7 +2801,7 @@ fn chapel(m: &mut Model, k: &Look, w: f64, d: f64, foot: f64, h: f64, rng: &mut 
     lodge::lodge(m, &lodge::Shell {
         r: [-x + 0.9, y0 + 0.9, x - 0.9, y1], c: [-x + 0.45, y0 + 0.45, x - 0.45, y1],
         floors: vec![lodge::Floor { z: 0.02, h: h - 0.3, lit: [Vec::new(), side.clone(), Vec::new(), side] }],
-        wall: k.stone, trim: k.trim, door: (0, 0.0, min(2.6, (w - 0.9) * 0.4)),
+        wall: k.stone, trim: k.trim, door: (0, 0.0, min(2.6, (w - 0.9) * 0.4)), back: None,
     }, Use::Chapel, fit(k), 0.8);
     // The apse, as half of a ten-sided ring.
     let r = x - 0.45;
@@ -3256,6 +3269,7 @@ fn raise(m: &mut Model, k: &Look, l: &Land, sort: usize, x: f64, y: f64, a: f64,
     let f = m.frame;
     m.frame = turned(f, x, y, floor, cos(a), sin(a));
     let from = m.plan.len();
+    let rooms = m.spaces.len();
     let t = main(m, k, sort, s, n, foot - floor, rng);
     let foot = match sort {
         0 if n > 1 => {
@@ -3268,6 +3282,15 @@ fn raise(m: &mut Model, k: &Look, l: &Land, sort: usize, x: f64, y: f64, a: f64,
         7 => Some((p2(0.0, -s * 0.85), (0.0, -1.0))),
         _ => None,
     };
+    if sort == 7 {
+        // The door of the second stair has its own steps down.
+        if let Some(q) = m.spaces[rooms..].iter().find(|q| q.name == "service passage") {
+            let c = p2((q.corners[0].x + q.corners[2].x) / 2.0, (q.corners[0].y + q.corners[2].y) / 2.0);
+            let (o, u) = (m.world(p2(0.0, 0.0)), m.world(p2(1.0, 0.0)));
+            let across = (c.x - o.x) * (u.x - o.x) + (c.y - o.y) * (u.y - o.y);
+            l.steps.borrow_mut().push(Steps { frame: m.frame, at: (x, y, a, floor), from: p2(across, s * 0.85), way: (0.0, 1.0), own: (from, m.plan.len()) });
+        }
+    }
     if let Some((at, way)) = foot {
         l.steps.borrow_mut().push(Steps { frame: m.frame, at: (x, y, a, floor), from: at, way, own: (from, m.plan.len()) });
     }

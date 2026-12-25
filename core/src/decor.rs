@@ -1394,6 +1394,11 @@ pub fn curtains(m: &mut Model, room: &Room, s: &Scheme, rng: &mut Rng) {
             }
         }
         for (a, b, foot) in runs.iter() {
+            // The cloth ends before the walls that meet this one.
+            let (a, b) = (&max(*a, 0.2), &min(*b, l.l - 0.2));
+            if b - a < 0.5 {
+                continue;
+            }
             let head = min(top - 0.12, room.z + 2.9);
             if head - foot < 0.8 {
                 continue;
