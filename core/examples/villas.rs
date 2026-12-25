@@ -41,6 +41,9 @@ fn main() {
                 }
                 catalogue::inspected(&mut m);
                 let r = vitruvian::inspect::inspect(&m);
+                for t in fact_of(&m, "Would somebody want it").split("; not: ").skip(1) {
+                    all.entry(format!("wanted {t}")).or_default().push(format!("{seed}"));
+                }
                 for t in vitruvian::inspect::TESTS {
                     if r.state(t.id) == vitruvian::inspect::FAILED {
                         said.push(format!("[{}]", t.id));
@@ -50,7 +53,7 @@ fn main() {
                 let fact = |n: &str| m.facts.iter().find(|f| f.0 == n).map(|f| f.1.clone()).unwrap_or_default();
                 let idea = format!("{} + {} / {} / {} / {}", fact("Idea"), fact("Second idea"), fact("Storeys"), fact("Edge"), fact("Roof"));
                 let found: Vec<String> = r.findings.iter().filter(|f| f.severity != vitruvian::inspect::NOTE).take(6).map(|f| format!("{}: {}", f.id, f.text)).collect();
-                lines.lock().unwrap().insert(seed, format!("{seed}: {idea} | {} triangles, {ms} ms | {} | {} | {}", m.triangles(), said.join(", "), fact("Structure unsolved").chars().take(300).collect::<String>(), found.join(" ;; ").chars().take(700).collect::<String>()));
+                lines.lock().unwrap().insert(seed, format!("{seed}: {idea} | {} triangles, {ms} ms | {} | {} | {}", m.triangles(), said.join(", "), (fact("Would somebody want it") + " " + &fact("Structure unsolved")).chars().take(300).collect::<String>(), found.join(" ;; ").chars().take(700).collect::<String>()));
             });
         }
     });
@@ -61,4 +64,8 @@ fn main() {
     for (k, v) in all.lock().unwrap().iter() {
         println!("{k}: {} ({})", v.len(), v.iter().take(12).cloned().collect::<Vec<_>>().join(" "));
     }
+}
+
+fn fact_of(m: &vitruvian::model::Model, n: &str) -> String {
+    m.facts.iter().find(|f| f.0 == n).map(|f| f.1.clone()).unwrap_or_default()
 }

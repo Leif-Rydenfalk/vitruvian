@@ -78,6 +78,9 @@ pub enum Force {
     Law,
     /// The plan is drawn so that it holds.
     Need,
+    /// Whether somebody would want it. The plan with the most tests passed
+    /// is built, and the building says which ones it failed.
+    Test,
     /// It gives points.
     Wish,
 }
@@ -91,6 +94,10 @@ pub const RULES: &[(&str, Force, f64, &str)] = &[
     ("A window has at least 2.4 m of open air before it", Force::Law, 0.0, "Ours; the inspector asks for 1.5 m"),
     ("The hall has a front door in an outside wall", Force::Law, 0.0, "IBC 2021 1003"),
     ("An upper room stands on rooms, or on columns that reach open ground", Force::Law, 0.0, "NYC Building Code 2022 1609.1.4"),
+    ("A car drives from the street straight at the garage, over open ground", Force::Test, 6.0, "Ours: nobody builds a drive that leads nowhere"),
+    ("The front door is seen from the street, with nothing before it", Force::Test, 6.0, "Alexander, A Pattern Language, 110"),
+    ("No room lies more than 30 m from the hall", Force::Test, 6.0, "Ours: a walk through a house is not a hike"),
+    ("Hallways and galleries take at most 30 percent of the floor", Force::Test, 6.0, "Ours"),
     ("A hallway is at least 0.914 m wide", Force::Need, 0.0, "IRC R311.6"),
     ("The stair stands in the same place on every storey", Force::Need, 0.0, "Geometry"),
     ("A bathroom on every storey with bedrooms", Force::Need, 0.0, "IPMC 2024 404.4.3"),
@@ -99,6 +106,9 @@ pub const RULES: &[(&str, Force, f64, &str)] = &[
     ("The living room looks at the garden", Force::Wish, 3.0, "Habit"),
     ("Light from two sides in living rooms", Force::Wish, 2.0, "Alexander, A Pattern Language, 159"),
     ("Little floor is spent on corridors", Force::Wish, 14.0, "Habit"),
+    ("The kitchen is within 22 m of the car, for the shopping", Force::Test, 6.0, "Habit"),
+    ("The garage door is within 18 m of the front door", Force::Test, 6.0, "Habit"),
+    ("The rooms where one sits have ground of their own, or a terrace, to step out to", Force::Test, 6.0, "Alexander, A Pattern Language, 163"),
     ("Upper storeys rest on lower ones", Force::Wish, 3.0, "Habit"),
     ("The wings hold a garden between them", Force::Wish, 3.0, "Alexander, A Pattern Language, 106"),
     ("The plan fits a plot", Force::Wish, 2.0, "Habit"),
@@ -158,6 +168,8 @@ pub struct Plan {
     /// Plans drawn, and why others were thrown away.
     pub tried: usize,
     pub lost: [usize; 7],
+    /// What somebody who lives here would ask, and whether it holds.
+    pub tests: Vec<(&'static str, bool)>,
 }
 
 pub const FLIGHT: f64 = 0.95;
@@ -1036,12 +1048,93 @@ fn draw(pick: &Vec<usize>, ask: &Program, high: f64, calm: f64, rng: &mut Rng, l
         lost[6] += 1;
         return None;
     }
-    // The front door looks at the street, which lies to the south.
-    let e = &edges[entry];
-    let l = dist2(e.p, e.q);
-    let out = p2((e.q.y - e.p.y) / l, -(e.q.x - e.p.x) / l);
-    let lean = [0.0, 0.0, Q, -Q, 0.35, -0.35][rng.below(6)] + rng.range(-0.12, 0.12) * if rng.chance(0.5) { 1.0 } else { 0.0 };
-    let by = -Q - angle(out.y, out.x) + lean;
+    // No hike indoors.
+    let mut tests: Vec<(&'static str, bool)> = Vec::new();
+    let mut near = true;
+    let (mut ways, mut floor) = (0.0, 0.0);
+    for c in cells.iter() {
+        let a = area(&c.c);
+        floor += a;
+        if c.want.zone == Zone::Pass {
+            ways += a;
+        }
+        near = near && (c.arm == 99 || c.u[0] <= 30.0);
+    }
+    tests.push(("No room lies more than 30 m from the hall", near));
+    tests.push(("Hallways take at most 30 percent of the floor", ways <= 0.3 * floor));
+    // The house turns until the street works: a straight way for the car, a
+    // front door in sight, and the rooms where one sits towards the garden.
+    let clear = |p: V2, d: V2, to: f64, wide: f64| -> bool {
+        // Open ground from a wall outwards, as wide as what passes there.
+        let mut far_ = 0.5;
+        while far_ < to {
+            for side in [-wide, 0.0, wide] {
+                let q = step(step(p, d, far_), left(d), side);
+                if cells.iter().any(|c| c.storey == 0 && within(&c.c, q) > -0.3) || posts.iter().any(|o| o.0 == 1 && dist2(o.1, q) < 0.7) {
+                    return false;
+                }
+            }
+            far_ += 0.7;
+        }
+        true
+    };
+    let face = |e: &Edge| {
+        let l = dist2(e.p, e.q);
+        (p2((e.p.x + e.q.x) / 2.0, (e.p.y + e.q.y) / 2.0), p2((e.q.y - e.p.y) / l, -(e.q.x - e.p.x) / l), l)
+    };
+    let door = face(&edges[entry]);
+    let mut cars: Vec<(V2, V2, f64)> = Vec::new();
+    for e in edges.iter() {
+        if e.b == ANY && cells[e.a].want.name == "garage" && dist2(e.p, e.q) > 3.3 {
+            let g = face(e);
+            if clear(g.0, g.1, 9.0, 1.4) {
+                cars.push(g);
+            }
+        }
+    }
+    let has = cells.iter().any(|c| c.want.name == "garage");
+    let mut best = (-1.0e9, 0.0, false, false);
+    let start = rng.range(0.0, 0.26);
+    for k in 0..24 {
+        let a = start + TAU * k as f64 / 24.0;
+        let south = turn(p2(0.0, -1.0), -a);
+        let toward = |d: V2| d.x * south.x + d.y * south.y;
+        let mut s = 0.0;
+        let seen = toward(door.1) > 0.2 && clear(step(door.0, door.1, 0.8), south, 30.0, 0.6);
+        s += 1.5 * toward(door.1) + if seen { 6.0 } else { 0.0 };
+        let mut drives = !has;
+        if has {
+            let mut car = 0.0;
+            for g in cars.iter() {
+                // Straight out, and then on to the street.
+                if toward(g.1) > 0.35 && clear(step(g.0, g.1, 6.0), south, 40.0, 1.5) {
+                    drives = true;
+                    car = max(car, 6.0 + 1.5 * toward(g.1) + 0.3 * min(g.2, 5.8) - 0.1 * dist2(g.0, door.0));
+                }
+            }
+            s += car;
+        }
+        for (i, e) in edges.iter().enumerate() {
+            let _ = i;
+            if e.b == ANY && cells[e.a].want.zone == Zone::Public {
+                let f = face(e);
+                s -= 0.12 * f.2 * toward(f.1);
+            }
+        }
+        if s > best.0 {
+            best = (s, a, seen, drives);
+        }
+    }
+    tests.push(("The front door is seen from the street", best.2));
+    tests.push(("A car drives straight from the street to the garage", best.3));
+    let by = best.1;
+    let shopping = {
+        let of = |n: &str| cells.iter().position(|c| c.want.name.contains(n));
+        match (of("garage"), of("kitchen")) {
+            (Some(a), Some(b)) => dist2(middle(&cells[a].c), middle(&cells[b].c)),
+            _ => 0.0,
+        }
+    };
     let mut far = [1.0e9, 1.0e9, -1.0e9, -1.0e9];
     for c in cells.iter_mut() {
         for q in c.c.iter_mut() {
@@ -1065,8 +1158,35 @@ fn draw(pick: &Vec<usize>, ask: &Program, high: f64, calm: f64, rng: &mut Rng, l
         e.q = move_(turn(e.q, by));
     }
     let hub = (move_(turn(p2(0.0, 0.0), by)), turn(p2(1.0, 0.0), by), hw, hd);
+    tests.push(("The kitchen is near the car", shopping < 22.0));
+    let mut gap = 1.0e9;
+    for e in edges.iter() {
+        if e.b == ANY && cells[e.a].want.name == "garage" {
+            gap = min(gap, dist2(e.p, edges[entry].p));
+        }
+    }
+    tests.push(("The garage is near the front door", !has || gap < 18.0));
+    let mut steps_out = true;
+    for (i, c) in cells.iter().enumerate() {
+        if c.want.zone != Zone::Public || c.want.name.contains("kitchen") && !c.want.name.contains("diner") {
+            continue;
+        }
+        // On the ground every outside wall will do. Higher up, a roof must
+        // lie before one of them.
+        steps_out = steps_out && edges.iter().any(|e| {
+            if e.a != i || e.b != ANY || dist2(e.p, e.q) < 2.4 {
+                return false;
+            }
+            let f = face(e);
+            c.storey == 0 || cells.iter().any(|o| o.storey + 1 == c.storey && within(&o.c, step(f.0, f.1, 1.3)) > 0.0)
+        });
+    }
+    tests.push(("One steps out from the rooms where one sits", steps_out));
     // Wishes.
     let mut score = 0.0;
+    for t in tests.iter() {
+        score += if t.1 { 0.0 } else { -6.0 };
+    }
     let (mut hall, mut whole, mut ground) = (0.0, 0.0, 0.0);
     for i in 0..cells.len() {
         let c = &cells[i];
@@ -1093,7 +1213,8 @@ fn draw(pick: &Vec<usize>, ask: &Program, high: f64, calm: f64, rng: &mut Rng, l
             }
         }
     }
-    score -= 14.0 * max(0.0, hall / whole - 0.14);
+    score -= 14.0 * max(0.0, hall / whole - 0.14) + 0.12 * max(0.0, shopping - 9.0);
+    score += 0.3 * best.0;
     if upper > 0.0 {
         score -= 3.0 * over / upper;
     }
@@ -1104,7 +1225,7 @@ fn draw(pick: &Vec<usize>, ask: &Program, high: f64, calm: f64, rng: &mut Rng, l
         lost[6] += 1;
         return None;
     }
-    Some(Plan { cells, edges, gates, entry, floors, hub, posts, score, pick: pick.clone(), tried: 0, lost: [0; 7] })
+    Some(Plan { cells, edges, gates, entry, floors, hub, posts, score, pick: pick.clone(), tried: 0, lost: [0; 7], tests })
 }
 
 /// Lengthens the last room of an arm until it meets the wall before it.
@@ -1175,7 +1296,7 @@ pub fn solve(lock: &Vec<Option<usize>>, beds: usize, size: f64, high: f64, rng: 
                 if best.as_ref().map_or(true, |b| p.score > b.score) {
                     best = Some(p);
                 }
-                if stood >= 6 {
+                if stood >= 14 {
                     break;
                 }
             }

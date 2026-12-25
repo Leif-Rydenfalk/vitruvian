@@ -356,6 +356,15 @@ pub fn build(m: &mut Model, words: &str, beds: usize, size: f64, rng: &mut Rng) 
     let p = found.unwrap();
     GRAMMAR.describe(m, &p.pick);
     m.fact("Plans tried", format!("{}, of which {} broke a law of the plan", p.tried, p.lost.iter().sum::<usize>()));
+    let good = p.tests.iter().filter(|t| t.1).count();
+    let mut text = format!("{} of {} passed", good, p.tests.len());
+    for t in p.tests.iter() {
+        if !t.1 {
+            text.push_str("; not: ");
+            text.push_str(t.0);
+        }
+    }
+    m.fact("Would somebody want it", text);
     raise(m, &p, high, rng)
 }
 
