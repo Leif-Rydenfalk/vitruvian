@@ -945,8 +945,8 @@ fn attempt(site: &Site, n: u64) -> Venue {
     let mut rng = Rng::new(site.seed.wrapping_add(n.wrapping_mul(0x9E37_79B9)));
     let mut argued = vec![];
     let mut a = agree(r, guest, &mut argued, &mut rng);
-    // Some insides are one place and are drawn as one, three times in four. What does not fit the room goes on below.
-    if n < 6 && scene::of(r.id).is_some() && (n > 0 || rng.chance(0.75)) { if let Some(v) = scene::compose(site, &a, &mut rng) { return v } }
+    // Some insides are one place and are drawn as one, nine times in ten. What does not fit the room goes on below.
+    if n < 6 && scene::of(r.id).is_some() && (n > 0 || rng.chance(0.9)) { if let Some(v) = scene::compose(site, &a, &mut rng) { return v } }
     a.raised *= 1.0 - n.min(5) as f64 * 0.2;
     let mut p = levels(site, r.lay, &a, 1.0 - n.min(5) as f64 * 0.2, &mut argued, &mut rng);
     let step = if site.step > 0.0 { site.step } else { 0.178 };

@@ -107,7 +107,7 @@ pub fn compose(site: &Site, a: &Agreed, rng: &mut Rng) -> Option<Venue> {
     let dir = if along { DIRS[0] } else { DIRS[1] };
     let s = if rng.chance(0.5) { 1.0 } else { -1.0 };
     // High rooms with their lamps far up need more of it for the same floor.
-    let more = match scene { Scene::Metro => 2.2, Scene::Atrium => 2.6, Scene::Platform => 1.5, _ => 1.0 };
+    let more = match scene { Scene::Metro if r.tint == 2 || r.id == "bunker-metro" => 6.0, Scene::Metro => 2.8, Scene::Atrium => 2.6, Scene::Platform => 1.5, _ => 1.0 };
     let (hu, hv) = if along { (w * 0.5, d * 0.5) } else { (d * 0.5, w * 0.5) };
     let m = Room { t: Turn { c: [w * 0.5, d * 0.5], d: [dir[0] * s, dir[1] * s] }, hu, hv, h, r, flux: a.light * 0.0235 * w * d * more };
     let mut form = Form::flat(site);
@@ -219,7 +219,7 @@ fn baths(o: &mut Hand, m: &Room) -> bool {
         if c - a > 0.6 { o.trim(&t, (u - b * 0.36, u + b * 0.36), (a, c), (hv - 0.02, hv), Stuff::Pane); for q in [(u - b * 0.36 - 0.05, u - b * 0.36), (u - 0.03, u + 0.03), (u + b * 0.36, u + b * 0.36 + 0.05)] { o.trim(&t, q, (a - 0.05, c + 0.05), (hv - 0.07, hv), Stuff::Dark) } for q in [(a - 0.05, a), (c, c + 0.05)] { o.trim(&t, (u - b * 0.36, u + b * 0.36), q, (hv - 0.07, hv), Stuff::Dark) } } }
     // What was left on the deck, all in one line and facing the water.
     let k = o.rng.below(4) + 1;
-    for i in 0..k { let u = cu - ru * 0.6 + 1.5 * i as f64; let v = hv - deck * 0.5; o.block(&t, (u - 0.32, u + 0.32), (0.26, 0.34), (v - 0.62, v + 0.62), Stuff::White); for q in [-0.5, 0.45] { o.trim(&t, (u - 0.3, u + 0.3), (0.0, 0.26), (v + q, v + q + 0.05), Stuff::White) } }
+    for i in 0..k { let u = cu - ru * 0.6 + 1.5 * i as f64; let v = hv - deck * 0.5; if !o.block(&t, (u - 0.32, u + 0.32), (0.26, 0.34), (v - 0.62, v + 0.62), Stuff::White) { continue } for q in [-0.5, 0.45] { o.trim(&t, (u - 0.3, u + 0.3), (0.0, 0.26), (v + q, v + q + 0.05), Stuff::White) } }
     o.spot(&t, cu + ru * 0.5, cv, deep, 2);
     o.spot(&t, hu - 0.7, -hv + 0.8, 0.0, 1);
     true
@@ -309,11 +309,12 @@ fn underpass(o: &mut Hand, m: &Room, a: &Agreed) -> bool {
     let tint = if o.rng.chance(0.75) { m.r.tint } else { o.any(&[1, 5, 7]) };
     // Walls between the ways, open where one crosses to the next.
     let gate = o.rng.below(3);
-    for j in 1..ways { let v = -hv + lane * j as f64; for i in 0..n { if (i + gate) % 3 == 0 { continue } let u = -hu + b * i as f64; o.block(&t, (u, u + b), (0.0, y), (v - 0.2, v + 0.2), m.r.stuff[1]); } }
+    let mut stands = vec![false; n * (ways + 1)];
+    for j in 1..ways { let v = -hv + lane * j as f64; for i in 0..n { if (i + gate) % 3 == 0 { continue } let u = -hu + b * i as f64; stands[j * n + i] = o.block(&t, (u, u + b), (0.0, y), (v - 0.2, v + 0.2), m.r.stuff[1]); } }
     for j in 0..ways { let c = -hv + lane * (j as f64 + 0.5); let e = lane * 0.5 - if ways > 1 { 0.2 } else { 0.0 };
         for i in 0..n { let u = -hu + b * (i as f64 + 0.5);
             for s in [-1.0, 1.0] { let v = c + s * (if (s > 0.0 && j + 1 == ways) || (s < 0.0 && j == 0) { lane * 0.5 } else { e });
-                let solid = (s > 0.0 && j + 1 == ways) || (s < 0.0 && j == 0) || (i + gate) % 3 != 0;
+                let solid = (s > 0.0 && j + 1 == ways) || (s < 0.0 && j == 0) || stands[(if s > 0.0 { j + 1 } else { j }) * n + i];
                 // The lamp in the corner under the ceiling, in a box of steel.
                 o.trim(&t, (u - 0.75, u + 0.75), (y - 0.16, y), (v - s * 0.34, v), Stuff::Steel);
                 if !o.rng.chance(0.12) { o.trim(&t, (u - 0.68, u + 0.68), (y - 0.18, y - 0.155), (v - s * 0.31, v - s * 0.05), glow(tint)); o.round_light(m, u, y - 0.42, v - s * 0.5, 7.0, 0.62 + a.light * 0.5, tint) }
@@ -414,7 +415,8 @@ fn atrium(o: &mut Hand, m: &Room) -> bool {
         if i == hollow { o.spot(&t, u, v, 0.4, 2); if a * c < 6.0 { continue } }
         let many = ((a * c * 2.2) as usize).clamp(3, 26);
         for _ in 0..many { let (x, z, y) = (u + o.rng.range(-0.75, 0.75) * a, v + o.rng.range(-0.75, 0.75) * c, o.rng.range(0.7, 2.6)); o.loose_shape(Shape::Pillar, m, (x - 0.025, x + 0.025), (0.4, y), (z - 0.025, z + 0.025), [0.0; 2], Stuff::Wood);
-            for k in 0..5 { let q = o.rng.range(0.16, 0.34); let (dx, dz, y) = (o.rng.range(-0.3, 0.3), o.rng.range(-0.3, 0.3), y - 0.35 + 0.13 * k as f64); o.loose_shape(Shape::Egg, m, (x + dx - q, x + dx + q), (y, y + q * 0.9), (z + dz - q, z + dz + q), [0.0; 2], Stuff::Green) } }
+            // A crown of many small tufts, close together and rounder towards the top.
+            let wide = o.rng.range(0.28, 0.5); for k in 0..11 { let a = k as f64 * 2.4; let f = k as f64 / 10.0; let e = wide * (1.0 - f * 0.75); let q = 0.21 - 0.08 * f; let (dx, dz, y) = (crate::math::cos(a) * e, crate::math::sin(a) * e, y - 0.45 + 0.75 * f); o.loose_shape(Shape::Egg, m, (x + dx - q, x + dx + q), (y, y + q * 1.7), (z + dz - q, z + dz + q), [0.0; 2], Stuff::Green) } }
     }
     // Daylight that is not: one large sheet over the hole, whole or in strips.
     let (a, c) = ((hou.1 - hou.0) * 0.42, (hov.1 - hov.0) * o.rng.range(0.18, 0.42));
