@@ -55,10 +55,10 @@ impl Skin {
 
 pub fn skin(mood: Mood) -> Skin {
     match mood {
-        Mood::White => Skin { mood, wall: Mat::Whitewash, trim: Mat::Marble, web: Mat::Whitewash, metal: Mat::Gold, floor: Mat::Marble, inlay: Mat::WetStone, cloth: Mat::RedPaint, round: true },
-        Mood::Night => Skin { mood, wall: Mat::Granite, trim: Mat::WetStone, web: Mat::WetStone, metal: Mat::DarkMetal, floor: Mat::WetStone, inlay: Mat::Granite, cloth: Mat::RedPaint, round: false },
+        Mood::White => Skin { mood, wall: Mat::Whitewash, trim: Mat::Marble, web: Mat::Whitewash, metal: Mat::Gold, floor: Mat::Marble, inlay: Mat::WetStone, cloth: Mat::Velvet, round: true },
+        Mood::Night => Skin { mood, wall: Mat::Granite, trim: Mat::WetStone, web: Mat::WetStone, metal: Mat::DarkMetal, floor: Mat::WetStone, inlay: Mat::Granite, cloth: Mat::Velvet, round: false },
         Mood::Mountain => Skin { mood, wall: Mat::Stone, trim: Mat::Granite, web: Mat::Stone, metal: Mat::Gold, floor: Mat::WetStone, inlay: Mat::Bronze, cloth: Mat::SignBlue, round: false },
-        Mood::Golden => Skin { mood, wall: Mat::Limestone, trim: Mat::Limestone, web: Mat::Plaster, metal: Mat::Gold, floor: Mat::WetStone, inlay: Mat::Limestone, cloth: Mat::RedPaint, round: false },
+        Mood::Golden => Skin { mood, wall: Mat::Limestone, trim: Mat::Limestone, web: Mat::Plaster, metal: Mat::Gold, floor: Mat::WetStone, inlay: Mat::Limestone, cloth: Mat::Velvet, round: false },
     }
 }
 
@@ -110,6 +110,8 @@ pub struct Great<'a> {
     /// Which sides look at open air: south, east, north, west.
     pub air: [bool; 4],
     pub skin: Skin,
+    /// Piers that come down through this room from the rooms above it.
+    pub posts: Vec<V2>,
 }
 
 struct Axes {
@@ -122,6 +124,7 @@ struct Axes {
     spring: f64,
     doors: Vec<(usize, f64, f64)>,
     air: [bool; 4],
+    posts: Vec<V2>,
 }
 
 impl Axes {
@@ -168,6 +171,7 @@ fn axes(g: &Great, q: u8, o: V2) -> Axes {
         aisle: if w > 7.4 { (w - nave(w)) / 2.0 } else { 0.32 },
         spring: g.h * 0.54,
         doors,
+        posts: g.posts.iter().map(|p| to(*p)).collect(),
         air: [g.air[k % 4], g.air[(k + 1) % 4], g.air[(k + 2) % 4], g.air[(k + 3) % 4]],
     }
 }
@@ -683,7 +687,7 @@ fn dais(m: &mut Model, a: &Axes, s: &Skin) -> f64 {
     let was = m.tint;
     m.tint = -16;
     let strip = |m: &mut Model, x0: f64, x1: f64, z: f64| {
-        m.cube(s.cloth, x0, cy - w, z, x1, cy + w, z + 0.014);
+        m.cube(Mat::Carpet, x0, cy - w, z, x1, cy + w, z + 0.014);
         for t in [-1.0, 1.0] {
             let y = cy + t * w * 0.86;
             m.cube(Mat::Gold, x0, y - 0.035, z + 0.014, x1, y + 0.035, z + 0.018);
@@ -748,13 +752,13 @@ fn throne(m: &mut Model, a: &Axes, s: &Skin, deep: f64, rng: &mut Rng) {
     m.el(Kind::Furniture, "throne");
     let body = if s.mood == Mood::Night { Mat::DarkMetal } else { Mat::Gold };
     m.cube(s.trim, x - 0.75, c - 0.55, z, x + 0.2, c + 0.55, z + 0.4);
-    m.cube(Mat::RedPaint, x - 0.7, c - 0.44, z + 0.4, x + 0.05, c + 0.44, z + 0.52);
+    m.cube(Mat::Velvet, x - 0.7, c - 0.44, z + 0.4, x + 0.05, c + 0.44, z + 0.52);
     for t in [-1.0, 1.0] {
         let y = c + t * 0.52;
         m.cube(body, x - 0.72, y - 0.07, z + 0.4, x + 0.05, y + 0.07, z + 0.76);
         m.lathe(body, x - 0.7, y, &[(0.09, z), (0.07, z + 0.5), (0.1, z + 0.78), (0.0, z + 0.96)], 10, 0.0, TAU, 1);
     }
-    m.cube(Mat::RedPaint, x + 0.0, c - 0.42, z + 0.5, x + 0.08, c + 0.42, z + 1.9);
+    m.cube(Mat::Velvet, x + 0.0, c - 0.42, z + 0.5, x + 0.08, c + 0.42, z + 1.9);
     // The back rises in blades, the tallest in the middle.
     for k in 0..9 {
         let t = k as f64 / 8.0 * 2.0 - 1.0;
@@ -844,7 +848,7 @@ fn tables(m: &mut Model, a: &Axes, s: &Skin, deep: f64, far: f64, rng: &mut Rng)
         let long = min(a.bay() - 0.7, 4.0);
         for i in 0..a.bays {
             let x = (i as f64 + 0.5) * a.bay() - long / 2.0;
-            if x < 1.2 || x + long > far - 0.8 || circle_bay(a, far).map_or(false, |c| c.0 == i) {
+            if x < 1.2 || x + long > far - 0.8 || a.posts.iter().any(|p| p.x > x - 0.5 && p.x < x + long + 0.5 && p.y > a.aisle && p.y < a.w - a.aisle) || circle_bay(a, far).map_or(false, |c| c.0 == i) {
                 continue;
             }
             for y in [off + room / 2.0, a.w - off - room / 2.0] {
@@ -1086,7 +1090,7 @@ fn life(m: &mut Model, a: &Axes, s: &Skin, far: f64, fire: Option<(usize, usize)
                 if a.aisle > 1.5 {
                     m.el(Kind::Furniture, "rug");
                     m.tint = -20;
-                    m.block(s.cloth, &l, u - 1.3, u + 1.3, -a.aisle - 0.3, -1.05, 0.017, 0.028);
+                    m.block(Mat::Carpet, &l, u - 1.3, u + 1.3, -a.aisle - 0.3, -1.05, 0.017, 0.028);
                     m.tint = 0;
                     m.block(Mat::Gold, &l, u - 1.2, u + 1.2, -a.aisle - 0.22, -a.aisle - 0.18, 0.028, 0.03);
                     m.block(Mat::Gold, &l, u - 1.2, u + 1.2, -1.16, -1.12, 0.028, 0.03);
@@ -1250,7 +1254,7 @@ fn cosy_floor(m: &mut Model, a: &Axes, s: &Skin, sort: usize) {
     } else {
         let (x0, x1) = (a.l * 0.16, a.l * 0.84);
         let (y0, y1) = (a.w * 0.2, a.w * 0.8);
-        for (d, mat, tint, up) in [(0.0, s.cloth, -22, 0.0), (0.12, Mat::Gold, 0, 0.012), (0.15, Mat::SignBlue, -20, 0.014), (0.4, Mat::Gold, 0, 0.016), (0.43, s.cloth, -14, 0.018)] {
+        for (d, mat, tint, up) in [(0.0, s.cloth, -10, 0.0), (0.1, Mat::Gold, 0, 0.012), (0.12, Mat::Carpet, 0, 0.014)] {
             m.tint = tint;
             m.cube(mat, x0 + d, y0 + d, z + up, x1 - d, y1 - d, z + up + if d < 0.01 { 0.012 } else { 0.002 });
         }
@@ -1669,15 +1673,10 @@ fn low_table(m: &mut Model, s: &Skin, x: f64, y: f64, r: f64, rng: &mut Rng) {
 fn round_rug(m: &mut Model, s: &Skin, x: f64, y: f64, r: f64, z: f64) {
     m.el(Kind::Furniture, "rug");
     let was = m.tint;
-    for (q0, q1, mat, tint) in [(0.0, 1.0, s.cloth, -22), (0.93, 0.96, Mat::Gold, 0), (0.78, 0.88, Mat::SignBlue, -20), (0.7, 0.72, Mat::Gold, 0), (0.3, 0.34, Mat::Gold, 0)] {
+    for (q0, q1, mat, tint) in [(0.0, 1.0, Mat::Carpet, 0), (0.93, 1.0, s.cloth, -8), (0.91, 0.93, Mat::Gold, 0)] {
         m.tint = tint;
         let up = if q0 < 0.01 { 0.0 } else { 0.012 };
         m.tube(mat, x, y, r * q0, r * q1, z + up, z + up + if q0 < 0.01 { 0.012 } else { 0.003 }, 40, 0.0, TAU);
-    }
-    m.tint = 0;
-    for i in 0..12 {
-        let t = i as f64 / 12.0 * TAU;
-        petal(m, Mat::Gold, x + r * 0.52 * cos(t), y + r * 0.52 * sin(t), z + 0.0135, r * 0.13, t);
     }
     m.tint = was;
 }
@@ -1685,9 +1684,15 @@ fn round_rug(m: &mut Model, s: &Skin, x: f64, y: f64, r: f64, z: f64) {
 /// The bay of a hall where people sit together instead of at the tables.
 fn circle_bay(a: &Axes, far: f64) -> Option<(usize, f64)> {
     let r = min((a.w - 2.0 * a.aisle) / 2.0 - 0.45, 2.6);
-    let i = if a.bays > 3 { 1 } else { 0 };
-    let x = (i as f64 + 0.5) * a.bay();
-    if a.bays < 2 || r < 1.75 || x + r > far - 0.5 || x - r < 0.6 { None } else { Some((i, r)) }
+    if a.bays < 2 || r < 1.75 {
+        return None;
+    }
+    // The second bay from the door if there are many, or the next that is
+    // free of the piers that come down from above.
+    (0..a.bays).map(|i| (i + if a.bays > 3 { 1 } else { 0 }) % a.bays).find(|i| {
+        let x = (*i as f64 + 0.5) * a.bay();
+        x + r < far - 0.5 && x - r > 0.6 && a.posts.iter().all(|p| dist2(*p, p2(x, a.w / 2.0)) > r + 0.6)
+    }).map(|i| (i, r))
 }
 
 /// Two curved seats that face each other over a round rug, with the way to

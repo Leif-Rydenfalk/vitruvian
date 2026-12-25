@@ -15,7 +15,7 @@ throne-white|kind=castle-grown&seed=6&width=140&floors=6&moves=spires,white-rend
 chapel-night|kind=castle-grown&seed=5&width=140&floors=6&moves=spires,dark-granite|0|0|a|chapel
 chapel-gold|kind=castle-grown&seed=3&width=140&floors=6&moves=spires,honey-ashlar|0|0|a|chapel
 chapel-white|kind=castle-grown&seed=1&width=140&floors=6&moves=spires,white-render|0|0|a|chapel
-kitchen|kind=castle-grown&seed=3&width=140&floors=6&moves=spires,honey-ashlar|0|0|0|castle kitchen
-solar|kind=castle-grown&seed=2&width=140&floors=6&moves=spires,honey-ashlar|0|0|0|solar/great chamber
-bedchamber|kind=castle-grown&seed=2&width=140&floors=6&moves=spires|0|0|0|bedchamber
-library|kind=castle-grown&seed=4&width=140&floors=6&moves=spires,library-tower|0|0|0|library/study
+kitchen|kind=castle-grown&seed=3&width=140&floors=6&moves=spires,honey-ashlar|0|0|a|castle kitchen
+solar|kind=castle-grown&seed=2&width=140&floors=6&moves=spires,honey-ashlar|0|0|a|solar/great chamber
+bedchamber|kind=castle-grown&seed=2&width=140&floors=6&moves=spires|0|0|a|bedchamber
+library|kind=castle-grown&seed=4&width=140&floors=6&moves=spires,library-tower|0|0|a|library/study

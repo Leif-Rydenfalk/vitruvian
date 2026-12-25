@@ -1693,9 +1693,8 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
     }
     for i in 0..cells.len() {
         for j in 0..i {
-            if cells[i].storey != cells[j].storey {
-                continue;
-            }
+            // Whatever storey they are counted to: a floor that comes in
+            // waist-high over another floor is no room at all.
             if mag(cells[i].level - cells[j].level) > hh * 0.7 {
                 continue;
             }
@@ -4023,6 +4022,8 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
         m.link(ids[g.a], ids[g.b], g.at.x, g.at.y, g.w);
     }
 
+    // Where piers come down through a room from the rooms above it.
+    let mut posts: Vec<(usize, V2)> = Vec::new();
     // The arcades that halve the span of the wide rooms, and the span every
     // other room answers for.
     for (ki, k) in p.cells.iter().enumerate() {
@@ -4072,7 +4073,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                 m.block(dress, &l, u - t * 0.72, u + t * 0.72, -t * 0.72, t * 0.72, k.level + head - 0.3, k.level + head);
             }
             let feet: Vec<V2> = (0..bays + 1).map(|i| l.flat(limit(l.l * i as f64 / bays as f64, t / 2.0, l.l - t / 2.0), 0.0)).collect();
-            underpin(m, p, ki, &feet, t / 2.0, hh);
+            underpin(m, p, ki, &feet, t / 2.0, hh, &mut posts);
             // The arches between them, and the wall they carry.
             m.el(Kind::Vault, "arcade");
             for i in 0..bays {
@@ -4097,11 +4098,16 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
 
     // What the rooms hold.
     if full {
-        for i in 0..n {
-            let k = &p.cells[i];
-            m.storey = k.storey as i32;
-            m.stand_on(k.level);
-            fit_out(m, p, i, look, hh, rng);
+        for under in [true, false] {
+            for i in 0..n {
+                let k = &p.cells[i];
+                if under && !great(k) {
+                    continue;
+                }
+                m.storey = k.storey as i32;
+                m.stand_on(k.level);
+                fit_out(m, p, i, look, hh, under, &mut posts, rng);
+            }
         }
     }
 }
@@ -4599,7 +4605,7 @@ fn square(c: &[V2; 4]) -> Option<[f64; 4]> {
 /// Piers need piers under them. Every room below that a pier comes down in
 /// carries it on, but never in front of a door: there the fault stays open
 /// for the structure to report.
-fn underpin(m: &mut Model, p: &Plan, i: usize, feet: &[V2], half: f64, hh: f64) {
+fn underpin(m: &mut Model, p: &Plan, i: usize, feet: &[V2], half: f64, hh: f64, posts: &mut Vec<(usize, V2)>) {
     let was = m.storey;
     let k = &p.cells[i];
     for (j, c) in p.cells.iter().enumerate() {
@@ -4615,6 +4621,7 @@ fn underpin(m: &mut Model, p: &Plan, i: usize, feet: &[V2], half: f64, hh: f64) 
             m.storey = c.storey as i32;
             m.stand_on(c.level);
             m.el(Kind::Column, "undercroft pier");
+            posts.push((j, *f));
             let l = along(step(*f, d, -half), step(*f, d, half));
             let top = c.level + c.clear;
             m.block(dress, &l, 0.0, half * 2.0, -half, half, c.level, top);
@@ -4646,7 +4653,10 @@ fn underpin(m: &mut Model, p: &Plan, i: usize, feet: &[V2], half: f64, hh: f64) 
     m.stand_on(k.level);
 }
 
-fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, rng: &mut Rng) {
+/// Furnishes one room. With `under` it only takes the piers of a great room
+/// down through the rooms below, which has to be done before those are
+/// furnished, and notes in `posts` where they stand.
+fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, posts: &mut Vec<(usize, V2)>, rng: &mut Rng) {
     let k = &p.cells[i];
     let r = match square(&k.c) {
         Some(r) => r,
@@ -4707,16 +4717,21 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, rng: &mut Rng
         let g = grand::Great {
             name: k.name, r: [r[0] + e, r[1] + if k.mural { 0.02 } else { e }, r[2] - e, r[3] - e],
             z: k.level, h: k.clear - 0.05, doors, air, skin: grand::skin(mood(&p.pick)),
+            posts: posts.iter().filter(|q| q.0 == i).map(|q| to(q.1)).collect(),
         };
-        let done = if tall { grand::dress(m, &g, rng) } else { grand::state(m, &g, rng) };
-        if done {
+        if under {
             if tall {
                 let (feet, half) = grand::feet(&g);
                 let up = p2(-dir.y, dir.x);
                 let feet: Vec<V2> = feet.iter().map(|f| step(step(a, dir, f.x), up, f.y)).collect();
                 m.frame = keep;
-                underpin(m, p, i, &feet, half * 1.25, hh);
+                underpin(m, p, i, &feet, half * 1.25, hh, posts);
             }
+            m.frame = keep;
+            return;
+        }
+        let done = if tall { grand::dress(m, &g, rng) } else { grand::state(m, &g, rng) };
+        if done {
             m.frame = keep;
             return;
         }
