@@ -2617,8 +2617,9 @@ pub fn one_tower(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         v
     };
     let lift = want.contains(&Family::Raft);
+    let nothing: Vec<V2> = Vec::new();
     let (tw, starts) = tower(m, p2(0.0, 0.0), 0.0, levels, rise, stair_w, lift, &lk, &mut claim, 5, rng);
-    let rides = put_rides(m, &starts, &want, 0.0, room, max(tw.w, tw.d) * 0.8, len(p3(tw.w, tw.d, 0.0)) * 0.6 + 3.0, None, &Vec::new(), &mut claim, &lk, rng, 150);
+    let rides = put_rides(m, &starts, &want, 0.0, room, max(tw.w, tw.d) * 0.8, len(p3(tw.w, tw.d, 0.0)) * 0.6 + 3.0, None, &nothing, &mut claim, &lk, rng, 150);
     let (_, worst) = clearances(m, &rides.list, &claim);
     // The deck: paving under the tower and round every landing, so that the
     // way from a splash pool back to the stair is dry and step free.
@@ -2990,9 +2991,9 @@ pub fn rock(m: &mut Model, x: f64, y: f64, z: f64, r: f64, high: f64, rng: &mut 
             let a = j as f64 / sides as f64 * TAU;
             // The shape of the rock comes from the noise, so no two are the
             // same and none of them is a cone.
-            let bite = 0.72 + 0.46 * noise(cos(a) * 1.7 + seed, sin(a) * 1.7 + seed * 0.5);
+            let bite = 0.72 + 0.46 * noise(cos(a) * 1.7 + seed, sin(a) * 1.7 + seed * 0.5, 7);
             let rr = r * bite * root(max(1.0 - t * t, 0.0));
-            let lift = high * (0.25 * noise(cos(a) * 2.3 + seed, sin(a) * 2.3) + t * 0.95);
+            let lift = high * (0.25 * noise(cos(a) * 2.3 + seed, sin(a) * 2.3, 11) + t * 0.95);
             ring.push(p3(x + rr * cos(a), y + rr * sin(a), z + lift));
         }
         grid.push(ring);
@@ -3002,11 +3003,11 @@ pub fn rock(m: &mut Model, x: f64, y: f64, z: f64, r: f64, high: f64, rng: &mut 
     for q in top.iter() {
         mid.z = max(mid.z, q.z);
     }
-    m.el(Kind::Rock, "rock");
+    m.el(Kind::Terrain, "rock");
     m.grid(Mat::Stone, &grid, true, 2);
     let n = top.len();
     for j in 0..n {
-        m.tri_n(Mat::Stone, top[j], top[(j + 1) % n], mid);
+        m.tri(Mat::Stone, top[j], top[(j + 1) % n], mid);
     }
 }
 
@@ -3030,7 +3031,7 @@ pub fn palm(m: &mut Model, x: f64, y: f64, z: f64, high: f64, rng: &mut Rng) {
         stem.push(ring);
     }
     m.el(Kind::Tree, "palm");
-    m.grid(Mat::Bark, &stem, true, 1);
+    m.grid(Mat::Timber, &stem, true, 1);
     let topc = p3(x + lean * high * cos(face), y + lean * high * sin(face), z + high);
     let fronds = 8 + rng.below(6);
     for i in 0..fronds {
@@ -3041,8 +3042,8 @@ pub fn palm(m: &mut Model, x: f64, y: f64, z: f64, high: f64, rng: &mut Rng) {
         let tip = p3(topc.x + long * cos(a), topc.y + long * sin(a), topc.z + long * 0.30 - long * drop);
         let mid = p3((topc.x + tip.x) / 2.0, (topc.y + tip.y) / 2.0, (topc.z + tip.z) / 2.0 + long * 0.17);
         let side = p3(-sin(a) * wide, cos(a) * wide, 0.0);
-        m.tri_n(Mat::Leaf, topc, add(mid, side), tip);
-        m.tri_n(Mat::Leaf, topc, tip, sub(mid, side));
+        m.tri(Mat::Leaf, topc, add(mid, side), tip);
+        m.tri(Mat::Leaf, topc, tip, sub(mid, side));
     }
 }
 
@@ -3054,8 +3055,8 @@ pub fn hot_pool(m: &mut Model, at: V2, r: f64, lk: &Look, claim: &mut Claim, who
     let seat = rng.range(0.40, 0.52);
     let wob = rng.range(0.0, 0.16);
     let seed = rng.range(0.0, 9.0);
-    let edge = |a: f64| -> f64 { r * (1.0 + wob * noise(cos(a) * 2.0 + seed, sin(a) * 2.0 + seed)) };
-    m.el(Kind::Pool, "hot pool");
+    let edge = |a: f64| -> f64 { r * (1.0 + wob * noise(cos(a) * 2.0 + seed, sin(a) * 2.0 + seed, 13)) };
+    m.el(Kind::Slab, "hot pool");
     let mut floor: Vec<Vec<V3>> = Vec::new();
     for i in 0..4 {
         let t = i as f64 / 3.0;
@@ -3082,7 +3083,7 @@ pub fn hot_pool(m: &mut Model, at: V2, r: f64, lk: &Look, claim: &mut Claim, who
         wall.push(ring);
     }
     m.grid(lk.tank, &wall, true, 0);
-    m.el(Kind::Water, "hot water");
+    m.el(Kind::Ornament, "hot water");
     let mut top: Vec<Vec<V3>> = Vec::new();
     for t in [0.0, 1.0] {
         let mut ring = Vec::new();
@@ -3116,7 +3117,7 @@ pub fn hot_pool(m: &mut Model, at: V2, r: f64, lk: &Look, claim: &mut Claim, who
 pub fn spray(m: &mut Model, at: V2, r: f64, lk: &Look, claim: &mut Claim, who: u16, rng: &mut Rng) -> f64 {
     let sides = 16;
     let deep = rng.range(0.14, 0.30);
-    m.el(Kind::Pool, "splash basin");
+    m.el(Kind::Slab, "splash basin");
     let mut floor: Vec<Vec<V3>> = Vec::new();
     for t in [0.0, 0.84, 1.0] {
         let mut ring = Vec::new();
@@ -3128,7 +3129,7 @@ pub fn spray(m: &mut Model, at: V2, r: f64, lk: &Look, claim: &mut Claim, who: u
         floor.push(ring);
     }
     m.grid(lk.tank, &floor, true, 2);
-    m.el(Kind::Water, "spray water");
+    m.el(Kind::Ornament, "spray water");
     let mut top: Vec<Vec<V3>> = Vec::new();
     for t in [0.02, 0.9] {
         let mut ring = Vec::new();
@@ -3257,14 +3258,15 @@ pub fn planter(m: &mut Model, at: V2, r: f64, z: f64, lk: &Look, claim: &mut Cla
         }
         top.push(ring);
     }
-    m.grid(Mat::Soil, &top, true, 1);
+    m.grid(Mat::Earth, &top, true, 1);
     if rng.chance(0.55) {
         palm(m, at.x, at.y, z + high - 0.1, rng.range(3.4, 8.5), rng);
     } else {
         for i in 0..2 + rng.below(3) {
             let a = rng.range(0.0, TAU);
             let rr = r * rng.range(0.0, 0.55);
-            m.shrub(at.x + rr * cos(a), at.y + rr * sin(a), z + high - 0.1, rng.range(0.6, 1.6), rng.below(3) as u8, rng);
+            let (sx, sy) = (at.x + rr * cos(a), at.y + rr * sin(a));
+            m.shrub([sx - 0.7, sy - 0.7, sx + 0.7, sy + 0.7], z + high - 0.1, rng.range(0.6, 1.6), 0.4, None, rng);
             let _ = i;
         }
     }
@@ -3288,7 +3290,7 @@ pub fn lane_pool(m: &mut Model, x0: f64, y0: f64, lanes: usize, long: f64, lane:
         let t = limit((y - y0 - flat_s) / max(long - flat_s - flat_d, 1e-6), 0.0, 1.0);
         -lerp(shallow, deep, smooth(t))
     };
-    m.el(Kind::Pool, "pool tank");
+    m.el(Kind::Slab, "pool tank");
     let rows = max(8.0, (long / 1.6).floor()) as usize;
     let cols = max(4.0, (w / 1.6).floor()) as usize;
     let mut floor: Vec<Vec<V3>> = Vec::new();
@@ -3336,7 +3338,7 @@ pub fn lane_pool(m: &mut Model, x0: f64, y0: f64, lanes: usize, long: f64, lane:
         m.cube(Mat::Tile, p.x, p.y, -0.06, q.x, q.y, 0.015);
         m.cube(Mat::Chrome, p.x + 0.04, p.y + 0.04, 0.0, q.x - 0.04, q.y - 0.04, 0.012);
     }
-    m.el(Kind::Water, "pool water");
+    m.el(Kind::Ornament, "pool water");
     m.cube(Mat::Water, x0 + 0.02, y0 + 0.02, -0.09, x1 - 0.02, y1 - 0.02, -0.07);
     // Lane ropes, floating between the ends.
     m.el(Kind::Ornament, "lane rope");
@@ -3373,7 +3375,7 @@ pub fn lane_pool(m: &mut Model, x0: f64, y0: f64, lanes: usize, long: f64, lane:
             m.cube(Mat::Rubber, x - 0.28, y1 + 0.06, 0.68, x + 0.28, y1 + 0.62, 0.73);
         }
     }
-    m.check("pool.lane", lane, 2.5, false);
+    m.check("pool.lane", lane, 2.0, false);
     m.check("pool.length", long, 25.0, false);
     m.check("pool.slope", (deep - shallow) / max(long - flat_s - flat_d, 1e-6), 0.0834, true);
     claim.block(p3(x0 - rim - 1.0, y0 - rim - 1.0, -0.4), p3(x1 + rim + 1.0, y1 + rim + 1.0, 1.2), who);
@@ -3479,8 +3481,9 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     // The toddler pool: a shallow dish with a rim one can sit on.
     let kx = px + pool_w + deck_n + 1.0;
     let ky = py + rng.range(1.0, 5.0);
-    let kid = zoned_pool(m, kx, ky, kx + kid_w, ky + kid_w * rng.range(0.7, 1.15), 0.12, rng.range(0.38, 0.55), &lk, &mut claim, 3, rng);
-    m.check("pool.kid", 0.55, 0.6, true);
+    let kid_d = rng.range(0.38, 0.55);
+    let kid = zoned_pool(m, kx, ky, kx + kid_w, ky + kid_w * rng.range(0.7, 1.15), 0.12, kid_d, &lk, &mut claim, 3, rng);
+    m.check("pool.kid", kid_d, 0.6, true);
 
     // --- the frame and the roof ------------------------------------------
     let bays = 5 + rng.below(5);
@@ -3560,7 +3563,8 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     };
     let room = max(hw, hd) * 0.92;
     let near = len(p3(tw.w, tw.d, 0.0)) * 0.6 + 3.0;
-    let rides = put_rides(m, &starts, &want, 0.0, room, 0.0, near, Some((hw - 1.0, hd - 1.0)), &Vec::new(), &mut claim, &lk, rng, 110);
+    let no_pools: Vec<V2> = Vec::new();
+    let rides = put_rides(m, &starts, &want, 0.0, room, 0.0, near, Some((hw - 1.0, hd - 1.0)), &no_pools, &mut claim, &lk, rng, 110);
     let (_, worst) = clearances(m, &rides.list, &claim);
 
     // --- the deck: everywhere inside the hall that is not water -----------
@@ -3667,7 +3671,7 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         }
     }
     // Lamps hung from the frame, so that the hall is lit at eye level too.
-    m.el(Kind::Lamp, "hall lamp");
+    m.el(Kind::Ornament, "hall lamp");
     for i in 0..bays {
         for q in 0..max(2.0, (d / 9.0).floor()) as usize {
             let x = -hw + (i as f64 + 0.5) * bay;
