@@ -283,6 +283,9 @@ pub struct Model {
     /// Zero where the services module has not worked it out.
     pub shell_u: [f64; 4],
     pub bufs: Vec<Buf>,
+    /// The light on each corner of each triangle, by material, where the
+    /// model works out its own light: the root of a quarter of it.
+    pub lit: Vec<Vec<u8>>,
     pub elems: Vec<Elem>,
     pub spaces: Vec<Space>,
     pub doors: Vec<DoorLink>,
@@ -358,7 +361,7 @@ impl Model {
             marks.push(0);
         }
         Model {
-            stout: Vec::new(), stouter: Vec::new(), props: Vec::new(), propped: Vec::new(), bare: false, cast: false, firm: Vec::new(), voids: Vec::new(), thick: Vec::new(), thicker: Vec::new(), plain: false, title: String::new(), occ: Occ::None, open_air: false, paced: false, stage: Stage::New, shell_u: [0.0; 4], bufs, elems: Vec::new(), spaces: Vec::new(), doors: Vec::new(),
+            stout: Vec::new(), stouter: Vec::new(), props: Vec::new(), propped: Vec::new(), bare: false, cast: false, firm: Vec::new(), voids: Vec::new(), thick: Vec::new(), thicker: Vec::new(), plain: false, title: String::new(), occ: Occ::None, open_air: false, paced: false, stage: Stage::New, shell_u: [0.0; 4], bufs, lit: Vec::new(), elems: Vec::new(), spaces: Vec::new(), doors: Vec::new(),
             storeys: Vec::new(), checks: Vec::new(), asked: Vec::new(), merged: Vec::new(), top: 0.0, plan: Vec::new(), bones: Vec::new(), veil: false, facts: Vec::new(),
             frame: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 },
             storey: 0, tint: 0, lod: 0, leaves: 0, sash: Mat::Timber, lining: None, cut: 1.0e9, axis: Vec::new(), base: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 }, deck: None, spots: Vec::new(), focus: None, walks: Vec::new(), lot: None, marks,

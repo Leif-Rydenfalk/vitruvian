@@ -19,7 +19,9 @@ export async function loadCore(bytes) {
       const scene = JSON.parse(text(n))
       scene.meshes = catalogue.materials.map((_, m) => {
         const count = x.vertices(m)
+        const light = count && x.lights(m)
         return count && {
+          ...(light && { lit: new Uint8Array(x.memory.buffer, light, count * 3).slice() }),
           position: new Float32Array(x.memory.buffer, x.positions(m), count * 3).slice(),
           normal: new Int8Array(x.memory.buffer, x.normals(m), count * 4).slice(),
         }

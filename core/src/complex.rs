@@ -4200,14 +4200,14 @@ fn lights(m: &mut Model, r: &Room, sort: memory::Light, top: f64, h: f64, turn: 
 
 /// A whole building that stands inside this one: its middle, half its sizes,
 /// and its height. Its own land stays outside.
-struct Nested {
+pub(crate) struct Nested {
     part: crate::compose::Part,
     mid: V2,
-    half: V2,
-    high: f64,
+    pub(crate) half: V2,
+    pub(crate) high: f64,
 }
 
-fn house(ask: &str, inside: bool) -> Option<Nested> {
+pub(crate) fn house(ask: &str, inside: bool) -> Option<Nested> {
     let mut spec = crate::catalogue::parse(ask);
     spec.far = !inside;
     let model = crate::catalogue::build(&spec)?;
@@ -4232,7 +4232,7 @@ fn house(ask: &str, inside: bool) -> Option<Nested> {
 
 /// Sets it down on a floor, turned as the plot is. Its garden, its road and
 /// everything beyond a step from its walls stay behind.
-fn nest(m: &mut Model, h: &Nested, at: V3, turn: f64) {
+pub(crate) fn nest(m: &mut Model, h: &Nested, at: V3, turn: f64) {
     let from = &h.part.model;
     let (c, s) = (cos(turn), sin(turn));
     for e in from.elems.iter() {

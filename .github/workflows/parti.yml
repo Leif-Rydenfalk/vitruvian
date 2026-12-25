@@ -25,6 +25,8 @@ jobs:
           timeout 900 cargo run --release -p vitruvian --example villas 1 25 lagoon 2>&1 | tee out/lagoon.txt
           timeout 300 cargo run --release -p vitruvian --example narrow > out/narrow.txt 2>&1 || true
           timeout 900 cargo run --release -p vitruvian --example villas 1 25 complex > out/complex.txt 2>&1 || true
+          timeout 900 cargo run --release -p vitruvian --example villas 1 17 within > out/within.txt 2>&1 || true
+          timeout 600 cargo run --release -p vitruvian --example plans within 1 13 out/within.svg > out/within-plans.txt 2>&1 || true
           timeout 600 cargo run --release -p vitruvian --example plans complex 1 13 out/plans.svg > out/plans.txt 2>&1 || true
           for k in water-park water-park-wild water-hall harbour; do timeout 400 cargo run --release -p vitruvian --example villas 1 9 $k > out/$k.txt 2>&1 || true; done
         shell: bash

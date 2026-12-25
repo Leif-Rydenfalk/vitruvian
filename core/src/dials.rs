@@ -79,9 +79,49 @@ pub const COMPLEX: &[Dial] = &[
     d("hill.wide", "Trees and ground", "Width of a hill, m", 14.0, 70.0, 2.0),
 ];
 
+/// What can be set in the inside without an outside.
+pub const WITHIN: &[Dial] = &[
+    d("place.count", "The whole", "Spaces", 2.0, 120.0, 1.0),
+    d("place.size", "The whole", "Size of the spaces, percent", 50.0, 250.0, 5.0),
+    d("place.high", "The whole", "Height of the spaces, percent", 60.0, 250.0, 5.0),
+    d("place.down", "The whole", "Ways that go down, percent", 0.0, 100.0, 5.0),
+    d("place.deep", "The whole", "Deepest floor, m below the start", 0.0, 300.0, 5.0),
+    d("place.loops", "The whole", "Doors that lead round, percent of the spaces", 0.0, 200.0, 5.0),
+    d("way.long", "Hallways", "Length, m", 6.0, 90.0, 1.0),
+    d("way.wide", "Hallways", "Width, m", 1.6, 8.0, 0.1),
+    d("like.pools", "How often", "Pool rooms", 0.0, 6.0, 0.1),
+    d("like.flood", "How often", "Flooded halls", 0.0, 6.0, 0.1),
+    d("like.wood", "How often", "Woods under lamps", 0.0, 6.0, 0.1),
+    d("like.columns", "How often", "Halls of columns", 0.0, 6.0, 0.1),
+    d("like.slides", "How often", "Slide halls", 0.0, 6.0, 0.1),
+    d("like.memory", "How often", "Rooms from childhood", 0.0, 6.0, 0.1),
+    d("like.village", "How often", "Villages", 0.0, 6.0, 0.1),
+    d("like.bowls", "How often", "Skate parks", 0.0, 6.0, 0.1),
+    d("like.sunken", "How often", "Sunken halls", 0.0, 6.0, 0.1),
+    d("like.court", "How often", "Courts with galleries", 0.0, 6.0, 0.1),
+    d("like.grotto", "How often", "Grottos", 0.0, 6.0, 0.1),
+    d("like.books", "How often", "Libraries", 0.0, 6.0, 0.1),
+    d("like.garden", "How often", "Winter gardens", 0.0, 6.0, 0.1),
+    d("slide.most", "Slides and water", "Slides in each hall, at the most", 0.0, 24.0, 1.0),
+    d("gallery.most", "Slides and water", "Galleries in a hall, at the most", 1.0, 20.0, 1.0),
+    d("water.share", "Slides and water", "Water, percent of the floor", 0.0, 90.0, 1.0),
+    d("light.bright", "Light and colour", "Brightness, percent", 10.0, 250.0, 5.0),
+    d("light.warm", "Light and colour", "Warmth of the lamps", -100.0, 150.0, 5.0),
+    d("light.dark", "Light and colour", "Dark places, percent", 0.0, 100.0, 5.0),
+    d("light.apart", "Light and colour", "Between the lamps, m", 1.6, 12.0, 0.1),
+    d("light.missing", "Light and colour", "Lamps that are out, percent", 0.0, 90.0, 5.0),
+    d("colour.strong", "Light and colour", "Strength of the colours, percent", 0.0, 100.0, 5.0),
+    d("tree.count", "Things", "Trees in a green place", 0.0, 80.0, 1.0),
+    d("thing.thick", "Things", "Loose things for each 100 m2", 0.0, 6.0, 0.1),
+];
+
 /// The dials of a type of building.
 pub fn of(kind: &str) -> &'static [Dial] {
-    if kind == "complex" { COMPLEX } else { &[] }
+    match kind {
+        "complex" => COMPLEX,
+        "within" => WITHIN,
+        _ => &[],
+    }
 }
 
 /// What was asked for, and what each of them came to be.

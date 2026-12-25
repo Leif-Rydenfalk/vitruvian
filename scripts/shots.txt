@@ -1,30 +1,39 @@
 # name | hash | share of distance | slope | turn in degrees | room to stand in
-o1|kind=complex&seed=1|0.72|0.42|37
-o2|kind=complex&seed=2|0.72|0.42|74
-o3|kind=complex&seed=3|0.72|0.42|111
-o4|kind=complex&seed=4|0.72|0.42|148
-o5|kind=complex&seed=5|0.72|0.42|185
-o6|kind=complex&seed=6|0.72|0.42|222
-o7|kind=complex&seed=7|0.72|0.42|259
-o8|kind=complex&seed=8|0.72|0.42|296
-o9|kind=complex&seed=9|0.72|0.42|333
-o10|kind=complex&seed=10|0.72|0.42|10
-o11|kind=complex&seed=11|0.72|0.42|47
-o12|kind=complex&seed=12|0.72|0.42|84
-h1|kind=complex&seed=1|0|0|0|fact:Hall 1
-h2|kind=complex&seed=2|0|0|0|fact:Hall 1
-h3|kind=complex&seed=3|0|0|0|fact:Hall 1
+s1|kind=within&seed=1|0|0|0|fact:The first hallway
+p1|kind=within&seed=1|0|0|0|fact:In the pool rooms
+f1|kind=within&seed=1|0|0|0|fact:In the flooded hall
+l1|kind=within&seed=1|0|0|0|fact:In the slide hall
+w1|kind=within&seed=1|0|0|0|fact:In the wood under lamps
+c1|kind=within&seed=1|0|0|0|fact:In the court with galleries
+s2|kind=within&seed=2|0|0|0|fact:The first hallway
+p2|kind=within&seed=2|0|0|0|fact:In the pool rooms
+f2|kind=within&seed=2|0|0|0|fact:In the flooded hall
+l2|kind=within&seed=2|0|0|0|fact:In the slide hall
+w2|kind=within&seed=2|0|0|0|fact:In the wood under lamps
+c2|kind=within&seed=2|0|0|0|fact:In the court with galleries
+s3|kind=within&seed=3|0|0|0|fact:The first hallway
+p3|kind=within&seed=3|0|0|0|fact:In the pool rooms
+f3|kind=within&seed=3|0|0|0|fact:In the flooded hall
+l3|kind=within&seed=3|0|0|0|fact:In the slide hall
+w3|kind=within&seed=3|0|0|0|fact:In the wood under lamps
+c3|kind=within&seed=3|0|0|0|fact:In the court with galleries
+s4|kind=within&seed=4|0|0|0|fact:The first hallway
+p4|kind=within&seed=4|0|0|0|fact:In the pool rooms
+f4|kind=within&seed=4|0|0|0|fact:In the flooded hall
+l4|kind=within&seed=4|0|0|0|fact:In the slide hall
+w4|kind=within&seed=4|0|0|0|fact:In the wood under lamps
+c4|kind=within&seed=4|0|0|0|fact:In the court with galleries
+x25|kind=within&seed=1|0|0|0|fact:In the village indoors
+x26|kind=within&seed=2|0|0|0|fact:In the skate park
+x27|kind=within&seed=3|0|0|0|fact:In the library
+x28|kind=within&seed=4|0|0|0|fact:In the grotto
+x29|kind=within&seed=5|0|0|0|fact:In the sunken hall
+x30|kind=within&seed=6|0|0|0|fact:In the hall of columns
+x31|kind=within&seed=5|0|0|0|fact:In the slide hall
+x32|kind=within&seed=6|0|0|0|fact:In the slide hall
+x33|kind=within&seed=5|0|0|0|fact:In the winter garden
+x34|kind=within&seed=6|0|0|0|fact:In the stair
+x35|kind=within&seed=6|0|0|0|fact:In the hallway
+x36|kind=within&seed=5|0|0|0|fact:In the room from childhood
 h4|kind=complex&seed=4|0|0|0|fact:Hall 1
-h5|kind=complex&seed=5|0|0|0|fact:Hall 1
-h8|kind=complex&seed=8|0|0|0|fact:Hall 1
-a1|kind=complex&seed=1|0|0|0|fact:Above hall 1
-a4|kind=complex&seed=4|0|0|0|fact:Above hall 1
-a10|kind=complex&seed=10|0|0|0|fact:Above hall 1
-g2|kind=complex&seed=2|0|0|0|fact:Among the houses
-g5|kind=complex&seed=5|0|0|0|fact:Among the houses
-g7|kind=complex&seed=7|0|0|0|fact:Among the houses
-l1|kind=lagoon&seed=1|lookout
-w1|kind=water-park&seed=1|lookout
-t1|kind=complex&seed=21&floors=30&set=park.every=6|0.8|0.3|30
-t2|kind=complex&seed=4&floors=24&set=site.wide=70,site.deep=52,window.form=2|0.8|0.3|200
-t3|kind=complex&seed=9&set=site.wide=120,site.deep=60,glass.count=800,glass.panel=1.2|0.72|0.45|120
+w1x|kind=water-park&seed=1|lookout
