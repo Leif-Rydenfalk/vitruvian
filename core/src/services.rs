@@ -102,6 +102,9 @@ pub fn stated(kind: &str, group: &str, m: &Model) -> (Occ, Stage) {
         "school" => return (Occ::School, Stage::New),
         "hospital" => return (Occ::Care, Stage::New),
         "factory" => return (Occ::Factory, Stage::New),
+        // Outdoor play has no building in it, so it is not measured as one.
+        "playground" | "play-park" | "play-park-wild" => return (Occ::Utility, Stage::Study),
+        "play-hall" => return (Occ::Assembly, Stage::New),
         _ => {}
     }
     match group {

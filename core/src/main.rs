@@ -52,6 +52,7 @@ mod villa;
 mod planned;
 mod quarter;
 mod real;
+mod play;
 mod plaza;
 mod plants;
 mod region;

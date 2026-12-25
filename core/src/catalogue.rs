@@ -184,6 +184,7 @@ entries! {
     "dark-cathedral" "Dark cathedral" "Castles and palaces" "Designed by the engine, after the Gothic north" ("Nave bays", 4, 14, 8), ("Width, m", 26, 70, 40), "";
     "dark-citadel" "Dark citadel" "Castles and palaces" "A city-castle of spires on a cliff" ("Palace storeys", 3, 7, 5), ("Rock, m", 180, 560, 340), "";
     "new-castle" "Modern castle" "Castles and palaces" "Concrete, glass and black steel" ("Storeys", 1, 8, 3), ("Ward, m", 60, 200, 110), "";
+    "playground" "Playground" "Play" "Swings, slides, climbing frames and the ground between them, by EN 1176 and the CPSC handbook" NO, ("Ground, m", 22, 70, 40), "";
     "merged" "Merged rules" "Composed" "The rules of several building types merged into one building" NO, NO, "";
     "crag" "Castle and cliff villa" "Composed" "Castle, mountain villa and cliff house on one rock" ("Castle storeys", 4, 12, 7), ("Great tower, m", 50, 160, 92), "";
     "art-tower" "Tower from works of art" "Composed" "Rules of art and of real towers, merged in seven ways" ("Storeys", 12, 80, 38), ("Width", 34, 60, 46), "";
@@ -869,6 +870,7 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
             let (_, _) = city::build(m, &city::Asks { x: 210.0, y: 210.0, high: fl * 2 / 3, old: 0.2, flyover: false, keep }, rng);
             t
         }
+        "playground" => crate::play::playground(m, &spec.moves, wide, rng),
         "city-quarter" => quarter::build(m, &spec.moves, wide, fl, spec.seed, rng),
         "dark-cathedral" => dread::cathedral(m, &spec.moves, wide, fl, rng),
         "dark-citadel" => dread::citadel(m, &spec.moves, wide, fl, rng),

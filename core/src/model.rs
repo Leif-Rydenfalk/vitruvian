@@ -25,10 +25,23 @@ pub enum Mat {
     Moss,
     /// Leaded lights, each quarry its own colour.
     Stained,
+    /// Paints of a playground, which are meant to be seen from the gate.
+    Scarlet,
+    Sunflower,
+    Azure,
+    Lime,
+    Violet,
+    Tangerine,
+    /// What a fall lands on: wood chips, sand, poured rubber.
+    Bark,
+    PlaySand,
+    SoftTop,
+    /// Laid rope of a climbing net.
+    Rope,
 }
 
 /// Name and base colour (sRGB). A renderer may ignore the colour.
-pub const MATS: [(Mat, &str, u32); 66] = [
+pub const MATS: [(Mat, &str, u32); 76] = [
     (Mat::Stone, "stone", 0x9d968a), (Mat::Limestone, "limestone", 0xd3c7ab), (Mat::Marble, "marble", 0xe6e2d8),
     (Mat::Brick, "brick", 0x9a4f38), (Mat::Plaster, "plaster", 0xe4d8c0), (Mat::Concrete, "concrete", 0xa9a8a3),
     (Mat::Timber, "timber", 0xa9794a), (Mat::DarkTimber, "dark timber", 0x4a3526), (Mat::Thatch, "thatch", 0xa48a57),
@@ -53,6 +66,10 @@ pub const MATS: [(Mat, &str, u32); 66] = [
     (Mat::Titanium, "titanium", 0xc3c5c4),
     (Mat::Lava, "lava", 0xff4a12), (Mat::WetStone, "wet stone", 0x3d4044), (Mat::Moss, "moss", 0x4c5c33),
     (Mat::Stained, "stained glass", 0x3a4e9c),
+    (Mat::Scarlet, "scarlet", 0xc8372b), (Mat::Sunflower, "sunflower", 0xeeb128), (Mat::Azure, "azure", 0x2d7fbd),
+    (Mat::Lime, "lime", 0x74b23c), (Mat::Violet, "violet", 0x7a4f9e), (Mat::Tangerine, "tangerine", 0xe3762a),
+    (Mat::Bark, "bark", 0x7a5636), (Mat::PlaySand, "play sand", 0xd8c79b), (Mat::SoftTop, "soft surface", 0x3f6b55),
+    (Mat::Rope, "rope", 0xa8936c),
 ];
 
 pub fn mat_name(m: Mat) -> &'static str {
