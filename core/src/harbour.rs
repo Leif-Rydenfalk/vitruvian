@@ -1078,6 +1078,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         let from = top[(k + top.len() - 1) % top.len()];
         let ask = flume::Ask {
             land: None,
+            tight: false,
             family: *fam,
             from,
             head: rng.range(-0.7, 0.7) * (1.0 + min(k as f64, 24.0) * 0.09),

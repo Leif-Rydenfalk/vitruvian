@@ -1361,7 +1361,9 @@ fn halls(pl: &mut Plan, rng: &mut Rng) {
                 }
                 r
             };
-            let bend = rng.range(-0.5, 0.5);
+            // Across the great hall a bridge keeps to one side, so that the
+            // slides have the middle.
+            let bend = if i == 0 { rng.range(1.1, 1.8) * if rng.chance(0.5) { 1.0 } else { -1.0 } } else { rng.range(-0.5, 0.5) };
             let (r0, r1) = (reach(a), reach(a + PI + bend));
             if r0 + r1 < 11.0 || r0 < 2.5 || r1 < 2.5 {
                 continue;
@@ -2324,7 +2326,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                 let dry = |q: V2| land(q, -0.6);
                 let ask = flume::Ask {
                     family: kinds[*q], from: p, head: *head + rng.range(-0.35, 0.35), ground: base, room: 900.0, hold: 3.4,
-                    walls: Some((pl.half, pl.half)), aim: Some(aim), lanes: 0, docks: docks.clone(), land: Some(&dry),
+                    walls: Some((pl.half, pl.half)), aim: Some(aim), lanes: 0, docks: docks.clone(), land: Some(&dry), tight: true,
                 };
                 let who = 100 + (i * 200 + n) as u16;
                 let (got, lost) = flume::design(&ask, &claim, who, rng, 60);

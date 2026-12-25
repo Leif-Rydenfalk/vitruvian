@@ -139,6 +139,8 @@ pub struct Course<'a> {
     /// What stopped the lines: who, how often, and how far out in all.
     pub hits: std::cell::RefCell<Vec<(u16, usize, f64)>>,
     pub docks: &'a [Dock],
+    /// In a narrow hall the line looks ahead and bends round what it sees.
+    pub tight: bool,
 }
 
 fn add_one(mut v: [usize; 8], i: usize) -> [usize; 8] {
@@ -336,6 +338,49 @@ impl<'a> Course<'a> {
         }
         q.under = now;
     }
+    /// The bend nearest to the one wanted that keeps clear for the next
+    /// twelve metres; if none does, the one that keeps clear the longest.
+    fn feel(&self, q: &Line, want: f64) -> f64 {
+        let most = min(1.0 / (self.k.turn + self.half), 15.0 / max(q.vh * q.vh, 1.0)) * 0.9;
+        let ease = 2.4 / max(5.5 * self.k.rad + 2.0, 3.0) / max(self.k.turn, 1.0);
+        let n = q.at.len();
+        let p = q.at[n - 1];
+        let gap = max(self.k.stack(), if self.half > self.k.rad + 0.2 { self.half * 2.0 } else { 0.0 }) + self.step * 0.5 + 0.3;
+        let skip = (3.4 * (self.k.envelope() + self.lim.clear) / self.step) as usize + 2;
+        let look = |bend: f64| {
+            let (mut x, mut y, mut a, mut c) = (p.x, p.y, q.a, q.c);
+            for i in 1..=8 {
+                c = limit(bend, c - ease * 1.5, c + ease * 1.5);
+                a += c * 1.5;
+                x += 1.5 * cos(a);
+                y += 1.5 * sin(a);
+                if i % 2 == 1 {
+                    continue;
+                }
+                let o = p3(x, y, max(p.z - max(q.s, 0.0) * 1.5 * i as f64, self.end_z));
+                if !(self.open)(o) {
+                    return i;
+                }
+                if i % 4 == 0 && n > skip && q.at[..n - skip].iter().any(|e| len(sub(*e, o)) < gap) {
+                    return i;
+                }
+            }
+            9
+        };
+        let first = limit(want, -most, most);
+        let mut best = (look(first), 0.0, want);
+        if best.0 == 9 {
+            return want;
+        }
+        for i in -3..=3 {
+            let b = most * i as f64 / 3.0;
+            let (far, off) = (look(b), abs(b - first));
+            if far > best.0 || (far == best.0 && far == 9 && off < best.1) {
+                best = (far, off, b);
+            }
+        }
+        best.2
+    }
     fn run(&self, q: &mut Line, long: f64, bend: f64, slope: Option<f64>, rise: f64) -> bool {
         let n = max(1.0, (long / self.step).floor()) as usize;
         for _ in 0..n {
@@ -349,6 +394,7 @@ impl<'a> Course<'a> {
                 return true;
             }
             let a = q.a;
+            let bend = if self.tight { self.feel(q, bend) } else { bend };
             self.go(q, bend, slope, rise, false);
             q.fun += abs(q.a - a) * 1.1;
             let ok = self.clear(q);
@@ -1182,7 +1228,7 @@ mod tests {
             let lim = loosen(&k);
             let open = |_: V3| true;
             let step = if k.rad > 1.0 { 1.3 } else { 1.0 };
-            let c = Course { half: k.wide() * 0.5, lim, step, end_z: 1.15, floor: 0.0, open: &open, claim: &claim, who: 3, k, why: std::cell::Cell::new([0; 8]), hits: std::cell::RefCell::new(Vec::new()), docks: &[] };
+            let c = Course { half: k.wide() * 0.5, lim, step, end_z: 1.15, floor: 0.0, open: &open, claim: &claim, who: 3, k, why: std::cell::Cell::new([0; 8]), hits: std::cell::RefCell::new(Vec::new()), docks: &[], tight: false };
             let mut rng = Rng::new(5);
             let mut lost = Vec::new();
             let got = thread(&c, f, p3(0.0, 0.0, 26.0), 0.4, &mut lost, &mut rng);
