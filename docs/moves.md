@@ -1607,6 +1607,160 @@ Each comes in 10 frame materials and 5 metals.
 5. A branch library over the mall (`library-anchor`)
 6. A food hall round the upper void (`food-hall`)
 
+## Boat: 24 moves, 1,620 designs
+
+**Hull**
+
+1. Raft (`raft`)
+2. Dugout canoe (`dugout`)
+3. Sailing boat (`sailboat`)
+4. Galley (`galley`)
+5. Caravel (`caravel`)
+6. Frigate (`frigate`)
+7. Steamship (`steamship`)
+8. Ironclad (`ironclad`)
+9. Freighter (`freighter`)
+
+**Rig**
+
+1. Square sails (`rig-square`)
+2. Lateen sails (`rig-lateen`)
+3. Gaff sails (`rig-gaff`)
+4. Battened sails (`rig-junk`)
+5. Crab claw sails (`rig-claw`)
+
+**Bow**
+
+1. Raked bow (`bow-raked`)
+2. Full round bow (`bow-full`)
+3. Sharp bow (`bow-sharp`)
+4. High swept bow (`bow-high`)
+
+**Stern**
+
+1. Flat stern (`stern-flat`)
+2. Pointed stern (`stern-pointed`)
+3. High stern (`stern-high`)
+
+**Wood**
+
+1. Oak (`of-oak`)
+2. Pine (`of-pine`)
+3. Tarred wood (`of-dark-wood`)
+
+## Building and machine: 78 moves, 1,120 designs
+
+**Thing**
+
+1. Campfire (`campfire`)
+2. Hut (`shelter`)
+3. Farm (`farm`)
+4. Granary (`store`)
+5. Woodcutters (`woodcamp`)
+6. Fibre gatherers (`fibrecamp`)
+7. Quarry (`quarry`)
+8. Clay pit (`claypit`)
+9. Kiln (`kiln`)
+10. Brick house (`house`)
+11. Wall (`wall`)
+12. Mine (`mine`)
+13. Copper furnace (`furnace`)
+14. Charcoal pit (`charcoal`)
+15. Scribes' house (`scribe`)
+16. Bronze foundry (`foundry`)
+17. Glassworks (`glassworks`)
+18. Harbour (`dock`)
+19. Iron bloomery (`bloomery`)
+20. Watchtower (`tower`)
+21. Crucible steel works (`steelpot`)
+22. Paper mill (`papermill`)
+23. Water mill (`watermill`)
+24. Lighthouse (`lookout`)
+25. Catapult (`ballista`)
+26. Windmill (`windmill`)
+27. Powder mill (`powdermill`)
+28. Castle (`castle`)
+29. University (`school`)
+30. Cannon (`cannon`)
+31. Blast furnace (`blast`)
+32. Coal mine (`coalmine`)
+33. Steam engine (`steam`)
+34. Factory (`factory`)
+35. Machine shop (`workshop`)
+36. Railway (`rail`)
+37. Artillery (`artillery`)
+38. Steelworks (`steelworks`)
+39. Power station (`generator`)
+40. Oil well (`oilwell`)
+41. Refinery (`refinery`)
+42. Aluminium smelter (`smelter`)
+43. Plastics plant (`plastics`)
+44. Guard post (`mg`)
+45. Rocket range (`rocketlab`)
+46. Radar (`radar`)
+47. Missile battery (`missile`)
+48. Uranium mine (`uranium`)
+49. Silo (`nuke`)
+50. Reactor (`reactor`)
+51. Research laboratory (`lab`)
+52. Launch pad (`launchpad`)
+53. Computing centre (`computer`)
+54. Chip factory (`chipfab`)
+55. Robot works (`robotworks`)
+56. Solar field (`solar`)
+57. Drone base (`drone`)
+58. Missile defence (`shield`)
+59. Space station yard (`station`)
+60. Battery works (`battery`)
+61. Android works (`androids`)
+62. Giant wind turbine (`turbine`)
+63. Print hall (`printer`)
+64. Hydrogen plant (`electrolyser`)
+65. Ice fuel plant (`fuelplant`)
+66. Fusion plant (`fusion`)
+67. Asteroid tug (`asteroid`)
+68. Space elevator (`elevator`)
+69. Ring city (`ringcity`)
+70. Star swarm (`swarm`)
+
+**Wall**
+
+1. Clay on woven sticks (`in-daub`)
+2. Brick (`in-brick`)
+3. Stone (`in-stone`)
+4. Boards (`in-boards`)
+
+**Roof**
+
+1. Thatch (`under-thatch`)
+2. Clay tile (`under-tile`)
+3. Wooden shingles (`under-shingle`)
+4. Slate (`under-slate`)
+
+## Settlement: 13 moves, 48 designs
+
+**Plan**
+
+1. Ring round a fire (`round-fire`)
+2. Winding lanes (`winding`)
+3. Straight streets (`streets`)
+
+**Age**
+
+1. Fire and stone (`age-fire`)
+2. Bronze (`age-bronze`)
+3. Iron (`age-iron`)
+4. Wind and water mills (`age-mills`)
+5. Steam (`age-steam`)
+6. Electricity (`age-electric`)
+7. Atoms and rockets (`age-atom`)
+8. Fusion and the stars (`age-stars`)
+
+**Edge**
+
+1. Open (`open-edge`)
+2. Wall and towers (`walled`)
+
 ## Examples
 
 Each is a recipe of the moves above. They study the idea of a work and are not models of it. Write `moves=like:ID`, or cross two with `moves=like:ID,like:ID`.

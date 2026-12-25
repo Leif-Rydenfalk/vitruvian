@@ -39,6 +39,10 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3z" class="o"/><path d="M3 11h8v2H3zM19 3h2v9h-2z"/><path d="M11 21a10 10 0 0 0 10-10" class="o"/></svg>
     <span>Inside</span>
   </button>
+  <button id="t-making" type="button" aria-pressed="false" aria-keyshortcuts="m" title="How it is put together (M)" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15h18v5H3z" class="o"/><path d="M9 11h6v7H9z"/><path d="M5 4h14v5H5z" class="o"/></svg>
+    <span>Making</span>
+  </button>
   <button id="t-export" type="button" aria-pressed="false" aria-keyshortcuts="e" title="Save the model, drawings and schedules (E)">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v10h4l-5 6-5-6h4z"/><path d="M4 19h16v2H4z"/></svg>
     <span>Export</span>
@@ -181,6 +185,33 @@
         <input id="hours" type="range" min="0" max="86399" step="60" aria-label="Time of day">
         <ul id="people"></ul>
       </div>
+    </section>
+  </div>
+</aside>
+
+<aside id="d-making" class="drawer" hidden aria-label="Making">
+  <header><h2>Making</h2><button type="button" class="x" data-close="d-making" aria-label="Close">Close</button></header>
+  <div class="scroll">
+    <section>
+      <h3>The work, step by step</h3>
+      <input id="make-step" type="range" min="1" max="1" step="1" aria-label="Step of the work">
+      <p><b id="make-n" aria-live="polite"></b></p>
+      <p class="note" id="make-why"></p>
+      <button id="make-play" type="button">Watch it being built</button>
+      <ol id="make-steps"></ol>
+    </section>
+    <section>
+      <h3>Pull it apart</h3>
+      <input id="make-apart" type="range" min="0" max="1.5" step="0.05" value="0" aria-label="How far apart the parts are">
+      <p class="note" id="make-sum"></p>
+    </section>
+    <section>
+      <h3>What holds it together</h3>
+      <div id="make-joints"></div>
+    </section>
+    <section>
+      <h3>Parts</h3>
+      <table id="make-parts"><thead><tr><th scope="col">Part</th><th scope="col">Of</th><th scope="col">Pieces</th><th scope="col">Weight</th></tr></thead><tbody></tbody></table>
     </section>
   </div>
 </aside>

@@ -240,6 +240,101 @@ pub fn catalogue_json() -> String {
 }
 
 /// Everything but the triangles.
+/// The parts and joints of a thing: what a page needs to build it step by
+/// step, to pull it apart, to turn its wheels, and to say why it holds.
+pub fn made_json(m: &Model) -> String {
+    use crate::assembly::{how_name, HOWS};
+    let a = match &m.made {
+        Some(a) => a,
+        None => return String::from("null"),
+    };
+    let list = |o: &mut String, v: &[f64]| {
+        for (i, x) in v.iter().enumerate() {
+            if i > 0 {
+                o.push(',');
+            }
+            num(o, *x);
+        }
+    };
+    let mut o = String::from("{");
+    field(&mut o, "name", &a.name);
+    o.push_str("\"parts\":[");
+    for (i, p) in a.parts.iter().enumerate() {
+        o.push_str(if i > 0 { ",{" } else { "{" });
+        field(&mut o, "name", &p.name);
+        field(&mut o, "mat", mat_name(p.mat));
+        o.push_str(&format!("\"stage\":{},\"kg\":", p.stage));
+        num(&mut o, a.weight(i));
+        o.push_str(",\"at\":[");
+        let c = p.form.centre();
+        list(&mut o, &[c.x, c.y, c.z]);
+        o.push_str("],\"drawn\":[");
+        for (k, d) in p.drawn.iter().enumerate() {
+            o.push_str(&format!("{}{},{},{}", if k > 0 { "," } else { "" }, d.0, d.1, d.2));
+        }
+        o.push_str("]}");
+    }
+    o.push_str("],\"joints\":[");
+    for (i, j) in a.joints.iter().enumerate() {
+        o.push_str(&format!("{}[{},{},{},", if i > 0 { "," } else { "" }, j.a, j.b, j.how as usize));
+        list(&mut o, &[j.at.x, j.at.y, j.at.z, j.gap]);
+        o.push(']');
+    }
+    o.push_str("],\"hows\":[");
+    for (i, h) in HOWS.iter().enumerate() {
+        o.push_str(if i > 0 { ",[" } else { "[" });
+        text(&mut o, how_name(h.0));
+        o.push(',');
+        text(&mut o, h.2);
+        o.push(']');
+    }
+    o.push_str("],\"stages\":[");
+    for (i, s) in a.stages.iter().enumerate() {
+        o.push_str(if i > 0 { ",[" } else { "[" });
+        text(&mut o, &s.0);
+        o.push(',');
+        text(&mut o, &s.1);
+        o.push(']');
+    }
+    o.push_str("],\"spins\":[");
+    for (i, s) in a.spins.iter().enumerate() {
+        o.push_str(&format!("{}[{},{},", if i > 0 { "," } else { "" }, s.from, s.to));
+        list(&mut o, &[s.at.x, s.at.y, s.at.z, s.axis.x, s.axis.y, s.axis.z, s.speed]);
+        o.push(']');
+    }
+    o.push_str("],\"smoke\":[");
+    for (i, s) in a.smoke.iter().enumerate() {
+        o.push_str(if i > 0 { ",[" } else { "[" });
+        list(&mut o, &[s.0.x, s.0.y, s.0.z, s.1]);
+        o.push(']');
+    }
+    o.push_str("],\"plots\":[");
+    for (i, p) in a.plots.iter().enumerate() {
+        o.push_str(if i > 0 { ",{" } else { "{" });
+        field(&mut o, "kind", &p.kind);
+        o.push_str(&format!("\"seed\":\"{}\",\"at\":[", p.seed));
+        list(&mut o, &[p.x, p.y, p.turn, p.reach]);
+        o.push_str("]}");
+    }
+    o.push_str("],\"ways\":[");
+    for (i, w) in a.ways.iter().enumerate() {
+        o.push_str(if i > 0 { ",[" } else { "[" });
+        num(&mut o, w.1);
+        for q in w.0.iter() {
+            o.push(',');
+            list(&mut o, &[q.x, q.y]);
+        }
+        o.push(']');
+    }
+    o.push_str("],\"draught\":");
+    match a.draught {
+        Some(d) => num(&mut o, d),
+        None => o.push_str("null"),
+    }
+    o.push('}');
+    o
+}
+
 pub fn meta_json(m: &Model) -> String {
     let mut o = String::from("{");
     field(&mut o, "title", &m.title);

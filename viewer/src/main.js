@@ -7,6 +7,7 @@ import { initGallery } from './ui/gallery.js'
 import { initCompose } from './ui/compose.js'
 import { initRules } from './ui/rules.js'
 import { initInside } from './ui/inside.js'
+import { initMaking } from './ui/making.js'
 import { initExport } from './ui/exports.js'
 import { initSheet } from './ui/sheet.js'
 
@@ -45,6 +46,7 @@ const kindFor = id =>
   GRAMMAR.has(id) ? id
   : entries.find(e => e.id === id)?.group === 'Composed' ? id
   : /^bridge/.test(id) ? 'bridge'
+  : /^boat/.test(id) ? 'boat'
   : ['arcology', 'sky-city', 'space-elevator'].includes(id) ? 'arcology'
   : id === 'estate' ? 'estate'
   : id === 'landmark' ? 'landmark'
@@ -160,6 +162,7 @@ app.sheet = initSheet(app)
 app.compose = initCompose(app)
 app.rules = initRules(app)
 app.inside = initInside(app)
+app.making = initMaking(app)
 app.out = initExport(app)
 app.gallery = initGallery(app)
 
@@ -219,6 +222,7 @@ async function make(keep, push = true) {
   app.inside.draw()
   app.compose.draw()
   app.rules.draw()
+  app.making.draw()
   app.out.draw()
   app.gallery.draw()
   app.sheet.draw()

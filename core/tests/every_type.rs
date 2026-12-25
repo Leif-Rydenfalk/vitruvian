@@ -134,7 +134,7 @@ fn neighbours_add_no_storeys() {
 fn every_grammar_move_builds() {
     let mut all = Vec::new();
     for g in vitruvian::examples::GRAMMARS {
-        for n in [1, 4321, g.count() / 3, g.count()] {
+        for n in [1, g.count().min(4321), g.count() / 3, g.count()] {
             assert_eq!(g.number(&g.from_number(n)), n);
         }
         let mut seed = 0;

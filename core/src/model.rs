@@ -312,6 +312,8 @@ pub struct Model {
     /// Keep the plan where the details are left out.
     pub plain: bool,
     marks: Vec<usize>,
+    /// Its parts and joints, where it was put together from them.
+    pub made: Option<crate::assembly::Assembly>,
 }
 
 impl Model {
@@ -326,7 +328,7 @@ impl Model {
             stout: Vec::new(), stouter: Vec::new(), props: Vec::new(), propped: Vec::new(), cast: false, firm: Vec::new(), voids: Vec::new(), thick: Vec::new(), thicker: Vec::new(), plain: false, title: String::new(), occ: Occ::None, stage: Stage::New, shell_u: [0.0; 4], bufs, elems: Vec::new(), spaces: Vec::new(), doors: Vec::new(),
             storeys: Vec::new(), checks: Vec::new(), asked: Vec::new(), merged: Vec::new(), top: 0.0, plan: Vec::new(), bones: Vec::new(), veil: false, facts: Vec::new(),
             frame: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 },
-            storey: 0, tint: 0, lod: 0, leaves: 0, sash: Mat::Timber, lining: None, cut: 1.0e9, axis: Vec::new(), base: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 }, deck: None, spots: Vec::new(), focus: None, walks: Vec::new(), lot: None, marks,
+            storey: 0, tint: 0, lod: 0, leaves: 0, sash: Mat::Timber, lining: None, cut: 1.0e9, axis: Vec::new(), base: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 }, deck: None, spots: Vec::new(), focus: None, walks: Vec::new(), lot: None, marks, made: None,
         }
     }
 

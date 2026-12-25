@@ -188,6 +188,18 @@ entries! {
     "fusion" "Fusion" "Composed" "Any traditions in one building" ("Storeys", 16, 110, 46), ("Width", 34, 70, 46), "";
     "composed" "Composed quarter" "Composed" "Any parts together, each on a lot of its own" NO, ("Lots", 2, 30, 12), "";
     "metropolis" "Metropolis" "Settlements" "A whole city by a river" ("Tallest, m", 160, 800, 420), ("Across, m", 2000, 8000, 4000), "";
+    "boat" "Boat or ship" "Boats" "Built from its lines, plank by plank" NO, NO, "";
+    "boat-raft" "Raft" "Boats" "Logs and cord, before history" NO, ("Length, m", 4, 9, 5), "";
+    "boat-dugout" "Dugout canoe" "Boats" "A hollowed log with an outrigger" NO, ("Length, m", 5, 14, 6), "";
+    "boat-sailboat" "Sailing boat" "Boats" "Overlapping planks, riveted" NO, ("Length, m", 6, 14, 8), "";
+    "boat-galley" "Galley" "Boats" "Mediterranean, oars and a ram" NO, ("Length, m", 13, 38, 16), "";
+    "boat-caravel" "Caravel" "Boats" "Portugal, 15th century" NO, ("Length, m", 14, 28, 17), "";
+    "boat-frigate" "Frigate" "Boats" "Three masts and guns, 18th century" NO, ("Length, m", 22, 52, 26), "";
+    "boat-steamship" "Steamship" "Boats" "Iron and coal, 19th century" NO, ("Length, m", 22, 90, 30), "";
+    "boat-ironclad" "Ironclad" "Boats" "Armour and turrets, 1860s on" NO, ("Length, m", 26, 100, 36), "";
+    "boat-freighter" "Freighter" "Boats" "Containers, since 1956" NO, ("Length, m", 40, 220, 90), "";
+    "works" "Building or machine" "Making" "From a campfire to a space elevator, part by part" NO, NO, "";
+    "settlement" "Growing settlement" "Making" "Each building finds its own place" ("Buildings", 3, 80, 22), NO, "";
 }
 
 pub struct Spec {
@@ -665,7 +677,7 @@ fn verdict(m: &mut Model) {
 /// the design says about itself. Gives the number of faults.
 pub fn inspected(m: &mut Model) -> usize {
     // A building cut open has no roof to find.
-    if m.cut < 1.0e8 || m.lod > 0 || m.facts.iter().any(|f| f.0 == "Inspector") {
+    if m.cut < 1.0e8 || m.lod > 0 || m.made.is_some() || m.facts.iter().any(|f| f.0 == "Inspector") {
         return 0;
     }
     let found = inspect::inspect(m);
@@ -840,6 +852,9 @@ fn drawn(spec: &Spec, mend: &Mend) -> Option<Model> {
             let (t, _) = city::build(m, &city::Asks { x: wide, y: wide * 0.8, high: fl, old: 0.42, flyover: true, keep: 0.0 }, rng);
             t
         }
+        "works" => crate::works::build(m, &spec.moves, rng),
+        "settlement" => crate::camp::build(m, &spec.parts, &spec.moves, fl, spec.seed, rng),
+        _ if e.group == "Boats" => crate::vessel::build(m, id, &spec.moves, wide, rng),
         _ if e.group == "Towers" => {
             business = true;
             let form = match id {
@@ -1139,6 +1154,8 @@ fn finish(m: &mut Model, e: &Entry, spec: &Spec, height: f64, business: bool) ->
         m.storeys.clear();
         m.plan.clear();
         m.checks.clear();
+    } else if m.made.is_some() {
+        // It measured its own parts and joints.
     } else if !spec.far && e.id != "composed" {
         props(m, e);
         audit(m, business, spec.kind == "city-quarter");
@@ -1171,7 +1188,7 @@ fn finish(m: &mut Model, e: &Entry, spec: &Spec, height: f64, business: bool) ->
     m.top = height;
     m.fact("Height", format!("{} m", (height * 10.0) as i64 as f64 / 10.0));
     // The services know the use of the building, and need its height.
-    if e.group != "Settlements" && !spec.far && e.id != "composed" {
+    if e.group != "Settlements" && !spec.far && e.id != "composed" && m.made.is_none() {
         crate::services::serve(m, e.id, e.group, &spec.climate);
     }
     m.lod = 0;

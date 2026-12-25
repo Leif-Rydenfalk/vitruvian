@@ -32,6 +32,8 @@ export async function loadCore(bytes) {
     ifc: () => text(x.export_as(1, 0)),
     plan: storey => text(x.export_as(2, storey)),
     mtl: () => text(x.export_as(3, 0)),
+    /** Parts, joints, steps and moving pieces of the last thing, or null. */
+    made: () => JSON.parse(text(x.export_as(15, 0))),
     living: () => JSON.parse(text(x.export_as(12, 0))),
     /** The bytes of an export, by the number that the core gives it. */
     file(kind) {
