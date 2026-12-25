@@ -1012,7 +1012,7 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
             let dry = |q: V2| land(q, 0.0);
             let ask = flume::Ask {
                 family: kinds[*i], from: *p, head: *head + rng.range(-0.35, 0.35), ground: 0.0, room: 900.0, hold: *hold,
-                walls: Some((l2 + a - 7.0, a - 6.0)), aim: Some(aim), lanes: 0, docks: docks.clone(), land: Some(&dry), tight: false,
+                walls: Some((l2 + a - 7.0, a - 6.0)), aim: Some(aim), lanes: 0, docks: docks.clone(), land: Some(&dry), pads: Vec::new(), tight: false,
             };
             let who = 100 + n as u16;
             let (got, t) = flume::design(&ask, &claim, who, rng, 90);

@@ -592,7 +592,7 @@ fn bedroom(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
     // A lamp, a stack of books as steps up to the bed, blocks with a side of a metre.
     m.el(Kind::Furniture, "giant night table and lamp");
     let tx = x0 + 0.35 * k;
-    let ty = y1 - w - 0.3 * k - 0.05;
+    let ty = y1 - w - 0.3 * k - 0.25;
     if ty - 0.3 * k > -a.y + 1.0 {
         m.cube(a.col[1], tx - 0.25 * k, ty - 0.25 * k, 0.0, tx + 0.25 * k, ty + 0.25 * k, 0.5 * k);
         m.drum(Mat::Bronze, tx, ty, 0.03 * k, 0.5 * k, 0.8 * k, 8);

@@ -1478,6 +1478,8 @@ pub struct Ask<'a> {
     pub docks: Vec<weave::Dock>,
     /// Whether the landing may stand on a place, if somebody minds.
     pub land: Option<&'a dyn Fn(V2) -> bool>,
+    /// Places on the floor where it may come out, and which way.
+    pub pads: Vec<(V2, f64)>,
     /// In a narrow hall: the line looks ahead.
     pub tight: bool,
 }
@@ -1674,7 +1676,7 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
     let near0 = ask.hold + k.wide();
     let open = |q: V3| len(p3(q.x - ask.from.x, q.y - ask.from.y, 0.0)) < near0 || claim.free(q, env, who);
     let list = if threads {
-        let c = weave::Course { k, lim, step, end_z, floor: ask.ground, half, open: &open, claim, who, why: std::cell::Cell::new([0; 8]), hits: std::cell::RefCell::new(Vec::new()), docks: &ask.docks, tight: ask.tight };
+        let c = weave::Course { k, lim, step, end_z, floor: ask.ground, half, open: &open, claim, who, why: std::cell::Cell::new([0; 8]), hits: std::cell::RefCell::new(Vec::new()), docks: &ask.docks, pads: &ask.pads, tight: ask.tight };
         weave::thread(&c, ask.family, ask.from, ask.head, &mut t.words, rng)
     } else {
         Vec::new()
@@ -2977,7 +2979,7 @@ fn grate(m: &mut Model, a: V2, b: V2, z: f64, w: f64) {
 /// A flight of shallow steps out of water, with a rail beside it.
 pub fn water_steps(m: &mut Model, at: V2, out: V2, top: f64, deep: f64, w: f64, lk: &Look) {
     m.el(Kind::Stair, "steps out of the water");
-    let n = max(2.0, (deep / 0.16).floor()) as usize;
+    let n = max(2.0, ceil(deep / 0.17)) as usize;
     for i in 0..n {
         let d = i as f64 + 1.0;
         let c = p2(at.x + out.x * d * 0.34, at.y + out.y * d * 0.34);
@@ -3618,7 +3620,7 @@ pub fn site(m: &mut Model, size: f64, platforms: usize, rng: &mut Rng) -> f64 {
             hold,
             walls: None,
             aim: None,
-            lanes: 0, docks: Vec::new(), land: None, tight: false,
+            lanes: 0, docks: Vec::new(), land: None, pads: Vec::new(), tight: false,
         };
         let who = 10 + n as u16;
         // The first slide is the reason for the tower, so it is sought longer.
@@ -4129,7 +4131,7 @@ mod tests {
             hold: 7.0,
             walls: None,
             aim: None,
-            lanes: 0, docks: Vec::new(), land: None, tight: false,
+            lanes: 0, docks: Vec::new(), land: None, pads: Vec::new(), tight: false,
         };
         let (got, t) = design(&ask, &claim, 11, &mut rng, 60);
         (got, t)

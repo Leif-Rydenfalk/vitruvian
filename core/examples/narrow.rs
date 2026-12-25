@@ -31,7 +31,7 @@ fn main() {
                     let mut rng = Rng::new(seed * 77 + 5);
                     let ask = flume::Ask {
                         family: kind, from: p3(-wide + 2.7 * cos(lean), 2.7 * sin(lean), high + 0.22), head: lean, ground: 0.0, room: 900.0, hold: 3.4,
-                        walls: Some((wide, wide)), aim: None, lanes: 0, docks: Vec::new(), land: None, tight: true,
+                        walls: Some((wide, wide)), aim: None, lanes: 0, docks: Vec::new(), land: None, pads: Vec::new(), tight: true,
                     };
                     let (got, lost) = flume::design(&ask, &claim, 100, &mut rng, 60);
                     tries += 1;

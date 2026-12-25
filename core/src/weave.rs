@@ -139,6 +139,8 @@ pub struct Course<'a> {
     /// What stopped the lines: who, how often, and how far out in all.
     pub hits: std::cell::RefCell<Vec<(u16, usize, f64)>>,
     pub docks: &'a [Dock],
+    /// Places on the floor where a slide can come out, and which way.
+    pub pads: &'a [(V2, f64)],
     /// In a narrow hall the line looks ahead and bends round what it sees.
     pub tight: bool,
 }
@@ -737,14 +739,22 @@ impl<'a> Course<'a> {
         }
         let (c, s) = (cos(d.a), sin(d.a));
         let e = p2(d.e.x - s * off * side, d.e.y + c * off * side);
-        let run_in = 15.0;
+        let mut q = self.into(from, e, d.a, 15.0, r)?;
+        q.dock = Some((i, side));
+        q.fun += 40.0;
+        Some(q)
+    }
+    /// Steers to a place on the floor that is known to be free, and comes out
+    /// there pointing the way it should.
+    fn into(&self, from: &Line, e: V2, a: f64, run_in: f64, r: f64) -> Option<Line> {
+        let (c, s) = (cos(a), sin(a));
         let gate = p2(e.x - c * run_in, e.y - s * run_in);
         let mut q = from.clone();
         let mut on_line = false;
         for step in 0..150 {
             let p = q.at[q.at.len() - 1];
             let (u, v) = ((p.x - e.x) * c + (p.y - e.y) * s, -(p.x - e.x) * s + (p.y - e.y) * c);
-            let mut off_by = (q.a - d.a) % TAU;
+            let mut off_by = (q.a - a) % TAU;
             if off_by > PI {
                 off_by -= TAU;
             }
@@ -757,13 +767,11 @@ impl<'a> Course<'a> {
             let (left, bend) = if on_line {
                 (-u, limit(-(0.10 * v + 0.62 * off_by), -1.0 / r, 1.0 / r))
             } else {
-                let w = way(p2(p.x, p.y), q.a, gate, d.a, r)?;
+                let w = way(p2(p.x, p.y), q.a, gate, a, r)?;
                 (w.0 + run_in, w.1)
             };
             if on_line && u > -self.step * 0.5 {
                 if abs(v) < 0.22 && abs(off_by) < 0.05 && p.z < self.end_z + 0.02 {
-                    q.dock = Some((i, side));
-                    q.fun += 40.0;
                     return Some(q);
                 }
                 return None;
@@ -913,6 +921,15 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
                     }
                 }
                 c.claim.dock.set(false);
+            }
+            if left < 12.0 && !c.pads.is_empty() && !matches!(c.k.ending, Ending::Trough | Ending::Freefall) {
+                for _ in 0..few_docks(c.pads.len()) {
+                    let p = c.pads[rng.below(c.pads.len())];
+                    if let Some(h) = c.into(q, p.0, p.1, 13.0, (c.k.turn + c.half) * rng.range(1.08, 1.5)) {
+                        done.push(c.eased(h));
+                        break;
+                    }
+                }
             }
             if left < 7.0 {
                 for _ in 0..5 {
@@ -1228,7 +1245,7 @@ mod tests {
             let lim = loosen(&k);
             let open = |_: V3| true;
             let step = if k.rad > 1.0 { 1.3 } else { 1.0 };
-            let c = Course { half: k.wide() * 0.5, lim, step, end_z: 1.15, floor: 0.0, open: &open, claim: &claim, who: 3, k, why: std::cell::Cell::new([0; 8]), hits: std::cell::RefCell::new(Vec::new()), docks: &[], tight: false };
+            let c = Course { half: k.wide() * 0.5, lim, step, end_z: 1.15, floor: 0.0, open: &open, claim: &claim, who: 3, k, why: std::cell::Cell::new([0; 8]), hits: std::cell::RefCell::new(Vec::new()), docks: &[], pads: &[], tight: false };
             let mut rng = Rng::new(5);
             let mut lost = Vec::new();
             let got = thread(&c, f, p3(0.0, 0.0, 26.0), 0.4, &mut lost, &mut rng);

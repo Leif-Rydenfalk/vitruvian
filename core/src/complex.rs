@@ -1179,7 +1179,7 @@ fn plan(size: f64, floors: usize, rng: &mut Rng) -> Plan {
     // The more levels, the less each needs to hold.
     // Never less than a hall for slides with a ring of rooms around it, and
     // not more in all than one house can bring out of its doors.
-    let area = size * size * min(2700.0 * f64::powf(2.0, rng.range(0.0, 2.1)), 56000.0 / count as f64);
+    let area = size * size * min(4200.0 * f64::powf(2.0, rng.range(0.0, 1.6)), 64000.0 / count as f64);
     let mut base = outline(rng);
     let mut sum = 0.0;
     for j in 0..120 {
@@ -1264,8 +1264,8 @@ fn halls(pl: &mut Plan, rng: &mut Rng) {
     // flume has nine metres of radius, and there are the flume itself, the
     // masts and a second line beside it. In a small house it is half of it.
     let most = grid.iter().fold(0.0, |v: f64, p| max(v, pl.levels[0].out.inside(*p)));
-    let great = min(21.0, 0.58 * most);
-    for go in 0..90 {
+    let great = min(22.0, 0.66 * most);
+    for go in 0..160 {
         if pl.holes.len() >= want {
             break;
         }
@@ -1288,12 +1288,14 @@ fn halls(pl: &mut Plan, rng: &mut Rng) {
                     r = min(r, -h.at(k, q) - pl.gal - 0.5);
                 }
             }
-            r *= rng.range(0.6, 1.0);
+            if !first {
+                r *= rng.range(0.6, 1.0);
+            }
             if r > best.0 {
                 best = (r, q);
             }
         }
-        if best.0 < if first && go < 60 { great } else { 6.0 } {
+        if best.0 < if first { great * (1.0 - 0.6 * go as f64 / 160.0) } else { 6.0 } {
             continue;
         }
         let mut parts = vec![some_part(rng, 1.0)];
@@ -1321,7 +1323,7 @@ fn halls(pl: &mut Plan, rng: &mut Rng) {
             tries += 1;
         }
         let wide = |h: &Hole, k: usize| grid.iter().fold(0.0, |v: f64, p| max(v, h.at(k, *p)));
-        if tries == 14 || wide(&h, b) < if first && go < 60 { great * 0.92 } else { 5.0 } {
+        if tries == 14 || wide(&h, b) < if first { great * (0.92 - 0.6 * go as f64 / 160.0) } else { 5.0 } {
             continue;
         }
         // Under other levels only as wide as steel can carry them.
@@ -2156,6 +2158,9 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                     }
                     // Over a floor that steps further out than the one above
                     // it there is air: only the people there need their height.
+                    // Right under the floor of a hall it ends a little lower, so
+                    // that the air over that floor counts as free.
+                    None if pl.holes.iter().any(|h| h.b == k + 1 && h.at(k + 1, p) > 0.0) => claim.block(p3(x, y, l.z - 0.6), p3(x, y, l.z + l.h - 1.2), 90),
                     None => {
                         let bare = k + 1 < count && pl.holes.iter().any(|h| h.b <= k && k < h.t && h.at(k + 1, p) > 0.5);
                         claim.block(p3(x, y, l.z - 0.6), p3(x, y, l.z + if bare { 2.6 } else { l.h }), 90);
@@ -2261,6 +2266,30 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         let mut used = vec![false; from.len()];
         let land = |p: V2, r: f64| h.at(h.b, p) > 1.3 + r;
         let most = slides::few(4 + (pl.half / 7.0) as usize, 16);
+        // Where a slide could come out: a straight run in, and floor before it.
+        let places = |claim: &Claim, rng: &mut Rng| {
+            let mut v: Vec<(V2, f64)> = Vec::new();
+            for _ in 0..1500 {
+                if v.len() >= 24 {
+                    break;
+                }
+                let e = p2(rng.range(-pl.half, pl.half), rng.range(-pl.half, pl.half));
+                if !land(e, 2.4) {
+                    continue;
+                }
+                let a = rng.range(0.0, TAU);
+                let on = |d: f64, o: f64, z: f64| p3(e.x + d * cos(a) - o * sin(a), e.y + d * sin(a) + o * cos(a), base + z);
+                let back = (0..=7).all(|i| claim.free(on(-1.9 * i as f64, 0.0, 1.3 + 0.05 * i as f64), 1.9, 1));
+                if back && (1..=5).all(|i| [-1.9, 0.0, 1.9].iter().all(|o| {
+                    let q = on(1.8 * i as f64, *o, 1.0);
+                    land(p2(q.x, q.y), 0.0) && claim.free(q, 0.9, 1)
+                })) {
+                    v.push((e, a));
+                }
+            }
+            v
+        };
+        let mut pads = places(&claim, rng);
         for (n, (k, rim, head)) in (0..3).flat_map(|_| from.iter().enumerate()) {
             if used[n] || rides.len() >= most || searched > 260 {
                 continue;
@@ -2298,7 +2327,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                 let dry = |q: V2| land(q, -0.6);
                 let ask = flume::Ask {
                     family: kinds[*q], from: p, head: *head, ground: base, room: 900.0, hold: 3.4,
-                    walls: Some((pl.half, pl.half)), aim: Some(aim), lanes: 0, docks: docks.clone(), land: Some(&dry), tight: true,
+                    walls: Some((pl.half, pl.half)), aim: Some(aim), lanes: 0, docks: docks.clone(), land: Some(&dry), pads: pads.clone(), tight: true,
                 };
                 let who = 100 + (i * 200 + n) as u16;
                 let (got, lost) = flume::design(&ask, &claim, who, rng, 60);
@@ -2353,6 +2382,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                 };
                 used[n] = true;
                 claim.wade = true;
+                m.storey = *k as i32;
                 let w = flume::build(m, &r, &lk, &ground, &mut masts, &mut claim, who, &mut same);
                 claim.wade = false;
                 unheld += w.unheld;
@@ -2383,6 +2413,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                 }
                 exits.push(w.exit);
                 rides.push(r);
+                pads = places(&claim, rng);
                 had[*q] += 1;
                 break;
             }
