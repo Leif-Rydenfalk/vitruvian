@@ -320,7 +320,7 @@ export class Stage {
     this.mid = box.getCenter(new THREE.Vector3())
     const fact = name => model.facts.find(f => f[0] === name)?.[1]
     this.setting = fact('Setting') ?? 'Earth'
-    this.sea = fact('Foot') === 'On the open sea' || /^(Island|Rock split)/.test(fact('Rock') ?? '')
+    this.sea = fact('Foot') === 'On the open sea' || fact('Open water') === 'yes' || /^(Island|Rock split)/.test(fact('Rock') ?? '')
     this.indoors = !!fact('View')
     // One designed object, however wide, is framed whole.
     this.designed = !!fact('Design number')
@@ -328,6 +328,8 @@ export class Stage {
     // The model may ask to be seen in a mood; a link overrules it.
     const want = this.asked ?? fact('Mood')
     this.mood = MOODS[want] ? want : null
+    // A model may also ask for an hour of the day, until somebody sets one.
+    if (this.time === (this.hour ?? 10)) this.time = this.hour = +(fact('Hour') ?? 10)
     this.beyond()
     // Air between here and the horizon, and the mist of a dark night.
     this.weather()
@@ -505,6 +507,12 @@ export class Stage {
       this.mist = null
     }
     const k = this.mood && MOODS[this.mood]
+    const haze = +(this.model?.facts.find(f => f[0] === 'Haze')?.[1] ?? 0)
+    if (!k && haze) {
+      // Air between the city and the far hills, as the model asks.
+      this.scene.fog = new THREE.FogExp2(new THREE.Color().setRGB(0.5, 0.6, 0.66), haze)
+      return
+    }
     if (!k || !this.all) {
       this.scene.fog = this.setting === 'Earth' && this.model?.focus && this.all && this.all.max.x - this.all.min.x > 2000 ? new THREE.FogExp2(new THREE.Color().setRGB(0.5, 0.6, 0.66), this.all.max.x - this.all.min.x > 3700 ? 0.8 / (this.all.max.x - this.all.min.x) : 0.00042) : null
       return

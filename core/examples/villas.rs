@@ -59,7 +59,7 @@ fn main() {
                         let fault = f.severity == vitruvian::inspect::FAULT;
                         if fault == hard && f.severity != vitruvian::inspect::NOTE && !ids.contains(&f.id) {
                             ids.push(f.id);
-                            found.push(format!("{}: {}", f.id, f.text));
+                            found.push(format!("{}: {} ({})", f.id, f.text, f.place));
                         }
                     }
                 }

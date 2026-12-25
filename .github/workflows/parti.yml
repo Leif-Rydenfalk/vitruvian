@@ -14,16 +14,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal && rustup default stable && mkdir -p out
-      - run: set -o pipefail && cargo run --release -p vitruvian --example parks 1 41 water-hall 2>&1 | tee out/hall.txt
+      - run: set -o pipefail && cargo run --release -p vitruvian --example flumes 1 61 2>&1 | tee out/flume.txt
         shell: bash
       - if: always()
-        run: set -o pipefail && cargo run --release -p vitruvian --example parks 1 41 water-slide 2>&1 | tee out/slide.txt
+        run: set -o pipefail && cargo run --release -p vitruvian --example parks 1 25 water-slide 2>&1 | tee out/slide.txt
         shell: bash
       - if: always()
-        run: set -o pipefail && cargo run --release -p vitruvian --example parks 1 41 water-park 2>&1 | tee out/park.txt
-        shell: bash
-      - if: always()
-        run: set -o pipefail && cargo run --release -p vitruvian --example parks 1 13 water-park-wild 2>&1 | tee out/wild.txt
+        run: |
+          cargo run --release -p vitruvian -- rules > out/rules.md 2>/dev/null
+          cargo test --release -p vitruvian 2>&1 | grep -E "^test |test result|panicked|breaks|^error" | cut -c1-300 | tail -60 | tee out/test.txt
         shell: bash
       - if: always()
         uses: actions/upload-artifact@v4

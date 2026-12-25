@@ -20,6 +20,7 @@ const one = async ([name, hash, near = '0.8', up = '0.3', turn = '0', room = '']
       document.head.insertAdjacentHTML('beforeend', '<style>body *{visibility:hidden}canvas{visibility:visible}</style>')
       s.renderer.setPixelRatio(1); s.renderer.setSize(960, 640, false); s.composer.setPixelRatio(1); s.composer.setSize(960, 640)
       s.camera.aspect = 1.5; s.camera.updateProjectionMatrix()
+      const look = near === 'lookout' && s.model.facts.find(f => f[0] === 'Lookout')?.[1].split(',').map(Number)
       const walked = []
       if (room) {
         // From inside a room, and then a walk of 20 seconds straight ahead.
@@ -29,6 +30,10 @@ const one = async ([name, hash, near = '0.8', up = '0.3', turn = '0', room = '']
         if (one) s.enterRoom(one, turn)
         else s.enter()
         walked.push(['Walk', `${one ? room : 'street'}, floors and walls sorted in ${Math.round(performance.now() - t)} ms`])
+      } else if (look) {
+        // From where the model says that somebody could stand.
+        s.controls.target.set(look[3], look[5], -look[4]); s.camera.position.set(look[0], look[2], -look[1])
+        s.camera.fov = 70; s.camera.updateProjectionMatrix(); s.camera.lookAt(s.controls.target); s.moved()
       } else if (!s.walk) {
         s.home()
         const at = s.controls.target, v = s.camera.position.clone().sub(at), far = v.length() * near
@@ -48,7 +53,7 @@ const one = async ([name, hash, near = '0.8', up = '0.3', turn = '0', room = '']
         walked.push(['Walk', `400 steps in ${Math.round(performance.now() - t)} ms, ${Math.hypot(b.x - a.x, b.z - a.z).toFixed(1)} m on and ${(b.y - a.y).toFixed(1)} m up`])
       }
       return [picture, s.model.checks.filter(c => c.failed).map(c => c.rule), [...walked, ...s.model.facts]]
-    }, [+near, +up, +turn, room])
+    }, [near === 'lookout' ? near : +near, +up, +turn, room])
     fs.writeFileSync(`${out}/${name}.jpg`, Buffer.from(data.split(',')[1], 'base64'))
     said.push(`${name} ${Date.now() - t} ms failed: ${bad.join(',') || 'nothing'} | ${facts.filter(f => /Walk|Status|Inspector|Structure/.test(f[0])).map(f => f.join(' ')).join(' | ').slice(0, 900)}`)
   } catch (e) { said.push(`${name} FAILED ${String(e).slice(0, 300)}`) }

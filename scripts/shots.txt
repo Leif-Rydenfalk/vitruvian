@@ -1,25 +1,10 @@
 # Pictures drawn on every push to a parti branch. See shots.mjs.
 # name | hash | share of the usual distance | slope | turn in degrees | room to stand in
-h1|kind=water-hall&seed=1|0.80|0.30
-h2|kind=water-hall&seed=2|0.80|0.30|40
-h3|kind=water-hall&seed=3|0.62|0.16|120
-h4|kind=water-hall&seed=5|0.80|0.30|200
-h5|kind=water-hall&seed=7|0.70|0.22|300
-e1|kind=water-hall&seed=1|0|0|0|hall
-e2|kind=water-hall&seed=1|0|0|180|hall
-e3|kind=water-hall&seed=1|0|0|0|ticket hall
-e4|kind=water-hall&seed=1|0|0|0|corridor
-e5|kind=water-hall&seed=1|0|0|0|changing room
-e6|kind=water-hall&seed=1|0|0|0|start platform
-e7|kind=water-hall&seed=2|0|0|0|hall
-e8|kind=water-hall&seed=3|0|0|90|hall
-e9|kind=water-hall&seed=5|0|0|0|hall
 s1|kind=water-slide&seed=1|0.75|0.26
-s2|kind=water-slide&seed=2|0.75|0.26|90
-s3|kind=water-slide&seed=3|0.60|0.12|180
-s4|kind=water-slide&seed=4|0.75|0.26
-p1|kind=water-park&seed=1|0.80|0.30
-p2|kind=water-park&seed=2|0.80|0.30|150
-p3|kind=water-park&seed=3|0.65|0.18|250
-w1|kind=water-park-wild&seed=2|0.85|0.32
-w2|kind=water-park-wild&seed=3|0.85|0.32|90
+s2|kind=water-slide&seed=1|0.30|0.06|40
+s3|kind=water-slide&seed=1|0.42|0.02|200
+s4|kind=water-slide&seed=2|0.75|0.26|90
+s5|kind=water-slide&seed=3|0.70|0.22|180
+s6|kind=water-slide&seed=4|0.75|0.26|300
+s7|kind=water-slide&seed=1|0|0|0|start platform
+s8|kind=water-slide&seed=1|0|0|0|lookout
