@@ -61,7 +61,7 @@ fn main() {
                 if fact("Rides").starts_with("0 ") {
                     all.entry("NO RIDES".to_string()).or_default().push(format!("{seed}"));
                 }
-                let found: Vec<String> = r.findings.iter().filter(|f| f.severity != vitruvian::inspect::NOTE).take(5).map(|f| format!("{}: {}", f.id, f.text)).collect();
+                let found: Vec<String> = r.findings.iter().filter(|f| f.severity != vitruvian::inspect::NOTE).take(5).map(|f| format!("{} [{}] at {} {}: {}", f.id, f.place, (f.at.x * 10.0) as i64 as f64 / 10.0, (f.at.y * 10.0) as i64 as f64 / 10.0, f.text)).collect();
                 lines.lock().unwrap().insert(seed, format!(
                     "{seed}: {} triangles, {ms} ms | {} | {} | {} | {} | {} | {}",
                     m.triangles(),

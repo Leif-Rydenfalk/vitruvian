@@ -1491,8 +1491,10 @@ pub fn guard_chair(m: &mut Model, at: V2, face: f64, lk: &Look, rng: &mut Rng) {
         }
         m.grid(Mat::Fabric, &cone, true, 1);
     }
+    // The ring hangs on the leg of the chair, and belongs to it: it is not
+    // a thing standing on its own in the air.
     let ring = put(-foot * 1.3, sw);
-    m.el(Kind::Ornament, "rescue ring");
+    m.bar(Mat::Chrome, p3(ring.x, ring.y, 0.0), p3(ring.x, ring.y, seat * 0.55 + 0.34), 0.04, 0.04);
     for j in 0..10 {
         let a = j as f64 / 10.0 * TAU;
         let b = (j + 1) as f64 / 10.0 * TAU;
@@ -1796,15 +1798,18 @@ pub fn tower(
     m.el(Kind::Beam, "tower brace");
     for k in 0..levels {
         let (z0, z1) = (k as f64 * rise, (k as f64 + 1.0) * rise);
+        // The braces take the two far faces. The stair sits in the corner
+        // at the origin, and nothing diagonal may cross over its treads.
         if k % 2 == 0 {
-            m.bar(lk.frame, p3(0.0, 0.0, z0), p3(0.0, d, z1), cd * 0.45, cd * 0.45);
             m.bar(lk.frame, p3(w, d, z0), p3(w, 0.0, z1), cd * 0.45, cd * 0.45);
         } else {
             m.bar(lk.frame, p3(0.0, d, z0), p3(w, d, z1), cd * 0.45, cd * 0.45);
         }
-        m.bar(lk.frame, p3(0.0, 0.0, z1), p3(w, 0.0, z1), cd * 0.5, cd * 0.4);
+        // The ring beams sit at the level of the landing, which is a floor,
+        // and are held clear of the flight below.
+        m.bar(lk.frame, p3(shaft_w, 0.0, z1), p3(w, 0.0, z1), cd * 0.5, cd * 0.4);
         m.bar(lk.frame, p3(0.0, d, z1), p3(w, d, z1), cd * 0.5, cd * 0.4);
-        m.bar(lk.frame, p3(0.0, 0.0, z1), p3(0.0, d, z1), cd * 0.5, cd * 0.4);
+        m.bar(lk.frame, p3(0.0, shaft_d, z1), p3(0.0, d, z1), cd * 0.5, cd * 0.4);
         m.bar(lk.frame, p3(w, 0.0, z1), p3(w, d, z1), cd * 0.5, cd * 0.4);
     }
     // The stair. One dog-leg for each level, stacked, so that every landing
@@ -3348,6 +3353,8 @@ pub fn planter(m: &mut Model, at: V2, r: f64, z: f64, lk: &Look, claim: &mut Cla
     let high = rng.range(0.42, 0.75);
     let turn = rng.range(0.0, TAU);
     m.el(Kind::Furniture, "planter");
+    // What a planter holds is wider than its wall: a palm leans out of it.
+    claim.block(p3(at.x - r - 1.5, at.y - r - 1.5, z), p3(at.x + r + 1.5, at.y + r + 1.5, z + 3.0), who);
     let mut wall: Vec<Vec<V3>> = Vec::new();
     for zz in [z, z + high] {
         let mut ring = Vec::new();
@@ -3393,8 +3400,14 @@ pub fn lane_pool(m: &mut Model, x0: f64, y0: f64, lanes: usize, long: f64, lane:
     let y1 = y0 + long;
     // The floor. It is level under the shallow end, then falls on a ramp,
     // then level again: that is how a tank is poured, not as one plane.
-    let flat_s = long * rng.range(0.30, 0.46);
-    let flat_d = long * rng.range(0.16, 0.26);
+    // The ramp between the shallow and the deep end is set by the rise, not
+    // the other way round: no steeper than 1 in 12, which is the slope a
+    // bather can stand on. What is left over is flat water at each end.
+    let rise = deep - shallow;
+    let ramp = min(max(rise / 0.0834, long * 0.26), long * 0.74);
+    let rest = max(long - ramp, 2.0);
+    let flat_s = rest * rng.range(0.58, 0.72);
+    let flat_d = rest - flat_s;
     let bed = |y: f64| -> f64 {
         let t = limit((y - y0 - flat_s) / max(long - flat_s - flat_d, 1e-6), 0.0, 1.0);
         -lerp(shallow, deep, smooth(t))
@@ -3461,6 +3474,18 @@ pub fn lane_pool(m: &mut Model, x0: f64, y0: f64, lanes: usize, long: f64, lane:
         };
         m.cube(Mat::Tile, p.x, p.y, -0.06, q.x, q.y, 0.015);
         m.cube(Mat::Chrome, p.x + 0.04, p.y + 0.04, 0.0, q.x - 0.04, q.y - 0.04, 0.012);
+    }
+    // A dark band of mosaic at the waterline, which is what makes the edge
+    // of the water read as an edge and not as a change of floor.
+    m.el(Kind::Ornament, "waterline band");
+    for side in 0..4 {
+        let (p, q) = match side {
+            0 => (p2(x0, y0), p2(x1, y0 + 0.05)),
+            1 => (p2(x1 - 0.05, y0), p2(x1, y1)),
+            2 => (p2(x0, y1 - 0.05), p2(x1, y1)),
+            _ => (p2(x0, y0), p2(x0 + 0.05, y1)),
+        };
+        m.cube(Mat::DarkMetal, p.x, p.y, -0.34, q.x, q.y, -0.10);
     }
     m.el(Kind::Ornament, "pool water");
     m.cube(Mat::Pool, x0 + 0.02, y0 + 0.02, -0.09, x1 - 0.02, y1 - 0.02, -0.07);
@@ -3582,7 +3607,25 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let d = (long + deck_s + deck_n + 6.0) * size;
     let (hw, hd) = (w / 2.0, d / 2.0);
     let high = rng.range(7.6, 11.5) + 2.5 * size;
-    let band = rng.range(13.0, 17.0);
+    // The entrance band is as deep as the changing rooms have to be. Table 7
+    // of the guidance turns water into changing places, and the places turn
+    // into bays of lockers and rows of cubicles, which take room. Working it
+    // the other way round, from a guessed band, is what made the rooms too
+    // small for the water they serve.
+    let water_est = long * pool_w + kid_w * kid_w * 0.62;
+    let heads = (water_est / 3.0) as usize;
+    let d_places = heads as f64 / 0.75 / 4.5;
+    let i_places = heads as f64 / 5.0 * 0.8 + d_places * 0.5;
+    let want_places = ceil(max(d_places, i_places) * 1.1);
+    // Two changing rooms, each 0.30 of the width, a wet spine 2.0 m wide and
+    // a locker 0.34 m along the bench.
+    let room_w = w * 0.30;
+    let side = max(1.0, (room_w - 2.0) / 2.0 - 1.0);
+    let n_side = max(2.0, (side / 0.34).floor());
+    let per_room = ceil(want_places / 2.0);
+    let cubs_room = max(2.0, ceil(per_room / 3.0));
+    let bays = max(1.0, ceil(max(per_room - cubs_room, 0.0) * 2.0 / (2.0 * n_side)));
+    let band = 9.5 + 3.4 + 5.6 + 2.6 * bays;
     m.storeys.clear();
     let rise = rng.range(2.55, 2.85);
     let levels = max(2.0, ((high - 3.4) / rise).floor()) as usize;
@@ -3722,8 +3765,8 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
 
     // --- the front block: reception, changing, showers, cafe --------------
     // HSE HSG179, through the Sport England note: 3 m2 of water a bather in
-    // an unprogrammed session. The toddler pool is shallower and holds more.
-    let people = (main / 3.0 + kid / 2.2) as usize;
+    // an unprogrammed session, over all the water in the hall.
+    let people = ((main + kid) / 3.0) as usize;
     // Table 7 of the guidance, worked through: how many changing places the
     // water asks for, before the rooms are drawn.
     let stay = 0.75;
@@ -3909,7 +3952,7 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     m.fact("Against the guidance", format!(
         "clear height {} m (guidance: 3.5 m flat, 4.5 to 6.0 m shaped); shallow end {} m (0.9 m, or 1.0 m with a learner pool); deep end {} m (1.8 or 2.0 m); water a bather {} m2 (3 m2); changing places {} of {} the water asks for; deck {} m all round the tank",
         high as i64, (shallow * 100.0) as i64 as f64 / 100.0, (deep * 100.0) as i64 as f64 / 100.0,
-        (main / max(people as f64, 1.0) * 10.0) as i64 as f64 / 10.0, places_made, places_want,
+        ((main + kid) / max(people as f64, 1.0) * 10.0) as i64 as f64 / 10.0, places_made, places_want,
         (min(deck_n, deck_s) * 100.0) as i64 as f64 / 100.0));
     m.fact("Baths", format!("a hall {} by {} m and {} m to the tie, {} lanes of {} m over {} m, water {} percent of the floor",
         w as i64, d as i64, high as i64, lanes, (lane * 100.0) as i64 as f64 / 100.0, long as i64, (water / floor * 100.0) as i64));
@@ -3927,7 +3970,7 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     m.check("pool.deck", min(deck_n, deck_s), 3.048, false);
     m.check("pool.shallow", shallow, 1.0, false);
     m.check("pool.deep", deep, 1.8, false);
-    m.check("pool.bather", main / max(people as f64, 1.0), 3.0, false);
+    m.check("pool.bather", (main + kid) / max(people as f64, 1.0), 3.0, false);
     // The clear height over the water, at the lowest point of the roof.
     m.check("pool.hall.high", high, 3.5, false);
     wanted_tests(m, &rides, water, chairs, made, visitors, true);
@@ -4019,23 +4062,37 @@ pub fn baths_front(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people: u
                 m.el(Kind::Slab, "room floor");
                 m.cube(Mat::Tile, x + t, cor_y + t, -0.03, x + ww - t, y0 + band - t, 0.01);
                 let n = few(max(3.0, (ww / 1.05 - 1.0).floor()) as usize, 10);
-                toilets(m, x + 0.6, cor_y + 2.2, n, 0.0, lk, rng);
+                // The cubicles stand along one wall, past the lane in.
+                toilets(m, x + 0.6, cor_y + 2.9, n, 0.0, lk, rng);
                 said.push(format!("{} toilet cubicles", n));
             }
             3 => {
                 m.el(Kind::Slab, "room floor");
                 m.cube(lk.deck, x + t, cor_y + t, -0.03, x + ww - t, y0 + band - t, 0.01);
                 m.el(Kind::Furniture, "desk");
-                m.table(x + ww * 0.5, cor_y + deep * 0.6, 0.0, 1.6, 0.8, 2);
+                // The desk faces the door from the far corner, not across it.
+                m.table(x + ww * 0.68, cor_y + deep * 0.72, 0.0, 1.6, 0.8, 2);
             }
             _ => {
                 m.el(Kind::Slab, "room floor");
                 m.cube(lk.deck, x + t, cor_y + t, -0.03, x + ww - t, y0 + band - t, 0.01);
+                // The counter runs down one side wall, so that the way in
+                // from the door stays open the whole depth of the room.
                 m.el(Kind::Furniture, "counter");
-                m.cube(lk.trim, x + 0.6, cor_y + 2.0, 0.0, x + ww - 0.6, cor_y + 2.8, 1.05);
+                m.cube(lk.trim, x + 0.5, cor_y + 2.4, 0.0, x + 1.3, y0 + band - 1.6, 1.05);
+                m.cube(lk.frame, x + 1.3, cor_y + 2.4, 1.05, x + 1.45, y0 + band - 1.6, 1.11);
+                // Tables keep off the lane that runs from the door to the
+                // back of the room.
                 let tables = 3 + rng.below(5);
+                let lane = ww * 0.5;
                 for q in 0..tables {
-                    m.table(x + 1.2 + (q % 3) as f64 * 2.0, cor_y + 4.2 + (q / 3) as f64 * 2.3, 0.0, 1.1, 0.8, 4);
+                    let side = if q % 2 == 0 { 1.0 } else { -1.0 };
+                    let tx = x + lane + side * (1.9 + (q / 2) as f64 * 0.1);
+                    let ty = cor_y + 2.9 + (q / 2) as f64 * 2.3;
+                    if tx - 0.7 < x + 1.7 || tx + 0.7 > x + ww - 0.6 || ty + 1.0 > y0 + band - 0.6 {
+                        continue;
+                    }
+                    m.table(tx, ty, 0.0, 1.1, 0.8, 4);
                 }
                 said.push(format!("a cafe with {} tables", tables));
             }
