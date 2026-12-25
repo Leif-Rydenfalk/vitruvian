@@ -897,7 +897,7 @@ pub fn single(site: &Site, what: Piece) -> Venue {
 /// with less raised floor, and the last time with none.
 pub fn solve(site: &Site) -> Venue {
     let mut best: Option<(f64, Venue)> = None;
-    for n in 0..6 {
+    for n in 0..14 {
         let v = attempt(site, n);
         let bad = v.checks.iter().filter(|c| !c.ok).map(|c| match c.rule { "inside.doors" => c.value * 1000.0, "inside.levels" => c.value, _ => 0.0 }).sum::<f64>();
         if bad == 0.0 { return v }
@@ -912,11 +912,11 @@ fn attempt(site: &Site, n: u64) -> Venue {
     let mut rng = Rng::new(site.seed.wrapping_add(n.wrapping_mul(0x9E37_79B9)));
     let mut argued = vec![];
     let mut a = agree(r, guest, &mut argued, &mut rng);
-    a.raised *= 1.0 - n as f64 * 0.2;
-    let mut p = levels(site, r.lay, &a, 1.0 - n as f64 * 0.2, &mut argued, &mut rng);
+    a.raised *= 1.0 - n.min(5) as f64 * 0.2;
+    let mut p = levels(site, r.lay, &a, 1.0 - n.min(5) as f64 * 0.2, &mut argued, &mut rng);
     let step = if site.step > 0.0 { site.step } else { 0.178 };
     climb(&mut p, step + 1e-6, &mut rng);
-    let form = Form::choose(site, r, 1.0 - n as f64 * 0.2, &mut rng);
+    let form = Form::choose(site, r, 1.0 - n.min(5) as f64 * 0.2, &mut rng);
     // Nothing stands where the wall has moved in, and no floor is raised into the roof.
     for i in 0..p.h.len() {
         let q = p.mid(i);

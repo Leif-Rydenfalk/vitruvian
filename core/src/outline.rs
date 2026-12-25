@@ -25,8 +25,14 @@ pub fn inset(line: &[[f64; 2]], t: f64) -> f64 {
     a[1] + (b[1] - a[1]) * limit((t - a[0]) / (b[0] - a[0]).max(1e-9), 0.0, 1.0)
 }
 
+/// A wall that comes in less than this has not moved.
+const THIN: f64 = 0.03;
+
 /// Is this place behind one of the walls?
-pub fn outside(l: &Lines, w: f64, d: f64, x: f64, z: f64) -> bool { z < inset(&l[0], x) || d - z < inset(&l[1], x) || x < inset(&l[2], z) || w - x < inset(&l[3], z) }
+pub fn outside(l: &Lines, w: f64, d: f64, x: f64, z: f64) -> bool {
+    let behind = |line: &[[f64; 2]], t: f64, e: f64| { let q = inset(line, t); q >= THIN && e < q };
+    behind(&l[0], x, z) || behind(&l[1], x, d - z) || behind(&l[2], z, x) || behind(&l[3], z, w - x)
+}
 
 type Line = Box<dyn Fn(f64) -> f64>;
 
@@ -187,7 +193,7 @@ pub fn lines(w: f64, d: f64, keep: &[[f64; 4]], rng: &mut Rng) -> (Lines, Vec<Ru
         let mut l: Vec<[f64; 2]> = at.into_iter().map(|t| [t, deep(t)]).collect();
         // Straight on through a point: the point is not needed.
         let mut i = 1;
-        while i + 1 < l.len() { let (a, b, c) = (l[i - 1], l[i], l[i + 1]); let y = a[1] + (c[1] - a[1]) * (b[0] - a[0]) / (c[0] - a[0]); if (y - b[1]).abs() < 0.004 { l.remove(i); } else { i += 1 } }
+        while i + 1 < l.len() { let (a, b, c) = (l[i - 1], l[i], l[i + 1]); let y = a[1] + (c[1] - a[1]) * (b[0] - a[0]) / (c[0] - a[0]); if (y - b[1]).abs() < 1e-5 { l.remove(i); } else { i += 1 } }
         if l.iter().any(|p| p[1] > 0.05) { out[s] = l }
     }
     (out, rules)
@@ -199,7 +205,7 @@ pub fn parts(l: &Lines, w: f64, d: f64, h: f64, stuff: Stuff) -> Vec<Part> {
     for s in 0..4 { for q in l[s].windows(2) {
         let ((a, u), (b, v)) = ((q[0][0], q[0][1]), (q[1][0], q[1][1]));
         let deep = u.max(v);
-        if deep < 0.03 || b - a < 0.015 { continue }
+        if deep < THIN || b - a < 0.015 { continue }
         let y = |e: f64| if s % 2 == 1 { (if s == 1 { d } else { w }) - e } else { e };
         let e = (y(0.0).min(y(deep)), y(0.0).max(y(deep)));
         let box_ = if s < 2 { [a, b, 0.0, h, e.0, e.1] } else { [e.0, e.1, 0.0, h, a, b] };

@@ -256,6 +256,18 @@ fn round_walls(w: f64, d: f64, step: f64, most: usize) -> Vec<([f64; 2], f64, [f
     out
 }
 
+/// A spot on the wall of the box, moved to where the wall really stands, and as long a piece of it as is straight there.
+fn seat(o: &Out, (at, e, n): ([f64; 2], f64, [f64; 2])) -> Option<([f64; 2], f64, [f64; 2])> {
+    let most = if n[0] == 0.0 { o.s.depth } else { o.s.width } * 0.8;
+    // How far in the wall is, `u` along it from the spot.
+    let deep = |u: f64| { let mut t = 0.0; while t < most { let q = [at[0] + n[0] * (t + 0.02) + n[1] * u, at[1] + n[1] * (t + 0.02) + n[0] * u]; if !(o.s.outside)(q[0], q[1]) { return Some(t) } t += 0.04 } None };
+    let t = deep(0.0)?;
+    if t == 0.0 && deep(e * 0.5) == Some(0.0) && deep(-e * 0.5) == Some(0.0) { return Some((at, e, n)) }
+    let mut half = 0.0;
+    for i in 1..=6 { let u = e * 0.5 * i as f64 / 6.0; if [u, -u].iter().all(|u| deep(*u).is_some_and(|q| (q - t).abs() < 0.07)) { half = u } else { break } }
+    (half > 0.12).then(|| ([at[0] + n[0] * t, at[1] + n[1] * t], half * 2.0, n))
+}
+
 fn accent(o: &mut Out, a: Setup, power: f64, rng: &mut Rng) {
     let (w, d, h) = (o.s.width, o.s.depth, o.s.height);
     let (t, m, k) = (o.k.tint[1], o.k.metal, o.k.size);
@@ -278,6 +290,7 @@ fn accent(o: &mut Out, a: Setup, power: f64, rng: &mut Rng) {
         return }
     let pair = rng.chance(0.5);
     for (at, e, n) in round_walls(w, d, step, if a == Bars { 34 } else { 26 }) {
+        let Some((at, e, n)) = seat(o, (at, e, n)) else { continue };
         let p = [at[0] + n[0] * 0.55, at[1] + n[1] * 0.55];
         if (o.s.outside)(p[0], p[1]) { continue }
         let near = (o.s.outside)(at[0] + n[0] * 0.02, at[1] + n[1] * 0.02); if near { continue }
@@ -309,6 +322,7 @@ fn door(o: &Out, p: [f64; 2], e: f64) -> bool { o.s.doors.iter().any(|k| p[0] > 
 fn skirting(o: &mut Out) {
     let (w, d) = (o.s.width, o.s.depth); let t = o.k.tint[2];
     for (at, e, n) in round_walls(w, d, 2.4, 40) {
+        let Some((at, e, n)) = seat(o, (at, e, n)) else { continue };
         let p = [at[0] + n[0] * 0.4, at[1] + n[1] * 0.4];
         if (o.s.outside)(p[0], p[1]) || (o.s.outside)(at[0] + n[0] * 0.02, at[1] + n[1] * 0.02) || door(o, p, e * 0.5) { continue }
         let f = (o.s.floor)(p[0], p[1]); let (u, b) = (e * 0.36, 0.03);
@@ -320,7 +334,7 @@ fn skirting(o: &mut Out) {
 /// One red lamp where somebody should have stopped.
 fn beacons(o: &mut Out, rng: &mut Rng) {
     let all = round_walls(o.s.width, o.s.depth, 6.0, 12);
-    for _ in 0..6 { let (at, _, n) = all[rng.below(all.len())]; let p = [at[0] + n[0] * 0.5, at[1] + n[1] * 0.5]; if (o.s.outside)(p[0], p[1]) || (o.s.outside)(at[0] + n[0] * 0.02, at[1] + n[1] * 0.02) || door(o, p, 0.6) { continue }
+    for _ in 0..6 { let Some((at, _, n)) = seat(o, all[rng.below(all.len())]) else { continue }; let p = [at[0] + n[0] * 0.5, at[1] + n[1] * 0.5]; if (o.s.outside)(p[0], p[1]) || (o.s.outside)(at[0] + n[0] * 0.02, at[1] + n[1] * 0.02) || door(o, p, 0.6) { continue }
         let y = ((o.s.floor)(p[0], p[1]) + 2.7).min((o.s.ceiling)(p[0], p[1]) - 0.35); let (x, z) = (at[0] + n[0] * 0.14, at[1] + n[1] * 0.14); o.disc(x, z, 0.12, (y - 0.05, y), Stuff::Dark); o.put(Shape::Egg, [x - 0.09, x + 0.09, y - 0.02, y + 0.2, z - 0.09, z + 0.09], [0.0; 5], Stuff::LampRed); o.round([p[0], y, p[1]], 8.0, 0.7, 2); return }
 }
 
