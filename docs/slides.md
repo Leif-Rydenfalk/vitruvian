@@ -297,3 +297,30 @@ rule had been asked for an answer at a point with two.
 The window is now slid inwards at both ends instead of folded. The lesson is
 general: when a measurement says something impossible, suspect the
 measurement before the thing measured.
+
+## What decides a mast under a water slide
+
+Not its weight. A 1200 mm open flume with its water and a dispatch of riders
+weighs about 3 kN a metre, so a mast at 6 m centres carries something like
+18 kN. Sized on that alone a ten metre mast comes out at 114 mm, which is a
+scaffold pole, and it looks like one.
+
+What really decides it is what pushes it sideways:
+
+- **Wind** at 0.6 kN per square metre on the face the shell presents. A
+  1200 mm flume over a 6 m span presents about 7.5 square metres, so about
+  4.5 kN at the top of the mast. On a 10 m mast that is 45 kNm at the foot.
+- **The bend.** A banked turn throws the rider and the water outward, and
+  the shell hands that to whatever is holding it. The generator takes the
+  worst sideways acceleration the ride actually produces, from the same
+  physics that judged the line, and applies a share of it at the support.
+
+Both are added as a bending moment, the bending stress is taken off the
+yield before the axial stress is checked against what is left, and buckling
+is checked as before. The same reasoning sizes the tower: wind on the whole
+face of it is a couple between the windward and leeward pairs of columns,
+and that couple is of the same order as the weight of a full queue.
+
+This is the engine's own arithmetic, not a code of practice, and nothing
+here is certified. What it does mean is that the sections in the picture
+follow from numbers rather than from taste.

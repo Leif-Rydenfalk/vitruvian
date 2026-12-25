@@ -2566,6 +2566,28 @@ pub fn start_tub(m: &mut Model, at: V3, head: f64, k: &Kindly, lanes: usize, dec
     let l = along(p2(at.x - c * 3.4, at.y - s * 3.4), p2(at.x, at.y));
     let w = k.wide() * lanes as f64 * 0.5 + 0.5;
     let lip = at.z;
+    // The deck the tub stands on, and the attendant stands beside. A start
+    // tub floating off the end of a landing with the attendant, the sign
+    // and the light in mid air is the commonest thing to forget, and the
+    // easiest to see in a picture.
+    m.el(Kind::Slab, "start deck");
+    m.block(lk.deck, &l, -1.1, l.l + 0.5, -w - 1.25, w + 1.25, deck - 0.16, deck);
+    m.el(Kind::Beam, "start deck beam");
+    for v in [-w - 1.15, w + 1.15] {
+        let a = l.at(-1.0, v, deck - 0.26);
+        let b = l.at(l.l + 0.4, v, deck - 0.26);
+        pipe(m, lk.frame, a, b, 0.07);
+    }
+    m.el(Kind::Railing, "start deck rail");
+    {
+        let p0 = l.flat(-1.1, -w - 1.25);
+        let p1 = l.flat(-1.1, w + 1.25);
+        m.rail(lk.trim, p0, p1, deck, 1.10, 1.2);
+        let p2 = l.flat(l.l * 0.55, -w - 1.25);
+        m.rail(lk.trim, p0, p2, deck, 1.10, 1.2);
+        let p3 = l.flat(l.l * 0.55, w + 1.25);
+        m.rail(lk.trim, p1, p3, deck, 1.10, 1.2);
+    }
     // The tub: a moulded box, open at the front where the flume takes over.
     m.el(Kind::Bridge, "start tub");
     let sh = lk.shell[0];
@@ -2998,6 +3020,14 @@ pub fn tower(
         let p = put(0.0, 0.0);
         m.drum(lk.frame, p.x, p.y, dia * 0.42, -0.6, top + 0.4, 10);
     }
+    // The tower stands on a slab. Without one the bottom flight of stairs
+    // ends on bare soil, which is both wrong and what the inspector calls
+    // a stair that lands in the air.
+    m.el(Kind::Slab, "tower slab");
+    {
+        let l = along(put(-w * 0.5 - 0.5, -d * 0.5 - 0.5), put(w * 0.5 + 0.5, -d * 0.5 - 0.5));
+        m.block(Mat::Concrete, &l, 0.0, l.l, 0.0, d + 1.0, -0.25, 0.0);
+    }
     let mut starts: Vec<(V3, f64)> = Vec::new();
     // A slide tower stair is a dog leg: one flight up one side of the
     // tower, a half landing at the far end, one flight back up the other
@@ -3012,8 +3042,11 @@ pub fn tower(
         let z1 = k as f64 * rise;
         let z0 = z1 - rise;
         let zh = z0 + rise * 0.5;
+        // Each landing reaches a little past where its flight ends, so a
+        // flight lands on floor rather than stopping at its edge.
+        let lap = 0.34;
         m.el(Kind::Slab, "landing");
-        for (u0, u1, z) in [(w * 0.5 - land, w * 0.5, zh), (-w * 0.5, -w * 0.5 + land, z1)] {
+        for (u0, u1, z) in [(w * 0.5 - land - lap, w * 0.5, zh), (-w * 0.5, -w * 0.5 + land + lap, z1)] {
             let l = along(put(u0, -d * 0.5), put(u1, -d * 0.5));
             m.block(lk.deck, &l, 0.0, l.l, 0.0, d, z - 0.16, z);
             m.el(Kind::Beam, "landing beam");
@@ -3041,8 +3074,10 @@ pub fn tower(
                 // The riser, which closes the gap under the tread. A stair
                 // of floating slabs is the clearest sign of a drawn stair.
                 let (r0, r1) = if dir > 0.0 { (0.0, 0.05) } else { (l.l - 0.05, l.l) };
+                m.el(Kind::Wall, "stair riser");
                 m.block(lk.deck, &l, r0, r1, -stair_w * 0.5, stair_w * 0.5,
                         zb + i as f64 * step_up, up);
+                m.el(Kind::Stair, "tower stair");
             }
             m.el(Kind::Beam, "stair stringer");
             for off in [-stair_w * 0.5 - 0.05, stair_w * 0.5 + 0.05] {
@@ -3073,7 +3108,7 @@ pub fn tower(
         // the storey above it, a whole rise up.
         m.check("stair.headroom", rise - 0.30, 2.032, false);
         m.el(Kind::Railing, "landing rail");
-        for (u0, u1, z) in [(w * 0.5 - land, w * 0.5, zh), (-w * 0.5, -w * 0.5 + land, z1)] {
+        for (u0, u1, z) in [(w * 0.5 - land - lap, w * 0.5, zh), (-w * 0.5, -w * 0.5 + land + lap, z1)] {
             let edge = [(u0, -d * 0.5), (u1, -d * 0.5), (u1, d * 0.5), (u0, d * 0.5)];
             for i in 0..4 {
                 let a = put(edge[i].0, edge[i].1);
