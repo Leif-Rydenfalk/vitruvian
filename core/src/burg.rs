@@ -1501,7 +1501,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
                 _ => rng.range(5.2, 10.4),
             });
             let part = 100 + cells.len();
-            lay_range(&mut cells, &mut flights, &w, &run, k, era, role, storeys, deep, hh, lived, rng, part);
+            lay_range(&mut cells, &mut flights, &w, &towers, &run, k, era, role, storeys, deep, hh, lived, rng, part);
             // A range that found no room for its hall has not built one, and
             // the next range tries again.
             if role == 0 {
@@ -1563,6 +1563,11 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
             if z + hh > t.top + 0.6 {
                 break;
             }
+            if name.is_empty() && !cross {
+                continue;
+            }
+            let state = *name == "great hall" || *name == "throne room";
+            let lofty = state && names.get(f + 1).map_or(false, |n| n.is_empty()) && z + 2.0 * hh < t.top + 0.6;
             let (zone, light, _) = room_of(name);
             let corner = |u: f64, v: f64| p2(t.at.x + d.x * u + e.x * v, t.at.y + d.y * u + e.y * v);
             let mut made = false;
@@ -1570,13 +1575,17 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
                 // Two rooms, each within a joist span of the cross wall.
                 let half = (2.0 * k - CROSS) / 2.0;
                 let aisle = if min(half, 2.0 * k) > JOIST + 0.1 { 0.5 } else { 0.0 };
-                let back = behind(name, 1, f);
+                let back = if name.is_empty() { "study" } else { behind(name, 1, f) };
                 for (nm, v0, v1) in [(*name, -k, -k + half), (back, k - half, k)] {
+                    if nm.is_empty() {
+                        continue;
+                    }
+                    let lofty = lofty && nm == *name;
                     let c = [corner(-k, v0), corner(k, v0), corner(k, v1), corner(-k, v1)];
                     let (zn, li, _) = room_of(nm);
                     let cell = Cell {
-                        name: nm, c, storey: 0, level: z, clear: hh - DECK, zone: zn, light: li,
-                        era: t.era, part: i, owner: NONE, tall: false, mural: true,
+                        name: nm, c, storey: 0, level: z, clear: if lofty { hh * 2.0 - DECK } else { hh - DECK }, zone: zn, light: li,
+                        era: t.era, part: i, owner: NONE, tall: lofty, mural: true,
                         hole: 0.0, shaft: false, way_out: false, glass: 0.0, aisle,
                     };
                     if free(&cells, &cell, hh) {
@@ -1588,8 +1597,8 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
             } else {
                 let c = [corner(-k, -k), corner(k, -k), corner(k, k), corner(-k, k)];
                 let cell = Cell {
-                    name, c, storey: 0, level: z, clear: hh - DECK, zone, light,
-                    era: t.era, part: i, owner: NONE, tall: false, mural: true,
+                    name, c, storey: 0, level: z, clear: if lofty { hh * 2.0 - DECK } else { hh - DECK }, zone, light,
+                    era: t.era, part: i, owner: NONE, tall: lofty, mural: true,
                     hole: if f == 0 { 0.0 } else { well }, shaft: well > 0.1,
                     way_out: well > 0.1 && wards.iter().any(|w| mag(w.level + 0.35 - t.foot) < 1.4),
                     glass: 0.0,
@@ -1684,6 +1693,9 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
         }
         if lid < 1.0e8 {
             cells[i].clear = min(cells[i].clear, lid - cells[i].level - DECK);
+            if cells[i].tall && cells[i].clear < 5.4 {
+                cells[i].tall = false;
+            }
         }
         // A floor that reaches further than its joists is carried on an
         // arcade down the middle of the room. An aisled hall is what that
@@ -1764,7 +1776,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
         }
         cells = out;
     }
-    let given = household(&mut cells, lived);
+    let given = household(&mut cells, lived, hh);
     let (links2, got) = doors(&cells, &flights, &wards, hh);
     links = links2;
     let _ = &links;
@@ -1916,6 +1928,11 @@ fn keep_rooms(pick: &Vec<usize>, storeys: usize, lived: bool, rng: &mut Rng) -> 
             _ => ["bedchamber", "chamber", "study", "armoury", "treasury"][rng.below(5)],
         });
     }
+    // The hall of a great tower stands two storeys high, with nothing over it,
+    // wherever there is a storey to spare.
+    if storeys > 3 {
+        out.insert(2, "");
+    }
     out.truncate(storeys);
     out
 }
@@ -1951,7 +1968,7 @@ fn tower_rooms(pick: &Vec<usize>, storeys: usize, role: u8, rng: &mut Rng) -> Ve
 /// wedges left over at the corners of the ward are given to the corner
 /// chambers in the thickness of the wall.
 fn lay_range(
-    cells: &mut Vec<Cell>, flights: &mut Vec<Flight>, w: &Ward, run: &Vec<usize>, _ward: usize,
+    cells: &mut Vec<Cell>, flights: &mut Vec<Flight>, w: &Ward, towers: &Vec<Tower>, run: &Vec<usize>, _ward: usize,
     era: usize, role: u8, storeys: usize, deep: f64, hh: f64, lived: bool, rng: &mut Rng, part: usize,
 ) {
     let n = w.ring.len();
@@ -1976,6 +1993,32 @@ fn lay_range(
         // between them are rectangles.
         let dir = way(p0, p1);
         let into = left(dir);
+        // The range stops short of the towers that stand on this side: a
+        // drum that came through the wall would bulge into the rooms.
+        let (mut from, mut upto) = (0.0, l);
+        for t in towers.iter() {
+            let q = p2(t.at.x - p0.x, t.at.y - p0.y);
+            let (u, v) = (q.x * dir.x + q.y * dir.y, q.x * into.x + q.y * into.y);
+            let r = t.r + 0.25;
+            let near = limit(v, 0.0, deep) - v;
+            if t.top < w.level || mag(near) >= r {
+                continue;
+            }
+            let half = root(r * r - near * near);
+            if u + half < from || u - half > upto {
+                continue;
+            }
+            if u < (from + upto) / 2.0 {
+                from = max(from, u + half);
+            } else {
+                upto = min(upto, u - half);
+            }
+        }
+        let (p0, p1) = (step(p0, dir, from), step(p0, dir, upto));
+        let l = upto - from;
+        if l < 5.0 {
+            continue;
+        }
         let q0 = step(p0, into, deep);
         let q1 = step(p1, into, deep);
         last_in = (q0, q1);
@@ -2146,6 +2189,18 @@ const HOUSEHOLD: [(&str, &[&str], f64); 6] = [
     ("bedchamber", &["bedchamber", "chamber", "bedroom", "dormitory"], 8.0),
 ];
 
+/// The height from a room's floor to the floor of the lowest room above it.
+fn over(cells: &Vec<Cell>, i: usize) -> f64 {
+    let k = &cells[i];
+    let mut up = 1.0e9;
+    for (j, o) in cells.iter().enumerate() {
+        if j != i && o.level > k.level + 1.2 && clash(&k.c, &o.c, -0.3) {
+            up = min(up, o.level - k.level);
+        }
+    }
+    up
+}
+
 /// Whether any room serves this purpose.
 fn served(cells: &Vec<Cell>, names: &[&str]) -> bool {
     cells.iter().any(|c| names.contains(&c.name))
@@ -2155,7 +2210,7 @@ fn served(cells: &Vec<Cell>, names: &[&str]) -> bool {
 /// place for the range that would have held it, the best room that can be
 /// spared takes it over, as the first floor of a great tower held the hall
 /// where no other stood. Returns how many rooms had to change.
-fn household(cells: &mut Vec<Cell>, lived: bool) -> usize {
+fn household(cells: &mut Vec<Cell>, lived: bool, hh: f64) -> usize {
     let mut given = 0;
     for (name, names, least) in HOUSEHOLD.iter() {
         if served(cells, names) || (lived && *name == "chapel") {
@@ -2175,6 +2230,10 @@ fn household(cells: &mut Vec<Cell>, lived: bool) -> usize {
                 continue;
             }
             let mut score = min(area, room_of(name).2);
+            // A hall or a chapel wants height as much as floor.
+            if (*name == "great hall" || *name == "chapel") && over(cells, i) > hh * 2.0 && c.part >= 100 {
+                score += 30.0;
+            }
             // The hall and the lord's rooms stand above the ground floor,
             // the kitchen and the pantry near the hall.
             if *name == "great hall" || *name == "solar" || *name == "bedchamber" {
@@ -2191,7 +2250,12 @@ fn household(cells: &mut Vec<Cell>, lived: bool) -> usize {
         }
         if best.1 != NONE {
             let (zone, light, _) = room_of(name);
+            let up = over(cells, best.1);
             let c = &mut cells[best.1];
+            if (*name == "great hall" || *name == "chapel") && up > hh * 2.0 && c.part >= 100 {
+                c.tall = true;
+                c.clear = min(up, hh * 3.0) - DECK;
+            }
             c.name = *name;
             c.zone = zone;
             c.light = light;
@@ -3525,7 +3589,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
         }
         // A vault over an undercroft, a flat ceiling elsewhere, and nothing
         // over a room that is open to its roof.
-        if !k.tall && !k.shaft {
+        if !k.shaft && (!k.tall || !great(k) && over(&p.cells, i) < 1.0e8) {
             m.el(Kind::Slab, "ceiling");
             if k.name == "undercroft" || k.name == "wine cellar" || k.zone == Zone::Service && k.era < 4 {
                 vault(m, &k.c, k.level + k.clear - 0.1, min(2.6, k.clear * 0.45), wall);
@@ -3741,7 +3805,7 @@ fn great(k: &Cell) -> bool {
     let d = way(k.c[0], k.c[1]);
     let e = way(k.c[1], k.c[2]);
     k.tall && ["great hall", "throne room", "chapel"].contains(&k.name) && k.clear > 5.4
-        && min(l, w) > 5.8 && max(l, w) > 8.2
+        && min(l, w) > 5.7 && max(l, w) > 6.6
         && mag(d.x * e.x + d.y * e.y) < 0.005 && mag(dist2(k.c[2], k.c[3]) - l) < 0.04 && mag(dist2(k.c[3], k.c[0]) - w) < 0.04
 }
 
@@ -4199,7 +4263,15 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, rng: &mut Rng
         for (s, a) in air.iter_mut().enumerate() {
             *a = across(&p.cells, i, s, hh) == NONE;
         }
-        let doors = ways.iter().map(|w| (if w.0 { p2(w.1, w.2) } else { p2(w.2, w.1) }, w.3)).collect();
+        let mut doors: Vec<(V2, f64)> = ways.iter().map(|w| (if w.0 { p2(w.1, w.2) } else { p2(w.2, w.1) }, w.3)).collect();
+        for f in p.flights.iter() {
+            let q = to(f.mouth);
+            if f.sort == 0 && f.from < k.level + 1.0 && f.to > k.level - 1.0
+                && q.x > r[0] - 0.8 && q.x < r[2] + 0.8 && q.y > r[1] - 0.8 && q.y < r[3] + 0.8
+            {
+                doors.push((q, f.r * 1.6));
+            }
+        }
         // The room fills the middle of its lines, whatever stands in it.
         let g = grand::Great {
             name: k.name, r: [r[0] + e, r[1] + if k.mural { 0.02 } else { e }, r[2] - e, r[3] - e],

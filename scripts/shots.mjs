@@ -48,6 +48,8 @@ const one = async ([name, hash, near = '0.8', up = '0.3', turn = '0', room = '']
         s.camera.position.set(at.x + Math.cos(a) * far, Math.max(at.y + far * up, 2), at.z + Math.sin(a) * far)
         s.controls.update(); s.moved()
       }
+      // The eye takes a moment to open up under a roof; the picture waits for it.
+      if (room) for (let i = 1, t = performance.now(); i < 80; i++) s.enclose(t + i * 250)
       s.draw()
       const picture = s.renderer.domElement.toDataURL('image/jpeg', 0.86)
       if (room) {

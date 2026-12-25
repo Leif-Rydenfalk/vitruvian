@@ -141,7 +141,7 @@ impl Axes {
 /// is too small for the rules to mean anything.
 pub fn dress(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
     let (rw, rd) = (g.r[2] - g.r[0], g.r[3] - g.r[1]);
-    if min(rw, rd) < 4.6 || max(rw, rd) < 7.0 || g.h < 5.0 {
+    if min(rw, rd) < 4.6 || max(rw, rd) < 5.6 || g.h < 5.0 {
         return false;
     }
     // The way in is at the end nearest the doors.
@@ -581,7 +581,7 @@ const STEP: f64 = 0.16;
 /// Steps across the nave, and the platform they reach. Returns its depth.
 fn dais(m: &mut Model, a: &Axes, s: &Skin) -> f64 {
     m.el(Kind::Slab, "dais");
-    let deep = limit(a.l * 0.24, 3.3, 4.6);
+    let deep = limit(a.l * 0.24, min(3.3, a.l * 0.45), 4.6);
     let (y0, y1) = (a.aisle + 0.4, a.w - a.aisle - 0.4);
     for k in 0..3 {
         let o = k as f64 * 0.36;

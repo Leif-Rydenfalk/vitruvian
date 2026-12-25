@@ -63,7 +63,7 @@ export function makeMaterials(table) {
     if (name === 'coated glass') Object.assign(m, { roughness: 0.06, metalness: 0.85, transparent: true, opacity: 0.88, envMapIntensity: 1.9 })
     // Leaded lights are dark from without and alight from within, so they
     // carry a little of their own colour whichever side you stand on.
-    if (name === 'stained glass') Object.assign(m, { roughness: 0.14, metalness: 0, transparent: true, opacity: 0.78, emissive: new THREE.Color(rgb), emissiveIntensity: 0.55, envMapIntensity: 2.4 })
+    if (name === 'stained glass') Object.assign(m, { roughness: 0.14, metalness: 0, transparent: true, opacity: 0.78, emissive: new THREE.Color(rgb), emissiveIntensity: 1.7, envMapIntensity: 1.2 })
     return m
   })
   const photo = live.map(m => {

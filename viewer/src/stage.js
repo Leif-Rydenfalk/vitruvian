@@ -107,6 +107,13 @@ export class Stage {
     this.camera.add(this.lantern)
     this.fill = new THREE.HemisphereLight(0xffddb0, 0x2a1f18, 0)
     this.scene.add(this.fill)
+    // The lamps and windows nearest the eye give real light in a room.
+    this.glow = Array.from({ length: 10 }, () => {
+      const l = new THREE.PointLight(0xffa04a, 0, 26, 1.6)
+      l.visible = false
+      this.scene.add(l)
+      return l
+    })
     this.insideness = 0
     this.sampled = 0
     this.look = makeMaterials(materials)
@@ -177,6 +184,7 @@ export class Stage {
         this.ray.far = 160
         if (this.ray.intersectObjects(this.meshes, false).some(h => !leafy.has(h.object.material.name))) over++
       }
+      if (over > 2) this.kindle(p)
       // An interior type already lights itself, so it needs less help.
       this.want = (over / 5) * (this.indoors ? 0.45 : 1)
     }
@@ -195,13 +203,59 @@ export class Stage {
     this.dirty = true
   }
 
+  /** Where the flames and the coloured windows are, in heaps a stride apart. */
+  sources() {
+    if (this.lit === this.meshes[0]) return this.heaps
+    this.lit = this.meshes[0]
+    const heaps = new Map(), v = new THREE.Vector3()
+    for (const m of this.meshes) {
+      const warm = m.material.name === 'lamp' || m.material.name === 'amber light'
+      if (!warm && m.material.name !== 'stained glass') continue
+      m.updateWorldMatrix(true, false)
+      const at = m.geometry.attributes.position, size = warm ? 2.6 : 3.4
+      for (let i = 0; i < at.count; i += 6) {
+        v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld)
+        const key = `${warm}|${Math.round(v.x / size)}|${Math.round(v.y / size)}|${Math.round(v.z / size)}`
+        const h = heaps.get(key) ?? heaps.set(key, { warm, n: 0, p: new THREE.Vector3() }).get(key)
+        h.n++
+        h.p.add(v)
+      }
+    }
+    this.heaps = [...heaps.values()].map(h => ({ ...h, p: h.p.divideScalar(h.n) }))
+    return this.heaps
+  }
+
+  /** Gives the lights to the sources that matter most from here. */
+  kindle(eye) {
+    const ahead = this.camera.getWorldDirection(new THREE.Vector3())
+    const near = this.sources().map(h => {
+      const to = h.p.clone().sub(eye), d = to.length()
+      return { h, d: d - 0.45 * to.dot(ahead) + (d > 34 ? 99 : 0) }
+    }).filter(x => x.d < 60).sort((a, b) => a.d - b.d)
+    const pick = [...near.filter(x => x.h.warm).slice(0, 6), ...near.filter(x => !x.h.warm).slice(0, 4)]
+    this.glow.forEach((l, i) => {
+      const x = pick[i]
+      l.userData.power = x ? (x.h.warm ? 34 : 30) : 0
+      if (!x) return
+      // A window lights the room from a little way in, on the side of the eye.
+      l.position.copy(x.h.p)
+      if (!x.h.warm) l.position.lerp(eye, Math.min(0.35, 1.2 / Math.max(1, x.h.p.distanceTo(eye))))
+      l.color.set(x.h.warm ? 0xffa04a : 0xc4d4ff)
+    })
+    this.ownLight()
+    this.dirty = true
+  }
+
   /** Sets the exposure and the indoor lights from how enclosed the view is. */
   ownLight() {
     const k = Math.max(0, Math.min(1, this.insideness))
     const lift = this.air?.userData?.lift ?? 1
     this.renderer.toneMappingExposure = (OUTSIDE + (INSIDE - OUTSIDE) * k) * lift
-    this.lantern.intensity = 26 * k
+    this.lantern.intensity = 5 * k
     this.fill.intensity = 0.5 * k
+    // Stone walls keep the light of the whole sky out.
+    if (!this.indoors) this.scene.environmentIntensity = 1 - 0.66 * k
+    for (const l of this.glow) (l.visible = k > 0.02 && l.userData.power > 0), (l.intensity = (l.userData.power ?? 0) * k)
     if (this.fillColour) this.fill.color.copy(this.fillColour)
   }
 
