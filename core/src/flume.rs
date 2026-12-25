@@ -1146,7 +1146,17 @@ pub fn march(
         let by_force = root(max(roof * roof - hold * hold, 0.0)) / max(flat * vh2, 1e-6);
         // What the bank cannot take, the rider takes sideways.
         let by_bank = (G * sin(lim.bank) + lim.side * G * cos(lim.bank)) / max(vh2, 1e-6);
-        let c_max = min(min(by_force, by_bank), 1.0 / k.turn) * 0.92;
+        // Whatever bank is chosen suits one speed. What is left over for
+        // the riders who are not at that speed is the spread times the
+        // curvature, and that is sideways force on them.
+        let spread = max(abs(vh2 - (vh2 + vl2) * 0.5), abs(vl2 - (vh2 + vl2) * 0.5));
+        let by_spread = lim.side * G / max(flat * spread, 1e-6);
+        // An open shell only leans so far. Past that the bank simply is
+        // not there, and asking the turn for more than the real bank can
+        // hold is asking the rider to hold themselves in.
+        let roll = if k.closed() { lim.bank } else { min(lim.bank, k.open - PI * 0.5 + 0.18) };
+        let by_roll = sin(roll) / max(cos(roll), 0.2) * G / max((vh2 + vl2) * 0.5, 1e-6);
+        let c_max = min(min(min(by_force, by_bank), min(by_spread, by_roll)), 1.0 / k.turn) * 0.92;
         // --- what the move wants --------------------------------------
         let w = ask(plan, which, done_in_move, k, c_max, gone, rng);
         if w.done {
@@ -1272,7 +1282,13 @@ pub fn march(
         let flat = root(max(1.0 - s * s, 0.0));
         a += c * step;
         at = p3(at.x + flat * cos(a) * step, at.y + flat * sin(a) * step, at.z - s * step);
-        bank.push(limit(lean(c * flat * vh2, max(G * flat, 0.4)), -lim.bank, lim.bank));
+        // Bank for a rider between the two. Banking for the heavy one
+        // throws the light one up the inside wall, and banking for the
+        // light one throws the heavy one up the outside, so the middle is
+        // the only choice that serves both, and the gap between them is
+        // what the sideways limit is really about.
+        let vm2 = (vh2 + vl2) * 0.5;
+        bank.push(limit(lean(c * flat * vm2, max(G * flat, 0.4)), -lim.bank, lim.bank));
         out.push(at);
         mark.push(few(which, plan.moves.len().max(1) - 1));
         gone += step;
@@ -1293,11 +1309,20 @@ pub fn march(
     }
     // The bank is eased along the line: a shell cannot twist from one
     // segment to the next.
+    // A shell is bent, not kinked, so the bank is smoothed along it. But
+    // smoothing drags the bank away from what a sharp entry asks for, and
+    // every radian of that gap lands on the rider sideways: the sideways
+    // force is the whole force times the sine of the gap. So the smoothed
+    // bank is clamped back to within half a radian of the need.
+    let asked = bank.clone();
     for _ in 0..4 {
         let was = bank.clone();
         for i in 1..bank.len() - 1 {
             bank[i] = (was[i - 1] + 2.0 * was[i] + was[i + 1]) / 4.0;
         }
+    }
+    for i in 0..bank.len() {
+        bank[i] = limit(bank[i], asked[i] - 0.45, asked[i] + 0.45);
     }
     if k.closed() {
         for b in bank.iter_mut() {
