@@ -39,6 +39,14 @@ fn main() {
                     said.push(format!("{} {}/{} at {:.2}", c.rule, c.failed, c.tested, c.worst));
                     all.entry(format!("rule {}", c.rule)).or_default().push(format!("{seed}"));
                 }
+                let dark = fact_of(&m, "Rooms short of daylight");
+                if !dark.is_empty() && kind.starts_with("castle") {
+                    said.push(format!("dark: {}", dark.chars().take(160).collect::<String>()));
+                }
+                let shut = fact_of(&m, "Rooms with no way out");
+                if !shut.is_empty() {
+                    said.push(format!("shut: {}", shut.chars().take(260).collect::<String>()));
+                }
                 catalogue::inspected(&mut m);
                 let r = vitruvian::inspect::inspect(&m);
                 for t in fact_of(&m, "Would somebody want it").split("; not: ").skip(1) {
