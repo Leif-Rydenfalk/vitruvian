@@ -64,6 +64,16 @@ mod shell;
 mod site;
 mod space;
 mod tower;
+mod canon;
+mod canoncut;
+mod canonlive;
+mod canonmake;
+mod canonplan;
+mod canonsite;
+mod canonskin;
+mod hold;
+mod plain;
+mod works;
 
 const HELP: &str = "vitruvian list
 vitruvian rules
