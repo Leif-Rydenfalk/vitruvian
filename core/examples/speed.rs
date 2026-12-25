@@ -4,9 +4,15 @@ use std::time::Instant;
 use vitruvian::catalogue;
 
 fn main() {
+    // An argument names the types to time, so that one of them can be looked
+    // at on its own: speed grown-web,villa-10000
+    let only: Vec<String> = std::env::args().skip(1).flat_map(|a| a.split(',').map(|s| s.to_string()).collect::<Vec<_>>()).collect();
     println!("{:16} {:>7} {:>7} {:>7} {:>7} ms  rounds", "type", "whole", "once", "bones", "inspect");
     let mut slow = 0;
     for e in catalogue::ENTRIES.iter() {
+        if !only.is_empty() && !only.iter().any(|o| o == e.id) {
+            continue;
+        }
         let spec = catalogue::parse(&format!("kind={};seed=2", e.id));
         let t = Instant::now();
         let m = catalogue::build(&spec).expect("known type");

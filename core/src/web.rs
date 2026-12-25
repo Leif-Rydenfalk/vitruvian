@@ -186,6 +186,8 @@ struct Pull {
 struct Field {
     seed: u64,
     reach: f64,
+    /// The most storeys the fields ask for anywhere.
+    tallest: f64,
     heart: V2,
     pulls: Vec<Pull>,
     /// A stream or a lake shore: two ends and a half width.
@@ -212,14 +214,19 @@ fn to_line(p: V2, a: V2, b: V2) -> f64 {
 }
 
 impl Field {
-    fn new(reach: f64, rng: &mut Rng) -> Field {
+    /// `palace` makes one house: it spreads over the ground and keeps low,
+    /// with a tower or two over it. Otherwise it is a mesh of buildings, and
+    /// they may stand as high as the field asks.
+    fn new(reach: f64, palace: bool, rng: &mut Rng) -> Field {
         let seed = rng.next();
         let mut pulls: Vec<Pull> = Vec::new();
         let kinds = KINS.len();
+        let (lo, hi) = if palace { (1.0, 4.4) } else { (1.2, 9.5) };
         // The heart itself pulls hardest, and wears the style of the house.
         let first = rng.below(kinds);
         pulls.push(Pull {
-            at: p2(0.0, 0.0), r: reach * rng.range(0.34, 0.5), high: rng.range(4.0, 7.0),
+            at: p2(0.0, 0.0), r: reach * rng.range(0.34, 0.5),
+            high: if palace { rng.range(3.0, 4.6) } else { rng.range(4.0, 7.0) },
             kin: first, worth: rng.range(0.85, 1.0), trade: 0,
         });
         let n = 5 + rng.below(6);
@@ -229,15 +236,16 @@ impl Field {
             pulls.push(Pull {
                 at: p2(d * cos(a), d * sin(a)),
                 r: reach * rng.range(0.22, 0.46),
-                high: rng.range(1.2, 9.5),
+                high: rng.range(lo, hi),
                 kin: rng.below(kinds),
                 worth: rng.range(0.25, 1.0),
                 trade: 1 + i % (TRADES.len() - 1),
             });
         }
-        // One quarter is always a tower: somewhere the house stands up.
+        // One quarter is always higher than the rest: somewhere the house
+        // stands up and can be seen from far off.
         let k = 1 + rng.below(pulls.len() - 1);
-        pulls[k].high = rng.range(12.0, 26.0);
+        pulls[k].high = if palace { rng.range(5.0, 8.0) } else { rng.range(12.0, 26.0) };
         let mut water = Vec::new();
         if rng.chance(0.8) {
             let a = rng.range(0.0, TAU);
@@ -254,8 +262,9 @@ impl Field {
         let o = p2(reach * rng.range(-0.5, 0.5), reach * rng.range(-0.5, 0.5));
         let far = reach * 1.8;
         road.push((p2(o.x - far * cos(a), o.y - far * sin(a)), p2(o.x + far * cos(a), o.y + far * sin(a)), rng.range(4.0, 7.0)));
+        let tallest = pulls.iter().fold(1.0f64, |a, q| max(a, q.high));
         Field {
-            seed, reach, heart: p2(0.0, 0.0), pulls, water, road,
+            seed, reach, tallest, heart: p2(0.0, 0.0), pulls, water, road,
             tilt: p2(rng.range(-0.06, 0.06), rng.range(-0.06, 0.06)),
         }
     }
@@ -506,9 +515,11 @@ impl Web {
         let w = &self.spans[i];
         Box2::new(w.mid, w.len / 2.0, max(w.south, w.north) + WAY / 2.0, w.turn)
     }
-    /// Whether a new box may stand here: it keeps a court's width from every
-    /// part that it does not touch.
-    fn free(&self, b: &Box2, skip: &[usize], skip_spans: &[usize], gap: f64) -> bool {
+    /// Whether a new box may stand here. It keeps a court's width from every
+    /// part of the house that it does not touch, so that two wings never
+    /// share ground and every gap between them still lets daylight in.
+    /// `skip` names only the parts that the new one is joined to.
+    fn free(&self, b: &Box2, skip: &[usize], gap: f64) -> bool {
         for i in 0..self.nodes.len() {
             if skip.contains(&i) {
                 continue;
@@ -518,10 +529,11 @@ impl Web {
             }
         }
         for i in 0..self.spans.len() {
-            if skip_spans.contains(&i) || skip.contains(&self.spans[i].a) || skip.contains(&self.spans[i].b) {
-                continue;
-            }
-            if between(b, &self.span_box(i)) < gap {
+            // A wing is joined to a part only at its two ends: the wing that
+            // ends where the new one begins is the only one it may touch.
+            let (p, q) = (self.spans[i].a, self.spans[i].b);
+            let touches = skip.contains(&p) || skip.contains(&q);
+            if between(b, &self.span_box(i)) < if touches { 0.2 } else { gap } {
                 return false;
             }
         }
@@ -643,7 +655,7 @@ fn grow(f: &Field, want: usize, rng: &mut Rng) -> Web {
     let mix = f.kin(at);
     let high = f.high(at);
     web.nodes.push(Node {
-        sort: Sort::Heart, at, hx: f.bay(at) * 1.6, hy: f.deep(at) * 1.7, turn: rng.range(0.0, TAU),
+        sort: Sort::Heart, at, hx: min(f.bay(at) * 1.7, 17.0), hy: min(f.deep(at) * 2.0, 17.0), turn: rng.range(0.0, TAU),
         top: max(2.0, high.floor()) as usize, mix, trade: 0, lift: high > 5.0,
         foot: 0.0,
     });
@@ -670,9 +682,10 @@ fn grow(f: &Field, want: usize, rng: &mut Rng) -> Web {
             if grown >= arms || rooms >= want {
                 break;
             }
-            // Arms leave at quarter turns to the node, so that rooms meet at
-            // square corners, with a little turn taken by the wing itself.
-            let turn = web.nodes[from].turn + (k % 4) as f64 * PI / 2.0 + rng.range(-0.22, 0.22);
+            // Arms leave square to a face of the part, so that a wing meets
+            // what it joins wall to wall and the corridor runs straight
+            // through. The mesh turns at the parts, not in the joints.
+            let turn = web.nodes[from].turn + (k % 4) as f64 * PI / 2.0;
             let dir = p2(cos(turn), sin(turn));
             let bay = f.bay(seat);
             let most = (REACH / bay).floor() as usize;
@@ -717,7 +730,7 @@ fn grow(f: &Field, want: usize, rng: &mut Rng) -> Web {
                 mid, turn, len, foot: 0.0,
             };
             let wb = Box2::new(mid, len / 2.0, max(south, north) + WAY / 2.0, turn);
-            if !web.free(&wb, &[from], &[], GAP) {
+            if !web.free(&wb, &[from], GAP) {
                 continue;
             }
             // What stands at the far end of the arm.
@@ -726,7 +739,7 @@ fn grow(f: &Field, want: usize, rng: &mut Rng) -> Web {
             let far = dist2(end, f.heart) / f.reach;
             let esort = if f.drowned(end) {
                 continue;
-            } else if gate(ehi, 7.5, 3.0, rng.next()) {
+            } else if gate(ehi / f.tallest, 0.82, 0.16, rng.next()) {
                 Sort::Tower
             } else if gate(ewet, 0.55, 0.3, rng.next()) {
                 Sort::Garden
@@ -739,15 +752,19 @@ fn grow(f: &Field, want: usize, rng: &mut Rng) -> Web {
             };
             let ebay = f.bay(end);
             let edeep = f.deep(end);
+            // How wide a part may be: no floor spans further than a bay and
+            // a half without a column, so a part is at most four bays across.
             let (hx, hy) = match esort {
-                Sort::Tower => (ebay * rng.range(0.8, 1.1), ebay * rng.range(0.8, 1.1)),
-                Sort::Court => (ebay * rng.range(1.9, 2.8), edeep * rng.range(1.9, 2.6)),
-                Sort::Pavilion => (ebay * rng.range(0.7, 1.2), edeep * rng.range(0.6, 1.0)),
-                Sort::Garden => (ebay * rng.range(1.1, 1.8), edeep * rng.range(1.0, 1.5)),
-                _ => (ebay * rng.range(1.2, 1.9), edeep * rng.range(1.1, 1.7)),
+                Sort::Tower => (ebay * rng.range(0.8, 1.15), ebay * rng.range(0.8, 1.15)),
+                // A court needs room for the court itself, the walk round it
+                // and a room on each side.
+                Sort::Court => (limit(ebay * rng.range(1.9, 2.4), GAP / 2.0 + WAY + 4.0, 21.0), limit(edeep * rng.range(2.1, 2.9), GAP / 2.0 + WAY + 4.0, 21.0)),
+                Sort::Pavilion => (ebay * rng.range(0.7, 1.2), edeep * rng.range(0.7, 1.1)),
+                Sort::Garden => (ebay * rng.range(1.1, 1.7), edeep * rng.range(1.0, 1.5)),
+                _ => (min(ebay * rng.range(1.2, 1.8), 17.0), min(edeep * rng.range(1.2, 1.8), 17.0)),
             };
             let etop = match esort {
-                Sort::Tower => max(6.0, ehi * rng.range(1.4, 2.6)).floor() as usize,
+                Sort::Tower => max(5.0, ehi * rng.range(1.5, 2.8)).floor() as usize,
                 Sort::Pavilion => 1,
                 Sort::Garden => 2,
                 _ => max(1.0, ehi.floor()) as usize,
@@ -759,7 +776,7 @@ fn grow(f: &Field, want: usize, rng: &mut Rng) -> Web {
                 foot: 0.0,
             };
             let nb = Box2::new(end, hx, hy, turn);
-            if !web.free(&nb, &[from], &[], GAP) {
+            if !web.free(&nb, &[from], GAP) {
                 continue;
             }
             rooms += span_rooms(&w) + node_rooms(&node);
@@ -844,7 +861,7 @@ fn loops(web: &mut Web, f: &Field, rng: &mut Rng) {
             mid, turn, len, foot: 0.0,
         };
         let wb = Box2::new(mid, len / 2.0, max(w.south, w.north) + WAY / 2.0, turn);
-        if !web.free(&wb, &[i, j], &[], if sort == Arm::Bridge { 2.0 } else { GAP }) {
+        if !web.free(&wb, &[i, j], if sort == Arm::Bridge { 2.0 } else { GAP }) {
             continue;
         }
         web.spans.push(w);
@@ -947,7 +964,7 @@ impl Cell {
             Cell::Room(_) => 1,
             Cell::Pair(_, _) => 2,
             Cell::Suite(_, _) => 3,
-            Cell::Flat(beds) => 3 + 2 * beds,
+            Cell::Flat(beds) => 5 + beds,
             Cell::Lobby => 1,
             Cell::Core => 1,
             Cell::Open => 0,
@@ -1136,7 +1153,7 @@ fn node_rooms(n: &Node) -> usize {
 // --------------------------------------------------------------- drawing
 
 /// How much of a part is drawn. Rooms, doors and plan lines are always all
-/// there: only the triangles change.
+/// there, however far away the part is: only the triangles change.
 const FULL: u8 = 0;
 const PLAIN: u8 = 1;
 const SHELL: u8 = 2;
@@ -1150,58 +1167,491 @@ struct Fit {
     h: f64,
     out: [bool; 4],
     ways: Vec<(bool, f64, f64, f64)>,
+    bar: Vec<[f64; 4]>,
     look: Look,
     worth: f64,
     mates: Vec<(Look, f64)>,
 }
 
 struct Site {
-    /// What is drawn in full, and what only as a shell.
     focus: V2,
     near: f64,
     mid: f64,
-    /// How many triangles have been spent.
-    spent: usize,
     budget: usize,
     fits: Vec<Fit>,
-    /// Where the rooms of each part begin in the model, for the facts.
     gate: Option<V2>,
 }
 
 /// Which band a part falls in.
 fn band(site: &Site, at: V2, m: &Model) -> u8 {
     let d = dist2(at, site.focus);
-    if d < site.near && m.triangles() < site.budget {
+    if m.triangles() > site.budget {
+        SHELL
+    } else if d < site.near {
         FULL
-    } else if d < site.mid && m.triangles() < site.budget {
+    } else if d < site.mid {
         PLAIN
     } else {
         SHELL
     }
 }
 
-/// A corridor wall, or any other wall that carries nothing.
+/// A wall that carries nothing.
 fn thin(m: &mut Model, a: V2, b: V2, z: f64, h: f64, opens: &[Open]) {
     if dist2(a, b) > 0.05 {
         m.wall(Kind::Partition, Mat::Partition, a, b, z, h, 0.14, opens);
     }
 }
 
+/// A wall that carries the floor over it.
 fn firm(m: &mut Model, a: V2, b: V2, z: f64, h: f64, opens: &[Open]) {
-    m.wall(Kind::Wall, Mat::Interior, a, b, z, h, 0.25, opens);
+    if dist2(a, b) > 0.05 {
+        m.wall(Kind::Wall, Mat::Interior, a, b, z, h, 0.25, opens);
+    }
 }
 
-/// Puts the model into the band: a shell draws its walls as boxes with flat
-/// openings and keeps every plan line, which is what the rooms and the
-/// inspector need, at a few triangles for a whole storey.
+/// Puts the model into the band. A shell draws each wall as one box with a
+/// flat pane in every opening, and keeps every plan line, which is what the
+/// rooms and the inspector read: a whole storey for a few dozen triangles.
 fn set_band(m: &mut Model, b: u8) {
     m.lod = if b == SHELL { 1 } else { 0 };
     m.plain = b == SHELL;
     m.bare = b != FULL;
 }
 
-/// Raises one wing.
-fn raise_span(m: &mut Model, w: &Span, site: &mut Site, rng: &mut Rng) {
+/// Where a wing meets a part: which face of it, and how far along that face
+/// the wing reaches, measured in the part's own axes.
+struct Joint {
+    span: usize,
+    side: usize,
+    lo: f64,
+    hi: f64,
+    /// Half the corridor of the wing, which is where the door goes.
+    lane: f64,
+}
+
+/// How wide the corridor of a wing is, from the middle to a wall.
+fn lane_of(w: &Span) -> f64 {
+    WAY / 2.0 + if w.rank == 0 { 0.5 } else { 0.0 }
+}
+
+/// Reads every joint out of the graph. A wing leaves a part square to one of
+/// its four faces and passes through its middle, so the joint is the middle
+/// of that face and the door into it is the corridor of the wing.
+fn joints_of(web: &Web) -> Vec<Vec<Joint>> {
+    let mut out: Vec<Vec<Joint>> = (0..web.nodes.len()).map(|_| Vec::new()).collect();
+    for (si, w) in web.spans.iter().enumerate() {
+        for (end, node) in [(0usize, w.a), (1usize, w.b)] {
+            let nd = &web.nodes[node];
+            // The way from the middle of the part into the wing.
+            let d = if end == 0 { w.turn } else { w.turn + PI };
+            let (dx, dy) = (cos(d - nd.turn), sin(d - nd.turn));
+            let side = if dx > 0.5 { 1 } else if dy > 0.5 { 2 } else if dx < -0.5 { 3 } else { 0 };
+            // Which way the cross section of the wing runs along that face.
+            let k = -sin(w.turn - nd.turn);
+            let c = cos(w.turn - nd.turn);
+            let s = if side == 0 || side == 2 { k } else { c };
+            let lane = lane_of(w);
+            let (p, q) = (s * -(lane + w.south), s * (lane + w.north));
+            out[node].push(Joint { span: si, side, lo: min(p, q), hi: max(p, q), lane });
+        }
+    }
+    out
+}
+
+/// Raises one part of the mesh: a hall, a court, a tower, a pavilion or a
+/// winter garden. Gives back, for every storey and every face, the little
+/// corridor that waits there for the wing that joins it.
+fn raise_node(m: &mut Model, nd: &Node, joints: &[Joint], site: &mut Site, rng: &mut Rng) -> Vec<[usize; 4]> {
+    let b = band(site, nd.at, m);
+    set_band(m, b);
+    let list = plan_node(nd);
+    let clear = RISE - SLAB;
+    let level = |f: usize| nd.foot + BASE + f as f64 * RISE;
+    m.place(nd.at.x, nd.at.y, 0.0, nd.turn);
+    let kin = |f: usize| &KINS[nd.mix.wears(f, nd.top)];
+    let worth = nd.mix.worth();
+    let (hx, hy) = (nd.hx, nd.hy);
+    let tall = nd.sort == Sort::Heart || nd.sort == Sort::Hall;
+    // A court is open in the middle, with a walk round it and the rooms
+    // outside the walk. The open middle keeps the width that a court needs.
+    let deep = limit(min(hx, hy) - WAY - GAP / 2.0, 3.6, 7.4);
+    let (cx, cy) = (hx - WAY - deep, hy - WAY - deep);
+    let mut spurs: Vec<[usize; 4]> = Vec::new();
+
+    for f in 0..nd.top {
+        m.storey = f as i32;
+        let z = level(f);
+        m.stand_on(z);
+        while m.storeys.len() <= f {
+            let at = m.storeys.len();
+            m.storeys.push(Storey { level: BASE + at as f64 * RISE, height: RISE });
+        }
+        let k = kin(f);
+        let court = nd.sort == Sort::Court;
+        // The inner edge: where the rooms stop and the hall or walk begins.
+        let (ix, iy) = if court {
+            (cx + WAY, cy + WAY)
+        } else if f == 0 && tall {
+            (min(hx * 0.52, 6.0), min(hy * 0.52, 6.0))
+        } else {
+            (min(hx - 3.0, WAY), min(hy - 3.0, WAY))
+        };
+
+        let mut holes: Vec<[f64; 4]> = Vec::new();
+        if court {
+            holes.push([-cx, -cy, cx, cy]);
+        }
+        if tall && f == 1 {
+            holes.push([-ix, -iy, ix, iy]);
+            m.void(&[-ix, -iy, ix, iy]);
+        }
+        m.el(Kind::Slab, "floor slab");
+        deck(m, Mat::Concrete, [-hx, -hy, hx, hy], z - if f > 0 { SLAB } else { 0.32 }, z - 0.02, &holes);
+        m.el(Kind::Slab, "floor finish");
+        deck(m, if worth > 0.7 { Mat::FloorStone } else { Mat::FloorWood }, [-hx, -hy, hx, hy], z - 0.02, z, &holes);
+        if b != SHELL {
+            m.el(Kind::Slab, "ceiling");
+            deck(m, Mat::Ceiling, [-hx, -hy, hx, hy], z + clear - 0.015, z + clear, &holes);
+        }
+
+        // The hall, or the walk round the court. Both are what everything on
+        // this storey opens into, so the whole part hangs together.
+        let mut halls: [usize; 4] = [NONE; 4];
+        if court {
+            // Four strips that make a ring: one along each face.
+            let a0 = m.space("corridor", -ix, -iy, ix, -cy, clear, 0.0, false);
+            let a1 = m.space("corridor", cx, -cy, ix, cy, clear, 0.0, false);
+            let a2 = m.space("corridor", -ix, cy, ix, iy, clear, 0.0, false);
+            let a3 = m.space("corridor", -ix, -cy, -cx, cy, clear, 0.0, false);
+            m.link(a0, a1, (cx + ix) / 2.0, -cy, WAY);
+            m.link(a1, a2, (cx + ix) / 2.0, cy, WAY);
+            m.link(a2, a3, -(cx + ix) / 2.0, cy, WAY);
+            m.link(a3, a0, -(cx + ix) / 2.0, -cy, WAY);
+            m.check("corridor.width", WAY, 1.118, false);
+            m.check("plan.sthlm.court", 2.0 * min(cx, cy), 12.0, false);
+            halls = [a0, a1, a2, a3];
+            if f == 0 {
+                for h in halls.iter() {
+                    m.spaces[*h].exit = true;
+                }
+            }
+            // A guard round the open middle, and the court itself below.
+            if f > 0 && b != SHELL {
+                m.el(Kind::Railing, "court guard");
+                let c = [p2(-cx, -cy), p2(cx, -cy), p2(cx, cy), p2(-cx, cy)];
+                for i in 0..4 {
+                    m.rail(if worth > 0.7 { Mat::Bronze } else { Mat::DarkMetal }, c[i], c[(i + 1) % 4], z, 1.1, 0.11);
+                }
+                m.check("guard.height", 1.1, 1.067, false);
+            }
+            if f == 0 {
+                m.el(Kind::Terrain, "court garden");
+                m.cube(Mat::Grass, -cx, -cy, z - 0.3, cx, cy, z - 0.26);
+            }
+        } else if nd.sort == Sort::Garden {
+            let s = m.space("winter garden", -hx + 0.4, -hy + 0.4, hx - 0.4, hy - 0.4, clear + RISE, 1.4, true);
+            m.spaces[s].exit = true;
+            halls = [s; 4];
+            site.fits.push(Fit {
+                name: "winter garden", storey: f, r: [-hx + 0.4, -hy + 0.4, hx - 0.4, hy - 0.4], z,
+                h: clear + RISE, out: [true, true, true, true], ways: Vec::new(), bar: Vec::new(),
+                look: k.look, worth, mates: Vec::new(),
+            });
+        } else {
+            let name = if f == 0 && tall { if nd.sort == Sort::Heart { "great hall" } else { "hall" } } else { "corridor" };
+            let h = if f == 0 && tall { clear + RISE } else { clear };
+            let s = m.space(name, -ix, -iy, ix, iy, h, if f == 0 && tall { 1.4 } else { 0.0 }, false);
+            if f == 0 {
+                m.spaces[s].exit = true;
+            }
+            if name == "corridor" {
+                m.check("corridor.width", 2.0 * min(ix, iy), 1.118, false);
+            }
+            halls = [s; 4];
+            if f == 0 && tall {
+                site.fits.push(Fit {
+                    name, storey: f, r: [-ix, -iy, ix, iy], z, h, out: [false; 4],
+                    ways: Vec::new(), bar: Vec::new(), look: k.look, worth, mates: Vec::new(),
+                });
+                // A great hall is carried on its own columns, not on a slab
+                // that spans it: a row of them stands inside each long side.
+                if b != SHELL && ix > 4.0 {
+                    m.el(Kind::Column, "hall column");
+                    let n = max(2.0, (2.0 * ix / 4.6).floor()) as usize;
+                    for i in 0..n + 1 {
+                        let x = lerp(-ix + 0.6, ix - 0.6, i as f64 / n as f64);
+                        for y in [-iy + 0.6, iy - 0.6] {
+                            m.column(k.trim, x, y, z, clear + RISE, 0.5, if worth > 0.7 { 2 } else { 0 });
+                        }
+                    }
+                }
+            }
+        }
+
+        // The little corridor at each face that a wing joins on to.
+        let mut mine: [usize; 4] = [NONE; 4];
+        for j in joints.iter() {
+            let (lo, hi) = (-j.lane, j.lane);
+            let r = match j.side {
+                0 => [lo, -hy + 0.25, hi, -iy],
+                1 => [ix, lo, hx - 0.25, hi],
+                2 => [lo, iy, hi, hy - 0.25],
+                _ => [-hx + 0.25, lo, -ix, hi],
+            };
+            if r[2] - r[0] < 0.6 || r[3] - r[1] < 0.6 {
+                continue;
+            }
+            let s = m.space("corridor", r[0], r[1], r[2], r[3], clear, 0.0, false);
+            let hall = halls[j.side];
+            let (dx, dy) = match j.side {
+                0 => (0.0, -iy),
+                1 => (ix, 0.0),
+                2 => (0.0, iy),
+                _ => (-ix, 0.0),
+            };
+            if hall != NONE {
+                m.link(s, hall, dx, dy, 2.0 * j.lane);
+                let (wa, wb) = if j.side == 0 || j.side == 2 { (p2(lo, dy), p2(hi, dy)) } else { (p2(dx, lo), p2(dx, hi)) };
+                thin(m, wa, wb, z, clear, &[void(0.0, 2.0 * j.lane, 0.0, clear - 0.3, Top::Flat)]);
+            }
+            if f == 0 {
+                m.spaces[s].exit = true;
+            }
+            mine[j.side] = s;
+        }
+        spurs.push(mine);
+
+        // The rooms, set in the four stretches between the inner edge and the
+        // faces, leaving the joints free.
+        let here: Vec<&(&'static str, usize, usize)> = list.iter().filter(|r| r.1 == f).collect();
+        let count = here.len();
+        let mut at = 0;
+        // Which room owns each stretch of each face, in the part's own axes.
+        let mut face: [Vec<(f64, f64, usize)>; 4] = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
+        if count > 0 && nd.sort != Sort::Garden {
+            for side in 0..4 {
+                // The stretch along this face, and how deep the rooms are.
+                let (alo, ahi, dlo, dhi) = match side {
+                    0 => (-hx + 0.25, hx - 0.25, -hy + 0.25, -iy),
+                    1 => (-iy, iy, ix, hx - 0.25),
+                    2 => (-hx + 0.25, hx - 0.25, iy, hy - 0.25),
+                    _ => (-iy, iy, -hx + 0.25, -ix),
+                };
+                if dhi - dlo < 2.6 || ahi - alo < 2.6 {
+                    continue;
+                }
+                // What the joint on this face takes out of the stretch.
+                let mut runs: Vec<(f64, f64)> = vec![(alo, ahi)];
+                for j in joints.iter().filter(|j| j.side == side) {
+                    let (lo, hi) = (-j.lane, j.lane);
+                    let next: Vec<(f64, f64)> = runs
+                        .iter()
+                        .flat_map(|(a, e)| {
+                            let mut out: Vec<(f64, f64)> = Vec::new();
+                            if lo - *a > 2.6 {
+                                out.push((*a, lo));
+                            }
+                            if *e - hi > 2.6 {
+                                out.push((hi, *e));
+                            }
+                            if lo >= *e || hi <= *a {
+                                out.clear();
+                                out.push((*a, *e));
+                            }
+                            out
+                        })
+                        .collect();
+                    runs = next;
+                }
+                let share = (count + 3 - side) / 4;
+                if share == 0 || runs.is_empty() {
+                    continue;
+                }
+                // The rooms of this side are shared over its stretches by length.
+                let whole: f64 = runs.iter().map(|r| r.1 - r.0).sum();
+                for (a, e) in runs.iter() {
+                    let want = max(1.0, ((e - a) / whole * share as f64 + 0.5).floor()) as usize;
+                    let fit = max(1.0, min(want as f64, ((e - a) / 3.4).floor())) as usize;
+                    for i in 0..fit {
+                        if at >= count {
+                            break;
+                        }
+                        let (name, _, high) = *here[at];
+                        at += 1;
+                        let (t0, t1) = (i as f64 / fit as f64, (i + 1) as f64 / fit as f64);
+                        let (u0, u1) = (lerp(*a, *e, t0), lerp(*a, *e, t1));
+                        let r = if side == 0 || side == 2 { [u0, dlo, u1, dhi] } else { [dlo, u0, dhi, u1] };
+                        let area = (r[2] - r[0]) * (r[3] - r[1]);
+                        if area < 7.0 || r[2] - r[0] < 2.2 || r[3] - r[1] < 2.2 {
+                            continue;
+                        }
+                        let h = if high == 2 && f + 1 < nd.top { clear } else { clear };
+                        let s = m.space(name, r[0], r[1], r[2], r[3], h, load(name), lived(name));
+                        m.check("room.area", area, 6.5, false);
+                        m.check("room.height", h - 0.1, 2.134, false);
+                        // The way in, from the hall or the walk.
+                        let (dx, dy, along) = match side {
+                            0 => ((r[0] + r[2]) / 2.0, r[3], true),
+                            1 => (r[0], (r[1] + r[3]) / 2.0, false),
+                            2 => ((r[0] + r[2]) / 2.0, r[1], true),
+                            _ => (r[2], (r[1] + r[3]) / 2.0, false),
+                        };
+                        let hall = halls[side];
+                        if hall != NONE {
+                            way(m, s, hall, dx, dy, 0.95);
+                        }
+                        let (wa, wb) = if along { (p2(r[0], dy), p2(r[2], dy)) } else { (p2(dx, r[1]), p2(dx, r[3])) };
+                        let off = if along { dx - r[0] } else { dy - r[1] };
+                        firm(m, wa, wb, z, clear, &[door(off, 0.95, 2.1)]);
+                        // The walls between neighbours on the same face.
+                        let (pa, pb) = if along { (p2(u0, dlo), p2(u0, dhi)) } else { (p2(dlo, u0), p2(dhi, u0)) };
+                        thin(m, pa, pb, z, clear, &[]);
+                        let outs = match side {
+                            0 => [true, false, false, false],
+                            1 => [false, true, false, false],
+                            2 => [false, false, true, false],
+                            _ => [false, false, false, true],
+                        };
+                        face[side].push((u0, u1, s));
+                        site.fits.push(Fit {
+                            name, storey: f, r, z, h, out: outs,
+                            ways: vec![(!along, if along { dy } else { dx }, if along { dx } else { dy }, 0.95)],
+                            bar: Vec::new(), look: k.look, worth, mates: Vec::new(),
+                        });
+                    }
+                }
+            }
+        }
+
+        // Stair and lift, in a corner where no wing joins.
+        if nd.top > 1 && hx > 6.0 && hy > 6.0 {
+            let (sx, sy) = (hx - 0.3 - SHAFT, -hy + 0.3);
+            let s = m.space("exit stair", sx, sy, sx + SHAFT, sy + 3.1, clear, 0.0, false);
+            m.spaces[s].exit = true;
+            let near = if halls[0] != NONE { halls[0] } else { halls[1] };
+            if near != NONE {
+                way(m, s, near, sx + SHAFT / 2.0, sy + 3.1, 1.12);
+                firm(m, p2(sx, sy + 3.1), p2(sx + SHAFT, sy + 3.1), z, clear, &[door(SHAFT / 2.0, 1.12, 2.1)]);
+                firm(m, p2(sx, sy), p2(sx, sy + 3.1), z, clear, &[]);
+            }
+            m.check("stair.width", 1.2, 1.118, false);
+            if f + 1 < nd.top && b != SHELL {
+                m.exit_stair(sx + 0.2, sy + 0.14, z, RISE, 1.2, false);
+            }
+            if nd.lift && b != SHELL {
+                m.lift(sx - LIFT - 0.15, sy, z - if f > 0 { SLAB } else { 0.0 }, RISE, false, f == 0);
+                m.check("lift.car", 1.4, 1.37, false);
+            }
+        }
+
+        // The walls that face the grounds, with their windows. Where a wing
+        // joins, the wing brings its own end wall and this one steps aside.
+        let st = Style { cover: Cover::Flat, ..nd.mix.style(f, nd.top) };
+        m.sash = k.sash;
+        let c = [p2(-hx, -hy), p2(hx, -hy), p2(hx, hy), p2(-hx, hy)];
+        for side in 0..4 {
+            let (a, e) = (c[side], c[(side + 1) % 4]);
+            let wide = dist2(a, e);
+            // Along the wall from a to e, which runs the other way for the
+            // faces whose along axis points back.
+            let flip = side == 2 || side == 3;
+            let start = if side == 0 || side == 2 { if flip { hx } else { -hx } } else if flip { hy } else { -hy };
+            let turn = if flip { -1.0 } else { 1.0 };
+            let along = |v: f64| (v - start) * turn;
+            let mut gaps: Vec<(f64, f64)> = Vec::new();
+            for j in joints.iter().filter(|j| j.side == side) {
+                let (p, q) = (along(j.lo), along(j.hi));
+                gaps.push((min(p, q), max(p, q)));
+            }
+            let mut runs: Vec<(f64, f64)> = vec![(0.0, wide)];
+            for (glo, ghi) in gaps.iter() {
+                let next: Vec<(f64, f64)> = runs
+                    .iter()
+                    .flat_map(|(u0, u1)| {
+                        let mut out: Vec<(f64, f64)> = Vec::new();
+                        if *glo >= *u1 || *ghi <= *u0 {
+                            out.push((*u0, *u1));
+                            return out;
+                        }
+                        if glo - u0 > 0.3 {
+                            out.push((*u0, *glo));
+                        }
+                        if u1 - ghi > 0.3 {
+                            out.push((*ghi, *u1));
+                        }
+                        out
+                    })
+                    .collect();
+                runs = next;
+            }
+            if nd.sort == Sort::Garden {
+                m.el(Kind::CurtainWall, "glass wall");
+                let gl = Style { bay: 2.6, ratio: 0.94, sill: 0.2, head: clear * 2.0 - 0.6, ..st };
+                for (u0, u1) in runs.iter() {
+                    let (p, q) = (lerp2(a, e, *u0 / wide), lerp2(a, e, *u1 / wide));
+                    facade(m, &gl, p, q, z, RISE * 2.0, &[(0.0, u1 - u0, halls[side])], -1.0, f + 1, true, false);
+                }
+                continue;
+            }
+            for (u0, u1) in runs.iter() {
+                let (p, q) = (lerp2(a, e, *u0 / wide), lerp2(a, e, *u1 / wide));
+                let long = u1 - u0;
+                // Which rooms this stretch of wall belongs to, so that the
+                // windows are counted against the floor they light.
+                let mut segs: Vec<(f64, f64, usize)> = Vec::new();
+                for (a0, a1, room) in face[side].iter() {
+                    let (p, q) = (along(*a0), along(*a1));
+                    let (p, q) = (max(min(p, q), *u0) - u0, min(max(p, q), *u1) - u0);
+                    if q - p > 0.6 {
+                        segs.push((p, q, *room));
+                    }
+                }
+                for i in 1..segs.len() {
+                    let mut j = i;
+                    while j > 0 && segs[j - 1].0 > segs[j].0 {
+                        segs.swap(j - 1, j);
+                        j -= 1;
+                    }
+                }
+                if segs.is_empty() {
+                    segs.push((0.0, long, NONE));
+                }
+                if b == SHELL {
+                    let n = max(1.0, (long / st.bay).floor()) as usize;
+                    let mut opens: Vec<Open> = Vec::new();
+                    for j in 0..n {
+                        opens.push(window((j as f64 + 0.5) * long / n as f64, min(2.2, st.bay * st.ratio), st.sill, st.head));
+                    }
+                    m.wall(Kind::Wall, k.wall, p, q, z, RISE, 0.4, &opens);
+                } else {
+                    facade(m, &st, p, q, z, RISE, &segs, -1.0, f + 1, f + 1 == nd.top, false);
+                }
+            }
+        }
+    }
+    let top = level(nd.top);
+    let k = kin(nd.top.saturating_sub(1));
+    if nd.sort == Sort::Garden {
+        m.el(Kind::Roof, "glass roof");
+        m.cube(Mat::Glass, -hx, -hy, nd.foot + BASE + 2.0 * RISE, hx, hy, nd.foot + BASE + 2.0 * RISE + 0.1);
+    } else if nd.sort == Sort::Court {
+        // A court has a roof only over its ring.
+        crown(m, k, worth, [-hx, -hy, hx, hy], top, SHELL, rng);
+    } else {
+        crown(m, k, worth, [-hx, -hy, hx, hy], top, b, rng);
+    }
+    m.place(0.0, 0.0, 0.0, 0.0);
+    spurs
+}
+
+/// A point a share of the way from one to another.
+fn lerp2(a: V2, b: V2, t: f64) -> V2 {
+    p2(lerp(a.x, b.x, t), lerp(a.y, b.y, t))
+}
+
+/// Raises one wing, and opens its two ends into the parts it joins.
+fn raise_span(m: &mut Model, w: &Span, si: usize, web: &Web, joints: &Vec<Vec<Joint>>, spurs: &Vec<Vec<[usize; 4]>>, site: &mut Site, rng: &mut Rng) {
     let b = band(site, w.mid, m);
     set_band(m, b);
     let pieces = plan_span(w, span_key(w));
@@ -1211,43 +1661,60 @@ fn raise_span(m: &mut Model, w: &Span, site: &mut Site, rng: &mut Rng) {
     let l = w.bay;
     let x: Vec<f64> = (0..n + 1).map(|i| (i as f64 - n as f64 / 2.0) * l).collect();
     let core = cores_of(w);
-    let lane = WAY / 2.0 + if w.rank == 0 { 0.5 } else { 0.0 };
+    let lane = lane_of(w);
     m.place(w.mid.x, w.mid.y, 0.0, w.turn);
     let kin = |f: usize| &KINS[w.mix.wears(f, w.top)];
+    // Which face of which part each end opens into.
+    let ends: Vec<(usize, usize)> = [w.a, w.b]
+        .iter()
+        .map(|nd| {
+            let side = joints[*nd].iter().find(|j| j.span == si).map(|j| j.side).unwrap_or(0);
+            (*nd, side)
+        })
+        .collect();
 
-    // A colonnade: columns, a roof and a floor, and no rooms.
+    // A colonnade: a paved walk with columns and a roof, and no rooms.
     if w.sort == Arm::Colonnade {
         let z = level(0);
         m.storey = 0;
         m.stand_on(z);
         let k = kin(0);
         m.el(Kind::Slab, "paving");
-        m.cube(Mat::Paving, x[0], -lane - 1.1, z - 0.3, x[n], lane + 1.1, z);
-        m.el(Kind::Column, "column");
-        for i in 0..n + 1 {
-            for s in [-1.0, 1.0] {
-                m.column(k.trim, x[i], s * (lane + 0.9), z, 3.5, 0.44, if k.worth > 0.7 { 2 } else { 0 });
+        m.cube(Mat::Paving, x[0], -lane - 1.2, z - 0.34, x[n], lane + 1.2, z);
+        if b != SHELL {
+            m.el(Kind::Column, "column");
+            for i in 0..n + 1 {
+                for s in [-1.0, 1.0] {
+                    m.column(k.trim, x[i], s * (lane + 1.0), z, 3.6, 0.44, if k.worth > 0.7 { 2 } else { 0 });
+                }
             }
         }
         m.el(Kind::Beam, "architrave");
         for s in [-1.0, 1.0] {
-            m.cube(k.trim, x[0] - 0.3, s * (lane + 0.9) - 0.3, z + 3.5, x[n] + 0.3, s * (lane + 0.9) + 0.3, z + 4.1);
+            m.cube(k.trim, x[0] - 0.3, s * (lane + 1.0) - 0.3, z + 3.6, x[n] + 0.3, s * (lane + 1.0) + 0.3, z + 4.2);
         }
         m.el(Kind::Roof, "colonnade roof");
-        m.cube(Mat::ClayTile, x[0] - 0.5, -lane - 1.5, z + 4.1, x[n] + 0.5, lane + 1.5, z + 4.35);
-        let s = m.space("colonnade", x[0], -lane - 0.9, x[n], lane + 0.9, 3.5, 0.0, false);
+        m.cube(Mat::ClayTile, x[0] - 0.5, -lane - 1.6, z + 4.2, x[n] + 0.5, lane + 1.6, z + 4.5);
+        let s = m.space("colonnade", x[0], -lane, x[n], lane, 3.6, 0.0, false);
         m.spaces[s].exit = true;
+        for (e, (nd, side)) in ends.iter().enumerate() {
+            if let Some(sp) = spurs[*nd].get(0) {
+                if sp[*side] != NONE {
+                    m.link(s, sp[*side], if e == 0 { x[0] } else { x[n] }, 0.0, 2.0 * lane);
+                }
+            }
+        }
         m.place(0.0, 0.0, 0.0, 0.0);
         return;
     }
 
-    // Under a bridge: the columns that carry it, and the arches between them.
-    if w.low > 0 {
+    // Under a bridge: the piers that carry it.
+    if w.low > 0 && b != SHELL {
         let z = level(0);
         m.storey = 0;
         m.el(Kind::Column, "pier");
         for i in 0..n + 1 {
-            m.cube(kin(0).foot, x[i] - 0.6, -1.0, z - 1.4, x[i] + 0.6, 1.0, level(w.low));
+            m.cube(kin(0).foot, x[i] - 0.65, -1.1, z - 1.5, x[i] + 0.65, 1.1, level(w.low));
         }
     }
 
@@ -1261,16 +1728,15 @@ fn raise_span(m: &mut Model, w: &Span, site: &mut Site, rng: &mut Rng) {
             m.storeys.push(Storey { level: BASE + at as f64 * RISE, height: RISE });
         }
         let k = kin(f);
-        let deep_s = w.south;
-        let deep_n = w.north;
-        let y0 = -lane - deep_s;
-        let y1 = lane + deep_n;
+        let (deep_s, deep_n) = (w.south, w.north);
+        let (y0, y1) = (-lane - deep_s, lane + max(deep_n, 0.0));
 
-        // Floors and the ceiling over them.
         let mut holes: Vec<[f64; 4]> = Vec::new();
         for i in 0..n {
-            if core[i] && deep_n > 2.4 && f > w.low {
-                holes.push([x[i] + 0.1, lane, x[i] + SHAFT, lane + min(deep_n, 3.2)]);
+            if core[i] && f > w.low {
+                let d = if deep_n > 2.6 { min(deep_n, 3.3) } else { -min(deep_s, 3.3) };
+                let (a, e) = (min(lane, lane + d), max(lane, lane + d));
+                holes.push([x[i] + 0.15, if d > 0.0 { a } else { -e }, x[i] + SHAFT - 0.1, if d > 0.0 { e } else { -a }]);
             }
         }
         for h in holes.iter() {
@@ -1286,10 +1752,19 @@ fn raise_span(m: &mut Model, w: &Span, site: &mut Site, rng: &mut Rng) {
             deck(m, Mat::Ceiling, [x[0], y0, x[n], y1], z + clear - 0.015, z + clear, &holes);
         }
 
-        // The corridor, bay by bay, with a door at each end of the wing.
+        // The corridor runs the whole length and opens into both parts.
         let hall = m.space("corridor", x[0], -lane, x[n], lane, clear, 0.0, false);
         m.check("corridor.width", 2.0 * lane - 0.16, 1.118, false);
-        m.spaces[hall].exit = f == 0;
+        if f == 0 {
+            m.spaces[hall].exit = true;
+        }
+        for (e, (nd, side)) in ends.iter().enumerate() {
+            let other = &web.nodes[*nd];
+            let at = if e == 0 { x[0] } else { x[n] };
+            if f < other.top && f < spurs[*nd].len() && spurs[*nd][f][*side] != NONE {
+                m.link(hall, spurs[*nd][f][*side], at, 0.0, 2.0 * lane);
+            }
+        }
 
         // The rooms of this storey.
         for (pi, p) in pieces.iter().enumerate() {
@@ -1301,9 +1776,7 @@ fn raise_span(m: &mut Model, w: &Span, site: &mut Site, rng: &mut Rng) {
             let sign = if side == 0 { -1.0 } else { 1.0 };
             let yof = |v: f64| sign * (lane + v);
             let (a, e) = (x[p.a], x[p.b + 1]);
-            let rect = |u0: f64, u1: f64, v0: f64, v1: f64| {
-                [u0, min(yof(v0), yof(v1)), u1, max(yof(v0), yof(v1))]
-            };
+            let rect = |u0: f64, u1: f64, v0: f64, v1: f64| [u0, min(yof(v0), yof(v1)), u1, max(yof(v0), yof(v1))];
             let high = if p.high == 2 { clear + RISE } else { clear };
             let look = k.look;
             let worth = w.mix.worth();
@@ -1314,22 +1787,43 @@ fn raise_span(m: &mut Model, w: &Span, site: &mut Site, rng: &mut Rng) {
             let west = p.a == 0;
             let east = p.b + 1 == n;
             let out = |front: bool| if side == 0 { [front, east, false, west] } else { [false, east, front, west] };
+            // A column on the bay line, at mid depth, where the floor is too
+            // wide to span from the outside wall to the corridor alone.
+            let mut bar: Vec<[f64; 4]> = Vec::new();
+            if d > 6.2 {
+                let v = d * 0.55;
+                for i in p.a..p.b + 2 {
+                    if i > n {
+                        break;
+                    }
+                    let cx = x[i];
+                    let r = [cx - 0.26, min(yof(v - 0.26), yof(v + 0.26)), cx + 0.26, max(yof(v - 0.26), yof(v + 0.26))];
+                    bar.push(r);
+                    if b != SHELL {
+                        m.el(Kind::Column, "column");
+                        m.cube(Mat::Concrete, r[0], r[1], z - SLAB, r[2], r[3], z + clear);
+                    }
+                }
+            }
             match p.cell {
                 Cell::Open => {}
                 Cell::Core => {
-                    let r = rect(a, a + SHAFT, 0.0, min(d, 3.2));
+                    let dd = min(d, 3.3);
+                    let r = rect(a, a + SHAFT, 0.0, dd);
                     let s = m.space("exit stair", r[0], r[1], r[2], r[3], clear, 0.0, false);
                     m.spaces[s].exit = true;
                     rooms[pi] = s;
                     way(m, hall, s, a + SHAFT / 2.0, yof(0.0), 1.12);
-                    thin(m, p2(a, yof(0.0)), p2(a + SHAFT, yof(0.0)), z, clear, &[door(SHAFT / 2.0, 1.12, 2.1)]);
-                    firm(m, p2(a, yof(0.0)), p2(a, yof(min(d, 3.2))), z, clear, &[]);
-                    firm(m, p2(a + SHAFT, yof(0.0)), p2(a + SHAFT, yof(min(d, 3.2))), z, clear, &[]);
-                    if f + 1 < w.top {
-                        m.exit_stair(a + 0.2, yof(0.14) * if side == 0 { 1.0 } else { 1.0 }, z, RISE, 1.2, false);
+                    m.check("stair.width", 1.2, 1.118, false);
+                    firm(m, p2(a, yof(0.0)), p2(a + SHAFT, yof(0.0)), z, clear, &[door(SHAFT / 2.0, 1.12, 2.1)]);
+                    firm(m, p2(a, yof(0.0)), p2(a, yof(dd)), z, clear, &[]);
+                    firm(m, p2(a + SHAFT, yof(0.0)), p2(a + SHAFT, yof(dd)), z, clear, &[]);
+                    let foot = min(yof(0.0), yof(dd));
+                    if f + 1 < w.top && b != SHELL {
+                        m.exit_stair(a + 0.2, foot + 0.14, z, RISE, 1.2, false);
                     }
-                    if w.top - w.low > 4 {
-                        m.lift(a + SHAFT + 0.05, yof(0.0), z - if f > w.low { SLAB } else { 0.0 }, RISE, side == 1, f == w.low);
+                    if w.top - w.low > 4 && b != SHELL {
+                        m.lift(a + SHAFT + 0.1, foot, z - if f > w.low { SLAB } else { 0.0 }, RISE, false, f == w.low);
                         m.check("lift.car", 1.4, 1.37, false);
                     }
                 }
@@ -1338,16 +1832,18 @@ fn raise_span(m: &mut Model, w: &Span, site: &mut Site, rng: &mut Rng) {
                     let s = m.space("lobby", r[0], r[1], r[2], r[3], clear, 18.58, false);
                     rooms[pi] = s;
                     let q = (a + e) / 2.0;
-                    way(m, s, hall, q, yof(0.0), 2.4);
+                    way(m, s, hall, q, yof(0.0), 2.2);
                     way(m, s, OUTSIDE, q, yof(d), 1.6);
                     m.spaces[s].exit = true;
-                    thin(m, p2(a, yof(0.0)), p2(e, yof(0.0)), z, clear, &[void(q - a, 2.4, 0.0, 2.6, Top::Flat)]);
-                    site.gate = site.gate.or(Some(m.world(p2(q, yof(d)))));
+                    thin(m, p2(a, yof(0.0)), p2(e, yof(0.0)), z, clear, &[void(q - a, 2.2, 0.0, 2.6, Top::Flat)]);
+                    if site.gate.is_none() {
+                        site.gate = Some(m.world(p2(q, yof(d))));
+                    }
                     m.spot("door", p2(q, yof(d)), p2(0.0, sign));
                     site.fits.push(Fit {
                         name: "lobby", storey: f, r, z, h: clear, out: out(true),
-                        ways: vec![(false, yof(0.0), q, 2.4), (false, yof(d), q, 1.6)],
-                        look, worth, mates: mates.clone(),
+                        ways: vec![(false, yof(0.0), q, 2.2), (false, yof(d), q, 1.6)],
+                        bar: bar.clone(), look, worth, mates: mates.clone(),
                     });
                 }
                 Cell::Room(name) => {
@@ -1365,27 +1861,24 @@ fn raise_span(m: &mut Model, w: &Span, site: &mut Site, rng: &mut Rng) {
                         opens.push(door(q2 - a, 1.0, 2.1));
                         ways.push((false, yof(0.0), q2, 1.0));
                     }
-                    thin(m, p2(a, yof(0.0)), p2(e, yof(0.0)), z, clear, &opens);
+                    firm(m, p2(a, yof(0.0)), p2(e, yof(0.0)), z, clear, &opens);
                     m.check("room.area", (e - a) * d, 6.5, false);
                     m.check("room.height", high - 0.1, 2.134, false);
-                    site.fits.push(Fit { name, storey: f, r, z, h: high, out: out(true), ways, look, worth, mates: mates.clone() });
-                    if p.high == 2 && b == FULL {
-                        // A gallery looks down into the room from above.
-                        m.el(Kind::Railing, "gallery guard");
-                        m.rail(if worth > 0.7 { Mat::Bronze } else { Mat::DarkMetal },
-                            p2(a + 0.1, yof(1.7)), p2(e - 0.1, yof(1.7)), z + RISE, 1.1, 0.11);
-                        m.check("guard.height", 1.1, 1.067, false);
-                    }
+                    site.fits.push(Fit { name, storey: f, r, z, h: high, out: out(true), ways, bar: bar.clone(), look, worth, mates: mates.clone() });
                 }
                 Cell::Pair(p0, p1) => {
                     let xm = (a + e) / 2.0;
                     for (name, u0, u1) in [(p0, a, xm), (p1, xm, e)] {
                         let r = rect(u0, u1, 0.0, d);
+                        if (u1 - u0) * d < 7.0 {
+                            continue;
+                        }
                         let s = m.space(name, r[0], r[1], r[2], r[3], clear, load(name), lived(name));
                         let q = (u0 + u1) / 2.0;
-                        way(m, s, hall, q, yof(0.0), 0.92);
-                        thin(m, p2(u0, yof(0.0)), p2(u1, yof(0.0)), z, clear, &[door(q - u0, 0.92, 2.1)]);
-                        site.fits.push(Fit { name, storey: f, r, z, h: clear, out: out(true), ways: vec![(false, yof(0.0), q, 0.92)], look, worth, mates: mates.clone() });
+                        way(m, s, hall, q, yof(0.0), 0.95);
+                        firm(m, p2(u0, yof(0.0)), p2(u1, yof(0.0)), z, clear, &[door(q - u0, 0.95, 2.1)]);
+                        m.check("room.area", (u1 - u0) * d, 6.5, false);
+                        site.fits.push(Fit { name, storey: f, r, z, h: clear, out: out(true), ways: vec![(false, yof(0.0), q, 0.95)], bar: bar.clone(), look, worth, mates: mates.clone() });
                         if rooms[pi] == NONE {
                             rooms[pi] = s;
                         }
@@ -1393,70 +1886,80 @@ fn raise_span(m: &mut Model, w: &Span, site: &mut Site, rng: &mut Rng) {
                     thin(m, p2(xm, yof(0.0)), p2(xm, yof(d)), z, clear, &[]);
                 }
                 Cell::Suite(bed, bath) => {
-                    let deep = 2.4;
-                    let (xa, xb) = (a + 2.2, a + 4.8);
-                    let entry = m.space("hall", a, min(yof(0.0), yof(deep)), xa, max(yof(0.0), yof(deep)), clear, 0.0, false);
-                    let rb = rect(xa, xb, 0.0, deep);
+                    let front = 2.5;
+                    let (xa, xb) = (a + 2.3, a + 4.9);
+                    let ri = rect(a, xa, 0.0, front);
+                    let entry = m.space("hall", ri[0], ri[1], ri[2], ri[3], clear, 0.0, false);
+                    let rb = rect(xa, xb, 0.0, front);
                     let wet = m.space(bath, rb[0], rb[1], rb[2], rb[3], clear, 0.0, false);
-                    let rw = rect(xb, e, 0.0, deep);
+                    let rw = rect(xb, e, 0.0, front);
                     let robe = m.space("wardrobe", rw[0], rw[1], rw[2], rw[3], clear, 0.0, false);
-                    let r = rect(a, e, deep, d);
+                    let r = rect(a, e, front, d);
                     let s = m.space(bed, r[0], r[1], r[2], r[3], clear, 18.58, true);
                     rooms[pi] = s;
-                    let q = a + 1.4;
+                    let q = a + 1.45;
                     way(m, entry, hall, q, yof(0.0), 0.95);
-                    way(m, s, entry, q, yof(deep), 0.95);
-                    way(m, wet, entry, xa, yof(deep / 2.0), 0.92);
+                    way(m, s, entry, q, yof(front), 0.95);
+                    way(m, wet, entry, xa, yof(front / 2.0), 0.95);
                     let qr = (xb + e) / 2.0;
-                    way(m, robe, s, qr, yof(deep), 0.92);
-                    thin(m, p2(a, yof(0.0)), p2(e, yof(0.0)), z, clear, &[door(q - a, 0.95, 2.1)]);
-                    thin(m, p2(a, yof(deep)), p2(e, yof(deep)), z, clear, &[door(q - a, 0.95, 2.1), door(qr - a, 0.92, 2.1)]);
-                    thin(m, p2(xa, yof(0.0)), p2(xa, yof(deep)), z, clear, &[door(deep / 2.0, 0.92, 2.1)]);
-                    thin(m, p2(xb, yof(0.0)), p2(xb, yof(deep)), z, clear, &[]);
-                    site.fits.push(Fit { name: bed, storey: f, r, z, h: clear, out: out(true), ways: vec![(false, yof(deep), q, 0.95), (false, yof(deep), qr, 0.92)], look, worth, mates: mates.clone() });
-                    site.fits.push(Fit { name: bath, storey: f, r: rb, z, h: clear, out: [false; 4], ways: vec![(true, xa, yof(deep / 2.0), 0.92)], look, worth, mates: Vec::new() });
+                    way(m, robe, s, qr, yof(front), 0.95);
+                    firm(m, p2(a, yof(0.0)), p2(e, yof(0.0)), z, clear, &[door(q - a, 0.95, 2.1)]);
+                    thin(m, p2(a, yof(front)), p2(e, yof(front)), z, clear, &[door(q - a, 0.95, 2.1), door(qr - a, 0.95, 2.1)]);
+                    thin(m, p2(xa, yof(0.0)), p2(xa, yof(front)), z, clear, &[door(front / 2.0, 0.95, 2.1)]);
+                    thin(m, p2(xb, yof(0.0)), p2(xb, yof(front)), z, clear, &[]);
+                    m.check("room.area", (e - a) * (d - front), 6.5, false);
+                    site.fits.push(Fit { name: bed, storey: f, r, z, h: clear, out: out(true), ways: vec![(false, yof(front), q, 0.95), (false, yof(front), qr, 0.95)], bar: bar.clone(), look, worth, mates: mates.clone() });
+                    site.fits.push(Fit { name: bath, storey: f, r: rb, z, h: clear, out: [false; 4], ways: vec![(true, xa, yof(front / 2.0), 0.95)], bar: Vec::new(), look, worth, mates: Vec::new() });
                 }
                 Cell::Flat(beds) => {
-                    // A whole apartment: a hall off the corridor, a kitchen
-                    // and a bathroom behind it, a living room on the front,
-                    // and the bedrooms beside it.
-                    let deep = 2.5;
+                    // An apartment: the hall, the bathroom and the store lie
+                    // against the corridor, where no daylight reaches, and
+                    // everything that is lived in faces the open air.
+                    let back = 2.6;
                     let third = (e - a) / 3.0;
-                    let hall_r = rect(a, a + third, 0.0, deep);
-                    let own = m.space("hall", hall_r[0], hall_r[1], hall_r[2], hall_r[3], clear, 0.0, false);
+                    let hr = rect(a, a + third, 0.0, back);
+                    let own = m.space("hall", hr[0], hr[1], hr[2], hr[3], clear, 0.0, false);
                     rooms[pi] = own;
                     let q = a + third / 2.0;
                     way(m, own, hall, q, yof(0.0), 1.0);
-                    thin(m, p2(a, yof(0.0)), p2(e, yof(0.0)), z, clear, &[door(q - a, 1.0, 2.1)]);
-                    let kr = rect(a + third, a + 2.0 * third, 0.0, deep);
-                    let kit = m.space("kitchen", kr[0], kr[1], kr[2], kr[3], clear, 18.58, true);
-                    way(m, kit, own, a + third, yof(deep / 2.0), 0.92);
-                    let br = rect(a + 2.0 * third, e, 0.0, deep);
+                    firm(m, p2(a, yof(0.0)), p2(e, yof(0.0)), z, clear, &[door(q - a, 1.0, 2.1)]);
+                    let br = rect(a + third, a + 2.0 * third, 0.0, back);
                     let bat = m.space("bathroom", br[0], br[1], br[2], br[3], clear, 0.0, false);
-                    way(m, bat, own, a + 2.0 * third, yof(deep / 2.0), 0.85);
-                    thin(m, p2(a + third, yof(0.0)), p2(a + third, yof(deep)), z, clear, &[door(deep / 2.0, 0.92, 2.1)]);
-                    thin(m, p2(a + 2.0 * third, yof(0.0)), p2(a + 2.0 * third, yof(deep)), z, clear, &[door(deep / 2.0, 0.85, 2.1)]);
-                    let share = (e - a) / (beds + 1) as f64;
-                    let lr = rect(a, a + share, deep, d);
-                    let liv = m.space("living room", lr[0], lr[1], lr[2], lr[3], clear, 18.58, true);
-                    way(m, liv, own, a + third / 2.0, yof(deep), 1.2);
-                    site.fits.push(Fit { name: "living room", storey: f, r: lr, z, h: clear, out: out(true), ways: vec![(false, yof(deep), a + third / 2.0, 1.2)], look, worth, mates: mates.clone() });
-                    site.fits.push(Fit { name: "kitchen", storey: f, r: kr, z, h: clear, out: [false; 4], ways: vec![(true, a + third, yof(deep / 2.0), 0.92)], look, worth, mates: Vec::new() });
-                    site.fits.push(Fit { name: "bathroom", storey: f, r: br, z, h: clear, out: [false; 4], ways: vec![(true, a + 2.0 * third, yof(deep / 2.0), 0.85)], look, worth, mates: Vec::new() });
+                    way(m, bat, own, a + third, yof(back / 2.0), 0.95);
+                    let sr = rect(a + 2.0 * third, e, 0.0, back);
+                    let sto = m.space("store", sr[0], sr[1], sr[2], sr[3], clear, 27.9, false);
+                    way(m, sto, own, a + 2.0 * third, yof(back / 2.0), 0.95);
+                    thin(m, p2(a + third, yof(0.0)), p2(a + third, yof(back)), z, clear, &[door(back / 2.0, 0.95, 2.1)]);
+                    thin(m, p2(a + 2.0 * third, yof(0.0)), p2(a + 2.0 * third, yof(back)), z, clear, &[door(back / 2.0, 0.95, 2.1)]);
+                    site.fits.push(Fit { name: "bathroom", storey: f, r: br, z, h: clear, out: [false; 4], ways: vec![(true, a + third, yof(back / 2.0), 0.95)], bar: Vec::new(), look, worth, mates: Vec::new() });
+                    // The front: a kitchen diner, a living room and the beds.
+                    let share = (e - a) / (beds + 2) as f64;
                     let mut opens: Vec<Open> = Vec::new();
-                    for k in 0..beds {
-                        let (u0, u1) = (a + share * (k + 1) as f64, a + share * (k + 2) as f64);
-                        let rr = rect(u0, u1, deep, d);
-                        let bed = m.space("bedroom", rr[0], rr[1], rr[2], rr[3], clear, 18.58, true);
+                    let fronts: Vec<&'static str> = {
+                        let mut v = vec!["kitchen diner", "living room"];
+                        for _ in 0..beds {
+                            v.push("bedroom");
+                        }
+                        v
+                    };
+                    for (kb, name) in fronts.iter().enumerate() {
+                        let (u0, u1) = (a + share * kb as f64, a + share * (kb + 1) as f64);
+                        let rr = rect(u0, u1, back, d);
+                        if (u1 - u0) * (d - back) < 7.0 {
+                            continue;
+                        }
+                        let one = m.space(name, rr[0], rr[1], rr[2], rr[3], clear, 18.58, true);
                         let at = (u0 + u1) / 2.0;
-                        way(m, bed, own, at, yof(deep), 0.92);
-                        opens.push(door(at - a, 0.92, 2.1));
-                        thin(m, p2(u0, yof(deep)), p2(u0, yof(d)), z, clear, &[]);
-                        site.fits.push(Fit { name: "bedroom", storey: f, r: rr, z, h: clear, out: out(true), ways: vec![(false, yof(deep), at, 0.92)], look, worth, mates: mates.clone() });
-                        let _ = bed;
+                        let wide = if *name == "living room" { 1.3 } else { 0.95 };
+                        way(m, one, own, at, yof(back), wide);
+                        opens.push(door(at - a, wide, 2.1));
+                        if kb > 0 {
+                            thin(m, p2(u0, yof(back)), p2(u0, yof(d)), z, clear, &[]);
+                        }
+                        m.check("room.area", (u1 - u0) * (d - back), 6.5, false);
+                        site.fits.push(Fit { name, storey: f, r: rr, z, h: clear, out: out(true), ways: vec![(false, yof(back), at, wide)], bar: bar.clone(), look, worth, mates: mates.clone() });
                     }
-                    opens.insert(0, door(a + third / 2.0 - a, 1.2, 2.1));
-                    thin(m, p2(a, yof(deep)), p2(e, yof(deep)), z, clear, &opens);
+                    thin(m, p2(a, yof(back)), p2(e, yof(back)), z, clear, &opens);
                 }
             }
             // The wall to the bay before this one.
@@ -1465,7 +1968,7 @@ fn raise_span(m: &mut Model, w: &Span, site: &mut Site, rng: &mut Rng) {
             }
         }
 
-        // The walls that face the grounds, with their windows.
+        // The walls that face the grounds.
         let st = Style { cover: Cover::Flat, ..w.mix.style(f, w.top) };
         m.sash = k.sash;
         for side in 0..2 {
@@ -1473,19 +1976,16 @@ fn raise_span(m: &mut Model, w: &Span, site: &mut Site, rng: &mut Rng) {
             let sign = if side == 0 { -1.0 } else { 1.0 };
             let yy = sign * (lane + d);
             if d < 0.5 {
-                // A bridge or a gallery: glass from floor to ceiling.
-                let gl = Style { bay: 2.5, ratio: 0.92, sill: 0.3, head: clear - 0.4, ..st };
-                let (a, e) = (p2(x[n], yy), p2(x[0], yy));
-                let (a, e) = if side == 0 { (e, a) } else { (a, e) };
+                let gl = Style { bay: 2.5, ratio: 0.92, sill: 0.3, head: clear - 0.45, ..st };
+                let (p, q) = if side == 0 { (p2(x[0], yy), p2(x[n], yy)) } else { (p2(x[n], yy), p2(x[0], yy)) };
                 m.el(Kind::CurtainWall, "glass wall");
                 if b == SHELL {
-                    m.wall(Kind::CurtainWall, Mat::Glass, a, e, z, clear, 0.12, &[]);
+                    m.wall(Kind::CurtainWall, Mat::Glass, p, q, z, clear, 0.12, &[]);
                 } else {
-                    facade(m, &gl, a, e, z, RISE, &[(0.0, w.len, hall)], -1.0, f + 1, f + 1 == w.top, false);
+                    facade(m, &gl, p, q, z, RISE, &[(0.0, w.len, hall)], -1.0, f + 1, f + 1 == w.top, false);
                 }
                 continue;
             }
-            // Which room each stretch of the wall belongs to.
             let mut segs: Vec<(f64, f64, usize)> = Vec::new();
             for (pi, p) in pieces.iter().enumerate() {
                 if p.f != f || p.side != side || rooms[pi] == NONE {
@@ -1496,6 +1996,9 @@ fn raise_span(m: &mut Model, w: &Span, site: &mut Site, rng: &mut Rng) {
             if segs.is_empty() {
                 segs.push((0.0, w.len, NONE));
             }
+            if side == 1 {
+                segs = segs.iter().rev().map(|s| (w.len - s.1, w.len - s.0, s.2)).collect();
+            }
             for i in 1..segs.len() {
                 let mut j = i;
                 while j > 0 && segs[j - 1].0 > segs[j].0 {
@@ -1503,45 +2006,27 @@ fn raise_span(m: &mut Model, w: &Span, site: &mut Site, rng: &mut Rng) {
                     j -= 1;
                 }
             }
-            let (a, e) = if side == 0 { (p2(x[0], yy), p2(x[n], yy)) } else { (p2(x[n], yy), p2(x[0], yy)) };
-            if side == 1 {
-                for s in segs.iter_mut() {
-                    let (u0, u1) = (w.len - s.1, w.len - s.0);
-                    s.0 = u0;
-                    s.1 = u1;
-                }
-                for i in 1..segs.len() {
-                    let mut j = i;
-                    while j > 0 && segs[j - 1].0 > segs[j].0 {
-                        segs.swap(j - 1, j);
-                        j -= 1;
-                    }
-                }
-            }
-            let entry = -1.0;
+            let (p, q) = if side == 0 { (p2(x[0], yy), p2(x[n], yy)) } else { (p2(x[n], yy), p2(x[0], yy)) };
             if b == SHELL {
-                // A box with one window to a bay: twelve triangles for the
-                // wall and two for each opening, and the plan lines in full.
                 let mut opens: Vec<Open> = Vec::new();
                 for i in 0..n {
-                    let u = (i as f64 + 0.5) * l;
-                    opens.push(window(u, min(2.4, l * st.ratio), st.sill, st.head));
+                    opens.push(window((i as f64 + 0.5) * l, min(2.4, l * st.ratio), st.sill, st.head));
                 }
-                m.wall(Kind::Wall, k.wall, a, e, z, RISE, 0.4, &opens);
+                m.wall(Kind::Wall, k.wall, p, q, z, RISE, 0.4, &opens);
+                let glass = min(2.4, l * st.ratio) * (st.head - st.sill);
                 for s in segs.iter() {
                     if s.2 < NONE {
-                        let wide = min(2.4, l * st.ratio) * max(1.0, ((s.1 - s.0) / l).floor());
-                        m.spaces[s.2].glazing += wide * (st.head - st.sill);
+                        m.spaces[s.2].glazing += glass * max(1.0, ((s.1 - s.0) / l).floor());
                     }
                 }
-            } else if w.loggia && f == w.low && d > 4.0 {
+            } else if w.loggia && f == w.low && d > 4.2 {
                 // By the water the ground storey opens as a loggia.
                 m.el(Kind::Column, "loggia column");
                 for i in 0..n + 1 {
-                    m.column(k.trim, x[i], yy, z, clear - 0.3, 0.42, if k.worth > 0.7 { 2 } else { 0 });
+                    m.column(k.trim, x[i], yy, z, clear - 0.35, 0.42, if k.worth > 0.7 { 2 } else { 0 });
                 }
                 m.el(Kind::Beam, "loggia beam");
-                m.cube(k.trim, x[0] - 0.3, yy - 0.3, z + clear - 0.3, x[n] + 0.3, yy + 0.3, z + clear);
+                m.cube(k.trim, x[0] - 0.3, yy - 0.3, z + clear - 0.35, x[n] + 0.3, yy + 0.3, z + clear);
                 for s in segs.iter() {
                     if s.2 < NONE {
                         m.spaces[s.2].glazing += (s.1 - s.0) * 2.4;
@@ -1549,26 +2034,39 @@ fn raise_span(m: &mut Model, w: &Span, site: &mut Site, rng: &mut Rng) {
                 }
             } else {
                 let arc = if w.arcade && f == w.low {
-                    Style { ratio: 0.82, sill: 0.1, head: clear - 0.5, top: Top::Round, ..st }
+                    Style { ratio: 0.82, sill: 0.1, head: clear - 0.55, top: Top::Round, ..st }
                 } else {
                     st
                 };
-                facade(m, &arc, a, e, z, RISE, &segs, entry, f + 1, f + 1 == w.top, false);
+                facade(m, &arc, p, q, z, RISE, &segs, -1.0, f + 1, f + 1 == w.top, false);
             }
-            // The ends of the wing.
-            for (i, xx) in [(0usize, x[0]), (n, x[n])] {
-                let _ = i;
-                let (p, q) = if xx < 0.0 { (p2(xx, yy), p2(xx, sign * lane)) } else { (p2(xx, sign * lane), p2(xx, yy)) };
-                if b == SHELL {
-                    m.wall(Kind::Wall, k.wall, p, q, z, RISE, 0.4, &[]);
-                } else {
-                    m.wall(Kind::Wall, k.wall, p, q, z, RISE, 0.4, &[]);
+        }
+
+        // The two ends. Where a part stands behind the end, the corridor
+        // passes through it; the rest of the end is closed.
+        for (e, (nd, side)) in ends.iter().enumerate() {
+            let other = &web.nodes[*nd];
+            let xx = if e == 0 { x[0] } else { x[n] };
+            let open = f < other.top && f < spurs[*nd].len() && spurs[*nd][f][*side] != NONE;
+            let (p, q) = if e == 0 { (p2(xx, y1), p2(xx, y0)) } else { (p2(xx, y0), p2(xx, y1)) };
+            let long = y1 - y0;
+            // The wall runs from one corner to the other, so the corridor is
+            // this far along it.
+            let at = if e == 0 { y1 } else { -y0 };
+            let opens: Vec<Open> = if open { vec![void(at, 2.0 * lane, 0.0, clear - 0.25, Top::Flat)] } else { Vec::new() };
+            if b == SHELL {
+                m.wall(Kind::Wall, k.wall, p, q, z, RISE, 0.4, &opens);
+            } else {
+                let segs = vec![(0.0, long, NONE)];
+                facade(m, &st, p, q, z, RISE, &segs, -1.0, f + 1, f + 1 == w.top, false);
+                if open {
+                    m.wall(Kind::Wall, k.wall, p, q, z, clear, 0.4, &opens);
                 }
             }
         }
 
         // The rib on every bay line, from a steel fin to a stone buttress.
-        if b != SHELL && k.rib.0 > 0.05 {
+        if b == FULL && k.rib.0 > 0.05 {
             m.el(Kind::Ornament, "rib");
             for i in 0..n + 1 {
                 for (yy, dy) in [(y0, -k.rib.1), (y1, k.rib.1)] {
@@ -1578,11 +2076,9 @@ fn raise_span(m: &mut Model, w: &Span, site: &mut Site, rng: &mut Rng) {
         }
     }
 
-    // The roof.
     let top = level(w.top);
     let k = kin(w.top.saturating_sub(1));
-    let y0 = -lane - w.south;
-    let y1 = lane + max(w.north, 0.6);
+    let (y0, y1) = (-lane - w.south, lane + max(w.north, 0.7));
     crown(m, k, w.mix.worth(), [x[0], y0, x[n], y1], top, b, rng);
     m.place(0.0, 0.0, 0.0, 0.0);
 }
@@ -1692,203 +2188,6 @@ fn crown(m: &mut Model, k: &Kin, worth: f64, r: [f64; 4], z: f64, b: u8, rng: &m
         _ => {}
     }
     t
-}
-
-/// Raises one node: a hall, a court, a tower, a pavilion or a winter garden.
-fn raise_node(m: &mut Model, nd: &Node, site: &mut Site, rng: &mut Rng) {
-    let b = band(site, nd.at, m);
-    set_band(m, b);
-    let list = plan_node(nd);
-    let clear = RISE - SLAB;
-    let level = |f: usize| nd.foot + BASE + f as f64 * RISE;
-    m.place(nd.at.x, nd.at.y, 0.0, nd.turn);
-    let kin = |f: usize| &KINS[nd.mix.wears(f, nd.top)];
-    let worth = nd.mix.worth();
-    let (hx, hy) = (nd.hx, nd.hy);
-    // The open middle of a court, kept at the width that a court needs.
-    let court = if nd.sort == Sort::Court {
-        let w = min(hx, hy) * 2.0 - 2.0 * min(hx, hy) * 0.55;
-        max(GAP, w)
-    } else {
-        0.0
-    };
-    let (cx, cy) = (court / 2.0, court / 2.0);
-
-    for f in 0..nd.top {
-        m.storey = f as i32;
-        let z = level(f);
-        m.stand_on(z);
-        while m.storeys.len() <= f {
-            let at = m.storeys.len();
-            m.storeys.push(Storey { level: BASE + at as f64 * RISE, height: RISE });
-        }
-        let k = kin(f);
-        let tall = nd.sort == Sort::Heart || nd.sort == Sort::Hall || nd.sort == Sort::Garden;
-        // Floors. A court is open in the middle, and so is a hall of two
-        // storeys above the ground.
-        let mut holes: Vec<[f64; 4]> = Vec::new();
-        if nd.sort == Sort::Court {
-            holes.push([-cx, -cy, cx, cy]);
-        }
-        if tall && f == 1 {
-            let (a, c) = (hx * 0.52, hy * 0.52);
-            holes.push([-a, -c, a, c]);
-            m.void(&[-a, -c, a, c]);
-        }
-        m.el(Kind::Slab, "floor slab");
-        deck(m, Mat::Concrete, [-hx, -hy, hx, hy], z - if f > 0 { SLAB } else { 0.32 }, z - 0.02, &holes);
-        m.el(Kind::Slab, "floor finish");
-        deck(m, if worth > 0.7 { Mat::FloorStone } else { Mat::FloorWood }, [-hx, -hy, hx, hy], z - 0.02, z, &holes);
-
-        // The hall itself, or the ring round the court.
-        let hall = if nd.sort == Sort::Court {
-            let s = m.space("corridor", -hx + 0.2, -cy, -cx, cy, clear, 0.0, false);
-            m.spaces[s].exit = f == 0;
-            // The walk round the court, as four stretches that join.
-            let others = [
-                m.space("corridor", cx, -cy, hx - 0.2, cy, clear, 0.0, false),
-                m.space("corridor", -hx + 0.2, -hy + 0.2, hx - 0.2, -cy, clear, 0.0, false),
-                m.space("corridor", -hx + 0.2, cy, hx - 0.2, hy - 0.2, clear, 0.0, false),
-            ];
-            for o in others {
-                m.link(s, o, -cx - 0.1, 0.0, 2.0);
-            }
-            m.link(others[0], others[1], cx + 0.1, -cy - 0.1, 2.0);
-            m.link(others[0], others[2], cx + 0.1, cy + 0.1, 2.0);
-            m.check("plan.sthlm.court", court, 12.0, false);
-            s
-        } else if nd.sort == Sort::Garden {
-            let s = m.space("winter garden", -hx + 0.3, -hy + 0.3, hx - 0.3, hy - 0.3, clear * 2.0, 1.4, true);
-            m.spaces[s].exit = true;
-            s
-        } else {
-            let name = if f == 0 && tall { if nd.sort == Sort::Heart { "great hall" } else { "hall" } } else { "corridor" };
-            let (a, c) = if f == 0 && tall { (hx * 0.52, hy * 0.52) } else { (min(hx * 0.52, WAY), min(hy * 0.52, WAY)) };
-            let s = m.space(name, -a, -c, a, c, if f == 0 && tall { clear + RISE } else { clear }, 1.4, false);
-            m.spaces[s].exit = f == 0;
-            if f == 0 && tall {
-                m.spot("door", p2(0.0, -hy), p2(0.0, -1.0));
-                site.gate = site.gate.or(Some(m.world(p2(0.0, -hy))));
-                m.link(s, OUTSIDE, 0.0, -hy, 2.2);
-                site.fits.push(Fit {
-                    name, storey: f, r: [-a, -c, a, c], z, h: clear + RISE, out: [false; 4],
-                    ways: vec![(false, -c, 0.0, 2.2)], look: k.look, worth, mates: Vec::new(),
-                });
-            }
-            s
-        };
-
-        // The rooms of this storey, set round the hall.
-        let mine: Vec<&(&'static str, usize, usize)> = list.iter().filter(|r| r.1 == f).collect();
-        let count = mine.len();
-        if count > 0 && nd.sort != Sort::Garden {
-            // Four sides, and the rooms shared out between them.
-            let (ix, iy) = if nd.sort == Sort::Court { (cx, cy) } else {
-                let (a, c) = if f == 0 && tall { (hx * 0.52, hy * 0.52) } else { (min(hx * 0.52, WAY), min(hy * 0.52, WAY)) };
-                (a, c)
-            };
-            let mut at = 0;
-            for side in 0..4 {
-                let here = (count + 3 - side) / 4;
-                if here == 0 {
-                    continue;
-                }
-                for j in 0..here {
-                    if at >= count {
-                        break;
-                    }
-                    let (name, _, high) = *mine[at];
-                    at += 1;
-                    let t0 = j as f64 / here as f64;
-                    let t1 = (j + 1) as f64 / here as f64;
-                    let r = match side {
-                        0 => [lerp(-hx + 0.2, hx - 0.2, t0), -hy + 0.2, lerp(-hx + 0.2, hx - 0.2, t1), -iy],
-                        1 => [ix, lerp(-iy, iy, t0), hx - 0.2, lerp(-iy, iy, t1)],
-                        2 => [lerp(-hx + 0.2, hx - 0.2, t0), iy, lerp(-hx + 0.2, hx - 0.2, t1), hy - 0.2],
-                        _ => [-hx + 0.2, lerp(-iy, iy, t0), -ix, lerp(-iy, iy, t1)],
-                    };
-                    if r[2] - r[0] < 1.8 || r[3] - r[1] < 1.8 {
-                        continue;
-                    }
-                    let h = if high == 2 { clear + RISE } else { clear };
-                    let s = m.space(name, r[0], r[1], r[2], r[3], h, load(name), lived(name));
-                    // The way in, from the hall or the walk round the court.
-                    let (dx, dy, along) = match side {
-                        0 => ((r[0] + r[2]) / 2.0, r[3], true),
-                        1 => (r[0], (r[1] + r[3]) / 2.0, false),
-                        2 => ((r[0] + r[2]) / 2.0, r[1], true),
-                        _ => (r[2], (r[1] + r[3]) / 2.0, false),
-                    };
-                    way(m, s, hall, dx, dy, 1.0);
-                    let (wa, wb) = if along { (p2(r[0], dy), p2(r[2], dy)) } else { (p2(dx, r[1]), p2(dx, r[3])) };
-                    let off = if along { dx - min(wa.x, wb.x) } else { dy - min(wa.y, wb.y) };
-                    thin(m, wa, wb, z, clear, &[door(off, 1.0, 2.1)]);
-                    m.check("room.area", (r[2] - r[0]) * (r[3] - r[1]), 6.5, false);
-                    let outs = match side {
-                        0 => [true, false, false, false],
-                        1 => [false, true, false, false],
-                        2 => [false, false, true, false],
-                        _ => [false, false, false, true],
-                    };
-                    site.fits.push(Fit {
-                        name, storey: f, r, z, h, out: outs,
-                        ways: vec![(!along, if along { dy } else { dx }, if along { dx } else { dy }, 1.0)],
-                        look: k.look, worth, mates: Vec::new(),
-                    });
-                }
-            }
-        }
-
-        // Stair and lift.
-        if nd.top > 1 {
-            let (sx, sy) = (hx - 0.3 - SHAFT, -hy + 0.3);
-            let s = m.space("exit stair", sx, sy, sx + SHAFT, sy + 3.0, clear, 0.0, false);
-            m.spaces[s].exit = true;
-            way(m, hall, s, sx + SHAFT / 2.0, sy + 3.0, 1.12);
-            if f + 1 < nd.top {
-                m.exit_stair(sx + 0.2, sy + 0.14, z, RISE, 1.2, false);
-            }
-            // Above a height the stair is not enough: a lift serves the top.
-            if nd.lift {
-                m.lift(sx - LIFT - 0.1, sy, z - if f > 0 { SLAB } else { 0.0 }, RISE, false, f == 0);
-                m.check("lift.car", 1.4, 1.37, false);
-            }
-        }
-
-        // The walls that face the grounds.
-        let st = Style { cover: Cover::Flat, ..nd.mix.style(f, nd.top) };
-        m.sash = k.sash;
-        let c = [p2(-hx, -hy), p2(hx, -hy), p2(hx, hy), p2(-hx, hy)];
-        for i in 0..4 {
-            let (a, e) = (c[i], c[(i + 1) % 4]);
-            let wide = dist2(a, e);
-            if nd.sort == Sort::Garden {
-                m.el(Kind::CurtainWall, "glass wall");
-                let gl = Style { bay: 2.6, ratio: 0.94, sill: 0.2, head: clear * 2.0 - 0.5, ..st };
-                facade(m, &gl, a, e, z, RISE * 2.0, &[(0.0, wide, hall)], -1.0, f + 1, true, false);
-                continue;
-            }
-            if b == SHELL {
-                let n = max(1.0, (wide / st.bay).floor()) as usize;
-                let mut opens: Vec<Open> = Vec::new();
-                for j in 0..n {
-                    opens.push(window((j as f64 + 0.5) * wide / n as f64, min(2.2, st.bay * st.ratio), st.sill, st.head));
-                }
-                m.wall(Kind::Wall, k.wall, a, e, z, RISE, 0.4, &opens);
-            } else {
-                facade(m, &st, a, e, z, RISE, &[(0.0, wide, NONE)], -1.0, f + 1, f + 1 == nd.top, false);
-            }
-        }
-    }
-    let top = level(nd.top);
-    let k = kin(nd.top.saturating_sub(1));
-    if nd.sort == Sort::Garden {
-        m.el(Kind::Roof, "glass roof");
-        m.cube(Mat::Glass, -hx, -hy, nd.foot + BASE + 2.0 * RISE, hx, hy, nd.foot + BASE + 2.0 * RISE + 0.1);
-    } else {
-        crown(m, k, worth, [-hx, -hy, hx, hy], top, b, rng);
-    }
-    m.place(0.0, 0.0, 0.0, 0.0);
 }
 
 // --------------------------------------------------------- walks and facts
@@ -2151,20 +2450,34 @@ fn tests(m: &mut Model, web: &Web, want: usize) {
     let total = kinds.len();
     let head: Vec<String> = kinds.iter().take(14).map(|k| format!("{} {}", k.0, k.1)).collect();
     m.fact("Rooms by use", format!("{} kinds: {}", total, head.join(", ")));
-    m.check("exit.travel", longest as f64 / 100.0 / max(1.0, web.nodes.len() as f64), 76.2, true);
+    // How far it is from the furthest room to the nearest way out: a stair
+    // that reaches the ground, a lobby or a colonnade.
+    let outs: Vec<usize> = (0..n).filter(|i| m.spaces[*i].exit).collect();
+    let mut travel = 0.0;
+    if !outs.is_empty() {
+        let d = spread(&w, &outs);
+        for i in homes.iter() {
+            if d[*i] != u32::MAX {
+                travel = max(travel, d[*i] as f64 / 100.0);
+            }
+        }
+    }
+    m.check("exit.travel", travel, 76.2, true);
+    m.fact("Travel to a way out", format!("{:.0} m at the furthest", travel));
 }
 
 // ------------------------------------------------------------------ build
 
 /// Builds a mesh of buildings, or a villa of as many rooms as were asked for.
 ///
-/// `want` is the number of named rooms to grow to. `text` may hold
+/// `want` is the number of named rooms to grow to, and `palace` says that
+/// it is one house and not a mesh of separate buildings. `text` may hold
 /// `at:<room number>`, `at:<x>,<y>` or `heart`, and says where the full
 /// detail goes.
-pub fn build(m: &mut Model, want: usize, text: &str, rng: &mut Rng) -> f64 {
+pub fn build(m: &mut Model, want: usize, palace: bool, text: &str, rng: &mut Rng) -> f64 {
     // The site grows with the house: ten thousand rooms need half a kilometre.
     let reach = limit(90.0 + root(want as f64) * 4.6, 110.0, 620.0);
-    let field = Field::new(reach, rng);
+    let field = Field::new(reach, palace, rng);
     let web = grow(&field, want, rng);
 
     m.cast = true;
@@ -2234,21 +2547,19 @@ pub fn build(m: &mut Model, want: usize, text: &str, rng: &mut Rng) -> f64 {
         }
     }
 
-    let mut site = Site {
-        focus,
-        near: 62.0,
-        mid: 190.0,
-        spent: 0,
-        budget: 3_400_000,
-        fits: Vec::new(),
-        gate: None,
-    };
+    let mut site = Site { focus, near: 62.0, mid: 190.0, budget: 3_000_000, fits: Vec::new(), gate: None };
 
-    for nd in web.nodes.iter() {
-        raise_node(m, nd, &mut site, rng);
+    // The parts first, each keeping a little corridor at every face that a
+    // wing will join, then the wings, which open into those corridors. That
+    // is what makes the whole mesh one house that can be walked through.
+    let joints = joints_of(&web);
+    let mut spurs: Vec<Vec<[usize; 4]>> = Vec::new();
+    for (i, nd) in web.nodes.iter().enumerate() {
+        let got = raise_node(m, nd, &joints[i], &mut site, rng);
+        spurs.push(got);
     }
-    for sp in web.spans.iter() {
-        raise_span(m, sp, &mut site, rng);
+    for (i, sp) in web.spans.iter().enumerate() {
+        raise_span(m, sp, i, &web, &joints, &spurs, &mut site, rng);
     }
     set_band(m, FULL);
     m.place(0.0, 0.0, 0.0, 0.0);
@@ -2298,6 +2609,9 @@ pub fn build(m: &mut Model, want: usize, text: &str, rng: &mut Rng) -> f64 {
             done += 1;
             let mut room = Room::new(f.r, f.z, f.h - 0.015, f.out, f.ways.clone(), f.look).worth(f.worth);
             room.mates = f.mates.clone();
+            for r in f.bar.iter() {
+                room.bar_off(*r);
+            }
             m.storey = f.storey as i32;
             m.stand_on(f.z);
             furnish(m, f.name, &mut room, rng);
@@ -2305,7 +2619,6 @@ pub fn build(m: &mut Model, want: usize, text: &str, rng: &mut Rng) -> f64 {
         m.fact("Rooms furnished", format!("{} of {}", done, all));
     }
     m.place(0.0, 0.0, 0.0, 0.0);
-    site.spent = m.triangles();
 
     // What the fields and the rules did, so that it can be read back.
     let mut styles: Vec<&str> = Vec::new();

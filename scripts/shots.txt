@@ -1,9 +1,9 @@
 # Pictures drawn on every push to a parti branch. See shots.mjs.
 w1|kind=grown-web&seed=1|0.85|0.4
-w2|kind=grown-web&seed=3|0.45|0.12|40
-w3|kind=grown-web&seed=5|0.3|0.05|210
+w2|kind=grown-web&seed=3|0.4|0.1|40
+w3|kind=grown-web&seed=5|0.28|0.05|210
 w4|kind=grown-web&seed=5|0|0|0|library
-v1|kind=villa-10000&seed=1|0.95|0.45
-v2|kind=villa-10000&seed=1&parts=at:4711|0.35|0.1|25
-v3|kind=villa-10000&seed=1&parts=at:4711|0|0|0|living room
-v4|kind=villa-10000&seed=2|0.5|0.18|90
+v1|kind=villa-10000&seed=1&width=24|0.9|0.42
+v2|kind=villa-10000&seed=1&width=24|0.3|0.07|25
+v3|kind=villa-10000&seed=1&width=24|0|0|0|living room
+v4|kind=grown-web&seed=7|0.45|0.15|90

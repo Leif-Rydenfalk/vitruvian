@@ -198,8 +198,8 @@ entries! {
     "composed" "Composed quarter" "Composed" "Any parts together, each on a lot of its own" NO, ("Lots", 2, 30, 12), "";
     "metropolis" "Metropolis" "Settlements" "A whole city by a river" ("Tallest, m", 160, 800, 420), ("Across, m", 2000, 8000, 4000), "";
     "real-city" "Real city" "Settlements" "Stockholm, Umea, Paris, Barcelona, Amsterdam, New York, each from its own planning rules" ("Storeys at most", 3, 40, 24), ("Across, m", 240, 900, 470), "";
-    "grown-web" "Grown web of buildings" "Grown" "Halls, courts and towers joined by wings, galleries and bridges, with the style shifting over the site" NO, ("Rooms, hundreds", 4, 40, 14), "";
-    "villa-10000" "Villa of ten thousand rooms" "Grown" "One house grown until it holds ten thousand rooms, each of them real" NO, ("Rooms, hundreds", 20, 160, 100), "";
+    "grown-web" "Grown web of buildings" "Grown" "Halls, courts and towers joined by wings, galleries and bridges, with the style shifting over the site" NO, ("Rooms, hundreds", 2, 20, 12), "";
+    "villa-10000" "Villa of ten thousand rooms" "Grown" "One house grown until it holds ten thousand rooms, each of them real" NO, ("Rooms, hundreds", 20, 100, 100), "";
 }
 
 pub struct Spec {
@@ -789,7 +789,7 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
         "grown-web" | "villa-10000" => {
             // The size control says how many rooms, in hundreds.
             let want = (wide as usize) * 100;
-            let t = web::build(m, want, &spec.parts, rng);
+            let t = web::build(m, want, id == "villa-10000", &spec.parts, rng);
             m.lot = None;
             t
         }

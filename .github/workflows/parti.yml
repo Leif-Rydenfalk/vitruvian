@@ -19,6 +19,8 @@ jobs:
           cargo run --release -p vitruvian -- moves > out/moves.md 2>/dev/null
           cargo test --release -p vitruvian 2>&1 | grep -E "^test |test result|panicked|breaks|^error" | cut -c1-300 | tail -80 | tee out/test.txt
         shell: bash
+      - run: set -o pipefail && cargo run --release -p vitruvian --example speed grown-web,villa-10000 2>&1 | tee out/speed.txt
+        shell: bash
       - run: set -o pipefail && cargo run --release -p vitruvian --example villas 1 13 grown-web 2>&1 | tee out/web.txt && cargo run --release -p vitruvian --example villas 1 4 villa-10000 2>&1 | tee out/villa10000.txt
         shell: bash
       - if: always()
