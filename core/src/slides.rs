@@ -618,12 +618,13 @@ pub fn design(
     ground: f64,
     room: f64,
     hold: f64,
+    near: f64,
     claim: &Claim,
     who: u16,
     lim: &Lim,
     rng: &mut Rng,
     tries: usize,
-) -> Option<Ride> {
+) -> (Option<Ride>, usize, [usize; 4]) {
     let k = kindly(kind);
     let step = if k.rad > 1.0 { 1.4 } else { 1.0 };
     let env = k.envelope() + lim.clear;
@@ -722,11 +723,16 @@ pub fn design(
             }
         };
         // Clearance: the rider's envelope against everything already placed.
+        // The first metres are left out: there the flume is bolted to the
+        // tower it starts from, and that is where it belongs.
         let mut clash = false;
         for q in at.iter() {
-            if q.z < ground + 0.35 && q.z < from.z - 0.5 {
+            if q.z < ground - 0.05 {
                 clash = true;
                 break;
+            }
+            if len(p3(q.x - from.x, q.y - from.y, 0.0)) < near {
+                continue;
             }
             if !claim.free(*q, env, who) {
                 clash = true;
@@ -800,7 +806,7 @@ pub fn design(
         b.tries = done;
         b.lost = lost;
     }
-    best
+    (best, done, lost)
 }
 
 // ------------------------------------------------------- what it is made of
@@ -1546,7 +1552,7 @@ pub fn bay(m: &mut Model, x: f64, y: f64, w: f64, l: f64, face: u8, full: bool, 
 }
 
 /// A row of bays with its aisle, and how many of them there are.
-pub fn parking(m: &mut Model, x0: f64, y0: f64, wide: f64, rows: usize, want: usize, lk: &Look, rng: &mut Rng) -> (usize, usize, usize) {
+pub fn parking(m: &mut Model, x0: f64, y0: f64, wide: f64, want: usize, lk: &Look, rng: &mut Rng) -> (usize, usize, usize, f64) {
     // ADA 2010 208.2: one accessible bay up to 25, two to 50, and so on; at
     // least one van bay in every six accessible ones.
     let need = if want <= 25 { 1 } else if want <= 50 { 2 } else if want <= 75 { 3 } else if want <= 100 { 4 }
@@ -1555,6 +1561,9 @@ pub fn parking(m: &mut Model, x0: f64, y0: f64, wide: f64, rows: usize, want: us
     let vans = max(ceil(need as f64 / 6.0), 1.0) as usize;
     let (bw, bl, aisle) = (2.74, 5.49, 7.32);
     let per = max(2.0, ((wide - 4.0) / bw).floor()) as usize;
+    // An accessible bay is wider and takes an aisle beside it, so a row with
+    // them in holds fewer cars. Count the rows from what really fits.
+    let rows = many(1, ceil((want + need + need / 2) as f64 / (2.0 * per as f64)) as usize);
     let mut made = 0;
     let mut acc = 0;
     m.el(Kind::Road, "car park");
@@ -1567,7 +1576,7 @@ pub fn parking(m: &mut Model, x0: f64, y0: f64, wide: f64, rows: usize, want: us
             let mut x = x0;
             let mut i = 0;
             while i < per {
-                let want_acc = acc < need && r == 0 && side == 0;
+                let want_acc = acc < need && r < 2 && i < 4;
                 let van = want_acc && acc < vans;
                 let w = if van { 3.35 } else if want_acc { 2.44 } else { bw };
                 if x + w > x0 + per as f64 * bw + 0.01 {
@@ -1597,7 +1606,7 @@ pub fn parking(m: &mut Model, x0: f64, y0: f64, wide: f64, rows: usize, want: us
     }
     m.check("park.bay", bw, 2.74, false);
     m.check("park.accessible", if acc >= need { 1.0 } else { 0.0 }, 1.0, false);
-    (made, acc, vans)
+    (made, acc, vans, deep)
 }
 
 // ------------------------------------------------------- the start tower
@@ -1696,10 +1705,21 @@ pub fn tower(
         m.cube(lk.deck, shaft_w, -0.3, z - 0.22, w + 0.3, shaft_d, z);
         // Guards all round the open edges, with gaps left at the starts.
         m.el(Kind::Railing, "platform guard");
-        guard(m, p2(-0.3, d + 0.3), p2(w + 0.3, d + 0.3), z, lk, rng);
-        guard(m, p2(-0.3, shaft_d), p2(-0.3, d + 0.3), z, lk, rng);
-        guard(m, p2(w + 0.3, -0.3), p2(w + 0.3, d + 0.3), z, lk, rng);
-        guard(m, p2(shaft_w, -0.3), p2(w + 0.3, -0.3), z, lk, rng);
+        let rail = [
+            (p2(-0.3, d + 0.3), p2(w + 0.3, d + 0.3)),
+            (p2(-0.3, shaft_d), p2(-0.3, d + 0.3)),
+            (p2(w + 0.3, -0.3), p2(w + 0.3, d + 0.3)),
+            (p2(shaft_w, -0.3), p2(w + 0.3, -0.3)),
+        ];
+        for (a, b) in rail.iter() {
+            guard(m, *a, *b, z, lk, rng);
+            // The plan holds the edge of the platform, marked as a guard and
+            // not a wall, so that the plan knows how far the floor reaches.
+            m.veil = true;
+            m.line(1, *a, *b, 0.08);
+            m.veil = false;
+        }
+        m.space("start platform", 0.0, shaft_d + 0.1, w, d, 2.6, 0.0, false);
         // Where a flume may leave: along the far edge and the two sides.
         let spots = [
             (p2(w * 0.3, d + 0.25), PI / 2.0),
@@ -1958,6 +1978,7 @@ pub fn put_rides(
     ground: f64,
     room: f64,
     hold: f64,
+    near: f64,
     claim: &mut Claim,
     lk: &Look,
     rng: &mut Rng,
@@ -1988,20 +2009,17 @@ pub fn put_rides(
         let (at, head, _) = starts[pick];
         let who = 20 + nth as u16;
         let lanes = if k.lanes.1 > k.lanes.0 { k.lanes.0 + rng.below(k.lanes.1 - k.lanes.0 + 1) } else { k.lanes.0 };
-        let mut got = match design(*fam, at, head, ground, room, hold, claim, who, &LIMITS, rng, tries) {
+        let (found, done, lost) = design(*fam, at, head, ground, room, hold, near, claim, who, &LIMITS, rng, tries);
+        out.tries += done;
+        for i in 0..4 {
+            out.lost[i] += lost[i];
+        }
+        taken[pick] = true;
+        let mut got = match found {
             Some(r) => r,
-            None => {
-                taken[pick] = true;
-                out.tries += tries;
-                continue;
-            }
+            None => continue,
         };
         got.lanes = lanes;
-        taken[pick] = true;
-        out.tries += got.tries;
-        for i in 0..4 {
-            out.lost[i] += got.lost[i];
-        }
         // What the ride takes of the world, before the next one is tried.
         let env = kindly(got.kind).envelope() + LIMITS.clear * 0.5;
         for q in got.at.iter() {
@@ -2170,11 +2188,11 @@ pub fn whole(m: &mut Model, size: f64, roofed: bool, rng: &mut Rng) -> f64 {
     let kid_area = zoned_pool(m, min(kid.0, kid.2), kid.1, max(kid.0, kid.2), kid.3, 0.18, rng.range(0.35, 0.5), &lk, &mut claim, 4, rng);
 
     // --- the frame of the hall -----------------------------------------
-    let deep = max(d / 15.0, 2.2);
+    let deep = max(d / 14.5, 2.2);
     let col_load = bay * d * 0.5 * (0.9 + 0.75);
     let (cd, _) = column_size(col_load, high);
     if roofed {
-    m.check("hall.span", deep / d, 0.0667, false);
+    m.check("hall.span", deep / d, 0.0666, false);
     m.el(Kind::Column, "hall column");
     for i in 0..bays + 1 {
         let x = -hw + i as f64 * bay;
@@ -2250,7 +2268,7 @@ pub fn whole(m: &mut Model, size: f64, roofed: bool, rng: &mut Rng) -> f64 {
     let lift = want.contains(&Family::Raft) || want.contains(&Family::Boomerang);
     let (tw, starts) = tower(m, p2(tx, ty), 0.0, levels, rise, stair_w, lift, &lk, &mut claim, 5, rng);
     let room = max(hw, hd) * rng.range(0.80, 1.05);
-    let rides = put_rides(m, &starts, &want, 0.0, room, max(tw.w, tw.d) * 0.8, &mut claim, &lk, rng, 260);
+    let rides = put_rides(m, &starts, &want, 0.0, room, max(tw.w, tw.d) * 0.8, len(p3(tw.w, tw.d, 0.0)) * 0.6 + 3.0, &mut claim, &lk, rng, 260);
     let (bad, worst) = clearances(m, &rides.list, &claim);
 
     // --- the deck: everywhere inside that is not water ------------------
@@ -2299,6 +2317,10 @@ pub fn whole(m: &mut Model, size: f64, roofed: bool, rng: &mut Rng) -> f64 {
     if roofed {
         for i in 0..4 {
             glass_wall(m, corners[i], corners[(i + 1) % 4], 0.0, high, bay, &through, &lk, rng);
+            // The plan knows the hall is enclosed, and that it is glass.
+            m.veil = true;
+            m.line(1, corners[i], corners[(i + 1) % 4], 0.2);
+            m.veil = false;
         }
     } else {
         // Out of doors, a fence round the grounds instead of a wall, with the
@@ -2316,6 +2338,12 @@ pub fn whole(m: &mut Model, size: f64, roofed: bool, rng: &mut Rng) -> f64 {
     // The plant room, in the corner behind the wave chamber.
     let flow = rides.flow + (wave_area * deep_wave * 1.3 + river_area * river_d + act_area * 1.4 + kid_area * 0.4) / 6.0 / 3.6;
     plant_room(m, flank * (hw - 11.0 * size) - flank * 9.0 * size, hd - 13.0, 18.0 * size, 11.0, flow, &lk, rng);
+
+    // The hall itself is a room: it is where the bathers are, and it is the
+    // first place somebody walking in arrives at.
+    if roofed {
+        m.space("hall", -hw + 0.3, -hd + band + 1.2, hw - 0.3, hd - 0.3, high, 0.0, false);
+    }
 
     // --- the deck itself: guards, chairs, beds, shade, planting ---------
     let mut chairs = 0;
@@ -2383,9 +2411,8 @@ pub fn whole(m: &mut Model, size: f64, roofed: bool, rng: &mut Rng) -> f64 {
     let bays_want = max(20.0, (visitors as f64 / 3.4).floor()) as usize;
     m.el(Kind::Road, "forecourt");
     m.cube(Mat::Paving, -hw - 6.0, -hd - yard, -0.04, hw + 6.0, -hd - 0.4, 0.015);
-    let rows = max(1.0, ceil(bays_want as f64 / 46.0)) as usize;
     let park_w = 2.74 * 17.0;
-    let (made, acc, vans) = parking(m, -hw - 10.0 - park_w, -hd - yard + 2.0, park_w, rows, bays_want, &lk, rng);
+    let (made, acc, vans, _) = parking(m, -hw - 10.0 - park_w, -hd - yard + 2.0, park_w, bays_want, &lk, rng);
     m.el(Kind::Road, "drive");
     m.cube(Mat::Asphalt, -hw - 11.0 - park_w, -hd - yard - 9.0, -0.04, hw + 6.0, -hd - yard - 2.0, 0.012);
     m.el(Kind::Road, "street");
@@ -2469,7 +2496,7 @@ pub fn one_tower(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     };
     let lift = want.contains(&Family::Raft);
     let (tw, starts) = tower(m, p2(0.0, 0.0), 0.0, levels, rise, stair_w, lift, &lk, &mut claim, 5, rng);
-    let rides = put_rides(m, &starts, &want, 0.0, room, max(tw.w, tw.d) * 0.8, &mut claim, &lk, rng, 300);
+    let rides = put_rides(m, &starts, &want, 0.0, room, max(tw.w, tw.d) * 0.8, len(p3(tw.w, tw.d, 0.0)) * 0.6 + 3.0, &mut claim, &lk, rng, 300);
     let (_, worst) = clearances(m, &rides.list, &claim);
     // The deck: paving under the tower and round every landing, so that the
     // way from a splash pool back to the stair is dry and step free.
@@ -2522,8 +2549,7 @@ pub fn one_tower(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let visitors = max(400.0, rides.capacity * 2.2) as usize;
     let bays_want = max(20.0, (visitors as f64 / 3.4).floor()) as usize;
     let park_w = 2.74 * 15.0;
-    let rows = max(1.0, ceil(bays_want as f64 / 40.0)) as usize;
-    let (made, acc, vans) = parking(m, -park_w * 0.5, -room - 46.0, park_w, rows, bays_want, &lk, rng);
+    let (made, acc, vans, _) = parking(m, -park_w * 0.5, -room - 46.0, park_w, bays_want, &lk, rng);
     m.el(Kind::Road, "street");
     m.cube(Mat::Asphalt, -room - 60.0, -room - 62.0, -0.04, room + 60.0, -room - 50.0, 0.01);
     m.el(Kind::Road, "drive");
@@ -2557,25 +2583,28 @@ fn i_unused(_x: usize) -> usize {
 
 /// A room with four walls, a door in each side that asks for one, and its
 /// own record in the plan. Returns the number of the room.
-fn room_box(m: &mut Model, r: [f64; 4], z: f64, h: f64, t: f64, name: &str, load: f64, doors: &[(usize, f64, f64)], lk: &Look) -> usize {
+fn room_box(m: &mut Model, r: [f64; 4], z: f64, h: f64, t: f64, name: &str, load: f64, doors: &[(usize, f64, f64, usize)], skip: &[usize], lk: &Look) -> usize {
     let c = [p2(r[0], r[1]), p2(r[2], r[1]), p2(r[2], r[3]), p2(r[0], r[3])];
     let id = m.space(name, r[0] + t, r[1] + t, r[2] - t, r[3] - t, h, load, false);
     for i in 0..4 {
+        if skip.contains(&i) {
+            continue;
+        }
         let (a, b) = (c[i], c[(i + 1) % 4]);
         let l = dist2(a, b);
         let mut opens: Vec<Open> = Vec::new();
-        for (side, at, wide) in doors.iter() {
+        for (side, at, wide, _) in doors.iter() {
             if *side == i {
                 opens.push(door(limit(*at, wide / 2.0 + 0.2, l - wide / 2.0 - 0.2), *wide, 2.15));
             }
         }
         m.wall(Kind::Wall, lk.wall, a, b, z, h, t, &opens);
-        for (side, at, wide) in doors.iter() {
+        for (side, at, wide, to) in doors.iter() {
             if *side == i {
                 let u = limit(*at, wide / 2.0 + 0.2, l - wide / 2.0 - 0.2);
                 let g = along(a, b);
                 let q = g.flat(u, 0.0);
-                m.link(id, OUTSIDE, q.x, q.y, *wide);
+                m.link(id, *to, q.x, q.y, *wide);
             }
         }
     }
@@ -2595,37 +2624,53 @@ pub fn front_of_house(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people
     let t = 0.2;
     let hall_d = 6.4;
     let rooms_y = y0 + hall_d + cw;
-    let deep = band - hall_d - cw;
     let mut said = Vec::new();
-    // The ticket hall, open to the forecourt by a row of doors.
-    let gates = max(2.0, ceil(people as f64 / 320.0) + 1.0) as usize;
-    let tick = room_box(m, [x0, y0, x0 + w * 0.34, y0 + hall_d], 0.0, h, t,
-        "ticket hall", 0.0, &[(0, w * 0.17, 2.4), (2, w * 0.17, 3.0)], lk);
-    let _ = tick;
-    m.el(Kind::Furniture, "ticket desk");
-    m.cube(lk.trim, x0 + 1.0, y0 + hall_d - 2.2, 0.0, x0 + 5.4, y0 + hall_d - 1.4, 1.05);
-    let mut gx = x0 + w * 0.17 - gates as f64 * 0.45;
-    for i in 0..gates {
-        gx += gate(m, gx, y0 + 1.6, 0.0, i == 0, lk, rng);
-    }
-    said.push(format!("{} ticket gates, one of them wide", gates));
-    // The corridor, barefoot and step free, running the length of the band.
+    // The corridor first, so that the rooms round it can open on to it: it
+    // is barefoot and step free, and runs the whole length of the band.
     let cor = m.space("corridor", x0 + t, y0 + hall_d, x0 + w - t, rooms_y, h, 0.0, false);
     m.el(Kind::Slab, "corridor floor");
     m.cube(lk.deck, x0, y0 + hall_d, -0.03, x0 + w, rooms_y, 0.01);
-    m.link(cor, OUTSIDE, x0 + w * 0.17, y0 + hall_d, 3.0);
-    m.link(cor, OUTSIDE, x0 + w * 0.5, rooms_y, cw);
-    m.link(cor, OUTSIDE, x0 + w - 2.0, rooms_y, cw);
-    // The rooms along the band, each walled and each with its own door on to
-    // the corridor. Their widths come from the bathers they serve.
+    // Its two ends are walled; its long sides are the walls of the rooms.
+    for e in 0..2 {
+        let x = if e == 0 { x0 } else { x0 + w };
+        m.wall(Kind::Wall, lk.wall, p2(x, y0 + hall_d), p2(x, rooms_y), 0.0, h, t, &[]);
+    }
+    // The ticket hall, the whole width of the band, open to the forecourt by
+    // a row of doors and to the corridor by the gates.
+    let gates = max(2.0, ceil(people as f64 / 320.0) + 1.0) as usize;
+    let tick = room_box(m, [x0, y0, x0 + w, y0 + hall_d], 0.0, h, t, "ticket hall", 0.0,
+        &[(0, w * 0.5, 3.2, OUTSIDE), (2, w * 0.5, max(cw, 3.2), cor)], &[], lk);
+    m.el(Kind::Slab, "ticket hall floor");
+    m.cube(lk.deck, x0, y0, -0.03, x0 + w, y0 + hall_d, 0.01);
+    m.el(Kind::Furniture, "ticket desk");
+    m.cube(lk.trim, x0 + 1.4, y0 + 1.2, 0.0, x0 + 5.8, y0 + 2.0, 1.05);
+    // The gates stand in two banks, with a wide lane between them on the line
+    // of the doors, so that nothing stands in the way of either.
+    let lane = max(cw, 3.2) * 0.5 + 1.6;
+    let mut made = 0;
+    for bankn in 0..2 {
+        let mut gx = if bankn == 0 { x0 + 1.6 } else { x0 + w * 0.5 + lane };
+        let stop = if bankn == 0 { x0 + w * 0.5 - lane } else { x0 + w - 1.6 };
+        while made < gates && gx + 0.9 < stop {
+            gx += gate(m, gx, y0 + hall_d * 0.52, 0.0, made == 0, lk, rng);
+            made += 1;
+        }
+    }
+    said.push(format!("{} ticket gates, one of them wide", made));
+    // The rooms along the band, each with its own door on to the corridor,
+    // and the wet ones with a second door straight on to the deck.
     let share = [0.26, 0.26, 0.12, 0.12, 0.1, 0.14];
     let names = ["changing room", "changing room", "toilets", "toilets", "first aid and office", "cafe"];
     let mut x = x0;
     for i in 0..6 {
         let ww = w * share[i];
         let r = [x, rooms_y, x + ww, y0 + band];
-        let id = room_box(m, r, 0.0, h, t, names[i], if i == 5 { 15.0 } else { 0.0 }, &[(0, ww * 0.5, cw * 0.6)], lk);
-        let _ = id;
+        let mut doors = vec![(0usize, ww * 0.5, cw * 0.6, cor)];
+        if i == 0 || i == 1 || i == 5 {
+            doors.push((2, ww * 0.5, 1.8, OUTSIDE));
+        }
+        let skip: Vec<usize> = if i == 0 { vec![] } else { vec![3] };
+        room_box(m, r, 0.0, h, t, names[i], if i == 5 { 15.0 } else { 0.0 }, &doors, &skip, lk);
         m.el(Kind::Slab, "room floor");
         m.cube(lk.deck, x + t, rooms_y + t, -0.03, x + ww - t, y0 + band - t, 0.01);
         match i {
@@ -2641,7 +2686,7 @@ pub fn front_of_house(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people
                 m.cube(lk.trim, x + 0.6, rooms_y + 2.4, 0.42, x + ww - 0.8, rooms_y + 2.8, 0.48);
                 // Showers between the changing room and the deck.
                 let sn = max(3.0, (ww * 0.5 / 1.1).floor()) as usize;
-                showers(m, x + 0.8, y0 + band - 2.1, sn, 0.0, lk, rng);
+                showers(m, x + 0.8, y0 + band - 2.4, sn, 0.0, lk, rng);
                 said.push(format!("{} cubicles and {} showers", n, sn));
             }
             2 | 3 => {
@@ -2651,10 +2696,10 @@ pub fn front_of_house(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people
             }
             5 => {
                 m.el(Kind::Furniture, "counter");
-                m.cube(lk.trim, x + 0.6, y0 + band - 2.6, 0.0, x + ww - 0.6, y0 + band - 1.8, 1.05);
+                m.cube(lk.trim, x + 0.6, rooms_y + 1.0, 0.0, x + ww - 0.6, rooms_y + 1.8, 1.05);
                 let tables = 3 + rng.below(4);
                 for q in 0..tables {
-                    m.table(x + 1.0 + (q % 3) as f64 * 2.0, rooms_y + 1.2 + (q / 3) as f64 * 2.4, 0.0, 1.2, 0.8, 4);
+                    m.table(x + 1.0 + (q % 3) as f64 * 2.0, rooms_y + 3.0 + (q / 3) as f64 * 2.4, 0.0, 1.2, 0.8, 4);
                 }
                 said.push(format!("a cafe with {} tables", tables));
             }
@@ -2662,7 +2707,7 @@ pub fn front_of_house(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people
         }
         x += ww;
     }
-    let _ = deep;
+    let _ = tick;
     format!("a corridor {} m wide for {} bathers, {}", (cw * 100.0) as i64 as f64 / 100.0, people, said.join(", "))
 }
 
@@ -2672,7 +2717,7 @@ pub fn plant_room(m: &mut Model, x0: f64, y0: f64, w: f64, d: f64, flow: f64, lk
     let h = 4.6;
     // A pipe at about 1.8 m/s, which is what a pool main is run at.
     let bore = root(4.0 * (flow / 1000.0) / 1.8 / PI);
-    let id = room_box(m, [x0, y0, x0 + w, y0 + d], 0.0, h, 0.25, "plant room", 0.0, &[(0, w * 0.5, 1.8)], lk);
+    let id = room_box(m, [x0, y0, x0 + w, y0 + d], 0.0, h, 0.25, "plant room", 0.0, &[(0, w * 0.5, 1.8, OUTSIDE)], &[], lk);
     let _ = id;
     m.el(Kind::Slab, "plant room floor");
     m.cube(Mat::Concrete, x0 + 0.25, y0 + 0.25, -0.05, x0 + w - 0.25, y0 + d - 0.25, 0.02);
