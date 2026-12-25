@@ -13,7 +13,7 @@ const TERRAIN = new Set(['terrain', 'road'])
 const OUTSIDE = 0.62
 // Under a roof the eye opens up, and the lamps, candles and lit windows that
 // the model carries become the light there is.
-const INSIDE = 1.5
+const INSIDE = 1.05
 const rest = 260
 
 /** Draws scenes from the core. Nothing here decides how a building looks. */
@@ -235,7 +235,7 @@ export class Stage {
     const pick = [...near.filter(x => x.h.warm).slice(0, 6), ...near.filter(x => !x.h.warm).slice(0, 4)]
     this.glow.forEach((l, i) => {
       const x = pick[i]
-      l.userData.power = x ? (x.h.warm ? 34 : 30) : 0
+      l.userData.power = x ? (x.h.warm ? 8 : 10) : 0
       if (!x) return
       // A window lights the room from a little way in, on the side of the eye.
       l.position.copy(x.h.p)
@@ -251,10 +251,10 @@ export class Stage {
     const k = Math.max(0, Math.min(1, this.insideness))
     const lift = this.air?.userData?.lift ?? 1
     this.renderer.toneMappingExposure = (OUTSIDE + (INSIDE - OUTSIDE) * k) * lift
-    this.lantern.intensity = 5 * k
-    this.fill.intensity = 0.5 * k
+    this.lantern.intensity = 1.6 * k
+    this.fill.intensity = 0.24 * k
     // Stone walls keep the light of the whole sky out.
-    if (!this.indoors) this.scene.environmentIntensity = 1 - 0.66 * k
+    if (!this.indoors) this.scene.environmentIntensity = 1 - 0.8 * k
     for (const l of this.glow) (l.visible = k > 0.02 && l.userData.power > 0), (l.intensity = (l.userData.power ?? 0) * k)
     if (this.fillColour) this.fill.color.copy(this.fillColour)
   }

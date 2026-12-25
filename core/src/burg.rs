@@ -1996,12 +1996,13 @@ fn lay_range(
         // The range stops short of the towers that stand on this side: a
         // drum that came through the wall would bulge into the rooms.
         let (mut from, mut upto) = (0.0, l);
-        for t in towers.iter() {
-            let q = p2(t.at.x - p0.x, t.at.y - p0.y);
+        let drums = towers.iter().filter(|t| t.top > w.level).map(|t| (t.at, t.r + 0.25))
+            .chain(flights.iter().filter(|f| f.to > w.level - 1.0).map(|f| (f.at, f.r + 0.4)));
+        for (at, r) in drums {
+            let q = p2(at.x - p0.x, at.y - p0.y);
             let (u, v) = (q.x * dir.x + q.y * dir.y, q.x * into.x + q.y * into.y);
-            let r = t.r + 0.25;
             let near = limit(v, 0.0, deep) - v;
-            if t.top < w.level || mag(near) >= r {
+            if mag(near) >= r {
                 continue;
             }
             let half = root(r * r - near * near);
@@ -2110,11 +2111,33 @@ fn lay_range(
     // Its treads reach a little way into the range, so that every storey of
     // the range is joined to the one below it.
     if storeys > 1 && dist2(last_in.0, last_in.1) > 1.0 && own.1 - own.0 > hh * 0.8 {
-        let seat = p2(lerp(last_in.0.x, last_in.1.x, 0.78), lerp(last_in.0.y, last_in.1.y, 0.78));
         let inward = left(way(last_in.0, last_in.1));
         // The turret is the stone shell round a newel 2.4 m across, so its
         // own outside is that plus a wall each side.
         let r = 1.62;
+        // It stands where it cuts into no other room and no tower, and
+        // rather beside ordinary rooms of its own than beside the hall.
+        let mut best = (1.0e9, 0.78);
+        for (i, t) in [0.78, 0.22, 0.65, 0.35, 0.5, 0.88, 0.12].iter().enumerate() {
+            let seat = p2(lerp(last_in.0.x, last_in.1.x, *t), lerp(last_in.0.y, last_in.1.y, *t));
+            let at = step(seat, p2(-inward.x, -inward.y), r - 0.6);
+            let mut score = i as f64 * 0.1;
+            for c in cells.iter() {
+                if c.level > own.1 + hh || c.level + c.clear < own.0 || inside(&c.c.to_vec(), at) < -(r + 0.4) {
+                    continue;
+                }
+                score += if c.part != part { if c.tall { 60.0 } else { 20.0 } } else if c.tall { 5.0 } else { 0.0 };
+            }
+            for t in towers.iter() {
+                if t.top > w.level && dist2(t.at, at) < t.r + r + 0.4 {
+                    score += 15.0;
+                }
+            }
+            if score < best.0 {
+                best = (score, *t);
+            }
+        }
+        let seat = p2(lerp(last_in.0.x, last_in.1.x, best.1), lerp(last_in.0.y, last_in.1.y, best.1));
         flights.push(Flight {
             at: step(seat, p2(-inward.x, -inward.y), r - 0.6), r,
             from: own.0, to: own.1, sort: 0, era,

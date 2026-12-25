@@ -816,10 +816,10 @@ fn lamps(m: &mut Model, a: &Axes, s: &Skin, far: f64) {
     let r = limit((a.w - 2.0 * a.aisle) * 0.2, 0.7, 1.3);
     for i in 0..a.bays {
         let x = (i as f64 + 0.5) * a.bay();
-        if a.bays > 3 && i % 2 == 1 || x > far {
+        if a.bays > 3 && i % 2 == 0 || a.bays == 3 && i != 1 || x > far {
             continue;
         }
-        chandelier(m, x, a.w / 2.0, a.h * 0.42, a.h - 0.4, r);
+        chandelier(m, x, a.w / 2.0, a.h * 0.5, a.h - 0.4, r);
     }
     for side in [0usize, 2] {
         let l = a.side(side);
