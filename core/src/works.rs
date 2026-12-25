@@ -1240,7 +1240,8 @@ fn thing(s: &mut Site, id: &str) {
                 }
                 let p = s.a.fix(B, "pin", Mat::Steel, rod(v(-0.75, 0.0, 1.75), v(0.75, 0.0, 1.75), 0.13), How::Turns, &c);
                 s.say("Mount the barrel", "Spiral grooves inside make the shell spin, and a spinning shell flies straight.");
-                s.barrel(0.0, 0.55, 1.45, 5.8, 0.19, s.r.range(0.45, 0.75), Mat::Steel, p);
+                let up = s.r.range(0.45, 0.75);
+                s.barrel(0.0, 0.55, 1.45, 5.8, 0.19, up, Mat::Steel, p);
                 s.a.fix(W, "shield", Mat::Moss, Form::Skin(vec![vec![v(-1.25, -0.75, 0.55), v(1.25, -0.75, 0.55)], vec![v(-1.1, -0.35, 1.35), v(1.1, -0.35, 1.35)]], 0.07), How::Bolted, &c);
                 let to = s.a.parts.len();
                 s.a.spins.push(Spin { from, to, at: v(0.0, 0.0, 0.2), axis: v(0.0, 0.0, 1.0), speed: 0.0 });

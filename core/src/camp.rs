@@ -5,7 +5,7 @@
 //! when another is added, so a game can ask again after each new building.
 //!
 //! `parts=campfire,shelter*4,farm` lists the buildings in the order in which
-//! they come. `land:N,SIZE,...` in the moves describes the ground: N by N
+//! they come. `land:N:SIZE:cells` in the moves describes the ground: N by N
 //! cells of SIZE metres round the middle, one letter each, from the south
 //! west: `.` flat, `^` steep, `~` water.
 
