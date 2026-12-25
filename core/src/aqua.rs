@@ -572,14 +572,14 @@ fn brinks(site: &Site) -> Vec<(V2, V2)> {
     out
 }
 
-fn walkway(site: &Site, claim: &mut Claim, brinks: &[(V2, V2)], zones: &dyn Fn(V2) -> f64, others: &[Walk], why: &mut [usize; 7], rng: &mut Rng) -> Option<Walk> {
+fn walkway(site: &Site, claim: &mut Claim, brinks: &[(V2, V2)], zones: &dyn Fn(V2) -> f64, others: &[Walk], gone: &[(V2, f64)], why: &mut [usize; 7], rng: &mut Rng) -> Option<Walk> {
     if site.galleries.is_empty() || brinks.is_empty() {
         return None;
     }
     let edge = |high: f64, rng: &mut Rng| -> Option<(V2, V2)> {
         let (e, n) = brinks[rng.below(brinks.len())];
         let free = site.taken.iter().all(|t| dist2(t.0, e) > t.1 + 2.6)
-            && others.iter().all(|o| o.ends.iter().all(|q| abs(q.1 - high) > 1.0 || dist2(q.0, e) > 6.0));
+            && others.iter().all(|o| o.ends.iter().all(|q| abs(q.1 - high) > 1.0 || dist2(q.0, e) > 6.0)) && gone.iter().all(|q| abs(q.1 - high) > 1.0 || dist2(q.0, e) > 4.6);
         if free { Some((e, n)) } else { None }
     };
     for _ in 0..500 {
@@ -945,7 +945,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
         let mut best: Option<(f64, (V2, V2, f64))> = None;
         for _ in 0..500 {
             let q = p2(rng.range(site.b[0], site.b[2]), rng.range(site.b[1], site.b[3]));
-            let (t, half, w) = (rng.range(0.0, TAU), rng.range(6.0, 12.0), rng.range(4.4, 7.0));
+            let (t, half, w) = (rng.range(0.0, TAU), rng.range(8.6, 14.0), rng.range(4.2, 6.6));
             let on = |u: f64| p2(q.x + u * half * cos(t), q.y + u * half * sin(t));
             let clear = [-1.0, -0.5, 0.0, 0.5, 1.0].iter().all(|u| {
                 let p = on(*u);
@@ -1227,9 +1227,11 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     let mut why_walk = [0usize; 7];
     let brinks = brinks(site);
     let mut walks: Vec<Walk> = Vec::new();
-    let many = want(wish.walks, if site.galleries.is_empty() { 0.0 } else { area / 1500.0 * rng.range(0.6, 1.5) + 0.7 });
-    for _ in 0..many {
-        if let Some(w) = walkway(site, &mut claim, &brinks, &zones, &walks, &mut why_walk, rng) {
+    let many_walks = want(wish.walks, if site.galleries.is_empty() { 0.0 } else { area / 1500.0 * rng.range(0.6, 1.5) + 0.7 });
+    // One raised path goes first, to leave from; the others are threaded
+    // between the slides when those have their lines.
+    for _ in 0..many_walks.min(1) {
+        if let Some(w) = walkway(site, &mut claim, &brinks, &zones, &walks, &[], &mut why_walk, rng) {
             walks.push(w);
         }
     }
@@ -1292,7 +1294,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
             let e = mid_(a, b);
             let f = |x: f64, y: f64| d.v(site, p2(e.x + x, e.y + y));
             let (gx, gy) = (f(0.5, 0.0) - f(-0.5, 0.0), f(0.0, 0.5) - f(0.0, -0.5));
-            let head = angle(-gy, -gx) + rng.range(-0.4, 0.4);
+            let head = angle(-gy, -gx) + rng.range(-0.1, 0.1);
             let p = p3(e.x + 2.7 * cos(head), e.y + 2.7 * sin(head), d.z + 0.22);
             if (site.inside)(e) < site.ring + 1.5 || had.iter().any(|q| dist2(*q, e) < 4.5) || !claim.free(p3(p.x + 3.0 * cos(head), p.y + 3.0 * sin(head), d.z), 1.5, 1) {
                 continue;
@@ -1313,7 +1315,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
         if high < 3.9 || lips.iter().any(|s| abs(s.1 - high) < 1.0 && dist2(s.0, e) < 7.0) || site.taken.iter().any(|t| dist2(t.0, e) < t.1 + 3.0) {
             continue;
         }
-        let head = angle(n.y, n.x) + rng.range(-0.8, 0.8);
+        let head = angle(n.y, n.x) + rng.range(-0.2, 0.2);
         let p = p3(e.x + 2.7 * cos(head), e.y + 2.7 * sin(head), high + 0.22);
         if !claim.free(p3(p.x + 3.0 * cos(head), p.y + 3.0 * sin(head), high), 1.5, 1) {
             continue;
@@ -1377,7 +1379,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     let mut turnn = 0;
     // Why slides were given up: no place to come out, no line, a landing in
     // the way, too near another, no hold for its masts.
-    let mut why = [0usize; 5];
+    let mut why = [0usize; 6];
     let mut search: Vec<String> = Vec::new();
     let rounds = 4;
     for (n, (p, head, hold, lip)) in (0..rounds).flat_map(|_| from.iter().enumerate()) {
@@ -1389,6 +1391,26 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
         if used[n] {
             continue;
         }
+        // The way out into the most open air, as it is now.
+        let who = 100 + n as u16;
+        let mut far_most = (0.0, *p, *head);
+        for _ in 0..13 {
+            let a = *head + if lip.is_some() { rng.range(-0.95, 0.95) } else { rng.range(-0.5, 0.5) };
+            let q = lip.map_or(*p, |l: (V2, f64)| p3(l.0.x + 2.7 * cos(a), l.0.y + 2.7 * sin(a), p.z));
+            let mut u = *hold + 1.2;
+            while u < 27.0 && claim.free(p3(q.x + u * cos(a), q.y + u * sin(a), q.z + 0.4 - u * 0.12), 2.0, who) {
+                u += 1.5;
+            }
+            let v = u + rng.range(0.0, 4.0);
+            if v > far_most.0 {
+                far_most = (v, q, a);
+            }
+        }
+        if far_most.0 < 13.0 {
+            why[5] += 1;
+            continue;
+        }
+        let (p, head) = (&far_most.1, &far_most.2);
         let mut can: Vec<(f64, usize)> = Vec::new();
         for (i, k) in kinds.iter().enumerate() {
             let q = flume::kindly(*k);
@@ -1451,10 +1473,9 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
             // Some keep to a lane along the walls, others go where they like.
             let free_line = rng.chance(0.5);
             let ask = flume::Ask {
-                family: kinds[*i], from: *p, head: *head + if lip.is_some() { 0.0 } else { rng.range(-0.35, 0.35) }, ground: 0.0, room: 900.0, hold: *hold,
+                family: kinds[*i], from: *p, head: *head, ground: 0.0, room: 900.0, hold: *hold,
                 walls: Some((far, far)), aim: Some(aim), lanes: 0, docks: docks.clone(), land: Some(&dry), pads: pads.clone(), field: if free_line { None } else { Some(&field) }, deep: site.deep, tight: true,
             };
-            let who = 100 + n as u16;
             let (got, tally) = flume::design(&ask, &claim, who, rng, 60);
             let Some(r) = got else {
                 if why[1] % 40 < 2 {
@@ -1551,6 +1572,15 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     }
     masts.draw(m, &lk, &mut claim, 60, rng);
     m.lod = fine;
+    let mut later: Vec<Walk> = Vec::new();
+    let gone: Vec<(V2, f64)> = open.iter().map(|o| (o.0, o.2)).chain(walks.iter().flat_map(|w| w.ends.iter().copied())).collect();
+    for _ in 1..many_walks {
+        if let Some(w) = walkway(site, &mut claim, &brinks, &zones, &later, &gone, &mut why_walk, rng) {
+            open.extend(w.ends.iter().map(|e| (e.0, w.half[0] + 0.1, e.1)));
+            later.push(w);
+        }
+    }
+    let walks: Vec<Walk> = walks.into_iter().chain(later).collect();
     claim.release(slides::POOL);
     claim.release(93);
     let landing = |p: V2| exits.iter().fold(-1.0e6, |v: f64, e| max(v, e.inside(p.x, p.y)));
@@ -2364,7 +2394,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     for r in rails.iter() {
         parts.push(if r.coaster { format!("a coaster {} m round, up to {:.0} km/h", r.line.len(), r.fast * 3.6) } else { format!("a train on a beam {} m round", r.line.len()) });
     }
-    search.insert(0, format!("slides were looked for {searched} times from {} places and given up for want of a way out {}, a line {}, a landing {}, distance {}, hold {}; paths for want of an edge {}, length {}, fall {}, bend {}, air {}, feet {}", from.len(), why[0], why[1], why[2], why[3], why[4], why_walk[0], why_walk[1], why_walk[2], why_walk[3], why_walk[4], why_walk[6]));
+    search.insert(0, format!("slides were looked for {searched} times from {} places and given up for want of air {}, a way out {}, a line {}, a landing {}, distance {}, hold {}; paths for want of an edge {}, length {}, fall {}, bend {}, air {}, feet {}", from.len(), why[5], why[0], why[1], why[2], why[3], why[4], why_walk[0], why_walk[1], why_walk[2], why_walk[3], why_walk[4], why_walk[6]));
     let search = search.join("; ");
     let said = format!(
         "led by {said_first}: {} lagoons with {} islands, {} gardens up to {:.0} m high{}, {} pools to play in, {} towers, {} great rides, {} plants, {} huts, {} green beds, {} rings of sun beds, {} lifeguards who see {:.0} percent of the water{}{}",

@@ -1404,6 +1404,47 @@ fn escape(cells: &Vec<Cell>) -> Vec<(f64, V2)> {
 /// Half the length and half the width of a stair to the street.
 const OUT: (f64, f64) = (2.95, 1.3);
 
+/// The storey that a space is counted on.
+fn storey_of(z: f64) -> i64 {
+    (z * 100.0).round() as i64
+}
+
+/// The largest space on a storey that has fewer ways out than its people need.
+fn crowded(cells: &Vec<Cell>, tired: &Vec<usize>) -> Option<usize> {
+    let mut size: Vec<f64> = Vec::new();
+    for c in cells.iter() {
+        let mut a = 0.0;
+        if !matches!(c.way, Way::Passage | Way::Stair | Way::Chute | Way::Out) {
+            let mut y = c.b[1];
+            while y < c.b[3] {
+                let mut x = c.b[0];
+                while x < c.b[2] {
+                    if c.inside(p2(x, y)) > 0.0 {
+                        a += 1.0;
+                    }
+                    x += 1.0;
+                }
+                y += 1.0;
+            }
+        }
+        size.push(a);
+    }
+    let mut best: Option<(f64, usize)> = None;
+    for i in 0..cells.len() {
+        let on = storey_of(cells[i].z);
+        let all = (0..cells.len()).filter(|j| storey_of(cells[*j].z) == on);
+        let (mut people, mut outs) = (0.0, 0);
+        for j in all {
+            people += ceil(size[j] / 4.65);
+            outs += (cells[j].way == Way::Out || cells[j].street.is_some()) as usize;
+        }
+        if people > 0.0 && outs < crate::audit::exits_needed(people * 1.03) && tired.iter().filter(|t| **t == i).count() < 3 && best.map_or(true, |b| size[i] > b.0) {
+            best = Some((size[i], i));
+        }
+    }
+    best.map(|b| b.1)
+}
+
 /// Stairs to the street, set where the way out is longest, until nobody is
 /// farther from one than the code allows. Each has its shaft free all the
 /// way up.
@@ -1413,21 +1454,23 @@ fn ways_out(cells: &mut Vec<Cell>, half: f64, rng: &mut Rng) {
         let far = escape(cells);
         let mut worst = (0.0, 0);
         for i in 0..cells.len() {
-            if far[i].0 > worst.0 && !tired.contains(&i) && cells[i].way != Way::Out {
+            if far[i].0 > worst.0 && tired.iter().filter(|t| **t == i).count() < 3 && cells[i].way != Way::Out {
                 worst = (far[i].0, i);
             }
         }
-        // 76.2 m, less the thickness of a few walls.
-        if worst.0 < 73.0 {
+        // 76.2 m, less the thickness of a few walls. When nobody is too far
+        // away there may still be too few ways out for all who are on a floor.
+        let short = if worst.0 < 73.0 { crowded(cells, &tired) } else { None };
+        if worst.0 < 73.0 && short.is_none() {
             break;
         }
-        let i = worst.1;
-        let corner = far[i].1;
+        let i = short.unwrap_or(worst.1);
+        let corner = if short.is_some() { cells[i].world(cells[i].mid) } else { far[i].1 };
         let mut can: Vec<(f64, V2, V2, f64)> = Vec::new();
         if cells[i].ends.is_empty() {
-            for _ in 0..160 {
+            for _ in 0..260 {
                 let Some((at, n)) = rim(&cells[i].form, cells[i].b, rng) else { continue };
-                let z = if cells[i].galleries.is_empty() || rng.chance(0.5) { 0.0 } else { cells[i].galleries[rng.below(cells[i].galleries.len())] };
+                let z = if short.is_some() || cells[i].galleries.is_empty() || rng.chance(0.5) { 0.0 } else { cells[i].galleries[rng.below(cells[i].galleries.len())] };
                 if cells[i].takes(at, n, 1.1, z) {
                     can.push((paces(cells[i].world(at), corner), at, n, z));
                 }
@@ -3252,7 +3295,7 @@ fn stand(m: &mut Model, name: &str, at: V3, to: V2) {
 /// Builds the whole of it. Returns the height of its highest ceiling.
 pub fn build(m: &mut Model, floors: usize, size: f64, d: &Dials, rng: &mut Rng) -> f64 {
     let want = d.get("place.count", if floors > 0 { floors as f64 } else { 36.0 + rng.below(34) as f64 }) as usize;
-    let half = 90.0 * size + want as f64;
+    let half = 120.0 * size + want as f64;
     let g = grow(want.max(2), half, -d.get("place.deep", 60.0), d, rng);
     let mut cells = g.cells;
     m.lod = 0;
