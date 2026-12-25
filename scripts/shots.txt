@@ -1,12 +1,14 @@
 # Pictures drawn on every push to a parti branch. See shots.mjs.
 # name | hash of the design | share of the usual distance | slope | turn in degrees | room to stand in
-# One plain open body flume, judged first and hardest.
-b1|kind=water-slide&seed=1&width=60|0.80|0.28
-b2|kind=water-slide&seed=1&width=60|0.34|0.05|40
-b3|kind=water-slide&seed=1&width=60|0.26|0.03|195
-b4|kind=water-slide&seed=1&width=60|0.22|0.34|110
+# One plain open body flume, judged first and hardest. Close enough to see
+# the flange joints, the saddles and the lip, because that is where a
+# drawn slide and a built one part company.
+b1|kind=water-slide&seed=1&width=60|0.30|0.22
+b2|kind=water-slide&seed=1&width=60|0.11|0.03|40
+b3|kind=water-slide&seed=1&width=60|0.10|0.01|195
+b4|kind=water-slide&seed=1&width=60|0.09|0.16|110
 b5|kind=water-slide&seed=1&width=60|lookout
 # A tower of several, and other families.
-t1|kind=water-slide&seed=3&width=120|0.78|0.26|90
-t2|kind=water-slide&seed=5&width=150|0.72|0.22|210
-t3|kind=water-slide&seed=7&width=110|0.40|0.07|300
+t1|kind=water-slide&seed=3&width=120|0.26|0.20|90
+t2|kind=water-slide&seed=5&width=150|0.24|0.16|210
+t3|kind=water-slide&seed=7&width=110|0.12|0.05|300
