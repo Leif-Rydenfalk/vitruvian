@@ -1149,13 +1149,13 @@ pub fn march(
         // Whatever bank is chosen suits one speed. What is left over for
         // the riders who are not at that speed is the spread times the
         // curvature, and that is sideways force on them.
-        let spread = max(abs(vh2 - (vh2 + vl2) * 0.5), abs(vl2 - (vh2 + vl2) * 0.5));
+        let spread = abs(vh2 - vl * vl) * 0.5;
         let by_spread = lim.side * G / max(flat * spread, 1e-6);
         // An open shell only leans so far. Past that the bank simply is
         // not there, and asking the turn for more than the real bank can
         // hold is asking the rider to hold themselves in.
         let roll = if k.closed() { lim.bank } else { min(lim.bank, k.open - PI * 0.5 + 0.18) };
-        let by_roll = sin(roll) / max(cos(roll), 0.2) * G / max((vh2 + vl2) * 0.5, 1e-6);
+        let by_roll = sin(roll) / max(cos(roll), 0.2) * G / max((vh2 + vl * vl) * 0.5, 1e-6);
         let c_max = min(min(min(by_force, by_bank), min(by_spread, by_roll)), 1.0 / k.turn) * 0.92;
         // --- what the move wants --------------------------------------
         let w = ask(plan, which, done_in_move, k, c_max, gone, rng);
