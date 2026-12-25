@@ -1766,7 +1766,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
     // Everything has to be reachable. Rooms that no door and no stair can
     // bring anybody to are not built: a castle is not a set of sealed boxes.
     let mut links = Vec::new();
-    let mut left = 0;
+    let mut given_up = 0;
     for _ in 0..3 {
         let (l, got) = doors(&cells, &flights, &wards, hh);
         links = l;
@@ -1774,7 +1774,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
             break;
         }
         let keep: Vec<bool> = got.clone();
-        left += cells.iter().enumerate().filter(|(i, c)| !keep[*i] && c.name != TURRET).count();
+        given_up += cells.iter().enumerate().filter(|(i, c)| !keep[*i] && c.name != TURRET).count();
         let mut out: Vec<Cell> = Vec::new();
         for (i, c) in cells.iter().enumerate() {
             if keep[i] {
@@ -1913,7 +1913,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
     score += 0.004 * cells.len() as f64 * min(ask.wide, 200.0);
 
     Some(Plan {
-        tall: ask.tall, pick: pick.clone(), land, wards, towers, segs, cells, links, flights, gates, left,
+        tall: ask.tall, pick: pick.clone(), land, wards, towers, segs, cells, links, flights, gates, left: given_up,
         road: road_line, eras, hh, score, tried: 0, lost: [0; 8], tests, yard,
     })
 }
