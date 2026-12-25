@@ -17,6 +17,8 @@ jobs:
       - run: set -o pipefail && cargo run --release -p vitruvian --example skyline 200 2>&1 | tee out/variety.txt && cargo run --release -p vitruvian --example villas 1 41 skyscraper 2>&1 | tee out/skyscraper.txt && cargo run --release -p vitruvian --example villas 1 9 skyscraper-cluster 2>&1 | tee out/cluster.txt && cargo run --release -p vitruvian --example villas 1 7 skyscraper-known 2>&1 | tee out/known.txt
         shell: bash
       - if: always()
+        run: sudo apt-get install -y -qq librsvg2-bin >/dev/null 2>&1; rsvg-convert -w 2000 out/grey.svg -o out/grey.png || true
+      - if: always()
         uses: actions/upload-artifact@v4
         with: { name: plans, path: out }
   shots:

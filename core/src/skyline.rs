@@ -471,7 +471,7 @@ impl Job {
             Job::Garage => 3.3,
             Job::Metro => 4.6,
             Job::Retail => 5.2,
-            Job::Lobby => 7.6,
+            Job::Lobby => 12.0,
             Job::Office => 4.0,
             Job::SkyLobby => 7.2,
             Job::Refuge => 4.6,
@@ -522,9 +522,9 @@ pub struct Level {
 /// the ground that the fire service reaches, and no more than 50 m between
 /// any two. The stack therefore cannot be written out by hand: it has to be
 /// grown storey by storey, watching that height.
-pub fn stack(d: &Design, rng: &mut Rng) -> Vec<Level> {
+pub fn stack(d: &Design, rng: &mut Rng, deep: bool) -> Vec<Level> {
     let mut out: Vec<Level> = Vec::new();
-    let basements = 2;
+    let basements = if deep { 2 } else { 0 };
     let mut z = 0.0;
     for i in 0..basements {
         let job = if i == 0 { Job::Metro } else { Job::Garage };
@@ -554,7 +554,9 @@ pub fn stack(d: &Design, rng: &mut Rng) -> Vec<Level> {
     };
     let mut refuge_at = 0.0;
     let mut since_lobby = 0usize;
-    let tall = n as f64 * 4.0 > 100.0;
+    // Whether this is a high building at all is decided on the height it
+    // really reaches from the street, podium and all, not on floor count.
+    let tall = z + n as f64 * 3.2 > 100.0;
     let mut i = 0usize;
     while i < n {
         let plain = if i < office_to {
@@ -564,9 +566,14 @@ pub fn stack(d: &Design, rng: &mut Rng) -> Vec<Level> {
         } else {
             Job::Homes
         };
+        // A sky lobby where the lifts change over, which a tower needs once
+        // it is deeper than one bank of cars can serve.
+        let job = if n > 40 && since_lobby >= 34 && i + 3 < n { Job::SkyLobby } else { plain };
         // A refuge floor where the next storey would carry anybody more
-        // than fifty metres above the last place of refuge.
-        if tall && z + plain.rise() > refuge_at + 50.0 && i + 2 < n {
+        // than fifty metres above the last place of refuge. This is asked
+        // before the storey is placed, whatever that storey would be, so
+        // that no tall storey can carry the stack over the bound.
+        if tall && z + job.rise() > refuge_at + 50.0 && i + 2 < n {
             out.push(Level { job: Job::Refuge, z, h: Job::Refuge.rise() });
             refuge_at = z;
             z += Job::Refuge.rise();
@@ -574,22 +581,17 @@ pub fn stack(d: &Design, rng: &mut Rng) -> Vec<Level> {
             i += 1;
             continue;
         }
-        // A sky lobby where the lifts change over, which a tower needs once
-        // it is deeper than one bank of cars can serve.
-        if n > 40 && since_lobby >= 34 && i + 3 < n {
-            out.push(Level { job: Job::SkyLobby, z, h: Job::SkyLobby.rise() });
-            z += Job::SkyLobby.rise();
-            since_lobby = 0;
-            i += 1;
-            continue;
-        }
-        out.push(Level { job: plain, z, h: plain.rise() });
-        z += plain.rise();
-        since_lobby += 1;
+        out.push(Level { job, z, h: job.rise() });
+        z += job.rise();
+        since_lobby = if job == Job::SkyLobby { 0 } else { since_lobby + 1 };
         i += 1;
     }
     // An observatory where the plan has narrowed enough to be worth one.
     if n > 45 || rng.chance(0.3) {
+        if tall && z + Job::Observatory.rise() > refuge_at + 50.0 {
+            out.push(Level { job: Job::Refuge, z, h: Job::Refuge.rise() });
+            z += Job::Refuge.rise();
+        }
         out.push(Level { job: Job::Observatory, z, h: Job::Observatory.rise() });
     }
     out
@@ -688,6 +690,13 @@ pub fn clad(m: &mut Model, d: &Design, lo: &Vec<V2>, hi: &Vec<V2>, z0: f64, z1: 
     }
     if m.lod > 0 {
         return;
+    }
+    // The outside of the floor is a wall in the plan, glass most of the way.
+    // Without it the rooms of the storey would stand in the open air as far
+    // as any check on the plan can tell.
+    for i in 0..n {
+        let j = (i + 1) % n;
+        m.line(if i % 3 == 1 { 0 } else { 1 }, lo[i], lo[j], 0.12);
     }
     // Mullions, fins and the lit joint stand on the lower outline, which is
     // where the unit is fixed to the floor.
@@ -790,6 +799,7 @@ pub fn bones(m: &mut Model, sh: &Shape, core: &Core, sw: &Switches, zones: &Vec<
                 let i = ((ang + sh.turn(t)) / TAU * 48.0 + 480.0) as usize % 48;
                 let q = ring[i];
                 if s > 0 {
+                    m.storey = max(0.0, lerp(0.0, m.storeys.len() as f64 - 1.0, t)) as i32;
                     let w = lerp(2.0, 1.1, t);
                     let w = if d.bone == 4 || d.bone == 5 { w * 0.45 } else { w };
                     m.bar(Mat::Concrete, p3(was.x, was.y, lerp(0.0, top, (s - 1) as f64 / steps as f64)), p3(q.x, q.y, lerp(0.0, top, t)), w, w);
@@ -859,7 +869,7 @@ fn loop_of(r: &Vec<V2>, z: f64, k: f64, lift: f64) -> Vec<V3> {
 /// them is a hat dropped on a box.
 pub fn crown(m: &mut Model, sh: &Shape, core: &Core, rng: &mut Rng) -> f64 {
     let d = &sh.d;
-    let top = sh.top;
+    let top = sh.top - 0.3;
     let ring = sh.ring(1.0, 40);
     let n = ring.len();
     let wide = d.half * sh.wide(1.0);
@@ -1261,6 +1271,13 @@ pub fn foot(m: &mut Model, sh: &Shape, lift: f64, rng: &mut Rng) {
                 let z = i as f64 * 0.6;
                 m.prism(Mat::Paving, &r, z - 0.7, z);
                 m.cap(Mat::Paving, &r, z, true);
+                if i > 0 {
+                    m.el(Kind::Railing, "terrace rail");
+                    for j in 0..r.len() {
+                        m.rail(Mat::Titanium, r[j], r[(j + 1) % r.len()], z, 1.1, 1.5);
+                    }
+                    m.el(Kind::Footing, "terrace");
+                }
             }
             if m.lod == 0 {
                 m.el(Kind::Tree, "terrace trees");
@@ -1480,6 +1497,16 @@ pub fn shaft_extra(m: &mut Model, sh: &Shape, lift: f64, rng: &mut Rng) {
 
 // ---------------------------------------------------------------- the floors
 
+/// A storey taller than one flight may rise gets a landing in the middle
+/// and a flight each side of it, so that no flight rises past the bound.
+fn flights(m: &mut Model, x: f64, y: f64, z: f64, h: f64, w: f64) {
+    let runs = max(1.0, ceil(h / 6.9)) as usize;
+    let each = h / runs as f64;
+    for i in 0..runs {
+        m.exit_stair(x, y, z + each * i as f64, each, w, false);
+    }
+}
+
 /// The part of a wall thickness that grows outwards as the core thickens
 /// downwards, so that the shafts inside keep their size all the way.
 fn core_wall(floors: usize, f: usize) -> (f64, f64) {
@@ -1511,8 +1538,11 @@ fn core_floor(m: &mut Model, c: &Core, z: f64, h: f64, clear: f64, floors: usize
     let gate = vec![door(c.shaft + c.pass / 2.0, 1.2, 2.15), door(c.cw - c.shaft - c.pass / 2.0, 1.2, 2.15)];
     m.wall(Kind::Wall, Mat::Interior, p2(kx0, ky0 - grow), p2(kx1, ky0 - grow), z, clear + 0.1, t, &gate);
     m.wall(Kind::Wall, Mat::Interior, p2(kx1, ky1 + grow), p2(kx0, ky1 + grow), z, clear + 0.1, t, &gate);
-    m.wall(Kind::Wall, Mat::Interior, p2(kx1 + grow, ky0), p2(kx1 + grow, ky1), z, clear + 0.1, t, &[]);
-    m.wall(Kind::Wall, Mat::Interior, p2(kx0 - grow, ky1), p2(kx0 - grow, ky0), z, clear + 0.1, t, &[]);
+    // The hall is reached from all four sides, which is what keeps the
+    // walk to a stair short on a wide floor.
+    let side = vec![door(c.cd / 2.0 + c.shaft, 1.2, 2.15)];
+    m.wall(Kind::Wall, Mat::Interior, p2(kx1 + grow, ky0), p2(kx1 + grow, ky1), z, clear + 0.1, t, &side);
+    m.wall(Kind::Wall, Mat::Interior, p2(kx0 - grow, ky1), p2(kx0 - grow, ky0), z, clear + 0.1, t, &side);
     // Toilets in the bay behind the lifts, on both sides of the hall.
     let mut toilets = Vec::new();
     let ty = ky1 - BAY;
@@ -1536,8 +1566,8 @@ fn core_floor(m: &mut Model, c: &Core, z: f64, h: f64, clear: f64, floors: usize
     m.wall(Kind::Partition, Mat::Partition, p2(kx0 + c.shaft + thin, ky0), p2(kx0 + c.shaft + thin, ky1), z, clear, t2, &sd);
     m.wall(Kind::Partition, Mat::Partition, p2(kx1 - c.shaft - thin, ky0), p2(kx1 - c.shaft - thin, ky1), z, clear, t2, &sd);
     if more {
-        m.exit_stair(kx0 + 0.15, ky0 + 0.15, z, h, c.sw, false);
-        m.exit_stair(kx1 - c.shaft + 0.1, ky0 + 0.15, z, h, c.sw, false);
+        flights(m, kx0 + 0.15, ky0 + 0.15, z, h, c.sw);
+        flights(m, kx1 - c.shaft + 0.1, ky0 + 0.15, z, h, c.sw);
     }
     // The cars. A tall tower zones them: each bank serves its own run of
     // storeys, so only the banks that pass this floor are drawn with cars.
@@ -1572,6 +1602,10 @@ fn office_floor(m: &mut Model, c: &Core, hall: usize, ex: f64, ey: f64, z: f64, 
     let name = if job == Job::Office { "open office" } else { job.name() };
     // Square metres to one person: the business figure of 150 square feet.
     let load = 13.94;
+    let wide = ex - kx1 > 2.6 && ey - ky1 > 2.6;
+    if !wide {
+        return;
+    }
     let n = m.space(name, -ex, ky1, ex, ey, clear, load, true);
     let s = m.space(name, -ex, -ey, ex, ky0, clear, load, true);
     let e = m.space(name, kx1, ky0, ex, ky1, clear, load, true);
@@ -1595,6 +1629,8 @@ fn office_floor(m: &mut Model, c: &Core, hall: usize, ex: f64, ey: f64, z: f64, 
         m.link(n, hall, px, ky1, 1.2);
         m.link(s, hall, px, ky0, 1.2);
     }
+    m.link(e, hall, kx1, 0.0, 1.2);
+    m.link(w, hall, kx0, 0.0, 1.2);
     m.check("lease.span", ey - ky1, 12.8, true);
     if m.lod > 0 || m.triangles() > 1_600_000 {
         return;
@@ -1624,9 +1660,9 @@ fn refuge_floor(m: &mut Model, c: &Core, hall: usize, ex: f64, ey: f64, z: f64, 
     let p = m.space("plant room", -ex, ky1, ex, ey, clear, 0.0, false);
     let e = m.space("plant room", kx1, ky0, ex, ky1, clear, 0.0, false);
     let w = m.space("refuge area", -ex, ky0, kx0, ky1, clear, 0.0, false);
-    m.link(r, w, (kx0 - ex) / 2.0, ky0, 1.8);
-    m.link(p, e, (kx1 + ex) / 2.0, ky1, 1.8);
-    m.link(r, e, (kx1 + ex) / 2.0, ky0, 1.8);
+    m.link(r, w, (kx0 - ex) / 2.0, ky0, ex - kx1);
+    m.link(p, e, (kx1 + ex) / 2.0, ky1, ex - kx1);
+    m.link(r, e, (kx1 + ex) / 2.0, ky0, ex - kx1);
     m.line(4, p2(-ex, ky0), p2(kx0, ky0), 0.0);
     m.line(4, p2(kx1, ky0), p2(ex, ky0), 0.0);
     m.line(4, p2(kx1, ky1), p2(ex, ky1), 0.0);
@@ -1634,6 +1670,9 @@ fn refuge_floor(m: &mut Model, c: &Core, hall: usize, ex: f64, ey: f64, z: f64, 
     m.link(r, hall, pa, ky0, 1.2);
     m.link(p, hall, pb, ky1, 1.2);
     if m.lod > 0 {
+        return;
+    }
+    if ey < ky1 + 4.4 {
         return;
     }
     m.el(Kind::Furniture, "plant");
@@ -1677,6 +1716,8 @@ fn hall_floor(m: &mut Model, c: &Core, hall: usize, ex: f64, ey: f64, z: f64, cl
     let (pa, pb) = (kx0 + c.shaft + c.pass / 2.0, kx1 - c.shaft - c.pass / 2.0);
     m.link(big, hall, pa, ky0, 1.2);
     m.link(n, hall, pb, ky1, 1.2);
+    m.link(e, hall, kx1, 0.0, 1.2);
+    m.link(w, hall, kx0, 0.0, 1.2);
     if m.lod > 0 {
         return big;
     }
@@ -1712,7 +1753,30 @@ fn corner_stairs(m: &mut Model, c: &Core, zone: usize, ex: f64, ey: f64, z: f64,
         m.wall(Kind::Partition, Mat::Interior, p2(side, -ey), p2(side, -ey + c.cd1), z, clear, 0.2, &[door(0.8, 1.0, 2.1)]);
         m.wall(Kind::Partition, Mat::Interior, p2(other, -ey), p2(other, -ey + c.cd1), z, clear, 0.2, &[]);
         if more {
-            m.exit_stair(x + 0.13, -ey + 0.15, z, h, c.sw, false);
+            flights(m, x + 0.13, -ey + 0.15, z, h, c.sw);
+        }
+    }
+}
+
+/// Two more stairs at the ends of the south band, their doors on the
+/// corridor that runs the whole width there. The shops in that band are
+/// pulled in from the ends to leave room, so nothing overlaps.
+fn band_stairs(m: &mut Model, c: &Core, zone: usize, ex: f64, cy: f64, k: f64, z: f64, h: f64, clear: f64, more: bool) {
+    let y1 = -cy - k;
+    let y0 = y1 - c.cd1;
+    for (name, x) in [("exit stair C", -ex + 0.6), ("exit stair D", ex - 0.6 - c.shaft)] {
+        let s = m.space(name, x, y0, x + c.shaft, y1, clear, 0.0, false);
+        m.spaces[s].exit = true;
+        way(m, zone, s, x + c.shaft / 2.0, y1, 1.0);
+        if m.lod > 0 {
+            continue;
+        }
+        m.wall(Kind::Partition, Mat::Interior, p2(x, y1), p2(x + c.shaft, y1), z, clear, 0.2, &[door(c.shaft / 2.0, 1.0, 2.1)]);
+        m.wall(Kind::Partition, Mat::Interior, p2(x, y0), p2(x + c.shaft, y0), z, clear, 0.2, &[]);
+        m.wall(Kind::Partition, Mat::Interior, p2(x, y0), p2(x, y1), z, clear, 0.2, &[]);
+        m.wall(Kind::Partition, Mat::Interior, p2(x + c.shaft, y0), p2(x + c.shaft, y1), z, clear, 0.2, &[]);
+        if more {
+            flights(m, x + 0.13, y0 + 0.15, z, h, c.sw);
         }
     }
 }
@@ -1735,6 +1799,8 @@ fn ring_corridor(m: &mut Model, c: &Core, hall: usize, ex: f64, z: f64, clear: f
     let (pa, pb) = (-cx + c.shaft + c.pass / 2.0, cx - c.shaft - c.pass / 2.0);
     way(m, s, hall, pa, -cy, 1.2);
     way(m, n, hall, pb, cy, 1.2);
+    way(m, e, hall, cx, 0.0, 1.2);
+    way(m, w, hall, -cx, 0.0, 1.2);
     m.check("corridor.width", k, 1.118, false);
     if m.lod == 0 {
         m.el(Kind::Slab, "corridor floor");
@@ -1895,8 +1961,9 @@ fn retail_floor(m: &mut Model, c: &Core, hall: usize, ex: f64, ey: f64, z: f64, 
     m.spaces[ring[1]].name = "mall".to_string();
     m.spaces[ring[2]].name = "mall".to_string();
     m.spaces[ring[3]].name = "mall".to_string();
+    let pull = c.shaft + 1.2;
     let bands: [(f64, f64, f64, f64, usize, u8); 4] = [
-        (-ex, ex, ey - cy - k, -cy - k, ring[0], 2),
+        (-ex + pull, ex - pull, ey - cy - k, -cy - k, ring[0], 2),
         (-ex, ex, ey - cy - k, cy + k, ring[1], 0),
         (-cy, cy, ex - cx - k, -cx - k, ring[2], 1),
         (-cy, cy, ex - cx - k, cx + k, ring[3], 3),
@@ -1936,6 +2003,7 @@ fn retail_floor(m: &mut Model, c: &Core, hall: usize, ex: f64, ey: f64, z: f64, 
             m.frame = was;
         }
     }
+    band_stairs(m, c, ring[0], ex, cy, k, z, 5.2, clear, m.lod == 0);
 }
 
 /// Parking below ground: bays either side of an aisle, with the ramp that
@@ -1953,9 +2021,12 @@ fn garage_floor(m: &mut Model, c: &Core, hall: usize, ex: f64, ey: f64, z: f64, 
     let (pa, pb) = (-cx + c.shaft + c.pass / 2.0, cx - c.shaft - c.pass / 2.0);
     m.link(a, hall, pa, -cy, 1.2);
     m.link(b, hall, pb, cy, 1.2);
+    m.link(e, hall, cx, 0.0, 1.2);
+    m.link(w, hall, -cx, 0.0, 1.2);
     if let Some((rx, ry)) = ramp {
-        // The way a car comes in: from the ramp at the edge of the plate.
-        m.link(a, OUTSIDE, rx, ry, 6.0);
+        // The way a car comes in. It is a ramp, not a door, so it is noted
+        // as a place on the edge rather than as an opening in a wall.
+        m.spot("parking ramp", p2(rx, ry), p2(0.0, -1.0));
     }
     if m.lod > 0 {
         return;
@@ -1986,6 +2057,8 @@ fn metro_floor(m: &mut Model, c: &Core, hall: usize, ex: f64, ey: f64, z: f64, c
     let (pa, pb) = (-cx + c.shaft + c.pass / 2.0, cx - c.shaft - c.pass / 2.0);
     m.link(a, hall, pa, -cy, 1.2);
     m.link(b, hall, pb, cy, 1.2);
+    m.link(e, hall, cx, 0.0, 1.2);
+    m.link(w, hall, -cx, 0.0, 1.2);
     if m.lod > 0 {
         return;
     }
@@ -2027,16 +2100,27 @@ pub fn podium_ring(half: f64, aspect: f64, n: usize) -> Vec<V2> {
 
 /// Raise one tower: the stack, the core, every floor with what is in it,
 /// the skin, the structure, the crown and the foot.
-pub fn raise(m: &mut Model, d: Design, look: Look, rng: &mut Rng, first: bool) -> Made {
+pub fn raise(m: &mut Model, d: Design, look: Look, rng: &mut Rng, first: bool, deep: bool) -> Made {
     let mut d = d;
-    let levels = stack(&d, rng);
+    let levels = stack(&d, rng, deep);
     // The plate must hold the core and a lease depth that daylight reaches
     // across, so the core decides how wide the tower is, not the wish.
     let rough = 3.35 * d.half * d.half * d.k[K_ASPECT];
-    let core = core_for(d.floors, d.half, d.k[K_ASPECT], rough);
+    let mut core = core_for(d.floors, d.half, d.k[K_ASPECT], rough);
     let span = if d.stack == 3 { 11.4 } else { 12.2 };
     d.half = max(d.half, core.cw / 2.0 + span + 1.4);
     let aspect = d.k[K_ASPECT];
+    // No room may be deeper from the core to the glass than daylight and a
+    // lease plan allow. A plate wider than that gives its extra depth to
+    // the core, which is what a supertall does: more lifts, more plant and
+    // more risers, all in the middle, and the floor round it stays usable.
+    {
+        let probe = Shape { d: d.clone(), levels: Vec::new(), top: 1.0 };
+        let ring0 = probe.ring(0.0, 48);
+        let q = boxed(&ring0, p2(0.0, 0.0), aspect, 0.35);
+        core.cw = max(core.cw, 2.0 * (q.x - span));
+        core.cd = max(core.cd, 2.0 * (q.y - span));
+    }
     let mut sh = Shape { d: d.clone(), levels: Vec::new(), top: 0.0 };
     let mut above: Vec<(usize, Level)> = Vec::new();
     for (i, l) in levels.iter().enumerate() {
@@ -2072,6 +2156,7 @@ pub fn raise(m: &mut Model, d: Design, look: Look, rng: &mut Rng, first: bool) -
                 if sw.double_deck { "double deck lifts" } else { "single deck lifts" }
             ),
         );
+        m.fact("Lobby glass", format!("{} m tall", Job::Lobby.rise() as i64));
         m.check("lift.area", gross / max(core.lifts as f64, 1.0), 4181.0, true);
         m.check("tower.core", core.cw * core.cd / max(rough, 1.0), 0.38, true);
         m.check("tower.slender", sw.slender, 13.0, true);
@@ -2124,9 +2209,11 @@ pub fn raise(m: &mut Model, d: Design, look: Look, rng: &mut Rng, first: bool) -
             ring_deck(m, if below { Mat::Concrete } else { Mat::FloorStone }, &outer, [-core.cw / 2.0, -core.cd / 2.0, core.cw / 2.0, core.cd / 2.0], l.z - 0.3, l.z);
             let (kx0, ky0) = (-core.cw / 2.0, -core.cd / 2.0);
             let (kx1, ky1) = (core.cw / 2.0, core.cd / 2.0);
+            // A stair shaft is open the whole way: the stair lays its own
+            // landings, and a slab across it would stand over the treads.
             let mut holes = vec![
-                [kx0 + 0.1, ky0 + 1.35, kx0 + core.shaft - 0.1, ky0 + 6.0],
-                [kx1 - core.shaft + 0.1, ky0 + 1.35, kx1 - 0.1, ky0 + 6.0],
+                [kx0 + 0.1, ky0 + 1.45, kx0 + core.shaft - 0.1, ky0 + core.cd1 - 0.1],
+                [kx1 - core.shaft + 0.1, ky0 + 1.45, kx1 - 0.1, ky0 + core.cd1 - 0.1],
             ];
             for g in 0..core.gy {
                 let cy = ky0 + (g as f64 + 0.5) * core.cd1;
@@ -2391,6 +2478,10 @@ pub fn around(m: &mut Model, made: &Made, d: &Design, rng: &mut Rng) {
     m.steps(Mat::Granite, mx - 3.0, mx + 3.0, -lot * 0.2, 0.0, -0.17, 0.30, (drop / 0.17) as usize);
     m.el(Kind::Roof, "metro canopy");
     m.cube(Mat::Glass, mx - 3.6, -lot * 0.2 - 1.2, 3.2, mx + 3.6, -lot * 0.2 + 2.0, 3.32);
+    m.el(Kind::Column, "canopy post");
+    for cx in [mx - 3.4, mx + 3.4] {
+        m.cube(Mat::Steel, cx - 0.09, -lot * 0.2 + 1.7, 0.0, cx + 0.09, -lot * 0.2 + 1.9, 3.2);
+    }
     m.el(Kind::Railing, "metro rail");
     for x in [mx - 3.2, mx + 3.2] {
         m.rail(Mat::Steel, p2(x, -lot * 0.2), p2(x, -lot * 0.2 + 10.0), 0.0, 1.1, 1.5);
@@ -2641,7 +2732,7 @@ pub fn build(m: &mut Model, floors: usize, wide: f64, seed: u64) -> f64 {
         d = like(1 + (seed as usize / 7) % 5, &mut rng);
     }
     let look = Look::Modern;
-    let made = raise(m, d.clone(), look, &mut rng, true);
+    let made = raise(m, d.clone(), look, &mut rng, true, true);
     around(m, &made, &d, &mut rng);
     wanted(m, &made, &d);
     made.head
@@ -2652,7 +2743,7 @@ pub fn build_known(m: &mut Model, which: usize) -> f64 {
     let mut rng = Rng::new(0x9e37_79b9_7f4a_7c15 ^ which as u64);
     let d = after(which, &mut rng);
     let look = Look::Modern;
-    let made = raise(m, d.clone(), look, &mut rng, true);
+    let made = raise(m, d.clone(), look, &mut rng, true, true);
     around(m, &made, &d, &mut rng);
     wanted(m, &made, &d);
     m.fact("After", STAND[which % STAND.len()].name.to_string());
@@ -2663,7 +2754,9 @@ pub fn build_known(m: &mut Model, which: usize) -> f64 {
 pub fn build_cluster(m: &mut Model, floors: usize, wide: f64, seed: u64) -> f64 {
     let mut rng = Rng::new(seed ^ 0x7f4a_7c15_1a7d_0e51);
     let n = 2 + rng.below(4);
-    let spread = wide * 2.6 + 26.0;
+    // Far enough apart that no two podiums stand in the same place, which
+    // they would read as one building if they did.
+    let spread = wide * 4.4 + 30.0;
     let mut heads: Vec<(V2, f64, f64)> = Vec::new();
     let home = m.frame;
     let mut head: f64 = 0.0;
@@ -2686,9 +2779,11 @@ pub fn build_cluster(m: &mut Model, floors: usize, wide: f64, seed: u64) -> f64 
         let wish = wide * rng.range(0.78, 1.05);
         let mut d = Design::pick(&mut rng, max(12.0, tall as f64) as usize, wish);
         // One podium under them all: only the first tower draws it.
-        d.k[K_PODIUM] = if i == 0 { max(d.k[K_PODIUM], 3.0) } else { 2.0 };
+        // Only the first tower digs down and carries the mall: the rest
+        // stand on the same deck with a lobby of their own.
+        d.k[K_PODIUM] = if i == 0 { max(d.k[K_PODIUM], 3.0) } else { 1.0 };
         m.place(x, y, 0.0, rng.range(0.0, TAU));
-        let made = raise(m, d.clone(), Look::Modern, &mut rng, i == 0);
+        let made = raise(m, d.clone(), Look::Modern, &mut rng, i == 0, i == 0);
         m.frame = home;
         head = max(head, made.head);
         widest = max(widest, made.podium);

@@ -102,4 +102,60 @@ fn main() {
         + curves.iter().filter(|q| **q == 0).count();
     println!("--- families never drawn: {}", empty);
     println!("--- twins: {}", twins);
+    grey(24);
+}
+
+/// The grey test: twenty four towers side by side in one grey, as the
+/// shape a person would see from the street. If two look alike, the rules
+/// have no variety in them yet.
+fn grey(n: usize) {
+    let (cell_w, cell_h) = (210.0, 430.0);
+    let cols = 6;
+    let rows = (n + cols - 1) / cols;
+    let mut svg = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"{}\" viewBox=\"0 0 {} {}\"><rect width=\"100%\" height=\"100%\" fill=\"#f2f1ee\"/>",
+        cols as f64 * cell_w, rows as f64 * cell_h, cols as f64 * cell_w, rows as f64 * cell_h
+    );
+    for i in 0..n {
+        let mut rng = Rng::new(i as u64 ^ 0x5b17_0e51_c0de_1a7d);
+        let d = Design::pick(&mut rng, 30 + i * 4, 22.0 + (i % 11) as f64 * 2.0);
+        let sh = Shape { d: d.clone(), levels: Vec::new(), top: 1.0 };
+        let steps = 90;
+        let mut left = String::new();
+        let mut right = String::new();
+        // The silhouette: how far the plate reaches each way at each height.
+        let mut most: f64 = 1.0;
+        let mut pts: Vec<(f64, f64, f64)> = Vec::new();
+        for q in 0..=steps {
+            let t = q as f64 / steps as f64;
+            let ring = sh.ring(t, 40);
+            let (mut lo, mut hi) = (0.0f64, 0.0f64);
+            for p in ring.iter() {
+                lo = min(lo, p.x);
+                hi = max(hi, p.x);
+            }
+            most = max(most, max(hi, -lo));
+            pts.push((t, lo, hi));
+        }
+        let (ox, oy) = ((i % cols) as f64 * cell_w + cell_w / 2.0, (i / cols) as f64 * cell_h + cell_h - 40.0);
+        let sx = cell_w * 0.40 / most;
+        let sy = cell_h - 70.0;
+        for (t, lo, hi) in pts.iter() {
+            left = format!("{} {},{}", left, ox + lo * sx, oy - t * sy);
+            right = format!("{},{} {}", ox + hi * sx, oy - t * sy, right);
+        }
+        svg = format!(
+            "{}<polygon points=\"{}{}\" fill=\"#8e8d88\" stroke=\"#55544f\" stroke-width=\"0.7\"/>",
+            svg, left, right
+        );
+        svg = format!(
+            "{}<text x=\"{}\" y=\"{}\" font-family=\"sans-serif\" font-size=\"9\" text-anchor=\"middle\" fill=\"#55544f\">{} {} {}</text>",
+            svg, ox, oy + 14.0, PLANS[d.plan], CURVES[d.curve], CROWNS[d.crown]
+        );
+    }
+    svg = format!("{}</svg>", svg);
+    let _ = std::fs::create_dir_all("out");
+    if std::fs::write("out/grey.svg", svg).is_ok() {
+        println!("grey sheet: out/grey.svg, {} towers", n);
+    }
 }
