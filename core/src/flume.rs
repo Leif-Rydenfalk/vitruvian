@@ -1129,12 +1129,19 @@ pub fn march(
         // overshoot of half a metre a second is the difference between a
         // line that is legal and one that is thrown away.
         //
+        // The speed is brought to where it should be over a few metres, not
+        // over one. Asking for it in a single step fights the rate the
+        // slope is allowed to change at, and the slope then saws up and
+        // down from step to step. A saw is a vertical curvature, a vertical
+        // curvature is force on the rider, and that is enough to throw away
+        // every line the search makes.
+        let reach = 4.0 * step;
         // Steep enough that the light rider is still moving at the far end.
-        let need = (floor * floor * 1.3 - vl2) / (2.0 * step);
-        let lo = (k.mu * force_l + drag_l * vl2 + limit(need, -2.2, 7.0)) / G;
+        let need = (floor * floor * 1.3 - vl2) / (2.0 * reach);
+        let lo = (k.mu * force_l + drag_l * vl2 + limit(need, -2.2, 5.0)) / G;
         // Shallow enough that the heavy rider has not passed the ceiling.
-        let head = (cap * cap - vh2) / (2.0 * step);
-        let hi = (k.mu * force_h + drag_h * vh2 + limit(head, -7.0, 2.4)) / G;
+        let head = (cap * cap - vh2) / (2.0 * reach);
+        let hi = (k.mu * force_h + drag_h * vh2 + limit(head, -5.0, 2.4)) / G;
         let mut want_s = match w.slope {
             Some(q) => max(q, min(lo, hi)),
             None => lerp(min(lo, hi), max(lo, hi), 0.55),
@@ -1164,10 +1171,13 @@ pub fn march(
         let spare_up = max(lim.force * G * 0.92 - G * flat, 0.5);
         let ds_now = min(ds, spare_up / max(vh2, 1.0) * step);
         let s_was = s;
+        let want_s = lerp(s, want_s, 0.40);
         s = limit(limit(want_s, -0.16, roof_s), s - ds_now * 1.8, s + ds_now);
         let kv = (s - s_was) / step;
         let flat_now = root(max(1.0 - s * s, 0.0));
-        let n_need = G * flat_now + kv * vh2;
+        // Flattening out is a dip, and a dip presses the rider into the
+        // shell: whichever way the line bends vertically, take the cost.
+        let n_need = G * flat_now + abs(kv) * vh2;
         let roof_f = lim.force * G * 0.94;
         let room = root(max(roof_f * roof_f - n_need * n_need, 0.0));
         c = limit(c, -room / max(flat_now * vh2, 1e-6), room / max(flat_now * vh2, 1e-6));
@@ -1391,6 +1401,26 @@ pub struct Tally {
     /// 0 drop wrong, 1 too short or long, 2 clash with something else,
     /// 3 crosses itself, 4 off the ground, and 5 to 11 the rider faults.
     pub lost: [usize; 12],
+    /// The nearest miss: the worst numbers of a line that was thrown away,
+    /// and how far down it they happened, so the search can say not only
+    /// that it failed but by how much.
+    pub near_force: f64,
+    pub near_speed: f64,
+    pub near_side: f64,
+    pub near_at: f64,
+    pub near_long: f64,
+}
+
+impl Tally {
+    /// What the nearest miss looked like, in words.
+    pub fn miss(&self) -> String {
+        format!("nearest miss: {} g, {} m/s, {} g sideways, {} of the way down a line of {} m",
+            (self.near_force * 100.0).floor() / 100.0,
+            (self.near_speed * 10.0).floor() / 10.0,
+            (self.near_side * 100.0).floor() / 100.0,
+            (self.near_at * 100.0).floor() / 100.0,
+            self.near_long as i64)
+    }
 }
 
 pub fn why(i: usize) -> &'static str {
@@ -1458,6 +1488,14 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
         if !light.ok || !heavy.ok {
             let bad = if !heavy.ok { heavy.fault } else { light.fault };
             t.lost[5 + few(bad as usize, 6)] += 1;
+            let worse = if !heavy.ok { &heavy } else { &light };
+            if worse.peak > t.near_force {
+                t.near_force = worse.peak;
+                t.near_speed = worse.top;
+                t.near_side = worse.peak_side;
+                t.near_at = worse.at;
+                t.near_long = long;
+            }
             continue;
         }
         if matches!(k.ending, Ending::Trough) && heavy.end > 3.2 {
@@ -2267,6 +2305,53 @@ impl Masts {
                 // bolted under a joint, with two short legs onto the arm.
                 saddle(m, a, lk);
                 let _ = many_arms;
+            }
+            // Where the arm reaches far for the height it stands at, a
+            // cantilever is the wrong answer and everybody builds an A
+            // frame instead: a raking leg from under the shell down to its
+            // own pad, so the arm is propped rather than bent.
+            if p.arms.len() == 1 {
+                let a = p.arms[0];
+                let span = len(p3(a.to.x - p.at.x, a.to.y - p.at.y, 0.0));
+                if span > max(high * 0.42, 1.6) {
+                    let under = a.to.z - a.rad - SKIN - 0.02;
+                    // The leg lands past the shell, leaning the other way
+                    // from the mast, which is what makes the frame stiff.
+                    let out = 0.55 + (under - p.foot) * 0.30;
+                    let toe = p2(a.to.x + (a.to.x - p.at.x) / max(span, 0.1) * out,
+                                 a.to.y + (a.to.y - p.at.y) / max(span, 0.1) * out);
+                    let (ld, _) = column_size(a.load * 0.6, under - p.foot);
+                    m.el(Kind::Column, "raking leg");
+                    pipe(m, lk.frame, p3(toe.x, toe.y, p.foot + 0.1), p3(a.to.x, a.to.y, under), ld * 0.5);
+                    m.el(Kind::Footing, "raking leg footing");
+                    let (lb, ldeep) = footing_size(a.load * 0.6, a.load * 0.2);
+                    m.cube(Mat::Concrete, toe.x - lb * 0.5, toe.y - lb * 0.5, p.foot - ldeep,
+                           toe.x + lb * 0.5, toe.y + lb * 0.5, p.foot + 0.09);
+                    claim.block(p3(toe.x - 0.4, toe.y - 0.4, p.foot), p3(toe.x + 0.4, toe.y + 0.4, under), who);
+                }
+            }
+            // A mast that carries more than one arm gets a head across it,
+            // so the arms spring from the head and not from the shaft: a T
+            // where they face the same way, a Y where they splay.
+            if p.arms.len() > 1 {
+                let mut lo: f64 = 1.0e9;
+                let mut hi: f64 = -1.0e9;
+                for a in p.arms.iter() {
+                    let u = a.to.z - a.rad - SKIN - 0.02;
+                    lo = min(lo, u);
+                    hi = max(hi, u);
+                }
+                if hi - lo < 1.4 {
+                    m.el(Kind::Beam, "mast head");
+                    let a0 = p.arms[0];
+                    let a1 = p.arms[p.arms.len() - 1];
+                    let d0 = unit(p3(a0.to.x - p.at.x, a0.to.y - p.at.y, 0.0));
+                    let d1 = unit(p3(a1.to.x - p.at.x, a1.to.y - p.at.y, 0.0));
+                    let z = (lo + hi) * 0.5;
+                    pipe(m, lk.frame,
+                         p3(p.at.x + d0.x * 0.55, p.at.y + d0.y * 0.55, z),
+                         p3(p.at.x + d1.x * 0.55, p.at.y + d1.y * 0.55, z), d * 0.40);
+                }
             }
             // A tall mast on its own is tied back: two ties down to a small
             // pad, in the plane across the line, which is how they stand.
@@ -3360,6 +3445,7 @@ mod tests {
                 out.push_str(&format!("{}x {} / ", t.lost[i], why(i)));
             }
         }
+        out.push_str(&t.miss());
         out
     }
 
