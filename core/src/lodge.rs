@@ -425,7 +425,7 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
             cells.push(Cell { r, f, name: "", id: 0, ways: Vec::new(), at: (0, 0, 0) });
         }
         // The first purpose of the floor goes to the largest room with enough
-        // daylight, if one is not much smaller than the largest of all. After
+        // daylight, and to none where the walls let in too little. After
         // that the rooms take the list by size, and what people live in is
         // passed over where the wall lets in too little light: a store or a
         // pantry goes there, as in any house with thick walls.
@@ -451,10 +451,9 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
                 b -= 1;
             }
         }
-        let most = size(&cells[order[0]]);
         let mut lead = 0;
         for (x, i) in order.iter().enumerate() {
-            if fit(&cells[*i]) && size(&cells[*i]) > most * 0.6 {
+            if fit(&cells[*i]) {
                 lead = x;
                 break;
             }
@@ -463,7 +462,7 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
         order.insert(0, i);
         let mut used = vec![0usize; list.len()];
         for (x, i) in order.iter().enumerate() {
-            let light = x == 0 || fit(&cells[*i]);
+            let light = x == 0 && use_ == Use::Chapel || fit(&cells[*i]);
             // The purpose used least so far, the earliest on the list first.
             let mut best = (usize::MAX, 0);
             for (y, name) in list.iter().enumerate() {

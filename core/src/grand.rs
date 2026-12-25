@@ -397,8 +397,11 @@ fn walls(m: &mut Model, a: &Axes, s: &Skin, fire: Option<(usize, usize)>) {
             if a.air[side] && !a.blocked(side, u, w / 2.0) {
                 // A tall coloured light, high enough to clear the furniture.
                 gothic::tracery_window(m, &kit, &inner, l.l - u, w, sill, spring, r, 0.08, if w > 1.5 { 3 } else { 2 }, 1, 4);
+            } else if (i + side / 2) % 2 == 0 && b > 2.0 {
+                // No daylight on this side: a great painting in a gilt frame.
+                painting(m, s, &inner, l.l - u, min(b * 0.62, 3.4), sill - 0.15, min(head, sill + 3.4), i + side * 5);
             } else {
-                // No daylight on this side: a blind arch with a figure in it.
+                // Or a blind arch with a figure in it.
                 m.el(Kind::Ornament, "niche");
                 let nw = min(w, 1.5);
                 let nr = if s.round { nw / 2.0 } else { nw * 1.05 };
@@ -434,6 +437,40 @@ fn walls(m: &mut Model, a: &Axes, s: &Skin, fire: Option<(usize, usize)>) {
                 gothic::rib(m, s.trim, &along(l.flat(l.l, 0.0), l.flat(0.0, 0.0)), l.l - c - pw / 2.0, l.l - c + pw / 2.0, sill - 1.1, if s.round { pw / 2.0 } else { pw }, 0.09, 0.06, 6);
             }
         }
+    }
+}
+
+/// A landscape in a moulded frame: a sky that pales towards the hills, and
+/// ridge behind ridge, each darker than the one behind it.
+fn painting(m: &mut Model, s: &Skin, l: &Line, c: f64, w: f64, z0: f64, z1: f64, seed: usize) {
+    let was = m.tint;
+    let (u0, u1) = (c - w / 2.0, c + w / 2.0);
+    let k = seed as f64 * 1.7;
+    m.el(Kind::Ornament, "painting");
+    m.block(Mat::DarkTimber, l, u0 - 0.16, u1 + 0.16, 0.06, 0.1, z0 - 0.16, z1 + 0.16);
+    let bands = 7;
+    for i in 0..bands {
+        let (a, b) = (i as f64 / bands as f64, (i + 1) as f64 / bands as f64);
+        m.tint = 30 - i as i8 * 9;
+        m.block(if i < 2 { Mat::Crop } else { Mat::SignBlue }, l, u0, u1, 0.1, 0.105, lerp(z0, z1, 0.4 + 0.6 * a), lerp(z0, z1, 0.4 + 0.6 * b));
+    }
+    for (row, (mat, tint, base, high)) in [(Mat::Slate, 26, 0.56, 0.2), (Mat::Slate, -6, 0.42, 0.14), (Mat::DarkTimber, -20, 0.24, 0.1)].iter().enumerate() {
+        m.tint = *tint;
+        let v = 0.108 + row as f64 * 0.004;
+        let n = 36;
+        for i in 0..n {
+            let t = (i as f64 + 0.5) / n as f64;
+            let up = base + high * (0.6 * sin(t * 5.0 + k + row as f64 * 2.1) + 0.3 * sin(t * 13.0 + k * 2.0) + 0.12 * sin(t * 31.0 + k));
+            m.block(*mat, l, lerp(u0, u1, i as f64 / n as f64), lerp(u0, u1, (i + 1) as f64 / n as f64), v, v + 0.004, z0, lerp(z0, z1, limit(up, 0.03, 0.97)));
+        }
+    }
+    m.tint = was;
+    m.el(Kind::Ornament, "picture frame");
+    for (d, e, v) in [(0.0, 0.05, 0.16), (0.05, 0.12, 0.2), (0.12, 0.17, 0.15)] {
+        m.block(s.metal, l, u0 - e, u0 - d, 0.06, v, z0 - e, z1 + e);
+        m.block(s.metal, l, u1 + d, u1 + e, 0.06, v, z0 - e, z1 + e);
+        m.block(s.metal, l, u0 - d, u1 + d, 0.06, v, z0 - e, z0 - d);
+        m.block(s.metal, l, u0 - d, u1 + d, 0.06, v, z1 + d, z1 + e);
     }
 }
 

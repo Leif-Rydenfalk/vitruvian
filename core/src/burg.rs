@@ -575,6 +575,8 @@ pub struct Cell {
     pub aisle: f64,
     /// Share of the floor that is glass.
     pub glass: f64,
+    /// True once its windows were measured and were too few to live by.
+    pub dim: bool,
 }
 
 pub const NONE: usize = usize::MAX;
@@ -1611,7 +1613,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
                     let (zn, li, _) = room_of(nm);
                     let cell = Cell {
                         name: nm, c, storey: 0, level: z, clear: if lofty { hh * 2.0 - DECK } else { hh - DECK }, zone: zn, light: li,
-                        era: t.era, part: i, owner: NONE, tall: lofty, mural: true,
+                        era: t.era, part: i, owner: NONE, dim: false, tall: lofty, mural: true,
                         hole: 0.0, shaft: false, way_out: false, glass: 0.0, aisle,
                     };
                     if free(&cells, &cell, hh) {
@@ -1624,7 +1626,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
                 let c = [corner(-k, -k), corner(k, -k), corner(k, k), corner(-k, k)];
                 let cell = Cell {
                     name, c, storey: 0, level: z, clear: if lofty { hh * 2.0 - DECK } else { hh - DECK }, zone, light,
-                    era: t.era, part: i, owner: NONE, tall: lofty, mural: true,
+                    era: t.era, part: i, owner: NONE, dim: false, tall: lofty, mural: true,
                     hole: if f == 0 { 0.0 } else { well }, shaft: well > 0.1,
                     way_out: well > 0.1 && wards.iter().any(|w| mag(w.level + 0.35 - t.foot) < 1.4),
                     glass: 0.0,
@@ -2077,7 +2079,7 @@ fn lay_range(
                     let aisle = if span > most { 0.5 } else { 0.0 };
                     let cell = Cell {
                         name, c: [a, b, c, d], storey: 0, level: z, clear, zone, light,
-                        era, part, owner: NONE, tall, mural: true, hole: 0.0, shaft: false, way_out: false,
+                        era, part, owner: NONE, dim: false, tall, mural: true, hole: 0.0, shaft: false, way_out: false,
                         glass: 0.0, aisle,
                     };
                     if free(cells, &cell, hh) {
@@ -2092,14 +2094,14 @@ fn lay_range(
                     let (a3, b3) = (step(a2, into, SPINE), step(b2, into, SPINE));
                     let outer = Cell {
                         name, c: [a, b, b2, a2], storey: 0, level: z, clear, zone, light,
-                        era, part, owner: NONE, tall: false, mural: true, hole: 0.0, shaft: false, way_out: false,
+                        era, part, owner: NONE, dim: false, tall: false, mural: true, hole: 0.0, shaft: false, way_out: false,
                         glass: 0.0, aisle: 0.0,
                     };
                     let back = behind(name, role, f);
                     let (bz, bl, _) = room_of(back);
                     let inner = Cell {
                         name: back, c: [a3, b3, c, d], storey: 0, level: z, clear,
-                        zone: bz, light: bl, era, part, owner: NONE, tall: false, mural: false,
+                        zone: bz, light: bl, era, part, owner: NONE, dim: false, tall: false, mural: false,
                         hole: 0.0, shaft: false, way_out: false, glass: 0.0, aisle: 0.0,
                     };
                     if free(cells, &outer, hh) {
@@ -2113,7 +2115,7 @@ fn lay_range(
             if gallery {
                 let cell = Cell {
                     name: "gallery", c: [r0, r1, q1, q0], storey: 0, level: z, clear: hh - DECK,
-                    zone: Zone::Pass, light: true, era, part, owner: NONE, tall: false, mural: false,
+                    zone: Zone::Pass, light: true, era, part, owner: NONE, dim: false, tall: false, mural: false,
                     hole: 0.0, shaft: false, way_out: false, glass: 0.0, aisle: 0.0,
                 };
                 if free(cells, &cell, hh) {
@@ -2255,7 +2257,20 @@ fn outlook(cells: &Vec<Cell>, i: usize, hh: f64) -> bool {
 /// where no other stood. Returns how many rooms had to change.
 fn household(cells: &mut Vec<Cell>, lived: bool, hh: f64) -> usize {
     let mut given = 0;
-    for (name, names, least) in HOUSEHOLD.iter() {
+    // A room with no wall to the open air, or too narrow to live in, is a
+    // store, whatever was planned.
+    let poor: Vec<bool> = (0..cells.len()).map(|i| {
+        let c = &cells[i];
+        c.dim || min(dist2(c.c[0], c.c[1]), dist2(c.c[1], c.c[2])) < 2.2 || !outlook(cells, i, hh)
+    }).collect();
+    for (c, bad) in cells.iter_mut().zip(poor.iter()) {
+        if *bad && c.light && c.zone != Zone::Pass {
+            store(c);
+        }
+    }
+    // First the rooms that can be spared, then any that is not the only one
+    // to serve another need of the household.
+    for (turn, (name, names, least)) in HOUSEHOLD.iter().flat_map(|h| [(0, h), (1, h)]) {
         if served(cells, names) || (lived && *name == "chapel") {
             continue;
         }
@@ -2266,14 +2281,15 @@ fn household(cells: &mut Vec<Cell>, lived: bool, hh: f64) -> usize {
             let spare = match c.name {
                 "store" | "chamber" | "wall chamber" | "workshop" | "wine cellar" => true,
                 "guard room" | "armoury" | "study" | "bedchamber" | "undercroft" | "stables" | "bakehouse" | "dormitory" => many > 1,
-                _ => false,
+                TURRET | "garderobe" | "screens passage" => false,
+                _ => turn == 1 && c.zone != Zone::Pass && HOUSEHOLD.iter().all(|h| !h.1.contains(&c.name) || cells.iter().filter(|o| h.1.contains(&o.name)).count() > 1),
             };
             let area = quad_area(&c.c);
-            if !spare || c.shaft || area < *least {
+            if !spare || c.shaft || area < if turn == 0 { *least } else { least * 0.7 } {
                 continue;
             }
             // People live where there is daylight; stores can do without.
-            if room_of(name).1 && !outlook(cells, i, hh) {
+            if room_of(name).1 && poor[i] {
                 continue;
             }
             let mut score = min(area, room_of(name).2);
@@ -2311,7 +2327,18 @@ fn household(cells: &mut Vec<Cell>, lived: bool, hh: f64) -> usize {
     }
     // A hall that took over a room still wants its low end: the two spare
     // rooms nearest to it become the screens passage and the buttery.
-    let halls: Vec<usize> = (0..cells.len()).filter(|i| cells[*i].name == "great hall").collect();
+    let mut halls: Vec<usize> = (0..cells.len()).filter(|i| cells[*i].name == "great hall").collect();
+    halls.sort_by(|a, b| quad_area(&cells[*b].c).partial_cmp(&quad_area(&cells[*a].c)).unwrap_or(std::cmp::Ordering::Equal));
+    // A second hall too short for a low end of its own is a great chamber.
+    while halls.len() > 1 {
+        let c = &mut cells[halls[halls.len() - 1]];
+        if max(dist2(c.c[0], c.c[1]), dist2(c.c[1], c.c[2])) > 11.0 {
+            break;
+        }
+        c.name = "great chamber";
+        c.zone = Zone::Private;
+        halls.pop();
+    }
     for h in halls {
         let (at, level, part) = (quad_mid(&cells[h].c), cells[h].level, cells[h].part);
         for (name, names) in [("screens passage", &["screens passage"][..]), ("buttery", &["buttery", "medieval pantry", "castle kitchen"][..])] {
@@ -2339,8 +2366,8 @@ fn household(cells: &mut Vec<Cell>, lived: bool, hh: f64) -> usize {
             // off, as it was in the halls that gave the passage its name.
             let c = cells[h].clone();
             let (l, w) = (dist2(c.c[0], c.c[1]), dist2(c.c[1], c.c[2]));
-            let cut = 2.8;
-            if max(l, w) < cut + 6.8 || c.shaft {
+            let cut = limit(max(l, w) * 0.27, 2.0, 2.8);
+            if max(l, w) < cut + 4.6 || c.shaft {
                 continue;
             }
             let t = 1.0 - cut / max(l, w);
@@ -2365,26 +2392,105 @@ fn household(cells: &mut Vec<Cell>, lived: bool, hh: f64) -> usize {
             cells.push(end);
         }
     }
-    // A room with no wall to the open air is a store, whatever was planned.
-    for i in 0..cells.len() {
-        if cells[i].light && cells[i].zone != Zone::Pass && !outlook(cells, i, hh) {
-            let (zone, light, _) = room_of("store");
-            let c = &mut cells[i];
-            c.name = "store";
-            c.zone = zone;
-            c.light = light;
-        }
-    }
-    // What is too narrow to live in is a store.
-    for c in cells.iter_mut() {
-        if c.light && c.zone != Zone::Pass && min(dist2(c.c[0], c.c[1]), dist2(c.c[1], c.c[2])) < 2.2 {
-            let (zone, light, _) = room_of("store");
-            c.name = "store";
-            c.zone = zone;
-            c.light = light;
-        }
-    }
     given
+}
+
+/// The doors that hang in one side of a room, in their order along it, and
+/// the link each of them belongs to.
+fn hung(p: &Plan, i: usize, side: usize) -> Vec<(Open, usize)> {
+    let k = &p.cells[i];
+    let n = p.cells.len();
+    let (a, b) = (k.c[side], k.c[(side + 1) % 4]);
+    let l = dist2(a, b);
+    let d = way(a, b);
+    let mut out: Vec<(Open, usize)> = Vec::new();
+    for (x, g) in p.links.iter().enumerate() {
+        // The door has to belong to the two rooms this wall divides, and it
+        // has to stand on the line of this wall.
+        if g.up || g.a != i && g.b != i || l < g.w + 0.7 {
+            continue;
+        }
+        let other = if g.a == i { g.b } else { g.a };
+        let off = (g.at.x - a.x) * d.y - (g.at.y - a.y) * d.x;
+        let along_ = (g.at.x - a.x) * d.x + (g.at.y - a.y) * d.y;
+        let near = if other < n && p.cells[other].part == k.part { CROSS + 0.1 } else { 0.6 };
+        if mag(off) > near || along_ < 0.0 || along_ > l {
+            continue;
+        }
+        let u = limit(along_, g.w / 2.0 + 0.3, l - g.w / 2.0 - 0.3);
+        let head = min(k.clear - 0.4, if g.open { 3.2 } else { 2.25 });
+        out.push((if g.open {
+            void(u, g.w, 0.0, head, if k.era == 1 || k.era == 3 { Top::Pointed } else { Top::Round })
+        } else {
+            door(u, g.w, head)
+        }, x));
+    }
+    out.sort_by(|x, y| x.0.u.partial_cmp(&y.0.u).unwrap_or(std::cmp::Ordering::Equal));
+    out
+}
+
+/// Whether the walls of a room are drawn richer than the rest.
+fn rich(k: &Cell) -> bool {
+    k.tall || k.name == "solar" || k.name == "great chamber" || k.name == "library"
+}
+
+/// The glass each room gets, measured by drawing its outer walls aside.
+fn daylight(p: &Plan) -> Vec<f64> {
+    let mut m = Model::new();
+    (0..p.cells.len()).map(|i| {
+        let k = &p.cells[i];
+        if !k.light || k.zone == Zone::Pass {
+            return 0.0;
+        }
+        let (wall, _, dress) = stone_of(k.era, &p.pick);
+        let mut glass = 0.0;
+        for side in 0..4 {
+            let (a, b) = (k.c[side], k.c[(side + 1) % 4]);
+            if dist2(a, b) < 0.4 || across(&p.cells, i, side, p.hh) != NONE {
+                continue;
+            }
+            let opens: Vec<Open> = hung(p, i, side).into_iter().map(|h| h.0).collect();
+            glass += if side == 0 && k.mural {
+                mural_face(&mut m, p, k, a, b, wall, dress, rich(k), &opens)
+            } else {
+                inner_face(&mut m, p, k, a, b, wall, dress, rich(k), &opens, false)
+            };
+        }
+        glass
+    }).collect()
+}
+
+/// Nobody is given a dark room to live in. The windows of the plan are
+/// measured, a room that has too few becomes a store, and what it was meant
+/// for goes to the next best room, until every lived-in room has daylight.
+fn settle(p: &mut Plan) {
+    let lived = p.cells.iter().any(|c| c.name == "living room");
+    for round in 0..8 {
+        let glass = daylight(p);
+        let mut dark = 0;
+        for (i, c) in p.cells.iter_mut().enumerate() {
+            if c.light && c.zone != Zone::Pass && glass[i] < quad_area(&c.c) * 0.0805 {
+                c.dim = true;
+                store(c);
+                dark += 1;
+            }
+        }
+        if dark == 0 {
+            break;
+        }
+        if round < 7 {
+            household(&mut p.cells, lived, p.hh);
+            p.links = doors(&p.cells, &p.flights, &p.wards, p.hh).0;
+        }
+    }
+}
+
+/// Makes a store of a room.
+fn store(c: &mut Cell) {
+    let (zone, light, _) = room_of("store");
+    c.name = "store";
+    c.zone = zone;
+    c.light = light;
 }
 
 /// The windows of a room people live in are wide enough to give it daylight
@@ -2542,7 +2648,7 @@ fn turret_rooms(cells: &mut Vec<Cell>, f: &Flight, wards: &Vec<Ward>, low: f64, 
             name: TURRET, c: corners,
             storey: max(0.0, ((z - low) / hh + 0.35).floor()) as usize, level: z,
             clear: if z + hh * 0.9 <= f.to + 2.2 { hh * 0.9 } else { 2.15 }, zone: Zone::Pass, light: false,
-            era: f.era, part: 0, owner: NONE, tall: false, mural: false,
+            era: f.era, part: 0, owner: NONE, dim: false, tall: false, mural: false,
             hole: 0.0, shaft: true, way_out: foot, glass: 0.0, aisle: 0.0,
         };
         if free(cells, &room, hh * 0.9) {
@@ -2847,6 +2953,7 @@ pub fn build(m: &mut Model, words: &str, ground: &str, wide: f64, floors: usize,
     };
     p.tried = tried;
     p.lost = lost;
+    settle(&mut p);
     GRAMMAR.describe(m, &p.pick);
     let names: Vec<String> = p.eras.iter().map(|e| era_name(*e).to_string()).collect();
     m.fact("Building periods", format!("{}: {}", p.eras.len(), names.join(", then ")));
@@ -3829,7 +3936,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
         m.storey = k.storey as i32;
         m.stand_on(k.level);
         let (wall, _, dress) = stone_of(k.era, &p.pick);
-        let grand = k.tall || k.name == "solar" || k.name == "great chamber" || k.name == "library";
+        let grand = rich(k);
         for side in 0..4 {
             let (a, b) = (k.c[side], k.c[(side + 1) % 4]);
             let l = dist2(a, b);
@@ -3860,38 +3967,16 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                     continue;
                 }
             }
-            let mut opens: Vec<Open> = Vec::new();
-            for g in p.links.iter() {
-                // The door has to belong to the two rooms this wall divides,
-                // and it has to stand on the line of this wall.
-                if g.up || g.a != i && g.b != i {
-                    continue;
-                }
+            let hung = hung(p, i, side);
+            for (o, g) in hung.iter() {
+                let g = &p.links[*g];
                 let other = if g.a == i { g.b } else { g.a };
                 let stair = g.a < n && p.cells[g.a].name == TURRET;
-                if l < g.w + 0.7 {
-                    continue;
-                }
-                let off = (g.at.x - a.x) * d.y - (g.at.y - a.y) * d.x;
-                let along_ = (g.at.x - a.x) * d.x + (g.at.y - a.y) * d.y;
-                let near = if other < n && p.cells[other].part == k.part { CROSS + 0.1 } else { 0.6 };
-                if mag(off) > near || along_ < 0.0 || along_ > l {
-                    continue;
-                }
-                let u = limit(
-                    (g.at.x - a.x) * d.x + (g.at.y - a.y) * d.y,
-                    g.w / 2.0 + 0.3, l - g.w / 2.0 - 0.3);
-                let head = min(k.clear - 0.4, if g.open { 3.2 } else { 2.25 });
-                let at = step(a, d, u);
-                opens.push(if g.open {
-                    void(u, g.w, 0.0, head, if k.era == 1 || k.era == 3 { Top::Pointed } else { Top::Round })
-                } else {
-                    door(u, g.w, head)
-                });
                 m.check("door.clear", g.w - 0.14, 0.815, false);
                 // The door is recorded on the face of the wall, a hair into
                 // the room, so that it lies between the two rooms it names.
-                let on = step(step(a, d, u), out, -0.02);
+                let at = step(a, d, o.u);
+                let on = step(at, out, -0.02);
                 if other == OUTSIDE {
                     m.link(ids[i], OUTSIDE, on.x, on.y, g.w);
                     m.spot("gate", on, out);
@@ -3899,7 +3984,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                     m.link(ids[g.a], ids[g.b], at.x, at.y, g.w);
                 }
             }
-            opens.sort_by(|x, y| x.u.partial_cmp(&y.u).unwrap_or(std::cmp::Ordering::Equal));
+            let opens: Vec<Open> = hung.iter().map(|h| h.0.clone()).collect();
             if mate != NONE {
                 // The wall between the two files of one range carries the
                 // floors each side of it, so it is a bearing wall of real
@@ -4208,7 +4293,7 @@ fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress:
 /// The face of a room towards the ward: a built wall with windows and doors.
 fn inner_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress: Mat, grand: bool, opens: &Vec<Open>, full: bool) -> f64 {
     let l = along(a, b);
-    let fc = daylit(face_of(k.era, k.storey, 3, grand, false), k, dist2(a, b), 0.06);
+    let fc = daylit(face_of(k.era, k.storey, 3, grand, false), k, dist2(a, b), 0.1);
     let mut all: Vec<Open> = opens.clone();
     let mut glass = 0.0;
     if great(k) {
