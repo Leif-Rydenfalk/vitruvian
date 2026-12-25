@@ -256,6 +256,20 @@ impl Land {
         }
         (if hi - lo > 3.0 { lo + (hi - lo) * 0.7 } else { hi }, lo - 1.2)
     }
+    /// The same for a building with rooms: its floor clears the highest ground
+    /// under it, so that the hill does not come up through the rooms.
+    fn seat(&self, x: f64, y: f64, a: f64, hw: f64, hd: f64) -> (f64, f64) {
+        let (mut hi, mut lo) = (-1.0e9, 1.0e9);
+        for i in 0..13 {
+            for j in 0..13 {
+                let (u, v) = ((i as f64 / 6.0 - 1.0) * hw, (j as f64 / 6.0 - 1.0) * hd);
+                let z = self.at(x + u * cos(a) - v * sin(a), y + u * sin(a) + v * cos(a));
+                hi = max(hi, z);
+                lo = min(lo, z);
+            }
+        }
+        (hi + 0.12, lo - 1.2)
+    }
 }
 
 fn land(site: usize, pts: &Vec<V2>, wide: f64, seed: u64, margin: f64) -> Land {
@@ -1937,13 +1951,36 @@ fn block(m: &mut Model, k: &Look, use_: Use, w: f64, d: f64, foot: f64, n: usize
     h
 }
 
+/// Steps from the front door down to the ground, where the ground lies lower.
+/// `a` and the point are those the building was set at; the frame is its own.
+fn door_steps(m: &mut Model, k: &Look, l: &Land, x: f64, y: f64, a: f64, d: f64, floor: f64) {
+    let under = |v: f64| l.at(x - v * sin(a), y + v * cos(a)) - floor;
+    let face = -d / 2.0;
+    if under(face - 0.6) > -0.25 {
+        return;
+    }
+    let (rise, tread, half) = (0.17, 0.3, 1.5);
+    m.el(Kind::Stair, "door steps");
+    m.cube(k.trim, -half, face - 1.3, under(face - 1.3) - 0.6, half, face + 0.1, 0.0);
+    for i in 0..60 {
+        let v = face - 1.3 - i as f64 * tread;
+        let top = -(i as f64 + 1.0) * rise;
+        let g = under(v - tread);
+        if g > top - 0.02 {
+            break;
+        }
+        m.cube(k.trim, -half, v - tread, min(g - 0.5, top - 0.3), half, v, top);
+    }
+}
+
 /// A building set on the ground, turned so its front faces `a` less a
 /// quarter turn. Returns its top.
 fn wing(m: &mut Model, k: &Look, l: &Land, x: f64, y: f64, a: f64, w: f64, d: f64, n: usize, sorts: [u8; 3], rng: &mut Rng) -> f64 {
-    let (floor, foot) = l.stand(x, y, a, w / 2.0, d / 2.0);
+    let (floor, foot) = l.seat(x, y, a, w / 2.0, d / 2.0);
     let f = m.frame;
     m.frame = turned(f, x, y, floor, cos(a), sin(a));
     let t = hall(m, k, Use::Range, w, d, foot - floor, n, 4.2, sorts, rng);
+    door_steps(m, k, l, x, y, a, d, floor);
     m.frame = f;
     floor + t
 }
@@ -3054,10 +3091,15 @@ fn corners(n: usize, x: f64, y: f64, rough: f64, rng: &mut Rng) -> Vec<V2> {
 
 /// Raises the main building on the ground at a point, and returns its top.
 fn raise(m: &mut Model, k: &Look, l: &Land, sort: usize, x: f64, y: f64, a: f64, s: f64, n: usize, rng: &mut Rng) -> f64 {
-    let (floor, foot) = l.stand(x, y, a, s, s * 0.9);
+    let (floor, foot) = if matches!(sort, 0 | 2 | 3 | 7) { l.seat(x, y, a, s, s * 0.9) } else { l.stand(x, y, a, s, s * 0.9) };
     let f = m.frame;
     m.frame = turned(f, x, y, floor, cos(a), sin(a));
     let t = main(m, k, sort, s, n, foot - floor, rng);
+    match sort {
+        3 => door_steps(m, k, l, x, y, a, s * 0.98, floor),
+        7 => door_steps(m, k, l, x, y, a, s * 1.7, floor),
+        _ => {}
+    }
     m.frame = f;
     floor + t
 }

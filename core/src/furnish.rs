@@ -3266,19 +3266,20 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
                 room.bar_off(cell);
                 let fr = m.seat(u, v, z, if along_x { 0 } else { 1 });
                 bed(m, 1.0, f, look, 0.1, h, rng);
-                let g = m.seat(1.12, 0.1, 0.0, 0);
+                m.seat(1.12, 0.1, 0.0, 0);
                 m.el(Kind::Furniture, "locker");
-                m.cube(Mat::Whitewash, 0.0, 0.0, 0.0, 0.44, 0.44, 0.74);
+                m.cube(if modernish(look) { Mat::Whitewash } else { f.wood }, 0.0, 0.0, 0.0, 0.44, 0.44, 0.74);
                 m.cube(f.metal, 0.08, 0.44, 0.5, 0.36, 0.456, 0.54);
                 decor::vessel(m, 0.22, 0.22, 0.74, 0.14, 2, Mat::Glass);
-                m.frame = g;
-                if h > 2.4 {
+                // The track is measured from the room and not from the bed, and
+                // a dormitory of an older time has none.
+                m.frame = fr;
+                if h > 2.4 && modernish(look) {
                     m.el(Kind::Furniture, "curtain track");
                     let z1 = z + min(h - 0.3, 2.1);
                     m.cube(Mat::Chrome, u + a + 0.55, v, z1, u + a + 0.6, v + b, z1 + 0.04);
                     drape(m, Mat::Curtain, p3(u + a + 0.575, v + b, z1 - 1.75), p3(u + a + 0.575, v + b * 0.35, z1 - 1.75), 1.75, 5, 0.04);
                 }
-                m.frame = fr;
             }
             by_wall!(m, room, z, 0.9, 0.5, 0.5, true, Side::Corner, vanity(m, 0.9, f, rng));
         }
