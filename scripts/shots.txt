@@ -5,4 +5,6 @@ p20b|kind=interior-pod&seed=7&width=14&moves=cluster-cells,bubble-pod,big-port,e
 pv1|kind=interior-pod&seed=22&width=11&moves=one-cell,dome-pod,bay-port,lantern-roof,moon-seats,book-niches,tile-floor,rust-pod,day-pod|0|0|0|Living space
 pv2|kind=interior-pod&seed=48&width=18&moves=chain-cells,low-pod,many-ports,eye-lights,pit-seats,picture-wall,poured-floor,cream-pod,low-sun-pod|0|0|0|Living space
 pv3|kind=interior-pod&seed=93&width=16&moves=spiral-cells,egg-pod,port-pair,ribbed-roof,nook-seats,plant-wall,stone-pads,moss-pod,day-pod|0|0|0|Living space
+r19|kind=interior-ribs&seed=3&width=16&moves=barrel-hull,deep-frames,great-eye,book-bays,ewe-seat,poured-deck,shut-end,day-hull|0|0|0|Living space
+rv1|kind=interior-ribs&seed=31&width=22&moves=bent-hull,wide-frames,eye-pair,mixed-bays,ell-seat,plank-deck,arch-end,low-sun-hull|0|0|0|Living space
 pv4|kind=interior-pod&seed=140&width=22&moves=ring-cells,tall-pod,long-light,eye-lights,facing-seats,shelf-bays,mat-floor,ink-pod,dusk-pod|0|0|0|Living space

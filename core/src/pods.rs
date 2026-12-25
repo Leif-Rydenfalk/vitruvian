@@ -664,7 +664,8 @@ fn lay_out(p: &Vec<usize>, wide: f64, rng: &mut Rng) -> (Vec<(V3, V3)>, f64) {
             for i in 0..n {
                 let a = turn + i as f64 / n as f64 * TAU + rng.range(-0.3, 0.3);
                 let d = r * rng.range(0.9, 1.25);
-                cells.push(one(rng, d * cos(a), d * sin(a), rng.range(0.52, 0.78)));
+                let k = rng.range(0.52, 0.78);
+                cells.push(one(rng, d * cos(a), d * sin(a), k));
             }
         }
         3 => {
@@ -699,7 +700,8 @@ fn lay_out(p: &Vec<usize>, wide: f64, rng: &mut Rng) -> (Vec<(V3, V3)>, f64) {
             let turn = rng.range(0.0, TAU);
             for i in 0..n {
                 let a = turn + i as f64 / n as f64 * TAU;
-                cells.push(one(rng, d * cos(a), d * sin(a), rng.range(0.6, 0.8)));
+                let k = rng.range(0.6, 0.8);
+                cells.push(one(rng, d * cos(a), d * sin(a), k));
             }
         }
     }
@@ -828,7 +830,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
                 continue;
             }
             let at = p3(c.0.x + (r + 0.1) * cos(a), c.0.y + (r + 0.1) * sin(a), z);
-            pod.holes.push(Hole { at, dir: p3(cos(a), sin(a), 0.0), up: p3(0.0, 0.0, 1.0), rx: *rx, ry: *ry, deep: pod.t * 2.0 + 0.5, sort: 0 });
+            pod.holes.push(Hole { at, dir: p3(cos(a), sin(a), 0.0), up: p3(0.0, 0.0, 1.0), rx, ry, deep: pod.t * 2.0 + 0.5, sort: 0 });
             glass += PI * rx * ry;
             if !big {
                 break;

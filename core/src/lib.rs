@@ -66,3 +66,4 @@ pub mod site;
 pub mod space;
 pub mod tower;
 pub mod pods;
+pub mod ribs;
