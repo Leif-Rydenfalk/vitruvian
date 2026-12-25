@@ -487,7 +487,7 @@ fn shell(m: &mut Model, s: &Hall, floor: &dyn Fn(f64, f64) -> f64, free: &dyn Fn
 // ------------------------------------------------------------ the floor
 
 /// One point of the floor: x, y and how far it is inside each thing.
-type Spot = [f64; 9];
+type Spot = [f64; 10];
 const LAGOON: usize = 2;
 const GARDEN: usize = 3;
 const PATH: usize = 4;
@@ -495,6 +495,7 @@ const RIVER: usize = 5;
 const PLAY: usize = 6;
 const LAND: usize = 7;
 const ROOM: usize = 8;
+const WAVE: usize = 9;
 
 fn cut(ring: &Vec<Spot>, k: usize, at: f64, more: bool) -> Vec<Spot> {
     let mut out: Vec<Spot> = Vec::new();
@@ -1140,13 +1141,34 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
     let cell = 0.85;
     let nx = ceil((l2 + a + 0.4) * 2.0 / cell) as usize;
     let ny = ceil((a + 0.4) * 2.0 / cell) as usize;
+    // The pattern in the open deck, in the way great squares and sea fronts are
+    // laid: long waves, rings that spread from the water, round islands, or
+    // rays from the garden. Above nought lies the one stone, below the other.
+    let (style, wide_wave, turnw) = (rng.below(5), rng.range(5.5, 9.5), rng.range(0.0, TAU));
+    let seedw = rng.next() % 9000;
+    let pattern = |x: f64, y: f64| -> f64 {
+        let (u, v) = (x * cos(turnw) + y * sin(turnw), y * cos(turnw) - x * sin(turnw));
+        let k = TAU / (wide_wave * 2.0);
+        // Turned into metres, so that the line between them keeps one width.
+        match style {
+            0 => sin(k * (u + 1.9 * sin(v * TAU / 17.0))) / k,
+            1 => sin(k * dist2(p2(x, y), c1)) / k,
+            2 => (noise(x / wide_wave, y / wide_wave, seedw) - 0.5) * wide_wave * 0.9,
+            3 => sin(k * (u + 0.9 * abs(sin(v * TAU / 24.0)) * wide_wave * 0.5)) / k,
+            _ => {
+                let d = p2(x + l2 * 0.2, y);
+                let r = max(root(d.x * d.x + d.y * d.y), 1.0);
+                sin(16.0 * angle(d.y, d.x) + r * 0.05) * r / 16.0
+            }
+        }
+    };
     let mut net = Vec::new();
     for j in 0..=ny {
         let mut row = Vec::new();
         for i in 0..=nx {
             let (x, y) = (-l2 - a - 0.4 + i as f64 * cell, -a - 0.4 + j as f64 * cell);
             let g = garden(x, y);
-            row.push([x, y, lagoon(x, y), g, if g > -2.0 { path(x, y) } else { -9.0 }, river(x, y), played(x, y), landing(x, y), min(s.inside(x, y) + 0.1, s.xb - x)]);
+            row.push([x, y, lagoon(x, y), g, if g > -2.0 { path(x, y) } else { -9.0 }, river(x, y), played(x, y), landing(x, y), min(s.inside(x, y) + 0.1, s.xb - x), pattern(x, y)]);
         }
         net.push(row);
     }
@@ -1162,10 +1184,24 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
         _ => [Mat::ClayTile, Mat::Timber, Mat::Limestone][rng.below(3)],
     };
     let line = [Mat::Mosaic, Mat::Aqua, Mat::Coral, Mat::Lagoon][rng.below(4)];
-    for (name, mat, near, far) in [("promenade deck finish", prom, -0.3, -walk), ("deck finish line", line, -walk, -walk - 0.5), ("deck finish", lk.deck, -walk - 0.5, -1.0e9)] {
+    let second = match lk.deck {
+        Mat::ClayTile => [Mat::Sand, Mat::Limestone][rng.below(2)],
+        Mat::Limestone => [Mat::ClayTile, Mat::FloorStone, Mat::WetDeck][rng.below(3)],
+        _ => [Mat::Limestone, Mat::ClayTile, Mat::Sand][rng.below(3)],
+    };
+    let far0 = -walk - 0.5;
+    let all = (-1.0e9, 1.0e9);
+    for (name, mat, near, far, wave) in [("promenade deck finish", prom, -0.3, -walk, all), ("deck finish line", line, -walk, far0, all),
+        ("deck finish", lk.deck, far0, -1.0e9, (0.14, 1.0e9)), ("deck pattern finish", second, far0, -1.0e9, (-1.0e9, -0.14)), ("deck pattern line", line, far0, -1.0e9, (-0.14, 0.14))] {
         let mut keep = vec![hall, (LAGOON, -rings, false), (RIVER, near, false), (GARDEN, -1.0, false), (PLAY, -2.4, false), (LAND, -1.5, false)];
         if far > -1.0e8 {
             keep.push((RIVER, far, true));
+        }
+        if wave.0 > -1.0e8 {
+            keep.push((WAVE, wave.0, true));
+        }
+        if wave.1 < 1.0e8 {
+            keep.push((WAVE, wave.1, false));
         }
         fl.lay(m, Kind::Slab, name, mat, &keep, &zero, true);
     }
@@ -1997,7 +2033,7 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
             for i in 0..n {
                 let t = i as f64 / n as f64 * TAU + fg;
                 let d = if n == 1 { 0.0 } else { d };
-                m.table(q.x + d * cos(t) - 0.4, q.y + d * sin(t) - 0.4, 0.0, 0.8, 0.8, 4);
+                things::cafe_table(m, p2(q.x + d * cos(t), q.y + d * sin(t)), &kit, rng);
             }
         }
     }

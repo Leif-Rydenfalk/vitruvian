@@ -1973,6 +1973,42 @@ fn manta(m: &mut Model, _: &[Mat; 3], rng: &mut Rng) {
     m.limb(Mat::Lagoon, p3(-0.8, 0.0, 0.42), p3(-2.4, 0.0, 0.5), 0.05, 0.008, 5);
 }
 
+/// A round table with bright moulded chairs and a parasol through its middle.
+pub fn cafe_table(m: &mut Model, q: V2, col: &[Mat; 3], rng: &mut Rng) {
+    m.el(Kind::Furniture, "cafe table");
+    m.lathe(Mat::ShellWhite, q.x, q.y, &[(0.0, 0.70), (0.42, 0.70), (0.44, 0.735), (0.0, 0.74)], 20, 0.0, TAU, 0);
+    m.lathe(Mat::Chrome, q.x, q.y, &[(0.26, 0.0), (0.24, 0.03), (0.035, 0.05), (0.035, 0.70)], 12, 0.0, TAU, 1);
+    let n = 3 + rng.below(2);
+    let turn = rng.range(0.0, TAU);
+    let mat = col[rng.below(3)];
+    for k in 0..n {
+        let a = turn + k as f64 / n as f64 * TAU;
+        let (c, s) = (cos(a), sin(a));
+        let at = |u: f64, v: f64, z: f64| p3(q.x + c * u - s * v, q.y + s * u + c * v, z);
+        // Seat and back are one bent sheet, seen from both sides.
+        let line = [(0.50, 0.46), (0.72, 0.43), (0.88, 0.45), (0.94, 0.56), (0.99, 0.86)];
+        let top: Vec<Vec<V3>> = line.iter().map(|p| (0..5).map(|j| {
+            let v = -0.21 + 0.105 * j as f64;
+            at(p.0 + if p.1 > 0.5 { -v * v * 1.4 } else { 0.0 }, v, p.1 + if p.1 < 0.5 { v * v * 0.8 } else { 0.0 })
+        }).collect()).collect();
+        let low: Vec<Vec<V3>> = top.iter().map(|r| r.iter().rev().map(|p| p3(p.x + c * 0.015, p.y + s * 0.015, p.z - 0.015)).collect()).collect();
+        m.grid(mat, &top, false, 1);
+        m.grid(mat, &low, false, 1);
+        for (u, v) in [(0.54, -0.17), (0.54, 0.17), (0.88, -0.17), (0.88, 0.17)] {
+            m.limb(Mat::Chrome, at(u, v, 0.0), at(lerp(u, 0.71, 0.25), v * 0.8, 0.44), 0.013, 0.013, 5);
+        }
+    }
+    m.el(Kind::Ornament, "small parasol");
+    m.limb(Mat::Chrome, p3(q.x, q.y, 0.74), p3(q.x, q.y, 2.5), 0.022, 0.022, 7);
+    for k in 0..8 {
+        let (a, b) = (k as f64 / 8.0 * TAU, (k as f64 + 1.0) / 8.0 * TAU);
+        let (p, r) = (p3(q.x + 1.12 * cos(a), q.y + 1.12 * sin(a), 2.12), p3(q.x + 1.12 * cos(b), q.y + 1.12 * sin(b), 2.12));
+        let cloth = if k % 2 == 0 { mat } else { Mat::Linen };
+        m.tri(cloth, p, r, p3(q.x, q.y, 2.5));
+        m.tri(cloth, r, p, p3(q.x, q.y, 2.47));
+    }
+}
+
 /// A bed of green with a kerb, laid round the masts that stand close
 /// together, so that nobody has to walk between them. `air` says whether a
 /// plant of a radius and a height may stand at a place.

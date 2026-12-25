@@ -105,7 +105,7 @@ pub fn stated(kind: &str, group: &str, m: &Model) -> (Occ, Stage) {
         "water-park" | "water-park-wild" | "water-hall" | "park-book" | "harbour" | "lagoon" => return (Occ::Assembly, Stage::New),
         _ => {}
     }
-    if group == "Water" || id == "park-book" {
+    if group == "Water" {
         // A park out of doors with a few sheds in it: a study of form and of
         // water, not a whole serviced building, so the rules written for one
         // are not measured against it.

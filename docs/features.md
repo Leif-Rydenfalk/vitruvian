@@ -244,6 +244,8 @@ This is the list we work through. A part is **in** when the generator draws it b
 242. Ship that swings (ship that swings)
 243. Trampolines in the floor (trampolines in the floor)
 244. Small golf with a windmill (small golf with a windmill)
+245. Paving in two stones with a line of colour between: long waves, rings, islands, points or rays
+246. Cafe tables with bright moulded chairs and a parasol
 
 ## Missing
 
