@@ -141,6 +141,8 @@ pub struct Room {
     /// the first keeps the shell and the second the furniture.
     pub mates: Vec<(Look, f64)>,
     pub fill: bool,
+    /// False where the windows are left bare, as in a kitchen or a store.
+    pub drapes: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -164,7 +166,7 @@ impl Room {
         }
         let i = |o: bool| if o { 0.2 } else { 0.08 };
         let r = [r[0] + i(out[3]), r[1] + i(out[0]), r[2] - i(out[1]), r[3] - i(out[2])];
-        Room { r, z, h, out, solid: Vec::new(), clear, ways, wins: Vec::new(), look, wealth: wealth_of(look), ceiled: true, least: 9.0, mates: Vec::new(), fill: false }
+        Room { r, z, h, out, solid: Vec::new(), clear, ways, wins: Vec::new(), look, wealth: wealth_of(look), ceiled: true, least: 9.0, mates: Vec::new(), fill: false, drapes: true }
     }
 
     pub fn bar_off(&mut self, r: [f64; 4]) {

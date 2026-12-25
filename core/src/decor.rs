@@ -1369,6 +1369,9 @@ pub fn tapestry(m: &mut Model, l: &Line, s: &Scheme, u0: f64, u1: f64, z0: f64, 
 /// Drapes at a window, or at the ends of a glazed wall. The pole runs the
 /// width of the opening and the cloth falls to just above the floor.
 pub fn curtains(m: &mut Model, room: &Room, s: &Scheme, rng: &mut Rng) {
+    if !room.drapes {
+        return;
+    }
     let top = room.z + room.h;
     let heavy = s.rich > 0.4 && s.use_ != WET && s.use_ != SERVICE;
     for q in 0..4 {

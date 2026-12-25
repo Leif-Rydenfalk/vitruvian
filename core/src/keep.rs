@@ -1889,6 +1889,8 @@ fn block(m: &mut Model, k: &Look, use_: Use, w: f64, d: f64, foot: f64, n: usize
         let z = f as f64 * sh;
         let sort = if f == 0 { sorts[0] } else if f + 1 == n { sorts[2] } else { sorts[1] };
         let mut lit = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
+        m.storey = f as i32;
+        m.stand_on(z);
         for i in 0..4 {
             lit[i] = openings(k, along(c[i], c[(i + 1) % 4]).l, sh, sort, i == 0 && f == 0);
             storey_of(m, k, c[i], c[(i + 1) % 4], z, sh, t, sort, &lit[i]);
@@ -1916,6 +1918,7 @@ fn block(m: &mut Model, k: &Look, use_: Use, w: f64, d: f64, foot: f64, n: usize
             }
         }
     }
+    m.storey = 0;
     let h = n as f64 * sh;
     for i in 0..4 {
         let l = along(c[i], c[(i + 1) % 4]);
@@ -2034,6 +2037,8 @@ fn main(m: &mut Model, k: &Look, sort: usize, s: f64, n: usize, foot: f64, rng: 
                 let z = f as f64 * sh;
                 let sort = if f == 0 { 4 } else if f + 1 == n { 2 } else { 1 };
                 let mut lit = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
+                m.storey = f as i32;
+                m.stand_on(z);
                 for i in 0..4 {
                     lit[i] = openings(&keep, along(c[i], c[(i + 1) % 4]).l, sh, sort, false);
                     if i == 0 && f == way_in {
@@ -2051,6 +2056,7 @@ fn main(m: &mut Model, k: &Look, sort: usize, s: f64, n: usize, foot: f64, rng: 
                     q.loft(m, k.trim, &[(0.0, 1.0, z - 0.2), (0.14, 1.0, z - 0.1), (0.14, 1.0, z + 0.05), (0.0, 1.0, z + 0.15)]);
                 }
             }
+            m.storey = 0;
             // Pilaster buttresses.
             m.el(Kind::Wall, "buttress");
             for i in 0..4 {

@@ -214,15 +214,17 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
     let mut cells: Vec<Cell> = Vec::new();
     let mut stairs: Vec<usize> = Vec::new();
     // Columns on each side of the passage and rows from front to back.
-    let rows = if split { max(1.0, ceil(d / 8.5)) as usize } else { 1 };
+    let rows = if split { max(1.0, ceil(d / 9.5)) as usize } else { 1 };
     let mut cols: [Vec<(f64, f64)>; 2] = [Vec::new(), Vec::new()];
     if split {
         for side in 0..2 {
             let (a, b) = if side == 0 { (r[0], dx - PASS - PART) } else { (dx + PASS + PART, r[2]) };
-            let k = max(1.0, (( b - a) / 7.0).floor()) as usize;
+            // No wider than a floor of joists reaches; a house of state has the
+            // money for wider rooms.
+            let k = max(1.0, ceil((b - a + PART) / if use_ == Use::State { 7.0 } else { 5.4 })) as usize;
             let mut cuts = vec![a - PART / 2.0];
             for i in 1..k {
-                cuts.push(between(s, lerp(a, b, i as f64 / k as f64), 1.2));
+                cuts.push(between(s, lerp(a, b, i as f64 / k as f64), 0.5));
             }
             cuts.push(b + PART / 2.0);
             for i in 0..k {
@@ -237,13 +239,13 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
         let step = (d + PART) / rows as f64;
         (r[1] + j as f64 * step, r[1] + (j + 1) as f64 * step - PART)
     };
-    // The hall takes the whole of the larger side of its floor, and because a
-    // stone wall needs a wall below it, so does the great chamber above.
+    // The hall takes the whole of the larger side of its floor. The walls of
+    // the rooms above it are timber, since no stone wall stands below them.
     let open_from = match use_ { Use::Tower => 1, Use::Hall | Use::State => 0, _ => 99 };
     let big = if dx - r[0] > r[2] - dx { 0 } else { 1 };
     let whole = |f: usize, side: usize| -> bool {
         let c = &cols[side];
-        if c.is_empty() || side != big || f < open_from {
+        if c.is_empty() || side != big || f != open_from {
             return false;
         }
         let across = max(c[0].1, c[c.len() - 1].1) - min(c[0].0, c[c.len() - 1].0);
@@ -352,6 +354,7 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
             if one {
                 continue;
             }
+            let (stuff, thick) = if side == big && f > open_from { (Mat::DarkTimber, 0.2) } else { (s.wall, PART) };
             // Walls across, with a door in every row from room to room.
             for i in 1..cols[side].len() {
                 let (a, b) = (cols[side][i - 1], cols[side][i]);
@@ -373,13 +376,13 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
                         }
                     }
                 }
-                m.wall(Kind::Partition, s.wall, p2(x, r[1]), p2(x, r[3]), fl.z, high, PART, &o);
+                m.wall(Kind::Partition, stuff, p2(x, r[1]), p2(x, r[3]), fl.z, high, thick, &o);
             }
             // Spine walls between the rows.
             for j in 1..rows {
                 let y = row(j).0 - PART / 2.0;
                 for c in cols[side].iter() {
-                    m.wall(Kind::Partition, s.wall, p2(c.0, y), p2(c.1, y), fl.z, high, PART, &[]);
+                    m.wall(Kind::Partition, stuff, p2(c.0, y), p2(c.1, y), fl.z, high, thick, &[]);
                 }
             }
         }
@@ -407,6 +410,7 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
         if !split && n > 1 {
             room.bar_off([r[2] - CELL - 0.2, r[3] - CELL - 0.7, r[2], r[3]]);
         }
+        room.drapes = use_ == Use::State || matches!(c.name, "solar" | "bedchamber" | "chamber");
         furnish(m, c.name, &mut room, own);
     }
     m.storey = was;
@@ -419,9 +423,9 @@ fn climb(m: &mut Model, s: &Shell, at: V2) {
     m.storey = 0;
     m.check("castle.newel", 2.0 * r, 2.6, true);
     m.check("castle.stair.turn", 1.0, 1.0, false);
-    m.el(Kind::Stair, "newel stair");
+    m.el(Kind::Stair, "newel stair of the house");
     let last = s.floors.len() - 1;
-    m.drum(s.trim, at.x, at.y, 0.13, s.floors[0].z, s.floors[last].z + 1.0, 8);
+    m.drum(s.trim, at.x, at.y, 0.13, s.floors[0].z, s.floors[last].z, 8);
     for f in 0..last {
         let (z0, z1) = (s.floors[f].z, s.floors[f + 1].z);
         let (n, rise) = crate::rules::risers(z1 - z0, 0.2);
