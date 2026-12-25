@@ -13,6 +13,7 @@ const LOOK = {
   'citrus fibreglass': { roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06 }, 'coral fibreglass': { roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06 },
   'violet fibreglass': { roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06 }, 'lime fibreglass': { roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06 },
   'white fibreglass': { roughness: 0.24, metalness: 0.02 }, 'pool tile': { roughness: 0.18, metalness: 0.02 }, 'wet deck': { roughness: 1 },
+  'fair skin': { roughness: 0.55 }, 'tan skin': { roughness: 0.52 }, 'dark skin': { roughness: 0.48 },
   // Molten rock gives light; wet stone keeps a sheen; moss takes both away.
   lava: { glow: 4.5, roughness: 0.62 }, 'wet stone': { roughness: 0.34, metalness: 0.04 }, moss: { roughness: 1 },
 }
@@ -92,9 +93,9 @@ const ripple = shader => {
       vec2 bent = vSpot.xz + 0.25 * vec2(swell(vSpot.zx * 0.7), swell(vSpot.xz * 0.6));
       float away = 1.0 / (1.0 + 0.012 * length(vSpot - cameraPosition));
       float shine = clamp(net(bent * 0.23) + 0.6 * net(bent.yx * 0.11 + 0.4), 0.0, 1.0) * away;
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.98, 1.0), 0.75 * shine);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.95, 0.96), 0.5 * shine);
       diffuseColor.rgb *= 0.92 + 0.16 * swell(vSpot.xz * 0.21);
-      diffuseColor.a = clamp(diffuseColor.a + 0.3 * shine, 0.0, 1.0);`)
+      diffuseColor.a = clamp(diffuseColor.a + 0.12 * shine, 0.0, 1.0);`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       {
         vec2 q = vSpot.xz * 1.7;
@@ -116,7 +117,7 @@ export function makeMaterials(table) {
     // Pool water: blue where it is deep, the tiles seen through it, and no more
     // than a little of the sky on top.
     if (name === 'pool water') {
-      const w = new THREE.MeshPhysicalMaterial({ name, color: rgb, vertexColors: true, side: THREE.DoubleSide, roughness: 0.07, metalness: 0, specularIntensity: 0.9, transparent: true, opacity: 0.62, depthWrite: false })
+      const w = new THREE.MeshPhysicalMaterial({ name, color: rgb, vertexColors: true, side: THREE.DoubleSide, roughness: 0.07, metalness: 0, specularIntensity: 0.55, transparent: true, opacity: 0.6, depthWrite: false })
       w.onBeforeCompile = ripple
       w.userData.rgb = rgb
       return w

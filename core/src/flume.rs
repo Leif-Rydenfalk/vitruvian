@@ -1695,6 +1695,17 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
                 break;
             }
         }
+        if clash == 0 && ask.walls.is_some() && at.len() > 2 {
+            // Where it lets the rider out there has to be floor for the pool.
+            let (e, b) = (at[at.len() - 1], at[at.len() - 2]);
+            let d = max(len(p3(e.x - b.x, e.y - b.y, 0.0)), 1e-6);
+            for i in 1..4 {
+                let q = p3(e.x + (e.x - b.x) / d * 2.2 * i as f64, e.y + (e.y - b.y) / d * 2.2 * i as f64, 1.0);
+                if !claim.free(q, 1.6, who) {
+                    clash = 2;
+                }
+            }
+        }
         if clash == 0 {
             // And clear of itself. Points far apart along the line may not
             // come within two envelopes of each other. Every second point is
@@ -2423,7 +2434,7 @@ impl Masts {
             let mut clear = true;
             let mut z = foot + 0.4;
             while z < under - 0.3 {
-                if !claim.free(p3(at.x, at.y, z), 0.55, who) {
+                if !claim.free(p3(at.x, at.y, z), if claim.exact { 0.85 } else { 0.55 }, who) {
                     clear = false;
                     break;
                 }
@@ -3034,7 +3045,7 @@ pub fn build(
     let ex = exit(m, r, lk, ground(r.end().x, r.end().y), claim, who, rng);
     // The space the ride takes is recorded, so nothing is built into it.
     for i in 0..n {
-        claim.mark(r.at[i], k.envelope(), who);
+        claim.pipe(r.at[i], k.envelope(), who);
     }
     Parts { mouldings: joints.len() + 1, props, exit: ex, unheld }
 }

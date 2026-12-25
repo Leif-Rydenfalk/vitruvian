@@ -38,10 +38,15 @@ pub enum Mat {
     PoolTile,
     /// Water in a pool or a slide: one sees the tiles through it.
     Pool,
+    /// Dry beach sand, and the skin of the people who lie on it.
+    Sand,
+    SkinFair,
+    SkinTan,
+    SkinDark,
 }
 
 /// Name and base colour (sRGB). A renderer may ignore the colour.
-pub const MATS: [(Mat, &str, u32); 76] = [
+pub const MATS: [(Mat, &str, u32); 80] = [
     (Mat::Stone, "stone", 0x9d968a), (Mat::Limestone, "limestone", 0xd3c7ab), (Mat::Marble, "marble", 0xe6e2d8),
     (Mat::Brick, "brick", 0x9a4f38), (Mat::Plaster, "plaster", 0xe4d8c0), (Mat::Concrete, "concrete", 0xa9a8a3),
     (Mat::Timber, "timber", 0xa9794a), (Mat::DarkTimber, "dark timber", 0x4a3526), (Mat::Thatch, "thatch", 0xa48a57),
@@ -71,7 +76,9 @@ pub const MATS: [(Mat, &str, u32); 76] = [
     (Mat::Violet, "violet fibreglass", 0x7a4bab), (Mat::Lime, "lime fibreglass", 0x6cbd40),
     (Mat::ShellWhite, "white fibreglass", 0xedf1f2),
     (Mat::WetDeck, "wet deck", 0xc3b8a6), (Mat::PoolTile, "pool tile", 0x2f90b5),
-    (Mat::Pool, "pool water", 0x2fb3cf),
+    (Mat::Pool, "pool water", 0x18a7c4),
+    (Mat::Sand, "sand", 0xdcc08c), (Mat::SkinFair, "fair skin", 0xd9a07c),
+    (Mat::SkinTan, "tan skin", 0xb0744c), (Mat::SkinDark, "dark skin", 0x6b4129),
 ];
 
 pub fn mat_name(m: Mat) -> &'static str {
