@@ -307,6 +307,7 @@ fn underpass(o: &mut Hand, m: &Room, a: &Agreed) -> bool {
     let y = if h - low > 0.2 { low } else { h };
     let (n, b) = bays(hu * 2.0, o.rng.range(3.4, 4.6));
     let tint = if o.rng.chance(0.75) { m.r.tint } else { o.any(&[1, 5, 7]) };
+    let old = if tint == 4 { 0 } else { 4 };
     // Walls between the ways, open where one crosses to the next.
     let gate = o.rng.below(3);
     let mut stands = vec![false; n * (ways + 1)];
@@ -317,7 +318,8 @@ fn underpass(o: &mut Hand, m: &Room, a: &Agreed) -> bool {
                 let solid = (s > 0.0 && j + 1 == ways) || (s < 0.0 && j == 0) || stands[(if s > 0.0 { j + 1 } else { j }) * n + i];
                 // The lamp in the corner under the ceiling, in a box of steel.
                 o.trim(&t, (u - 0.75, u + 0.75), (y - 0.16, y), (v - s * 0.34, v), Stuff::Steel);
-                if !o.rng.chance(0.12) { o.trim(&t, (u - 0.68, u + 0.68), (y - 0.18, y - 0.155), (v - s * 0.31, v - s * 0.05), glow(tint)); o.round_light(m, u, y - 0.42, v - s * 0.5, 7.0, 0.62 + a.light * 0.5, tint) }
+                if !o.rng.chance(0.12) { o.trim(&t, (u - 0.68, u + 0.68), (y - 0.18, y - 0.155), (v - s * 0.31, v - s * 0.05), glow(tint)); // The tube is coloured, the tiles are not: near it the wall takes its colour, further off another, older lamp decides.
+                    o.round_light(m, u, y - 0.42, v - s * 0.5, 4.5, 0.55 + a.light * 0.5, tint); if i % 2 == 0 { o.round_light(m, u, y - 0.9, v - s * 1.4, 9.0, 0.42 + a.light * 0.3, old) } }
                 let q = t.span((u - b * 0.5, u + b * 0.5), (v - s * 0.4, v)); if !solid || o.site.keep.iter().any(|k| q[0] < k[1] && q[1] > k[0] && q[2] < k[3] && q[3] > k[2]) { continue }
                 for k in [0.72, 0.98] { o.tube(m, (u - b * 0.5, u + b * 0.5), k, v - s * 0.12, 0.024, Stuff::Chrome) }
                 for k in [-0.3, 0.3] { let x = u + b * k; o.trim(&t, (x - 0.02, x + 0.02), (0.66, 1.02), (v - s * 0.10, v), Stuff::Steel) }
@@ -361,6 +363,7 @@ fn atrium(o: &mut Hand, m: &Room) -> bool {
     let turn = side[0] > 0.0 && o.rng.chance(0.6);
     let (n, b) = bays(hou.1 - hou.0, o.rng.range(4.6, 6.8));
     let bridge = if side[0] > 0.0 && o.rng.chance(0.6) { let w = o.rng.range(1.8, 3.4); let room = [(hou.0 + 0.4, at - 1.4 - w), (at + long + 1.4, hou.1 - 0.4 - w)]; let k = if room[0].1 - room[0].0 > room[1].1 - room[1].0 { room[0] } else { room[1] }; if k.1 > k.0 { let u = o.rng.range(k.0, k.1); Some((u, u + w)) } else { None } } else { None };
+    let off = o.rng.below(4);
     let lamps = floors * (n + 1) * side.iter().take(2).filter(|w| **w > 0.0).count();
     let each = m.flux * 0.5 / lamps as f64;
     for f in 1..=floors {
@@ -384,7 +387,7 @@ fn atrium(o: &mut Hand, m: &Room) -> bool {
             o.trim(&t, (u - b * 0.40, u + b * 0.40), (y0, y0 + 2.5), (v - s * 0.03, v), if lit { glow(tint) } else { Stuff::Pane });
             if lit { o.round_light(m, u, y0 + 1.5, v - s * 0.8, 8.0, 0.9, tint) } else { let mut x = y0 + 0.1; while x < y0 + 2.4 { o.trim(&t, (u - b * 0.40, u + b * 0.40), (x, x + 0.025), (v - s * 0.06, v - s * 0.03), Stuff::Steel); x += 0.17 } }
             for q in [(u - b * 0.44, u - b * 0.40), (u + b * 0.40, u + b * 0.44)] { o.trim(&t, q, (y0, y0 + 2.55), (v - s * 0.12, v), foot) } o.trim(&t, (u - b * 0.44, u + b * 0.44), (y0 + 2.5, y0 + 2.85), (v - s * 0.16, v), foot);
-            if side[j] > 0.0 && !o.rng.chance(0.2) { let c = s * (hv - side[j] * 0.5); o.panel(m, (u - 0.6, u + 0.6), y - slab - 0.02, (c - 0.2, c + 0.2), each, tint) } } }
+            if side[j] > 0.0 && (i + f + j * 2 + off) % 4 != 0 && !o.rng.chance(0.15) { let c = s * (hv - side[j] * 0.5); o.panel(m, (u - 0.6, u + 0.6), y - slab - 0.02, (c - 0.2, c + 0.2), each, if (i + off) % 3 == 0 && tint != 0 { 4 } else { tint }) } } }
         let j = if side[0] > 0.0 { f % 2 } else { 1 };
         o.spot(&t, hu - 1.0, if j == 1 { hv - 1.0 } else { 1.0 - hv }, y, (f + 1).min(3));
     }
