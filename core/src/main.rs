@@ -60,6 +60,7 @@ mod services;
 mod settle;
 mod shell;
 mod site;
+mod slides;
 mod space;
 mod tower;
 

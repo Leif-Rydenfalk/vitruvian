@@ -8,6 +8,11 @@ const LOOK = {
   'car paint': { roughness: 0.38, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.04 },
   lamp: { glow: 9 }, 'red light': { glow: 8 }, 'amber light': { glow: 8 }, 'green light': { glow: 8 },
   water: { roughness: 0.04, metalness: 0 },
+  // Gel-coated glass fibre: a hard, bright, faintly glossy shell.
+  'aqua fibreglass': { roughness: 0.22, metalness: 0.02 }, 'lagoon fibreglass': { roughness: 0.22, metalness: 0.02 },
+  'citrus fibreglass': { roughness: 0.22, metalness: 0.02 }, 'coral fibreglass': { roughness: 0.22, metalness: 0.02 },
+  'violet fibreglass': { roughness: 0.22, metalness: 0.02 }, 'lime fibreglass': { roughness: 0.22, metalness: 0.02 },
+  'white fibreglass': { roughness: 0.24, metalness: 0.02 }, 'pool tile': { roughness: 0.18, metalness: 0.02 }, 'wet deck': { roughness: 0.72 },
   // Molten rock gives light; wet stone keeps a sheen; moss takes both away.
   lava: { glow: 4.5, roughness: 0.62 }, 'wet stone': { roughness: 0.34, metalness: 0.04 }, moss: { roughness: 1 },
 }

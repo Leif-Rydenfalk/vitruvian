@@ -104,6 +104,12 @@ pub fn stated(kind: &str, group: &str, m: &Model) -> (Occ, Stage) {
         "factory" => return (Occ::Factory, Stage::New),
         _ => {}
     }
+    if group == "Water" {
+        // A park out of doors with a few sheds in it: a study of form and of
+        // water, not a whole serviced building, so the rules written for one
+        // are not measured against it.
+        return (Occ::Assembly, Stage::Study);
+    }
     match group {
         // A tower may hold homes or offices, so its rooms say which.
         "Towers" => (if rooms_say(m) == Occ::Flats { Occ::Flats } else { Occ::Business }, Stage::New),

@@ -14,12 +14,17 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal && rustup default stable && mkdir -p out
-      - run: set -o pipefail && cargo run --release -p vitruvian --example partis 400 out/partis.svg "" old 2>&1 | tee out/partis.txt
-        shell: bash
-      - run: set -o pipefail && cargo run --release -p vitruvian --example villas 1 33 grown 2>&1 | tee out/grown.txt && cargo run --release -p vitruvian --example villas 1 9 grown-steps 2>&1 | tee out/steps.txt && cargo run --release -p vitruvian --example villas 1 9 grown-palace 2>&1 | tee out/palace.txt && cargo run --release -p vitruvian --example villas 1 161 2>&1 | tee out/villas.txt
+      - run: set -o pipefail && cargo run --release -p vitruvian --example parks 1 41 water-hall 2>&1 | tee out/hall.txt
         shell: bash
       - if: always()
-        run: sudo apt-get install -y -qq librsvg2-bin >/dev/null 2>&1; rsvg-convert -w 2400 out/partis.svg -o out/partis.png || true
+        run: set -o pipefail && cargo run --release -p vitruvian --example parks 1 41 water-slide 2>&1 | tee out/slide.txt
+        shell: bash
+      - if: always()
+        run: set -o pipefail && cargo run --release -p vitruvian --example parks 1 41 water-park 2>&1 | tee out/park.txt
+        shell: bash
+      - if: always()
+        run: set -o pipefail && cargo run --release -p vitruvian --example parks 1 13 water-park-wild 2>&1 | tee out/wild.txt
+        shell: bash
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: plans, path: out }
@@ -34,6 +39,9 @@ jobs:
       - run: cargo build --release -p vitruvian-wasm --target wasm32-unknown-unknown
       - working-directory: viewer
         run: mkdir -p public && cp ../target/wasm32-unknown-unknown/release/vitruvian_wasm.wasm public/core.wasm && npm install --no-audit --no-fund && npm run build
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: site, path: viewer/dist }
       - run: |
           npm i --no-save --no-audit playwright && npx playwright install --with-deps chromium >/dev/null
           (cd viewer/dist && python3 -m http.server 4173 >/dev/null 2>&1 & sleep 1)

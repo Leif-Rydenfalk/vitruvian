@@ -25,10 +25,21 @@ pub enum Mat {
     Moss,
     /// Leaded lights, each quarry its own colour.
     Stained,
+    /// Gel-coated glass fibre, in the colours that water slides are made in.
+    Aqua,
+    Lagoon,
+    Citrus,
+    Coral,
+    Violet,
+    Lime,
+    ShellWhite,
+    /// Non-slip deck tiling round water, and the blue tiling of a pool tank.
+    WetDeck,
+    PoolTile,
 }
 
 /// Name and base colour (sRGB). A renderer may ignore the colour.
-pub const MATS: [(Mat, &str, u32); 66] = [
+pub const MATS: [(Mat, &str, u32); 75] = [
     (Mat::Stone, "stone", 0x9d968a), (Mat::Limestone, "limestone", 0xd3c7ab), (Mat::Marble, "marble", 0xe6e2d8),
     (Mat::Brick, "brick", 0x9a4f38), (Mat::Plaster, "plaster", 0xe4d8c0), (Mat::Concrete, "concrete", 0xa9a8a3),
     (Mat::Timber, "timber", 0xa9794a), (Mat::DarkTimber, "dark timber", 0x4a3526), (Mat::Thatch, "thatch", 0xa48a57),
@@ -53,6 +64,11 @@ pub const MATS: [(Mat, &str, u32); 66] = [
     (Mat::Titanium, "titanium", 0xc3c5c4),
     (Mat::Lava, "lava", 0xff4a12), (Mat::WetStone, "wet stone", 0x3d4044), (Mat::Moss, "moss", 0x4c5c33),
     (Mat::Stained, "stained glass", 0x3a4e9c),
+    (Mat::Aqua, "aqua fibreglass", 0x1aa6c4), (Mat::Lagoon, "lagoon fibreglass", 0x1c62b4),
+    (Mat::Citrus, "citrus fibreglass", 0xf0bb1c), (Mat::Coral, "coral fibreglass", 0xe6512c),
+    (Mat::Violet, "violet fibreglass", 0x7a4bab), (Mat::Lime, "lime fibreglass", 0x6cbd40),
+    (Mat::ShellWhite, "white fibreglass", 0xedf1f2),
+    (Mat::WetDeck, "wet deck", 0xcfd3cd), (Mat::PoolTile, "pool tile", 0x2f90b5),
 ];
 
 pub fn mat_name(m: Mat) -> &'static str {

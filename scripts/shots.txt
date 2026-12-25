@@ -1,7 +1,22 @@
 # Pictures drawn on every push to a parti branch. See shots.mjs.
-g1|kind=grown&seed=1&parts=villa*5:3,bridge*4:2,tower*5:30,castle*8:5|0.75|0.3
-g2|kind=grown-steps&seed=2|0.75|0.3
-g3|kind=grown-palace&seed=3|0.7|0.35
-g4|kind=grown&seed=4|0.75|0.3
-g5|kind=grown&seed=5|0.75|0.3
-g6|kind=grown&seed=6|0.75|0.3
+# name | hash | share of the usual distance | slope | turn in degrees | eye=x,y,z,yaw
+h1|kind=water-hall&seed=1|0.80|0.30
+h2|kind=water-hall&seed=2|0.80|0.30|40
+h3|kind=water-hall&seed=3|0.62|0.16|120
+h4|kind=water-hall&seed=4|0.80|0.30
+h5|kind=water-hall&seed=5|0.80|0.30|200
+h6|kind=water-hall&seed=7|0.70|0.22|300
+e1|kind=water-hall&seed=1|0|0|0|eye=0,-26,1.7,90
+e2|kind=water-hall&seed=1|0|0|0|eye=0,4,1.7,90
+e3|kind=water-hall&seed=1|0|0|0|eye=-24,10,1.7,20
+e4|kind=water-hall&seed=2|0|0|0|eye=0,-24,1.7,90
+e5|kind=water-hall&seed=3|0|0|0|eye=0,0,1.7,0
+s1|kind=water-slide&seed=1|0.75|0.26
+s2|kind=water-slide&seed=2|0.75|0.26|90
+s3|kind=water-slide&seed=3|0.60|0.12|180
+s4|kind=water-slide&seed=4|0.75|0.26
+p1|kind=water-park&seed=1|0.80|0.30
+p2|kind=water-park&seed=2|0.80|0.30|150
+p3|kind=water-park&seed=3|0.65|0.18|250
+w1|kind=water-park-wild&seed=2|0.85|0.32
+w2|kind=water-park-wild&seed=3|0.85|0.32|90

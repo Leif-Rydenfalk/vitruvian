@@ -61,5 +61,6 @@ pub mod services;
 pub mod settle;
 pub mod shell;
 pub mod site;
+pub mod slides;
 pub mod space;
 pub mod tower;
