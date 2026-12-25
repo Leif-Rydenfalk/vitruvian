@@ -20,6 +20,7 @@
 
 use crate::furnish::{furnish, furniture, Look, Room};
 use crate::grammar::{Grammar, Move};
+use crate::grand;
 use crate::kit::*;
 use crate::layout::Zone;
 use crate::math::*;
@@ -2000,7 +2001,8 @@ fn lay_range(
                 }
                 let (zone, light, _) = room_of(name);
                 let tall = *name == "great hall" || *name == "chapel" || *name == "throne room";
-                let clear = if tall { hh * 2.0 - DECK } else { hh - DECK };
+                // A great room takes three storeys: nothing is laid out over it.
+                let clear = if tall { hh * 3.0 - DECK } else { hh - DECK };
                 let front = dist2(a, d);
                 // Joists span the shorter way across a room, and a room open
                 // to its roof is carried by the roof, which spans further.
@@ -3638,6 +3640,12 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
     // The arcades that halve the span of the wide rooms, and the span every
     // other room answers for.
     for k in p.cells.iter() {
+        if great(k) {
+            // Two rows of piers leave the middle two thirds for the nave.
+            let w = min(dist2(k.c[0], k.c[1]), dist2(k.c[0], k.c[3]));
+            m.check("castle.joist.span", w * 0.66, JOIST, true);
+            continue;
+        }
         if k.aisle < 0.01 {
             if !k.tall {
                 m.check("castle.joist.span", min(dist2(k.c[0], k.c[1]), dist2(k.c[0], k.c[3])), JOIST, true);
@@ -3693,7 +3701,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
             let k = &p.cells[i];
             m.storey = k.storey as i32;
             m.stand_on(k.level);
-            fit_out(m, p, i, look, rng);
+            fit_out(m, p, i, look, hh, rng);
         }
     }
 }
@@ -3723,6 +3731,38 @@ fn vault(m: &mut Model, c: &[V2; 4], z: f64, rise: f64, mat: Mat) {
     m.grid(mat, &g, false, 1);
     let _ = l;
 }
+/// How far the faces of the walls stand inside the lines of a great room.
+const REVEAL: f64 = 0.48;
+
+/// Whether a room is dressed as one of the great rooms: tall, square and
+/// large enough for piers, a vault and a long view.
+fn great(k: &Cell) -> bool {
+    let (l, w) = (dist2(k.c[0], k.c[1]), dist2(k.c[1], k.c[2]));
+    let d = way(k.c[0], k.c[1]);
+    let e = way(k.c[1], k.c[2]);
+    k.tall && ["great hall", "throne room", "chapel"].contains(&k.name) && k.clear > 5.4
+        && min(l, w) > 5.8 && max(l, w) > 8.2
+        && mag(d.x * e.x + d.y * e.y) < 0.005 && mag(dist2(k.c[2], k.c[3]) - l) < 0.04 && mag(dist2(k.c[3], k.c[0]) - w) < 0.04
+}
+
+/// The look of the great rooms follows from the stone of the castle.
+fn mood(pick: &Vec<usize>) -> grand::Mood {
+    match pick[STONE] {
+        2 | 6 | 7 => grand::Mood::White,
+        4 | 8 => grand::Mood::Night,
+        0 => grand::Mood::Mountain,
+        _ => grand::Mood::Golden,
+    }
+}
+
+/// The windows of a great room in one of its walls, measured along the wall.
+fn great_windows(k: &Cell, l: f64, opens: &Vec<Open>) -> Vec<(f64, f64, f64, f64)> {
+    let other = if mag(dist2(k.c[0], k.c[1]) - l) < 0.05 { dist2(k.c[1], k.c[2]) } else { dist2(k.c[0], k.c[1]) };
+    grand::windows(l - 2.0 * REVEAL, other - 2.0 * REVEAL, k.clear - 0.05).into_iter()
+        .map(|w| (w.0 + REVEAL, w.1, w.2, w.3))
+        .filter(|w| !opens.iter().any(|o| mag(o.u - w.0) < (o.w + w.1) / 2.0 + 0.2)).collect()
+}
+
 /// The face of a room on its outer side. In a tower it is a wall of its own,
 /// and every window stands at the end of an embrasure, a splayed recess with a
 /// stone seat, as deep as the masonry there. In a range the curtain is that
@@ -3732,6 +3772,13 @@ fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress:
     let fc = face_of(k.era, k.storey, 3, grand, true);
     let mut glass = 0.0;
     m.line(0, a, b, 0.3);
+    if great(k) {
+        for (u, w, sill, head) in great_windows(k, l.l, opens) {
+            m.line(1, l.flat(u - w / 2.0, 0.0), l.flat(u + w / 2.0, 0.0), 0.3);
+            glass += w * (head - sill) * 0.9;
+        }
+        return glass;
+    }
     // How much masonry lies between this face and the skin of the tower.
     let deep = if k.part < 100 && k.part < p.towers.len() {
         let t = &p.towers[k.part];
@@ -3823,7 +3870,13 @@ fn inner_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress:
     let fc = face_of(k.era, k.storey, 3, grand, false);
     let mut all: Vec<Open> = opens.clone();
     let mut glass = 0.0;
-    if l.l > fc.wide + 2.0 && k.light {
+    if great(k) {
+        for (u, w, sill, head) in great_windows(k, l.l, opens) {
+            let top = if grand::skin(mood(&p.pick)).round() { Top::Round } else { Top::Pointed };
+            all.push(Open { u, w, sill, head, top, fill: Fill::Window(3, 5) });
+            glass += w * (head - sill) * 0.9;
+        }
+    } else if l.l > fc.wide + 2.0 && k.light {
         let n = max(1.0, (l.l / fc.bay).floor()) as usize;
         for i in 0..n {
             let u = (i as f64 + 0.5) * l.l / n as f64;
@@ -3970,7 +4023,8 @@ fn range_roofs(m: &mut Model, p: &Plan, c: &Coat, hh: f64, rng: &mut Rng) {
                 }
             }
             // A timber roof shows inside a hall that is open to it.
-            if k.tall && m.lod == 0 {
+            // Where a vault closes the room, the roof timbers stay out of sight.
+            if k.tall && m.lod == 0 && !great(k) {
                 m.el(Kind::Beam, "hammer beam roof");
                 let dl = along(mid(a, d), mid(b, e));
                 let bays = max(2.0, (dl.l / 3.4).floor()) as usize;
@@ -4103,7 +4157,7 @@ fn square(c: &[V2; 4]) -> Option<[f64; 4]> {
     best
 }
 
-fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, rng: &mut Rng) {
+fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, rng: &mut Rng) {
     let k = &p.cells[i];
     let r = match square(&k.c) {
         Some(r) => r,
@@ -4113,6 +4167,7 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, rng: &mut Rng) {
         return;
     }
     let keep = m.frame;
+    let whole = r;
     let a = k.c[0];
     let l = max(dist2(k.c[0], k.c[1]), 1e-9);
     let dir = p2((k.c[1].x - a.x) / l, (k.c[1].y - a.y) / l);
@@ -4138,6 +4193,37 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, rng: &mut Rng) {
             _ => (true, r[0], q.y, g.w),
         });
     }
+    if great(k) {
+        let e = REVEAL;
+        let mut air = [false; 4];
+        for (s, a) in air.iter_mut().enumerate() {
+            *a = across(&p.cells, i, s, hh) == NONE;
+        }
+        let doors = ways.iter().map(|w| (if w.0 { p2(w.1, w.2) } else { p2(w.2, w.1) }, w.3)).collect();
+        // The room fills the middle of its lines, whatever stands in it.
+        let g = grand::Great {
+            name: k.name, r: [r[0] + e, r[1] + if k.mural { 0.02 } else { e }, r[2] - e, r[3] - e],
+            z: k.level, h: k.clear - 0.05, doors, air, skin: grand::skin(mood(&p.pick)),
+        };
+        if grand::dress(m, &g, rng) {
+            m.frame = keep;
+            return;
+        }
+    }
+    // Furniture stands off the faces of the walls, not off their middle lines.
+    let (mut r, mut ways) = (r, ways);
+    let e = [if k.mural { 0.0 } else { 0.3 }, 0.24, 0.34, 0.24];
+    if r[2] - r[0] > 3.2 && r[3] - r[1] > 3.2 {
+        let old = r;
+        r = [r[0] + e[3], r[1] + e[0], r[2] - e[1], r[3] - e[2]];
+        for w in ways.iter_mut() {
+            for j in 0..4 {
+                if w.0 == (j % 2 == 0) && mag(w.1 - old[j]) < 1e-6 {
+                    w.1 = r[j];
+                }
+            }
+        }
+    }
     let out = [k.mural, false, true, false];
     let look = if k.name == "kitchen" || k.name == "bathroom" || k.name == "living room" || k.name == "bedroom" || k.name == "plant room" { Look::Modern } else { look };
     let mut room = Room::new(r, k.level, k.clear - 0.05, out, ways, look);
@@ -4153,6 +4239,7 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, rng: &mut Rng) {
     let mut worst: f64 = 0.0;
     for j in 0..4 {
         let q = to(k.c[j]);
+        let r = whole;
         let c = [p2(r[0], r[1]), p2(r[2], r[1]), p2(r[2], r[3]), p2(r[0], r[3])][j];
         worst = max(worst, dist2(q, c));
     }

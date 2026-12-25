@@ -14,7 +14,7 @@ const one = async ([name, hash, near = '0.8', up = '0.3', turn = '0', room = '']
   try {
     await page.goto(`${url}#${hash}`)
     await page.waitForFunction(() => window.vitruvian?.stage?.settled, null, { timeout: 300000 })
-    const [data, bad, facts] = await page.evaluate(async ([near, up, turn, room]) => {
+    const [data, bad, facts] = await page.evaluate(async ([near, up, turn, room, axis]) => {
       const s = vitruvian.stage
       s.photoOn = false
       document.head.insertAdjacentHTML('beforeend', '<style>body *{visibility:hidden}canvas{visibility:visible}</style>')
@@ -27,7 +27,17 @@ const one = async ([name, hash, near = '0.8', up = '0.3', turn = '0', room = '']
         const one = room.split('/').flatMap(n => s.model.spaces.filter(r => r.includes(n)).sort((a, b) => size(b) - size(a)))[0]
         if (!one) throw new Error(`no ${room} among ${[...new Set(s.model.spaces.map(r => r.find(x => typeof x === 'string')))].join(', ')}`)
         const t = performance.now()
-        if (one) s.enterRoom(one, turn)
+        if (one && axis) {
+          // From just inside one end, looking down the long axis of the room.
+          const c = one.slice(3), at = [0, 1, 2, 3].map(i => [c[i * 2], c[i * 2 + 1]])
+          const long = Math.hypot(at[1][0] - at[0][0], at[1][1] - at[0][1]) > Math.hypot(at[2][0] - at[1][0], at[2][1] - at[1][1]) ? 1 : 0
+          const mid = (i, j) => [(at[i][0] + at[j][0]) / 2, (at[i][1] + at[j][1]) / 2]
+          let p = long ? mid(3, 0) : mid(0, 1), q = long ? mid(1, 2) : mid(2, 3)
+          if (axis === 2) [p, q] = [q, p]
+          s.enterRoom(one, 0)
+          const l = Math.hypot(q[0] - p[0], q[1] - p[1]), d = [(q[0] - p[0]) / l, (q[1] - p[1]) / l]
+          s.stand(p[0] + d[0] * 1.5 - d[1] * 0.5, c[8] + 2.1, -(p[1] + d[1] * 1.5 + d[0] * 0.5), Math.atan2(-d[0], d[1]), 0.1, 78)
+        } else if (one) s.enterRoom(one, turn)
         else s.enter()
         walked.push(['Walk', `${one ? room : 'street'}, floors and walls sorted in ${Math.round(performance.now() - t)} ms`])
       } else if (!s.walk) {
@@ -49,7 +59,7 @@ const one = async ([name, hash, near = '0.8', up = '0.3', turn = '0', room = '']
         walked.push(['Walk', `400 steps in ${Math.round(performance.now() - t)} ms, ${Math.hypot(b.x - a.x, b.z - a.z).toFixed(1)} m on and ${(b.y - a.y).toFixed(1)} m up`])
       }
       return [picture, s.model.checks.filter(c => c.failed).map(c => c.rule), [...walked, ...s.model.facts]]
-    }, [+near, +up, +turn, room])
+    }, [+near, +up, +turn || 0, room, { a: 1, b: 2 }[turn] ?? 0])
     fs.writeFileSync(`${out}/${name}.jpg`, Buffer.from(data.split(',')[1], 'base64'))
     said.push(`${name} ${Date.now() - t} ms failed: ${bad.join(',') || 'nothing'} | ${facts.filter(f => /Walk|Status|Inspector|Structure/.test(f[0])).map(f => f.join(' ')).join(' | ').slice(0, 900)}`)
   } catch (e) { said.push(`${name} FAILED ${String(e).slice(0, 300)}`) }

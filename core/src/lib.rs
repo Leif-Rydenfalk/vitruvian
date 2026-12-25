@@ -26,6 +26,7 @@ pub mod furnish;
 pub mod frame;
 pub mod fuse;
 pub mod gothic;
+pub mod grand;
 pub mod grow;
 pub mod grammar;
 pub mod hall;
