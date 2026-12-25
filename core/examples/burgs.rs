@@ -15,6 +15,7 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 use vitruvian::catalogue;
+use vitruvian::examples;
 use vitruvian::model::{Kind, Model};
 
 const GRID: usize = 28;
@@ -122,6 +123,54 @@ fn apart(a: &Print, b: &Print) -> (f64, f64) {
     (cells / (GRID * GRID) as f64, sky / RAYS as f64)
 }
 
+/// The grey test: the plan and the skyline drawn with no material at all, so
+/// that only the shape can tell two castles apart.
+fn grey(p: &Print) -> String {
+    let mut out = String::new();
+    let step = GRID / 14;
+    for j in (0..GRID).step_by(step) {
+        for i in (0..GRID).step_by(step) {
+            let mut on = false;
+            for b in 0..step {
+                for a in 0..step {
+                    if p.plan[(j + b) * GRID + i + a] {
+                        on = true;
+                    }
+                }
+            }
+            out.push(if on { '#' } else { '.' });
+        }
+        out.push(' ');
+        // The skyline of this band of directions, as a column of its own.
+        let k = j * RAYS / GRID;
+        let h = p.sky[k % RAYS];
+        out.push_str(&"|".repeat(1 + (h * 12.0) as usize));
+        out.push('\n');
+    }
+    out
+}
+
+fn after() {
+    println!();
+    println!("Named castles sent through the same rules. The published sizes are");
+    println!("estimated from memory and were not checked against a survey.");
+    println!("{:<26} {:>7} {:>8} {:>8} {:>7} {:>6}", "example", "said m", "ours m", "height m", "rooms", "kinds");
+    for e in examples::EXAMPLES.iter() {
+        if e.3 != "castle-grown" {
+            continue;
+        }
+        let ask = format!("kind=castle-grown;seed=4;floors={};width={};moves={}", e.4, e.5, e.6);
+        let done = std::panic::catch_unwind(|| catalogue::build(&catalogue::parse(&ask)));
+        match done {
+            Ok(Some(m)) => {
+                let p = take(&m, 0);
+                println!("{:<26} {:>7} {:>8.0} {:>8.1} {:>7} {:>6}", e.1, e.5, p.wide, p.top, p.rooms, p.kinds);
+            }
+            _ => println!("{:<26} {:>7} {:>8}", e.1, e.5, "PANIC"),
+        }
+    }
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let seeds: u64 = a.get(1).and_then(|s| s.parse().ok()).unwrap_or(200);
@@ -212,4 +261,12 @@ fn main() {
     for (k, v) in most.iter().take(6) {
         println!("  {v} x {k}");
     }
+    // The grey test, on the shape alone.
+    println!();
+    println!("The grey test: 24 seeds as plan and skyline, with no material at all.");
+    for p in all.iter().take(24) {
+        println!("seed {} | {}", p.seed, p.text);
+        print!("{}", grey(p));
+    }
+    after();
 }

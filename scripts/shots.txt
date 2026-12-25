@@ -1,11 +1,11 @@
 # Pictures drawn on every push to a parti branch. See shots.mjs.
 c1|kind=castle-grown&seed=1|0.62|0.26
-c2|kind=castle-grown&seed=3|0.58|0.2
-c3|kind=castle-grown&seed=7|0.66|0.34
-c4|kind=castle-grown&seed=11|0.6|0.16|40
-c5|kind=castle-grown&seed=19|0.64|0.3|200
-c6|kind=castle-grown&seed=26|0.56|0.22|120
-i1|kind=castle-grown&seed=1|0|0|0|great hall
-i2|kind=castle-grown&seed=3|0|0|0|chapel
-i3|kind=castle-grown&seed=7|0|0|0|undercroft
-i4|kind=castle-grown&seed=11|0|0|0|solar
+c2|kind=castle-grown&seed=26|0.5|0.1|120
+c3|kind=castle-grown&moves=like:after-eltz&width=74&floors=7|0.6|0.26
+c4|kind=castle-grown&moves=like:after-krak&width=155&floors=5|0.62|0.3
+c5|kind=castle-grown&moves=like:after-bodiam&width=62&floors=3|0.58|0.3
+c6|kind=castle-grown&moves=like:after-himeji&width=185&floors=6|0.6|0.26
+i1|kind=castle-grown&seed=5|0|0|0|great hall
+i2|kind=castle-grown&seed=5|0|0|0|undercroft
+i3|kind=castle-grown&seed=1|0|0|0|great hall
+i4|kind=castle-grown&moves=like:after-krak&width=155&floors=5|0|0|0|chapel
