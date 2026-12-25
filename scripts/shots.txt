@@ -1,26 +1,27 @@
 # name | hash | share of distance | slope | turn in degrees | room to stand in
+o1|kind=complex&seed=1|0.72|0.42|37
+o2|kind=complex&seed=2|0.72|0.42|74
+o3|kind=complex&seed=3|0.72|0.42|111
+o4|kind=complex&seed=4|0.72|0.42|148
+o5|kind=complex&seed=5|0.72|0.42|185
+o6|kind=complex&seed=6|0.72|0.42|222
+o7|kind=complex&seed=7|0.72|0.42|259
+o8|kind=complex&seed=8|0.72|0.42|296
+o9|kind=complex&seed=9|0.72|0.42|333
+o10|kind=complex&seed=10|0.72|0.42|10
+o11|kind=complex&seed=11|0.72|0.42|47
+o12|kind=complex&seed=12|0.72|0.42|84
+h1|kind=complex&seed=1|0|0|0|fact:Hall 1
+h2|kind=complex&seed=2|0|0|0|fact:Hall 1
+h3|kind=complex&seed=3|0|0|0|fact:Hall 1
+h4|kind=complex&seed=4|0|0|0|fact:Hall 1
+h5|kind=complex&seed=5|0|0|0|fact:Hall 1
+h8|kind=complex&seed=8|0|0|0|fact:Hall 1
+a1|kind=complex&seed=1|0|0|0|fact:Above hall 1
+a4|kind=complex&seed=4|0|0|0|fact:Above hall 1
+a10|kind=complex&seed=10|0|0|0|fact:Above hall 1
+g2|kind=complex&seed=2|0|0|0|fact:Among the houses
+g5|kind=complex&seed=5|0|0|0|fact:Among the houses
+g7|kind=complex&seed=7|0|0|0|fact:Among the houses
 l1|kind=lagoon&seed=1|lookout
-l2|kind=lagoon&seed=1|0|0|0|fact:Slide deck
-l3|kind=lagoon&seed=1|0|0|0|fact:Beach
-l4|kind=lagoon&seed=1|0|0|0|fact:Shore
-l5|kind=lagoon&seed=1|0|0|0|fact:Play
-l6|kind=lagoon&seed=2|lookout
-l7|kind=lagoon&seed=2|0|0|0|fact:Slide deck
-l8|kind=lagoon&seed=3|lookout
-l9|kind=lagoon&seed=1|0.6|0.4|150
 w1|kind=water-park&seed=1|lookout
-w2|kind=water-park&seed=1|0|0|0|fact:Slide deck
-w3|kind=water-park&seed=2|lookout
-w4|kind=water-park-wild&seed=1|lookout
-m1|kind=lagoon&seed=2|0|0|0|fact:Shore
-m2|kind=lagoon&seed=1|0.45|0.15|270
-c1|kind=complex&seed=1|lookout
-c2|kind=complex&seed=1|0|0|0|fact:Hall 1
-c3|kind=complex&seed=2|lookout
-c4|kind=complex&seed=3|lookout
-c5|kind=complex&seed=4|lookout
-c6|kind=complex&seed=1|1|0.6|40
-c7|kind=complex&seed=2|1|0.6|40
-c8|kind=complex&seed=3|1|0.6|40
-c9|kind=complex&seed=1|0|0|0|fact:In the skate park
-c10|kind=complex&seed=2|0|0|0|fact:In the skate park

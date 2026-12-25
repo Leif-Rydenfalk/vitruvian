@@ -3755,7 +3755,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
     m.fact("Air", format!("{:.1} litres a second for each m2, {:.0} m3/s in all, through {:.0} m of ducts at 7 m/s; {} branches into rooms, {} room controls, {} air handling units on the roof. Not calculated: pressure, noise and the heat of the pools", air_flow, air_flow * whole_area / 1000.0, aired.2, aired.0, aired.1, machines.len()));
     m.fact("Complex", format!("{} levels, {:.0} m high, {:.0} m2 of floor, {} rooms of {} kinds, {} halls through several levels, {} slides on {} masts, {} bridges, {} stairs, {} loose things", count, pl.top(), whole_area, rooms, kindsof, pl.holes.len(), all.len(), props, pl.levels.iter().map(|l| l.bridges.len()).sum::<usize>(), pl.cores.len(), loose));
     m.fact("Halls", said.join("; "));
-    m.fact("Rooms", words.join(". "));
+    m.fact("Rooms", format!("{}", words.join(". ").chars().take(700).collect::<String>()));
     m.fact("Structure", format!("Calculated here: round columns of concrete on a net of {:.1} m, up to {:.2} m thick; trusses over the halls that have levels on top of them, by the moment in the middle of the span; bridges on two trusses. Not calculated: wind on the whole building, shaking, the shell of the glass roofs, and the fire cover that the steel trusses need", bay, frame.iter().fold(0.0, |v: f64, p| max(v, p.d))));
     m.fact("People", format!("{:.0} at the most, because that is what the {} stairs can bring out: 235 each for every level (1.2 m wide at 5.1 mm for a person, IBC 1005.3.1 for a sprinklered building)", people, pl.cores.len()));
     m.fact("Longest walk to a stair", format!("{:.0} m, measured over the floor and through the doors", longest));
@@ -3796,6 +3796,15 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
         let mut r = 0.0;
         while r < 2.0 || pl.holes[i].at(h.b, p2(c.x + r * cos(t), c.y + r * sin(t))) > 0.6 && r < 90.0 {
             r += 0.2;
+        }
+        // And from its highest gallery.
+        let mut r2 = 0.0;
+        while (r2 < 2.0 || pl.holes[i].at(h.t, p2(c.x + r2 * cos(t), c.y + r2 * sin(t))) > -0.7) && r2 < 90.0 {
+            r2 += 0.2;
+        }
+        stand(m, &format!("Above hall {}", i + 1), p3(c.x + r2 * cos(t), c.y + r2 * sin(t), pl.levels[h.t].z + 1.7), c);
+        if uses[i] > 0 {
+            stand(m, ["", "Among the houses", "At the farm", "At the playground", "At the market"][uses[i]], p3(c.x + r * cos(t), c.y + r * sin(t), pl.levels[h.b].z + 1.7), c);
         }
         stand(m, &format!("Hall {}", i + 1), p3(c.x + r * cos(t), c.y + r * sin(t), pl.levels[h.b].z + 1.7), c);
     }

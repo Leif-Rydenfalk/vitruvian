@@ -45,6 +45,9 @@ jobs:
         with: { name: long, path: out }
   shots:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { part: [0, 1, 2, 3, 4, 5] }
     env: { CARGO_PROFILE_RELEASE_LTO: "false", CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16" }
     steps:
       - uses: actions/checkout@v5
@@ -54,13 +57,14 @@ jobs:
       - run: cargo build --release -p vitruvian-wasm --target wasm32-unknown-unknown
       - working-directory: viewer
         run: mkdir -p public && cp ../target/wasm32-unknown-unknown/release/vitruvian_wasm.wasm public/core.wasm && npm install --no-audit --no-fund && npm run build
-      - if: always()
+      - if: matrix.part == 0
         uses: actions/upload-artifact@v4
         with: { name: site, path: viewer/dist }
       - run: |
           npm i --no-save --no-audit playwright && npx playwright install --with-deps chromium >/dev/null
           (cd viewer/dist && python3 -m http.server 4173 >/dev/null 2>&1 & sleep 1)
-          timeout 1500 node scripts/shots.mjs http://localhost:4173/ scripts/shots.txt out && cat out/log.txt
+          grep -v '^#' scripts/shots.txt | grep . | awk "NR%6==${{ matrix.part }}" > part.txt
+          timeout 1500 node scripts/shots.mjs http://localhost:4173/ part.txt out && cat out/log.txt
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: shots, path: out }
+        with: { name: "shots-${{ matrix.part }}", path: out }
