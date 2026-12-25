@@ -65,6 +65,10 @@ pub fn audit(m: &mut Model, business: bool, se: bool) {
         }
     }
     let mut dark: Vec<String> = Vec::new();
+    // The longest way out of the building, and the room it is measured from,
+    // so that a travel rule that breaks says where to look.
+    let mut worst = 0.0;
+    let mut worst_room = String::new();
     for s in 0..n {
         if m.spaces[s].exit {
             continue;
@@ -91,6 +95,10 @@ pub fn audit(m: &mut Model, business: bool, se: bool) {
                 m.check("se.exit.travel.work", best, 60.0, true);
             }
         }
+        if best < far / 2.0 && best > worst {
+            worst = best;
+            worst_room = format!("{} on storey {}", m.spaces[s].name, m.spaces[s].storey);
+        }
         if best < far / 2.0 {
             if business {
                 m.check("exit.travel.business", best, 91.44, true);
@@ -116,6 +124,9 @@ pub fn audit(m: &mut Model, business: bool, se: bool) {
     }
     if !dark.is_empty() {
         m.fact("Rooms short of daylight", dark.join(", "));
+    }
+    if !worst_room.is_empty() {
+        m.fact("Longest way out", format!("{} m from {}", (worst * 10.0).round() / 10.0, worst_room));
     }
     let mut total = 0.0;
     for f in 0..m.storeys.len() {

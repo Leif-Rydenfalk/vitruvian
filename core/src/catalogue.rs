@@ -63,6 +63,7 @@ macro_rules! entries {
 entries! {
     "house" "House" "Houses" "Any style" ("Storeys", 1, 4, 2), ("Width", 7, 24, 13), "invented";
     "luxury" "Luxury villa" "Houses" "Any style" ("Storeys", 1, 3, 2), ("Width", 16, 34, 23), "invented";
+    "modern-villa" "Modern villa" "Houses" "Grown from an idea: a hall with arms that bend, curl and cross" NO, ("Size, percent", 80, 150, 108), "";
     "estate" "Villa estate" "Houses" "House, guest houses, pool, gardens and gates" ("Storeys", 1, 3, 2), ("Plot, m", 60, 140, 84), "invented";
     "farmhouse" "Farmhouse" "Houses" "Any style" ("Storeys", 1, 3, 2), ("Width", 9, 24, 14), "invented";
     "student-house" "Luxury student residence" "Houses" "Any style" ("Storeys", 2, 5, 4), ("Width", 14, 26, 19), "invented";
@@ -188,6 +189,7 @@ entries! {
     "fusion" "Fusion" "Composed" "Any traditions in one building" ("Storeys", 16, 110, 46), ("Width", 34, 70, 46), "";
     "composed" "Composed quarter" "Composed" "Any parts together, each on a lot of its own" NO, ("Lots", 2, 30, 12), "";
     "metropolis" "Metropolis" "Settlements" "A whole city by a river" ("Tallest, m", 160, 800, 420), ("Across, m", 2000, 8000, 4000), "";
+    "real-city" "Real city" "Settlements" "Stockholm, Umea, Paris, Barcelona, Amsterdam, New York, each from its own planning rules" ("Storeys at most", 3, 40, 24), ("Across, m", 240, 900, 470), "";
 }
 
 pub struct Spec {
@@ -473,9 +475,14 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
     }
     let s = site::plot(m, st.ratio > 0.5, rich, sort, rng);
     m.lot = Some([s.west - 0.6, s.street + 5.9, s.east + 0.6, s.north + 0.6]);
-    if m.lod > 0 {
-        return t;
+    if m.lod == 0 {
+        neighbours(m, &s, fab, snow, sort, rng);
     }
+    t
+}
+
+/// The street of a villa.
+fn neighbours(m: &mut Model, s: &site::Site, fab: home::Fabric, snow: f64, sort: u8, rng: &mut Rng) {
     // Neighbours, each designed in its turn, seen from outside. The lot
     // itself is taken, so that nothing is built over the house.
     let mut taken: Vec<[f64; 4]> = Vec::new();
@@ -523,8 +530,7 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
         m.place(0.0, 0.0, 0.0, 0.0);
         taken.push([x - q.w / 2.0, y - q.d / 2.0, x + q.w / 2.0, y + q.d / 2.0]);
     }
-    site::country(m, &s, &taken, sort, rng);
-    t
+    site::country(m, s, &taken, sort, rng);
 }
 
 /// A house seen from outside only, which leaves the rooms and checks alone.
@@ -747,6 +753,19 @@ fn drawn(spec: &Spec, mend: &Mend) -> Option<Model> {
     let marble = Mat::Marble;
     let half = PI / 2.0;
     let height = match id {
+        "modern-villa" => {
+            let beds = if spec.beds <= 0 { 3 + rng.below(3) } else if spec.beds > 7 { 7 } else { spec.beds as usize };
+            let t = crate::villa::build(m, &spec.moves, beds, wide / 100.0, rng);
+            m.look_at_rooms(t);
+            let sort = [0, 0, 1, 2][rng.below(4)];
+            let rich = 0.55 + 0.45 * rng.unit();
+            let s = site::plot(m, true, rich, sort, rng);
+            m.lot = Some([s.west - 0.6, s.street + 5.9, s.east + 0.6, s.north + 0.6]);
+            if m.lod == 0 {
+                neighbours(m, &s, home::fabric(""), rng.range(0.0, 0.85), sort, rng);
+            }
+            t
+        }
         _ if e.group == "Houses" => dwelling(m, spec, &st, wide, fl, rng),
         "city-lot" => parcel::build(m, &spec.parts, rng),
         "terrace" => {
@@ -840,6 +859,7 @@ fn drawn(spec: &Spec, mend: &Mend) -> Option<Model> {
             let (t, _) = city::build(m, &city::Asks { x: wide, y: wide * 0.8, high: fl, old: 0.42, flyover: true, keep: 0.0 }, rng);
             t
         }
+        "real-city" => crate::real::build(m, &spec.moves, &spec.parts, wide, fl, rng),
         _ if e.group == "Towers" => {
             business = true;
             let form = match id {

@@ -1,0 +1,10 @@
+# Pictures drawn on every push to a parti branch. See shots.mjs.
+v1|kind=modern-villa&seed=1|0.62|0.42
+v2|kind=modern-villa&seed=2|0.62|0.42
+v3|kind=modern-villa&seed=3|0.62|0.42
+v4|kind=modern-villa&seed=4|0.62|0.42|180
+v5|kind=modern-villa&seed=5|0.62|0.42|180
+v6|kind=modern-villa&seed=6|0.62|0.42
+v7|kind=modern-villa&seed=7|0.62|0.42|180
+v8|kind=modern-villa&seed=8|0.62|0.42
+v9|kind=modern-villa&seed=9|0.62|0.42|90
