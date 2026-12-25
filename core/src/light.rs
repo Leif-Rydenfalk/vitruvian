@@ -107,7 +107,7 @@ struct Out<'a, 'b> { s: &'a Space<'b>, k: &'a Scheme, parts: Vec<Part>, lamps: V
 
 impl Out<'_, '_> {
     fn put(&mut self, shape: Shape, b: [f64; 6], p: [f64; 5], stuff: Stuff) {
-        let b = [b[0].max(0.0), b[1].min(self.s.width), b[2].max(0.02), b[3], b[4].max(0.0), b[5].min(self.s.depth)];
+        let b = [b[0].max(0.0), b[1].min(self.s.width), b[2].max(0.02), b[3].min(self.s.height), b[4].max(0.0), b[5].min(self.s.depth)];
         if b[1] - b[0] > 0.004 && b[3] - b[2] > 0.004 && b[5] - b[4] > 0.004 { self.parts.push(Part { shape, b, p, stuff, solid: false, loose: 0 }) }
     }
     fn bar(&mut self, x: (f64, f64), y: (f64, f64), z: (f64, f64), stuff: Stuff) { self.put(Shape::Block, [x.0, x.1, y.0, y.1, z.0, z.1], [0.0; 5], stuff) }
