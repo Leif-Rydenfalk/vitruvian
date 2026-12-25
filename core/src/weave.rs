@@ -751,7 +751,7 @@ pub fn build(m: &mut Model, b: &Big, line: &Vec<V3>, rad: f64, lk: &Look, claim:
             m.limb(Mat::ShellWhite, b.skin(x, p, 0.13), b.skin(x, q, 0.13), r, r, 5);
         }
     };
-    let mut unheld = 0;
+    let mut unheld: usize = 0;
     let mut rings: Vec<f64> = Vec::new();
     let (a0, a1) = if b.form == Form::Bowl { (-PI, PI) } else { b.span() };
     let area;
