@@ -340,8 +340,17 @@ fn shell(m: &mut Model, s: &Hall, floor: &dyn Fn(f64, f64) -> f64, rng: &mut Rng
     // The skin. Between two arches it is a cushion that swells outward. The
     // crown is clear, so that the light falls on the water; which of the
     // sides is clear is this hall's own.
-    let style = rng.below(3);
-    let end = [Mat::Glass, Mat::ShellWhite, Mat::Aqua, Mat::Glass, Mat::Lagoon][rng.below(5)];
+    let style = rng.below(6);
+    // The ends are a sky of printed cushions: the colour changes with the
+    // height, from the horizon to the crown. Some are left clear.
+    let sky: [Mat; 4] = [
+        [Mat::ShellWhite, Mat::Aqua, Mat::Aqua, Mat::Lagoon],
+        [Mat::Citrus, Mat::Coral, Mat::Violet, Mat::Lagoon],
+        [Mat::Glass, Mat::Glass, Mat::Glass, Mat::Glass],
+        [Mat::Aqua, Mat::Aqua, Mat::Lagoon, Mat::SignBlue],
+        [Mat::Citrus, Mat::ShellWhite, Mat::Aqua, Mat::Lagoon],
+    ][rng.below(5)];
+    let hue = [Mat::Aqua, Mat::Lagoon, Mat::Citrus, Mat::Lime, Mat::Coral][rng.below(5)];
     let (ta, tb) = (rng.range(0.24, 0.31) * PI, rng.range(0.69, 0.76) * PI);
     let rows = 9;
     let cushion = |m: &mut Model, mat: Mat, put: &dyn Fn(f64, V2) -> V3, t0: f64, t1: f64| {
@@ -366,6 +375,11 @@ fn shell(m: &mut Model, s: &Hall, floor: &dyn Fn(f64, f64) -> f64, rng: &mut Rng
         let sides = match style {
             0 => (Mat::Glass, Mat::ShellWhite),
             1 => if i % 2 == 0 { (Mat::Glass, Mat::Glass) } else { (Mat::ShellWhite, Mat::ShellWhite) },
+            // One bay in three in a colour, in a wave along the hall, or
+            // every bay clear.
+            2 => (if i % 3 == 0 { hue } else { Mat::ShellWhite }, if i % 3 == 1 { hue } else { Mat::ShellWhite }),
+            3 => (Mat::Glass, Mat::Glass),
+            4 => if i % 2 == 0 { (hue, Mat::Glass) } else { (Mat::Glass, hue) },
             _ => (Mat::ShellWhite, Mat::ShellWhite),
         };
         cushion(m, sides.0, &put, t0, ta);
@@ -379,7 +393,10 @@ fn shell(m: &mut Model, s: &Hall, floor: &dyn Fn(f64, f64) -> f64, rng: &mut Rng
                 let t = -PI / 2.0 + PI * (i as f64 + u) / s.ribs as f64;
                 p3(e * (s.l2 + p.x * cos(t)), p.x * sin(t), p.y)
             };
-            cushion(m, end, &put, t0, crown);
+            for (k, mat) in sky.iter().enumerate() {
+                let at = |k: usize| lerp(t0, crown, [0.0, 0.22, 0.45, 0.7, 1.0][k]);
+                cushion(m, *mat, &put, at(k), at(k + 1));
+            }
         }
     }
     // Purlins between the arches, sized for a strip of skin and snow.
@@ -853,7 +870,9 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             if fall >= q.fall.0 * 0.85 && fall <= q.fall.1 * if q.slope_top > 0.25 { 1.6 } else { 3.6 } {
                 // The great shapes need the most room, so they are asked first.
                 let great = matches!(*k, Funnel | Loop | Boomerang | Bowl | Halfpipe | Tantrum | Dropout);
-                can.push((count[i] as f64 * 10.0 + if great { -3.0 } else if i < 11 { 0.0 } else { 3.0 } + rng.range(0.0, 6.0), i));
+                // The widest shape of all goes first, while the air is empty.
+                let bowl = matches!(*k, Bowl | Dropout) && count[i] == 0 && searched < 70;
+                can.push((count[i] as f64 * 10.0 + if bowl { -14.0 } else if great { -3.0 } else if i < 11 { 0.0 } else { 3.0 } + rng.range(0.0, 6.0), i));
             }
         }
         can.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
@@ -1015,17 +1034,17 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     for k in 0..tiers - 1 {
         let (hi, lo) = (-sand - tier * k as f64, -sand - tier * (k as f64 + 1.0));
         let z = low + drop * (k as f64 + 1.0);
-        fl.lay(m, Kind::Slab, "beach terrace", bands[(k + turnb) % 3], &[hall, (LAGOON, hi, false), (LAGOON, lo, true)], &|_| z, true);
-        fl.face(m, Kind::Slab, "terrace step", Mat::Limestone, LAGOON, hi, &[hall], z - drop, z);
+        fl.lay(m, Kind::Slab, "beach terrace finish", bands[(k + turnb) % 3], &[hall, (LAGOON, hi, false), (LAGOON, lo, true)], &|_| z, true);
+        fl.face(m, Kind::Slab, "terrace step finish", Mat::Limestone, LAGOON, hi, &[hall], z - drop, z);
     }
-    fl.face(m, Kind::Slab, "terrace step", Mat::Limestone, LAGOON, -rings, &[hall], -drop, 0.0);
+    fl.face(m, Kind::Slab, "terrace step finish", Mat::Limestone, LAGOON, -rings, &[hall], -drop, 0.0);
     fl.lay(m, Kind::Slab, "sand", Mat::Sand, &[hall, (LAGOON, 0.0, false), (LAGOON, -sand, true)], &|_| low, true);
     let bed = move |l: f64| low - limit(l / 13.0, 0.0, 1.35);
     fl.lay(m, Kind::Slab, "lagoon floor", Mat::WetDeck, &[hall, (LAGOON, 0.0, true)], &|p| bed(p[LAGOON]), true);
     fl.lay(m, Kind::Slab, "lagoon water", Mat::Pool, &[hall, (LAGOON, 0.5, true)], &|_| low - 0.035, true);
     // The river: a channel with walls, and a rounded edge on each side.
-    fl.lay(m, Kind::Slab, "river edge", Mat::Limestone, &[(RIVER, -0.3, true), (RIVER, 0.0, false)], &|_| 0.02, true);
-    fl.lay(m, Kind::Slab, "river bank", lk.deck, &[(GARDEN, 0.0, false), (GARDEN, -1.1, true), (RIVER, -0.3, false)], &zero, true);
+    fl.lay(m, Kind::Slab, "river edge finish", Mat::Limestone, &[(RIVER, -0.3, true), (RIVER, 0.0, false)], &|_| 0.02, true);
+    fl.lay(m, Kind::Slab, "river bank finish", lk.deck, &[(GARDEN, 0.0, false), (GARDEN, -1.1, true), (RIVER, -0.3, false)], &zero, true);
     fl.lay(m, Kind::Slab, "river floor", Mat::PoolTile, &[(RIVER, 0.0, true)], &|_| -1.0, true);
     fl.lay(m, Kind::Slab, "river water", Mat::Pool, &[(RIVER, 0.0, true)], &|_| -0.12, true);
     fl.face(m, Kind::Wall, "river wall", Mat::PoolTile, RIVER, 0.0, &[], -1.0, 0.02);
@@ -1393,6 +1412,35 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             let f = m.seat(0.0, 0.0, low + 0.12, 0);
             slides::guard_chair(m, q, rng.range(0.0, TAU), &lk, rng);
             m.frame = f;
+            busy.push((q, 2.2));
+            unseen.retain(|u| dist2(*u, q) >= 17.5);
+            chairs += 1;
+        }
+    }
+    // And in the middle of a wide play pool, where the water is to the knee.
+    for _ in 0..if has_play { 4 } else { 0 } {
+        let mut best: Option<(usize, V2)> = None;
+        for _ in 0..400 {
+            if unseen.is_empty() {
+                break;
+            }
+            let u = unseen[rng.below(unseen.len())];
+            let q = p2(u.x + rng.range(-14.0, 14.0), u.y + rng.range(-14.0, 14.0));
+            if played(q.x, q.y) < 1.6 || !claim.free(p3(q.x, q.y, 1.6), 1.3, 84) || busy.iter().any(|b| dist2(b.0, q) < b.1 + 0.8) || play.feet.iter().any(|b| dist2(*b, q) < 1.6) {
+                continue;
+            }
+            let n = unseen.iter().filter(|u| dist2(**u, q) < 17.5).count();
+            if best.map_or(true, |b| n > b.0) {
+                best = Some((n, q));
+            }
+        }
+        if let Some((_, q)) = best {
+            m.el(Kind::Footing, "guard's block");
+            m.drum(Mat::Coral, q.x, q.y, 1.15, -0.5, 0.12, 20);
+            let f = m.seat(0.0, 0.0, 0.12, 0);
+            slides::guard_chair(m, q, rng.range(0.0, TAU), &lk, rng);
+            m.frame = f;
+            claim.block(p3(q.x - 1.0, q.y - 1.0, 0.0), p3(q.x + 1.0, q.y + 1.0, 3.4), 84);
             busy.push((q, 2.2));
             unseen.retain(|u| dist2(*u, q) >= 17.5);
             chairs += 1;

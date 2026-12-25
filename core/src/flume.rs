@@ -2493,7 +2493,8 @@ impl Masts {
                     tight = true;
                 }
             }
-            if tight || p.foot > under - 1.2 {
+            // Four slides to a mast, as the trade does; more makes a tower of it.
+            if tight || p.foot > under - 1.2 || (claim.exact && p.arms.len() >= 4) {
                 continue;
             }
             // A mast that has to grow for it needs the air above it too.
