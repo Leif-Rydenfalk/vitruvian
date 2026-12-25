@@ -29,7 +29,7 @@ fn faults(ask: &str, m: &Model, out: &mut Vec<String>) {
 fn every_building_holds_together() {
     let mut bad = Vec::new();
     for w in works::GRAMMAR.families[0].1 {
-        for seed in 1..=4 {
+        for seed in 1..=24 {
             let ask = format!("kind=works;seed={seed};moves={}", w.0);
             let m = build(&ask);
             faults(&ask, &m, &mut bad);

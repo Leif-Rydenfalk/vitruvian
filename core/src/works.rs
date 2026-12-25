@@ -1096,7 +1096,10 @@ fn thing(s: &mut Site, id: &str) {
             }
             s.a.fix(Kind::Door, "door", Mat::DoorWood, block(0.0, -r * 0.99, 0.3, 0.95, 0.24, 1.95), How::Turns, &[f + 1]);
             for i in 0..2 {
-                s.a.fix(Kind::Window, "window", Mat::Lamp, block(0.0, -r * (0.8 - 0.1 * i as f64), 3.4 + 2.1 * i as f64, 0.5, 0.3, 0.7), How::Fitted, &[f + 3 + 2 * i]);
+                // The tower narrows, so the window goes where its wall is.
+                let part = 0.45 + 0.27 * i as f64;
+                let ring = min((part * 7.0).floor(), 6.0) as usize;
+                s.a.fix(Kind::Window, "window", Mat::Lamp, block(0.0, 0.06 - r * (1.0 - 0.36 * part), 0.3 + h * part - 0.35, 0.5, 0.3, 0.7), How::Fitted, &[f + 1 + ring]);
             }
             let z = 0.3 + h;
             let q = r * 0.66;
