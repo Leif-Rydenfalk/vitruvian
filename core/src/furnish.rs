@@ -3252,7 +3252,7 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
                         continue;
                     }
                     room.bar_off(cell);
-                    let fr = m.seat(u, v, z, if along_x { 0 } else { 1 });
+                    let fr = m.seat(if along_x { u } else { u + a }, v, z, if along_x { 0 } else { 1 });
                     m.el(Kind::Furniture, "desk");
                     slab_top(m, f.wood, f, 0.0, 0.0, pw, pd, 0.74, 0.03);
                     stand(m, f, if modernish(look) { f.metal } else { f.wood }, pw, pd, 0.71, 0.04, 0.025);
@@ -3296,12 +3296,13 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
                 let u = r[0] + if along_x { side * i as f64 + 0.2 } else { 0.4 };
                 let v = r[1] + if along_x { 0.4 } else { side * i as f64 + 0.2 };
                 let (a, b) = if along_x { (1.1, 2.2) } else { (2.2, 1.1) };
-                let cell = [u, v, u + a + 0.6, v + b];
+                // The locker stands beside the bed, along the wall.
+                let cell = if along_x { [u, v, u + a + 0.6, v + b] } else { [u, v, u + a, v + b + 0.6] };
                 if !room.open(cell) {
                     continue;
                 }
                 room.bar_off(cell);
-                let fr = m.seat(u, v, z, if along_x { 0 } else { 1 });
+                let fr = m.seat(if along_x { u } else { u + a }, v, z, if along_x { 0 } else { 1 });
                 bed(m, 1.0, f, look, 0.1, h, rng);
                 m.seat(1.12, 0.1, 0.0, 0);
                 m.el(Kind::Furniture, "locker");
@@ -3336,7 +3337,7 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
                     continue;
                 }
                 room.bar_off(cell);
-                let fr = m.seat(u, v, z, if along_x { 0 } else { 1 });
+                let fr = m.seat(if along_x { u } else { u + a }, v, z, if along_x { 0 } else { 1 });
                 dining(m, run, 0.88, f, if olden(look) { Look::Medieval } else { look }, i == 0, rng);
                 m.frame = fr;
             }

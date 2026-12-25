@@ -36,6 +36,7 @@ mod keep;
 mod kit;
 mod layout;
 mod living;
+mod lodge;
 mod math;
 mod metro;
 mod model;

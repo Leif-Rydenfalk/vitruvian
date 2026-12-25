@@ -163,15 +163,36 @@ pub fn special(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::
             if run > 2.0 {
                 for sx in [-1.0, 1.0] {
                     let off = min(wide * 0.26, 1.9);
-                    let (tx, ty, tq) = if along_x { (r[0] + 1.3, cy + sx * off - 0.44, 0u8) } else { (cx + sx * off + 0.44, r[1] + 1.3, 1) };
+                    // The longest stretch free of doors and piers.
+                    let cell = |from: f64, long: f64| if along_x {
+                        [r[0] + from, cy + sx * off - 0.95, r[0] + from + long, cy + sx * off + 0.95]
+                    } else {
+                        [cx + sx * off - 0.95, r[1] + from, cx + sx * off + 0.95, r[1] + from + long]
+                    };
+                    let mut best = (0.0, 0.0);
+                    for i in 0..(run / 0.2) as usize {
+                        let from = 1.3 + i as f64 * 0.2;
+                        let mut long = 1.3 + run - from;
+                        while long > 1.9 && !room.open(cell(from, long)) {
+                            long -= 0.2;
+                        }
+                        if long > 1.9 && long > best.1 + 1e-6 {
+                            best = (from, long);
+                        }
+                    }
+                    let (from, run) = best;
+                    if run < 1.9 {
+                        continue;
+                    }
+                    let (tx, ty, tq) = if along_x { (r[0] + from, cy + sx * off - 0.44, 0u8) } else { (cx + sx * off + 0.44, r[1] + from, 1) };
                     let fr = m.seat(tx, ty, z, tq);
                     m.el(Kind::Furniture, "long table");
                     dining(m, run, 0.88, f, Look::Medieval, true, rng);
                     m.frame = fr;
                     if along_x {
-                        room.bar_off([r[0] + 1.0, cy + sx * off - 1.3, r[0] + 1.0 + run, cy + sx * off + 1.3]);
+                        room.bar_off([r[0] + from - 0.3, cy + sx * off - 1.3, r[0] + from + run, cy + sx * off + 1.3]);
                     } else {
-                        room.bar_off([cx + sx * off - 1.3, r[1] + 1.0, cx + sx * off + 1.3, r[1] + 1.0 + run]);
+                        room.bar_off([cx + sx * off - 1.3, r[1] + from - 0.3, cx + sx * off + 1.3, r[1] + from + run]);
                     }
                 }
             }

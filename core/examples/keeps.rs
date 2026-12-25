@@ -9,6 +9,7 @@ const KINDS: [&str; 8] = ["keep", "castle-hill", "castle-moat", "castle-ridge", 
 fn main() {
     let seeds: u32 = std::env::args().nth(1).and_then(|a| a.parse().ok()).unwrap_or(4);
     let mut all: BTreeMap<String, usize> = BTreeMap::new();
+    let mut causes: BTreeMap<String, usize> = BTreeMap::new();
     for kind in KINDS {
         for seed in 1..=seeds {
             let start = std::time::Instant::now();
@@ -29,6 +30,9 @@ fn main() {
             for f in inspect::inspect(&m).findings.iter() {
                 let e = seen.entry(f.id.to_string()).or_insert((0, format!("storey {} {}: {}", f.storey, f.place, f.text)));
                 e.0 += 1;
+                // The same words without their numbers are one cause.
+                let text: String = f.text.chars().filter(|c| !c.is_ascii_digit() && *c != '.' && *c != '-').collect();
+                *causes.entry(format!("{} {}: {}", f.id, f.place.split(" from ").next().unwrap_or(""), text.split_whitespace().collect::<Vec<_>>().join(" "))).or_default() += 1;
             }
             for (r, (n, first)) in seen {
                 println!("  FAULT {r} x{n}, first: {first}");
@@ -38,6 +42,12 @@ fn main() {
     }
     println!("\nCastles with each failure, of {}:", KINDS.len() * seeds as usize);
     for (k, n) in all {
+        println!("  {n:>3} {k}");
+    }
+    println!("\nFindings by cause, over all castles (at most eight of one test are listed per castle):");
+    let mut list: Vec<(String, usize)> = causes.into_iter().collect();
+    list.sort_by(|a, b| b.1.cmp(&a.1));
+    for (k, n) in list.iter().take(60) {
         println!("  {n:>3} {k}");
     }
 }

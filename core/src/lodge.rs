@@ -424,7 +424,15 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
             }
         }
         if c.f + 1 < n {
-            arcade(m, s, &mut room, &q, fl.z, fl.h);
+            // Under the walls of the floor above, where the hall takes a side.
+            let mut under = Vec::new();
+            if split && whole(c.f, c.at.1) {
+                let v = &cols[c.at.1];
+                for i in 1..v.len() {
+                    under.push(if c.at.1 == 0 { (v[i].1 + v[i - 1].0) / 2.0 } else { (v[i - 1].1 + v[i].0) / 2.0 });
+                }
+            }
+            arcade(m, s, &mut room, &q, &under, fl.z, fl.h);
         }
         // Columns that the last calculation added stand here too.
         let (o, u, v) = (m.world(p2(0.0, 0.0)), m.world(p2(1.0, 0.0)), m.world(p2(0.0, 1.0)));
@@ -449,14 +457,17 @@ fn aisles(r: &[f64; 4]) -> usize {
 
 /// Rows of stone piers down the length of a wide room, each under a beam, as
 /// in an aisled hall. An odd number of bays leaves the middle free.
-fn arcade(m: &mut Model, s: &Shell, room: &mut Room, r: &[f64; 4], z: f64, h: f64) {
-    let rows = aisles(r);
-    let along_x = r[2] - r[0] >= r[3] - r[1];
+///
+/// `under` holds the walls of the floor above that cross the room from front
+/// to back, by their place along the front. The rows stand below them.
+fn arcade(m: &mut Model, s: &Shell, room: &mut Room, r: &[f64; 4], under: &Vec<f64>, z: f64, h: f64) {
+    let rows = if under.is_empty() { aisles(r) } else { under.len() };
+    let along_x = under.is_empty() && r[2] - r[0] >= r[3] - r[1];
     let (long, wide) = if along_x { (r[2] - r[0], r[3] - r[1]) } else { (r[3] - r[1], r[2] - r[0]) };
     let at = |u: f64, v: f64| if along_x { p2(r[0] + u, r[1] + v) } else { p2(r[0] + v, r[1] + u) };
     let bays = 2 * max(1.0, (long / 9.0 + 0.2).floor()) as usize + 1;
     for i in 1..rows + 1 {
-        let v = wide * i as f64 / (rows + 1) as f64;
+        let v = if under.is_empty() { wide * i as f64 / (rows + 1) as f64 } else { under[i - 1] - r[0] };
         m.el(Kind::Beam, "arcade beam");
         let (a, b) = (at(0.0, v - 0.16), at(long, v + 0.16));
         m.cube(Mat::DarkTimber, a.x, a.y, z + h - 0.36, b.x, b.y, z + h);

@@ -7,3 +7,10 @@ r3|kind=castle-moat&seed=2|0|0|0|chapel
 r5|kind=castle-hill&seed=3|0|0|0|dormitory
 r6|kind=castle-moat&seed=2|0|0|0|armoury
 r7|kind=castle-moat&seed=2|0|0|0|byre
+h1|kind=hall-house&seed=2|0|0|0|kitchen
+h2|kind=hall-house&seed=2|0|0|0|hall
+h3|kind=byre-house&seed=2|0|0|0|byre
+h4|kind=burgess-house&seed=2|0|0|0|kitchen
+h5|kind=burgess-house&seed=2|0|0|0|shop
+h6|kind=castle-grown&seed=2|0|0|0|kitchen
+h7|kind=castle-grown&seed=2|0|0|0|dormitory
