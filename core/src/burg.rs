@@ -1317,7 +1317,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
             if cross {
                 // Two rooms, each within a joist span of the cross wall.
                 let half = (2.0 * k - CROSS) / 2.0;
-                let aisle = if half > JOIST + 0.1 { 0.5 } else { 0.0 };
+                let aisle = if min(half, 2.0 * k) > JOIST + 0.1 { 0.5 } else { 0.0 };
                 let back = behind(name, 1, f);
                 for (nm, v0, v1) in [(*name, -k, -k + half), (back, k - half, k)] {
                     let c = [corner(-k, v0), corner(k, v0), corner(k, v1), corner(-k, v1)];
@@ -1339,7 +1339,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
                     name, c, storey: 0, level: z, clear: hh - DECK, zone, light,
                     era: t.era, part: i, owner: NONE, tall: false, mural: true,
                     hole: if f == 0 { 0.0 } else { well }, shaft: well > 0.1, glass: 0.0,
-                    aisle: if 2.0 * k > JOIST + 0.1 { 0.5 } else { 0.0 },
+                    aisle: if 2.0 * k > JOIST + 0.1 && !keep_t { 0.5 } else { 0.0 },
                 };
                 if free(&cells, &cell, hh) {
                     cells.push(cell);
@@ -1654,13 +1654,18 @@ fn lay_range(
                 let tall = *name == "great hall" || *name == "chapel" || *name == "throne room";
                 let clear = if tall { hh * 2.0 - DECK } else { hh - DECK };
                 let front = dist2(a, d);
+                // Joists span the shorter way across a room, and a room open
+                // to its roof is carried by the roof, which spans further.
+                let span = min(dist2(a, b), front);
+                let most = if tall { SPAN } else { JOIST };
                 let whole = *name == "screens passage" || *name == "cross passage"
                     || *name == "gallery" || *name == "mural passage" || *name == "hall";
-                if tall || whole || front <= JOIST + 0.1 {
-                    // One room the whole depth of the range. If it is wider
-                    // than a joist can span, a row of piers down its middle
-                    // halves the span, which is what an aisled hall is.
-                    let aisle = if front > JOIST + 0.1 && *name != "screens passage" && *name != "cross passage" { 0.5 } else { 0.0 };
+                if tall || whole || span <= most + 0.1 {
+                    // One room the whole depth of the range. Only where even
+                    // the shorter way is further than the timber reaches does
+                    // a row of piers come down its middle, and that is what
+                    // an aisled hall is.
+                    let aisle = if span > most + 0.1 { 0.5 } else { 0.0 };
                     let cell = Cell {
                         name, c: [a, b, c, d], storey: 0, level: z, clear, zone, light,
                         era, part, owner: NONE, tall, mural: true, hole: 0.0, shaft: false,
@@ -3131,9 +3136,13 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
         m.spaces[ids[i]].glazing = glass[i];
     }
 
-    // The arcades that halve the span of the wide rooms.
+    // The arcades that halve the span of the wide rooms, and the span every
+    // other room answers for.
     for k in p.cells.iter() {
         if k.aisle < 0.01 {
+            if !k.tall {
+                m.check("castle.joist.span", min(dist2(k.c[0], k.c[1]), dist2(k.c[0], k.c[3])), JOIST, true);
+            }
             continue;
         }
         m.storey = k.storey as i32;
@@ -3168,7 +3177,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                 top: if k.era == 1 || k.era == 3 { Top::Pointed } else { Top::Round }, fill: Fill::Void };
             m.wall(Kind::Beam, wall, a, b, k.level, head + (u1 - u0) * 0.5 + 0.9, t, &[o]);
         }
-        m.check("castle.joist.span", max(dist2(k.c[0], k.c[3]) * k.aisle, dist2(k.c[0], k.c[3]) * (1.0 - k.aisle)), JOIST, true);
+        m.check("castle.joist.span", min(dist2(k.c[0], k.c[1]), dist2(k.c[0], k.c[3])) * max(k.aisle, 1.0 - k.aisle), JOIST, true);
     }
 
     // Roofs over the ranges.
@@ -3489,22 +3498,25 @@ fn newel(m: &mut Model, p: &Plan, f: &Flight) {
     let (steps, rise) = rules::risers(f.to - f.from, 0.215);
     m.el(Kind::Stair, "newel stair");
     m.check("castle.stair.turn", 1.0, 1.0, false);
+    // The treads are cut into the newel and overlap one another, as the
+    // stones of a real newel stair do. They are drawn in one element with
+    // the newel itself, so that the flight is one part from foot to head and
+    // not a pile of loose steps.
+    let turnper = 0.42;
+    m.lathe(dress, f.at.x, f.at.y, &[(0.0, f.from - 0.3), (0.22, f.from - 0.3), (0.22, f.to + 0.7), (0.0, f.to + 0.7)], 10, 0.0, TAU, 2);
     if m.lod == 0 {
-        let turnper = 0.42;
         for i in 0..steps {
             let a = -(i as f64) * turnper;
             let z = f.from + (i + 1) as f64 * rise;
             let mut ring: Vec<V2> = Vec::new();
             for k in 0..5 {
-                let b = a - turnper * k as f64 / 4.0;
+                let b = a - (turnper + 0.1) * k as f64 / 4.0;
                 ring.push(p2(f.at.x + r * cos(b), f.at.y + r * sin(b)));
             }
-            ring.push(p2(f.at.x + 0.19 * cos(a - turnper), f.at.y + 0.19 * sin(a - turnper)));
-            ring.push(p2(f.at.x + 0.19 * cos(a), f.at.y + 0.19 * sin(a)));
-            m.prism(dress, &ring, z - rise, z);
+            ring.push(p2(f.at.x + 0.16 * cos(a - turnper - 0.1), f.at.y + 0.16 * sin(a - turnper - 0.1)));
+            ring.push(p2(f.at.x + 0.16 * cos(a), f.at.y + 0.16 * sin(a)));
+            m.prism(dress, &ring, z - rise * 1.45, z);
         }
-        m.el(Kind::Column, "newel");
-        m.lathe(dress, f.at.x, f.at.y, &[(0.2, f.from - 0.4), (0.2, f.to + 0.6)], 10, 0.0, TAU, 2);
     } else {
         m.lathe(dress, f.at.x, f.at.y, &[(r, f.from), (r, f.to)], 8, 0.0, TAU, 2);
     }
