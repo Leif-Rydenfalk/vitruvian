@@ -165,7 +165,7 @@ fn axes(g: &Great, q: u8, o: V2) -> Axes {
     let k = q as usize;
     Axes {
         l, w, h: g.h, bays: bays(l),
-        aisle: if w > 7.4 { w * 0.17 } else { 0.32 },
+        aisle: if w > 7.4 { (w - nave(w)) / 2.0 } else { 0.32 },
         spring: g.h * 0.54,
         doors,
         air: [g.air[k % 4], g.air[(k + 1) % 4], g.air[(k + 2) % 4], g.air[(k + 3) % 4]],
@@ -187,6 +187,12 @@ fn turned(g: &Great) -> (u8, V2) {
         (false, true) => (1, p2(g.r[2], g.r[1])),
         (false, false) => (3, p2(g.r[0], g.r[3])),
     }
+}
+
+/// The clear width between the two rows of piers. A nave wider than a floor
+/// can span gets its piers closer together and wider aisles.
+pub fn nave(w: f64) -> f64 {
+    if w * 0.66 > 7.8 { w * 0.5 } else { w * 0.66 }
 }
 
 /// The half width of a pier in a room this high.

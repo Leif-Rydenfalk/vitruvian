@@ -2336,7 +2336,36 @@ fn household(cells: &mut Vec<Cell>, lived: bool, hh: f64) -> usize {
                 c.name = name;
                 c.zone = zone;
                 c.light = light;
+                continue;
             }
+            // No room to spare: the low end of the hall itself is boarded
+            // off, as it was in the halls that gave the passage its name.
+            let c = cells[h].clone();
+            let (l, w) = (dist2(c.c[0], c.c[1]), dist2(c.c[1], c.c[2]));
+            let cut = 2.8;
+            if max(l, w) < cut + 6.8 || c.shaft {
+                continue;
+            }
+            let t = 1.0 - cut / max(l, w);
+            let at = |a: V2, b: V2| p2(lerp(a.x, b.x, t), lerp(a.y, b.y, t));
+            let mut end = c.clone();
+            if l >= w {
+                let (p, q) = (at(c.c[0], c.c[1]), at(c.c[3], c.c[2]));
+                cells[h].c = [c.c[0], p, q, c.c[3]];
+                end.c = [p, c.c[1], c.c[2], q];
+            } else {
+                let (p, q) = (at(c.c[0], c.c[3]), at(c.c[1], c.c[2]));
+                cells[h].c = [c.c[0], c.c[1], q, p];
+                end.c = [p, q, c.c[2], c.c[3]];
+                end.mural = false;
+            }
+            let (zone, light, _) = room_of(name);
+            end.name = name;
+            end.zone = zone;
+            end.light = light;
+            end.tall = false;
+            end.aisle = 0.0;
+            cells.push(end);
         }
     }
     // What is too narrow to live in is a store.
@@ -3835,7 +3864,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
         if great(k) {
             // Two rows of piers leave the middle two thirds for the nave.
             let w = min(dist2(k.c[0], k.c[1]), dist2(k.c[0], k.c[3]));
-            m.check("castle.joist.span", w * 0.66, JOIST, true);
+            m.check("castle.joist.span", grand::nave(w - 2.0 * REVEAL), JOIST, true);
             continue;
         }
         if k.aisle < 0.01 {
@@ -3866,7 +3895,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
             m.block(dress, &l, u - t * 0.72, u + t * 0.72, -t * 0.72, t * 0.72, k.level + head - 0.3, k.level + head);
         }
         let feet: Vec<V2> = (0..bays + 1).map(|i| l.flat(limit(l.l * i as f64 / bays as f64, t / 2.0, l.l - t / 2.0), 0.0)).collect();
-        underpin(m, p, ki, &feet, t / 2.0);
+        underpin(m, p, ki, &feet, t / 2.0, hh);
         // The arches between them, and the wall they carry.
         m.el(Kind::Vault, "arcade");
         for i in 0..bays {
@@ -4367,7 +4396,7 @@ fn square(c: &[V2; 4]) -> Option<[f64; 4]> {
 /// Piers need piers under them. Every room below that a pier comes down in
 /// carries it on, but never in front of a door: there the fault stays open
 /// for the structure to report.
-fn underpin(m: &mut Model, p: &Plan, i: usize, feet: &[V2], half: f64) {
+fn underpin(m: &mut Model, p: &Plan, i: usize, feet: &[V2], half: f64, hh: f64) {
     let was = m.storey;
     let k = &p.cells[i];
     for (j, c) in p.cells.iter().enumerate() {
@@ -4388,6 +4417,24 @@ fn underpin(m: &mut Model, p: &Plan, i: usize, feet: &[V2], half: f64) {
             m.block(dress, &l, 0.0, half * 2.0, -half, half, c.level, top);
             m.block(dress, &l, -0.08, half * 2.0 + 0.08, -half - 0.08, half + 0.08, c.level, c.level + 0.25);
             m.block(dress, &l, -0.1, half * 2.0 + 0.1, -half - 0.1, half + 0.1, top - 0.3, top);
+        }
+    }
+    // Where no room lies below, the pier has a foundation of its own that
+    // goes down through the fill, one storey at a time.
+    let (_, _, dress) = stone_of(k.era, &p.pick);
+    let d = way(k.c[0], k.c[1]);
+    for s in 0..k.storey {
+        let z = k.level - (k.storey - s) as f64 * hh;
+        for f in feet {
+            let roomed = p.cells.iter().enumerate().any(|(j, c)| j != i && c.level < z + hh - 0.6 && c.level + c.clear > z + 0.6 && in_quad(&c.c, *f) > -0.3);
+            if roomed {
+                continue;
+            }
+            m.storey = s as i32;
+            m.stand_on(z);
+            m.el(Kind::Column, "pier foundation");
+            let l = along(step(*f, d, -half), step(*f, d, half));
+            m.block(dress, &l, 0.0, half * 2.0, -half, half, z, z + hh);
         }
     }
     m.storey = was;
@@ -4463,7 +4510,7 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, rng: &mut Rng
                 let up = p2(-dir.y, dir.x);
                 let feet: Vec<V2> = feet.iter().map(|f| step(step(a, dir, f.x), up, f.y)).collect();
                 m.frame = keep;
-                underpin(m, p, i, &feet, half * 1.25);
+                underpin(m, p, i, &feet, half * 1.25, hh);
             }
             m.frame = keep;
             return;
