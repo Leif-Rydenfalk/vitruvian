@@ -927,12 +927,12 @@ pub fn expanse(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
         let door = smooth(limit((root(x * x + (d + a.y) * (d + a.y)) - 3.0) / 7.0, 0.0, 1.0));
         door * (2.1 * noise(x * 0.055, d * 0.055, e0) + 0.5 * noise(x * 0.17, d * 0.17, e0 ^ 1)) * smooth(limit((s - 1.2) / 7.0, 0.0, 1.0)) + 0.02
     };
-    m.el(Kind::Site, "meadow");
+    m.el(Kind::Terrain, "meadow");
     let k = 0.8;
     let (nx, ny) = (ceil(2.0 * a.x / k) as usize, ceil(2.0 * a.y / k) as usize);
     let g: Vec<Vec<V3>> = (0..=ny).map(|j| (0..=nx).map(|i| { let (x, d) = (-a.x + 2.0 * a.x * i as f64 / nx as f64, -a.y + 2.0 * a.y * j as f64 / ny as f64); p3(x, d, land(x, d)) }).collect()).collect();
     m.grid(Mat::Grass, &g, false, 1);
-    m.el(Kind::Site, "stream");
+    m.el(Kind::Terrain, "stream");
     let n = nx / 2;
     let g: Vec<Vec<V3>> = [-1.9, 0.0, 1.9].iter().map(|o| (0..=n).map(|i| { let x = -a.x + 2.0 * a.x * i as f64 / n as f64; p3(x, bank(x) + o * (1.0 + 0.3 * sin(x * 0.3)), 0.07) }).collect()).collect();
     m.grid(Mat::Pool, &g, false, 1);
@@ -997,7 +997,7 @@ pub fn expanse(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
     // Trees, bushes, grass that stands, and flowers.
     let clear = |x: f64, d: f64, q: f64| posts.iter().all(|p| dist2(*p, p2(x, d)) > r * 1.5 + q) && abs(d - bank(x)) > 2.0 + q && (abs(x) > 2.5 || d > -a.y + 9.0);
     for _ in 0..(a.x * a.y / 26.0) as usize { let (x, d) = (rng.range(-0.93, 0.93) * a.x, rng.range(-0.93, 0.93) * a.y); if clear(x, d, 1.0) && noise(x * 0.07, d * 0.07, e1 ^ 4) > 0.45 { let (h, k) = (rng.range(3.0, 7.5), rng.below(3) as u8); m.tree(x, d, land(x, d) - 0.05, h, k, rng); } }
-    m.el(Kind::Site, "tall grass");
+    m.el(Kind::Tree, "tall grass");
     for _ in 0..(a.x * a.y * 3.2) as usize { let (x, d) = (rng.range(-0.97, 0.97) * a.x, rng.range(-0.97, 0.97) * a.y); let q = noise(x * 0.11, d * 0.11, e0 ^ 8); if clear(x, d, 0.0) && q > 0.3 { m.tuft(x, d, land(x, d) - 0.02, 0.14 + 0.5 * q * rng.unit(), 6, Mat::Grass, rng); if q > 0.62 && rng.chance(0.4) { let z = land(x, d) + rng.range(0.2, 0.42); m.limb(Mat::PlantLeaf, p3(x, d, z - 0.4), p3(x, d, z), 0.004, 0.003, 3); orb(m, [Mat::ShellWhite, Mat::Citrus, Mat::Blossom, Mat::Violet][(q * 40.0) as usize % 4], p3(x, d, z), p3(0.035, 0.035, 0.018), 6); } } }
     // Slides from the galleries down to the stream, winding round the columns.
     let hues = [Mat::Coral, Mat::Citrus, Mat::Lagoon, Mat::Aqua, Mat::Lime];
