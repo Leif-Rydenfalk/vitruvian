@@ -11,6 +11,7 @@
 //! the walls and the light are of the other, and that is how a skate park
 //! comes to lie under a sky of stars.
 
+use crate::memories::*;
 use crate::kit::*;
 use crate::math::*;
 use crate::model::*;
@@ -66,6 +67,9 @@ pub struct Memory {
     pub draw: fn(&mut Model, &At, &mut Taken, &mut Rng),
 }
 
+/// Where the rooms after pictures begin in the table.
+pub const PICTURES: usize = 33;
+
 macro_rules! kinds {
     ($($name:literal $least:literal $most:literal $side:literal $high:literal $open:literal, $a:ident $b:ident $f:ident, $w:ident $v:ident $l:ident, [$($t:literal),*] $k:literal $d:ident;)*) => {
         pub const KINDS: &[Memory] = &[$(Memory {
@@ -110,6 +114,21 @@ kinds! {
     "building blocks" 40.0 340.0 5.5 3.4 0.8, Whitewash Citrus Dots, Coral Lagoon Lamps, ["see-saw"] 0.6 blocks;
     "small golf" 90.0 520.0 7.5 4.0 0.8, Grass Lime Islands, Aqua Lime Lamps, ["small golf with a windmill", "toadstools", "boulders", "giant pineapple"] 2.4 golf;
     "tents and pillows" 26.0 200.0 4.6 2.8 0.5, Rug Linen Stripe, Fabric Blossom Stars, [] 0.0 pillows;
+    // After pictures that were kept: see memories.rs.
+    "sunken lounge" 40.0 260.0 5.6 3.0 0.4, WetStone Slate Plain, Stone Slate Stars, [] 0.0 sunken;
+    "leather lounge" 34.0 240.0 5.0 2.9 0.7, BlackMarble BlackMarble Plain, Slate RoughStone Stars, [] 0.0 leather;
+    "garage loft" 90.0 700.0 7.5 3.6 0.6, Concrete Concrete Plain, Concrete DarkMetal Strips, [] 0.0 loft;
+    "bar and billiards" 34.0 240.0 4.8 2.8 0.5, FloorWood FloorWood Plain, Olive Walnut Stars, [] 0.0 taproom;
+    "playing den" 26.0 200.0 4.6 2.7 0.3, Carpet Carpet Plain, WoolNavy Walnut Stars, [] 0.0 den;
+    "fireside" 34.0 260.0 5.0 2.9 0.5, FloorWood FloorWood Plain, Plaster Walnut Stars, [] 0.0 fireside;
+    "office after the party" 50.0 600.0 6.0 2.6 0.4, Carpet Fabric Plain, Whitewash Fabric Strips, [] 0.0 office;
+    "wave slides" 60.0 420.0 7.4 3.4 0.7, Rubber Lagoon Plain, Lime Citrus Strips, [] 0.0 waves;
+    "carpet terraces" 50.0 520.0 6.0 3.2 0.6, Carpet Carpet Plain, Plaster Oak Lamps, [] 0.0 terraces;
+    "mall court" 90.0 800.0 8.0 3.0 0.9, Tile RedClay Check, Whitewash Tile Lamps, [] 0.0 court;
+    "filling station" 90.0 600.0 7.5 3.8 0.8, Asphalt Asphalt Plain, Slate Concrete Stars, [] 0.0 station;
+    "flooded vaults" 40.0 600.0 5.5 2.9 0.3, PoolTile PoolTile Plain, Tile PoolTile Stars, [] 0.0 vaults;
+    "patchwork room" 50.0 320.0 6.6 3.6 0.8, Citrus Lagoon Check, ShellWhite Violet Globes, [] 0.0 patchwork;
+    // The last one is for whatever is left over.
     "pump room" 20.0 90.0 3.4 2.8 0.6, Concrete Concrete Plain, Concrete Aqua Strips, [] 0.0 pumps;
 }
 

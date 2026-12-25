@@ -1,0 +1,70 @@
+//! Rooms of the complex on their own, side by side, so that one can look at
+//! what a rule makes without the building round it.
+
+use crate::kit::*;
+use crate::math::*;
+use crate::memory::{self, KINDS};
+use crate::model::*;
+
+/// Builds the rooms that are named, or all that are after pictures, each in
+/// a box of its own with a door towards minus y. `size` is their floor in
+/// square metres, or nought to take what each is made for.
+pub fn build(m: &mut Model, names: &str, size: f64, rng: &mut Rng) -> f64 {
+    let ask: Vec<&str> = names.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).collect();
+    let list: Vec<&memory::Memory> = if ask.is_empty() { KINDS[memory::PICTURES..KINDS.len() - 1].iter().collect() } else { ask.iter().filter_map(|n| KINDS.iter().find(|k| k.name == *n)).collect() };
+    let mut x = 0.0;
+    let mut top = 0.0;
+    m.leaves = 0;
+    for k in list {
+        let area = if size > 1.0 { limit(size, k.least, k.most) } else { min(lerp(k.least, k.most, 0.5), 170.0) };
+        let shape = rng.range(1.1, 1.75);
+        let hy = max(root(area / shape) / 2.0, k.side / 2.0);
+        let hx = area / hy / 4.0;
+        let h = max(k.high, 3.0) + rng.range(0.0, 1.2);
+        top = max(top, h);
+        x += hx + 0.4;
+        m.place(x, 0.0, 0.0, 0.0);
+        m.space(k.name, -hx, -hy, hx, hy, h, 3.0, false);
+        m.el(Kind::Slab, "floor");
+        let (fa, fb, sort) = k.floor;
+        let g = 0.9;
+        for i in 0..ceil(2.0 * hx / g) as i64 {
+            for j in 0..ceil(2.0 * hy / g) as i64 {
+                let on = match sort { memory::Floor::Plain => false, memory::Floor::Stripe => i % 2 == 0, memory::Floor::Dots => i % 3 == 0 && j % 3 == 0, memory::Floor::Diamond => (i + j) % 4 == 0 || (i - j) % 4 == 0, _ => (i + j) % 2 == 0 };
+                let (a, b) = (-hx + i as f64 * g, -hy + j as f64 * g);
+                m.cube(if on { fb } else { fa }, a, b, -0.2, min(a + g, hx), min(b + g, hy), 0.0);
+            }
+        }
+        let t = 0.12;
+        for (a, b) in [(p2(hx, -hy), p2(hx, hy)), (p2(hx, hy), p2(-hx, hy)), (p2(-hx, hy), p2(-hx, -hy)), (p2(-hx, -hy), p2(-1.0, -hy)), (p2(1.0, -hy), p2(hx, -hy))] {
+            m.el(Kind::Wall, "wall");
+            let l = along(a, b);
+            m.block(k.wall.1, &l, 0.0, l.l, -t, 0.0, 0.0, 1.05);
+            m.block(k.wall.0, &l, 0.0, l.l, -t, 0.0, 1.05, h);
+        }
+        m.el(Kind::Slab, "ceiling");
+        m.cube(Mat::Ceiling, -hx, -hy, h, hx, hy, h + 0.15);
+        let n = |a: usize| [Mat::Citrus, Mat::Coral, Mat::Lagoon, Mat::Lime, Mat::Aqua, Mat::Violet][a % 6];
+        let c = rng.below(6);
+        let at = memory::At { x: hx - 0.05, y: hy - 0.05, h, col: [n(c), n(c + 2), n(c + 3)] };
+        let mut taken: memory::Taken = vec![(p2(0.0, -hy), 1.8)];
+        (k.draw)(m, &at, &mut taken, rng);
+        m.el(Kind::Ornament, "ceiling lamp");
+        let s = if k.light == memory::Light::Stars { 1.7 } else { 2.6 };
+        for i in 0..ceil(2.0 * hx / s) as i64 {
+            for j in 0..ceil(2.0 * hy / s) as i64 {
+                let (a, b) = (-hx + (i as f64 + 0.5) * 2.0 * hx / ceil(2.0 * hx / s), -hy + (j as f64 + 0.5) * 2.0 * hy / ceil(2.0 * hy / s));
+                match k.light {
+                    memory::Light::Stars => m.lathe(Mat::Lamp, a, b, &[(0.0, h - 0.02), (0.045, h - 0.016), (0.05, h)], 12, 0.0, TAU, 1),
+                    memory::Light::Strips => m.cube(Mat::Lamp, a - 0.6, b - 0.05, h - 0.05, a + 0.6, b + 0.05, h - 0.01),
+                    _ => m.lathe(Mat::Lamp, a, b, &[(0.0, h - 0.08), (0.2, h - 0.06), (0.22, h)], 16, 0.0, TAU, 1),
+                }
+            }
+        }
+        m.place(0.0, 0.0, 0.0, 0.0);
+        m.fact(&format!("In the {}", k.name), format!("{:.2} {:.2} {:.2} {:.1}", x - hx * 0.55, -hy + 0.5, min(h - 0.6, 2.1), 62.0));
+        x += hx + 0.4;
+    }
+    m.look_at_rooms(top);
+    top
+}

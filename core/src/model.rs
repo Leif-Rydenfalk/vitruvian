@@ -43,10 +43,12 @@ pub enum Mat {
     SkinFair,
     SkinTan,
     SkinDark,
+    /// Cloths, hides, stones and paints of furniture.
+    Velvet, Boucle, BlackLeather, Olive, WoolRed, WoolNavy, WoolCream, Jute, Walnut, BlackMarble, RedClay, Baize, VioletLight, BlueLight, RoughStone, PlantLeaf, BottleGreen, Amber, TintedGlass, Headlight, Taillight, BottlePaint, SandPaint, WinePaint, Carpet,
 }
 
 /// Name and base colour (sRGB). A renderer may ignore the colour.
-pub const MATS: [(Mat, &str, u32); 80] = [
+pub const MATS: [(Mat, &str, u32); 105] = [
     (Mat::Stone, "stone", 0x9d968a), (Mat::Limestone, "limestone", 0xd3c7ab), (Mat::Marble, "marble", 0xe6e2d8),
     (Mat::Brick, "brick", 0x9a4f38), (Mat::Plaster, "plaster", 0xe4d8c0), (Mat::Concrete, "concrete", 0xa9a8a3),
     (Mat::Timber, "timber", 0xa9794a), (Mat::DarkTimber, "dark timber", 0x4a3526), (Mat::Thatch, "thatch", 0xa48a57),
@@ -79,6 +81,31 @@ pub const MATS: [(Mat, &str, u32); 80] = [
     (Mat::Pool, "pool water", 0x18a7c4),
     (Mat::Sand, "sand", 0xdcc08c), (Mat::SkinFair, "fair skin", 0xd9a07c),
     (Mat::SkinTan, "tan skin", 0xb0744c), (Mat::SkinDark, "dark skin", 0x6b4129),
+    (Mat::Velvet, "charcoal velvet", 0x353130),
+    (Mat::Boucle, "cream boucle", 0xd8cdb9),
+    (Mat::BlackLeather, "black leather", 0x211d1b),
+    (Mat::Olive, "olive cloth", 0x565240),
+    (Mat::WoolRed, "red wool", 0x7d2a20),
+    (Mat::WoolNavy, "navy wool", 0x222c44),
+    (Mat::WoolCream, "cream wool", 0xcab48f),
+    (Mat::Jute, "jute", 0xa98a5c),
+    (Mat::Walnut, "walnut", 0x64432c),
+    (Mat::BlackMarble, "black marble", 0x1a1b1d),
+    (Mat::RedClay, "red clay", 0xa04f38),
+    (Mat::Baize, "baize", 0x1f5a3c),
+    (Mat::VioletLight, "violet light", 0x7a45ff),
+    (Mat::BlueLight, "blue light", 0x4aa6ff),
+    (Mat::RoughStone, "rough stone", 0x77736b),
+    (Mat::PlantLeaf, "plant leaf", 0x3c5a2c),
+    (Mat::BottleGreen, "green bottle", 0x1f3a26),
+    (Mat::Amber, "amber glass", 0x9a5418),
+    (Mat::TintedGlass, "tinted window", 0x14181b),
+    (Mat::Headlight, "headlight", 0xf2f4f2),
+    (Mat::Taillight, "tail light", 0x8f1410),
+    (Mat::BottlePaint, "green car paint", 0x1f3a31),
+    (Mat::SandPaint, "sand car paint", 0x9a9a7c),
+    (Mat::WinePaint, "wine car paint", 0x4a1018),
+    (Mat::Carpet, "carpet", 0xb39a78),
 ];
 
 pub fn mat_name(m: Mat) -> &'static str {
