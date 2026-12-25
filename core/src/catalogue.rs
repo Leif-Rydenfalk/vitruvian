@@ -40,6 +40,7 @@ use crate::site;
 use crate::space;
 use crate::moves;
 use crate::tower;
+use crate::web;
 
 pub struct Entry {
     pub id: &'static str,
@@ -197,6 +198,8 @@ entries! {
     "composed" "Composed quarter" "Composed" "Any parts together, each on a lot of its own" NO, ("Lots", 2, 30, 12), "";
     "metropolis" "Metropolis" "Settlements" "A whole city by a river" ("Tallest, m", 160, 800, 420), ("Across, m", 2000, 8000, 4000), "";
     "real-city" "Real city" "Settlements" "Stockholm, Umea, Paris, Barcelona, Amsterdam, New York, each from its own planning rules" ("Storeys at most", 3, 40, 24), ("Across, m", 240, 900, 470), "";
+    "grown-web" "Grown web of buildings" "Grown" "Halls, courts and towers joined by wings, galleries and bridges, with the style shifting over the site" NO, ("Rooms, hundreds", 4, 40, 14), "";
+    "villa-10000" "Villa of ten thousand rooms" "Grown" "One house grown until it holds ten thousand rooms, each of them real" NO, ("Rooms, hundreds", 20, 160, 100), "";
 }
 
 pub struct Spec {
@@ -636,7 +639,7 @@ fn one(spec: &Spec) -> Option<Model> {
     for round in 0..12 {
         // Large buildings are first drawn without furniture, until every
         // column is strong enough, and then once more with it.
-        let draft = spec.kind.starts_with("grown") && !(spec.cut > 0.0 || spec.far || round == 11);
+        let draft = (spec.kind.starts_with("grown") || spec.kind == "villa-10000") && !(spec.cut > 0.0 || spec.far || round == 11);
         let mut m = drawn(spec, &mend, draft)?;
         if draft && m.thicker.is_empty() && m.stouter.is_empty() && m.propped.is_empty() {
             m = drawn(spec, &mend, false)?;
@@ -781,6 +784,13 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
             if m.lod == 0 {
                 neighbours(m, &s, home::fabric(""), rng.range(0.0, 0.85), sort, rng);
             }
+            t
+        }
+        "grown-web" | "villa-10000" => {
+            // The size control says how many rooms, in hundreds.
+            let want = (wide as usize) * 100;
+            let t = web::build(m, want, &spec.parts, rng);
+            m.lot = None;
             t
         }
         "grown" | "grown-steps" | "grown-palace" => {
