@@ -24,19 +24,39 @@ const one = async ([name, hash, near = '0.8', up = '0.3', turn = '0', room = '']
       if (room) {
         // From inside a room, and then a walk of 20 seconds straight ahead.
         const size = r => Math.abs((r[7] - r[3]) * (r[8] - r[4])) + Math.abs((r[5] - r[3]) * (r[6] - r[4]))
-        const one = room.split('/').flatMap(n => s.model.spaces.filter(r => r.includes(n)).sort((a, b) => size(b) - size(a)))[0]
-        if (!one) throw new Error(`no ${room} among ${[...new Set(s.model.spaces.map(r => r.find(x => typeof x === 'string')))].join(', ')}`)
+        // The rooms that answer to the names, the largest first.
+        const many = room.split('/').flatMap(n => s.model.spaces.filter(r => r.includes(n)).sort((a, b) => size(b) - size(a)))
+        if (!many.length) throw new Error(`no ${room} among ${[...new Set(s.model.spaces.map(r => r.find(x => typeof x === 'string')))].join(', ')}`)
+        let one = many[0]
         const t = performance.now()
         if (one && axis) {
           // From just inside one end, looking down the long axis of the room.
-          const c = one.slice(3), at = [0, 1, 2, 3].map(i => [c[i * 2], c[i * 2 + 1]])
-          const long = Math.hypot(at[1][0] - at[0][0], at[1][1] - at[0][1]) > Math.hypot(at[2][0] - at[1][0], at[2][1] - at[1][1]) ? 1 : 0
-          const mid = (i, j) => [(at[i][0] + at[j][0]) / 2, (at[i][1] + at[j][1]) / 2]
-          let p = long ? mid(3, 0) : mid(0, 1), q = long ? mid(1, 2) : mid(2, 3)
-          if (axis === 2) [p, q] = [q, p]
+          // Of several places and rooms, the one that sees furthest wins, so
+          // that no picture is taken from inside a pier or a stair.
           s.enterRoom(one, 0)
-          const l = Math.hypot(q[0] - p[0], q[1] - p[1]), d = [(q[0] - p[0]) / l, (q[1] - p[1]) / l]
-          s.stand(p[0] + d[0] * 1.5 - d[1] * 0.5, c[8] + 2.1, -(p[1] + d[1] * 1.5 + d[0] * 0.5), Math.atan2(-d[0], d[1]), 0.1, 78)
+          const eye = s.camera.position.clone(), look = (p, d, max) => s.solid.sight(p, d.normalize(), max)
+          const V = (x, y, z) => eye.clone().set(x, y, z)
+          let best = null
+          for (const r of many.slice(0, 6)) {
+            const c = r.slice(3), at = [0, 1, 2, 3].map(i => [c[i * 2], c[i * 2 + 1]])
+            const long = Math.hypot(at[1][0] - at[0][0], at[1][1] - at[0][1]) > Math.hypot(at[2][0] - at[1][0], at[2][1] - at[1][1]) ? 1 : 0
+            const mid = (i, j) => [(at[i][0] + at[j][0]) / 2, (at[i][1] + at[j][1]) / 2]
+            let p = long ? mid(3, 0) : mid(0, 1), q = long ? mid(1, 2) : mid(2, 3)
+            if (axis === 2) [p, q] = [q, p]
+            const l = Math.hypot(q[0] - p[0], q[1] - p[1]), d = [(q[0] - p[0]) / l, (q[1] - p[1]) / l]
+            for (const on of [1.5, 2.2, 3]) for (const off of [0.5, -0.5, 0, 1.1, -1.1]) {
+              const [x, y, z] = [p[0] + d[0] * on - d[1] * off, c[8] + 2.1, -(p[1] + d[1] * on + d[0] * off)]
+              let near = 9
+              for (let k = 0; k < 8; k++) near = Math.min(near, look(V(x, y, z), V(Math.cos(k * Math.PI / 4), 0, Math.sin(k * Math.PI / 4)), 9))
+              if (near < 0.7) continue
+              let far = 3 * Math.min(look(V(x, y, z), V(0, 1, 0), 12), 9)
+              for (const side of [-0.5, -0.25, 0, 0.25, 0.5]) far += look(V(x, y, z), V(d[0] * Math.cos(side) - d[1] * Math.sin(side), 0, -(d[0] * Math.sin(side) + d[1] * Math.cos(side))), 24)
+              if (!best || far > best.far) best = { far, r, x, y, z, yaw: Math.atan2(-d[0], d[1]) }
+            }
+          }
+          if (!best) throw new Error(`nowhere to stand in ${room}`)
+          one = best.r
+          s.stand(best.x, best.y, best.z, best.yaw, 0.06, 78)
         } else if (one) s.enterRoom(one, turn)
         else s.enter()
         walked.push(['Walk', `${one ? room : 'street'}, floors and walls sorted in ${Math.round(performance.now() - t)} ms`])

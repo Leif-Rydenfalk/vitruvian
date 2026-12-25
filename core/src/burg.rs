@@ -1744,6 +1744,11 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
     // A stair of stone is a space people stand in, and the way out of an
     // upper room is measured through its door into that space, not through
     // the air. Without this the escape route stops dead at the first floor.
+    // A turret that would stand inside a room is not built where it was
+    // meant to be: its rooms get another one below, where there is a place.
+    flights.retain(|f| f.sort != 0 || !cells.iter().any(|c| {
+        c.level < f.to + 2.0 && c.level + c.clear > f.from && inside(&c.c.to_vec(), f.at) > -(f.r - 0.15)
+    }));
     for f in flights.iter() {
         turret_rooms(&mut cells, f, &wards, low, hh);
     }
@@ -2239,6 +2244,11 @@ fn served(cells: &Vec<Cell>, names: &[&str]) -> bool {
     cells.iter().any(|c| names.contains(&c.name))
 }
 
+/// Whether a room has a wall to the open air that is long enough for a window.
+fn outlook(cells: &Vec<Cell>, i: usize, hh: f64) -> bool {
+    (0..4).any(|s| dist2(cells[i].c[s], cells[i].c[(s + 1) % 4]) > 1.8 && across(cells, i, s, hh) == NONE)
+}
+
 /// Gives every purpose the household needs a room. Where the ground left no
 /// place for the range that would have held it, the best room that can be
 /// spared takes it over, as the first floor of a great tower held the hall
@@ -2260,6 +2270,10 @@ fn household(cells: &mut Vec<Cell>, lived: bool, hh: f64) -> usize {
             };
             let area = quad_area(&c.c);
             if !spare || c.shaft || area < *least {
+                continue;
+            }
+            // People live where there is daylight; stores can do without.
+            if room_of(name).1 && !outlook(cells, i, hh) {
                 continue;
             }
             let mut score = min(area, room_of(name).2);
@@ -2349,6 +2363,16 @@ fn household(cells: &mut Vec<Cell>, lived: bool, hh: f64) -> usize {
             end.tall = false;
             end.aisle = 0.0;
             cells.push(end);
+        }
+    }
+    // A room with no wall to the open air is a store, whatever was planned.
+    for i in 0..cells.len() {
+        if cells[i].light && cells[i].zone != Zone::Pass && !outlook(cells, i, hh) {
+            let (zone, light, _) = room_of("store");
+            let c = &mut cells[i];
+            c.name = "store";
+            c.zone = zone;
+            c.light = light;
         }
     }
     // What is too narrow to live in is a store.
@@ -4490,7 +4514,9 @@ fn underpin(m: &mut Model, p: &Plan, i: usize, feet: &[V2], half: f64, hh: f64) 
             m.stand_on(z);
             m.el(Kind::Column, "pier foundation");
             let l = along(step(*f, d, -half), step(*f, d, half));
-            m.block(dress, &l, 0.0, half * 2.0, -half, half, z, z + hh);
+            // Wider than the pier it carries, for it stands on earth.
+            let e = half * 0.8;
+            m.block(dress, &l, -e, half * 2.0 + e, -half - e, half + e, z, z + hh);
         }
     }
     m.storey = was;

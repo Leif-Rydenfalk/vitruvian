@@ -192,7 +192,7 @@ fn turned(g: &Great) -> (u8, V2) {
 /// The clear width between the two rows of piers. A nave wider than a floor
 /// can span gets its piers closer together and wider aisles.
 pub fn nave(w: f64) -> f64 {
-    if w * 0.66 > 7.8 { w * 0.5 } else { w * 0.66 }
+    min(w * 0.66, 7.6)
 }
 
 /// The half width of a pier in a room this high.
@@ -249,8 +249,12 @@ pub fn dress(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
     match g.name {
         "throne room" => throne(m, &a, &s, deep, rng),
         "chapel" => altar(m, &a, &s, deep, far),
-        _ => tables(m, &a, &s, deep, far, rng),
+        _ => {
+            tables(m, &a, &s, deep, far, rng);
+            circle(m, &a, &s, far, rng);
+        }
     }
+    pier_feet(m, &a, &s, far, rng);
     if let Some((side, bay)) = fire {
         let line = a.side(side);
         let u = (bay as f64 + 0.5) * a.bay();
@@ -803,7 +807,7 @@ fn tables(m: &mut Model, a: &Axes, s: &Skin, deep: f64, far: f64, rng: &mut Rng)
         let long = min(a.bay() - 0.7, 4.0);
         for i in 0..a.bays {
             let x = (i as f64 + 0.5) * a.bay() - long / 2.0;
-            if x < 1.2 || x + long > far - 0.8 {
+            if x < 1.2 || x + long > far - 0.8 || circle_bay(a, far).map_or(false, |c| c.0 == i) {
                 continue;
             }
             for y in [off + room / 2.0, a.w - off - room / 2.0] {
@@ -1205,16 +1209,7 @@ fn cosy_floor(m: &mut Model, a: &Axes, s: &Skin, sort: usize) {
     if sort == 1 {
         // A round one, ring in ring, for a room that sits in a circle.
         let (x, y, r) = lounge_at(a);
-        for (q0, q1, mat, tint) in [(0.0, 1.0, s.cloth, -22), (0.93, 0.96, Mat::Gold, 0), (0.78, 0.88, Mat::SignBlue, -20), (0.7, 0.72, Mat::Gold, 0), (0.3, 0.34, Mat::Gold, 0)] {
-            m.tint = tint;
-            let up = if q0 < 0.01 { 0.0 } else { 0.012 };
-            m.tube(mat, x, y, r * q0, r * q1, z + up, z + up + if q0 < 0.01 { 0.012 } else { 0.003 }, 40, 0.0, TAU);
-        }
-        m.tint = 0;
-        for i in 0..12 {
-            let t = i as f64 / 12.0 * TAU;
-            petal(m, Mat::Gold, x + r * 0.52 * cos(t), y + r * 0.52 * sin(t), z + 0.0135, r * 0.13, t);
-        }
+        round_rug(m, s, x, y, r, z);
     } else {
         let (x0, x1) = (a.l * 0.16, a.l * 0.84);
         let (y0, y1) = (a.w * 0.2, a.w * 0.8);
@@ -1566,13 +1561,30 @@ fn lounge_at(a: &Axes) -> (f64, f64, f64) {
 /// One long curved seat round a low table, open towards the fire.
 fn lounge(m: &mut Model, a: &Axes, s: &Skin, rng: &mut Rng) {
     let (x, y, r) = lounge_at(a);
-    let (from, to) = (PI * 0.36, PI * 1.64);
+    curved_seat(m, s, x, y, r, PI * 0.36, PI * 1.64, rng);
+    low_table(m, s, x, y, r, rng);
+    // Candles on the floor and green in the corners the circle leaves.
+    let f = feel(Look::Medieval);
+    for (u, v) in [(0.55, 0.55), (0.55, a.w - 0.55)] {
+        if a.doors.iter().all(|d| dist2(a.side(d.0).flat(d.1, 0.0), p2(u, v)) > 1.2) {
+            m.el(Kind::Furniture, "plant");
+            crate::furnish::plant(m, &f, u, v, 0.03, 1.5, 0);
+        }
+    }
+    for t in [-1.0, 1.0] {
+        let kit = kit_of(s);
+        gothic::candles(m, &kit, a.l - 0.7, a.w / 2.0 + t * 1.55, 0.03, 7, 0.2);
+    }
+}
+
+/// A deep seat that follows a circle, with a cushion here and there.
+fn curved_seat(m: &mut Model, s: &Skin, x: f64, y: f64, r: f64, from: f64, to: f64, rng: &mut Rng) {
     let n = 26;
     let z = 0.03;
     m.el(Kind::Furniture, "round seat");
     m.tube(Mat::DarkTimber, x, y, r * 0.98 - 0.72, r * 0.98, z, z + 0.14, n, from, to);
     // Cushions: each its own, so that the curve reads as made by hand.
-    let many = max(5.0, (r * 1.25 * PI / 0.8).floor()) as usize;
+    let many = max(3.0, (r * (to - from) / 0.8).floor()) as usize;
     let was = m.tint;
     for i in 0..many {
         let (t0, t1) = (lerp(from, to, i as f64 / many as f64) + 0.012, lerp(from, to, (i + 1) as f64 / many as f64) - 0.012);
@@ -1602,6 +1614,11 @@ fn lounge(m: &mut Model, a: &Axes, s: &Skin, rng: &mut Rng) {
         }
     }
     m.tint = was;
+}
+
+/// The round table in the middle of it.
+fn low_table(m: &mut Model, s: &Skin, x: f64, y: f64, r: f64, rng: &mut Rng) {
+    let z = 0.03;
     m.el(Kind::Furniture, "low table");
     let q = r * 0.3;
     m.lathe(Mat::DarkTimber, x, y, &[(q * 0.6, z), (q * 0.45, z + 0.1), (q * 0.4, z + 0.3), (q, z + 0.36), (q, z + 0.42), (0.0, z + 0.42)], 28, 0.0, TAU, 2);
@@ -1609,17 +1626,92 @@ fn lounge(m: &mut Model, a: &Axes, s: &Skin, rng: &mut Rng) {
     decor::candelabra(m, x, y, z + 0.42, 3, Mat::Gold);
     decor::food(m, x + q * 0.55, y, z + 0.42, rng);
     decor::vessel(m, x - q * 0.4, y + q * 0.4, z + 0.42, 0.2, 2, Mat::Gold);
-    // Candles on the floor and green in the corners the circle leaves.
-    let f = feel(Look::Medieval);
-    for (u, v) in [(0.55, 0.55), (0.55, a.w - 0.55)] {
-        if a.doors.iter().all(|d| dist2(a.side(d.0).flat(d.1, 0.0), p2(u, v)) > 1.2) {
-            m.el(Kind::Furniture, "plant");
-            crate::furnish::plant(m, &f, u, v, 0.03, 1.5, 0);
+}
+
+/// A round rug, ring in ring, with a wreath of woven flowers.
+fn round_rug(m: &mut Model, s: &Skin, x: f64, y: f64, r: f64, z: f64) {
+    m.el(Kind::Furniture, "rug");
+    let was = m.tint;
+    for (q0, q1, mat, tint) in [(0.0, 1.0, s.cloth, -22), (0.93, 0.96, Mat::Gold, 0), (0.78, 0.88, Mat::SignBlue, -20), (0.7, 0.72, Mat::Gold, 0), (0.3, 0.34, Mat::Gold, 0)] {
+        m.tint = tint;
+        let up = if q0 < 0.01 { 0.0 } else { 0.012 };
+        m.tube(mat, x, y, r * q0, r * q1, z + up, z + up + if q0 < 0.01 { 0.012 } else { 0.003 }, 40, 0.0, TAU);
+    }
+    m.tint = 0;
+    for i in 0..12 {
+        let t = i as f64 / 12.0 * TAU;
+        petal(m, Mat::Gold, x + r * 0.52 * cos(t), y + r * 0.52 * sin(t), z + 0.0135, r * 0.13, t);
+    }
+    m.tint = was;
+}
+
+/// The bay of a hall where people sit together instead of at the tables.
+fn circle_bay(a: &Axes, far: f64) -> Option<(usize, f64)> {
+    let r = min((a.w - 2.0 * a.aisle) / 2.0 - 0.45, 2.6);
+    let i = if a.bays > 3 { 1 } else { 0 };
+    let x = (i as f64 + 0.5) * a.bay();
+    if a.bays < 2 || r < 1.75 || x + r > far - 0.5 || x - r < 0.6 { None } else { Some((i, r)) }
+}
+
+/// Two curved seats that face each other over a round rug, with the way to
+/// the high table open between them, and lights and books on the floor.
+fn circle(m: &mut Model, a: &Axes, s: &Skin, far: f64, rng: &mut Rng) {
+    let (i, r) = match circle_bay(a, far) {
+        Some(c) => c,
+        None => return,
+    };
+    let (x, y) = ((i as f64 + 0.5) * a.bay(), a.w / 2.0);
+    round_rug(m, s, x, y, r - 0.1, 0.037);
+    for from in [PI * 0.19, PI * 1.19] {
+        curved_seat(m, s, x, y, r, from, from + PI * 0.62, rng);
+    }
+    low_table(m, s, x, y, r * 0.8, rng);
+    for (k, t) in [0.12, 0.88, 1.12, 1.88].iter().enumerate() {
+        let (u, v) = (x + r * 0.95 * cos(PI * t), y + r * 0.95 * sin(PI * t));
+        if k % 2 == 0 {
+            books(m, u, v, 0.014, 6, rng);
+            decor::candle(m, u, v, 0.3, 0.18, s.metal);
+        } else {
+            candle_group(m, s, u, v, 4, rng);
         }
     }
-    for t in [-1.0, 1.0] {
-        let kit = kit_of(s);
-        gothic::candles(m, &kit, a.l - 0.7, a.w / 2.0 + t * 1.55, 0.03, 7, 0.2);
+}
+
+/// Candles of different heights that stand together on the floor.
+fn candle_group(m: &mut Model, s: &Skin, x: f64, y: f64, n: usize, rng: &mut Rng) {
+    for i in 0..n {
+        let t = i as f64 * 2.4 + rng.range(0.0, 0.5);
+        let d = 0.07 + 0.05 * i as f64;
+        decor::candle(m, x + d * cos(t), y + d * sin(t), 0.014, rng.range(0.14, 0.5), s.metal);
+    }
+}
+
+/// What stands at the foot of every pier, on the side people walk past.
+fn pier_feet(m: &mut Model, a: &Axes, s: &Skin, far: f64, rng: &mut Rng) {
+    if a.aisle < 1.0 {
+        return;
+    }
+    let f = feel(Look::Medieval);
+    let r = stout(a.h);
+    for i in 1..a.bays {
+        let x = i as f64 * a.bay();
+        if x > far - 0.8 {
+            continue;
+        }
+        for (k, t) in [-1.0, 1.0].iter().enumerate() {
+            let y = a.w / 2.0 + t * (a.w / 2.0 - a.aisle);
+            let e = r * 1.75 + 0.2;
+            if a.doors.iter().any(|d| dist2(a.side(d.0).flat(d.1, 0.0), p2(x, y)) < d.2 / 2.0 + e + 0.4) {
+                continue;
+            }
+            candle_group(m, s, x - e, y - t * 0.1, 5, rng);
+            if (i + k) % 2 == 0 {
+                m.el(Kind::Furniture, "plants");
+                crate::furnish::plant(m, &f, x, y + t * (e + 0.2), 0.014, rng.range(1.2, 1.7), rng.below(4) as u8);
+            } else {
+                books(m, x, y + t * (e + 0.12), 0.014, 8, rng);
+            }
+        }
     }
 }
 
