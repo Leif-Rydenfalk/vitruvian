@@ -197,10 +197,10 @@ fn levels(s: &Site, lay: Lay, a: &Agreed, calm: f64, said: &mut Vec<String>, rng
     let most = s.height - rule("air.ceiling").bound.max(2.3);
     let want = (n as f64 * a.raised).round() as usize;
     let mut set = |p: &mut Plan, i: usize, h: f64| if !p.fixed[i] && h <= most { p.h[i] = h };
-    // Most rooms take their shape from a section, or from two that share it; the rest from the way their kind is laid out.
+    // Nine of ten rooms take their shape from a section, or from two that share it; the rest from the way their kind is laid out.
     // A kind that is never raised keeps to one low level.
     let own = section(&s.inside);
-    let shaped = n >= 6 && most > step && lay != Lay::Pit && calm > 0.0 && (own.is_some() || rng.chance(0.72));
+    let shaped = n >= 6 && most > step && lay != Lay::Pit && calm > 0.0 && (own.is_some() || rng.chance(0.92));
     match lay {
         _ if shaped => {
             let mix = match own { Some(i) => Mix::with(i, s.height, rng), None => Mix::throw(s.height, rng) };
