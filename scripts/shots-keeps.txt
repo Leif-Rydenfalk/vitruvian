@@ -1,14 +1,8 @@
-# Pictures of the castles of keep.rs, drawn on every push to a parti-keep branch.
-k1|kind=keep&seed=2|0.62|0.3
-k2|kind=castle-hill&seed=2|0.6|0.3
-r1|kind=castle-hill&seed=2|0|0|0|great hall
-r2|kind=castle-hill&seed=2|0|0|0|castle kitchen
-r3|kind=castle-hill&seed=2|0|0|0|chapel
-r4|kind=castle-hill&seed=2|0|0|0|bedchamber
-r5|kind=castle-hill&seed=2|0|0|0|dormitory
-r6|kind=castle-hill&seed=2|0|0|0|armoury
-r7|kind=castle-hill&seed=2|0|0|0|byre
-r8|kind=castle-hill&seed=2|0|0|0|library
-r9|kind=castle-hill&seed=2|0|0|0|solar
-r10|kind=castle-hill&seed=2|0|0|0|workshop
-r11|kind=keep&seed=2|0|0|0|reception hall
+# The same medieval houses before and after the castle rooms.
+h1|kind=hall-house&seed=2|0|0|0|kitchen
+h2|kind=hall-house&seed=2|0|0|0|hall
+h3|kind=byre-house&seed=2|0|0|0|byre
+h4|kind=burgess-house&seed=2|0|0|0|kitchen
+h5|kind=burgess-house&seed=2|0|0|0|shop
+h6|kind=castle-grown&seed=2|0|0|0|kitchen
+h7|kind=castle-grown&seed=2|0|0|0|dormitory
