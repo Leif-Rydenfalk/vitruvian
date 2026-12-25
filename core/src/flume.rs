@@ -643,8 +643,17 @@ pub fn ride_down(at: &[V3], bank: &[f64], step: f64, k: &Kindly, who: &Rider, li
             bad = hurt;
             r.at = i as f64 / (n - 1) as f64;
         }
-        // Along the shell: gravity, friction, air and water.
-        let along = G * fall - k.mu * force - drag * vv;
+        // Along the shell: gravity, friction, air and water. In the run
+        // out the water is held much deeper on purpose, and ploughing
+        // through it is what stops a rider: that is the brake, and it is
+        // worth modelling, because without it a run out either has to be
+        // absurdly long or the rider arrives at the steps still moving.
+        let (mu_i, drag_i) = if i >= brake {
+            (k.mu + 0.20, drag * 3.6)
+        } else {
+            (k.mu, drag)
+        };
+        let along = G * fall - mu_i * force - drag_i * vv;
         let next = vv + 2.0 * along * step;
         r.time += step / max(v, 0.6);
         v = root(max(next, 0.0));
@@ -766,19 +775,72 @@ pub fn plan_for(k: &Kindly, f: Family, fall: f64, rng: &mut Rng) -> Vec<Move> {
     let mut v: Vec<Move> = Vec::new();
     match f {
         Family::Body | Family::Tube | Family::Lightline => {
-            // Out of the tub, round, down, round again, and out flat: the
-            // shape of nearly every open flume there is.
-            v.push(Move::Straight(rng.range(6.0, 13.0)));
-            let coils = rng.range(1.4, 2.6);
-            v.push(Move::Helix(coils, r1, hand));
-            v.push(Move::Straight(rng.range(8.0, 22.0)));
-            if rng.chance(0.65) {
-                v.push(Move::Ess(rng.range(0.7, 1.4), r2, -hand));
-            }
-            let coils2 = rng.range(1.2, 2.4);
-            v.push(Move::Helix(coils2, r2, if rng.chance(0.6) { -hand } else { hand }));
-            if rng.chance(0.4) {
-                v.push(Move::Bend(rng.range(0.8, 2.0), r1, hand));
+            // Open flumes are not all the same shape, and jittering the
+            // numbers of one shape does not make them different: it makes
+            // the same slide over and over with a slightly longer straight.
+            // Real ones fall into a handful of plans, and which plan is
+            // used is mostly decided by the site. These are those plans.
+            v.push(Move::Straight(rng.range(5.0, 13.0)));
+            match rng.below(6) {
+                // Round, down, round again: the common one.
+                0 => {
+                    v.push(Move::Helix(rng.range(1.4, 2.6), r1, hand));
+                    v.push(Move::Straight(rng.range(8.0, 22.0)));
+                    if rng.chance(0.65) {
+                        v.push(Move::Ess(rng.range(0.7, 1.4), r2, -hand));
+                    }
+                    v.push(Move::Helix(rng.range(1.2, 2.4), r2,
+                        if rng.chance(0.6) { -hand } else { hand }));
+                }
+                // One long corkscrew wrapped round the tower, which is what
+                // you build when the site is barely wider than the tower.
+                1 => {
+                    v.push(Move::Helix(rng.range(3.0, 5.2), r1 * rng.range(0.80, 1.0), hand));
+                    v.push(Move::Straight(rng.range(6.0, 16.0)));
+                    if rng.chance(0.5) {
+                        v.push(Move::Bend(rng.range(0.9, 2.2), r2, -hand));
+                    }
+                }
+                // No helix at all: a run of S bends down a long thin site.
+                2 => {
+                    let n = 4 + rng.below(4);
+                    let mut h = hand;
+                    for _ in 0..n {
+                        v.push(Move::Ess(rng.range(0.9, 1.9), r2 * rng.range(0.85, 1.25), h));
+                        v.push(Move::Straight(rng.range(5.0, 13.0)));
+                        h = -h;
+                    }
+                }
+                // A switchback: down, half turn, back the other way, again.
+                3 => {
+                    let n = 2 + rng.below(3);
+                    let mut h = hand;
+                    for _ in 0..n {
+                        v.push(Move::Bend(PI * rng.range(0.88, 1.12), r1 * rng.range(0.8, 1.1), h));
+                        v.push(Move::Straight(rng.range(9.0, 20.0)));
+                        h = -h;
+                    }
+                }
+                // Wide at the top where the rider is slow, tight at the
+                // bottom where the bank can hold them.
+                4 => {
+                    v.push(Move::Helix(rng.range(1.0, 1.8), r1 * rng.range(1.3, 1.8), hand));
+                    v.push(Move::Straight(rng.range(10.0, 24.0)));
+                    v.push(Move::Helix(rng.range(1.8, 3.4), r2 * rng.range(0.72, 0.92), hand));
+                }
+                // A helix, a long straight away from the tower, then a run
+                // of alternating bends coming back to the pool.
+                _ => {
+                    v.push(Move::Helix(rng.range(1.2, 2.2), r1, hand));
+                    v.push(Move::Straight(rng.range(14.0, 30.0)));
+                    let n = 2 + rng.below(4);
+                    let mut h = -hand;
+                    for _ in 0..n {
+                        v.push(Move::Bend(rng.range(0.9, 2.4), r2 * rng.range(0.85, 1.3), h));
+                        v.push(Move::Straight(rng.range(4.0, 11.0)));
+                        h = -h;
+                    }
+                }
             }
             v.push(Move::Straight(rng.range(6.0, 14.0)));
         }
@@ -1414,8 +1476,9 @@ pub fn exit_room(r: &Ride) -> [f64; 4] {
 pub struct Tally {
     pub tried: usize,
     /// 0 drop wrong, 1 too short or long, 2 clash with something else,
-    /// 3 crosses itself, 4 off the ground, and 5 to 11 the rider faults.
-    pub lost: [usize; 12],
+    /// 3 crosses itself, 4 off the ground, 5 to 12 the rider faults, and
+    /// 13 arriving at the steps out of the run out still moving.
+    pub lost: [usize; 14],
     /// The nearest miss: the worst numbers of a line that was thrown away,
     /// and how far down it they happened, so the search can say not only
     /// that it failed but by how much.
@@ -1445,6 +1508,7 @@ pub fn why(i: usize) -> &'static str {
         2 => "it runs into something else",
         3 => "it runs into itself",
         4 => "it goes under the ground",
+        13 => "still moving too fast at the steps out of the run out",
         _ => fault_name((i - 5) as u8),
     }
 }
@@ -1496,13 +1560,15 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
                 let back = max(1.8 * drop, 14.0) / step;
                 max(4.0, at.len() as f64 - back) as usize
             }
-            _ => at.len(),
+            // A rider about to drop into deep water is not judged on the
+            // last few metres: slowing there is the point, not a fault.
+            _ => max(4.0, at.len() as f64 - 4.0) as usize,
         };
         let light = ride_down(&at, &bank, step, &k, &LIGHT, &lim, brake);
         let heavy = ride_down(&at, &bank, step, &k, &HEAVY, &lim, brake);
         if !light.ok || !heavy.ok {
             let bad = if !heavy.ok { heavy.fault } else { light.fault };
-            t.lost[5 + few(bad as usize, 6)] += 1;
+            t.lost[5 + few(bad as usize, 7)] += 1;
             let worse = if !heavy.ok { &heavy } else { &light };
             if worse.peak > t.near_force {
                 t.near_force = worse.peak;
@@ -1514,7 +1580,7 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
             continue;
         }
         if matches!(k.ending, Ending::Trough) && heavy.end > 3.2 {
-            t.lost[5] += 1;
+            t.lost[13] += 1;
             continue;
         }
         // On the ground, and clear of everything already standing.
@@ -3051,7 +3117,7 @@ pub fn site(m: &mut Model, size: f64, platforms: usize, rng: &mut Rng) -> f64 {
     let mut mouldings = 0;
     let mut unheld = 0;
     let mut tried = 0;
-    let mut lost = [0usize; 12];
+    let mut lost = [0usize; 14];
     let ground = |_x: f64, _y: f64| 0.0;
     let mut use_start: Vec<usize> = (0..starts.len()).collect();
     for (n, fam) in want_fam.iter().enumerate() {
@@ -3106,7 +3172,7 @@ pub fn site(m: &mut Model, size: f64, platforms: usize, rng: &mut Rng) -> f64 {
         };
         let (got, t) = design(&ask, &claim, 10 + n as u16, rng, 55);
         tried += t.tried;
-        for i in 0..12 {
+        for i in 0..14 {
             lost[i] += t.lost[i];
         }
         if let Some(r) = got {
@@ -3230,9 +3296,9 @@ pub fn site(m: &mut Model, size: f64, platforms: usize, rng: &mut Rng) -> f64 {
     tw.top + 3.0
 }
 
-fn lost_words(lost: &[usize; 12]) -> String {
+fn lost_words(lost: &[usize; 14]) -> String {
     let mut out = String::new();
-    for i in 0..12 {
+    for i in 0..14 {
         if lost[i] == 0 {
             continue;
         }
@@ -3553,7 +3619,7 @@ mod tests {
 
     fn words(t: &Tally) -> String {
         let mut out = String::new();
-        for i in 0..12 {
+        for i in 0..14 {
             if t.lost[i] > 0 {
                 out.push_str(&format!("{}x {} / ", t.lost[i], why(i)));
             }
