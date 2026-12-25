@@ -137,6 +137,44 @@ fn some_part(rng: &mut Rng, big: f64) -> Part {
     Part { sort, at: p2(0.0, 0.0), turn: rng.below(8) as f64 * PI / 8.0, a, b, n, wave, phase: rng.range(0.0, TAU), cut: false }
 }
 
+/// Measured on a coarse net: the whole of it, and the part that stays when a
+/// strip is taken off all round, must each be one piece.
+fn one_piece(s: &Shape) -> bool {
+    let n = 72usize;
+    let at = |i: usize| (i as f64 / n as f64 - 0.5) * 6.8;
+    let mut good = true;
+    for skin in [0.0, 0.17] {
+        let ok: Vec<bool> = (0..n * n).map(|k| s.inside(p2(at(k % n), at(k / n))) > skin).collect();
+        let total = ok.iter().filter(|v| **v).count();
+        let mut seen = vec![false; n * n];
+        let Some(first) = ok.iter().position(|v| *v) else {
+            good = false;
+            break;
+        };
+        let mut stack = vec![first];
+        seen[first] = true;
+        let mut found = 0;
+        while let Some(k) = stack.pop() {
+            found += 1;
+            let (i, j) = (k % n, k / n);
+            if i == 0 || j == 0 || i == n - 1 || j == n - 1 {
+                good = false;
+                continue;
+            }
+            for q in [k - 1, k + 1, k - n, k + n] {
+                if ok[q] && !seen[q] {
+                    seen[q] = true;
+                    stack.push(q);
+                }
+            }
+        }
+        if found < total || total < 60 {
+            good = false;
+        }
+    }
+    good
+}
+
 /// Grows an outline. It has to hang together, with no neck thinner than a
 /// building needs, or another one is grown.
 fn outline(rng: &mut Rng) -> Shape {
@@ -172,40 +210,7 @@ fn outline(rng: &mut Rng) -> Shape {
             parts.push(c);
         }
         let s = Shape { parts, fold, soft: [0.0, 0.0, 0.25, 0.6][rng.below(4)], size: 1.0, at: p2(0.0, 0.0), turn: rng.range(0.0, TAU) };
-        // Measured on a coarse net: the whole of it, and the part that stays
-        // when a strip is taken off all round, must each be one piece.
-        let n = 72usize;
-        let at = |i: usize| (i as f64 / n as f64 - 0.5) * 6.8;
-        let mut good = true;
-        for skin in [0.0, 0.17] {
-            let ok: Vec<bool> = (0..n * n).map(|k| s.inside(p2(at(k % n), at(k / n))) > skin).collect();
-            let total = ok.iter().filter(|v| **v).count();
-            let mut seen = vec![false; n * n];
-            let Some(first) = ok.iter().position(|v| *v) else {
-                good = false;
-                break;
-            };
-            let mut stack = vec![first];
-            seen[first] = true;
-            let mut found = 0;
-            while let Some(k) = stack.pop() {
-                found += 1;
-                let (i, j) = (k % n, k / n);
-                if i == 0 || j == 0 || i == n - 1 || j == n - 1 {
-                    good = false;
-                    continue;
-                }
-                for q in [k - 1, k + 1, k - n, k + n] {
-                    if ok[q] && !seen[q] {
-                        seen[q] = true;
-                        stack.push(q);
-                    }
-                }
-            }
-            if found < total || total < 60 {
-                good = false;
-            }
-        }
+        let good = one_piece(&s);
         if good {
             return s;
         }
@@ -223,6 +228,12 @@ struct Hole {
     grow: f64,
     /// Depth of the trusses over it, or 0 where it has a roof of glass.
     truss: f64,
+    /// The opening on its highest level, in the floor of the hall that stands
+    /// on top of it. Who comes down there lands on that floor, or goes on
+    /// through the opening to the next one.
+    mouth: Option<Shape>,
+    /// The hall that stands right under it.
+    under: Option<usize>,
 }
 
 impl Hole {
@@ -230,7 +241,29 @@ impl Hole {
         if k < self.b || k > self.t {
             return -1.0e3;
         }
-        self.shape.inside(p) + self.grow * (k - self.b) as f64
+        let v = self.shape.inside(p) + self.grow * (k - self.b) as f64;
+        match &self.mouth {
+            Some(s) if k == self.t => min(v - 1.5, s.inside(p)),
+            _ => v,
+        }
+    }
+    /// Where the columns stand round its opening, each with the length of the
+    /// beam that runs from it to the edge of the hall.
+    fn ring(&self) -> Vec<(V2, V2)> {
+        let Some(s) = &self.mouth else { return Vec::new() };
+        let n = max(5.0, ceil(TAU * (s.size + 1.0) / 8.5)) as usize;
+        (0..n).map(|i| {
+            let t = s.turn + i as f64 / n as f64 * TAU;
+            let mut r = 0.5;
+            while s.inside(p2(s.at.x + r * cos(t), s.at.y + r * sin(t))) > -1.0 && r < 90.0 {
+                r += 0.1;
+            }
+            let p = p2(s.at.x + r * cos(t), s.at.y + r * sin(t));
+            while self.shape.inside(p2(s.at.x + r * cos(t), s.at.y + r * sin(t))) + self.grow * (self.t - self.b) as f64 > -0.4 && r < 90.0 {
+                r += 0.2;
+            }
+            (p, p2(s.at.x + r * cos(t), s.at.y + r * sin(t)))
+        }).collect()
     }
 }
 
@@ -379,11 +412,24 @@ impl Plan {
         let h = &self.holes[h];
         let mut z = self.levels[h.b].z;
         for k in h.b + 1..=h.t {
+            if k == h.t && h.mouth.is_some() {
+                continue;
+            }
             if h.at(k, p) <= 0.0 {
                 z = self.levels[k].z;
             }
         }
         z
+    }
+    /// How far a point is on the floor of a hall, away from its walls and
+    /// from the opening to the hall below.
+    fn floor_in(&self, h: usize, p: V2) -> f64 {
+        let h = &self.holes[h];
+        let v = h.at(h.b, p);
+        match h.under.and_then(|u| self.holes[u].mouth.as_ref()) {
+            Some(s) => min(v, -s.inside(p)),
+            None => v,
+        }
     }
     fn top(&self) -> f64 {
         let l = &self.levels[self.levels.len() - 1];
@@ -1175,7 +1221,7 @@ fn chord(span: f64, deep: f64, levels: f64, apart: f64) -> f64 {
 }
 
 fn plan(size: f64, floors: usize, rng: &mut Rng) -> Plan {
-    let count = if floors > 0 { floors } else { 3 + rng.below(6) };
+    let count = if floors > 0 { floors } else { 3 + rng.below(8) };
     // The more levels, the less each needs to hold.
     // Never less than a hall for slides with a ring of rooms around it, and
     // not more in all than one house can bring out of its doors.
@@ -1193,15 +1239,32 @@ fn plan(size: f64, floors: usize, rng: &mut Rng) -> Plan {
     // How it changes on the way up.
     let way = rng.below(6);
     let slope = rng.range(0.03, 0.09);
-    let twist = if rng.chance(0.4) { rng.range(-0.09, 0.09) } else { 0.0 };
+    let twist = if rng.chance(0.4) { rng.range(-0.13, 0.13) } else { 0.0 };
     let drift = p2(rng.range(-2.0, 2.0), rng.range(-2.0, 2.0));
     let mut levels: Vec<Level> = Vec::new();
     let mut z = 0.0;
     let tall = rng.below(count);
     let common = rng.range(4.6, 6.4);
+    // Each limb of the house has its own height, and may begin above the
+    // ground, so that one walks in under it. That is what makes a tower, a
+    // stair of terraces or a gate out of one and the same plan.
+    let limbs: Vec<(usize, usize)> = (0..base.parts.len()).map(|i| {
+        if i == 0 || base.parts[i].cut && rng.chance(0.5) || rng.chance(0.25) {
+            return (0, count);
+        }
+        if rng.chance(0.22) && count > 3 {
+            (1 + rng.below(2), count - rng.below(count / 2))
+        } else {
+            (0, 1 + rng.below(count))
+        }
+    }).collect();
     for k in 0..count {
         let u = k as f64;
         let mut out = base.clone();
+        out.parts = (0..base.parts.len()).filter(|i| limbs[*i].0 <= k && k < limbs[*i].1).map(|i| base.parts[i]).collect();
+        if !one_piece(&out) {
+            out.parts = base.parts.clone();
+        }
         out.size *= match way {
             0 => 1.0,
             1 | 2 => max(1.0 - slope * u, 0.55),
@@ -1308,7 +1371,7 @@ fn halls(pl: &mut Plan, rng: &mut Rng) {
             parts.push(s);
         }
         let shape = Shape { parts, fold: [1, 1, 1, 2, 3][rng.below(5)], soft: [0.0, 0.3][rng.below(2)], size: best.0 * rng.range(1.3, 2.2), at: best.1, turn: rng.range(0.0, TAU) };
-        let mut h = Hole { shape, b, t, grow: [0.0, 0.0, 0.5, 1.2, 2.0][rng.below(5)], truss: 0.0 };
+        let mut h = Hole { shape, b, t, grow: [0.0, 0.0, 0.5, 1.2, 2.0][rng.below(5)], truss: 0.0, mouth: None, under: None };
         let fits = |h: &Hole| {
             grid.iter().all(|p| {
                 (h.b..=h.t).all(|k| {
@@ -1351,6 +1414,48 @@ fn halls(pl: &mut Plan, rng: &mut Rng) {
         }
         pl.holes.push(h);
     }
+    // A tall hall is more than one: every few levels a floor reaches into it,
+    // with a park of its own and an opening down to the next. The further
+    // down, the wider they are.
+    if let Some(first) = pl.holes.first() {
+        let (b, t) = (first.b, first.t);
+        let r = grid.iter().fold(0.0, |v: f64, p| max(v, first.at(b, *p)));
+        let every = 2 + rng.below(4);
+        if t - b >= every + 2 && r > 13.0 && rng.chance(0.75) {
+            let size = min(rng.range(7.5, 11.0), r - 5.5);
+            let mut a = some_part(rng, 1.0);
+            a.sort = [Sort::Disc, Sort::Disc, Sort::Pill, Sort::Poly, Sort::Star][rng.below(5)];
+            (a.a, a.b) = match a.sort {
+                Sort::Pill => (0.45, 0.8),
+                Sort::Star => (1.15, 0.85),
+                _ => (1.0, 1.0),
+            };
+            a.at = p2(0.0, 0.0);
+            let mouth = Shape { parts: vec![a], fold: 1, soft: 0.0, size, at: first.shape.at, turn: rng.range(0.0, TAU) };
+            let shape = first.shape.clone();
+            let truss = first.truss;
+            let less = rng.range(0.0, 0.07);
+            let mut at = b;
+            let mut under: Option<usize> = None;
+            pl.holes[0].grow = 0.0;
+            let mut n = 0;
+            while at < t {
+                let up = if at + every + 2 > t { t } else { at + every };
+                let mut s = shape.clone();
+                s.size *= max(1.0 - less * n as f64, 0.7);
+                let h = Hole { shape: s, b: at, t: up, grow: 0.0, truss: if up == t { truss } else { 0.0 }, mouth: if up == t { None } else { Some(mouth.clone()) }, under };
+                if n == 0 {
+                    pl.holes[0] = h;
+                    under = Some(0);
+                } else {
+                    pl.holes.push(h);
+                    under = Some(pl.holes.len() - 1);
+                }
+                at = up;
+                n += 1;
+            }
+        }
+    }
     let mut z = 0.0;
     for l in pl.levels.iter_mut() {
         l.z = z;
@@ -1360,7 +1465,7 @@ fn halls(pl: &mut Plan, rng: &mut Rng) {
     for i in 0..pl.holes.len() {
         let (b, t, c) = (pl.holes[i].b, pl.holes[i].t, pl.holes[i].shape.at);
         for k in b + 1..=t {
-            if pl.levels[k].z - pl.levels[b].z < 7.0 || !rng.chance(if k == t { 0.75 } else { 0.3 }) {
+            if k == t && pl.holes[i].mouth.is_some() || pl.levels[k].z - pl.levels[b].z < 7.0 || !rng.chance(if k == t { 0.75 } else { 0.3 }) {
                 continue;
             }
             let a = rng.range(0.0, PI);
@@ -1687,6 +1792,10 @@ struct Post {
     /// Outside the wall of this level: it stands in the open, under a floor
     /// that reaches further out.
     open: bool,
+    /// One of the tall columns round an opening: the height it stands free,
+    /// and the level where its head is.
+    tall: f64,
+    head: usize,
 }
 
 const SLAB: f64 = 0.34;
@@ -1730,7 +1839,25 @@ fn posts(pl: &Plan, bay: f64, lean: f64) -> Vec<Post> {
                     continue;
                 }
                 let open = pl.levels[k].out.inside(at) <= 0.35;
-                list.push(Post { at, k, load, d: 0.0, open });
+                list.push(Post { at, k, load, d: 0.0, open, tall: pl.levels[k].h, head: k });
+            }
+        }
+    }
+    // The park floors in a tall hall stand on a ring of columns round their
+    // opening, one ring over the other down to the ground.
+    for h in pl.holes.iter().filter(|h| h.mouth.is_some()) {
+        let ring = h.ring();
+        let n = ring.len();
+        for (i, (p, e)) in ring.iter().enumerate() {
+            let wide = (dist2(*p, ring[(i + 1) % n].0) + dist2(*p, ring[(i + n - 1) % n].0)) / 2.0;
+            let load = q * (dist2(*p, *e) / 2.0 + 1.2) * wide;
+            for k in (0..h.t).rev() {
+                if let Some(o) = list.iter_mut().find(|o| o.k == k && dist2(o.at, *p) < 0.6) {
+                    o.load += load;
+                    continue;
+                }
+                let tall = if k >= h.b { pl.levels[h.t].z - pl.levels[h.b].z } else { pl.levels[k].h };
+                list.push(Post { at: *p, k, load, d: 0.0, open: false, tall, head: if k >= h.b { h.t - 1 } else { k } });
             }
         }
     }
@@ -1754,7 +1881,7 @@ fn posts(pl: &Plan, bay: f64, lean: f64) -> Vec<Post> {
         // no more than 24 N/mm2, and never thinner than a sixteenth of its
         // height, so that it does not buckle.
         let need = root(4.0 * p.load / 24.0e3 / PI);
-        p.d = (max(max(need, pl.levels[p.k].h / 16.0), 0.35) * 20.0).ceil() / 20.0;
+        p.d = (max(max(need, p.tall / if p.head > p.k { 22.0 } else { 16.0 }), 0.35) * 20.0).ceil() / 20.0;
     }
     list
 }
@@ -2148,8 +2275,14 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                         if bridge {
                             claim.block(p3(x, y, l.z - 2.6), p3(x, y, l.z + 2.6), 90);
                         }
+                        if k == h.b && h.under.is_some() {
+                            // The floor of a park with another one below.
+                            claim.block(p3(x, y, l.z - 1.6), p3(x, y, l.z - 1.05), 90);
+                        }
                         if k == h.t {
-                            if h.truss > 0.0 {
+                            if h.mouth.is_some() {
+                                // Open to the hall above.
+                            } else if h.truss > 0.0 {
                                 claim.block(p3(x, y, l.z + l.h - h.truss - 0.6), p3(x, y, l.z + l.h), 90);
                             } else {
                                 claim.block(p3(x, y, l.z + l.h + 0.8), p3(x, y, l.z + l.h + 2.0), 90);
@@ -2191,10 +2324,69 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
     let turn = rng.below(7);
     let fine = m.lod;
     m.lod = 1;
+    for p in frame.iter().filter(|p| p.head > p.k || pl.holes.iter().any(|h| h.mouth.is_some() && p.head + 1 == h.t && h.at(h.b, p.at) > 0.0)) {
+        let l = &pl.levels[p.k];
+        claim.pole(p.at, p.d / 2.0 + 0.1, l.z + l.h, 90);
+    }
     // The floor of each hall that water keeps away from.
     let mut keep: Vec<Vec<(V2, f64)>> = vec![Vec::new(); pl.holes.len()];
-    for (i, h) in pl.holes.iter().enumerate() {
-        let base = pl.levels[h.b].z;
+    // From each hall to its own floor, and before that, while there is room,
+    // from each hall through the opening to the one below, and the next.
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    for i in 0..pl.holes.len() {
+        let mut j = pl.holes[i].under;
+        for _ in 0..2 {
+            if let Some(u) = j {
+                runs.push((i, u));
+                j = pl.holes[u].under;
+            }
+        }
+    }
+    runs.extend((0..pl.holes.len()).map(|i| (i, i)));
+    let mut out_on: Vec<usize> = Vec::new();
+    for (turn_of, (from_hall, i)) in runs.iter().map(|r| (r.0, r.1)).enumerate() {
+        let h = &pl.holes[from_hall];
+        let through = from_hall != i;
+        let base = pl.levels[pl.holes[i].b].z;
+        let mut chain = vec![from_hall];
+        while chain[chain.len() - 1] != i {
+            chain.push(pl.holes[chain[chain.len() - 1]].under.unwrap());
+        }
+        let field = |p: V2, z: f64| {
+            let mut v = -1.0e3;
+            for c in chain.iter() {
+                let c = &pl.holes[*c];
+                for k in c.b..=c.t {
+                    let l = &pl.levels[k];
+                    if z >= l.z - 0.01 && z < l.z + l.h {
+                        v = max(v, c.at(k, p));
+                    }
+                }
+            }
+            for c in chain.iter().skip(1) {
+                let c = &pl.holes[*c];
+                let deck = pl.levels[c.t].z;
+                if let Some(s) = &c.mouth {
+                    if z > deck - 2.5 && z < deck + 6.0 {
+                        v = min(v, s.inside(p));
+                    }
+                }
+            }
+            v
+        };
+        let deep = {
+            let mut v: f64 = 0.0;
+            let mut u = -pl.half;
+            while u < pl.half {
+                let mut w = -pl.half;
+                while w < pl.half {
+                    v = max(v, pl.holes[i].at(pl.holes[i].b, p2(u, w)));
+                    w += 2.0;
+                }
+                u += 2.0;
+            }
+            v
+        };
         // Everywhere along the rim of the hall, on every gallery high enough.
         let mut from: Vec<(usize, V2, f64)> = Vec::new();
         for k in h.b + 1..=h.t {
@@ -2219,44 +2411,16 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                 let back = p2(p.x - 2.2 * dx / g, p.y - 2.2 * dy / g);
                 let near_post = frame.iter().any(|q| q.k == k && dist2(q.at, back) < 1.7);
                 let near_bridge = pl.levels[k].bridges.iter().any(|b| from_line(p, b.0, b.1) < b.2 / 2.0 + 3.0);
-                if near_post || near_bridge || pl.core(k, back) > -1.2 || from.iter().any(|q| q.0 == k && dist2(q.1, p) < 5.6) {
+                if near_post || near_bridge || starts.iter().any(|q| q.0 == k && dist2(q.1, p) < 5.6) || pl.core(k, back) > -1.2 || from.iter().any(|q| q.0 == k && dist2(q.1, p) < 5.6) {
                     continue;
                 }
                 from.push((k, p, head));
             }
         }
         from.sort_by(|a, b| b.0.cmp(&a.0));
-        // How wide it is at each height, and how wide the plan says it is.
-        if i == 0 {
-            let mut say = String::new();
-            let mut z = base + 1.0;
-            while z < pl.levels[h.t].z + 4.0 {
-                let mut best = (0.0, p2(0.0, 0.0));
-                let mut plan: f64 = 0.0;
-                let mut u = -pl.half;
-                while u < pl.half {
-                    let mut v = -pl.half;
-                    while v < pl.half {
-                        plan = max(plan, h.at(h.b, p2(u, v)));
-                        let mut w = 0.0;
-                        while w < 30.0 && (0..16).all(|a| claim.whose(p3(u + w * cos(a as f64 * PI / 8.0), v + w * sin(a as f64 * PI / 8.0), z), 0.5, 1) == 0) {
-                            w += 1.0;
-                        }
-                        if w > best.0 {
-                            best = (w, p2(u, v));
-                        }
-                        v += 2.0;
-                    }
-                    u += 2.0;
-                }
-                say += &format!("{:.0}m r{:.0} at {:.0} {:.0} (plan {:.0}); ", z - base, best.0, best.1.x, best.1.y, plan);
-                z += 3.0;
-            }
-            m.fact("Air", say);
-        }
         let mut masts = flume::Masts::new();
         masts.reach = 6.0;
-        masts.slab = h.b > 0;
+        masts.slab = pl.holes[i].b > 0;
         let mut rides: Vec<flume::Ride> = Vec::new();
         let ground = |x: f64, y: f64| pl.ground(i, p2(x, y));
         let mut known = 0;
@@ -2264,8 +2428,8 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         let mut searched = 0;
         let mut docks: Vec<crate::weave::Dock> = Vec::new();
         let mut used = vec![false; from.len()];
-        let land = |p: V2, r: f64| h.at(h.b, p) > 1.3 + r;
-        let most = slides::few(4 + (pl.half / 7.0) as usize, 16);
+        let land = |p: V2, r: f64| pl.floor_in(i, p) > 1.3 + r;
+        let most = if through { 3 } else { slides::few(4 + (deep * deep / 34.0) as usize, 20) };
         // Where a slide could come out: a straight run in, and floor before it.
         let places = |claim: &Claim, rng: &mut Rng| {
             let mut v: Vec<(V2, f64)> = Vec::new();
@@ -2291,7 +2455,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         };
         let mut pads = places(&claim, rng);
         for (n, (k, rim, head)) in (0..3).flat_map(|_| from.iter().enumerate()) {
-            if used[n] || rides.len() >= most || searched > 260 {
+            if used[n] || rides.len() >= most || searched > if through { 90 } else { 260 } {
                 continue;
             }
             let z = pl.levels[*k].z;
@@ -2327,9 +2491,9 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                 let dry = |q: V2| land(q, -0.6);
                 let ask = flume::Ask {
                     family: kinds[*q], from: p, head: *head, ground: base, room: 900.0, hold: 3.4,
-                    walls: Some((pl.half, pl.half)), aim: Some(aim), lanes: 0, docks: docks.clone(), land: Some(&dry), pads: pads.clone(), tight: true,
+                    walls: Some((pl.half, pl.half)), aim: Some(aim), lanes: 0, docks: docks.clone(), land: Some(&dry), pads: pads.clone(), field: Some(&field), deep, tight: true,
                 };
-                let who = 100 + (i * 200 + n) as u16;
+                let who = 100 + (turn_of * 200 + n) as u16;
                 let (got, lost) = flume::design(&ask, &claim, who, rng, 60);
                 let Some(r) = got else {
                     misses[0] += 1;
@@ -2412,6 +2576,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                     peak = (p.z, *rim, h.shape.at, base);
                 }
                 exits.push(w.exit);
+                out_on.push(pl.holes[i].b);
                 rides.push(r);
                 pads = places(&claim, rng);
                 had[*q] += 1;
@@ -2423,6 +2588,11 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         }
         let (a, _, _, _) = masts.draw(m, &lk, &mut claim, 60, rng);
         props += a;
+        for q in starts.iter() {
+            if let Some(o) = (0..pl.holes.len()).find(|o| pl.holes[*o].b == q.0) {
+                keep[o].push((q.1, 4.5));
+            }
+        }
         for q in masts.list.iter() {
             keep[i].push((q.at, q.dia + 1.3));
             if let Some(t) = q.twin {
@@ -2439,7 +2609,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
             }
         }
         feet.extend(masts.list.iter().map(|q| (q.at, q.foot, q.dia)));
-        said.push(format!("hall {} over {} levels, {:.0} m high: {} slides from {} places", i + 1, h.t - h.b + 1, pl.levels[h.t].z + pl.levels[h.t].h - base, rides.len(), from.len()));
+        said.push(format!("hall {}{} over {} levels, {:.0} m high: {} slides from {} places", from_hall + 1, if through { format!(" through to hall {}", i + 1) } else { String::new() }, h.t - h.b + 1, pl.levels[h.t].z + pl.levels[h.t].h - base, rides.len(), from.len()));
         all.extend(rides);
     }
     m.lod = fine;
@@ -2478,7 +2648,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                 let r0 = rng.unit() * pl.half * 1.2;
                 let t = rng.range(0.0, TAU);
                 let q = p2(h.shape.at.x + r0 * cos(t), h.shape.at.y + r0 * sin(t));
-                let mut r = h.at(h.b, q) - 1.9;
+                let mut r = min(h.at(h.b, q) - 1.9, pl.floor_in(i, q) - 3.0 + if h.under.is_none() { 1.1 } else { 0.0 });
                 for o in pools.iter().filter(|o| o.hole == i) {
                     r = min(r, -o.shape.inside(q) - 2.6);
                 }
@@ -2597,7 +2767,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         // The screed under the floor of the halls reaches to the corridor.
         lay(m, &pl, net, z - 0.012, true, &|code, _, p| {
             let i = pl.holes.iter().position(|h| h.b == k && h.at(k, p) > -1.0)?;
-            if code == HALL && water(i, p) < -1.6 && exits.iter().all(|e| e.inside(p.x, p.y) < -1.6) { Some(hall_mat) } else { None }
+            if code == HALL && water(i, p) < -1.6 && exits.iter().zip(out_on.iter()).all(|e| *e.1 != k || e.0.inside(p.x, p.y) < -1.6) { Some(hall_mat) } else { None }
         });
         // The floor of the halls on this level, in two stones, with its pools.
         for (i, hole) in pl.holes.iter().enumerate().filter(|h| h.1.b == k) {
@@ -2613,13 +2783,13 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
             };
             let dry = |p: V2| {
                 let mut v = min(hole.at(k, p) + 0.02, -water(i, p));
-                for e in exits.iter() {
+                for (e, _) in exits.iter().zip(out_on.iter()).filter(|e| *e.1 == k) {
                     v = min(v, -e.inside(p.x, p.y));
                 }
                 v
             };
             // Exits of other levels do not cut this floor.
-            let on = |p: V2| if hole.at(k, p) > -0.5 { dry(p) } else { -1.0 };
+            let on = |p: V2| if hole.at(k, p) > -0.5 { min(dry(p), pl.floor_in(i, p) + 0.02) } else { -1.0 };
             m.el(Kind::Slab, "hall floor finish");
             sheet(m, pl.half, 0.9, hall_mat, &|p| min(on(p), g(p)), &|_| z, true);
             sheet(m, pl.half, 0.9, if hall_mat == Mat::Limestone { Mat::ClayTile } else { Mat::Limestone }, &|p| min(on(p), -g(p)), &|_| z, true);
@@ -2652,7 +2822,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
             m.el(Kind::Slab, "underside of the floor");
             lay(m, &pl, net, z - SLAB, false, &|code, _, _| if code == HALL || code == SHAFT { None } else { Some(Mat::Whitewash) });
             for (i, hole) in pl.holes.iter().enumerate().filter(|h| h.1.b == k) {
-                sheet(m, pl.half, 0.9, Mat::Whitewash, &|p| if hole.at(k, p) > -0.5 { min(hole.at(k, p) + 0.02, -water(i, p)) } else { -1.0 }, &|_| z - SLAB, false);
+                sheet(m, pl.half, 0.9, Mat::Whitewash, &|p| if hole.at(k, p) > -0.5 { min(pl.floor_in(i, p) + 0.02, -water(i, p)) } else { -1.0 }, &|_| z - SLAB, false);
             }
         }
         m.el(Kind::Slab, "edge of the floor");
@@ -2939,6 +3109,10 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                 continue;
             }
             m.lathe(if p.open { white } else { Mat::Concrete }, p.at.x, p.at.y, &[(r, foot), (r, up - 0.9)], 18, 0.0, TAU, 1);
+            if p.head > k {
+                m.lathe(if p.open { white } else { Mat::Concrete }, p.at.x, p.at.y, &[(r, up - 0.9), (r, up + SLAB)], 18, 0.0, TAU, 1);
+                continue;
+            }
             m.el(Kind::Column, "head of a column");
             m.lathe(if p.open { white } else { Mat::Concrete }, p.at.x, p.at.y, &[(r, up - 0.9), (r + 0.7, up)], 18, 0.0, TAU, 1);
             m.el(Kind::Column, "column");
@@ -2948,7 +3122,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
 
         // Where the level above is smaller, this one has a roof to sit on.
         let next = |p: V2| if k + 1 < count { pl.levels[k + 1].out.inside(p) } else { -1.0 };
-        let light = |p: V2| pl.holes.iter().filter(|h| h.t == k && h.truss == 0.0).fold(-1.0e3, |v: f64, h| max(v, h.at(k, p)));
+        let light = |p: V2| pl.holes.iter().filter(|h| h.t == k && h.truss == 0.0 && h.mouth.is_none()).fold(-1.0e3, |v: f64, h| max(v, h.at(k, p)));
         let on = |p: V2| min(pl.levels[k].out.inside(p), min(-next(p), -light(p)));
         let zr = z + h;
         let any = if k + 1 < count { (0..net.n * net.n).any(|c| net.whole[c] != NONE && next(p2(-pl.half + (c % net.n) as f64 * CELL, -pl.half + (c / net.n) as f64 * CELL)) < -0.8) } else { true };
@@ -2969,7 +3143,24 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
             }
         }
         for h in pl.holes.iter().filter(|h| h.t == k) {
-            if h.truss > 0.0 {
+            if h.mouth.is_some() {
+                // The floor of the park above: beams from the ring of columns
+                // out to the edge, and one all round the opening.
+                let ring = h.ring();
+                let n = ring.len();
+                for (i, (p, e)) in ring.iter().enumerate() {
+                    let l = along(*p, *e);
+                    let wide = dist2(*p, ring[(i + 1) % n].0);
+                    let deep = limit(l.l / 13.0, 0.45, 1.1);
+                    let need = (1.35 * DEAD + 1.5 * LIVE) * wide * l.l * l.l / 8.0 / (0.92 * deep * 355.0e3);
+                    let t = max(root(need / 0.24), 0.1);
+                    m.check("struct.beam", need / (0.24 * t * t), 1.0, true);
+                    truss_line(m, &l, 0.0, z - SLAB, deep, t, lk.frame);
+                    let l = along(*p, ring[(i + 1) % n].0);
+                    m.el(Kind::Beam, "beam round the opening");
+                    m.block(Mat::Concrete, &l, 0.0, l.l, -0.25, 0.25, z - SLAB - 0.7, z - SLAB);
+                }
+            } else if h.truss > 0.0 {
                 let n = (count - 1 - h.t) as f64;
                 for (a, b) in lines_over(&pl, h, bay / 2.0, lean) {
                     let l = along(a, b);
@@ -2997,7 +3188,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
             let r = root(rng.unit()) * room * 2.0;
             let t = rng.range(0.0, TAU);
             let q = p2(h.shape.at.x + r * cos(t), h.shape.at.y + r * sin(t));
-            let inside = h.at(h.b, q);
+            let inside = pl.floor_in(i, q);
             if inside < 0.4 {
                 continue;
             }
@@ -3040,7 +3231,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
             let r = root(rng.unit()) * room * 2.0;
             let t = rng.range(0.0, TAU);
             let q = p2(h.shape.at.x + r * cos(t), h.shape.at.y + r * sin(t));
-            if palms > 26 || h.at(h.b, q) < 1.2 || water(i, q) > -1.3 || landing(q, z) > -2.0 || taken.iter().any(|o| dist2(o.0, q) < o.1 + 1.3) {
+            if palms > 26 || pl.floor_in(i, q) < 1.2 || water(i, q) > -1.3 || landing(q, z) > -2.0 || taken.iter().any(|o| dist2(o.0, q) < o.1 + 1.3) {
                 continue;
             }
             let mut high = 0.0;
@@ -3058,7 +3249,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
             palms += 1;
         }
         // And what hangs in the air.
-        let roof = pl.levels[h.t].z + pl.levels[h.t].h - h.truss;
+        let roof = if h.mouth.is_some() { pl.levels[h.t].z - SLAB } else { pl.levels[h.t].z + pl.levels[h.t].h - h.truss };
         for _ in 0..if m.bare { 0 } else { 500 } {
             let j = rng.below(THINGS.len());
             let th = &THINGS[j];
@@ -3069,7 +3260,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
             let t = rng.range(0.0, TAU);
             let q = p2(h.shape.at.x + r * cos(t), h.shape.at.y + r * sin(t));
             let zz = rng.range(z + 5.0, roof - th.high - 1.5);
-            if h.at(h.b, q) < th.r + 1.5 || !(0..5).all(|a| (0..4).all(|u| {
+            if pl.floor_in(i, q) < th.r + 1.5 || !(0..5).all(|a| (0..4).all(|u| {
                 let (c, s) = if a == 4 { (0.0, 0.0) } else { (cos(a as f64 * PI / 2.0), sin(a as f64 * PI / 2.0)) };
                 claim.free(p3(q.x + c * th.r * 0.8, q.y + s * th.r * 0.8, zz + th.high * u as f64 / 3.0), 0.9, 80)
             })) {
@@ -3153,7 +3344,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         let t = rng.range(0.0, TAU);
         let c = h.shape.at;
         let mut r = 0.0;
-        while h.at(h.b, p2(c.x + r * cos(t), c.y + r * sin(t))) > 0.6 && r < 90.0 {
+        while r < 2.0 || pl.holes[i].at(h.b, p2(c.x + r * cos(t), c.y + r * sin(t))) > 0.6 && r < 90.0 {
             r += 0.2;
         }
         stand(m, &format!("Hall {}", i + 1), p3(c.x + r * cos(t), c.y + r * sin(t), pl.levels[h.b].z + 1.7), c);

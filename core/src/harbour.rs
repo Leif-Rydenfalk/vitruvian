@@ -1079,6 +1079,8 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         let ask = flume::Ask {
             land: None,
             pads: Vec::new(),
+            field: None,
+            deep: 0.0,
             tight: false,
             family: *fam,
             from,

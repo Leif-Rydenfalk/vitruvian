@@ -1480,6 +1480,10 @@ pub struct Ask<'a> {
     pub land: Option<&'a dyn Fn(V2) -> bool>,
     /// Places on the floor where it may come out, and which way.
     pub pads: Vec<(V2, f64)>,
+    /// How far a point lies inside the hall at a height, and how far in its
+    /// middle is.
+    pub field: Option<&'a dyn Fn(V2, f64) -> f64>,
+    pub deep: f64,
     /// In a narrow hall: the line looks ahead.
     pub tight: bool,
 }
@@ -1676,7 +1680,7 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
     let near0 = ask.hold + k.wide();
     let open = |q: V3| len(p3(q.x - ask.from.x, q.y - ask.from.y, 0.0)) < near0 || claim.free(q, env, who);
     let list = if threads {
-        let c = weave::Course { k, lim, step, end_z, floor: ask.ground, half, open: &open, claim, who, why: std::cell::Cell::new([0; 8]), hits: std::cell::RefCell::new(Vec::new()), docks: &ask.docks, pads: &ask.pads, tight: ask.tight };
+        let c = weave::Course { k, lim, step, end_z, floor: ask.ground, half, open: &open, claim, who, why: std::cell::Cell::new([0; 8]), hits: std::cell::RefCell::new(Vec::new()), docks: &ask.docks, pads: &ask.pads, field: ask.field, deep: ask.deep, tight: ask.tight };
         weave::thread(&c, ask.family, ask.from, ask.head, &mut t.words, rng)
     } else {
         Vec::new()
@@ -3620,7 +3624,7 @@ pub fn site(m: &mut Model, size: f64, platforms: usize, rng: &mut Rng) -> f64 {
             hold,
             walls: None,
             aim: None,
-            lanes: 0, docks: Vec::new(), land: None, pads: Vec::new(), tight: false,
+            lanes: 0, docks: Vec::new(), land: None, pads: Vec::new(), field: None, deep: 0.0, tight: false,
         };
         let who = 10 + n as u16;
         // The first slide is the reason for the tower, so it is sought longer.
@@ -4131,7 +4135,7 @@ mod tests {
             hold: 7.0,
             walls: None,
             aim: None,
-            lanes: 0, docks: Vec::new(), land: None, pads: Vec::new(), tight: false,
+            lanes: 0, docks: Vec::new(), land: None, pads: Vec::new(), field: None, deep: 0.0, tight: false,
         };
         let (got, t) = design(&ask, &claim, 11, &mut rng, 60);
         (got, t)

@@ -117,6 +117,8 @@ pub struct Line {
     hand: f64,
     under: Option<u16>,
     value: f64,
+    /// The lane it keeps to along the hall, or less than none.
+    lane: i32,
 }
 
 /// What does not change on the way down.
@@ -141,6 +143,10 @@ pub struct Course<'a> {
     pub docks: &'a [Dock],
     /// Places on the floor where a slide can come out, and which way.
     pub pads: &'a [(V2, f64)],
+    /// How far a point is inside the hall at a height, so that a line can keep
+    /// to a lane along its curve; and how far in the middle of it is.
+    pub field: Option<&'a dyn Fn(V2, f64) -> f64>,
+    pub deep: f64,
     /// In a narrow hall the line looks ahead and bends round what it sees.
     pub tight: bool,
 }
@@ -412,6 +418,43 @@ impl<'a> Course<'a> {
                 return false;
             }
             self.notice(q);
+        }
+        true
+    }
+    /// Keeps to one lane along the curve of the hall: so far from its edge,
+    /// and always the same way round, so that many slides wind down beside
+    /// each other and over each other as the threads of one screw.
+    fn follow(&self, q: &mut Line, long: f64) -> bool {
+        let Some(f) = self.field else { return false };
+        let band = 2.3 + 3.3 * q.lane as f64;
+        let hand = if q.lane % 2 == 0 { 1.0 } else { -1.0 };
+        let most = 0.9 / (self.k.turn + self.half);
+        for _ in 0..max(1.0, (long / self.step).floor()) as usize {
+            let p = q.at[q.at.len() - 1];
+            if p.z <= self.end_z + 0.01 {
+                return true;
+            }
+            let at = |x: f64, y: f64| f(p2(p.x + x, p.y + y), p.z);
+            let (gx, gy) = (at(0.5, 0.0) - at(-0.5, 0.0), at(0.0, 0.5) - at(0.0, -0.5));
+            let g = root(gx * gx + gy * gy);
+            let bend = if g < 0.15 {
+                hand * most
+            } else {
+                let (gx, gy) = (gx / g, gy / g);
+                let e = limit((at(0.0, 0.0) - band) * 0.22, -1.1, 1.1);
+                let want = angle(gx * hand - gy * e, -gy * hand - gx * e);
+                let mut off = (want - q.a) % TAU;
+                if off > PI {
+                    off -= TAU;
+                }
+                if off < -PI {
+                    off += TAU;
+                }
+                limit(off * 0.30, -most, most)
+            };
+            if !self.run(q, self.step, bend, None, 0.0) {
+                return false;
+            }
         }
         true
     }
@@ -893,7 +936,7 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
     let list = wants(f, from.z - c.end_z, rng);
     let first = Line {
         at: vec![from], bank: vec![0.0], mark: vec![0], big: Vec::new(), loops: 0, passes: 0, dock: None,
-        a: head, c: 0.0, s: max(c.k.slope * 0.8, c.k.mu * 1.7), vh: 1.6, vl: 1.6, fun: 0.0, next: 0, hand: 1.0, under: None, value: 0.0,
+        a: head, c: 0.0, s: max(c.k.slope * 0.8, c.k.mu * 1.7), vh: 1.6, vl: 1.6, fun: 0.0, next: 0, hand: 1.0, under: None, value: 0.0, lane: -1,
     };
     let mut beam = vec![first];
     let mut done: Vec<Line> = Vec::new();
@@ -973,6 +1016,12 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
                     };
                     n.next += 1;
                     ok
+                } else if c.field.is_some() && rng.chance(0.62) {
+                    let lanes = max((c.deep - 2.3 - c.k.turn * 1.1 - c.half) / 3.3, 0.0) as usize + 1;
+                    if n.lane < 0 || rng.chance(0.3) {
+                        n.lane = rng.below(lanes) as i32;
+                    }
+                    c.follow(&mut n, rng.range(9.0, 34.0))
                 } else {
                     match rng.below(if round == 0 { 3 } else { 12 }) {
                         0 | 1 => {
@@ -1245,7 +1294,7 @@ mod tests {
             let lim = loosen(&k);
             let open = |_: V3| true;
             let step = if k.rad > 1.0 { 1.3 } else { 1.0 };
-            let c = Course { half: k.wide() * 0.5, lim, step, end_z: 1.15, floor: 0.0, open: &open, claim: &claim, who: 3, k, why: std::cell::Cell::new([0; 8]), hits: std::cell::RefCell::new(Vec::new()), docks: &[], pads: &[], tight: false };
+            let c = Course { half: k.wide() * 0.5, lim, step, end_z: 1.15, floor: 0.0, open: &open, claim: &claim, who: 3, k, why: std::cell::Cell::new([0; 8]), hits: std::cell::RefCell::new(Vec::new()), docks: &[], pads: &[], field: None, deep: 0.0, tight: false };
             let mut rng = Rng::new(5);
             let mut lost = Vec::new();
             let got = thread(&c, f, p3(0.0, 0.0, 26.0), 0.4, &mut lost, &mut rng);
