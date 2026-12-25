@@ -55,7 +55,7 @@ const kindFor = id =>
   : entries.find(e => e.id === id)?.group === 'Towers' ? 'tower'
   : 'house'
 
-const BLANK = { style: '', seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: '', build: '', climate: '', axis: '', rooms: '', moves: '', parts: '', rules: '', mood: '' }
+const BLANK = { style: '', seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: '', build: '', climate: '', axis: '', rooms: '', moves: '', parts: '', rules: '', mood: '', land: '' }
 const fromLink = link => ({
   kind: entries.some(e => e.id === link.kind) ? link.kind : HERO.kind,
   style: styles.includes(link.style) ? link.style : '',
@@ -71,6 +71,7 @@ const fromLink = link => ({
   rooms: link.rooms ?? '',
   moves: link.moves ?? '',
   parts: link.parts ?? '',
+  land: link.land ?? '',
   rules: link.rules ?? '',
   // red-moon, moonlight, mist, storm, dusk or day: how it is shown, not what is built
   mood: link.mood ?? '',

@@ -14,10 +14,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal && rustup default stable && mkdir -p out
-      - run: set -o pipefail && cargo run --release -p vitruvian --example villas 1 45 castle-grown 2>&1 | tee out/castles.txt
+      - run: set -o pipefail && cargo test --release -p vitruvian --test on_ground -- --nocapture 2>&1 | tee out/ground.txt
         shell: bash
       - if: always()
-        run: set -o pipefail && cargo test --release -p vitruvian 2>&1 | tee out/test.txt
+        run: set -o pipefail && cargo run --release -p vitruvian --example villas 1 45 castle-grown 2>&1 | tee out/castles.txt
+        shell: bash
+      - if: always()
+        run: set -o pipefail && cargo test --release -p vitruvian --no-fail-fast 2>&1 | tee out/test.txt
         shell: bash
       - if: always()
         run: set -o pipefail && cargo run --release -p vitruvian --example burgs 200 2>&1 | tee out/variety.txt
@@ -47,6 +50,8 @@ jobs:
           (cd viewer/dist && python3 -m http.server 4173 >/dev/null 2>&1 & sleep 1)
           LIST=scripts/shots.txt; case "$GITHUB_REF_NAME" in parti-keep*) LIST=scripts/shots-keeps.txt;; parti-ground*) LIST=scripts/shots-ground.txt;; esac
           timeout 1500 node scripts/shots.mjs http://localhost:4173/ $LIST out && cat out/log.txt
+          # different requests, different pictures: the same one twice means a setting was lost on the way
+          test -z "$(md5sum out/*.jpg | sort | uniq -w32 -d | tee /dev/stderr)"
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: shots, path: out }
