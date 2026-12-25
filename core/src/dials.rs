@@ -103,6 +103,7 @@ pub const WITHIN: &[Dial] = &[
     d("like.books", "How often", "Libraries", 0.0, 6.0, 0.1),
     d("like.garden", "How often", "Winter gardens", 0.0, 6.0, 0.1),
     d("slide.most", "Slides and water", "Slides in each hall, at the most", 0.0, 24.0, 1.0),
+    d("slide.ways", "Slides and water", "Ways down that are slides, percent", 0.0, 100.0, 5.0),
     d("gallery.most", "Slides and water", "Galleries in a hall, at the most", 1.0, 20.0, 1.0),
     d("water.share", "Slides and water", "Water, percent of the floor", 0.0, 90.0, 1.0),
     d("light.bright", "Light and colour", "Brightness, percent", 10.0, 250.0, 5.0),
