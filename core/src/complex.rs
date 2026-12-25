@@ -2632,7 +2632,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                 if end == 0 { net.walls[i].a = best.1 } else { net.walls[i].b = best.1 }
             }
         }
-        let (net, of) = &nets[k];
+        let (net, of) = (&*net, &*of);
         let mut opens: Vec<Vec<V2>> = vec![Vec::new(); net.doors.len()];
         for s in net.walls.iter().chain(fronts.iter()) {
             for (i, d) in net.doors.iter().enumerate() {
