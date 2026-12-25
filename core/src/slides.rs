@@ -735,7 +735,14 @@ pub fn march(from: V3, head: f64, end_z: f64, k: &Kindly, lim: &Lim, w: &Wish, s
         // Leaving the vertical one out is what makes a line that looks fine
         // and throws the rider at the shell in the first dip.
         let roof = lim.force * G;
-        let hold_down = G * flat + ku * vh2;
+        // Banking turns the force between the two axes but does not make it
+        // smaller: what the rider feels is the length of the same vector.
+        // So the whole budget has to be kept here, and the slope may still
+        // bend by KU_ROOM before the next step, which the budget must allow
+        // for. Using the last step's bend instead is what let the search
+        // build lines that the rider then failed on.
+        let ku_room = 0.30 * G;
+        let hold_down = G * flat + ku_room;
         let c_force = root(max(roof * roof - hold_down * hold_down, 0.0)) / max(flat * vh2, 1e-6);
         // The shell cannot be banked past the limit, and what the bank does
         // not take, the rider takes sideways.
@@ -744,7 +751,11 @@ pub fn march(from: V3, head: f64, end_z: f64, k: &Kindly, lim: &Lim, w: &Wish, s
         // little sideways and the light one a little the other way. That gap
         // grows with the square of the speed and is bounded here.
         let vm2 = vm * vm;
-        let c_side = lim.side * G / max(flat * abs(vh2 - vm2), 1e-6);
+        let vl2 = vl * vl;
+        // The bank suits the middle rider, so the two others are carried
+        // sideways by the difference in their speeds. Bound by the worse.
+        let gap = max(abs(vh2 - vm2), abs(vl2 - vm2));
+        let c_side = lim.side * G / max(flat * gap, 1e-6);
         let c_max = min(min(min(c_force, c_bank), c_side), 1.0 / k.turn) * 0.85;
         // Where the line wants to go: its own rhythm, and the pull of the
         // ground it is allowed to use.
@@ -797,7 +808,6 @@ pub fn march(from: V3, head: f64, end_z: f64, k: &Kindly, lim: &Lim, w: &Wish, s
         // --- the slope: fast enough for the light one, slow enough for
         // the heavy one ------------------------------------------------
         let force_h = root(hold_down * hold_down + (c * flat * vh2) * (c * flat * vh2));
-        let vl2 = vl * vl;
         let down_l = G * flat + ku * vl2;
         let force_l = root(down_l * down_l + (c * flat * vl2) * (c * flat * vl2));
         let spare = limit((cap - vh) / max(cap * 0.22, 1.0), -1.4, 1.0) * 1.6;
@@ -817,10 +827,10 @@ pub fn march(from: V3, head: f64, end_z: f64, k: &Kindly, lim: &Lim, w: &Wish, s
         // The slope may change only slowly, and the faster the rider goes
         // the slower still, because the dish of the line costs force by the
         // square of the speed. That is the clothoid, in the vertical.
-        let ds_now = min(ds, 0.30 * G / max(vh2, 1.0) * step);
+        let ds_now = max(min(ds, 0.30 * G / max(vh2, 1.0) * step), 0.010 * step);
         let was_s = s;
         s = limit(limit(want_s, 0.004, k.slope.1 * 1.7), s - ds_now, s + ds_now);
-        ku = (was_s - s) / step;
+        ku = (was_s - s) / step / max(root(max(1.0 - s * s, 0.0)), 0.3);
         // --- forward ----------------------------------------------------
         let flat = root(max(1.0 - s * s, 0.0));
         a += c * step;
