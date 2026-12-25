@@ -9,6 +9,7 @@
 //!
 //! A new thing is one line in the table and one small function.
 
+use crate::kit::*;
 use crate::math::*;
 use crate::model::*;
 use crate::slides::abs;
@@ -64,6 +65,13 @@ pub const THINGS: &[Thing] = &[
     t("pyramid of ropes", Splash, 2.7, 4.6, 1, rope_pyramid), t("fort with bridges and slides", Splash, 8.3, 8.6, 1, fort),
     t("smaller fort", Splash, 6.8, 6.4, 1, small_fort), t("shell seat", Splash, 1.0, 1.3, 2, shell_seat), t("water bells", Splash, 1.3, 2.5, 2, bells),
     t("snake over the water", Splash, 2.6, 1.9, 1, serpent), t("starfish", Splash, 1.0, 0.5, 3, starfish), t("coral bush", Splash, 0.9, 1.7, 4, coral),
+    // the second batch
+    t("jumping jets in a ring", Splash, 2.3, 1.8, 2, leapfrog),
+    t("maze of falling water", Splash, 2.4, 2.6, 1, water_maze),
+    t("seal with a ball", Splash, 1.1, 2.1, 2, seal),
+    t("hippo to climb", Splash, 1.4, 1.4, 2, hippo),
+    t("dragon that breathes water", Splash, 2.6, 2.9, 1, dragon),
+    t("tree of buckets", Splash, 1.5, 3.6, 2, bucket_tree),
     // on the deck
     t("rack of rafts", Deck, 1.9, 2.4, 3, raft_rack), t("stack of tubes", Deck, 1.0, 2.0, 5, tube_stack), t("surf boards", Deck, 1.5, 2.5, 2, surf_boards),
     t("ice cream cart", Deck, 1.6, 2.7, 3, ice_cart), t("shower post", Deck, 0.8, 2.6, 4, shower_post), t("sign post", Deck, 0.8, 3.1, 4, sign_post),
@@ -79,6 +87,33 @@ pub const THINGS: &[Thing] = &[
     t("photo frame", Deck, 1.4, 2.6, 1, photo_frame), t("boat that is a bar", Deck, 2.8, 3.6, 1, boat_bar), t("wave of steel", Deck, 2.2, 3.4, 1, wave_art),
     t("popcorn wagon", Deck, 1.4, 2.9, 2, popcorn), t("lockers under a roof", Deck, 1.9, 2.8, 3, locker_wall), t("strength game", Deck, 0.9, 4.6, 1, high_striker),
     t("little wheel", Deck, 3.0, 6.6, 1, little_wheel), t("carousel", Deck, 3.6, 4.8, 1, carousel), t("stage", Deck, 4.4, 5.6, 1, stage),
+    // the second batch
+    t("first aid post", Deck, 2.0, 3.2, 1, first_aid),
+    t("coffee kiosk", Deck, 1.8, 3.2, 2, coffee_kiosk),
+    t("doughnut stand", Deck, 1.4, 3.6, 1, doughnut_stand),
+    t("table tennis", Deck, 1.8, 1.1, 2, table_tennis),
+    t("table football", Deck, 1.0, 1.1, 2, table_football),
+    t("photo booth", Deck, 1.2, 2.3, 1, photo_booth),
+    t("arch of mist", Deck, 1.6, 3.0, 2, mist_arch),
+    t("foot bath", Deck, 1.4, 1.1, 4, foot_bath),
+    t("hair dryers in a row", Deck, 1.4, 2.2, 2, hair_dryers),
+    t("vending machines", Deck, 1.5, 2.1, 3, vending),
+    t("giant sandals", Deck, 1.6, 0.6, 1, flip_flops),
+    t("crocodile to sit on", Deck, 2.3, 1.0, 2, crocodile),
+    t("giant pineapple", Deck, 1.0, 3.0, 2, pineapple),
+    t("slices of melon to sit on", Deck, 1.5, 0.7, 3, melon_seats),
+    t("bench of ice lollies", Deck, 1.1, 2.1, 2, lolly_bench),
+    t("animals on springs", Deck, 1.6, 1.2, 2, spring_riders),
+    t("see-saw", Deck, 1.9, 1.3, 1, see_saw),
+    t("climbing dome", Deck, 2.1, 2.0, 1, climbing_dome),
+    t("beams to balance on", Deck, 2.2, 0.7, 1, balance_beams),
+    t("cold plunge barrel", Deck, 1.3, 1.8, 2, plunge_barrel),
+    t("sauna in a barrel", Deck, 2.0, 2.5, 2, sauna_barrel),
+    t("ice fountain", Deck, 0.7, 1.7, 1, ice_fountain),
+    t("wall of salt stones", Deck, 1.5, 2.4, 1, salt_wall),
+    t("wheelchair for the water", Deck, 0.8, 1.3, 2, water_chair),
+    t("diver's helmet", Deck, 1.2, 2.4, 1, diver_helmet),
+    t("yellow submarine", Deck, 2.4, 2.7, 1, submarine),
     // in the green
     t("rock with a waterfall", Green, 3.3, 4.6, 2, rock_fall), t("grotto", Green, 2.9, 3.2, 1, grotto), t("boulders", Green, 1.6, 1.8, 7, boulders),
     t("bamboo", Green, 1.5, 7.6, 7, bamboo), t("tree fern", Green, 1.7, 4.2, 7, tree_fern), t("pine", Green, 1.6, 7.0, 4, pine),
@@ -86,14 +121,25 @@ pub const THINGS: &[Thing] = &[
     t("small pavilion", Green, 2.4, 6.0, 2, pavilion), t("totem", Green, 0.8, 4.3, 3, totem), t("fallen log", Green, 1.8, 1.0, 3, fallen_log),
     t("lily pond", Green, 2.0, 0.6, 3, lily_pond), t("flowering tree", Green, 2.0, 5.2, 5, flower_tree), t("temple stones", Green, 2.9, 3.6, 1, temple),
     t("bird of paradise flower", Green, 0.9, 1.9, 8, paradise), t("stone lantern", Green, 0.6, 1.7, 4, stone_lantern), t("hanging vines", Green, 1.6, 4.4, 3, vines),
+    // the second batch
+    t("dinosaur", Green, 2.6, 3.4, 1, dinosaur),
+    t("toadstools", Green, 1.3, 2.4, 3, toadstools),
+    t("steps of water", Green, 2.1, 1.5, 1, cascade),
     // on the sand
     t("sand castle", Beach, 1.1, 0.9, 4, sand_castle), t("rowing boat on the sand", Beach, 1.9, 1.1, 2, rowing_boat), t("volley net", Beach, 3.4, 2.5, 1, volley),
     t("lifeguard's hut", Beach, 1.8, 4.0, 2, guard_hut), t("wind screen", Beach, 1.5, 1.2, 4, wind_screen), t("bucket and spade", Beach, 0.6, 0.5, 6, spade),
     t("thatched shade", Beach, 1.7, 2.8, 8, thatched_shade), t("beach ball", Beach, 0.5, 0.6, 6, beach_ball), t("board with a paddle", Beach, 1.5, 0.4, 3, paddle_board),
+    // the second batch
+    t("wicker beach seat", Beach, 1.1, 1.7, 5, wicker_seat),
+    t("kites on poles", Beach, 1.0, 4.5, 3, kites),
+    t("surf shack", Beach, 1.9, 3.0, 1, surf_shack),
     // afloat
     t("course to climb, blown up", Float, 5.2, 3.2, 1, blown_course), t("raft with a ladder", Float, 1.9, 1.3, 3, sun_raft), t("rubber rings", Float, 1.3, 0.5, 8, rings_afloat),
     t("swan", Float, 1.3, 1.9, 3, swan), t("flamingo", Float, 1.1, 1.7, 3, flamingo), t("line of buoys", Float, 3.2, 0.5, 4, buoys),
     t("lily leaves", Float, 1.6, 0.4, 4, lily_leaves), t("rowing boat", Float, 1.8, 0.9, 3, rowing_boat), t("iceberg to climb", Float, 2.4, 3.4, 1, iceberg),
+    // the second batch
+    t("armchairs afloat", Float, 1.5, 0.8, 3, armchairs_afloat),
+    t("giant duck", Float, 1.5, 2.1, 2, giant_duck),
     // from the roof
     t("hot air balloon", Air, 3.4, 9.0, 2, balloon), t("flying fish", Air, 2.0, 1.2, 9, flying_fish), t("paper lanterns", Air, 2.4, 1.6, 9, paper_lanterns),
     t("gulls", Air, 2.6, 1.2, 6, gulls), t("rings of flags", Air, 3.4, 1.2, 7, flag_ring), t("glider", Air, 2.6, 1.4, 1, glider), t("moon", Air, 2.0, 3.6, 1, moon),
@@ -1916,6 +1962,643 @@ fn manta(m: &mut Model, _: &[Mat; 3], rng: &mut Rng) {
     }
     egg(m, Mat::ShellWhite, p3(0.1, 0.0, 0.38), p3(0.8, 0.5, 0.1));
     m.limb(Mat::Lagoon, p3(-0.8, 0.0, 0.42), p3(-2.4, 0.0, 0.5), 0.05, 0.008, 5);
+}
+
+// ------------------------------------------------------ the second batch
+
+fn first_aid(m: &mut Model, _: &[Mat; 3], _: &mut Rng) {
+    m.cube(Mat::ShellWhite, -1.4, -1.0, 0.0, 1.4, 1.0, 2.5);
+    m.cube(Mat::Lime, -1.55, -1.15, 2.5, 1.55, 1.15, 2.65);
+    m.cube(Mat::Glass, -1.1, -1.02, 1.0, 0.1, -0.99, 2.0);
+    m.cube(Mat::Lime, 0.4, -1.03, 0.02, 1.15, -0.98, 2.1);
+    for (w, h) in [(0.34, 0.11), (0.11, 0.34)] {
+        m.cube(Mat::ShellWhite, 0.77 - w * 0.6, -1.05, 1.6 - h * 0.6, 0.77 + w * 0.6, -1.03, 1.6 + h * 0.6);
+        m.cube(Mat::Lime, -w, -0.06, 2.98 - h * 0.8, w, 0.06, 2.98 + h * 0.8 - 0.15);
+    }
+    m.cube(Mat::Oak, -1.1, -1.5, 0.38, 0.0, -1.15, 0.45);
+    for x in [-1.0, -0.1] {
+        m.cube(Mat::DarkMetal, x - 0.03, -1.45, 0.0, x + 0.03, -1.2, 0.38);
+    }
+}
+fn coffee_kiosk(m: &mut Model, c: &[Mat; 3], rng: &mut Rng) {
+    m.tube(Mat::Timber, 0.0, 0.0, 1.2, 1.3, 0.0, 1.05, 8, 0.0, TAU);
+    m.tube(Mat::Oak, 0.0, 0.0, 1.05, 1.5, 1.05, 1.12, 8, 0.0, TAU);
+    for k in 0..8 {
+        let (x, y) = round(k, 8, 1.24);
+        post(m, Mat::DarkTimber, x, y, 1.1, 2.4, 0.045);
+    }
+    hat(m, c[0], 1.75, 2.4, 0.7, 16);
+    m.cube(Mat::Chrome, -0.35, -0.25, 1.12, 0.35, 0.25, 1.62);
+    for _ in 0..12 {
+        let a = rng.range(0.0, TAU);
+        m.lathe(Mat::Ceramic, 1.28 * cos(a), 1.28 * sin(a), &[(0.0, 1.12), (0.03, 1.12), (0.045, 1.21)], 8, 0.0, TAU, 1);
+    }
+}
+fn doughnut_stand(m: &mut Model, c: &[Mat; 3], rng: &mut Rng) {
+    m.cube(c[1], -1.0, -0.5, 0.0, 1.0, 0.5, 1.0);
+    m.cube(Mat::ShellWhite, -1.1, -0.6, 1.0, 1.1, 0.6, 1.08);
+    m.cube(Mat::Glass, -0.9, -0.4, 1.08, 0.9, 0.1, 1.5);
+    for k in 0..6 {
+        hoop(m, [Mat::Blossom, Mat::DarkTimber, Mat::Linen][k % 3], p3(-0.7 + 0.28 * k as f64, -0.15, 1.13), 0.075, 0.035, true);
+    }
+    for x in [-0.95, 0.95] {
+        post(m, Mat::ShellWhite, x, 0.42, 1.0, 2.2, 0.035);
+    }
+    m.cube(c[0], -1.15, -0.6, 2.2, 1.15, 0.6, 2.32);
+    hoop(m, Mat::Sand, p3(0.0, 0.0, 2.92), 0.40, 0.19, false);
+    hoop(m, Mat::Blossom, p3(0.0, -0.06, 2.92), 0.40, 0.17, false);
+    for _ in 0..26 {
+        let a = rng.range(0.0, TAU);
+        let r = 0.40 + rng.range(-0.08, 0.08);
+        ball(m, [Mat::Citrus, Mat::Aqua, Mat::Lime][rng.below(3)], r * cos(a), -0.21, 2.92 + r * sin(a), 0.022);
+    }
+}
+fn table_tennis(m: &mut Model, c: &[Mat; 3], _: &mut Rng) {
+    m.cube(c[1], -1.37, -0.76, 0.70, 1.37, 0.76, 0.76);
+    for (x0, y0, x1, y1) in [(-1.37, -0.76, 1.37, -0.74), (-1.37, 0.74, 1.37, 0.76), (-1.37, -0.76, -1.35, 0.76), (1.35, -0.76, 1.37, 0.76), (-1.37, -0.005, 1.37, 0.005)] {
+        m.cube(Mat::ShellWhite, x0, y0, 0.76, x1, y1, 0.763);
+    }
+    m.cube(Mat::DarkMetal, -0.01, -0.85, 0.76, 0.01, 0.85, 0.91);
+    for (x, y) in [(-1.0, -0.55), (1.0, -0.55), (1.0, 0.55), (-1.0, 0.55)] {
+        post(m, Mat::Concrete, x, y, 0.0, 0.7, 0.09);
+    }
+    m.drum(Mat::RedPaint, 0.8, 0.3, 0.08, 0.76, 0.78, 12);
+    m.cube(Mat::Timber, 0.86, 0.35, 0.762, 0.97, 0.38, 0.785);
+}
+fn table_football(m: &mut Model, c: &[Mat; 3], _: &mut Rng) {
+    m.cube(Mat::Lime, -0.6, -0.36, 0.78, 0.6, 0.36, 0.82);
+    for (x0, y0, x1, y1) in [(-0.68, -0.42, 0.68, -0.36), (-0.68, 0.36, 0.68, 0.42), (-0.68, -0.36, -0.6, 0.36), (0.6, -0.36, 0.68, 0.36)] {
+        m.cube(Mat::DarkTimber, x0, y0, 0.70, x1, y1, 0.98);
+    }
+    for k in 0..8 {
+        let x = -0.52 + 0.1486 * k as f64;
+        m.limb(Mat::Chrome, p3(x, -0.68, 0.93), p3(x, 0.68, 0.93), 0.008, 0.008, 5);
+        for j in 0..3 {
+            m.cube(if k % 2 == 0 { c[0] } else { c[1] }, x - 0.02, -0.21 + 0.2 * j as f64, 0.835, x + 0.02, -0.17 + 0.2 * j as f64, 0.96);
+        }
+        let e = if k % 2 == 0 { -0.68 } else { 0.68 };
+        ball(m, Mat::Rubber, x, e, 0.93, 0.03);
+    }
+    for (x, y) in [(-0.6, -0.34), (0.6, -0.34), (0.6, 0.34), (-0.6, 0.34)] {
+        post(m, Mat::DarkTimber, x, y, 0.0, 0.7, 0.05);
+    }
+}
+fn photo_booth(m: &mut Model, c: &[Mat; 3], _: &mut Rng) {
+    m.cube(c[0], -0.95, -0.42, 0.0, -0.15, 0.42, 2.05);
+    m.cube(c[0], -0.15, 0.36, 0.0, 0.95, 0.42, 2.05);
+    m.cube(Mat::ShellWhite, -1.0, -0.47, 2.05, 1.0, 0.47, 2.18);
+    m.cube(c[0], 0.89, -0.42, 0.0, 0.95, 0.42, 2.05);
+    for k in 0..6 {
+        let x = -0.13 + 0.17 * k as f64;
+        m.limb(c[2], p3(x + 0.08, -0.4, 0.7), p3(x + 0.08, -0.4, 2.03), 0.085, 0.07, 6);
+    }
+    m.drum(Mat::Leather, 0.45, 0.0, 0.17, 0.42, 0.5, 14);
+    post(m, Mat::Chrome, 0.45, 0.0, 0.0, 0.42, 0.03);
+    m.cube(Mat::Screen, -0.80, -0.44, 1.1, -0.30, -0.42, 1.8);
+}
+fn mist_arch(m: &mut Model, c: &[Mat; 3], rng: &mut Rng) {
+    for (k, y) in [-0.6, 0.0, 0.6].iter().enumerate() {
+        let mut p = Vec::new();
+        for i in 0..=14 {
+            let a = PI * i as f64 / 14.0;
+            p.push(p3(-1.35 * cos(a), *y, 2.7 * root(max(sin(a), 0.0))));
+        }
+        bend(m, c[k], &p, 0.06, 0.06);
+        for _ in 0..16 {
+            let a = rng.range(0.4, PI - 0.4);
+            let s = rng.range(0.06, 0.15);
+            egg(m, Mat::Glass, p3(-1.0 * cos(a), y + rng.range(-0.2, 0.2), 2.2 * root(sin(a)) - rng.range(0.1, 0.5)), p3(s, s, s * 0.7));
+        }
+    }
+}
+fn foot_bath(m: &mut Model, c: &[Mat; 3], _: &mut Rng) {
+    m.cube(Mat::PoolTile, -1.0, -0.7, 0.0, 1.0, 0.7, 0.03);
+    for (x0, y0, x1, y1) in [(-1.1, -0.8, 1.1, -0.7), (-1.1, 0.7, 1.1, 0.8), (-1.1, -0.7, -1.0, 0.7), (1.0, -0.7, 1.1, 0.7)] {
+        m.cube(c[1], x0, y0, 0.0, x1, y1, 0.09);
+    }
+    m.cube(Mat::Pool, -1.0, -0.7, 0.05, 1.0, 0.7, 0.06);
+    for x in [-0.6, 0.0, 0.6] {
+        bend(m, Mat::Chrome, &[p3(x, 0.75, 0.0), p3(x, 0.75, 0.85), p3(x, 0.6, 0.95), p3(x, 0.45, 0.85)], 0.025, 0.02);
+        spout(m, p3(x, 0.45, 0.83), p3(x, 0.3, 0.06), 0.02, 0.012);
+    }
+}
+fn hair_dryers(m: &mut Model, c: &[Mat; 3], _: &mut Rng) {
+    m.cube(Mat::GlazedTile, -1.25, 0.05, 0.0, 1.25, 0.2, 2.0);
+    m.cube(c[0], -1.3, 0.0, 2.0, 1.3, 0.25, 2.08);
+    for k in 0..4 {
+        let x = -0.93 + 0.62 * k as f64;
+        m.cube(Mat::Mirror, x - 0.22, 0.03, 1.05, x + 0.22, 0.05, 1.75);
+        m.cube(Mat::ShellWhite, x + 0.24, -0.1, 1.3, x + 0.36, 0.05, 1.55);
+        bend(m, Mat::Rubber, &[p3(x + 0.3, -0.08, 1.3), p3(x + 0.3, -0.16, 1.05), p3(x + 0.3, -0.1, 0.95), p3(x + 0.3, -0.12, 1.25)], 0.018, 0.018);
+    }
+    m.cube(Mat::Marble, -1.2, -0.2, 0.86, 1.2, 0.05, 0.92);
+}
+fn vending(m: &mut Model, c: &[Mat; 3], rng: &mut Rng) {
+    for k in 0..3 {
+        let x = -1.3 + 0.88 * k as f64;
+        m.cube(c[k], x, -0.4, 0.0, x + 0.84, 0.4, 1.95);
+        m.cube(Mat::Glass, x + 0.06, -0.42, 0.65, x + 0.6, -0.4, 1.8);
+        m.cube(Mat::DarkMetal, x + 0.06, -0.42, 0.25, x + 0.6, -0.4, 0.5);
+        m.cube(Mat::Screen, x + 0.65, -0.42, 1.2, x + 0.79, -0.4, 1.5);
+        for i in 0..4 {
+            for j in 0..5 {
+                let mat = [Mat::Coral, Mat::Citrus, Mat::Lime, Mat::Aqua, Mat::Violet][rng.below(5)];
+                let (u, z) = (x + 0.11 + 0.11 * j as f64, 0.7 + 0.28 * i as f64);
+                m.cube(mat, u - 0.035, -0.435, z, u + 0.035, -0.42, z + 0.16);
+            }
+        }
+    }
+}
+fn flip_flops(m: &mut Model, c: &[Mat; 3], _: &mut Rng) {
+    for (e, x) in [(-1.0, -0.62), (1.0, 0.62)] {
+        let sole = |v: f64| 0.32 + 0.14 * sin(v * 2.6 + 0.5);
+        let mut g = Vec::new();
+        for (z, k) in [(0.0, 1.0), (0.22, 1.0), (0.22, 0.0)] {
+            let mut row = Vec::new();
+            for i in 0..24 {
+                let a = TAU * i as f64 / 24.0;
+                let v = sin(a);
+                row.push(p3(x + e * 0.05 + k * sole(v) * cos(a), k * 1.25 * v, z));
+            }
+            g.push(row);
+        }
+        m.grid(c[0], &g, true, 1);
+        for s in [-1.0, 1.0] {
+            bend(m, c[2], &[p3(x, 0.62, 0.22), p3(x + s * 0.16, 0.3, 0.42), p3(x + s * 0.38, -0.2, 0.24)], 0.05, 0.05);
+        }
+    }
+}
+fn crocodile(m: &mut Model, _: &[Mat; 3], rng: &mut Rng) {
+    let bow = rng.range(-0.3, 0.3);
+    let at = |t: f64| p3(-2.0 + 4.0 * t, bow * sin(t * PI) + 0.1 * sin(t * 9.0), 0.30);
+    for i in 0..14 {
+        let t = (i as f64 + 0.5) / 14.0;
+        let r = if t < 0.5 { lerp(0.07, 0.36, t * 2.0) } else if t < 0.72 { 0.36 } else { lerp(0.33, 0.16, (t - 0.72) / 0.28) };
+        let c = at(t);
+        egg(m, Mat::Moss, p3(c.x, c.y, max(r * 0.75, 0.1)), p3(0.26, r, r * 0.75));
+        if t < 0.72 {
+            m.lathe(Mat::Lime, c.x, c.y, &[(0.07, r * 1.38), (0.0, r * 1.5 + 0.12)], 5, 0.0, TAU, 1);
+        }
+    }
+    let h = at(0.76);
+    eyes(m, h.x, h.y, 0.56, 0.07);
+    for t in [0.36, 0.62] {
+        for s in [-1.0, 1.0] {
+            let c = at(t);
+            bend(m, Mat::Moss, &[p3(c.x, c.y + s * 0.25, 0.25), p3(c.x + 0.1, c.y + s * 0.5, 0.22), p3(c.x + 0.25, c.y + s * 0.55, 0.05)], 0.09, 0.05);
+        }
+    }
+    for i in 0..8 {
+        let c = at(0.84 + 0.018 * i as f64);
+        for s in [-1.0, 1.0] {
+            m.lathe(Mat::ShellWhite, c.x, c.y + s * 0.16, &[(0.02, 0.14), (0.0, 0.07)], 4, 0.0, TAU, 1);
+        }
+    }
+}
+fn pineapple(m: &mut Model, _: &[Mat; 3], rng: &mut Rng) {
+    egg(m, Mat::Citrus, p3(0.0, 0.0, 0.95), p3(0.68, 0.68, 0.95));
+    for i in 0..8 {
+        let z = 0.2 + 0.2 * i as f64;
+        let r = 0.68 * root(max(1.0 - (z - 0.95) * (z - 0.95) / 0.9025, 0.0));
+        for k in 0..12 {
+            let a = (k as f64 + 0.5 * (i % 2) as f64) / 12.0 * TAU;
+            ball(m, Mat::Gold, r * cos(a), r * sin(a), z, 0.055);
+        }
+    }
+    for k in 0..16 {
+        let a = k as f64 * 2.4;
+        let up = 0.5 + 0.5 * rng.unit();
+        leaf(m, Mat::Leaf, p3(0.12 * cos(a), 0.12 * sin(a), 1.8), a, 0.62, 0.15, up, 0.1);
+    }
+}
+fn melon_seats(m: &mut Model, _: &[Mat; 3], rng: &mut Rng) {
+    for k in 0..3 {
+        let (x, y) = round(k, 3, 0.82);
+        let t = rng.range(0.0, TAU);
+        let (c, s) = (cos(t), sin(t));
+        for (r, w, mat) in [(0.50, 0.17, Mat::Leaf), (0.45, 0.175, Mat::ShellWhite), (0.41, 0.18, Mat::Coral)] {
+            let mut g = Vec::new();
+            for e in [-1.0, 1.0] {
+                let mut row = Vec::new();
+                for i in 0..=12 {
+                    let a = PI + PI * i as f64 / 12.0;
+                    let (u, v) = (r * cos(a), e * w);
+                    row.push(p3(x + c * u - s * v, y + s * u + c * v, 0.52 + r * sin(a)));
+                }
+                g.push(row);
+            }
+            m.grid(mat, &g, false, 1);
+            for e in [-1.0, 1.0] {
+                for i in 0..12 {
+                    let q = |i: usize| {
+                        let a = PI + PI * i as f64 / 12.0;
+                        p3(x + c * r * cos(a) - s * e * w, y + s * r * cos(a) + c * e * w, 0.52 + r * sin(a))
+                    };
+                    m.tri(mat, p3(x - s * e * w, y + c * e * w, 0.52), q(i), q(i + 1));
+                }
+            }
+            let l = along(p2(x - c * r, y - s * r), p2(x + c * r, y + s * r));
+            m.block(mat, &l, 0.0, l.l, -w, w, 0.515, 0.525 + (0.50 - r) * 0.1);
+        }
+    }
+}
+fn lolly_bench(m: &mut Model, c: &[Mat; 3], _: &mut Rng) {
+    for (k, x) in [-0.62, 0.0, 0.62].iter().enumerate() {
+        m.cube(c[k], x - 0.25, 0.28, 0.55, x + 0.25, 0.42, 1.65);
+        m.limb(c[k], p3(*x, 0.28, 1.65), p3(*x, 0.42, 1.65), 0.25, 0.25, 18);
+        m.cube(Mat::Oak, x - 0.06, 0.32, 0.0, x + 0.06, 0.38, 0.55);
+    }
+    m.cube(Mat::Oak, -0.95, -0.25, 0.40, 0.95, 0.27, 0.46);
+    for x in [-0.8, 0.8] {
+        m.cube(Mat::DarkMetal, x - 0.04, -0.2, 0.0, x + 0.04, 0.24, 0.40);
+    }
+}
+fn spring_riders(m: &mut Model, c: &[Mat; 3], rng: &mut Rng) {
+    for k in 0..3 {
+        let (x, y) = round(k, 3, 0.95);
+        let mut p = Vec::new();
+        for i in 0..=30 {
+            let a = i as f64 * 0.9;
+            p.push(p3(x + 0.1 * cos(a), y + 0.1 * sin(a), 0.42 * i as f64 / 30.0));
+        }
+        bend(m, Mat::DarkMetal, &p, 0.016, 0.016);
+        let t = rng.range(0.0, TAU);
+        let (u, v) = (cos(t), sin(t));
+        egg(m, c[k], p3(x, y, 0.58), p3(0.36, 0.22, 0.18));
+        egg(m, c[k], p3(x + 0.3 * u, y + 0.3 * v, 0.86), p3(0.17, 0.17, 0.15));
+        eyes(m, x + 0.36 * u, y + 0.36 * v, 0.95, 0.035);
+        m.limb(Mat::Chrome, p3(x + 0.16 * u - 0.22 * v, y + 0.16 * v + 0.22 * u, 0.84), p3(x + 0.16 * u + 0.22 * v, y + 0.16 * v - 0.22 * u, 0.84), 0.018, 0.018, 6);
+    }
+}
+fn see_saw(m: &mut Model, c: &[Mat; 3], rng: &mut Rng) {
+    let tip = rng.range(0.1, 0.3) * if rng.chance(0.5) { 1.0 } else { -1.0 };
+    m.lathe(c[1], 0.0, 0.0, &[(0.4, 0.0), (0.22, 0.45), (0.0, 0.5)], 12, 0.0, TAU, 1);
+    m.bar(Mat::Timber, p3(-1.75, 0.0, 0.55 - tip), p3(1.75, 0.0, 0.55 + tip), 0.26, 0.07);
+    for e in [-1.0, 1.0] {
+        let z = 0.55 + e * tip * 0.75;
+        bend(m, c[0], &[p3(e * 1.2, -0.18, z), p3(e * 1.2, -0.18, z + 0.32), p3(e * 1.2, 0.18, z + 0.32), p3(e * 1.2, 0.18, z)], 0.022, 0.022);
+    }
+}
+fn climbing_dome(m: &mut Model, c: &[Mat; 3], _: &mut Rng) {
+    let q = |i: usize, k: usize| {
+        let a = PI * 0.5 * i as f64 / 4.0;
+        let t = (k as f64 + 0.5 * (i % 2) as f64) / 10.0 * TAU;
+        p3(2.0 * cos(a) * cos(t), 2.0 * cos(a) * sin(t), 1.85 * sin(a))
+    };
+    for i in 0..4 {
+        for k in 0..10 {
+            let mat = c[i % 3];
+            if i > 0 {
+                m.limb(mat, q(i, k), q(i, k + 1), 0.024, 0.024, 6);
+            }
+            let other = if i % 2 == 0 { k + 9 } else { k + 1 };
+            m.limb(mat, q(i, k), q(i + 1, k), 0.024, 0.024, 6);
+            m.limb(mat, q(i, k), q(i + 1, other), 0.024, 0.024, 6);
+            ball(m, Mat::Chrome, q(i, k).x, q(i, k).y, q(i, k).z + 0.02, 0.05);
+        }
+    }
+}
+fn balance_beams(m: &mut Model, c: &[Mat; 3], rng: &mut Rng) {
+    let n = 7;
+    let mut was: Option<V3> = None;
+    for k in 0..n {
+        let (x, y) = round(k, n, 1.95);
+        let h = rng.range(0.22, 0.5);
+        post(m, Mat::Timber, x, y, 0.0, h, 0.15);
+        m.drum(c[k % 3], x, y, 0.17, h, h + 0.04, 14);
+        let here = p3(x, y, h);
+        if let Some(b) = was {
+            if k % 2 == 1 {
+                m.bar(Mat::Oak, b, here, 0.14, 0.08);
+            } else {
+                rope(m, Mat::Linen, p3(b.x, b.y, b.z), here, 0.05, 0.03);
+            }
+        }
+        was = Some(here);
+    }
+}
+fn plunge_barrel(m: &mut Model, _: &[Mat; 3], _: &mut Rng) {
+    m.lathe(Mat::Timber, 0.0, 0.0, &[(0.62, 0.0), (0.72, 0.5), (0.66, 1.05), (0.60, 1.05), (0.60, 0.9)], 22, 0.0, TAU, 1);
+    for z in [0.2, 0.8] {
+        m.tube(Mat::DarkMetal, 0.0, 0.0, 0.66, 0.735, z, z + 0.05, 22, 0.0, TAU);
+    }
+    m.drum(Mat::Pool, 0.0, 0.0, 0.62, 0.93, 0.94, 22);
+    for i in 0..3 {
+        m.cube(Mat::Oak, -0.35, -1.15 + 0.15 * i as f64, 0.24 * i as f64, 0.35, -0.98 + 0.15 * i as f64, 0.24 * (i as f64 + 1.0));
+    }
+    for x in [-0.38, 0.38] {
+        bend(m, Mat::Chrome, &[p3(x, -1.1, 0.0), p3(x, -1.0, 1.4), p3(x, -0.6, 1.65), p3(x, -0.5, 1.05)], 0.02, 0.02);
+    }
+}
+fn sauna_barrel(m: &mut Model, _: &[Mat; 3], _: &mut Rng) {
+    let n = 22;
+    for i in 0..n {
+        let (a, b) = (TAU * i as f64 / n as f64, TAU * (i as f64 + 1.0) / n as f64);
+        let q = |t: f64, x: f64, r: f64| p3(x, r * sin(t), 1.22 + r * cos(t));
+        m.quad(if i % 2 == 0 { Mat::Timber } else { Mat::Oak }, q(a, -1.6, 1.08), q(a, 1.6, 1.08), q(b, 1.6, 1.08), q(b, -1.6, 1.08));
+        for x in [-1.45, 1.4] {
+            m.limb(Mat::DarkMetal, q(a, x, 1.09), q(b, x, 1.09), 0.022, 0.022, 5);
+        }
+        for (x, z) in [(-1.55, 0.0), (1.3, 1.0)] {
+            if z < 0.5 || (cos(a) > -0.8 && (a > 0.7 && a < TAU - 0.7)) {
+                m.tri(Mat::Timber, p3(x, 0.0, 1.22), q(a, x, 1.08), q(b, x, 1.08));
+                m.tri(Mat::Timber, p3(x, 0.0, 1.22), q(b, x, 1.08), q(a, x, 1.08));
+            }
+        }
+    }
+    m.cube(Mat::Glass, 1.31, -0.36, 0.3, 1.34, 0.36, 2.0);
+    m.cube(Mat::DarkTimber, 1.34, 0.26, 0.9, 1.40, 0.31, 1.4);
+    for x in [-1.1, 0.0, 1.1] {
+        m.cube(Mat::DarkTimber, x - 0.09, -0.8, 0.0, x + 0.09, 0.8, 0.28);
+    }
+}
+fn ice_fountain(m: &mut Model, c: &[Mat; 3], rng: &mut Rng) {
+    m.lathe(Mat::Granite, 0.0, 0.0, &[(0.36, 0.0), (0.24, 0.35), (0.50, 0.85), (0.44, 0.85), (0.1, 0.7)], 18, 0.0, TAU, 1);
+    for _ in 0..46 {
+        let (a, r) = (rng.range(0.0, TAU), 0.38 * root(rng.unit()));
+        let z = 0.8 + 0.22 * (1.0 - r / 0.4);
+        let h = 0.035;
+        m.cube(Mat::ShellWhite, r * cos(a) - h, r * sin(a) - h, z - h, r * cos(a) + h, r * sin(a) + h, z + h);
+    }
+    bend(m, c[1], &[p3(0.0, 0.45, 0.0), p3(0.0, 0.5, 1.2), p3(0.0, 0.35, 1.5), p3(0.0, 0.1, 1.45)], 0.06, 0.05);
+}
+fn salt_wall(m: &mut Model, _: &[Mat; 3], rng: &mut Rng) {
+    m.cube(Mat::DarkTimber, -1.3, 0.1, 0.0, 1.3, 0.45, 0.25);
+    for i in 0..7 {
+        let mut x = -1.3;
+        while x < 1.25 {
+            let w = min(rng.range(0.25, 0.42), 1.3 - x);
+            let out = rng.range(0.0, 0.07);
+            let mat = [Mat::Blossom, Mat::Coral, Mat::AmberLight, Mat::Blossom, Mat::Linen][rng.below(5)];
+            m.cube(mat, x + 0.008, 0.14 - out, 0.25 + 0.28 * i as f64, x + w - 0.008, 0.42, 0.522 + 0.28 * i as f64);
+            x += w;
+        }
+    }
+    m.cube(Mat::Oak, -1.2, -0.55, 0.40, 1.2, 0.0, 0.46);
+    for x in [-1.0, 1.0] {
+        m.cube(Mat::Oak, x - 0.05, -0.5, 0.0, x + 0.05, -0.05, 0.40);
+    }
+}
+fn water_chair(m: &mut Model, c: &[Mat; 3], _: &mut Rng) {
+    for y in [-0.34, 0.34] {
+        for (x, r) in [(-0.3, 0.27), (0.42, 0.15)] {
+            m.limb(Mat::Citrus, p3(x, y - 0.07, r), p3(x, y + 0.07, r), r, r, 18);
+            m.limb(Mat::ShellWhite, p3(x, y - 0.075, r), p3(x, y + 0.075, r), r * 0.45, r * 0.45, 12);
+        }
+        bend(m, Mat::ShellWhite, &[p3(0.42, y * 0.85, 0.15), p3(0.3, y * 0.85, 0.5), p3(-0.28, y * 0.85, 0.5), p3(-0.45, y * 0.85, 1.1)], 0.022, 0.022);
+        m.limb(c[0], p3(0.2, y, 0.72), p3(-0.3, y, 0.72), 0.035, 0.035, 7);
+    }
+    m.cube(c[1], -0.28, -0.27, 0.48, 0.3, 0.27, 0.53);
+    m.quad(c[1], p3(-0.28, -0.27, 0.53), p3(-0.28, 0.27, 0.53), p3(-0.44, 0.27, 1.05), p3(-0.44, -0.27, 1.05));
+    m.quad(c[1], p3(-0.28, 0.27, 0.53), p3(-0.28, -0.27, 0.53), p3(-0.44, -0.27, 1.05), p3(-0.44, 0.27, 1.05));
+}
+fn diver_helmet(m: &mut Model, _: &[Mat; 3], _: &mut Rng) {
+    m.lathe(Mat::Stone, 0.0, 0.0, &[(0.95, 0.0), (0.9, 0.35), (0.0, 0.35)], 20, 0.0, TAU, 1);
+    m.lathe(Mat::Gold, 0.0, 0.0, &[(0.85, 0.35), (0.8, 0.6), (0.52, 0.78), (0.52, 0.85)], 24, 0.0, TAU, 1);
+    egg(m, Mat::Gold, p3(0.0, 0.0, 1.45), p3(0.74, 0.74, 0.78));
+    for (x, y) in [(0.0, -1.0), (1.0, 0.0), (-1.0, 0.0)] {
+        let c = p3(x * 0.66, y * 0.66, 1.5);
+        let e = p3(x * 0.80, y * 0.80, 1.5);
+        m.limb(Mat::DarkMetal, c, e, 0.32, 0.30, 16);
+        m.limb(Mat::Glass, c, p3(x * 0.82, y * 0.82, 1.5), 0.24, 0.24, 14);
+    }
+    for k in 0..12 {
+        let (x, y) = round(k, 12, 0.76);
+        ball(m, Mat::DarkMetal, x, y, 0.62, 0.05);
+    }
+    bend(m, Mat::Rubber, &[p3(0.0, 0.6, 1.8), p3(0.0, 0.95, 1.7), p3(0.1, 1.05, 1.0), p3(0.0, 1.0, 0.1)], 0.06, 0.06);
+}
+fn submarine(m: &mut Model, c: &[Mat; 3], _: &mut Rng) {
+    egg(m, Mat::Citrus, p3(0.0, 0.0, 0.95), p3(2.2, 0.8, 0.8));
+    m.tube(c[0], 0.2, 0.0, 0.0, 0.42, 1.6, 2.05, 16, 0.0, TAU);
+    bend(m, Mat::DarkMetal, &[p3(0.3, 0.0, 2.0), p3(0.3, 0.0, 2.45), p3(0.55, 0.0, 2.5)], 0.045, 0.045);
+    for x in [-1.0, 0.0, 1.0] {
+        for e in [-1.0, 1.0] {
+            let y = 0.8 * root(1.0 - x * x / 4.84);
+            m.limb(Mat::Chrome, p3(x, e * (y - 0.1), 1.0), p3(x, e * (y + 0.04), 1.0), 0.2, 0.2, 14);
+            m.limb(Mat::Glass, p3(x, e * (y - 0.1), 1.0), p3(x, e * (y + 0.055), 1.0), 0.14, 0.14, 12);
+        }
+    }
+    for k in 0..4 {
+        let a = TAU * k as f64 / 4.0 + 0.4;
+        m.bar(c[1], p3(-2.2, 0.0, 0.95), p3(-2.3, 0.48 * cos(a), 0.95 + 0.48 * sin(a)), 0.18, 0.04);
+    }
+    for x in [-1.0, 1.0] {
+        m.cube(Mat::DarkTimber, x - 0.12, -0.6, 0.0, x + 0.12, 0.6, 0.32);
+    }
+}
+fn leapfrog(m: &mut Model, c: &[Mat; 3], rng: &mut Rng) {
+    let n = 5;
+    for k in 0..n {
+        let (x, y) = round(k, n, 1.9);
+        m.lathe(c[k % 3], x, y, &[(0.24, 0.0), (0.16, 0.14), (0.0, 0.16)], 14, 0.0, TAU, 1);
+        let (u, v) = round(k + 1, n, 1.9);
+        spout(m, p3(x, y, 0.14), p3(u, v, 0.1), rng.range(0.9, 1.5), 0.035);
+    }
+}
+fn water_maze(m: &mut Model, c: &[Mat; 3], rng: &mut Rng) {
+    let g = 1.05;
+    for i in 0..4 {
+        for j in 0..4 {
+            let (x, y) = (-1.575 + g * i as f64, -1.575 + g * j as f64);
+            post(m, c[(i + j) % 3], x, y, 0.0, 2.35, 0.045);
+            for (dx, dy) in [(1.0, 0.0), (0.0, 1.0)] {
+                let (u, v) = (x + dx * g, y + dy * g);
+                if u > 1.6 || v > 1.6 {
+                    continue;
+                }
+                m.limb(Mat::Chrome, p3(x, y, 2.33), p3(u, v, 2.33), 0.035, 0.035, 7);
+                // Some of the sides run, and those are the walls of the maze.
+                if rng.chance(0.45) {
+                    for q in 1..8 {
+                        let t = q as f64 / 8.0;
+                        let (a, b) = (lerp(x, u, t), lerp(y, v, t));
+                        m.limb(Mat::Pool, p3(a, b, 0.0), p3(a, b, 2.3), 0.022, 0.012, 4);
+                    }
+                }
+            }
+        }
+    }
+}
+fn seal(m: &mut Model, c: &[Mat; 3], _: &mut Rng) {
+    for i in 0..8 {
+        let t = i as f64 / 7.0;
+        let r = lerp(0.12, 0.36, limit(t * 1.8, 0.0, 1.0)) * lerp(1.0, 0.62, limit(t * 2.0 - 1.0, 0.0, 1.0));
+        egg(m, Mat::Slate, p3(-0.75 + 0.95 * t, 0.0, 0.2 + 0.95 * t * t), p3(r, r, r));
+    }
+    egg(m, Mat::Slate, p3(0.36, 0.0, 1.27), p3(0.24, 0.17, 0.16));
+    eyes(m, 0.40, 0.0, 1.36, 0.04);
+    for e in [-1.0, 1.0] {
+        bend(m, Mat::Slate, &[p3(0.0, e * 0.25, 0.5), p3(0.1, e * 0.5, 0.25), p3(0.2, e * 0.65, 0.05)], 0.1, 0.04);
+    }
+    ball(m, c[0], 0.5, 0.0, 1.62, 0.22);
+    spout(m, p3(0.5, 0.0, 1.8), p3(0.85, 0.3, 0.1), 0.2, 0.02);
+}
+fn hippo(m: &mut Model, _: &[Mat; 3], _: &mut Rng) {
+    egg(m, Mat::Violet, p3(-0.3, 0.0, 0.55), p3(0.95, 0.62, 0.6));
+    egg(m, Mat::Violet, p3(0.75, 0.0, 0.72), p3(0.5, 0.42, 0.36));
+    egg(m, Mat::Blossom, p3(1.08, 0.0, 0.62), p3(0.24, 0.40, 0.26));
+    eyes(m, 0.72, 0.0, 1.06, 0.07);
+    for y in [-0.27, 0.27] {
+        ball(m, Mat::Violet, 0.42, y, 1.08, 0.1);
+        ball(m, Mat::DarkMetal, 1.24, y * 0.5, 0.78, 0.04);
+        for x in [-0.8, 0.3] {
+            post(m, Mat::Violet, x, y * 1.3, 0.0, 0.3, 0.19);
+        }
+    }
+    for i in 0..3 {
+        m.cube(Mat::Rubber, -1.15 + 0.17 * i as f64, -0.2, 0.25 + 0.26 * i as f64, -0.9 + 0.17 * i as f64, 0.2, 0.30 + 0.26 * i as f64);
+    }
+}
+fn dragon(m: &mut Model, c: &[Mat; 3], _: &mut Rng) {
+    let at = |t: f64| p3(-2.2 + 3.5 * t, 0.5 * sin(t * 7.0), 0.35 + max(0.0, t - 0.55) * 3.6 + 0.35 * sin(t * 11.0) * (1.0 - t));
+    for i in 0..22 {
+        let t = i as f64 / 21.0;
+        let p = at(t);
+        let r = 0.14 + 0.26 * sin(limit(t * 1.15, 0.0, 1.0) * PI * 0.8);
+        egg(m, c[1], p, p3(r, r, r));
+        m.lathe(c[2], p.x, p.y, &[(0.07, p.z + r * 0.9), (0.0, p.z + r + 0.2)], 5, 0.0, TAU, 1);
+    }
+    let h = at(1.0);
+    egg(m, c[1], p3(h.x + 0.2, h.y, h.z + 0.1), p3(0.42, 0.27, 0.24));
+    egg(m, c[1], p3(h.x + 0.5, h.y, h.z), p3(0.26, 0.18, 0.13));
+    eyes(m, h.x + 0.2, h.y, h.z + 0.32, 0.06);
+    for e in [-1.0, 1.0] {
+        bend(m, Mat::Gold, &[p3(h.x, h.y + e * 0.16, h.z + 0.28), p3(h.x - 0.2, h.y + e * 0.24, h.z + 0.44), p3(h.x - 0.25, h.y + e * 0.2, h.z + 0.55)], 0.05, 0.01);
+    }
+    spout(m, p3(h.x + 0.7, h.y, h.z), p3(2.45, h.y * 0.5, 0.1), 0.15, 0.05);
+    post(m, c[1], -1.0, at(0.34).y, 0.0, at(0.34).z, 0.12);
+    post(m, c[1], 0.35, at(0.73).y, 0.0, at(0.73).z, 0.14);
+}
+fn bucket_tree(m: &mut Model, c: &[Mat; 3], rng: &mut Rng) {
+    post(m, c[0], 0.0, 0.0, 0.0, 3.3, 0.09);
+    ball(m, c[2], 0.0, 0.0, 3.36, 0.16);
+    for k in 0..7 {
+        let a = k as f64 * 2.4;
+        let z = 1.5 + 0.27 * k as f64;
+        let (x, y) = (1.0 * cos(a), 1.0 * sin(a));
+        m.limb(c[1], p3(0.0, 0.0, z + 0.2), p3(x, y, z + 0.25), 0.035, 0.03, 7);
+        let mat = c[k % 3];
+        m.lathe(mat, x, y, &[(0.0, z - 0.2), (0.15, z - 0.2), (0.21, z + 0.14)], 12, 0.0, TAU, 1);
+        m.lathe(Mat::Pool, x, y, &[(0.0, z + 0.08), (0.19, z + 0.08)], 12, 0.0, TAU, 1);
+        if rng.chance(0.5) {
+            spout(m, p3(x * 1.17, y * 1.17, z + 0.1), p3(x * 1.3, y * 1.3, 0.0), 0.05, 0.03);
+        }
+    }
+}
+fn armchairs_afloat(m: &mut Model, c: &[Mat; 3], rng: &mut Rng) {
+    for k in 0..3 {
+        let (x, y) = round(k, 3, 0.85);
+        let t = rng.range(0.0, TAU);
+        hoop(m, c[k], p3(x, y, 0.14), 0.36, 0.13, true);
+        m.drum(Mat::ShellWhite, x, y, 0.3, 0.08, 0.12, 16);
+        egg(m, c[(k + 1) % 3], p3(x + 0.36 * cos(t), y + 0.36 * sin(t), 0.42), p3(0.17, 0.17, 0.28));
+    }
+}
+fn giant_duck(m: &mut Model, _: &[Mat; 3], _: &mut Rng) {
+    egg(m, Mat::Citrus, p3(-0.1, 0.0, 0.55), p3(1.15, 0.85, 0.62));
+    egg(m, Mat::Citrus, p3(-0.95, 0.0, 0.95), p3(0.34, 0.3, 0.26));
+    ball(m, Mat::Citrus, 0.55, 0.0, 1.45, 0.52);
+    egg(m, Mat::Coral, p3(1.05, 0.0, 1.38), p3(0.26, 0.2, 0.09));
+    eyes(m, 0.88, 0.0, 1.66, 0.08);
+    for e in [-1.0, 1.0] {
+        egg(m, Mat::Gold, p3(-0.2, e * 0.78, 0.68), p3(0.5, 0.14, 0.28));
+    }
+}
+fn wicker_seat(m: &mut Model, c: &[Mat; 3], _: &mut Rng) {
+    m.cube(Mat::Oak, -0.65, -0.4, 0.05, 0.65, 0.42, 0.45);
+    m.cube(c[1], -0.58, -0.42, 0.45, 0.58, 0.25, 0.55);
+    m.cube(Mat::Oak, -0.65, 0.25, 0.45, 0.65, 0.42, 1.6);
+    for x in [-0.65, 0.58] {
+        m.cube(Mat::Oak, x, -0.4, 0.45, x + 0.07, 0.25, 1.05);
+        m.cube(Mat::Oak, x, -0.2, 1.05, x + 0.07, 0.25, 1.6);
+    }
+    for k in 0..6 {
+        let x = -0.58 + 0.1934 * k as f64;
+        m.cube(if k % 2 == 0 { c[1] } else { Mat::Linen }, x, 0.21, 0.55, x + 0.1934, 0.25, 1.5);
+        m.cube(if k % 2 == 0 { c[1] } else { Mat::Linen }, x, -0.45, 1.58, x + 0.1934, 0.42, 1.62);
+    }
+    m.cube(Mat::Oak, -0.5, -0.85, 0.05, 0.5, -0.45, 0.26);
+}
+fn kites(m: &mut Model, c: &[Mat; 3], rng: &mut Rng) {
+    for k in 0..3 {
+        let (x, y) = round(k, 3, 0.5);
+        let h = rng.range(3.2, 3.9);
+        post(m, Mat::Oak, x, y, 0.0, h, 0.025);
+        let t = rng.range(0.0, TAU);
+        let (u, v) = (0.36 * cos(t), 0.36 * sin(t));
+        let q = [p3(x, y, h + 0.45), p3(x + u, y + v, h + 0.1), p3(x, y, h - 0.6), p3(x - u, y - v, h + 0.1)];
+        m.quad(c[k], q[0], q[1], q[2], q[3]);
+        m.quad(c[k], q[3], q[2], q[1], q[0]);
+        for i in 0..5 {
+            ball(m, c[(k + i) % 3], x + 0.12 * sin(i as f64 * 1.3), y, h - 0.72 - 0.2 * i as f64, 0.045);
+        }
+    }
+}
+fn surf_shack(m: &mut Model, c: &[Mat; 3], rng: &mut Rng) {
+    for (x, y) in [(-1.3, -0.9), (1.3, -0.9), (1.3, 0.9), (-1.3, 0.9)] {
+        post(m, Mat::DarkTimber, x, y, 0.0, 2.3, 0.07);
+    }
+    m.cube(Mat::Timber, -1.3, 0.85, 0.0, 1.3, 0.92, 2.2);
+    for k in 0..8 {
+        let x = -1.3 + 0.325 * k as f64;
+        m.cube([c[0], Mat::Linen, c[1], c[2]][k % 4], x, -0.95, 0.0, x + 0.315, -0.88, 0.95);
+    }
+    m.cube(Mat::Oak, -1.4, -1.15, 0.95, 1.4, -0.75, 1.02);
+    for e in [-1.0, 1.0] {
+        let (a, b) = (p3(-1.55, e * 1.2, 2.2), p3(1.55, e * 1.2, 2.2));
+        let (p, q) = (p3(1.55, 0.0, 2.85), p3(-1.55, 0.0, 2.85));
+        m.quad(Mat::Thatch, a, b, p, q);
+        m.quad(Mat::Thatch, q, p, b, a);
+    }
+    for k in 0..4 {
+        let x = -0.9 + 0.6 * k as f64;
+        egg(m, c[rng.below(3)], p3(x, 0.76, 1.0), p3(0.22, 0.035, 0.95));
+    }
+}
+fn dinosaur(m: &mut Model, c: &[Mat; 3], _: &mut Rng) {
+    egg(m, Mat::Lime, p3(0.0, 0.0, 1.25), p3(1.0, 0.55, 0.6));
+    for i in 0..9 {
+        let t = i as f64 / 8.0;
+        ball(m, Mat::Lime, 0.7 + 0.95 * t, 0.0, 1.5 + 1.45 * root(t), lerp(0.36, 0.17, t));
+        ball(m, Mat::Lime, -0.75 - 1.6 * t, 0.25 * sin(t * 3.0), 1.2 - 0.95 * t, lerp(0.36, 0.07, t));
+    }
+    egg(m, Mat::Lime, p3(1.82, 0.0, 3.0), p3(0.36, 0.2, 0.18));
+    eyes(m, 1.8, 0.0, 3.14, 0.055);
+    for (x, y) in [(-0.55, -0.33), (0.55, -0.33), (0.55, 0.33), (-0.55, 0.33)] {
+        post(m, Mat::Lime, x, y, 0.0, 1.1, 0.2);
+    }
+    for i in 0..9 {
+        let x = -0.8 + 0.2 * i as f64;
+        let z = 1.25 + 0.6 * root(max(1.0 - x * x, 0.0));
+        m.lathe(c[0], x, 0.0, &[(0.1, z - 0.03), (0.0, z + 0.2)], 4, 0.0, TAU, 1);
+    }
+}
+fn toadstools(m: &mut Model, _: &[Mat; 3], rng: &mut Rng) {
+    for k in 0..4 {
+        let (x, y) = round(k, 4, 0.72);
+        let h = rng.range(0.5, 1.75);
+        let r = 0.2 + 0.2 * h;
+        m.lathe(Mat::Linen, x, y, &[(0.14, 0.0), (0.09, h * 0.6), (0.11, h)], 12, 0.0, TAU, 1);
+        m.lathe(Mat::RedPaint, x, y, &[(r * 0.4, h - 0.02), (r, h - 0.05), (r * 0.8, h + r * 0.45), (0.0, h + r * 0.7)], 18, 0.0, TAU, 1);
+        for i in 0..7 {
+            let (a, d) = (i as f64 * 2.4, r * (0.25 + 0.07 * i as f64));
+            ball(m, Mat::Linen, x + d * cos(a), y + d * sin(a), h + r * 0.7 - 0.3 * d * d / r - 0.10 * r, 0.05);
+        }
+    }
+}
+fn cascade(m: &mut Model, _: &[Mat; 3], rng: &mut Rng) {
+    for i in 0..5 {
+        let (x0, z) = (-1.6 + 0.62 * i as f64, 1.15 - 0.22 * i as f64);
+        let w = 0.75 + 0.1 * i as f64;
+        m.cube(Mat::Stone, x0, -w, 0.0, x0 + 0.62, w, z);
+        m.cube(Mat::Pool, x0 + 0.04, -w + 0.12, z, x0 + 0.62, w - 0.12, z + 0.03);
+        m.cube(Mat::Pool, x0 + 0.62, -w + 0.12, z - 0.22, x0 + 0.645, w - 0.12, z + 0.03);
+        for e in [-1.0, 1.0] {
+            let s = rng.range(0.14, 0.26);
+            egg(m, Mat::Granite, p3(x0 + 0.3, e * w, z), p3(s * 1.2, s, s * 0.8));
+        }
+    }
 }
 
 #[cfg(test)]

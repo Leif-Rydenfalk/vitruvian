@@ -161,9 +161,9 @@ This is the list we work through. A part is **in** when the generator draws it b
 125. Cone the raft swings through
 126. Small cones in a row
 127. Bowl with a way out through the middle
-128. Loop leaned on its side (written, not yet found in a hall)
-129. Wall to swing up (written, not yet found in a hall)
-130. Half pipe (written, not yet found in a hall)
+128. Loop leaned on its side
+129. Wall to swing up
+130. Half pipe
 131. Coil round and round
 132. One slide over or under another
 133. Start towers with stairs and landings
@@ -183,6 +183,56 @@ This is the list we work through. A part is **in** when the generator draws it b
 147. Huts, green beds, tables and seats
 148. Changing rooms, showers, toilets and lockers
 149. Entrance with a roof like a wave
+
+## The second batch
+
+| No | Part | Where | Room round it | Height | Most in one park |
+|---|---|---|---|---|---|
+| 190 | jumping jets in a ring | play pool | 4.6 m | 1.8 m | 2 |
+| 191 | maze of falling water | play pool | 4.8 m | 2.6 m | 1 |
+| 192 | seal with a ball | play pool | 2.2 m | 2.1 m | 2 |
+| 193 | hippo to climb | play pool | 2.8 m | 1.4 m | 2 |
+| 194 | dragon that breathes water | play pool | 5.2 m | 2.9 m | 1 |
+| 195 | tree of buckets | play pool | 3.0 m | 3.6 m | 2 |
+| 196 | first aid post | deck | 4.0 m | 3.2 m | 1 |
+| 197 | coffee kiosk | deck | 3.6 m | 3.2 m | 2 |
+| 198 | doughnut stand | deck | 2.8 m | 3.6 m | 1 |
+| 199 | table tennis | deck | 3.6 m | 1.1 m | 2 |
+| 200 | table football | deck | 2.0 m | 1.1 m | 2 |
+| 201 | photo booth | deck | 2.4 m | 2.3 m | 1 |
+| 202 | arch of mist | deck | 3.2 m | 3.0 m | 2 |
+| 203 | foot bath | deck | 2.8 m | 1.1 m | 4 |
+| 204 | hair dryers in a row | deck | 2.8 m | 2.2 m | 2 |
+| 205 | vending machines | deck | 3.0 m | 2.1 m | 3 |
+| 206 | giant sandals | deck | 3.2 m | 0.6 m | 1 |
+| 207 | crocodile to sit on | deck | 4.6 m | 1.0 m | 2 |
+| 208 | giant pineapple | deck | 2.0 m | 3.0 m | 2 |
+| 209 | slices of melon to sit on | deck | 3.0 m | 0.7 m | 3 |
+| 210 | bench of ice lollies | deck | 2.2 m | 2.1 m | 2 |
+| 211 | animals on springs | deck | 3.2 m | 1.2 m | 2 |
+| 212 | see-saw | deck | 3.8 m | 1.3 m | 1 |
+| 213 | climbing dome | deck | 4.2 m | 2.0 m | 1 |
+| 214 | beams to balance on | deck | 4.4 m | 0.7 m | 1 |
+| 215 | cold plunge barrel | deck | 2.6 m | 1.8 m | 2 |
+| 216 | sauna in a barrel | deck | 4.0 m | 2.5 m | 2 |
+| 217 | ice fountain | deck | 1.4 m | 1.7 m | 1 |
+| 218 | wall of salt stones | deck | 3.0 m | 2.4 m | 1 |
+| 219 | wheelchair for the water | deck | 1.6 m | 1.3 m | 2 |
+| 220 | diver's helmet | deck | 2.4 m | 2.4 m | 1 |
+| 221 | yellow submarine | deck | 4.8 m | 2.7 m | 1 |
+| 222 | dinosaur | garden | 5.2 m | 3.4 m | 1 |
+| 223 | toadstools | garden | 2.6 m | 2.4 m | 3 |
+| 224 | steps of water | garden | 4.2 m | 1.5 m | 1 |
+| 225 | wicker beach seat | beach | 2.2 m | 1.7 m | 5 |
+| 226 | kites on poles | beach | 2.0 m | 4.5 m | 3 |
+| 227 | surf shack | beach | 3.8 m | 3.0 m | 1 |
+| 228 | armchairs afloat | lagoon | 3.0 m | 0.8 m | 3 |
+| 229 | giant duck | lagoon | 3.0 m | 2.1 m | 2 |
+
+230. Way back to the stair, painted in dots from every landing
+231. Mosaics laid in the deck
+232. Open park in a wooded valley, with a fence and gates
+233. Splash pools that stand above the deck, with a wall and steps in and out
 
 ## Missing
 
@@ -205,7 +255,6 @@ This is the list we work through. A part is **in** when the generator draws it b
 166. Rope course over the deck
 167. Sauna village
 168. Salt grotto
-169. Cold plunge
 170. Steam room
 171. Tiled dream corridor with pink light
 172. Painted wave arch over the way in
@@ -222,7 +271,6 @@ This is the list we work through. A part is **in** when the generator draws it b
 183. Depth marks and no diving signs
 184. Queue lines with shade
 185. Night lighting
-186. Outdoor park with its own slides
 187. Hotel joined to the hall
 188. Swimming pool with lanes
 189. Pool for babies apart from the rest

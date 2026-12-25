@@ -1385,8 +1385,12 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
     let mut had = vec![0usize; THINGS.len()];
     let kit = [strong[turn], strong[(turn + 2) % 7], strong[(turn + 4) % 7]];
     // One thing of a zone that still has a turn left, big ones first.
+    // A larger park has more of everything small; of the great pieces one is
+    // enough.
+    let more = limit(1.4 * size, 1.0, 3.0);
+    let most = |i: usize| if THINGS[i].most > 1 && THINGS[i].r < 2.45 && THINGS[i].zone != Zone::Air { (THINGS[i].most as f64 * more).ceil() as usize } else { THINGS[i].most };
     let pick = |zone: Zone, had: &Vec<usize>, k: usize, all: usize, rng: &mut Rng| -> Option<usize> {
-        let mut can: Vec<usize> = (0..THINGS.len()).filter(|i| THINGS[*i].zone == zone && had[*i] < THINGS[*i].most).collect();
+        let mut can: Vec<usize> = (0..THINGS.len()).filter(|i| THINGS[*i].zone == zone && had[*i] < most(*i)).collect();
         if can.is_empty() {
             return None;
         }
@@ -1826,8 +1830,8 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
     }
     // And everything else a day at the water needs, down to the bins, with
     // 1.6 m left round each to walk past.
-    for k in 0..5200 {
-        let Some(i) = pick(Zone::Deck, &had, k, 5200, rng) else { break };
+    for k in 0..9000 {
+        let Some(i) = pick(Zone::Deck, &had, k, 9000, rng) else { break };
         let th = &THINGS[i];
         let q = p2(rng.range(-l2 - a, l2 + 8.0), rng.range(-a, a));
         let free = min(min(-garden(q.x, q.y) - 1.4 - river_w, -lagoon(q.x, q.y) - rings), min(s.inside(q.x, q.y) - s.h.deep - 1.5, min(-landing(q.x, q.y), -played(q.x, q.y)))) - 1.8;
@@ -1979,7 +1983,7 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
         for i in 0..=bays {
             for y in [a - 0.9, -a + 0.9] {
                 let x = -l2 + i as f64 * step;
-                if i % 2 == 1 || x > s.xb - 2.0 || (y < 0.0 && abs(x) < wide / 2.0 + 1.0) {
+                if i % 2 == 1 || x > s.xb - 2.0 || ways.iter().any(|o| dist2(*o, p2(x, y)) < 3.5) || (y < 0.0 && abs(x) < wide / 2.0 + 1.0) {
                     continue;
                 }
                 m.el(Kind::Column, "lamp mast");
