@@ -35,7 +35,7 @@ fn main() {
         // The level with the most walls says most.
         let level = (0..count).max_by_key(|s| m.plan.iter().filter(|l| l.storey == *s).count()).unwrap_or(0);
         for l in m.plan.iter().filter(|l| l.storey == level) {
-            let w = match l.kind { 1 => 1.8, 5 => 0.8, _ => 0.0 };
+            let w = match l.kind { 0 | 1 => 1.8, 5 => 0.8, _ => 0.0 };
             if w > 0.0 {
                 o += &format!("<path d='M{:.1} {:.1}L{:.1} {:.1}' stroke='black' stroke-width='{w}'/>", x + l.a.x * k, y - l.a.y * k, x + l.b.x * k, y - l.b.y * k);
             }

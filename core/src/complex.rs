@@ -1164,7 +1164,7 @@ fn chord(span: f64, deep: f64, levels: f64, apart: f64) -> f64 {
 fn plan(size: f64, floors: usize, rng: &mut Rng) -> Plan {
     let count = if floors > 0 { floors } else { 3 + rng.below(6) };
     // The more levels, the less each needs to hold.
-    let area = size * size * rng.range(2300.0, 6200.0) * lerp(1.15, 0.75, (count as f64 - 3.0) / 6.0);
+    let area = size * size * 1500.0 * f64::powf(2.0, rng.range(0.0, 2.6)) * lerp(1.15, 0.75, (count as f64 - 3.0) / 6.0);
     let mut base = outline(rng);
     let mut sum = 0.0;
     for j in 0..120 {
@@ -1243,7 +1243,8 @@ fn halls(pl: &mut Plan, rng: &mut Rng) {
         if b + least > count - 1 {
             continue;
         }
-        let mut t = b + least + rng.below(count - b - least);
+        // The great hall reaches the sky more often than not.
+        let mut t = if first && rng.chance(0.55) { count - 1 } else { b + least + rng.below(count - b - least) };
         // The most room there is for it on all its levels.
         let mut best = (0.0, p2(0.0, 0.0));
         for _ in 0..70 {
@@ -1260,7 +1261,7 @@ fn halls(pl: &mut Plan, rng: &mut Rng) {
                 best = (r, q);
             }
         }
-        if best.0 < if first && go < 40 { 9.0 } else { 5.0 } {
+        if best.0 < if first && go < 60 { 11.0 } else { 6.0 } {
             continue;
         }
         let mut parts = vec![some_part(rng, 1.0)];
@@ -1288,7 +1289,7 @@ fn halls(pl: &mut Plan, rng: &mut Rng) {
             tries += 1;
         }
         let wide = |h: &Hole, k: usize| grid.iter().fold(0.0, |v: f64, p| max(v, h.at(k, *p)));
-        if tries == 14 || wide(&h, b) < if first { 6.5 } else { 3.6 } {
+        if tries == 14 || wide(&h, b) < if first && go < 60 { 9.0 } else { 5.0 } {
             continue;
         }
         // Under other levels only as wide as steel can carry them.
@@ -1309,8 +1310,17 @@ fn halls(pl: &mut Plan, rng: &mut Rng) {
                 }
             }
         }
-        // It has to be one hall, not two that only share a rule.
+        if h.truss > 0.0 {
+            // The top level of a hall is as high as its trusses need, so that
+            // a slide can start under them.
+            pl.levels[t].h = max(pl.levels[t].h, h.truss + 5.6);
+        }
         pl.holes.push(h);
+    }
+    let mut z = 0.0;
+    for l in pl.levels.iter_mut() {
+        l.z = z;
+        z += l.h;
     }
     // Bridges, high up, from one side of a hall to the other.
     for i in 0..pl.holes.len() {
@@ -1826,6 +1836,19 @@ fn within(a: V2, b: V2, q: V2, r: f64) -> Option<(V2, V2)> {
     if t - s < 0.02 { None } else { Some((g.flat(s, 0.0), g.flat(t, 0.0))) }
 }
 
+/// The two points that are furthest apart, and how far.
+fn widest(v: &Vec<V2>, at: V2) -> (f64, V2, V2) {
+    let mut wide = (0.0, at, at);
+    for p in v.iter() {
+        for q in v.iter() {
+            if dist2(*p, *q) > wide.0 {
+                wide = (dist2(*p, *q), *p, *q);
+            }
+        }
+    }
+    wide
+}
+
 fn draw_core(m: &mut Model, pl: &Plan, c: &Core, k: usize, col: Mat) {
     let l = &pl.levels[k];
     let last = k + 1 == pl.levels.len();
@@ -1965,10 +1988,19 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                             claim.block(p3(x, y, l.z - 2.6), p3(x, y, l.z + 2.6), 90);
                         }
                         if k == h.t {
-                            claim.block(p3(x, y, l.z + l.h - h.truss - 0.6), p3(x, y, l.z + l.h), 90);
+                            if h.truss > 0.0 {
+                                claim.block(p3(x, y, l.z + l.h - h.truss - 0.6), p3(x, y, l.z + l.h), 90);
+                            } else {
+                                claim.block(p3(x, y, l.z + l.h + 0.8), p3(x, y, l.z + l.h + 2.0), 90);
+                            }
                         }
                     }
-                    None => claim.block(p3(x, y, l.z - 0.6), p3(x, y, l.z + l.h), 90),
+                    // Over a floor that steps further out than the one above
+                    // it there is air: only the people there need their height.
+                    None => {
+                        let bare = k + 1 < count && pl.holes.iter().any(|h| h.b <= k && k < h.t && h.at(k + 1, p) > 0.5);
+                        claim.block(p3(x, y, l.z - 0.6), p3(x, y, l.z + if bare { 2.6 } else { l.h }), 90);
+                    }
                 }
             }
             y += 1.0;
@@ -2422,7 +2454,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
             m.link(way, s, x, -HD + 0.1, 1.2);
             m.line(2, p2(x - 0.6, -HD + 0.1), p2(x + 0.6, -HD + 0.1), 0.2);
             for (a, b) in [(p2(-HW, HD - 0.1), p2(HW, HD - 0.1)), (p2(-HW + 0.1, -HD), p2(-HW + 0.1, HD)), (p2(HW - 0.1, -HD), p2(HW - 0.1, HD)), (p2(-HW, -HD + 0.1), p2(x - 0.6, -HD + 0.1)), (p2(x + 0.6, -HD + 0.1), p2(HW, -HD + 0.1)), (p2(0.3, -HD), p2(0.3, HD))] {
-                m.line(1, a, b, 0.2);
+                m.line(0, a, b, 0.2);
             }
             m.frame = flat;
         }
@@ -2436,14 +2468,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         }
         for (i, d) in net.doors.iter().enumerate() {
             // The opening from the one end to the other, as it was cut.
-            let mut wide = (0.0, d.at, d.at);
-            for p in opens[i].iter() {
-                for q in opens[i].iter() {
-                    if dist2(*p, *q) > wide.0 {
-                        wide = (dist2(*p, *q), *p, *q);
-                    }
-                }
-            }
+            let wide = widest(&opens[i], d.at);
             m.line(2, wide.1, wide.2, 0.2);
             let d = Door { at: p2((wide.1.x + wide.2.x) / 2.0, (wide.1.y + wide.2.y) / 2.0), a: d.a, b: d.b, w: wide.0 };
             m.link(ids[d.a], if d.b >= 0 { ids[d.b as usize] } else { way }, d.at.x, d.at.y, d.w);
@@ -2466,7 +2491,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
             }
             let glass = if front && s.l >= 0 && s.r != SHAFT { KINDS[net.rooms[s.l as usize].kind].open } else { 0.0 };
             for (p, q) in all_without(s.a, s.b, &holes) {
-                m.line(1, p, q, 0.2);
+                m.line(0, p, q, 0.2);
                 if glass > 0.0 && noise(p.x * 0.35, p.y * 0.35, look.seed) < glass * 0.9 {
                     m.el(Kind::Partition, "glass front");
                     let l = along(p, q);
@@ -2497,20 +2522,27 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         for s in net.skin.iter() {
             let ways: Vec<(V2, f64)> = pl.levels[k].ways.iter().map(|q| (*q, 1.05)).collect();
             for (p, q) in all_without(s.a, s.b, &ways) {
-                facade(m, &look, p, q, z, z + h - if k + 1 < count { SLAB } else { 0.0 }, k);
-                m.line(1, p, q, 0.2);
+                let glass = facade(m, &look, p, q, z, z + h - if k + 1 < count { SLAB } else { 0.0 }, k);
+                m.line(if glass { 1 } else { 0 }, p, q, 0.2);
             }
             for (w, r) in ways.iter() {
                 if let Some((p, q)) = within(s.a, s.b, *w, *r) {
                     facade(m, &look, p, q, z + 2.5, z + h - if k + 1 < count { SLAB } else { 0.0 }, k);
-                    m.line(2, p, q, 0.2);
                     m.el(Kind::Ornament, "canopy over the way out");
                     m.block(kit[1], &along(p, q), -0.05, dist2(p, q) + 0.05, 0.0, 1.6, z + 2.5, z + 2.62);
                 }
             }
         }
-        for q in pl.levels[k].ways.iter() {
-            m.link(way, OUTSIDE, q.x, q.y, 2.0);
+        for w in pl.levels[k].ways.iter() {
+            let mut ends = Vec::new();
+            for s in net.skin.iter() {
+                if let Some((p, q)) = within(s.a, s.b, *w, 1.05) {
+                    ends.extend([p, q]);
+                }
+            }
+            let (l, p, q) = widest(&ends, *w);
+            m.line(2, p, q, 0.2);
+            m.link(way, OUTSIDE, (p.x + q.x) / 2.0, (p.y + q.y) / 2.0, l);
         }
         // Guards along every edge, open only where a slide begins.
         let gates: Vec<(V2, f64)> = starts.iter().filter(|s| s.0 == k).map(|s| (s.1, s.2)).collect();
@@ -2947,10 +2979,10 @@ fn glass_roof(m: &mut Model, pl: &Plan, h: &Hole, z: f64, frame: Mat, rng: &mut 
     }
 }
 
-fn facade(m: &mut Model, s: &Skin, a: V2, b: V2, z0: f64, z1: f64, k: usize) {
+fn facade(m: &mut Model, s: &Skin, a: V2, b: V2, z0: f64, z1: f64, k: usize) -> bool {
     let l = along(a, b);
     if l.l < 0.02 || z1 - z0 < 0.05 {
-        return;
+        return false;
     }
     let q = p2((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
     let g = noise(q.x / s.band, q.y / s.band + k as f64 * 5.3, s.seed);
@@ -2967,7 +2999,7 @@ fn facade(m: &mut Model, s: &Skin, a: V2, b: V2, z0: f64, z1: f64, k: usize) {
     if glass < 0.05 {
         m.el(Kind::Wall, "outer wall");
         m.block(mat, &l, -e, l.l + e, -0.12, 0.12, z0, z1);
-        return;
+        return false;
     }
     let sill = z0 + if glass > 0.9 { 0.1 } else { min(0.95, h * 0.3) };
     let head = z0 + max(h * glass, 0.0) + (sill - z0);
@@ -2978,6 +3010,7 @@ fn facade(m: &mut Model, s: &Skin, a: V2, b: V2, z0: f64, z1: f64, k: usize) {
     m.el(Kind::CurtainWall, "outer glass");
     m.block(Mat::Glazing, &l, 0.0, l.l, -0.02, 0.02, sill, head);
     m.block(Mat::DarkMetal, &l, -0.03, 0.03, -0.08, 0.08, sill, head);
+    true
 }
 
 fn lights(m: &mut Model, r: &Room, sort: memory::Light, top: f64, h: f64, turn: f64, col: &[Mat; 3], inside: &dyn Fn(V2) -> bool, rng: &mut Rng) {
