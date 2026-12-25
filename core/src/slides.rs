@@ -714,6 +714,9 @@ pub fn march(from: V3, head: f64, end_z: f64, k: &Kindly, lim: &Lim, w: &Wish, s
     let mut need = vec![0.0];
     let mut vh: f64 = 1.2;
     let mut vl: f64 = 1.2;
+    let mut vm: f64 = 1.2;
+    let drag_m = k.drag * k.riders.min_one() / (MIDDLE.mass * k.riders + k.craft);
+    let mut ku: f64 = 0.0;
     let mut c: f64 = 0.0;
     let mut s: f64 = k.slope.0;
     let mut which = 0;
@@ -727,13 +730,22 @@ pub fn march(from: V3, head: f64, end_z: f64, k: &Kindly, lim: &Lim, w: &Wish, s
         let flat = root(max(1.0 - s * s, 0.0));
         let vh2 = vh * vh;
         // --- the radius: from the force the speed would make ------------
+        // The force on the rider is what gravity and BOTH curvatures make:
+        // the dish of the line in the vertical as well as the turn in plan.
+        // Leaving the vertical one out is what makes a line that looks fine
+        // and throws the rider at the shell in the first dip.
         let roof = lim.force * G;
-        let hold_down = G * flat;
+        let hold_down = G * flat + ku * vh2;
         let c_force = root(max(roof * roof - hold_down * hold_down, 0.0)) / max(flat * vh2, 1e-6);
         // The shell cannot be banked past the limit, and what the bank does
         // not take, the rider takes sideways.
         let c_bank = 1.35 * G / max(vh2, 1e-6);
-        let c_max = min(min(c_force, c_bank), 1.0 / k.turn) * 0.9;
+        // The bank is set for the middle rider, so the heavy one is carried a
+        // little sideways and the light one a little the other way. That gap
+        // grows with the square of the speed and is bounded here.
+        let vm2 = vm * vm;
+        let c_side = lim.side * G / max(flat * abs(vh2 - vm2), 1e-6);
+        let c_max = min(min(min(c_force, c_bank), c_side), 1.0 / k.turn) * 0.85;
         // Where the line wants to go: its own rhythm, and the pull of the
         // ground it is allowed to use.
         let mut want = spin[which].0 * c_max * keen;
@@ -786,7 +798,8 @@ pub fn march(from: V3, head: f64, end_z: f64, k: &Kindly, lim: &Lim, w: &Wish, s
         // the heavy one ------------------------------------------------
         let force_h = root(hold_down * hold_down + (c * flat * vh2) * (c * flat * vh2));
         let vl2 = vl * vl;
-        let force_l = root(hold_down * hold_down + (c * flat * vl2) * (c * flat * vl2));
+        let down_l = G * flat + ku * vl2;
+        let force_l = root(down_l * down_l + (c * flat * vl2) * (c * flat * vl2));
         let spare = limit((cap - vh) / max(cap * 0.22, 1.0), -1.4, 1.0) * 1.6;
         let hi = (k.mu * force_h + drag_h * vh2 + spare) / G;
         let short = limit((floor * 1.35 - vl) / max(floor, 1.0), -0.5, 1.0) * 1.3;
@@ -801,23 +814,30 @@ pub fn march(from: V3, head: f64, end_z: f64, k: &Kindly, lim: &Lim, w: &Wish, s
             // The last stretch is laid flat, which is what lets a rider off.
             want_s = min(want_s, if k.ending == 1 { 0.03 } else { 0.06 });
         }
-        s = limit(limit(want_s, 0.004, k.slope.1 * 1.7), s - ds, s + ds);
+        // The slope may change only slowly, and the faster the rider goes
+        // the slower still, because the dish of the line costs force by the
+        // square of the speed. That is the clothoid, in the vertical.
+        let ds_now = min(ds, 0.30 * G / max(vh2, 1.0) * step);
+        let was_s = s;
+        s = limit(limit(want_s, 0.004, k.slope.1 * 1.7), s - ds_now, s + ds_now);
+        ku = (was_s - s) / step;
         // --- forward ----------------------------------------------------
         let flat = root(max(1.0 - s * s, 0.0));
         a += c * step;
         at = p3(at.x + flat * cos(a) * step, at.y + flat * sin(a) * step, at.z - s * step);
-        // The bank is set by the rider who needs the LEAST of it: bank a
-        // shell for the heavy rider and the light one is thrown up the far
-        // wall, which is how somebody comes out of a flume.
-        let want_h = lean(c * flat * vh2, max(G * flat, 0.4));
-        let want_l = lean(c * flat * vl2, max(G * flat, 0.4));
-        let b = if abs(want_h) < abs(want_l) { want_h } else { want_l };
+        // The bank is set for the middle rider: bank it for the heavy one
+        // and the light one is thrown up the far wall, bank it for the light
+        // one and the heavy one is thrown up the near one.
+        let b = lean(c * flat * vm2, max(G * flat + ku * vm2, 0.4));
         bank.push(limit(b, -lim.bank, lim.bank));
         need.push(b);
         out.push(at);
         gone += step;
         vh = root(max(vh2 + 2.0 * (G * s - k.mu * force_h - drag_h * vh2) * step, 0.0));
         vl = root(max(vl2 + 2.0 * (G * s - k.mu * force_l - drag_l * vl2) * step, 0.0));
+        let down_m = G * flat + ku * vm2;
+        let force_m = root(down_m * down_m + (c * flat * vm2) * (c * flat * vm2));
+        vm = root(max(vm2 + 2.0 * (G * s - k.mu * force_m - drag_m * vm2) * step, 0.0));
         if tailing >= 0.0 {
             tailing += step;
             if tailing > tail {
@@ -1624,7 +1644,11 @@ pub fn gate(m: &mut Model, x: f64, y: f64, z: f64, wide: bool, lk: &Look, rng: &
             m.cube(Mat::Glass, x - w / 2.0 * 0.98, y + s * 0.12, z + 0.2, x + w / 2.0 * 0.98, y + s * 0.12 + 0.02, z + 1.05);
         }
     }
-    m.check("door.clear", w, 0.815, wide);
+    // Only the accessible lane is measured: the ordinary turnstile lanes are
+    // narrower than that on purpose, and one wide lane is what the rule asks.
+    if wide {
+        m.check("door.clear", w, 0.815, false);
+    }
     w + 0.28
 }
 
@@ -1807,12 +1831,16 @@ pub fn tower(
         ];
         for (a, b) in rail.iter() {
             guard(m, *a, *b, z, lk, rng);
-            // The plan holds the edge of the platform, marked as a guard and
-            // not a wall, so that the plan knows how far the floor reaches.
-            m.veil = true;
-            m.line(1, *a, *b, 0.08);
-            m.veil = false;
         }
+        // The plan holds the edge of the platform as one closed ring. The
+        // guards have gaps in them where a flume leaves, but the floor does
+        // not, and it is the floor that the plan is drawn from.
+        let ring = [p2(-0.3, -0.3), p2(w + 0.3, -0.3), p2(w + 0.3, d + 0.3), p2(-0.3, d + 0.3)];
+        m.veil = true;
+        for i in 0..4 {
+            m.line(1, ring[i], ring[(i + 1) % 4], 0.08);
+        }
+        m.veil = false;
         let id = m.space("start platform", 0.0, shaft_d + 0.1, w, d, 2.6, 0.0, false);
         // An open deck on the stair: it is itself the way down and out.
         m.spaces[id].exit = true;
@@ -3660,7 +3688,7 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let room = max(hw, hd) * 0.92;
     let near = len(p3(tw.w, tw.d, 0.0)) * 0.6 + 3.0;
     let no_pools: Vec<V2> = Vec::new();
-    let rides = put_rides(m, &starts, &want, 0.0, room, 0.0, near, Some((hw - 1.0, hd - 1.0)), &no_pools, &mut claim, &lk, rng, 110);
+    let rides = put_rides(m, &starts, &want, 0.0, room, 0.0, near, Some((hw - 1.0, hd - 1.0)), &no_pools, &mut claim, &lk, rng, 220);
     let (_, worst) = clearances(m, &rides.list, &claim);
 
     // --- the deck: everywhere inside the hall that is not water -----------
@@ -3687,7 +3715,7 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
 
     // --- the front block: reception, changing, showers, cafe --------------
     let people = (main / 2.7 + kid / 2.2) as usize;
-    let front = baths_front(m, -hw, -hd, w, band, people, &lk, rng);
+    let (front, doors_out) = baths_front(m, -hw, -hd, w, band, people, &lk, rng);
 
     // --- the walls -------------------------------------------------------
     let lines = rides.list.clone();
@@ -3743,11 +3771,23 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     // A bench along the south side of the hall, where people wait.
     m.el(Kind::Furniture, "bench");
     let bn = max(2.0, (w / 3.2).floor()) as usize;
+    let mut benches = 0;
     for i in 0..bn {
         let x = lerp(-hw + 2.0, hw - 2.0, (i as f64 + 0.5) / bn as f64);
-        m.cube(lk.trim, x - 1.1, -hd + band + 0.6, 0.42, x + 1.1, -hd + band + 1.05, 0.48);
-        m.cube(lk.frame, x - 1.0, -hd + band + 0.66, 0.0, x - 0.92, -hd + band + 0.99, 0.42);
-        m.cube(lk.frame, x + 0.92, -hd + band + 0.66, 0.0, x + 1.0, -hd + band + 0.99, 0.42);
+        // A bench never stands in front of a door out of the changing rooms.
+        let mut blocked = false;
+        for q in doors_out.iter() {
+            if abs(x - q) < 2.6 {
+                blocked = true;
+            }
+        }
+        if blocked {
+            continue;
+        }
+        benches += 1;
+        m.cube(lk.trim, x - 1.1, -hd + band + 0.9, 0.42, x + 1.1, -hd + band + 1.35, 0.48);
+        m.cube(lk.frame, x - 1.0, -hd + band + 0.96, 0.0, x - 0.92, -hd + band + 1.29, 0.42);
+        m.cube(lk.frame, x + 0.92, -hd + band + 0.96, 0.0, x + 1.0, -hd + band + 1.29, 0.42);
     }
     // Planting, loungers and rocks wherever the floor would otherwise be
     // bare. Each piece takes its own number in the record of taken space,
@@ -3854,7 +3894,7 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         main as i64, (shallow * 100.0) as i64 as f64 / 100.0, (deep * 100.0) as i64 as f64 / 100.0, kid as i64, rides.basins.len()));
     m.fact("Front of house", front);
     m.fact("Deck", format!("{} lifeguard chairs, {} planters, {} groups of loungers, {} rocks, {} benches, {} percent of the floor still bare",
-        chairs, plants, groups, rocks, bn, (bare / max(cells, 1.0) * 100.0) as i64));
+        chairs, plants, groups, rocks, benches, (bare / max(cells, 1.0) * 100.0) as i64));
     let _ = used;
     m.fact("Plant", format!("{} l/s through the plant room", flow as i64));
     m.fact("Car park", format!("{} bays of which {} accessible and {} of those for a van", made, acc, vans));
@@ -3872,7 +3912,7 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
 /// cafe that looks into the hall. Every room is walled, every door is an
 /// opening in a wall, and the way from the street to the water goes
 /// reception, corridor, changing, shower, hall, with nothing to climb.
-pub fn baths_front(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people: usize, lk: &Look, rng: &mut Rng) -> String {
+pub fn baths_front(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people: usize, lk: &Look, rng: &mut Rng) -> (String, Vec<f64>) {
     // IBC 1005.3: a level way out is 5.1 mm a person, never under 1.118 m.
     let cw = max(max(people as f64 * 0.0051, 1.118), rng.range(2.6, 3.4));
     m.check("park.escape", cw / max(people as f64, 1.0), 0.0051, false);
@@ -3924,12 +3964,14 @@ pub fn baths_front(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people: u
     let mut locks = 0;
     let mut cubs = 0;
     let mut shows = 0;
+    let mut out_at: Vec<f64> = Vec::new();
     for i in 0..5 {
         let ww = w * share[i];
         let r = [x, cor_y, x + ww, y0 + band];
         let mut doors = vec![(0usize, ww * 0.5, min(cw * 0.7, 1.6), cor)];
         if i < 2 || i == 4 {
             doors.push((2, ww * 0.5, 1.8, OUTSIDE));
+            out_at.push(x + ww * 0.5);
         }
         // Each room draws its own west wall; the last one draws the east.
         let skip: Vec<usize> = if i == 4 { vec![] } else { vec![1] };
@@ -3969,5 +4011,5 @@ pub fn baths_front(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people: u
         x += ww;
     }
     said.push(format!("{} lockers, {} changing cubicles, {} showers", locks, cubs, shows));
-    format!("a corridor {} m wide for {} bathers, {}", (cw * 100.0) as i64 as f64 / 100.0, people, said.join(", "))
+    (format!("a corridor {} m wide for {} bathers, {}", (cw * 100.0) as i64 as f64 / 100.0, people, said.join(", ")), out_at)
 }
