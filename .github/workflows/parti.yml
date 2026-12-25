@@ -40,4 +40,6 @@ jobs:
         shell: bash
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: wide-${{ matrix.share }}, path: out }
+        with:
+          name: wide-${{ matrix.share }}
+          path: out
