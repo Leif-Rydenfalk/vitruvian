@@ -28,6 +28,14 @@ pub fn abs(x: f64) -> f64 {
     if x < 0.0 { -x } else { x }
 }
 
+/// The smaller and the larger of two counts.
+pub fn few(a: usize, b: usize) -> usize {
+    if a < b { a } else { b }
+}
+pub fn many(a: usize, b: usize) -> usize {
+    if a > b { a } else { b }
+}
+
 /// Gravity, in metres a second a second.
 pub const G: f64 = 9.81;
 
@@ -999,7 +1007,7 @@ pub fn supports(
             // The column stands a little to one side, and an arm reaches
             // under the shell, so that the line of columns is not in the way.
             let lean = rng.range(-1.0, 1.0) * min(1.6, 0.4 + high * 0.09);
-            let base = add(p2(at.x, at.y), p2(fr[i].1.x * lean, fr[i].1.y * lean));
+            let base = p2(at.x + fr[i].1.x * lean, at.y + fr[i].1.y * lean);
             m.el(Kind::Column, "flume column");
             m.bar(lk.frame, p3(base.x, base.y, foot - 0.3), p3(base.x, base.y, under), d, d);
             m.el(Kind::Footing, "flume footing");
@@ -1213,7 +1221,8 @@ pub fn pool_stair(m: &mut Model, at: V2, out: V2, top: f64, deep: f64, w: f64, l
 pub fn run_out(m: &mut Model, r: &Ride, mat: Mat, lk: &Look, claim: &mut Claim, who: u16) -> f64 {
     let k = kindly(r.kind);
     let n = r.at.len();
-    let from = max(4, n - max(4, (max(1.7 * r.fall(), 12.0) / r.step).floor() as usize));
+    let back = many(4, (max(1.7 * r.fall(), 12.0) / r.step).floor() as usize);
+    let from = if n > back + 4 { n - back } else { 4 };
     let fr = axes(&r.at, &r.bank);
     m.el(Kind::Slab, "run-out trough");
     let w = k.wide() * 0.5 + 0.22;
@@ -2626,7 +2635,7 @@ pub fn front_of_house(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people
                 let rows = 1 + rng.below(2);
                 for q in 0..rows {
                     let ln = max(6.0, (ww - 1.6) / 0.34) as usize;
-                    lockers(m, x + 0.6, rooms_y + 3.2 + q as f64 * 2.1, min(ln as f64, 28.0) as usize, 0.0, false, lk, rng);
+                    lockers(m, x + 0.6, rooms_y + 3.2 + q as f64 * 2.1, few(ln, 28), 0.0, false, lk, rng);
                 }
                 m.el(Kind::Furniture, "bench");
                 m.cube(lk.trim, x + 0.6, rooms_y + 2.4, 0.42, x + ww - 0.8, rooms_y + 2.8, 0.48);
@@ -2637,8 +2646,8 @@ pub fn front_of_house(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people
             }
             2 | 3 => {
                 let n = max(3.0, (ww / 1.0 - 1.0).floor()) as usize;
-                toilets(m, x + 0.5, rooms_y + 2.4, min(n, 10), 0.0, lk, rng);
-                said.push(format!("{} cubicles of toilets", min(n, 10)));
+                toilets(m, x + 0.5, rooms_y + 2.4, few(n, 10), 0.0, lk, rng);
+                said.push(format!("{} cubicles of toilets", few(n, 10)));
             }
             5 => {
                 m.el(Kind::Furniture, "counter");
@@ -2673,7 +2682,7 @@ pub fn plant_room(m: &mut Model, x0: f64, y0: f64, w: f64, d: f64, flow: f64, lk
     // of bed across a vessel 2.2 m wide.
     let vessels = max(2.0, ceil(flow * 3.6 / (30.0 * PI * 1.1 * 1.1))) as usize;
     m.el(Kind::Ornament, "sand filter");
-    for i in 0..min(vessels, 10) {
+    for i in 0..few(vessels, 10) {
         let x = x0 + 1.6 + i as f64 * 2.5;
         if x + 1.2 > x0 + w {
             break;
@@ -2686,7 +2695,7 @@ pub fn plant_room(m: &mut Model, x0: f64, y0: f64, w: f64, d: f64, flow: f64, lk
     }
     // Pumps in a row, and the surge tank that takes the water the deck sheds.
     m.el(Kind::Ornament, "pump");
-    for i in 0..min(vessels + 1, 8) {
+    for i in 0..few(vessels + 1, 8) {
         let x = x0 + 1.4 + i as f64 * 1.8;
         if x + 1.0 > x0 + w {
             break;
@@ -2703,7 +2712,7 @@ pub fn plant_room(m: &mut Model, x0: f64, y0: f64, w: f64, d: f64, flow: f64, lk
     m.cube(Mat::Concrete, x0 + w - side - 0.6, y0 + d * 0.4, -3.0, x0 + w - 0.6, y0 + d * 0.4 + side, 0.1);
     m.el(Kind::Ornament, "main");
     m.limb(Mat::Steel, p3(x0 + w - side - 0.6, y0 + d * 0.4 + side * 0.5, -1.2), p3(x0 + 1.6, y0 + 1.6, -1.2), bore, bore, 10);
-    m.fact("Plant room", format!("{} filter vessels, {} pumps, a surge tank of {} m3 and a main {} mm across, from {} l/s", vessels, min(vessels + 1, 8), surge as i64, (bore * 2000.0) as i64, flow as i64));
+    m.fact("Plant room", format!("{} filter vessels, {} pumps, a surge tank of {} m3 and a main {} mm across, from {} l/s", vessels, few(vessels + 1, 8), surge as i64, (bore * 2000.0) as i64, flow as i64));
     let _ = rng;
 }
 
