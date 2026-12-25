@@ -25,7 +25,7 @@ pub struct Yard {
     pub glow: Mat,
 }
 pub fn yard(rng: &mut Rng) -> Yard {
-    let k = rng.below(5);
+    let k = [0, 0, 1, 2, 3, 4][rng.below(6)];
     Yard {
         shell: [Mat::ShellWhite, Mat::Steel, Mat::DarkMetal, Mat::Ceramic, Mat::SandPaint][k],
         under: [Mat::DarkMetal, Mat::Screen, Mat::Screen, Mat::DarkMetal, Mat::DarkMetal][k],
@@ -79,9 +79,10 @@ pub fn clad(m: &mut Model, y: &Yard, s: Skin, u0: f64, u1: f64, v0: f64, v1: f64
     let g = 0.007;
     let (a, b, c, d) = (u0 + g, u1 - g, v0 + g, v1 - g);
     let old = m.tint;
-    m.tint = rng.range(-46.0, 22.0) as i8;
+    m.tint = rng.range(-26.0, 14.0) as i8;
+    let calm = fine > 0.5;
     let t = [0.014, 0.022, 0.034, 0.05][rng.below(4)];
-    match if min(w, h) < 0.13 { 20 } else { rng.below(20) } {
+    match if min(w, h) < 0.13 { 20 } else if calm { [0, 1, 4, 5, 9, 17, 18, 19, 17, 18, 19, 17, 18, 19, 17][rng.below(15)] } else { rng.below(20) } {
         0 | 1 => {
             // Louvres in a frame, dark behind.
             plate(m, y.trim, s, a, b, c, d, 0.0, 0.012);
@@ -183,7 +184,7 @@ pub fn clad(m: &mut Model, y: &Yard, s: Skin, u0: f64, u1: f64, v0: f64, v1: f64
         20 => plate(m, if rng.chance(0.2) { y.trim } else { y.shell }, s, a, b, c, d, 0.0, t),
         _ => {
             // Plain plate, sometimes with a second one riding on it.
-            let k = if rng.chance(0.13) { y.mark } else if rng.chance(0.2) { y.trim } else { y.shell };
+            let k = if rng.chance(if calm { 0.0 } else { 0.05 }) { y.mark } else if rng.chance(0.2) { y.trim } else { y.shell };
             plate(m, k, s, a, b, c, d, 0.0, t);
             if min(w, h) > 0.17 { bolts(m, y.trim, s, a, b, c, d, t); }
             if min(w, h) > 0.24 && rng.chance(0.6) {
@@ -228,12 +229,15 @@ pub fn lining(m: &mut Model, a: &At, y: &Yard, sort: usize, rng: &mut Rng) -> f6
         p2(lerp(p.x, q.x, t) + o * (q.y - p.y) / l, lerp(p.y, q.y, t) - o * (q.x - p.x) / l)
     };
     let bay = rng.range(1.7, 2.6);
+    // A ship is built of a few kinds of bay, set by turns, not of accidents.
+    let kinds = [rng.next(), rng.next(), rng.next()];
+    let turns: Vec<usize> = [vec![0, 1], vec![0, 0, 1], vec![0, 1, 0, 2], vec![0, 1, 2, 1]][rng.below(4)].clone();
     // Each wall: where it starts, which way it runs, which way is in.
     for (o, d, n, l, door) in [
         (p2(-a.x, a.y), p2(1.0, 0.0), p2(0.0, -1.0), 2.0 * a.x, false),
-        (p2(a.x, -a.y), p2(0.0, 1.0), p2(-1.0, 0.0), 2.0 * a.y, false),
+        (p2(a.x, a.y), p2(0.0, -1.0), p2(-1.0, 0.0), 2.0 * a.y, false),
         (p2(-a.x, -a.y), p2(0.0, 1.0), p2(1.0, 0.0), 2.0 * a.y, false),
-        (p2(-a.x, -a.y), p2(1.0, 0.0), p2(0.0, 1.0), 2.0 * a.x, true),
+        (p2(a.x, -a.y), p2(-1.0, 0.0), p2(0.0, 1.0), 2.0 * a.x, true),
     ] {
         // Corners are mitred: what stands out is shortened at both ends.
         let s = move |u: f64, v: f64, t: f64| -> V3 { let q = on(v, t); let u = limit(u, min(q.x, l / 2.0), max(l - q.x, l / 2.0)); p3(o.x + d.x * u + n.x * q.x, o.y + d.y * u + n.y * q.x, q.y) };
@@ -251,8 +255,9 @@ pub fn lining(m: &mut Model, a: &At, y: &Yard, sort: usize, rng: &mut Rng) -> f6
                     for q in 0..k { let (x0, x1) = (lerp(b0 - 0.09, b1 + 0.09, q as f64 / k as f64), lerp(b0 - 0.09, b1 + 0.09, (q + 1) as f64 / k as f64)); m.quad(y.under, s(x0, v0, -0.004), s(x1, v0, -0.004), s(x1, v1, -0.004), s(x0, v1, -0.004)); }
                     if v1 - v0 > 0.07 {
                         let z = (sec[j - 1].y + sec[j].y) / 2.0;
-                        let fine = if z > 0.8 && z < 2.0 { 0.42 } else { 0.72 };
-                        clad(m, y, &s, b0, b1, v0 + 0.01, v1 - 0.01, fine, rng);
+                        let fine = if z > 0.75 && z < 1.75 { 0.4 } else { 0.85 };
+                        let mut own = Rng::new(kinds[turns[i % turns.len()]] ^ (j as u64 * 977));
+                        clad(m, y, &s, b0, b1, v0 + 0.01, v1 - 0.01, fine, &mut own);
                     }
                 }
                 // Light hidden in the fold over one's head, and along the floor.
@@ -308,7 +313,7 @@ fn gate(m: &mut Model, a: &At, y: &Yard, deep: f64, rng: &mut Rng) {
         for i in 0..5 { m.bar(Mat::Rubber, p3(s * 1.0, y0 + 0.05 + i as f64 * 0.05, 0.0), p3(s * 1.0, y0 + 0.05 + i as f64 * 0.05, h - 0.78), 0.024, 0.024); }
     }
     m.cube(Mat::AmberLight, -0.22, d - 0.02, h - 0.04, 0.22, d + 0.004, h + 0.03);
-    let s = |u: f64, v: f64, o: f64| p3(u, y0 + deep * 0.55 + 0.05 + o, v);
+    let s = |u: f64, v: f64, o: f64| p3(-u, y0 + deep * 0.55 + 0.05 + o, v);
     if a.h - h > 0.4 { clad(m, y, &s, -1.2, 1.2, h + 0.3, a.h - 0.05, 0.5, rng); }
 }
 
@@ -317,7 +322,7 @@ fn overhead(m: &mut Model, a: &At, y: &Yard, in_: f64, rng: &mut Rng) {
     let (x, d) = (a.x - in_ + 0.12, a.y - in_ + 0.12);
     if x < 0.3 || d < 0.3 { return; }
     m.el(Kind::Roof, "clad ceiling");
-    let s = |u: f64, v: f64, o: f64| p3(u, v, a.h - 0.05 - o);
+    let s = |u: f64, v: f64, o: f64| p3(-u, v, a.h - 0.05 - o);
     m.quad(y.under, s(-x, -d, 0.0), s(x, -d, 0.0), s(x, d, 0.0), s(-x, d, 0.0));
     let n = max((2.0 * x / 2.1 + 0.4).floor(), 1.0) as usize;
     let w = 2.0 * x / n as f64;
@@ -680,7 +685,7 @@ pub fn satellite(m: &mut Model, y: &Yard, rng: &mut Rng) {
     let e = rng.next();
     // Foil, crumpled, on two sides and the top.
     for i in 0..3 {
-        let g: Vec<Vec<V3>> = (0..=26).map(|a| (0..=26).map(|b| { let (u, v) = (a as f64 / 26.0 * 2.0 - 1.0, b as f64 / 26.0); let c = 0.03 + 0.05 * noise(a as f64 * 0.42, b as f64 * 0.42, e ^ i) + 0.02 * noise(a as f64 * 1.1, b as f64 * 1.1, e ^ 7); match i { 0 => p3(u * r, -r - c, z + v * h), 1 => p3(r + c, u * r, z + v * h), _ => p3(u * r, (v * 2.0 - 1.0) * r, z + h + c) } }).collect()).collect();
+        let g: Vec<Vec<V3>> = (0..=26).map(|a| (0..=26).map(|b| { let (u, v) = (a as f64 / 26.0 * 2.0 - 1.0, b as f64 / 26.0); let c = 0.02 + 0.07 * abs(noise(a as f64 * 0.31, b as f64 * 0.23, e ^ i) - 0.5) + 0.05 * abs(noise(a as f64 * 0.63, b as f64 * 0.71, e ^ 7) - 0.5); match i { 0 => p3(u * r, -r - c, z + v * h), 1 => p3(r + c, u * r, z + v * h), _ => p3(u * r, (v * 2.0 - 1.0) * r, z + h + c) } }).collect()).collect();
         m.grid(Mat::Gold, &g, false, 0);
     }
     // Cells to catch the sun on the others.
@@ -825,4 +830,197 @@ pub fn thinking(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
     let rows = max(((2.0 * (a.y - f) - 2.0) / 1.9).floor(), 1.0) as usize;
     let h = min(a.h - 0.65, 2.25);
     for j in 0..rows { let d = a.y - f - 0.6 - j as f64 * 1.9; let half = ((l / 2.0 - 0.65) / 0.64).floor() as usize; for s in [-1.0, 1.0] { let x = s * (0.65 + half as f64 * 0.32); if half == 0 || !free(t, x, d, 0.4) { continue; } at(m, x, d, 0.016, if j % 2 == 0 { 0.0 } else { PI }, |m| thinking_rack(m, half, h, &y, rng)); take(t, x - half as f64 * 0.32, d - 0.45, x + half as f64 * 0.32, d + 0.45); } }
+}
+
+// ------------------------------------------------------------- vast places
+
+/// A smooth line through points, `n` pieces from each to the next.
+pub fn wire(p: &[V3], n: usize) -> Vec<V3> {
+    let g = |i: i64| p[i.clamp(0, p.len() as i64 - 1) as usize];
+    let mut v = Vec::new();
+    for i in 0..p.len() as i64 - 1 {
+        let (a, b, c, d) = (g(i - 1), g(i), g(i + 1), g(i + 2));
+        for k in 0..n {
+            let t = k as f64 / n as f64;
+            let f = |a: f64, b: f64, c: f64, d: f64| 0.5 * (2.0 * b + (c - a) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t * t + (3.0 * b - a - 3.0 * c + d) * t * t * t);
+            v.push(p3(f(a.x, b.x, c.x, d.x), f(a.y, b.y, c.y, d.y), f(a.z, b.z, c.z, d.z)));
+        }
+    }
+    v.push(p[p.len() - 1]);
+    v
+}
+/// A slide along a line: a deep trough that leans into its bends, closed to a
+/// tube where `shut` says so, with collars at its joints and water in it.
+pub fn flume(m: &mut Model, line: &[V3], r: f64, hue: Mat, shut: &dyn Fn(f64) -> bool, ground: &dyn Fn(f64, f64) -> f64) {
+    m.el(Kind::Furniture, "slide");
+    let n = line.len();
+    let mut at_: Vec<(V3, V3, V3)> = Vec::new();
+    for i in 0..n {
+        let (a, b, c) = (line[i.saturating_sub(4)], line[i], line[(i + 4).min(n - 1)]);
+        let d = unit(sub(c, a));
+        let side = unit(cross(d, p3(0.0, 0.0, 1.0)));
+        // How sharp the bend is, and to which side.
+        let turn = dot(sub(add(a, c), mul(b, 2.0)), side) / max(dot(sub(c, a), sub(c, a)), 0.01) * 8.0;
+        let lean = limit(turn * 2.2, -0.75, 0.75);
+        let up = unit(cross(side, d));
+        at_.push((b, add(mul(side, cos(lean)), mul(up, sin(lean))), sub(mul(up, cos(lean)), mul(side, sin(lean)))));
+    }
+    let ring = |i: usize, r: f64, full: bool| -> Vec<V3> { let (o, s, u) = at_[i]; let w = if full { PI } else { 1.95 }; (0..=22).map(|k| { let e = -PI / 2.0 - w + 2.0 * w * k as f64 / 22.0; add(o, add(mul(s, r * cos(e)), mul(u, r * sin(e) + r))) }).collect() };
+    let mut i = 0;
+    let mut run = 0.0;
+    while i + 1 < n {
+        let full = shut(run);
+        let from = i;
+        while i + 1 < n && shut(run) == full && i - from < 60 { run += dist3(line[i], line[i + 1]); i += 1; }
+        for (q, mat) in [(r, hue), (r + 0.03, Mat::ShellWhite)] { let g: Vec<Vec<V3>> = (from..=i).map(|j| ring(j, q, full)).collect(); m.grid(mat, &g, full, 1); }
+        if !full { for (a, b) in [(0usize, 0usize), (22, 22)] { for j in from..i { m.limb(Mat::ShellWhite, ring(j, r + 0.015, full)[a], ring(j + 1, r + 0.015, full)[b], 0.03, 0.03, 7); } } }
+        for j in [from, i] { let g = vec![ring(j, r + 0.03, full), ring(j, r + 0.075, full)]; m.grid(Mat::ShellWhite, &g, false, 0); }
+    }
+    let mut since = 3.0;
+    for i in 1..n {
+        since += dist3(line[i], line[i - 1]);
+        if since < 7.5 { continue; }
+        let (o, s, _) = at_[i];
+        let g = ground(o.x, o.y);
+        if o.z - g < 0.6 { continue; }
+        since = 0.0;
+        m.el(Kind::Column, "stand of the slide");
+        for e in [-1.0, 1.0] { let q = add(o, mul(s, e * (r + 0.12))); let f = p3(q.x + s.x * e * 0.35, q.y + s.y * e * 0.35, g); m.limb(Mat::Steel, f, q, 0.075, 0.06, 12); m.limb(Mat::Steel, q, add(o, p3(0.0, 0.0, -0.05)), 0.05, 0.05, 10); m.drum(Mat::Concrete, f.x, f.y, 0.24, g - 0.3, g + 0.1, 16); }
+        m.el(Kind::Furniture, "slide");
+    }
+}
+fn dist3(a: V3, b: V3) -> f64 { let d = sub(a, b); root(dot(d, d)) }
+
+/// A wall of dwellings, hundreds of lit niches one over the other.
+fn dwellings(m: &mut Model, s: Skin, w: f64, z0: f64, z1: f64, y: &Yard, rng: &mut Rng) {
+    m.el(Kind::Wall, "wall of dwellings");
+    let mut v = z0;
+    while v < z1 - 2.6 {
+        let h = 2.7;
+        let mut u = 0.4;
+        plate(m, y.shell, s, 0.0, w, v - 0.16, v + 0.08, 0.0, 0.42);
+        while u < w - 1.6 {
+            let l = min(rng.range(1.3, 3.6), w - 0.3 - u);
+            let on = rng.chance(0.62);
+            let k = if on { [Mat::AmberLight, Mat::Horizon, Mat::Horizon, Mat::Lamp][rng.below(4)] } else { Mat::Screen };
+            // A room behind glass: its back wall, its floor and somebody's things.
+            m.quad(if on && k != Mat::Lamp { k } else { Mat::Screen }, s(u + 0.1, v + 0.25, 0.01), s(u + l - 0.1, v + 0.25, 0.01), s(u + l - 0.1, v + h - 0.45, 0.01), s(u + 0.1, v + h - 0.45, 0.01));
+            for q in 0..(l / 0.55) as usize { let a = u + 0.16 + q as f64 * 0.55; let t = rng.range(0.3, 1.5); if rng.chance(0.6) { plate(m, Mat::Screen, s, a, a + rng.range(0.1, 0.4), v + 0.25, v + 0.25 + t, 0.01, 0.03); } }
+            for (a, b, c, d) in [(u, u + 0.1, v + 0.08, v + h - 0.16), (u + l - 0.1, u + l, v + 0.08, v + h - 0.16), (u, u + l, v + h - 0.45, v + h - 0.16), (u, u + l, v + 0.08, v + 0.25)] { plate(m, y.shell, s, a, b, c, d, 0.0, 0.3); }
+            let n = (l / 0.8) as usize; for q in 1..=n { let a = u + l * q as f64 / (n + 1) as f64; plate(m, y.under, s, a - 0.02, a + 0.02, v + 0.25, v + h - 0.45, 0.05, 0.05); }
+            if rng.chance(0.35) { let q = s(u + l / 2.0, v + 0.12, 0.62); for e in 0..5 { let o = add(q, sub(s(u + l / 2.0 + 0.3 * (e as f64 - 2.0), v + 0.12, 0.62), q)); let d = sub(s(u, v, 1.0), s(u, v, 0.0)); for c in 0..4 { let a = c as f64 * 1.7 + e as f64; p::blade(m, o, unit(add(d, p3(0.6 * cos(a), 0.6 * sin(a), 0.3))), 0.4, 0.09, 1.2); } } }
+            u += l + 0.12;
+        }
+        v += h;
+    }
+}
+
+/// A hall one cannot see the end of: columns like towers under a roof with
+/// openings of light, and on its floor a meadow with a stream, and slides
+/// that come down from the galleries.
+pub fn expanse(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
+    let y = Yard { shell: [Mat::Concrete, Mat::ShellWhite, Mat::Whitewash][rng.below(3)], under: Mat::DarkMetal, trim: Mat::Steel, mark: [Mat::Coral, Mat::Citrus, Mat::Lagoon][rng.below(3)], glow: Mat::BlueLight };
+    let (e0, e1) = (rng.next(), rng.next());
+    let bank = |x: f64| 7.0 * (noise(x * 0.045, 0.5, e1) - 0.5) * 2.0 - 0.1 * a.y;
+    let land = |x: f64, d: f64| -> f64 {
+        let s = abs(d - bank(x));
+        let door = smooth(limit((root(x * x + (d + a.y) * (d + a.y)) - 3.0) / 7.0, 0.0, 1.0));
+        door * (2.1 * noise(x * 0.055, d * 0.055, e0) + 0.5 * noise(x * 0.17, d * 0.17, e0 ^ 1)) * smooth(limit((s - 1.2) / 7.0, 0.0, 1.0)) + 0.02
+    };
+    m.el(Kind::Site, "meadow");
+    let k = 0.8;
+    let (nx, ny) = (ceil(2.0 * a.x / k) as usize, ceil(2.0 * a.y / k) as usize);
+    let g: Vec<Vec<V3>> = (0..=ny).map(|j| (0..=nx).map(|i| { let (x, d) = (-a.x + 2.0 * a.x * i as f64 / nx as f64, -a.y + 2.0 * a.y * j as f64 / ny as f64); p3(x, d, land(x, d)) }).collect()).collect();
+    m.grid(Mat::Grass, &g, false, 1);
+    m.el(Kind::Site, "stream");
+    let n = nx / 2;
+    let g: Vec<Vec<V3>> = [-1.9, 0.0, 1.9].iter().map(|o| (0..=n).map(|i| { let x = -a.x + 2.0 * a.x * i as f64 / n as f64; p3(x, bank(x) + o * (1.0 + 0.3 * sin(x * 0.3)), 0.07) }).collect()).collect();
+    m.grid(Mat::Pool, &g, false, 1);
+    for _ in 0..(a.x * 5.0) as usize { let x = rng.range(-1.0, 1.0) * a.x; let d = bank(x) + rng.range(1.5, 2.6) * if rng.chance(0.5) { 1.0 } else { -1.0 }; let r = rng.range(0.1, 0.42); orb(m, Mat::Slate, p3(x, d, land(x, d)), p3(r, r * rng.range(0.6, 1.0), r * 0.6), 9); }
+    // The columns.
+    let px = rng.range(13.0, 17.0);
+    let (cx, cy) = (max((2.0 * a.x / px).floor(), 2.0) as usize, max((2.0 * a.y / px).floor(), 2.0) as usize);
+    let (bx, by) = (2.0 * a.x / cx as f64, 2.0 * a.y / cy as f64);
+    let r = rng.range(1.3, 1.9);
+    let top = a.h - 2.2;
+    let mut posts = Vec::new();
+    let kinds = [rng.next(), rng.next()];
+    for i in 0..=cx { for j in 0..=cy {
+        let (x, d) = (-a.x + bx * i as f64, -a.y + by * j as f64);
+        if j == 0 && abs(x) < r + 1.6 { continue; }
+        posts.push(p2(x, d));
+        t.push((p2(x, d), r * 1.6));
+        m.el(Kind::Column, "column like a tower");
+        for q in 0..4 {
+            let e = q as f64 * PI / 2.0;
+            let (c, s_) = (cos(e), sin(e));
+            let s = move |u: f64, v: f64, o: f64| { let f = 1.0 + 0.35 * pow(max(v - (top - 4.0), 0.0) / 4.0, 2.0) + 0.16 * pow(max(2.4 - v, 0.0) / 2.4, 2.0); let (a, b) = (u * f, -(r * f + o)); p3(x + a * c - b * s_, d + a * s_ + b * c, v) };
+            let mut v = -0.3;
+            let mut level = 0;
+            while v < top {
+                let h = min([3.0, 4.5, 2.2][(level + i) % 3], top - v);
+                m.quad(y.under, s(-r, v, -0.02), s(r, v, -0.02), s(r, v + h, -0.02), s(-r, v + h, -0.02));
+                let mut own = Rng::new(kinds[(level + q) % 2] ^ level as u64);
+                for (u0, u1) in [(-r, -r * 0.42), (-r * 0.34, r * 0.34), (r * 0.42, r)] { clad(m, &y, &s, u0 + 0.02, u1 - 0.02, v + 0.04, v + h - 0.04, 1.5, &mut own); }
+                for u in [-r * 0.38, r * 0.38] { plate(m, if level % 3 == 1 { y.glow } else { y.under }, &s, u - 0.035, u + 0.035, v + 0.1, v + h - 0.1, -0.02, 0.02); }
+                v += h; level += 1;
+            }
+        }
+    } }
+    // The roof: beams both ways, and between them shafts up to the day.
+    m.el(Kind::Beam, "great beam");
+    let b = r * 1.35;
+    for i in 0..=cx { let x = -a.x + bx * i as f64; m.cube(y.shell, x - b, -a.y, top, x + b, a.y, a.h - 0.02); m.cube(y.trim, x - b * 0.6, -a.y, top - 0.12, x + b * 0.6, a.y, top); }
+    for j in 0..=cy { let d = -a.y + by * j as f64; m.cube(y.shell, -a.x, d - b, top + 0.05, a.x, d + b, a.h - 0.02); m.cube(y.trim, -a.x, d - b * 0.6, top - 0.07, a.x, d + b * 0.6, top + 0.05); }
+    for i in 0..cx { for j in 0..cy {
+        let (x0, x1, d0, d1) = (-a.x + bx * i as f64 + b, -a.x + bx * (i + 1) as f64 - b, -a.y + by * j as f64 + b, -a.y + by * (j + 1) as f64 - b);
+        m.el(Kind::Roof, "opening to the day");
+        let e = 0.9;
+        for q in 0..3 { let (f, z) = (e * q as f64 / 3.0, top + 0.5 + 0.55 * q as f64); for (p0, p1) in [(p2(x0, d0), p2(x1, d0 + f + 0.32)), (p2(x0, d1 - f - 0.32), p2(x1, d1)), (p2(x0, d0), p2(x0 + f + 0.32, d1)), (p2(x1 - f - 0.32, d0), p2(x1, d1))] { m.cube(if q == 1 { y.trim } else { y.shell }, p0.x, p0.y, z, p1.x, p1.y, z + 0.5); } }
+        m.cube(Mat::Daylight, x0 + e, d0 + e, a.h - 0.12, x1 - e, d1 - e, a.h - 0.08);
+        for q in 1..4 { let u = lerp(x0 + e, x1 - e, q as f64 / 4.0); m.bar(y.trim, p3(u, d0 + e, a.h - 0.3), p3(u, d1 - e, a.h - 0.3), 0.09, 0.3); let v = lerp(d0 + e, d1 - e, q as f64 / 4.0); m.bar(y.trim, p3(x0 + e, v, a.h - 0.3), p3(x1 - e, v, a.h - 0.3), 0.07, 0.24); }
+    } }
+    // People live in the walls.
+    let z0 = 5.4;
+    for (o, d, n, l) in [(p2(-a.x, a.y), p2(1.0, 0.0), p2(0.0, -1.0), 2.0 * a.x), (p2(a.x, a.y), p2(0.0, -1.0), p2(-1.0, 0.0), 2.0 * a.y), (p2(-a.x, -a.y), p2(0.0, 1.0), p2(1.0, 0.0), 2.0 * a.y), (p2(a.x, -a.y), p2(-1.0, 0.0), p2(0.0, 1.0), 2.0 * a.x)] {
+        let s = move |u: f64, v: f64, t: f64| p3(o.x + d.x * u + n.x * (t + 0.02), o.y + d.y * u + n.y * (t + 0.02), v);
+        dwellings(m, &s, l, z0, top - 0.2, &y, rng);
+        // A gallery runs under them.
+        m.el(Kind::Slab, "gallery");
+        plate(m, y.shell, &s, 0.0, l, z0 - 0.75, z0 - 0.35, 0.0, 2.6);
+        plate(m, Mat::Lamp, &s, 0.3, l - 0.3, z0 - 0.77, z0 - 0.76, 1.2, 0.05);
+        let k = (l / 6.0) as usize;
+        for i in 0..=k { let u = l * i as f64 / k as f64; m.limb(y.trim, s(u, z0 - 2.4, 0.0), s(u, z0 - 0.75, 2.2), 0.13, 0.1, 10); }
+        let k = (l / 3.4) as usize;
+        for i in 0..k { let u = l * (i as f64 + 0.5) / k as f64; let q = s(u, 0.0, 0.0); if n.y > 0.5 && abs(q.x) < 3.0 { continue; } clad(m, &y, &s, u - 1.6, u + 1.6, 0.0, z0 - 0.8, 1.5, &mut Rng::new(kinds[i % 2])); }
+    }
+    // Trees, bushes, grass that stands, and flowers.
+    let clear = |x: f64, d: f64, q: f64| posts.iter().all(|p| dist2(*p, p2(x, d)) > r * 1.5 + q) && abs(d - bank(x)) > 2.0 + q && (abs(x) > 2.5 || d > -a.y + 9.0);
+    for _ in 0..(a.x * a.y / 26.0) as usize { let (x, d) = (rng.range(-0.93, 0.93) * a.x, rng.range(-0.93, 0.93) * a.y); if clear(x, d, 1.0) && noise(x * 0.07, d * 0.07, e1 ^ 4) > 0.45 { let (h, k) = (rng.range(3.0, 7.5), rng.below(3) as u8); m.tree(x, d, land(x, d) - 0.05, h, k, rng); } }
+    m.el(Kind::Site, "tall grass");
+    for _ in 0..(a.x * a.y * 3.2) as usize { let (x, d) = (rng.range(-0.97, 0.97) * a.x, rng.range(-0.97, 0.97) * a.y); let q = noise(x * 0.11, d * 0.11, e0 ^ 8); if clear(x, d, 0.0) && q > 0.3 { m.tuft(x, d, land(x, d) - 0.02, 0.14 + 0.5 * q * rng.unit(), 6, Mat::Grass, rng); if q > 0.62 && rng.chance(0.4) { let z = land(x, d) + rng.range(0.2, 0.42); m.limb(Mat::PlantLeaf, p3(x, d, z - 0.4), p3(x, d, z), 0.004, 0.003, 3); orb(m, [Mat::ShellWhite, Mat::Citrus, Mat::Blossom, Mat::Violet][(q * 40.0) as usize % 4], p3(x, d, z), p3(0.035, 0.035, 0.018), 6); } } }
+    // Slides from the galleries down to the stream, winding round the columns.
+    let hues = [Mat::Coral, Mat::Citrus, Mat::Lagoon, Mat::Aqua, Mat::Lime];
+    let first = rng.below(5);
+    for q in 0..3 {
+        let side = if q % 2 == 0 { 1.0 } else { -1.0 };
+        let z1 = [top * 0.72, top * 0.55, z0][q];
+        let mut v = vec![p3(side * (a.x - 2.6), a.y * (0.55 - 0.5 * q as f64), z1 + 0.4)];
+        let legs = 7 + rng.below(4);
+        let mut row = (q + 1) as f64;
+        for i in 1..=legs {
+            let t = i as f64 / legs as f64;
+            // Always through the middle of a bay, so that no column is hit.
+            let c = ((cx as f64 - 0.5) * (1.0 - t * 0.7) - 0.0).floor().max(0.0);
+            let x = side * (-a.x + bx * (if i % 2 == 0 { c } else { (c - 1.0).max(0.0) } + 0.5)) * if i % 3 == 0 { 0.8 } else { 1.0 };
+            row = limit(row + if i % 2 == 0 { 1.0 } else { -1.0 } * if rng.chance(0.7) { 1.0 } else { 0.0 }, 0.0, cy as f64 - 1.0);
+            let d = -a.y + by * (row + 0.5);
+            v.push(p3(x, d, lerp(z1, 0.7, pow(t, 0.9))));
+        }
+        let l = v[v.len() - 1];
+        v.push(p3(l.x - side * 3.0, bank(l.x) + 3.0, 0.45)); v.push(p3(l.x - side * 6.0, bank(l.x - side * 6.0), 0.16));
+        let line = wire(&v, 22);
+        let p0 = rng.range(0.0, 40.0);
+        flume(m, &line, [0.62, 0.75, 0.9][q], hues[(first + q) % 5], &|s: f64| ((s + p0) / 26.0) as i64 % 3 == 1, &|x, d| land(limit(x, -a.x, a.x), limit(d, -a.y, a.y)));
+    }
 }

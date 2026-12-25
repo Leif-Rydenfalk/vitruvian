@@ -565,7 +565,7 @@ pub fn glass(m: &mut Model, x: f64, y: f64, z: f64, stem: bool) {
 }
 /// A candle, burnt down as far as it happens to be.
 pub fn candle(m: &mut Model, x: f64, y: f64, z: f64, h: f64, r: f64) {
-    m.lathe(Mat::Boucle, x, y, &[(r, z), (r, z + h), (r * 0.8, z + h * 0.97), (0.0, z + h * 0.95)], 14, 0.0, TAU, 1);
+    m.lathe(Mat::Ceramic, x, y, &[(r, z), (r, z + h), (r * 0.8, z + h * 0.97), (0.0, z + h * 0.95)], 14, 0.0, TAU, 1);
     m.lathe(Mat::AmberLight, x, y, &[(0.0, z + h + 0.002), (0.0085, z + h + 0.016), (0.005, z + h + 0.034), (0.0, z + h + 0.052)], 8, 0.0, TAU, 1);
 }
 pub fn candles(m: &mut Model, x: f64, y: f64, z: f64, n: usize, rng: &mut Rng) {

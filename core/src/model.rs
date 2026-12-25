@@ -45,10 +45,12 @@ pub enum Mat {
     SkinDark,
     /// Cloths, hides, stones and paints of furniture.
     Velvet, Boucle, BlackLeather, Olive, WoolRed, WoolNavy, WoolCream, Jute, Walnut, BlackMarble, RedClay, Baize, VioletLight, BlueLight, RoughStone, PlantLeaf, BottleGreen, Amber, TintedGlass, Headlight, Taillight, BottlePaint, SandPaint, WinePaint, Carpet,
+    /// What is seen through windows: the sky after sunset, its last light, and day.
+    Dusk, Horizon, Daylight,
 }
 
 /// Name and base colour (sRGB). A renderer may ignore the colour.
-pub const MATS: [(Mat, &str, u32); 105] = [
+pub const MATS: [(Mat, &str, u32); 108] = [
     (Mat::Stone, "stone", 0x9d968a), (Mat::Limestone, "limestone", 0xd3c7ab), (Mat::Marble, "marble", 0xe6e2d8),
     (Mat::Brick, "brick", 0x9a4f38), (Mat::Plaster, "plaster", 0xe4d8c0), (Mat::Concrete, "concrete", 0xa9a8a3),
     (Mat::Timber, "timber", 0xa9794a), (Mat::DarkTimber, "dark timber", 0x4a3526), (Mat::Thatch, "thatch", 0xa48a57),
@@ -106,6 +108,9 @@ pub const MATS: [(Mat, &str, u32); 105] = [
     (Mat::SandPaint, "sand car paint", 0x9a9a7c),
     (Mat::WinePaint, "wine car paint", 0x4a1018),
     (Mat::Carpet, "carpet", 0xb39a78),
+    (Mat::Dusk, "dusk light", 0x24407c),
+    (Mat::Horizon, "horizon light", 0xe0824a),
+    (Mat::Daylight, "day light", 0xcfe2f7),
 ];
 
 pub fn mat_name(m: Mat) -> &'static str {

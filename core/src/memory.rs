@@ -137,6 +137,7 @@ kinds! {
     "reactor hall" 40.0 320.0 6.4 3.6 0.7, DarkMetal DarkMetal Plain, Steel DarkMetal Stars, [] 0.0 engine;
     "satellite workshop" 34.0 240.0 5.6 2.9 0.5, DarkMetal DarkMetal Plain, Steel DarkMetal Stars, [] 0.0 mending;
     "hall of machines" 26.0 300.0 4.8 2.8 0.4, DarkMetal DarkMetal Plain, Steel DarkMetal Stars, [] 0.0 thinking;
+    "hall of columns" 1500.0 9000.0 30.0 20.0 4.0, Grass Grass Plain, Concrete Concrete Stars, [] 0.0 expanse;
     // The last one is for whatever is left over.
     "pump room" 20.0 90.0 3.4 2.8 0.6, Concrete Concrete Plain, Concrete Aqua Strips, [] 0.0 pumps;
 }

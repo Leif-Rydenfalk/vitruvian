@@ -63,7 +63,7 @@ pub fn build(m: &mut Model, names: &str, size: f64, rng: &mut Rng) -> f64 {
             }
         }
         m.place(0.0, 0.0, 0.0, 0.0);
-let eye = min(h - 0.5, 2.15);
+let eye = if h > 12.0 { 7.5 } else { min(h - 0.5, 2.15) };
         crate::complex::stand(m, &format!("In the {}", k.name), p3(x - hx * 0.86, -hy + 0.45, eye), p2(x + hx * 0.3, hy * 0.45));
         crate::complex::stand(m, &format!("Back in the {}", k.name), p3(x + hx * 0.88, hy - 0.5, eye), p2(x - hx * 0.3, -hy * 0.4));
         x += hx + 0.4;

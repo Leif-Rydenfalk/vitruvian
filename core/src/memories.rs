@@ -39,6 +39,161 @@ fn plants(m: &mut Model, a: &At, t: &mut Taken, n: usize, rng: &mut Rng) {
     }
 }
 
+/// A tall window with the city behind it after sunset, and its curtains.
+fn city(m: &mut Model, w: f64, z0: f64, z1: f64, bars: Mat, drapes: Option<Mat>, rng: &mut Rng) {
+    m.el(Kind::Ornament, "window on the city");
+    let (hw, h, y) = (w / 2.0, z1 - z0, -0.02);
+    m.cube(Mat::Dusk, -hw, y, z0, hw, y + 0.01, z1);
+    m.cube(Mat::Horizon, -hw, y - 0.002, z0 + h * 0.2, hw, y, z0 + h * 0.31);
+    m.cube(Mat::WoolRed, -hw, y - 0.0015, z0 + h * 0.31, hw, y, z0 + h * 0.36);
+    for far in 0..2 {
+        let mut x = -hw;
+        while x < hw - 0.05 {
+            let b = min(rng.range(0.07, 0.3), hw - x);
+            let t = h * rng.range(0.16, if far == 0 { 0.62 } else { 0.4 });
+            let q = y - 0.004 - 0.004 * far as f64;
+            m.cube(if far == 0 { Mat::WoolNavy } else { Mat::Screen }, x, q, z0, x + b, q + 0.002, z0 + t);
+            let mut z = z0 + 0.02;
+            while z < z0 + t - 0.02 { let mut u = x + 0.01; while u < x + b - 0.012 { if rng.chance(0.3) { m.quad([Mat::Horizon, Mat::AmberLight, Mat::Lamp][rng.below(3)], p3(u, q - 0.001, z), p3(u + 0.007, q - 0.001, z), p3(u + 0.007, q - 0.001, z + 0.009), p3(u, q - 0.001, z + 0.009)); } u += 0.016; } z += 0.022; }
+            x += b + if far == 0 { 0.0 } else { rng.range(0.0, 0.16) };
+        }
+    }
+    let n = max((w / 0.85).floor(), 1.0) as usize;
+    for i in 0..=n { let x = lerp(-hw, hw, i as f64 / n as f64); m.cube(bars, x - 0.025, -0.1, z0, x + 0.025, 0.0, z1); }
+    let k = max((h / 0.95).floor(), 1.0) as usize;
+    for i in 0..=k { let z = lerp(z0, z1, i as f64 / k as f64); m.cube(bars, -hw - 0.02, -0.09, z - 0.022, hw + 0.02, 0.0, z + 0.022); }
+    m.cube(bars, -hw - 0.08, -0.2, z0 - 0.05, hw + 0.08, 0.0, z0);
+    if let Some(c) = drapes {
+        p::pipe(m, Mat::Bronze, &[p3(-hw - 0.5, -0.2, z1 + 0.1), p3(hw + 0.5, -0.2, z1 + 0.1)], 0.016, 8);
+        for s in [-1.0, 1.0] {
+            let l = min(0.75, w * 0.24);
+            let e = rng.range(0.0, 6.0);
+            let g: Vec<Vec<V3>> = (0..=8).map(|r| { let t = r as f64 / 8.0; (0..=40).map(|i| { let u = i as f64 / 40.0; let f = sin(u * 46.0 + e) * (0.03 + 0.02 * t) + 0.012 * sin(u * 13.0 + t * 3.0); p3(s * (hw + 0.42 - l * u), -0.2 + f, lerp(z1 + 0.09, 0.02, t)) }).collect() }).collect();
+            m.grid(c, &g, false, 1);
+        }
+    }
+}
+/// What a room is built with, before anything is carried in. 0: steel and
+/// brick of a workshop, 1: panels and pictures.
+fn shell(m: &mut Model, a: &At, t: &Taken, sort: usize, rng: &mut Rng) {
+    // Each wall with its middle at the origin of its own frame, facing in.
+    let sides = [(0.0, a.y, 0.0, a.x), (a.x, 0.0, -PI / 2.0, a.y), (-a.x, 0.0, PI / 2.0, a.y)];
+    let wood = [Mat::Walnut, Mat::DarkTimber, Mat::Oak][rng.below(3)];
+    let drape = [Mat::Velvet, Mat::WoolRed, Mat::WoolNavy, Mat::Olive, Mat::Linen][rng.below(5)];
+    let bay = rng.range(2.2, 3.1);
+    for (w, (x, y, turn, half)) in sides.into_iter().enumerate() {
+        at(m, x, y, 0.0, turn, |m| {
+            let n = max((2.0 * half / bay).floor(), 1.0) as usize;
+            let l = 2.0 * half / n as f64;
+            let line = along(p2(half, 0.0), p2(-half, 0.0));
+            for i in 0..n {
+                let c = -half + l * (i as f64 + 0.5);
+                if sort == 0 {
+                    m.el(Kind::Column, "steel post");
+                    let u = c - l / 2.0;
+                    for (q, d) in [(0.09, 0.0), (0.09, 0.2)] { m.cube(Mat::DarkMetal, u - q, -d - 0.02, 0.0, u + q, -d, a.h); }
+                    m.cube(Mat::DarkMetal, u - 0.012, -0.2, 0.0, u + 0.012, 0.0, a.h);
+                    if (i + w) % 2 == 0 && a.h > 2.6 { at(m, c, 0.0, 0.0, 0.0, |m| city(m, l - 0.5, 0.95, a.h - 0.35, Mat::DarkMetal, None, rng)); }
+                    else {
+                        m.el(Kind::Wall, "brick between the posts");
+                        let rows = ((a.h - 0.02) / 0.082) as usize;
+                        for r in 0..rows { let z = r as f64 * 0.082; let mut u = -l / 2.0 + 0.1 - if r % 2 == 0 { 0.0 } else { 0.13 }; while u < l / 2.0 - 0.1 { let (p0, p1) = (max(u, -l / 2.0 + 0.1), min(u + 0.25, l / 2.0 - 0.1)); if p1 - p0 > 0.03 { m.tint = rng.range(-70.0, 50.0) as i8; let o = rng.range(0.03, 0.045); m.hexa(Mat::RedClay, [p3(c + p0, -o + 0.006, z + 0.004), p3(c + p1, -o + 0.006, z + 0.004), p3(c + p1, 0.0, z), p3(c + p0, 0.0, z), p3(c + p0, -o, z + 0.07), p3(c + p1, -o, z + 0.07), p3(c + p1, 0.0, z + 0.075), p3(c + p0, 0.0, z + 0.075)]); } u += 0.262; } }
+                        m.tint = 0;
+                    }
+                } else {
+                    m.el(Kind::Ornament, "panels");
+                    let top = a.h - 0.32;
+                    match (i + 2 * w) % 3 {
+                        0 => { let k = ((l - 0.1) / 0.062) as usize; m.cube(Mat::Screen, c - l / 2.0, -0.012, 0.1, c + l / 2.0, 0.0, top); for q in 0..k { m.tint = rng.range(-50.0, 40.0) as i8; let u = c - l / 2.0 + 0.05 + q as f64 * 0.062; m.cube(wood, u, -0.05, 0.1, u + 0.036, -0.012, top); } m.tint = 0; }
+                        1 if a.h > 2.5 => at(m, c, 0.0, 0.0, 0.0, |m| city(m, l - 1.15, 0.5, a.h - 0.55, wood, Some(drape), rng)),
+                        _ => {
+                            for (z0, z1) in [(0.18, 0.92), (1.04, top - 0.06)] { let (u0, u1) = (c - l / 2.0 + 0.14, c + l / 2.0 - 0.14); for (p0, q0, p1, q1) in [(u0, z0, u1, z0 + 0.035), (u0, z1 - 0.035, u1, z1), (u0, z0, u0 + 0.035, z1), (u1 - 0.035, z0, u1, z1)] { p::pad(m, wood, p3(p0, -0.035, q0), p3(p1, 0.0, q1), 0.01, 0.0); } }
+                            let pw = min(l - 0.8, 1.5);
+                            let k = rng.below(4) as u8;
+                            m.el(Kind::Ornament, "picture");
+                            crate::decor::canvas(m, &line, half - c - pw / 2.0, half - c + pw / 2.0, 1.25, min(1.25 + pw * 0.72, top - 0.2), 0.06, k, rng);
+                            m.cube(Mat::Bronze, c - 0.2, -0.2, top - 0.12, c + 0.2, -0.16, top - 0.09); m.cube(Mat::Lamp, c - 0.18, -0.195, top - 0.124, c + 0.18, -0.165, top - 0.12);
+                        }
+                    }
+                }
+            }
+            if sort == 1 { m.el(Kind::Ornament, "cornice and skirting"); p::pad(m, wood, p3(-half, -0.055, 0.0), p3(half, 0.0, 0.13), 0.012, 0.0); p::pad(m, Mat::Whitewash, p3(-half, -0.24, a.h - 0.24), p3(half, 0.0, a.h - 0.18), 0.012, 0.0); m.cube(Mat::Horizon, -half + 0.05, -0.2, a.h - 0.178, half - 0.05, -0.16, a.h - 0.17); }
+        });
+    }
+    m.el(Kind::Beam, "beams of the ceiling");
+    let n = max((2.0 * a.x / 2.7).floor(), 1.0) as usize;
+    for i in 0..=n {
+        let x = lerp(-a.x + 0.12, a.x - 0.12, i as f64 / n as f64);
+        if sort == 0 {
+            // Trusses of angle iron.
+            let (z0, z1) = (a.h - 0.62, a.h - 0.06);
+            for z in [z0, z1] { m.bar(Mat::DarkMetal, p3(x, -a.y, z), p3(x, a.y, z), 0.09, 0.07); }
+            let k = max((2.0 * a.y / 0.62).floor(), 2.0) as usize;
+            for j in 0..k { let (p0, p1) = (lerp(-a.y, a.y, j as f64 / k as f64), lerp(-a.y, a.y, (j + 1) as f64 / k as f64)); let (q0, q1) = if j % 2 == 0 { (z0, z1) } else { (z1, z0) }; m.bar(Mat::DarkMetal, p3(x, p0, q0), p3(x, p1, q1), 0.045, 0.045); }
+        } else { p::pad(m, wood, p3(x - 0.09, -a.y, a.h - 0.22), p3(x + 0.09, a.y, a.h - 0.01), 0.012, 0.0); }
+    }
+    if sort == 0 { m.el(Kind::Ornament, "duct"); let (y, z) = (a.y * 0.42, a.h - 0.95); m.limb(Mat::Steel, p3(-a.x, y, z), p3(a.x, y, z), 0.21, 0.21, 26); let mut x = -a.x + 0.4; while x < a.x { m.limb(Mat::Chrome, p3(x, y, z), p3(x + 0.04, y, z), 0.225, 0.225, 26); m.limb(Mat::Screen, p3(x, y, z + 0.2), p3(x, y, a.h), 0.006, 0.006, 4); x += 1.3; } }
+    let _ = t;
+}
+/// A cave: one smooth skin from floor to crown, with light behind a ledge.
+fn cave(m: &mut Model, a: &At, rng: &mut Rng) {
+    m.el(Kind::Vault, "skin of the cave");
+    let skin = [Mat::RedClay, Mat::Plaster, Mat::Sand, Mat::Whitewash][rng.below(4)];
+    let e = rng.next();
+    let p = |i: usize, j: usize, n: usize, k: usize, o: f64| -> V3 {
+        let b = i as f64 / n as f64 * TAU;
+        let t = j as f64 / k as f64 * PI / 2.0;
+        let (c, s) = (cos(b), sin(b));
+        // Nearly the room's own outline below, a dome above.
+        let q = 1.0 / (abs(c).powf(6.0) + abs(s).powf(6.0)).powf(1.0 / 6.0);
+        let q = lerp(q, 1.0, smooth(j as f64 / k as f64));
+        let f = cos(t).powf(0.42);
+        let w = 0.24 * (noise(c * 2.6 + 9.0, s * 2.6 + t * 1.7, e) - 0.3) + o;
+        p3(c * (a.x * q * f - w * f), s * (a.y * q * f - w * f), (a.h - 0.03) * sin(t).powf(0.9) - w * 0.4 * sin(t))
+    };
+    let (n, k) = (120usize, 26usize);
+    let door = |v: V3| v.y < -a.y * 0.6 && abs(v.x) < 1.25 && v.z < 2.35;
+    let g: Vec<Vec<V3>> = (0..=k).map(|j| (0..=n).map(|i| p(i, j, n, k, 0.0)).collect()).collect();
+    let nr = |i: usize, j: usize| { let (l, r) = (g[j][if i == 0 { n - 1 } else { i - 1 }], g[j][if i == n { 1 } else { i + 1 }]); let (d, u) = (g[j.saturating_sub(1)][i], g[(j + 1).min(k)][i]); let v = cross(sub(u, d), sub(r, l)); if dot(v, v) < 1e-12 { p3(0.0, 0.0, -1.0) } else { unit(v) } };
+    for j in 0..k { for i in 0..n {
+        let (q0, q1, q2, q3) = (g[j][i], g[j][i + 1], g[j + 1][i + 1], g[j + 1][i]);
+        if [q0, q1, q2, q3].iter().any(|v| door(*v)) { continue; }
+        m.tri_n(skin, q0, q2, q1, nr(i, j), nr(i + 1, j + 1), nr(i + 1, j));
+        m.tri_n(skin, q0, q3, q2, nr(i, j), nr(i, j + 1), nr(i + 1, j + 1));
+    } }
+    // A ledge runs round, and light comes up from behind it.
+    m.el(Kind::Ornament, "ledge with light");
+    for i in 0..n {
+        let j = 9;
+        let (q0, q1) = (p(i, j, n, k, 0.05), p(i + 1, j, n, k, 0.05));
+        if abs(q0.x) < 1.6 && q0.y < 0.0 { continue; }
+        let inn = |v: V3, d: f64| { let l = root(v.x * v.x + v.y * v.y); p3(v.x - v.x / l * d, v.y - v.y / l * d, v.z) };
+        let up = |v: V3, z: f64| p3(v.x, v.y, v.z + z);
+        let (r0, r1) = (inn(q0, 0.24), inn(q1, 0.24));
+        m.quad(skin, q0, q1, r1, r0); m.quad(skin, r0, r1, up(r1, 0.13), up(r0, 0.13)); m.quad(skin, up(r0, 0.13), up(r1, 0.13), up(inn(q1, 0.19), 0.13), up(inn(q0, 0.19), 0.13));
+        m.quad(Mat::Lamp, up(inn(q0, 0.11), 0.04), up(inn(q1, 0.11), 0.04), up(inn(q1, 0.075), 0.04), up(inn(q0, 0.075), 0.04));
+    }
+}
+/// Something in the middle of a floor that would otherwise lie empty.
+fn middle(m: &mut Model, a: &At, t: &mut Taken, cars: bool, rng: &mut Rng) {
+    for _ in 0..90 {
+        let (x, y) = (rng.range(-0.86, 0.86) * a.x, rng.range(-0.84, 0.84) * a.y);
+        if abs(x) < 1.5 && y < 0.0 { continue; }
+        let sort = rng.below(5);
+        let r = [2.35, 1.9, 1.3, 1.0, 0.75][sort];
+        if busy(t, x, y, r * 0.86) || abs(x) > a.x - r * 0.8 || abs(y) > a.y - r * 0.8 { continue; }
+        let turn = [0.0, PI / 2.0, PI, -PI / 2.0][rng.below(4)] + rng.range(-0.12, 0.12);
+        at(m, x, y, 0.0, turn, |m| match sort {
+            0 if cars => { let (c, f) = (p::paint_of(rng), rng.chance(0.5)); p::car(m, c, f, rng) }
+            0 | 1 => { let c = p::cloth(rng); p::persian(m, 3.0, 2.2, rng); at(m, 0.0, 0.85, 0.012, 0.0, |m| p::sofa(m, 2.2, c, rng)); let k = rng.below(4); at(m, 0.0, -0.25, 0.012, 0.0, |m| p::low_table(m, 1.1, 0.65, k, rng)); for s in [-1.0, 1.0] { at(m, s * 0.75, -1.35, 0.012, PI - s * 0.4, |m| p::lounge_chair(m, Mat::Leather, false, rng)); } }
+            2 => { p::jute(m, 2.3, 2.3, true); m.el(Kind::Furniture, "round table"); m.lathe(Mat::Walnut, 0.0, 0.0, &[(0.0, 0.7), (0.62, 0.7), (0.64, 0.715), (0.64, 0.735), (0.62, 0.745), (0.0, 0.745)], 48, 0.0, TAU, 1); m.lathe(Mat::DarkMetal, 0.0, 0.0, &[(0.36, 0.0), (0.36, 0.02), (0.05, 0.06), (0.04, 0.7)], 32, 0.0, TAU, 1); p::lived_in(m, 0.9, 0.9, 0.745, rng); let c = [Mat::Leather, Mat::BlackLeather, Mat::Olive][rng.below(3)]; for i in 0..4 { let e = i as f64 * PI / 2.0 + 0.3; at(m, 0.86 * cos(e), 0.86 * sin(e), 0.0, e - PI / 2.0, |m| p::shell_chair(m, c, Mat::DarkMetal)); } }
+            3 => p::planter(m, 1.5, 0.8, 0.5, Mat::Concrete, rng),
+            _ => { let c = [Mat::Leather, Mat::Boucle][rng.below(2)]; p::jute(m, 1.5, 1.5, true); p::lounge_chair(m, c, false, rng); at(m, 0.62, 0.2, 0.0, 0.0, |m| p::side_table(m, rng)); }
+        });
+        t.push((p2(x, y), r));
+    }
+}
+
 // ------------------------------------------------------------------- zones
 
 struct Zone {
@@ -167,7 +322,7 @@ const FIRE: Zone = Zone { x: 1.7, y: 1.7, draw: z_fire };
 /// deep room another along the front, facing back, that leaves the door
 /// free. Every zone is asked for once before any comes a second time.
 fn pack(m: &mut Model, a: &At, t: &mut Taken, first: &[Zone], more: &[Zone], rng: &mut Rng) {
-    let two = a.y > 4.1;
+    let two = a.y > 3.7;
     let rows: Vec<(f64, f64, f64)> = if two {
         let d = (a.y - 0.65) / 2.0;
         vec![(a.y - d, d, 0.0), (-a.y + d, d, PI)]
@@ -219,22 +374,31 @@ fn pack(m: &mut Model, a: &At, t: &mut Taken, first: &[Zone], more: &[Zone], rng
 }
 
 pub fn loft(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
+    shell(m, a, t, 0, rng);
     pack(m, a, t, &[CARS, SCREEN, BAR, BIKES, LOUNGE], &[BILLIARDS, GYM, PLAY, DINING, BOOKS, FIRE], rng);
+    middle(m, a, t, true, rng);
 }
 pub fn taproom(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
+    shell(m, a, t, 1, rng);
     pack(m, a, t, &[BAR, BILLIARDS], &[LOUNGE, FIRE, BOOKS, PLAY], rng);
+    middle(m, a, t, false, rng);
 }
 pub fn den(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
+    shell(m, a, t, 1, rng);
     pack(m, a, t, &[SCREEN, PLAY], &[LOUNGE, GYM, BOOKS, BILLIARDS], rng);
+    middle(m, a, t, false, rng);
 }
 pub fn fireside(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
+    shell(m, a, t, 1, rng);
     pack(m, a, t, &[FIRE, DINING, BOOKS], &[LOUNGE, BAR], rng);
+    middle(m, a, t, false, rng);
 }
 
 // ------------------------------------------------------------- whole rooms
 
 /// A ring of steps round a floor of red clay, and a sofa bent along it.
 pub fn sunken(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
+    cave(m, a, rng);
     let r = limit(min(a.x, a.y) - 0.9, 1.9, 4.6);
     let c = p2(0.0, 0.0);
     // The way in is towards the door; the ring closes round the rest.
@@ -284,6 +448,7 @@ pub fn sunken(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
 
 /// Buttoned leather round a block of black marble, on one great rug.
 pub fn leather(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
+    shell(m, a, t, 1, rng);
     let k = [Mat::BlackLeather, Mat::Leather, Mat::BlackLeather, Mat::Olive][rng.below(4)];
     let n = max((a.x / 2.75).floor(), 1.0) as usize;
     for i in 0..n {
