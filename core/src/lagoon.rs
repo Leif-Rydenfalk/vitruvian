@@ -695,7 +695,7 @@ fn fence(m: &mut Model, s: &Hall, floor: &dyn Fn(f64, f64) -> f64, wide: f64) ->
     outs
 }
 
-fn whole(m: &mut Model, size: f64, open: bool, rng: &mut Rng) -> f64 {
+fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
     let step = rng.range(10.0, 12.0);
     let a = rng.range(60.0, 74.0) * root(size);
     let f = a * rng.range(0.74, 0.86);
@@ -800,7 +800,7 @@ fn whole(m: &mut Model, size: f64, open: bool, rng: &mut Rng) -> f64 {
     while x < half {
         let mut y = -a - 3.0;
         while y < a + 3.0 {
-            let roof = if !open {
+            let roof = if !outdoors {
                 s.roof(x, y) - s.h.deep - 1.2
             } else if s.inside(x, y) > s.h.deep + 1.0 {
                 f + 1.0
@@ -903,7 +903,7 @@ fn whole(m: &mut Model, size: f64, open: bool, rng: &mut Rng) -> f64 {
     }
     for (i, (at, out)) in plan.iter().enumerate() {
         let rise = rng.range(3.0, 3.35);
-        let clear = if open { f * 0.94 } else { s.roof(at.x - 5.0, at.y * 1.06) - s.h.deep - 4.6 };
+        let clear = if outdoors { f * 0.94 } else { s.roof(at.x - 5.0, at.y * 1.06) - s.h.deep - 4.6 };
         let most = max(2.0, (clear / rise).floor()) as usize;
         let levels = min(most as f64, [14.0, 10.0, 9.0][i] + rng.below(3) as f64) as usize;
         let (tw, starts) = flume::tower(m, *at, out + PI, levels, rise, rng.range(1.4, 1.9), i == 0, &lk, &mut claim, 5 + i as u16, rng);
@@ -1189,7 +1189,7 @@ fn whole(m: &mut Model, size: f64, open: bool, rng: &mut Rng) -> f64 {
     let floor = move |x: f64, y: f64| level(lagoon(x, y));
 
     // ---- the building ----------------------------------------------------
-    let outs = if open { fence(m, &s, &floor, min(2.0 * l2 - 1.0, 74.0)) } else { shell(m, &s, &floor, rng) };
+    let outs = if outdoors { fence(m, &s, &floor, min(2.0 * l2 - 1.0, 74.0)) } else { shell(m, &s, &floor, rng) };
     // The painted sky behind the lagoon, on a wall with piers behind it.
     let wy = root(max(pow(a * 0.93, 2.0) - pow(s.xb - l2, 2.0), 1.0));
     let wall_h = min(s.h.high(root(pow(s.xb - l2, 2.0) + wy * wy)) - 1.0, rng.range(9.0, 11.0));
@@ -1265,7 +1265,7 @@ fn whole(m: &mut Model, size: f64, open: bool, rng: &mut Rng) -> f64 {
     // The wall between the rooms and the ends of the straight part.
     for e in [-1.0, 1.0] {
         let (p, q) = (p2(e * wide / 2.0, -a - 0.12), p2(e * l2, -a - 0.12));
-        if !open && dist2(p, q) > 1.0 {
+        if !outdoors && dist2(p, q) > 1.0 {
             let n = max(1.0, (dist2(p, q) / 1.3).floor()) as usize;
             if e > 0.0 {
                 harbour::curtain(m, p, q, 0.45, &|_| 3.65, n, &[]);
@@ -1279,7 +1279,7 @@ fn whole(m: &mut Model, size: f64, open: bool, rng: &mut Rng) -> f64 {
     // curve and stand open to one another, with a step wherever a door is.
     let tall = min(s.h.high(a * 0.8), 20.0);
     let load = ground[0] / max(people, 1.0);
-    let id = m.space(if open { "water park" } else { "water hall" }, -l2, -a + 0.2, l2, a - 0.2, tall, load, true);
+    let id = m.space(if outdoors { "water park" } else { "water hall" }, -l2, -a + 0.2, l2, a - 0.2, tall, load, true);
     m.spaces[id].exit = true;
     m.spaces[id].glazing = ground[0] * 0.4;
     // The room each way out opens from, found as the boxes are made.
@@ -1601,7 +1601,7 @@ fn whole(m: &mut Model, size: f64, open: bool, rng: &mut Rng) -> f64 {
     }
     // What hangs under the roof, each on its own line from an arch.
     let mut hung: Vec<(V3, f64)> = Vec::new();
-    for k in 0..if open { 0 } else { 1200 } {
+    for k in 0..if outdoors { 0 } else { 1200 } {
         let Some(i) = pick(Zone::Air, &had, k, 1200, rng) else { break };
         let th = &THINGS[i];
         let bay = -l2 + step * rng.below(bays + 1) as f64;
@@ -1860,7 +1860,7 @@ fn whole(m: &mut Model, size: f64, open: bool, rng: &mut Rng) -> f64 {
 
     // Lamps under every arch.
     m.el(Kind::Ornament, "lamp");
-    if open {
+    if outdoors {
         // Four lamps on every mast, just inside the fence, and a row of
         // trees outside it that keeps the wind and the street away.
         for i in 0..=bays {
@@ -1888,7 +1888,7 @@ fn whole(m: &mut Model, size: f64, open: bool, rng: &mut Rng) -> f64 {
             }
         }
     }
-    for i in 0..if open { 0 } else { bays + 1 } {
+    for i in 0..if outdoors { 0 } else { bays + 1 } {
         for k in 1..8 {
             let t = PI * (0.18 + 0.64 * k as f64 / 8.0);
             let (p, o) = s.h.at(t);
@@ -1900,7 +1900,7 @@ fn whole(m: &mut Model, size: f64, open: bool, rng: &mut Rng) -> f64 {
     }
 
     // ---- the numbers ------------------------------------------------------
-    if !open {
+    if !outdoors {
         m.check("struct.roof", s.h.used, 1.0, true);
     }
     m.check("slide.built", rides.len() as f64, 6.0, false);
@@ -1921,7 +1921,7 @@ fn whole(m: &mut Model, size: f64, open: bool, rng: &mut Rng) -> f64 {
     }
     let long = rides.iter().fold(0.0, |v, r| v + r.long());
     flume::say_rides(m, &rides, &exits);
-    if open {
+    if outdoors {
         m.fact("Park", format!("{:.0} m long and {:.0} m wide under the open sky; {:.0} m2 of ground, {:.0} m2 of it water; room for {:.0} people",
             2.0 * (l2 + a), 2.0 * a, ground[0], ground[1], people));
     } else {
