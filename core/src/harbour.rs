@@ -1071,8 +1071,11 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let at = p2(-hx + 5.4, h.yr() + 4.4);
     let (tw, starts) = flume::tower(m, at, PI, 2, 3.36, 1.25, false, &lk, &mut claim, 5, rng);
     let mut tried = 0;
+    let mut lost = flume::Tally::default();
     for (k, fam) in [flume::Family::Tube, flume::Family::Tube, flume::Family::Body, flume::Family::Body, flume::Family::Tube, flume::Family::Body, flume::Family::Tube, flume::Family::Body, flume::Family::Tube, flume::Family::Body, flume::Family::Tube, flume::Family::Body, flume::Family::Tube, flume::Family::Body, flume::Family::Tube, flume::Family::Body].iter().enumerate() {
-        let (from, _) = starts[starts.len() - 1 - if k > 3 { k % starts.len() } else { 0 }];
+        let high = starts.iter().fold(0.0, |v: f64, s| max(v, s.0.z));
+        let top: Vec<V3> = starts.iter().filter(|s| s.0.z > high - 0.1).map(|s| s.0).collect();
+        let from = top[(k + top.len() - 1) % top.len()];
         let ask = flume::Ask {
             land: None,
             family: *fam,
@@ -1086,6 +1089,9 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             lanes: 1, docks: Vec::new() };
         let (got, t) = flume::design(&ask, &claim, 10, rng, if k >= 10 { 0 } else { 1100 });
         tried += t.tried;
+        for i in 0..14 {
+            lost.lost[i] += t.lost[i];
+        }
         if let Some(r) = got {
             let q = r.room();
             if q[0] > -hx + 1.5 && q[2] < hx - 1.5 && q[1] > y0 + 1.5 && q[3] < y1 - 1.5 {
@@ -1094,7 +1100,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             }
         }
         if k == 15 {
-            m.fact("Slide", format!("no line was found in {} tries: {}", tried, t.losses()));
+            m.fact("Slide", format!("no line was found in {} tries: {}", tried, lost.losses()));
         }
     }
 

@@ -57,13 +57,13 @@ fn main() {
                 for hard in [true, false] {
                     for f in r.findings.iter() {
                         let fault = f.severity == vitruvian::inspect::FAULT;
-                        if fault == hard && f.severity != vitruvian::inspect::NOTE && !ids.contains(&f.id) {
+                        if fault == hard && (f.severity != vitruvian::inspect::NOTE || f.id == "face.flicker") && !ids.contains(&f.id) {
                             ids.push(f.id);
                             found.push(format!("{}: {} ({})", f.id, f.text, f.place));
                         }
                     }
                 }
-                lines.lock().unwrap().insert(seed, format!("{seed}: {idea} | {} triangles, {ms} ms | {} | {} | {}", m.triangles(), said.join(", "), (fact("Would somebody want it") + " " + &fact("Structure unsolved") + " " + &fact("Shapes") + " " + &fact("Things") + " " + &fact("Stuck") + " " + &fact("Slides") + " " + &fact("Slide") + " | " + &fact("Hall")).chars().take(3600).collect::<String>(), found.join(" ;; ").chars().take(3200).collect::<String>()));
+                lines.lock().unwrap().insert(seed, format!("{seed}: {idea} | {} triangles, {ms} ms | {} | {} | {}", m.triangles(), said.join(", "), (fact("Would somebody want it") + " " + &fact("Structure unsolved") + " " + &fact("Shapes") + " " + &fact("Things") + " " + &fact("Splash pads") + " " + &fact("Stuck") + " " + &fact("Slides") + " " + &fact("Slide") + " | " + &fact("Hall")).chars().take(3600).collect::<String>(), found.join(" ;; ").chars().take(3200).collect::<String>()));
             });
         }
     });

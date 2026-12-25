@@ -1757,6 +1757,78 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
             had[i] += 1;
         }
     }
+    // Splash pads: a soft floor in bright rings with no standing water on it,
+    // where the smallest play under things that spray. They lie wherever the
+    // deck is open enough, and a mast may stand in one.
+    let legs: Vec<(V2, f64)> = masts.list.iter().map(|p| (p.at, 0.75)).collect();
+    let mut pads: Vec<(V2, f64)> = Vec::new();
+    for _ in 0..2 + (2.0 * size) as usize {
+        let mut best = (0.0, 0.0, p2(0.0, 0.0));
+        for _ in 0..1600 {
+            let q = p2(rng.range(-l2 - a, l2 + 8.0), rng.range(-a, a));
+            let mut r = min(min(-garden(q.x, q.y) - 1.4 - river_w, -lagoon(q.x, q.y) - rings), min(s.inside(q.x, q.y) - s.h.deep - 2.0, min(-landing(q.x, q.y), -played(q.x, q.y)))) - 2.6;
+            if q.y < -a * 0.8 && abs(q.x) < wide / 2.0 + 2.0 {
+                r = min(r, s.inside(q.x, q.y) - 9.0);
+            }
+            for o in ways.iter() {
+                r = min(r, dist2(*o, q) - 5.0);
+            }
+            for t in plan.iter() {
+                r = min(r, dist2(t.0, q) - 9.0);
+            }
+            for o in squares.iter() {
+                r = min(r, dist2(*o, q) - 7.0);
+            }
+            for b in busy.iter().chain(pads.iter()) {
+                r = min(r, dist2(b.0, q) - b.1 - 2.0);
+            }
+            // Few masts in it is better than many.
+            let r = min(r, 9.5);
+            let worth = r - 0.35 * legs.iter().filter(|f| dist2(f.0, q) < r).count() as f64;
+            if r > 4.2 && worth > best.0 {
+                best = (worth, r, q);
+            }
+        }
+        let (_, r, q) = best;
+        if r <= 0.0 {
+            break;
+        }
+        pads.push((q, r));
+        let (n1, n2, t1, t2) = (2.0 + rng.below(3) as f64, 3.0 + rng.below(4) as f64, rng.range(0.0, TAU), rng.range(0.0, TAU));
+        let edge = |t: f64, k: f64| {
+            let d = r * k * (0.90 + 0.06 * sin(n1 * t + t1) + 0.04 * sin(n2 * t + t2));
+            (q.x + d * cos(t), q.y + d * sin(t))
+        };
+        m.el(Kind::Ornament, "splash pad");
+        let first = rng.below(7);
+        let bands = 3 + rng.below(3);
+        for b in 0..bands {
+            let (o, i) = (1.0 - b as f64 / bands as f64, 1.0 - (b as f64 + 1.0) / bands as f64);
+            let mut g: Vec<Vec<V3>> = Vec::new();
+            for (k, z) in [(o, if b == 0 { 0.004 } else { 0.03 }), (i, 0.03)] {
+                g.push((0..48).map(|j| {
+                    let e = edge(j as f64 / 48.0 * TAU, k);
+                    p3(e.0, e.1, z)
+                }).collect());
+            }
+            m.grid(if b % 2 == 1 { Mat::ShellWhite } else { strong[(first + b) % 7] }, &g, true, 1);
+        }
+        let mut set: Vec<(V2, f64)> = legs.iter().filter(|f| dist2(f.0, q) < r + 1.0).copied().collect();
+        for k in 0..500 {
+            let Some(i) = pick(Zone::Splash, &had, k, 500, rng) else { break };
+            let th = &THINGS[i];
+            let (t, d) = (rng.range(0.0, TAU), max(r * 0.9 - th.r, 0.0) * root(rng.unit()));
+            let at = p2(q.x + d * cos(t), q.y + d * sin(t));
+            if th.r > r * 0.8 || set.iter().any(|b| dist2(b.0, at) < b.1 + th.r + 0.5) || !air_over(at, 0.0, th.r, th.high, &claim) {
+                continue;
+            }
+            things::put(m, th, p3(at.x, at.y, 0.03), rng.range(0.0, TAU), &kit, rng);
+            set.push((at, th.r));
+            had[i] += 1;
+        }
+        busy.push((q, r));
+    }
+    m.fact("Splash pads", format!("{} on the deck, with no standing water: {}", pads.len(), pads.iter().map(|p| format!("{:.0} m across", p.1 * 2.0)).collect::<Vec<_>>().join(", ")));
     // The wide deck: green beds, huts, tables and seats, with room to walk
     // between them all.
     let mut set: Vec<(V2, f64)> = busy.clone();
@@ -1997,10 +2069,12 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
                 }
             }
         }
-        for i in 0..90 {
-            let t = (i as f64 + rng.range(-0.3, 0.3)) / 90.0 * TAU;
+        let mut beds: Vec<V2> = Vec::new();
+        for i in 0..110 {
+            let t = (i as f64 + rng.range(-0.3, 0.3)) / 110.0 * TAU;
             let q = rim(t, a + rng.range(6.5, 11.0));
-            if q.y > -a * 0.9 && q.x < s.xb + 1.0 && outs.iter().all(|o| dist2(o.0, q) > 7.5) {
+            if q.y > -a * 0.9 && q.x < s.xb + 1.0 && outs.iter().all(|o| dist2(o.0, q) > 7.5) && beds.iter().all(|o| dist2(*o, q) > 5.0) {
+                beds.push(q);
                 slides::oasis(m, q, rng.range(1.4, 2.2), -0.05, rng.range(5.0, 9.5), rng);
             }
         }

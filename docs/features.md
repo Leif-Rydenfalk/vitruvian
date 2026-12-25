@@ -233,6 +233,7 @@ This is the list we work through. A part is **in** when the generator draws it b
 231. Mosaics laid in the deck
 232. Open park in a wooded valley, with a fence and gates
 233. Splash pools that stand above the deck, with a wall and steps in and out
+234. Splash pads: a soft floor in bright rings with no standing water, under things that spray
 
 ## Missing
 
