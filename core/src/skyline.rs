@@ -863,7 +863,7 @@ pub fn crown(m: &mut Model, sh: &Shape, core: &Core, rng: &mut Rng) -> f64 {
     let ring = sh.ring(1.0, 40);
     let n = ring.len();
     let wide = d.half * sh.wide(1.0);
-    let mut head = top;
+    let mut head;
     m.el(Kind::Roof, "crown");
     match d.crown {
         // The plate narrows quickly to a flat prism, the way a tapering
@@ -1654,12 +1654,15 @@ fn hall_floor(m: &mut Model, c: &Core, hall: usize, ex: f64, ey: f64, z: f64, cl
         Job::SkyLobby => "sky lobby",
         _ => "observatory",
     };
-    let big = m.space(name, -ex, -ey, ex, ky0, clear, 9.29, true);
+    // The corners of the south side are kept for two more stairs.
+    let pull = c.shaft + 0.6;
+    let bx = max(ex - pull, kx1 + 1.0);
+    let big = m.space(name, -bx, -ey, bx, ky0, clear, 9.29, true);
     let n = m.space(name, -ex, ky1, ex, ey, clear, 9.29, true);
     let e = m.space(name, kx1, ky0, ex, ky1, clear, 9.29, true);
     let w = m.space(name, -ex, ky0, kx0, ky1, clear, 9.29, true);
     let band = min(clear - 1.0, 12.0) * 0.8;
-    m.spaces[big].glazing = 2.0 * ex * band;
+    m.spaces[big].glazing = 2.0 * bx * band;
     m.spaces[n].glazing = 2.0 * ex * band;
     m.spaces[e].glazing = 2.0 * ey * band;
     m.spaces[w].glazing = 2.0 * ey * band;
@@ -1679,6 +1682,7 @@ fn hall_floor(m: &mut Model, c: &Core, hall: usize, ex: f64, ey: f64, z: f64, cl
     }
     m.el(Kind::Furniture, "reception");
     m.cube(Mat::Marble, -4.5, ky0 - 3.4, z, 4.5, ky0 - 2.4, z + 1.12);
+    let _ = pull;
     if m.triangles() < 1_300_000 {
         let deep = min(ey - ky1, 9.0);
         let mut room = Room::new([-min(ex, 11.0), ky1 + 0.3, min(ex, 11.0), ky1 + 0.3 + deep], z, min(clear, 4.2), [false, false, true, false], vec![], look)
@@ -1688,27 +1692,28 @@ fn hall_floor(m: &mut Model, c: &Core, hall: usize, ex: f64, ey: f64, z: f64, cl
     big
 }
 
-/// Two more protected stairs out in the floor plate, for the floors that
-/// hold more people than two stairs may serve.
-fn extra_stairs(m: &mut Model, c: &Core, zones: (usize, usize), z: f64, h: f64, clear: f64, more: bool) {
-    let (kx0, kx1) = (-c.cw / 2.0, c.cw / 2.0);
-    let ky0 = -c.cd / 2.0;
-    for (i, (x, zone, name)) in [(kx1 + 6.0, zones.0, "exit stair C"), (kx0 - 6.0 - c.shaft, zones.1, "exit stair D")].iter().enumerate() {
-        let s = m.space(*name, *x, ky0, *x + c.shaft, ky0 + c.cd1, clear, 0.0, false);
+/// Two more protected stairs, in the two south corners of the plate, for a
+/// floor that holds more people than two stairs may serve. The big room has
+/// already been pulled in from the corners, so no room overlaps a stair and
+/// each door stands on a wall the two of them share.
+fn corner_stairs(m: &mut Model, c: &Core, zone: usize, ex: f64, ey: f64, z: f64, h: f64, clear: f64, more: bool) {
+    let inset = 0.6;
+    for (name, x, left) in [("exit stair C", ex - c.shaft - inset, true), ("exit stair D", -ex + inset, false)] {
+        let s = m.space(name, x, -ey, x + c.shaft, -ey + c.cd1, clear, 0.0, false);
         m.spaces[s].exit = true;
-        m.spaces[*zone].area -= c.shaft * c.cd1;
-        way(m, *zone, s, *x + c.shaft, ky0 + 0.8, 1.0);
+        let at = if left { x } else { x + c.shaft };
+        way(m, zone, s, at, -ey + 0.8, 1.0);
         if m.lod > 0 {
             continue;
         }
-        m.wall(Kind::Partition, Mat::Interior, p2(*x, ky0), p2(*x + c.shaft, ky0), z, clear, 0.2, &[]);
-        m.wall(Kind::Partition, Mat::Interior, p2(*x, ky0 + c.cd1), p2(*x + c.shaft, ky0 + c.cd1), z, clear, 0.2, &[]);
-        m.wall(Kind::Partition, Mat::Interior, p2(*x, ky0), p2(*x, ky0 + c.cd1), z, clear, 0.2, &[]);
-        m.wall(Kind::Partition, Mat::Interior, p2(*x + c.shaft, ky0), p2(*x + c.shaft, ky0 + c.cd1), z, clear, 0.2, &[door(0.8, 1.0, 2.1)]);
+        m.wall(Kind::Partition, Mat::Interior, p2(x, -ey), p2(x + c.shaft, -ey), z, clear, 0.2, &[]);
+        m.wall(Kind::Partition, Mat::Interior, p2(x, -ey + c.cd1), p2(x + c.shaft, -ey + c.cd1), z, clear, 0.2, &[]);
+        let (side, other) = if left { (x, x + c.shaft) } else { (x + c.shaft, x) };
+        m.wall(Kind::Partition, Mat::Interior, p2(side, -ey), p2(side, -ey + c.cd1), z, clear, 0.2, &[door(0.8, 1.0, 2.1)]);
+        m.wall(Kind::Partition, Mat::Interior, p2(other, -ey), p2(other, -ey + c.cd1), z, clear, 0.2, &[]);
         if more {
-            m.exit_stair(*x + 0.13, ky0 + 0.15, z, h, c.sw, false);
+            m.exit_stair(x + 0.13, -ey + 0.15, z, h, c.sw, false);
         }
-        let _ = i;
     }
 }
 
@@ -1882,7 +1887,7 @@ fn lived_floor(m: &mut Model, c: &Core, hall: usize, ex: f64, ey: f64, z: f64, c
 
 /// A floor of the mall in the podium: an atrium over the lobby, a loop of
 /// walkway round it, and shop units outside that.
-fn retail_floor(m: &mut Model, c: &Core, hall: usize, ex: f64, ey: f64, z: f64, clear: f64, look: Look, rng: &mut Rng) -> (usize, usize) {
+fn retail_floor(m: &mut Model, c: &Core, hall: usize, ex: f64, ey: f64, z: f64, clear: f64, look: Look, rng: &mut Rng) {
     let k = 3.2;
     let (cx, cy) = (c.cw / 2.0, c.cd / 2.0);
     let ring = ring_corridor(m, c, hall, ex, z, clear, k, Mat::FloorStone);
@@ -1931,7 +1936,6 @@ fn retail_floor(m: &mut Model, c: &Core, hall: usize, ex: f64, ey: f64, z: f64, 
             m.frame = was;
         }
     }
-    (ring[0], ring[2])
 }
 
 /// Parking below ground: bays either side of an aisle, with the ramp that
@@ -2151,13 +2155,11 @@ pub fn raise(m: &mut Model, d: Design, look: Look, rng: &mut Rng, first: bool) -
             Job::Garage => garage_floor(m, &core, hall, ex, ey, l.z, clear, if i + 1 == deepest as usize { Some((ramp_at.x, -ey)) } else { None }),
             Job::Metro => metro_floor(m, &core, hall, ex, ey, l.z, clear),
             Job::Retail => {
-                let (a, b) = retail_floor(m, &core, hall, ex, ey, l.z, clear, look, rng);
-                extra_stairs(m, &core, (a, b), l.z, l.h, clear, m.lod == 0);
+                retail_floor(m, &core, hall, ex, ey, l.z, clear, look, rng);
             }
             Job::Lobby | Job::SkyLobby | Job::Observatory => {
                 let big = hall_floor(m, &core, hall, ex, ey, l.z, clear, l.job, look, rng);
-                let w = m.spaces.len() - 1;
-                extra_stairs(m, &core, (big, w), l.z, l.h, clear, m.lod == 0);
+                corner_stairs(m, &core, big, ex, ey, l.z, l.h, clear, m.lod == 0);
                 if l.job == Job::Lobby {
                     way(m, big, OUTSIDE, 0.0, -ey, 2.4);
                     way(m, big, OUTSIDE, ex, 0.0, 1.8);
@@ -2201,6 +2203,9 @@ pub fn raise(m: &mut Model, d: Design, look: Look, rng: &mut Rng, first: bool) -
     if m.lod == 0 && !plates.is_empty() {
         let grid = Grid { step: 8.0, reach: 7.0, inset: 1.2, load: 13.5, skin: 0.0 };
         for (f, row) in frame::frame(&plates, &grid).iter().enumerate() {
+            if f >= plates.len() {
+                break;
+            }
             m.storey = f as i32 - deepest;
             frame::raise(m, Mat::Concrete, row, plates[f].z, plates[f].h, 0.3, true);
         }
@@ -2678,7 +2683,8 @@ pub fn build_cluster(m: &mut Model, floors: usize, wide: f64, seed: u64) -> f64 
             }
         };
         let tall = (floors as f64 * rng.range(0.55, 1.0)) as usize;
-        let mut d = Design::pick(&mut rng, max(12.0, tall as f64) as usize, wide * rng.range(0.78, 1.05));
+        let wish = wide * rng.range(0.78, 1.05);
+        let mut d = Design::pick(&mut rng, max(12.0, tall as f64) as usize, wish);
         // One podium under them all: only the first tower draws it.
         d.k[K_PODIUM] = if i == 0 { max(d.k[K_PODIUM], 3.0) } else { 2.0 };
         m.place(x, y, 0.0, rng.range(0.0, TAU));
