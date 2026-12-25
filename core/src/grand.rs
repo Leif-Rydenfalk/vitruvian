@@ -103,6 +103,8 @@ fn floor(m: &mut Model, h: &Hall, cuts: &[f64], inner: &dyn Fn(f64) -> f64, sect
             m.el(Kind::Slab, "floor");
             for k in 0..s0.len() {
                 let (q0, q1, z) = (s0[k].0, s1[k].0, s0[k].1);
+                // A band of the pattern that has run out of room has no width.
+                if abs(q0 - r0) < 1e-4 && abs(q1 - r1) < 1e-4 { continue; }
                 if r0 < 0.02 { m.tri(s0[k].2, h.at(f0, 0.0, z), h.at(f0, q0, z), h.at(f1, q1, z)); }
                 else { m.quad(s0[k].2, h.at(f0, r0, z), h.at(f0, q0, z), h.at(f1, q1, z), h.at(f1, r1, z)); }
                 r0 = q0; r1 = q1;
@@ -515,7 +517,7 @@ fn grand(m: &mut Model, a: &At, t: &mut Taken, sort: usize, rng: &mut Rng) {
         if broad(md) { for j in 1..6 { v.push((pit(f) + 0.36 * j as f64, ST * j as f64, w.step)); } }
         let n = ((z - ring) / ST + 0.5).floor() as usize;
         let ed = edge(f);
-        if fl2.iter().any(|q| md > q.0 && md < q.1) { for j in 0..n { v.push((ed - 0.32 * (n - 1 - j) as f64, ring + ST * j as f64, if j == 0 { w.ring } else { w.step })); } } else { let p = pit(f) + if broad(md) { 1.8 } else { 0.0 }; if ed - p > 1.1 { for (o, k) in [(0.22, w.ring), (0.27, w.trim), (0.33, w.ring), (0.35, w.trim)] { v.push((p + o, ring, k)); } v.push((ed - 0.4, ring, w.ring)); v.push((ed - 0.34, ring, w.trim)); } v.push((ed, ring, w.ring)); }
+        if fl2.iter().any(|q| md > q.0 && md < q.1) { for j in 0..n { v.push((ed - 0.32 * (n - 1 - j) as f64, ring + ST * j as f64, if j == 0 { w.ring } else { w.step })); } } else { let p = pit(f) + if broad(md) { 1.8 } else { 0.0 }; let g = limit((ed - p - 0.5) / 0.6, 0.0, 1.0); for (o, k) in [(0.22, w.ring), (0.27, w.trim), (0.33, w.ring), (0.35, w.trim)] { v.push((p + o * g, ring, k)); } v.push((ed - 0.4 * g, ring, w.ring)); v.push((ed - 0.34 * g, ring, w.trim)); v.push((ed, ring, w.ring)); }
         let climb = if md > we - se && md < we { Some(((we - md) / se * ne as f64).floor()) } else if md > wv && md < wv + sw { Some(((md - wv) / sw * nw as f64).floor()) } else { None };
         match climb { Some(i) => { v.push((r - sd, z, w.deck)); v.push((r + 0.3, z + ST * (i + 1.0), w.step)); } None => v.push((r + 0.3, z, w.deck)) }
         v
