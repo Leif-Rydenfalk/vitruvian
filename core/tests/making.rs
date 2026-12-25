@@ -33,7 +33,9 @@ fn every_building_holds_together() {
             let ask = format!("kind=works;seed={seed};moves={}", w.0);
             let m = build(&ask);
             faults(&ask, &m, &mut bad);
-            assert!(m.made.as_ref().unwrap().stages.len() > 1, "{ask} has one step");
+            if m.made.as_ref().unwrap().stages.len() < 2 {
+                bad.push(format!("{ask} has one step"));
+            }
         }
     }
     assert!(bad.is_empty(), "{} faults\n{}", bad.len(), bad.join("\n"));

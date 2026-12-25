@@ -190,6 +190,7 @@ impl Site {
     /// A wall of courses round a square room, open at the door.
     fn courses(&mut self, x: f64, y: f64, z: f64, w: f64, d: f64, h: f64, t: f64, n: usize, mat: Mat, on: usize, door: f64) -> usize {
         let step = h / n as f64;
+        let mut split = false;
         let mut last = [on; 4];
         for i in 0..n {
             let zz = z + i as f64 * step;
@@ -201,16 +202,23 @@ impl Site {
                 let tint = self.r.range(-30.0, 30.0) as i8;
                 if k == 0 && door > 0.0 && zz < z + door * 1.9 {
                     let l = (s.2 - door) / 2.0;
+                    let below = last[0];
                     for e in [-1.0, 1.0] {
-                        let id = self.a.fix(W, "course", mat, block(s.0 + e * (door + l) / 2.0, s.1, zz, l, s.3, step), How::Mortar, &[last[0] + if i > 0 && e > 0.0 { 1 } else { 0 }]);
+                        let id = self.a.fix(W, "course", mat, block(s.0 + e * (door + l) / 2.0, s.1, zz, l, s.3, step), How::Mortar, &[below + if i > 0 && e > 0.0 { 1 } else { 0 }]);
                         self.a.parts[id].tint = tint;
                         if e < 0.0 {
                             last[0] = id;
                         }
                     }
+                    split = true;
                     continue;
                 }
                 let id = self.a.fix(W, "course", mat, block(s.0, s.1, zz, s.2, s.3, step), How::Mortar, &[last[k]]);
+                if k == 0 && split {
+                    // The stone over the door rests on both sides of it.
+                    self.a.join(id, last[0] + 1, How::Mortar);
+                    split = false;
+                }
                 self.a.parts[id].tint = tint;
                 last[k] = id;
             }
@@ -604,7 +612,8 @@ fn thing(s: &mut Site, id: &str) {
                     let open = if i < 2 { 0.30 } else { 0.0 };
                     for k in 0..21 {
                         let a = -PI / 2.0 + open + (TAU - 2.0 * open) * k as f64 / 20.0;
-                        let q = if t < 0.42 { 1.0 } else { root(max(0.0, 1.0 - (t - 0.42) * (t - 0.42) / 0.35)) };
+                        // It lies on the poles, bend by bend.
+                        let q = if t < 0.42 { 1.0 } else if t < 0.72 { lerp(1.0, 0.74, (t - 0.42) / 0.3) } else if t < 0.92 { lerp(0.74, 0.36, (t - 0.72) / 0.2) } else { lerp(0.36, 0.02, min((t - 0.92) / 0.08, 1.0)) };
                         let w = r * q + 0.12 + if e == 0 { 0.09 } else { 0.0 };
                         row.push(v(w * cos(a), w * sin(a), h * min(t, 1.02)));
                     }
@@ -613,7 +622,7 @@ fn thing(s: &mut Site, id: &str) {
                 let id = s.a.fix(Kind::Roof, "thatch", Mat::Thatch, Form::Skin(rows, 0.14), How::Sewn, &[poles[2], poles[5], poles[7]]);
                 s.a.parts[id].tint = if i % 2 == 0 { 12 } else { -14 };
             }
-            s.a.fix(Kind::Door, "door skin", Mat::Leather, Form::Skin(vec![vec![v(-0.42, -r * 0.98, 0.05), v(0.42, -r * 0.98, 0.05)], vec![v(-0.4, -r * 0.98, h * 0.4), v(0.4, -r * 0.98, h * 0.4)]], 0.03), How::Hung, &[poles[0]]);
+            s.a.fix(Kind::Door, "door skin", Mat::Leather, Form::Skin(vec![vec![v(-r * 0.3, -r * 0.96, 0.05), v(r * 0.3, -r * 0.96, 0.05)], vec![v(-r * 0.3, -r * 0.96, h * 0.4), v(r * 0.3, -r * 0.96, h * 0.4)]], 0.03), How::Hung, &[poles[0], poles[n - 1]]);
         }
         "house" => {
             let (w, d, h) = (s.vary(4.6), s.vary(3.8), s.vary(2.6));
@@ -944,10 +953,11 @@ fn thing(s: &mut Site, id: &str) {
                 s.a.parts[id].tint = s.r.range(-25.0, 25.0) as i8;
             }
             s.say("Raise the crane", "Goods swing from ship to shore without touching the water.");
-            let f = s.a.fix(C, "crane post", s.wood, rod(v(1.1, -l * 0.55, 1.0), v(1.1, -l * 0.55, 5.2), 0.15), How::Pegged, &[caps[n / 2], n * 3 + 6]);
-            let arm = s.a.fix(B, "crane arm", s.wood, Form::Pole(v(1.0, -l * 0.55, 3.0), v(4.4, -l * 0.55, 5.8), 0.13, 0.09), How::Turns, &[f]);
-            let rope = s.a.fix(Kind::Railing, "rope", Mat::Rug, rod(v(4.3, -l * 0.55, 5.7), v(4.3, -l * 0.55, 3.2), 0.025), How::Lashed, &[arm]);
-            s.a.fix(K, "crate", Mat::Timber, block(4.3, -l * 0.55, 2.35, 0.9, 0.9, 0.85), How::Lashed, &[rope]);
+            let cy = 1.5 - (n - 2) as f64 * 2.2;
+            let f = s.a.fix(C, "crane post", s.wood, rod(v(1.1, cy, 1.0), v(1.1, cy, 5.2), 0.15), How::Pegged, &[caps[n - 2], n * 3 + 6]);
+            let arm = s.a.fix(B, "crane arm", s.wood, Form::Pole(v(1.0, cy, 3.0), v(4.4, cy, 5.8), 0.13, 0.09), How::Turns, &[f]);
+            let rope = s.a.fix(Kind::Railing, "rope", Mat::Rug, rod(v(4.3, cy, 5.7), v(4.3, cy, 3.2), 0.025), How::Lashed, &[arm]);
+            s.a.fix(K, "crate", Mat::Timber, block(4.3, cy, 2.35, 0.9, 0.9, 0.85), How::Lashed, &[rope]);
             for (i, mat) in [Mat::Timber, Mat::ClayTile, Mat::SignBlue].iter().enumerate() {
                 s.a.fix(K, "crate", *mat, block(-1.0 + 0.12 * i as f64, -l * 0.3 - 1.1 * i as f64, 1.09, 0.85, 0.85, 0.8), How::Rests, &[n * 3 + 1]);
             }
@@ -1209,22 +1219,21 @@ fn thing(s: &mut Site, id: &str) {
             } else if id == "cannon" {
                 s.say("Cast the barrel", "Bronze is poured round a core of clay. When it has cooled, the core is broken out.");
                 let f = s.base(0.0, 0.0, 3.8, 3.4, 0.25, Mat::Stone);
+                let mut wheels = Vec::new();
+                for x in [-0.7, 0.7] {
+                    wheels.push(s.wheel(v(x, -0.5, 0.75), 0.5, 0.12, Mat::DarkTimber, &[f]));
+                }
+                let ax = s.a.fix(B, "axle", s.wood, rod(v(-0.75, -0.5, 0.75), v(0.75, -0.5, 0.75), 0.09), How::Turns, &wheels);
                 let mut cheeks = Vec::new();
                 for x in [-0.42, 0.42] {
-                    cheeks.push(s.a.fix(K, "carriage side", s.wood, Form::Skin(vec![vec![v(x, -0.9, 0.6), v(x, 1.3, 0.45)], vec![v(x, -0.9, 1.25), v(x, 0.9, 0.85)]], 0.14), How::Pegged, &[]));
-                }
-                let ax = s.a.fix(B, "axle", s.wood, rod(v(-0.75, -0.5, 0.75), v(0.75, -0.5, 0.75), 0.09), How::Pegged, &cheeks);
-                for x in [-0.7, 0.7] {
-                    let w = s.wheel(v(x, -0.5, 0.75), 0.5, 0.12, Mat::DarkTimber, &[ax]);
-                    s.a.join(w, f, How::Rests);
+                    cheeks.push(s.a.fix(K, "carriage side", s.wood, Form::Skin(vec![vec![v(x, -0.9, 0.6), v(x, 1.3, 0.45)], vec![v(x, -0.9, 1.25), v(x, 0.9, 0.85)]], 0.14), How::Pegged, &[ax]));
                 }
                 s.a.fix(B, "bed", s.wood, bar(v(-0.45, 1.0, 0.55), v(0.45, 1.0, 0.55), 0.3, 0.2), How::Pegged, &cheeks);
                 s.a.fix(K, "tail block", s.wood, block(0.0, 1.05, 0.25, 0.7, 0.4, 0.22), How::Rests, &[f]);
                 let n = s.a.parts.len();
                 s.a.join(n - 1, n - 2, How::Rests);
-                s.barrel(0.0, 0.7, 1.15, 2.6, 0.24, 0.1, Mat::Bronze, cheeks[0]);
-                let b = s.a.parts.len() - 2;
-                s.a.fix(O, "pins", Mat::Bronze, rod(v(-0.5, -0.45, 1.22), v(0.5, -0.45, 1.22), 0.08), How::Cast, &[b, cheeks[0], cheeks[1]]);
+                let pins = s.a.fix(O, "pins", Mat::Bronze, rod(v(-0.5, -0.45, 1.22), v(0.5, -0.45, 1.22), 0.08), How::Rests, &cheeks);
+                s.barrel(0.0, 0.7, 1.15, 2.6, 0.24, 0.1, Mat::Bronze, pins);
                 s.say("Stack the shot", "A pile of balls holds itself up, four below and one on top.");
                 for i in 0..6 {
                     s.a.fix(K, "shot", Mat::DarkMetal, Form::Turned(v(1.25 + 0.34 * (i % 2) as f64, 0.2 + 0.34 * (i / 2) as f64, 0.25), vec![(0.0, 0.0), (0.12, 0.04), (0.16, 0.16), (0.12, 0.28), (0.0, 0.32)], 10), How::Rests, &[f]);
@@ -1421,9 +1430,15 @@ fn thing(s: &mut Site, id: &str) {
             s.say("Build the launcher", "It lies flat on the road and stands up to fire.");
             let f = s.base(0.0, 0.0, 6.0, 7.4, 0.15, Mat::Concrete);
             let b = s.a.fix(K, "launcher bed", Mat::Moss, block(0.0, 0.8, 0.15, 4.4, 3.4, 0.9), How::Bolted, &[f]);
+            let mut rails = Vec::new();
             for i in 0..4 {
                 let x = -1.56 + 1.04 * i as f64;
-                let rail = s.a.fix(B, "launch rail", Mat::DarkMetal, bar(v(x, 2.0, 1.0), v(x, -1.6, 4.4), 0.2, 0.16), How::Turns, &[b]);
+                rails.push(s.a.fix(B, "launch rail", Mat::DarkMetal, bar(v(x, 2.0, 1.0), v(x, -1.6, 4.4), 0.2, 0.16), How::Turns, &[b]));
+            }
+            s.say("Load the missiles", "One of them can fly further than a person walks in a week. Nobody can call it back.");
+            for i in 0..4 {
+                let x = -1.56 + 1.04 * i as f64;
+                let rail = rails[i];
                 let d = unit(v(0.0, -3.6, 3.4));
                 let up = v(0.0, 0.686, 0.727);
                 let at = |t: f64| add(add(v(x, 2.0, 1.0), mul(d, t)), mul(up, 0.44));
@@ -1605,6 +1620,7 @@ fn thing(s: &mut Site, id: &str) {
                 rows.push(row);
             }
             s.a.fix(Kind::Vault, "dome skin", Mat::Whitewash, Form::Skin(rows, 0.06), How::Bolted, &ribs);
+            s.say("Stand the tanks", "Oxygen, hydrogen and water each get a tank of their own. The two gases may only meet in the engine.");
             for i in 0..3 {
                 let d = s.tank(6.6, -3.6 + 3.6 * i as f64, 1.4, 4.0, if i == 1 { Mat::SignBlue } else { Mat::Whitewash });
                 let _ = d;

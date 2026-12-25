@@ -238,12 +238,13 @@ impl<'a> Town<'a> {
             let turn = rng.range(-0.3, 0.3);
             let (c, s) = (cos(turn), sin(turn));
             let block = rng.range(30.0, 38.0);
-            // The first two cross in the middle. Every other street begins on one of them.
-            for (k, up) in [(0, false), (0, true), (1, false), (-1, false), (1, true), (-1, true), (2, false), (-2, false)] {
+            // Four streets make a square round an open green. The others begin on them.
+            for (k, up) in [(0.5, false), (-0.5, false), (0.5, true), (-0.5, true), (1.5, false), (-1.5, false), (1.5, true), (-1.5, true)] {
+                let inner = k * k < 1.0;
                 for way in [-1.0, 1.0] {
                     let mut line = Vec::new();
                     for i in 0..23 {
-                        let (u, v) = (way * i as f64 * 5.0, k as f64 * block);
+                        let (u, v) = (way * (i as f64 * 5.0 + if inner { 0.0 } else { block / 2.0 }), k * block);
                         let (u, v) = if up { (v, u) } else { (u, v) };
                         let p = p2(c * u - s * v, s * u + c * v);
                         if land.at(p) != FLAT {
@@ -252,7 +253,9 @@ impl<'a> Town<'a> {
                         line.push(p);
                     }
                     if line.len() > 1 {
-                        lanes.push((line, 0));
+                        let square = ceil(block / 10.0) as usize;
+                        let used = if inner { square.min(line.len() - 1) } else { 0 };
+                        lanes.push((line, used));
                     }
                 }
             }
@@ -543,6 +546,21 @@ pub fn build(m: &mut Model, parts: &str, text: &str, floors: usize, seed: u64, r
             }
         }
     }
+    // A street that is used reaches back to the one it begins on.
+    for i in 0..town.lanes.len() {
+        if p[0] != 2 || town.lanes[i].1 == 0 {
+            continue;
+        }
+        let from = town.lanes[i].0[0];
+        for j in 0..town.lanes.len() {
+            let meets = town.lanes[j].0.iter().position(|q| dist2(*q, from) < 2.6);
+            if let Some(k) = meets {
+                if j != i {
+                    town.lanes[j].1 = town.lanes[j].1.max(k);
+                }
+            }
+        }
+    }
     for l in town.lanes.iter() {
         if l.1 > 0 {
             a.ways.push((l.0[..l.1 + 1].to_vec(), town.lane));
@@ -562,7 +580,9 @@ pub fn build(m: &mut Model, parts: &str, text: &str, floors: usize, seed: u64, r
                 if l.part != Part::Wall || o.part != Part::Wall {
                     m.check("camp.clear", g, 2.0, false);
                 }
-                if l.part == Part::Home && smoky(o.part) || o.part == Part::Home && smoky(l.part) {
+                // Two corners that look past each other are further apart than their sides say.
+                let near = dist2(o.at, l.at) < o.hx + o.hy + l.hx + l.hy + 12.0;
+                if near && l.part == Part::Home && smoky(o.part) || near && o.part == Part::Home && smoky(l.part) {
                     m.check("camp.smoke", g, 12.0, false);
                 }
             }

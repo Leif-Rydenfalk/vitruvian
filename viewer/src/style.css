@@ -394,3 +394,18 @@ dialog::backdrop { background: var(--over); }
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.001s !important; transition-duration: 0.001s !important; }
 }
+
+/* Making: the steps, the joints and the parts. */
+#make-step, #make-apart { width: 100%; }
+#make-steps { padding: 0; list-style: none; counter-reset: s; border-top: 1px solid var(--rule); }
+#make-steps li { counter-increment: s; border-bottom: 1px solid var(--rule); }
+#make-steps button { width: 100%; border: 0; text-align: left; padding: 6px 4px; }
+#make-steps button::before { content: counter(s); display: inline-block; min-width: 22px; color: var(--graphite); font-variant-numeric: tabular-nums; }
+#make-steps [aria-current] { font-weight: 640; color: var(--cut); }
+#make-joints details { border-bottom: 1px solid var(--rule); padding: 6px 0; }
+#make-joints summary { cursor: pointer; }
+#make-joints ul { margin: 6px 0 4px; padding-left: 17px; font-size: 12.5px; }
+#make-parts { border-collapse: collapse; width: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+#make-parts th { text-align: left; font-weight: 600; color: var(--graphite); }
+#make-parts th, #make-parts td { padding: 4px 6px 4px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+#make-parts :is(th, td):nth-child(n + 3) { text-align: right; padding-right: 0; padding-left: 6px; }

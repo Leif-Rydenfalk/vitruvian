@@ -520,6 +520,34 @@ impl Assembly {
                 }
             }
         }
+        // The points are far apart on a long part. From the nearest of them,
+        // walk to where the two distances together are smallest.
+        if gap > 0.01 {
+            let sum = |p: V3| f.away(p) + g.away(p);
+            let (mut p, mut best, mut step) = (at, sum(at), 0.4);
+            for _ in 0..80 {
+                let was = p;
+                for i in 0..27 {
+                    let d = p3((i % 3) as f64 - 1.0, (i / 3 % 3) as f64 - 1.0, (i / 9) as f64 - 1.0);
+                    let q = add(was, mul(d, step));
+                    let e = sum(q);
+                    if e < best - 1e-9 {
+                        best = e;
+                        p = q;
+                    }
+                }
+                if len(sub(p, was)) < 1e-9 {
+                    step /= 2.0;
+                    if step < 0.003 {
+                        break;
+                    }
+                }
+            }
+            if best < gap {
+                gap = best;
+                at = p;
+            }
+        }
         (at, gap)
     }
 

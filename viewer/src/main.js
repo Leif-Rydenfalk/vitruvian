@@ -7,6 +7,7 @@ import { initGallery } from './ui/gallery.js'
 import { initCompose } from './ui/compose.js'
 import { initRules } from './ui/rules.js'
 import { initInside } from './ui/inside.js'
+import { initMaking } from './ui/making.js'
 import { initExport } from './ui/exports.js'
 import { initSheet } from './ui/sheet.js'
 
@@ -161,6 +162,7 @@ app.sheet = initSheet(app)
 app.compose = initCompose(app)
 app.rules = initRules(app)
 app.inside = initInside(app)
+app.making = initMaking(app)
 app.out = initExport(app)
 app.gallery = initGallery(app)
 
@@ -220,6 +222,7 @@ async function make(keep, push = true) {
   app.inside.draw()
   app.compose.draw()
   app.rules.draw()
+  app.making.draw()
   app.out.draw()
   app.gallery.draw()
   app.sheet.draw()

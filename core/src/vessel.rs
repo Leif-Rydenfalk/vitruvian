@@ -183,7 +183,8 @@ fn hull(a: &mut Assembly, h: &Lines, y: &Yard) -> Hull {
     let mut line = Vec::new();
     for i in 0..13 {
         let p = h.at(i as f64 / 12.0, 0.0, 1.0);
-        line.push(p3(p.x, 0.0, p.z - k / 2.0));
+        // The ribs sit in its top, however thick the planks are.
+        line.push(p3(p.x, 0.0, p.z - k / 2.0 + y.thick * 0.5));
     }
     let keel = a.put(Kind::Beam, "keel", y.wood, Form::Path(line, k * 0.8, k));
     let how = if y.metal { How::Riveted } else { How::Pegged };
@@ -322,13 +323,16 @@ struct Rig {
 
 /// Raises a mast with its sails, and ties it to the rails.
 fn mast(a: &mut Assembly, g: &Rig, on: usize, ties: &[(V3, usize)], wood: Mat) -> usize {
-    let r = max(g.high * 0.011, 0.045);
+    let r = max(g.high * 0.0095, 0.045);
     let top = g.deck + g.high;
     let id = a.fix(Kind::Column, "mast", wood, Form::Pole(p3(g.x, 0.0, g.foot), p3(g.x, 0.0, top), r * 1.2, r * 0.6), How::Fitted, &[on]);
     for t in ties.iter() {
         a.fix(Kind::Railing, "stay", Mat::Rug, rod(p3(g.x, 0.0, top - r * 2.0), t.0, max(r * 0.16, 0.012)), How::Lashed, &[id, t.1]);
     }
-    let y = r * 0.62;
+    let y = r * 0.55;
+    // A mast grows thinner upwards, and a spar lies against it at its own height.
+    let near = |z: f64| r * lerp(1.2, 0.6, limit((z - g.foot) / (top - g.foot), 0.0, 1.0));
+    let was = a.parts.len();
     let cloth = Mat::Linen;
     match g.kind {
         0 => {
@@ -338,7 +342,7 @@ fn mast(a: &mut Assembly, g: &Rig, on: usize, ties: &[(V3, usize)], wood: Mat) -
                 let tall = g.high * 0.8 / g.tiers as f64;
                 let head = z + tall * 0.92;
                 let w = g.wide * (1.0 - 0.17 * t as f64);
-                let x = g.x + r * 1.1 + y;
+                let x = g.x + near(head) + y;
                 let yard = a.fix(Kind::Beam, "yard", wood, rod(p3(x, w / 2.0, head), p3(x, -w / 2.0, head), y), How::Lashed, &[id]);
                 let s = sail(p3(x, -w * 0.47, head), p3(x, w * 0.47, head), p3(x + w * 0.05, w * 0.5, z), p3(x + w * 0.05, -w * 0.5, z), p3(w * 0.17, 0.0, 0.0));
                 a.fix(Kind::Roof, "sail", cloth, s, How::Hung, &[yard]);
@@ -347,7 +351,7 @@ fn mast(a: &mut Assembly, g: &Rig, on: usize, ties: &[(V3, usize)], wood: Mat) -
         }
         1 => {
             // One long yard that slants, and a sail with three corners.
-            let (l, side) = (g.wide * 1.25, r + y);
+            let (l, side) = (g.wide * 1.25, near(g.deck + g.high * 0.6) + y * 0.85);
             let (p, q) = (p3(g.x + l * 0.42, side, g.deck + g.high * 0.12), p3(g.x - l * 0.5, side, g.deck + g.high * 1.18));
             let yard = a.fix(Kind::Beam, "yard", wood, Form::Pole(p, q, y, y * 0.7), How::Lashed, &[id]);
             let clew = p3(g.x - l * 0.46, side, g.deck + g.high * 0.13);
@@ -365,8 +369,10 @@ fn mast(a: &mut Assembly, g: &Rig, on: usize, ties: &[(V3, usize)], wood: Mat) -
         3 => {
             // Battens keep the sail flat, and it folds like a fan.
             let l = g.wide * 1.1;
-            let side = r + y;
-            let edge = |t: f64| (p3(g.x + l * 0.22, side, g.deck + g.high * lerp(0.1, 0.8, t)), p3(g.x - l * lerp(0.78, 0.6, t), side, g.deck + g.high * lerp(0.1, 1.0, t)));
+            let edge = |t: f64| {
+                let side = near(g.deck + g.high * lerp(0.1, 0.85, t)) + y * 0.6;
+                (p3(g.x + l * 0.22, side, g.deck + g.high * lerp(0.1, 0.8, t)), p3(g.x - l * lerp(0.78, 0.6, t), side, g.deck + g.high * lerp(0.1, 1.0, t)))
+            };
             let mut near = Vec::new();
             for k in 0..6 {
                 let (p, q) = edge(k as f64 / 5.0);
@@ -386,7 +392,7 @@ fn mast(a: &mut Assembly, g: &Rig, on: usize, ties: &[(V3, usize)], wood: Mat) -
         _ => {
             // Two spars that meet at the bow, with the sail between them.
             let l = g.wide * 1.3;
-            let side = r + y;
+            let side = near(g.deck + g.high * 0.72) + y * 0.75;
             let tack = p3(g.x + l * 0.36, side, g.deck + g.high * 0.06);
             let (p, q) = (p3(g.x - l * 0.22, side, g.deck + g.high * 1.12), p3(g.x - l * 0.72, side, g.deck + g.high * 0.5));
             let up = a.fix(Kind::Beam, "upper spar", wood, Form::Pole(tack, p, y, y * 0.6), How::Lashed, &[id]);
@@ -394,24 +400,37 @@ fn mast(a: &mut Assembly, g: &Rig, on: usize, ties: &[(V3, usize)], wood: Mat) -
             a.fix(Kind::Roof, "sail", cloth, sail(tack, p, q, tack, p3(0.0, l * 0.1, 0.0)), How::Lashed, &[up, low]);
         }
     }
+    // Sailcloth is two millimetres thick, and is drawn thicker.
+    for q in a.parts[was..].iter_mut() {
+        if q.name == "sail" {
+            q.solid = 0.17;
+        }
+    }
     id
 }
 
 /// Stone, or coal and water, low in the hull until it sits and stands well.
 fn ballast(a: &mut Assembly, h: &Lines, keel: usize, want: f64, metal: bool) {
-    a.stage(if metal { "Fill the bottom" } else { "Load ballast" }, "Weight low in the hull keeps it upright. Without it the first strong wind would roll the ship over.");
+    a.stage(if metal { "Lay iron in the bottom" } else { "Load ballast" }, "Weight low in the hull keeps it upright. Without it the first strong wind would roll the ship over.");
     let mut round = 0;
     let mut goal = want;
-    while round < 6 {
+    // In iron ships it goes before and behind the engine.
+    let (places, long) = if metal { ([0.17, 0.6, 0.78], 0.13) } else { ([0.31, 0.47, 0.63], 0.16) };
+    let mut on = [keel; 3];
+    while round < 8 {
         let (w, c) = a.balance();
         let need = h.under(goal * h.d).0 * 1025.0 - w;
         let mut added = 0.0;
         if need > 20.0 {
             for i in 0..3 {
-                let s = 0.36 + 0.1 * i as f64;
-                let size = p3(h.l * 0.095, h.b * 0.3, h.d * 0.1);
+                let s = places[i];
+                // As wide as the hull is at the bottom of this layer.
+                let v = 0.1 * round as f64 + 0.02;
+                let wide = min(h.at(s - long / 2.0, v, 1.0).y, h.at(s + long / 2.0, v, 1.0).y) * 1.9;
+                let size = p3(h.l * long, wide, h.d * 0.1);
                 let p = h.at(s, 0.0, 1.0);
-                let id = a.fix(Kind::Footing, if metal { "coal and water" } else { "ballast" }, if metal { Mat::DarkMetal } else { Mat::Stone }, Form::Block(p3(p.x, 0.0, p.z + round as f64 * size.z), size, 0.0), How::Rests, &[if round == 0 { keel } else { a.parts.len() - 3 }]);
+                let id = a.fix(Kind::Footing, if metal { "iron ballast" } else { "ballast" }, if metal { Mat::DarkMetal } else { Mat::Stone }, Form::Block(p3(p.x, 0.0, p.z + round as f64 * size.z), size, 0.0), How::Rests, &[on[i]]);
+                on[i] = id;
                 let full = a.weight(id);
                 let share = min(need / 3.0 / full, if metal { 0.45 } else { 0.8 });
                 a.parts[id].solid = share;
@@ -433,12 +452,13 @@ fn ballast(a: &mut Assembly, h: &Lines, keel: usize, want: f64, metal: bool) {
     }
 }
 
-fn afloat(m: &mut Model, a: &mut Assembly, h: &Lines) {
+/// `more` is what a float out to one side adds to the righting.
+fn afloat(m: &mut Model, a: &mut Assembly, h: &Lines, more: f64) {
     let (w, c) = a.balance();
     let t = h.settle(w / 1025.0);
     let (v, kb, right) = h.under(t);
     a.draught = Some(t);
-    float_facts(m, t, (h.d - t) / h.d, kb + right / max(v, 1e-9) - c.z);
+    float_facts(m, t, (h.d - t) / h.d, kb + (right + more) / max(v, 1e-9) - c.z);
 }
 
 fn float_facts(m: &mut Model, draught: f64, free: f64, gm: f64) {
@@ -572,7 +592,8 @@ fn dugout(m: &mut Model, a: &mut Assembly, p: &Vec<usize>, l: f64, rng: &mut Rng
     a.stage("Lash on the outrigger", "A small log out to one side makes a narrow boat hard to tip over.");
     let out = l * 0.3;
     let rf = 0.11;
-    let float = p3(0.0, out, h.d * 0.35);
+    // The log lies half in the water, so either way the boat leans, it pushes back.
+    let float = p3(0.0, out, h.settle(a.weight(body) * 1.8 / 1025.0));
     let mut booms = Vec::new();
     for s in [0.33, 0.68] {
         let q = h.at(s, 1.0, 1.0);
@@ -595,14 +616,15 @@ fn dugout(m: &mut Model, a: &mut Assembly, p: &Vec<usize>, l: f64, rng: &mut Rng
         a.fix(Kind::Furniture, "paddle blade", Mat::Timber, block(q.x + 0.66, y, q.z + 0.025, 0.4, 0.15, 0.02), How::Fitted, &[pole]);
     }
     let _ = rng;
-    ballast(a, &h, body, 0.4, false);
-    afloat(m, a, &h);
+    let (w, _) = a.balance();
+    let half_in = size_of(h.settle(w / 1025.0) - float.z) < rf * 0.8;
+    afloat(m, a, &h, if half_in { l * 0.68 * 2.0 * rf * out * out } else { 0.0 });
 }
 
 fn timber(m: &mut Model, a: &mut Assembly, p: &Vec<usize>, l: f64, rng: &mut Rng) {
     let kind = p[0];
     let (galley, frigate, boat) = (kind == 3, kind == 5, kind == 2);
-    let ratio = if galley { 0.2 } else if frigate { 0.27 } else if boat { 0.31 } else { 0.32 };
+    let ratio = if galley { 0.2 } else if frigate { 0.3 } else if boat { 0.31 } else { 0.32 };
     let b = l * ratio * rng.range(0.95, 1.06);
     let d = b * if galley { 0.55 } else if boat { 0.46 } else { 0.62 };
     let bow = p[2];
@@ -652,7 +674,7 @@ fn timber(m: &mut Model, a: &mut Assembly, p: &Vec<usize>, l: f64, rng: &mut Rng
         let w = min(e.y, f.y) * 1.86;
         let z = min(e.z, f.z) - 0.02;
         let cabin = a.fix(Kind::Wall, "stern cabin", wood, block((e.x + f.x) / 2.0, 0.0, z, f.x - e.x, w, up), How::Nailed, &[u.deck[2], u.deck[3]]);
-        a.hollow(cabin, 0.12);
+        a.hollow(cabin, 0.08);
         a.fix(Kind::Slab, "quarterdeck", Mat::FloorWood, block((e.x + f.x) / 2.0, 0.0, z + up, (f.x - e.x) * 1.04, w * 1.05, y.thick * 1.4), How::Nailed, &[cabin]);
         let n = 4;
         for i in 0..n {
@@ -676,7 +698,7 @@ fn timber(m: &mut Model, a: &mut Assembly, p: &Vec<usize>, l: f64, rng: &mut Rng
                 let k = h.at(s, 1.0, side);
                 let (cx, cy) = (q.x, q.y - side * 0.75);
                 let cart = a.fix(Kind::Furniture, "gun cart", Mat::DarkTimber, block(cx, cy, q.z, 0.5, 1.0, 0.36), How::Rests, &[if side > 0.0 { u.deck[5] } else { u.deck[0] }]);
-                a.fix(Kind::Ornament, "gun", if frigate { Mat::DarkMetal } else { Mat::Bronze }, Form::Pole(p3(cx, cy - side * 0.4, q.z + 0.46), p3(cx, k.y + side * 0.55, q.z + 0.5), 0.16, 0.1), How::Fitted, &[cart]);
+                a.fix(Kind::Ornament, "gun", if frigate { Mat::DarkMetal } else { Mat::Bronze }, Form::Pole(p3(cx, cy - side * 0.4, q.z + 0.46), p3(cx, k.y + side * 0.55, q.z + 0.5), 0.13, 0.08), How::Fitted, &[cart]);
             }
         }
     }
@@ -690,7 +712,7 @@ fn timber(m: &mut Model, a: &mut Assembly, p: &Vec<usize>, l: f64, rng: &mut Rng
         _ => "Square sails catch the most wind from behind. Many of them are easier to handle than one great one.",
     });
     let masts: Vec<(f64, f64)> = if boat || galley { vec![(0.58, 1.0)] } else if frigate { vec![(0.77, 0.9), (0.52, 1.0), (0.3, 0.76)] } else { vec![(0.72, 0.85), (0.47, 1.0), (0.24, 0.62)] };
-    let tall = l * if boat { 0.95 } else if galley { 0.62 } else { 0.92 };
+    let tall = l * if boat { 0.95 } else if galley { 0.62 } else { 0.84 };
     for (i, (s, k)) in masts.iter().enumerate() {
         let foot = h.at(*s, 0.0, 1.0);
         let deck = if boat { h.rail(*s) } else { h.at(*s, y.deck, 1.0).z };
@@ -719,11 +741,12 @@ fn timber(m: &mut Model, a: &mut Assembly, p: &Vec<usize>, l: f64, rng: &mut Rng
         let stay = a.fix(Kind::Railing, "forestay", Mat::Rug, rod(end, head, 0.018), How::Lashed, &[sprit, fore]);
         let along = |t: f64| add(end, mul(sub(head, end), t));
         let clew = p3(lerp(end.x, x, 0.86), 0.12, h.rail(s) + l * 0.045);
-        a.fix(Kind::Roof, "jib", Mat::Linen, sail(along(0.06), along(0.86), clew, clew, p3(0.0, l * 0.035, 0.0)), How::Hung, &[stay]);
+        let jib = a.fix(Kind::Roof, "jib", Mat::Linen, sail(along(0.06), along(0.86), clew, clew, p3(0.0, l * 0.035, 0.0)), How::Hung, &[stay]);
+        a.hollow(jib, 0.17);
     }
     let _ = u.ribs.len();
     ballast(a, &h, u.keel, if boat { 0.36 } else { 0.46 }, false);
-    afloat(m, a, &h);
+    afloat(m, a, &h, 0.0);
 }
 
 fn iron(m: &mut Model, a: &mut Assembly, p: &Vec<usize>, l: f64, rng: &mut Rng) {
@@ -802,6 +825,7 @@ fn iron(m: &mut Model, a: &mut Assembly, p: &Vec<usize>, l: f64, rng: &mut Rng) 
         let f = a.fix(Kind::Column, "funnel", if war { Mat::Steel } else { Mat::ClayTile }, Form::Pole(p3(x, 0.0, foot), p3(x - 0.3, 0.0, foot + b * 0.95), r, r * 0.92), How::Riveted, &[to]);
         a.hollow(f, 0.03);
         a.fix(Kind::Ornament, "funnel top", Mat::DarkMetal, Form::Pole(p3(x - 0.3, 0.0, foot + b * 0.95), p3(x - 0.34, 0.0, foot + b * 1.08), r * 1.05, r * 1.05), How::Riveted, &[f]);
+        a.hollow(f + 1, 0.03);
         a.smoke.push((p3(x - 0.34, 0.0, foot + b * 1.1), 1.0));
     }
     let mx = if cargo { hx } else { hx + l * 0.07 };
@@ -814,6 +838,7 @@ fn iron(m: &mut Model, a: &mut Assembly, p: &Vec<usize>, l: f64, rng: &mut Rng) 
             let q = h.at(s, y.deck, 1.0);
             let r = min(q.y * 0.62, b * 0.3);
             let ring = a.fix(Kind::Footing, "turret ring", Mat::DarkMetal, Form::Turned(p3(q.x, 0.0, q.z - 0.02), vec![(0.0, 0.0), (r * 0.85, 0.0), (r * 0.85, 0.5), (0.0, 0.5)], 20), How::Riveted, &[u.deck[2], u.deck[3]]);
+            a.hollow(ring, 0.15);
             let from = a.parts.len();
             let tur = a.fix(Kind::Wall, "turret", Mat::Steel, Form::Turned(p3(q.x, 0.0, q.z + 0.46), vec![(0.0, 0.0), (r, 0.0), (r * 0.94, 1.5), (0.0, 1.7)], 20), How::Turns, &[ring]);
             a.hollow(tur, 0.14);
@@ -863,7 +888,7 @@ fn iron(m: &mut Model, a: &mut Assembly, p: &Vec<usize>, l: f64, rng: &mut Rng) 
         a.fix(Kind::Slab, "hatch", Mat::Timber, block(q.x + l * 0.05, 0.0, q.z - 0.02, l * 0.07, b * 0.34, 0.4), How::Rests, &[u.deck[2], u.deck[3]]);
     }
     ballast(a, &h, u.keel, if war { 0.6 } else { 0.5 }, true);
-    afloat(m, a, &h);
+    afloat(m, a, &h, 0.0);
 }
 
 /// The lowest deckhouse.

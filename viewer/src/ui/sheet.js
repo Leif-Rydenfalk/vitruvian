@@ -10,6 +10,7 @@ const TOOLS = [
   ['fuse', '#t-fuse', 'f'],
   ['rules', '#t-rules', 'r'],
   ['inside', '#t-inside', 'i'],
+  ['making', '#t-making', 'm'],
   ['export', '#t-export', 'e'],
 ]
 const KEYS = [
@@ -17,6 +18,7 @@ const KEYS = [
   ['F', 'Merge: the books of rules, and what is joined to it'],
   ['R', 'Rules: how they merged, what you ask for, what was measured'],
   ['I', 'Look inside: walk, section, plan, light'],
+  ['M', 'Making: the steps, the parts and what joins them'],
   ['E', 'Export'],
   ['S', 'Surprise me, keeping every lock'],
   ['N', 'The next seed'],
@@ -247,7 +249,7 @@ export function initSheet(app) {
     if (e.key === 'ArrowLeft' && !app.stage.walk) return goBack()
     if (e.key === 'ArrowRight' && !app.stage.walk) return goForward()
     const tool = TOOLS.find(t => t[2] === k)
-    if (tool) {
+    if (tool && !$(tool[1]).hidden) {
       e.preventDefault()
       show(tool[0])
     }
@@ -260,6 +262,7 @@ export function initSheet(app) {
     draw,
     fly,
     show,
+    close: name => open === name && shut(),
     busy(what) {
       document.body.classList.toggle('busy', !!what)
       $('#work').hidden = !what

@@ -77,6 +77,7 @@ const calls = {
   ifc: () => core.ifc(),
   plan: storey => core.plan(storey),
   living: () => core.living(),
+  made: () => core.made(),
   file: kind => core.file(kind),
 }
 onmessage = async ({ data: [id, name, args] }) => {
