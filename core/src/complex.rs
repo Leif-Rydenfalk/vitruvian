@@ -1226,17 +1226,37 @@ fn plan(size: f64, floors: usize, d: &Dials, rng: &mut Rng) -> Plan {
     // The more levels, the less each needs to hold.
     // Never less than a hall for slides with a ring of rooms around it, and
     // not more in all than one house can bring out of its doors.
-    let area = size * size * min(4200.0 * f64::powf(2.0, rng.range(0.0, 1.6)), 64000.0 / count as f64);
+    let area = size * size * min(4600.0 * f64::powf(2.0, rng.range(0.0, 1.6)), 64000.0 / count as f64);
     let area = d.get("level.area", area);
-    let mut base = outline(rng);
-    let mut sum = 0.0;
-    for j in 0..120 {
-        for i in 0..120 {
-            if base.inside(p2((i as f64 / 119.0 - 0.5) * 6.8, (j as f64 / 119.0 - 0.5) * 6.8)) > 0.0 {
-                sum += 6.8 * 6.8 / (119.0 * 119.0);
+    let measure = |b: &Shape| {
+        let (mut sum, mut deep) = (0.0, 0.0);
+        for j in 0..120 {
+            for i in 0..120 {
+                let v = b.inside(p2((i as f64 / 119.0 - 0.5) * 6.8, (j as f64 / 119.0 - 0.5) * 6.8));
+                if v > 0.0 {
+                    sum += 6.8 * 6.8 / (119.0 * 119.0);
+                    deep = max(deep, v);
+                }
             }
         }
+        (sum, deep)
+    };
+    // Somewhere it has to be wide enough for the great hall and the rooms
+    // round it, however long its arms are.
+    let mut base = outline(rng);
+    let mut sum = measure(&base);
+    for _ in 0..30 {
+        if sum.1 / root(max(sum.0, 0.01)) > 0.36 {
+            break;
+        }
+        let b = outline(rng);
+        let v = measure(&b);
+        if v.1 / root(max(v.0, 0.01)) > sum.1 / root(max(sum.0, 0.01)) {
+            base = b;
+            sum = v;
+        }
     }
+    let sum = sum.0;
     base.size = root(area / max(sum, 0.2));
     // How it changes on the way up.
     let way = rng.below(6);
@@ -1333,7 +1353,7 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
     // flume has nine metres of radius, and there are the flume itself, the
     // masts and a second line beside it. In a small house it is half of it.
     let most = grid.iter().fold(0.0, |v: f64, p| max(v, pl.levels[0].out.inside(*p)));
-    let great = min(d.get("hall.wide", min(22.0, 0.66 * most)), 0.8 * most);
+    let great = min(d.get("hall.wide", min(25.0, 0.74 * most)), 0.8 * most);
     for go in 0..160 {
         if pl.holes.len() >= want {
             break;
@@ -2269,9 +2289,9 @@ fn stand(m: &mut Model, name: &str, at: V3, to: V2) {
 }
 
 /// Builds the whole of it. `floors` is 0 where the dice may choose.
-pub fn build(m: &mut Model, size: f64, floors: usize, d: &Dials, rng: &mut Rng) -> f64 {
-    let mut pl = plan(size, floors, d, rng);
-    let bay = d.get("post.apart", rng.range(7.0, 9.6));
+pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng) -> f64 {
+    let mut pl = plan(size, floors, set, rng);
+    let bay = set.get("post.apart", rng.range(7.0, 9.6));
     let lean = if rng.chance(0.5) && !pl.cores.is_empty() { pl.cores[0].turn } else { rng.range(0.0, PI / 2.0) };
     // Each level is divided until everybody is near enough to a stair. Where
     // no plan will do it, there is one stair more and all is done again.
@@ -2290,7 +2310,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, d: &Dials, rng: &mut Rng) 
             let mut best: Option<(f64, (Net, Vec<Vec<(i32, i32)>>), Vec<(Vec<V2>, f64)>, Vec<(V2, f64)>, f64, f64, Vec<V2>)> = None;
             for _ in 0..5 {
                 tried += 1;
-                furnish(&mut pl, k, d, rng);
+                furnish(&mut pl, k, set, rng);
                 let net = divide(&pl, k, &feet, rng);
                 let l = &pl.levels[k];
                 let bad = net.0.far.0 + 40.0 * net.0.lost as f64;
@@ -2397,6 +2417,8 @@ pub fn build(m: &mut Model, size: f64, floors: usize, d: &Dials, rng: &mut Rng) 
         Coaster, Dropout, Lightline, Speed, Spiral, Zerog, Saucer, Constrictor, Wide, Capsule,
     ];
     let mut had = vec![0usize; kinds.len()];
+    // What did not fit here is tried less often.
+    let mut bad = vec![0usize; kinds.len()];
     let mut starts: Vec<(usize, V2, f64)> = Vec::new();
     let mut said: Vec<String> = Vec::new();
     let mut all: Vec<flume::Ride> = Vec::new();
@@ -2516,7 +2538,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, d: &Dials, rng: &mut Rng) 
         let mut docks: Vec<crate::weave::Dock> = Vec::new();
         let mut used = vec![false; from.len()];
         let land = |p: V2, r: f64| pl.floor_in(i, p) > 1.3 + r;
-        let most = if through { d.get("slide.through", 3.0) as usize } else if d.asked("slide.most") { d.get("slide.most", 0.0) as usize } else { d.get("slide.most", slides::few(4 + (deep * deep / 34.0) as usize, 20) as f64); slides::few(4 + (deep * deep / 34.0) as usize, 20) };
+        let most = if through { set.get("slide.through", 3.0) as usize } else if set.asked("slide.most") { set.get("slide.most", 0.0) as usize } else { set.get("slide.most", slides::few(4 + (deep * deep / 34.0) as usize, 20) as f64); slides::few(4 + (deep * deep / 34.0) as usize, 20) };
         // Where a slide could come out: a straight run in, and floor before it.
         let places = |claim: &Claim, rng: &mut Rng| {
             let mut v: Vec<(V2, f64)> = Vec::new();
@@ -2552,7 +2574,31 @@ pub fn build(m: &mut Model, size: f64, floors: usize, d: &Dials, rng: &mut Rng) 
             // Most start along the rail rather than straight out from it, as
             // a line that leaves sideways needs half the room for its first
             // turn.
-            let lean = if rng.chance(0.75) { rng.range(0.45, 0.95) * if rng.chance(0.5) { 1.0 } else { -1.0 } } else { rng.range(-0.35, 0.35) };
+            // Where it leans to is where the air is free the longest.
+            let ahead = |a: f64| {
+                let mut u = 1.5;
+                while u < 16.0 {
+                    let q = p3(rim.x + (2.7 + u) * cos(a), rim.y + (2.7 + u) * sin(a), z + 0.2 - u * 0.1);
+                    if !claim.free(q, 1.5, 1) {
+                        break;
+                    }
+                    u += 1.0;
+                }
+                u
+            };
+            let mut lean = 0.0;
+            let mut far = 0.0;
+            for _ in 0..9 {
+                let a = rng.range(-1.05, 1.05);
+                let u = ahead(*head + a) + rng.range(0.0, 3.0);
+                if u > far {
+                    far = u;
+                    lean = a;
+                }
+            }
+            if ahead(*head + lean) < 7.0 {
+                continue;
+            }
             let head = &(*head + lean);
             let p = p3(rim.x + 2.7 * cos(*head), rim.y + 2.7 * sin(*head), z + 0.22);
             let mut can: Vec<(f64, usize)> = Vec::new();
@@ -2560,14 +2606,14 @@ pub fn build(m: &mut Model, size: f64, floors: usize, d: &Dials, rng: &mut Rng) 
                 let y = flume::kindly(*f);
                 if drop - 0.9 >= y.fall.0 * 0.85 && drop - 0.9 <= y.fall.1 * if y.slope_top > 0.25 { 1.6 } else { 3.6 } {
                     let great = matches!(*f, Funnel | Loop | Boomerang | Bowl | Halfpipe | Tantrum | Dropout);
-                    let like = d.get(match *f {
+                    let like = set.get(match *f {
                         Tube | Snake | Lightline | Constrictor | Spiral => "slide.tube",
                         Raft | Tube2 | Wide | Coaster | Zerog => "slide.raft",
                         Funnel | Bowl | Halfpipe | Boomerang | Tantrum | Saucer => "slide.great",
                         Loop | Dropout | Capsule | Speed => "slide.loop",
                         _ => "slide.open",
                     }, 0.0);
-                    can.push((had[q] as f64 * 9.0 - like * 4.0 - if great { 3.0 } else { 0.0 } + rng.range(0.0, 7.0), q));
+                    can.push((had[q] as f64 * 9.0 + bad[q] as f64 * 2.5 - like * 4.0 - if great { 3.0 } else { 0.0 } + rng.range(0.0, 7.0), q));
                 }
             }
             can.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
@@ -2591,6 +2637,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, d: &Dials, rng: &mut Rng) 
                 let (got, lost) = flume::design(&ask, &claim, who, rng, 60);
                 let Some(r) = got else {
                     misses[0] += 1;
+                    bad[*q] += 1;
                     if notes.len() < 40 && matches!(kinds[*q], Tube | Body | Tube2 | Bowl | Saucer | Constrictor) {
                         let line: Vec<String> = (0..8).map(|i| {
                             let u = i as f64 * 2.0;
@@ -2731,7 +2778,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, d: &Dials, rng: &mut Rng) 
             }
             s
         };
-        let share = d.get("water.share", 100.0 * rng.range(0.16, 0.36)) / 100.0;
+        let share = set.get("water.share", 100.0 * rng.range(0.16, 0.36)) / 100.0;
         let mut wet = 0.0;
         for _ in 0..40 {
             if wet > share * hall {
@@ -2761,8 +2808,8 @@ pub fn build(m: &mut Model, size: f64, floors: usize, d: &Dials, rng: &mut Rng) 
             a.sort = [Sort::Disc, Sort::Disc, Sort::Pill, Sort::Poly, Sort::Star][rng.below(5)];
             a.a = if a.sort == Sort::Pill { 0.5 } else { 1.0 };
             a.b = if a.sort == Sort::Star { 0.7 } else { 0.5 };
-            a.wave = d.get("water.round", rng.range(0.3, 1.0));
-            let deep = if h.b == 0 || pl.levels[h.b - 1].h > 5.4 { d.get("water.deep", [0.4, 0.45, 0.9, 1.2][rng.below(4)]) } else { min(d.get("water.deep", 0.4), 0.45) };
+            a.wave = set.get("water.round", rng.range(0.3, 1.0));
+            let deep = if h.b == 0 || pl.levels[h.b - 1].h > 5.4 { set.get("water.deep", [0.4, 0.45, 0.9, 1.2][rng.below(4)]) } else { min(set.get("water.deep", 0.4), 0.45) };
             pools.push(Water { hole: i, shape: Shape { parts: vec![a], fold: 1, soft: 0.0, size: best.0, at: best.1, turn: rng.range(0.0, TAU) }, deep });
             wet += PI * best.0 * best.0 * 0.75;
         }
@@ -2815,27 +2862,27 @@ pub fn build(m: &mut Model, size: f64, floors: usize, d: &Dials, rng: &mut Rng) 
 
     // ---- floors, walls and what is in the rooms ----------------------------
     let look = Skin {
-        form: d.get("window.form", rng.below(4) as f64) as usize,
-        wide: d.get("window.wide", rng.range(2.2, 8.0)),
-        share: d.get("window.share", rng.range(28.0, 78.0)) / 100.0,
-        round: d.get("window.round", rng.range(1.5, 3.6)),
-        lean: d.get("window.lean", if rng.chance(0.5) { rng.range(-45.0, 45.0) } else { 0.0 }) / 100.0,
-        egg: d.get("window.egg", rng.range(-0.45, 0.45)),
-        wild: d.get("window.wild", rng.range(0.0, 60.0)) / 100.0,
+        form: set.get("window.form", rng.below(4) as f64) as usize,
+        wide: set.get("window.wide", rng.range(2.2, 8.0)),
+        share: set.get("window.share", rng.range(28.0, 78.0)) / 100.0,
+        round: set.get("window.round", rng.range(1.5, 3.6)),
+        lean: set.get("window.lean", if rng.chance(0.5) { rng.range(-45.0, 45.0) } else { 0.0 }) / 100.0,
+        egg: set.get("window.egg", rng.range(-0.45, 0.45)),
+        wild: set.get("window.wild", rng.range(0.0, 60.0)) / 100.0,
         mats: [white, kit[0], kit[1]],
         seed: rng.next() % 9000,
         band: rng.range(5.0, 16.0),
     };
     let brow = Brow {
-        deep: d.get("brow.deep", if rng.chance(0.8) { rng.range(0.6, 2.2) } else { 0.0 }),
-        wave: d.get("brow.wave", rng.range(0.0, 90.0)) / 100.0,
-        green: d.get("brow.green", rng.range(0.0, 70.0)) / 100.0,
+        deep: set.get("brow.deep", if rng.chance(0.8) { rng.range(0.6, 2.2) } else { 0.0 }),
+        wave: set.get("brow.wave", rng.range(0.0, 90.0)) / 100.0,
+        green: set.get("brow.green", rng.range(0.0, 70.0)) / 100.0,
         seed: rng.next() % 9000,
     };
-    let glass_wide = d.get("glass.panel", 1.5);
-    let canopy = d.get("exit.canopy", rng.range(1.4, 3.2));
-    let on_roof = d.get("tree.roof", rng.range(30.0, 90.0)) / 100.0;
-    let tree_high = d.get("tree.high", rng.range(5.0, 10.0));
+    let glass_wide = set.get("glass.panel", 1.5);
+    let canopy = set.get("exit.canopy", rng.range(1.4, 3.2));
+    let on_roof = set.get("tree.roof", rng.range(30.0, 90.0)) / 100.0;
+    let tree_high = set.get("tree.high", rng.range(5.0, 10.0));
     let tree_sort = [0u8, 0, 1, 2][rng.below(4)];
     let mut on_top = 0;
     let leaves = m.leaves;
@@ -3314,7 +3361,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, d: &Dials, rng: &mut Rng) 
                     truss_line(m, &l, 0.0, zr - SLAB, h.truss, t, lk.frame);
                 }
             } else {
-                glass_roof(m, &pl, h, zr, lk.frame, d, rng);
+                glass_roof(m, &pl, h, zr, lk.frame, set, rng);
             }
         }
     }
@@ -3428,7 +3475,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, d: &Dials, rng: &mut Rng) 
     // flat round the house and along it. Further out the hills begin: never
     // steeper than one to two, so that the earth stays where it is.
     let far = half + 90.0;
-    let path_wide = d.get("exit.path", rng.range(2.6, 5.0));
+    let path_wide = set.get("exit.path", rng.range(2.6, 5.0));
     let roads: Vec<(V2, V2)> = pl.levels[0].ways.iter().map(|w| {
         let g = |x: f64, y: f64| out(p2(w.x + x, w.y + y));
         let (gx, gy) = (g(0.5, 0.0) - g(-0.5, 0.0), g(0.0, 0.5) - g(0.0, -0.5));
@@ -3436,7 +3483,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, d: &Dials, rng: &mut Rng) 
         (*w, p2(w.x + gx / l * 200.0, w.y + gy / l * 200.0))
     }).collect();
     let path = |p: V2| roads.iter().fold(4.5 + 5.0 * (noise(p.x / 13.0, p.y / 13.0, seed) - 0.4) - out(p), |v, r| max(v, path_wide / 2.0 - from_line(p, r.0, r.1)));
-    let (high, wide) = (d.get("hill.high", if rng.chance(0.75) { rng.range(3.0, 18.0) } else { 0.0 }), d.get("hill.wide", rng.range(22.0, 48.0)));
+    let (high, wide) = (set.get("hill.high", if rng.chance(0.75) { rng.range(3.0, 18.0) } else { 0.0 }), set.get("hill.wide", rng.range(22.0, 48.0)));
     let high = min(high, wide * 0.55);
     let land = |p: V2| {
         let v = -path(p) - 3.0;
@@ -3454,7 +3501,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, d: &Dials, rng: &mut Rng) 
     if high > 9.0 {
         sheet(m, far, 2.6, Mat::Stone, &|p| min(out(p), min(-path(p), rock(p))), &land, true);
     }
-    let count_of_trees = d.get("tree.count", rng.range(14.0, 60.0)) as usize;
+    let count_of_trees = set.get("tree.count", rng.range(14.0, 60.0)) as usize;
     let mut stood: Vec<V2> = Vec::new();
     m.leaves = slides::few(leaves, 520);
     for _ in 0..if m.bare { 0 } else { count_of_trees * 30 } {
@@ -3484,7 +3531,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, d: &Dials, rng: &mut Rng) 
     m.check("exit.connected", if lost == 0 { 1.0 } else { 0.0 }, 1.0, false);
     let kindsof = times.iter().filter(|t| **t > 0).count();
     let rooms: usize = nets.iter().map(|n| n.0.rooms.iter().filter(|r| !r.niche).count()).sum();
-    m.fact("Set by the rules", d.say());
+    m.fact("Set by the rules", set.say());
     m.fact("Complex", format!("{} levels, {:.0} m high, {:.0} m2 of floor, {} rooms of {} kinds, {} halls through several levels, {} slides on {} masts, {} bridges, {} stairs, {} loose things", count, pl.top(), whole_area, rooms, kindsof, pl.holes.len(), all.len(), props, pl.levels.iter().map(|l| l.bridges.len()).sum::<usize>(), pl.cores.len(), loose));
     m.fact("Halls", said.join("; "));
     m.fact("Rooms", words.join(". "));
