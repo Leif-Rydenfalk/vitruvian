@@ -2259,6 +2259,21 @@ pub fn furnish(m: &mut Model, name: &str, room: &mut Room, rng: &mut Rng) {
     }
 }
 
+/// The furniture and lamps alone, for a room whose walls do not stand square.
+pub fn furniture(m: &mut Model, name: &str, room: &mut Room, rng: &mut Rng) {
+    let mut own = Rng::new(room_seed(name, room, rng.next()));
+    let rng = &mut own;
+    let f = feel(room.look);
+    let (rw, rd) = (room.r[2] - room.r[0], room.r[3] - room.r[1]);
+    if rw * rd < 0.8 || rw < 0.5 || rd < 0.5 {
+        return;
+    }
+    let s = decor::scheme(room.look, name, rw * rd, room.h, room.wealth, rng);
+    let p = decor::purse(m, rw * rd);
+    place(m, name, room, &f, &s, &p, rng);
+    lights(m, name, room, &f, &s, &p, rng);
+}
+
 /// Pictures, hangings, mirrors and aedicules on the walls, above whatever
 /// stands against them. About one piece for every two and a half metres of
 /// inside wall, and none on the wall with the windows.

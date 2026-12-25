@@ -119,3 +119,37 @@ Nobody tidies this file up. New words go at the end.
 > waht are these random ores...
 
 > such a cool start but so fucked
+
+**2026-12-25, in the night and morning, on Vitruvian**
+
+> genearte water slides adn water parks using vitruvian. realistic. crete genrators and ruels for it. entirely realsitic.
+
+> genearte entirely plausible water slides and parks and playgrounds. start with the most baic componetns and ruelsa nd scale up to entire water parks and playparks inside and outside and then do insane scenarios using these rules. still fully realistic. still fulyl plausible. just scaled up. still buildable and realsitic and survivalbe withotu collisions with realistic corridors and parking spaces and rides. every single component rpocedural and new. every signle swing new. every signle wall new.
+
+> try generating and let me explore and walk through a huge inside waterpark to let me spot errors and wierd things in the rules and addition to rules we need to fix it.
+
+> the villa is the most cool and most detailed. we need that detail for all genrateors by having its rules and adtions merged with all others somehow. i want a huge 10000 room villa. the castels need sso much more variety and they are just square and simpel the rooms inside needs to be deep and dymnamic
+
+> ruels for furniture and all kinds of furnitrue too. all kinds of sofas and lamps should be genrated procedurally with billions of variations.
+
+> i mean 10000 room viall should be easy beacsuae yo uhave hte genrator for it. i want to test what if we make no differences or addtions and just crank up the nubmers once the small houses look perfecta nd all features ar e coherent and the rules are in opalce for it to b e coherent and architecturally correct and design correct once we crank it up.
+
+> this is not at all cgood enough for the slides. supports. exits and exti points and a lot more variation not just a simple arc look at real refercnes of water slides and slide parks and build real of them.
+
+> the variation and designs sohuld be in the playground elements themselves and teh swings and the architecture and design of the playground things that you swing on from rules not the surroudnings just.
+
+> fix the ruels based system to allow slides and design adn arhcietcture ofthis magnitued.
+
+> start with water slides and parks tho and build real procedural water parks and slides billions of variations of the slides themeselves with actual ruels and plausible, legal etc
+
+> make it plausible first and then crazy
+
+> i mean just try to recreate famous parks procedrually using ruels. all slides and paths and buildings and interiours. start small then scale up. using rules. the slides and all ofthe variety and sections and all ofthesupports and eveyrthing
+
+> alright what are you doing? thesse are NOT plausible or following real life architcture rules thers so much wrong i cant even count you need to define the ruels and follow them and make the genrator follow them thats your job it looks horrible. we need all of the rules and show me it. work on the same codebase. hundreds of ruels and design covnentions and archietctrue these castles and buildings looks like cartoon not real life! no one would build htis and it wouldnt even stand up it would flal down. we need real engienering and architeture in this. billions of variations.
+
+> i saved tons of references and water parks. replicate and make the procedural genration system for them in vitruvian. billions of varitins and all of the rules which build them. what are rules we carea bout? design ruels and architecture rules. how to mkae osmething heabutiful and different designs have their own rules and we can mnerge these design rules to create osmething new. thats the concept.
+
+Said a little earlier the same morning, added late:
+
+> show me the water parks and slides genration from inside the buildings and let me explore. it must be fully realistic and plausible and valid design and legal and possible to build and engineer using tehse rules.

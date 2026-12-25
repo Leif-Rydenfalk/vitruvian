@@ -1,0 +1,3 @@
+# Pictures drawn on every push to a parti branch. See shots.mjs.
+g1|kind=grown&seed=1&parts=villa*5:3,bridge*4:2,tower*5:30,castle*8:5|0.62|0.3
+r2|kind=grown-palace&seed=3|0|0|0|library

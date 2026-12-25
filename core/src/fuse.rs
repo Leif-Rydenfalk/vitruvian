@@ -1371,7 +1371,7 @@ fn villa(m: &mut Model, st: &planned::Style, h: &home::Home, p: &home::Plans, x:
 /// Types that can be planted on or beside a host.
 pub fn grafts(kind: &str) -> bool {
     match catalogue::entry(kind) {
-        Some(e) => e.group != "Interiors" && ![ "fusion", "composed", "city", "shenzhen", "metropolis", "space-station", "space-elevator", "sky-city", "arcology", "town" ].contains(&e.id),
+        Some(e) => e.group != "Interiors" && ![ "fusion", "composed", "city", "shenzhen", "metropolis", "space-station", "space-elevator", "sky-city", "arcology", "town", "dream-city" ].contains(&e.id),
         None => false,
     }
 }

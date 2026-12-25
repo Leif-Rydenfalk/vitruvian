@@ -460,14 +460,85 @@ pub fn plot(m: &mut Model, modern: bool, rich: f64, sort: u8, rng: &mut Rng) -> 
     let mut way = route(&foot, away(door, 1.1), gate);
     way.insert(0, away(door, 0.1));
     paths.push((way, 0.65 + 0.2 * rich));
+    // Every other front door has a way as well: to a gate of its own if it is
+    // far from the first, and otherwise into the nearest way.
+    let mut more: Vec<V2> = Vec::new();
+    for s in m.spots.clone().iter().filter(|s| s.0 == "side") {
+        let at = away((s.1, s.2), 1.1);
+        let mut near = paths[0].0[0];
+        for (l, _) in paths.iter() {
+            for p in l.iter() {
+                if dist2(*p, at) < dist2(near, at) {
+                    near = *p;
+                }
+            }
+        }
+        let x = limit(at.x, site.west + 3.0, site.east - 3.0);
+        let own = p2(x, site.road(x) + 6.1);
+        let alone = dist2(near, at) > dist2(own, at) * 1.1;
+        let mut l = route(&foot, at, if alone { own } else { near });
+        l.insert(0, away((s.1, s.2), 0.1));
+        if alone {
+            more.push(own);
+        }
+        paths.push((l, 0.7));
+    }
     let mut drive: Vec<V2> = Vec::new();
     let mut gaps = Vec::new();
     if let Some(g) = garage {
         let wheel = effort(2.2, &wall);
-        let gx = limit(g.0.x + rng.range(-1.0, 1.0), site.west + 3.0, site.east - 3.0);
-        let gx = if gx - gate_x < 3.4 && gate_x - gx < 3.4 { gate_x + if gx < gate_x { -3.6 } else { 3.6 } } else { gx };
-        drive = route(&wheel, away(g, 5.4), p2(gx, site.road(gx) + 2.95));
-        drive.insert(0, away(g, 0.0));
+        // A curve that a car can follow: straight out of the garage, and square
+        // on to the street. Of many, the shortest that keeps off the walls,
+        // the front door and tight turns. If none does, the car finds a way.
+        let mut most = 1.0e8;
+        let mut gx = limit(g.0.x + rng.range(-1.0, 1.0), site.west + 3.0, site.east - 3.0);
+        for i in 0..23 {
+            let x = lerp(site.west + 3.0, site.east - 3.0, i as f64 / 22.0);
+            if x - gate_x < 3.4 && gate_x - x < 3.4 {
+                continue;
+            }
+            for (h0, h1) in [(4.0, 4.0), (7.0, 6.0), (11.0, 9.0), (16.0, 12.0)] {
+                let end = p2(x, site.road(x) + 2.95);
+                let (a, b, c, d) = (g.0, away(g, h0), p2(x, end.y + h1), end);
+                let mut line: Vec<V2> = Vec::new();
+                for k in 0..33 {
+                    let t = k as f64 / 32.0;
+                    let s = 1.0 - t;
+                    let (q0, q1, q2, q3) = (s * s * s, 3.0 * s * s * t, 3.0 * s * t * t, t * t * t);
+                    line.push(p2(q0 * a.x + q1 * b.x + q2 * c.x + q3 * d.x, q0 * a.y + q1 * b.y + q2 * c.y + q3 * d.y));
+                }
+                let mut cost = 0.0;
+                for k in 1..33 {
+                    let l = dist2(line[k - 1], line[k]);
+                    cost += l;
+                    if k > 5 {
+                        cost += 60.0 * max(0.0, 1.9 - wall.get(line[k]));
+                    }
+                    if line[k].y > site.south {
+                        cost += 40.0 * max(0.0, 1.8 - edge(line[k]));
+                    }
+                    cost += 30.0 * max(0.0, 2.6 - dist2(line[k], door.0));
+                    if k < 32 {
+                        // How tight the curve is here.
+                        let (u, v) = (p2(line[k].x - line[k - 1].x, line[k].y - line[k - 1].y), p2(line[k + 1].x - line[k].x, line[k + 1].y - line[k].y));
+                        let bend = (u.x * v.y - u.y * v.x) / max(l * dist2(line[k], line[k + 1]), 1e-9);
+                        let bend = if bend < 0.0 { -bend } else { bend } / max(l, 1e-6);
+                        cost += 400.0 * l * max(0.0, bend - 1.0 / 6.4);
+                    }
+                }
+                if cost < most {
+                    most = cost;
+                    drive = line;
+                    gx = x;
+                }
+            }
+        }
+        if most > 160.0 {
+            let x = limit(g.0.x, site.west + 3.0, site.east - 3.0);
+            gx = if x - gate_x < 3.4 && gate_x - x < 3.4 { gate_x + if x < gate_x { -3.6 } else { 3.6 } } else { x };
+            drive = route(&wheel, away(g, 5.4), p2(gx, site.road(gx) + 2.95));
+            drive.insert(0, away(g, 0.0));
+        }
         gaps.push(gx);
     }
     let mut back = p2((x0 + x1) / 2.0, y1);
@@ -580,6 +651,9 @@ pub fn plot(m: &mut Model, modern: bool, rich: f64, sort: u8, rng: &mut Rng) -> 
     let drives = field(&|p, _| if drive.is_empty() { -9.0 } else { 1.65 + 0.5 * smooth((4.0 - dist2(p, drive[0])) / 3.0) - off(&drive, p) });
     let gates = |p: V2| -> f64 {
         let mut d = dist2(p, gate) - 0.95;
+        for g in more.iter() {
+            d = min(d, dist2(p, *g) - 0.95);
+        }
         for g in gaps.iter() {
             d = min(d, dist2(p, p2(*g, site.road(*g) + 6.2)) - 2.1);
         }
@@ -726,6 +800,13 @@ pub fn plot(m: &mut Model, modern: bool, rich: f64, sort: u8, rng: &mut Rng) -> 
                 m.drum(Mat::DarkMetal, p.x, p.y, 0.055, 0.58, 0.6, 10);
             }
         }
+    }
+    if !drive.is_empty() {
+        let mut l = 0.0;
+        for k in 1..drive.len() {
+            l += dist2(drive[k - 1], drive[k]);
+        }
+        m.fact("Drive", format!("{} m from the street to the garage door", l as i64));
     }
     m.fact("Plot", format!("{} m2", ((site.east - site.west) * (site.north - site.south)) as i64));
     street(m, &site, 95.0, &gaps, rng);

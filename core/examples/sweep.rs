@@ -21,8 +21,6 @@ use vitruvian::{catalogue, inspect};
 const KNOWN: &[(&str, &str)] = &[
     ("abbey-mount", "stair.ends"),
     ("apartments", "door.between"),
-    ("apartments", "room.overlap"),
-    ("apartments", "stair.ends"),
     ("art-tower", "door.wall"),
     ("art-town", "door.between"),
     ("art-town", "door.wall"),
@@ -33,14 +31,9 @@ const KNOWN: &[(&str, &str)] = &[
     ("castle-moat", "stair.ends"),
     ("castle-ridge", "stair.ends"),
     ("cathedral", "stair.ends"),
-    ("chateau", "stair.ends"),
-    ("city", "stair.ends"),
     ("city-quarter", "door.between"),
     ("city-quarter", "door.wall"),
     ("city-quarter", "part.stands"),
-    ("city-quarter", "room.inside"),
-    ("city-quarter", "room.overlap"),
-    ("city-quarter", "room.reach"),
     ("city-quarter", "stair.ends"),
     ("composed", "part.stands"),
     ("crag", "door.between"),
@@ -52,11 +45,8 @@ const KNOWN: &[(&str, &str)] = &[
     ("dark-cathedral", "room.overlap"),
     ("dark-cathedral", "stair.ends"),
     ("dark-citadel", "door.between"),
-    ("dark-citadel", "door.wall"),
     ("dark-citadel", "floor.guard"),
     ("dark-citadel", "part.stands"),
-    ("dark-citadel", "room.inside"),
-    ("dark-citadel", "room.overlap"),
     ("estate", "door.wall"),
     ("estate", "room.overlap"),
     ("farmhouse", "door.wall"),
@@ -64,93 +54,51 @@ const KNOWN: &[(&str, &str)] = &[
     ("fort-star", "stair.ends"),
     ("fusion", "door.between"),
     ("fusion", "door.wall"),
-    ("fusion", "floor.guard"),
     ("fusion", "room.inside"),
-    ("fusion", "stair.ends"),
     ("hospital", "door.between"),
-    ("hospital", "room.overlap"),
-    ("hospital", "stair.ends"),
-    ("hotel", "door.between"),
-    ("hotel", "door.wall"),
-    ("hotel", "room.overlap"),
-    ("hotel", "stair.ends"),
     ("house", "door.wall"),
     ("house", "part.stands"),
     ("house", "room.overlap"),
     ("interior", "part.stands"),
     ("interior", "room.inside"),
-    ("interior", "room.reach"),
     ("interior-atrium", "room.inside"),
-    ("interior-atrium", "room.reach"),
     ("interior-chapel", "room.inside"),
     ("interior-concert", "room.inside"),
     ("interior-concert", "stair.ends"),
     ("interior-garden", "room.inside"),
-    ("interior-garden", "room.reach"),
     ("interior-library", "part.stands"),
     ("interior-library", "room.inside"),
-    ("interior-library", "room.reach"),
     ("interior-museum", "room.inside"),
-    ("interior-museum", "room.reach"),
     ("interior-station", "room.inside"),
     ("keep", "stair.ends"),
     ("landmark", "stair.ends"),
     ("luxury", "door.wall"),
-    ("luxury", "room.inside"),
     ("luxury", "room.overlap"),
     ("merged", "door.wall"),
     ("metropolis", "part.stands"),
-    ("mosque-court", "stair.ends"),
     ("new-castle", "door.wall"),
     ("new-castle", "room.inside"),
-    ("office", "door.between"),
-    ("office", "room.overlap"),
-    ("office", "stair.ends"),
     ("palace-hill", "stair.ends"),
-    ("riad", "door.between"),
-    ("riad", "door.wall"),
-    ("riad", "room.reach"),
     ("sails", "stair.ends"),
     ("school", "door.between"),
     ("school", "room.overlap"),
-    ("school", "stair.ends"),
-    ("shenzhen", "stair.ends"),
     ("step-pyramid", "stair.ends"),
     ("student-house", "door.wall"),
     ("student-house", "part.stands"),
-    ("student-house", "room.overlap"),
     ("tomb-garden", "stair.ends"),
     ("tower", "door.wall"),
-    ("tower", "stair.ends"),
     ("tower-box", "door.wall"),
-    ("tower-box", "room.inside"),
-    ("tower-box", "stair.ends"),
     ("tower-diagrid", "door.wall"),
-    ("tower-diagrid", "room.inside"),
-    ("tower-diagrid", "stair.ends"),
     ("tower-homes", "door.wall"),
-    ("tower-homes", "stair.ends"),
     ("tower-joined", "door.wall"),
-    ("tower-joined", "room.inside"),
-    ("tower-joined", "room.overlap"),
-    ("tower-joined", "stair.ends"),
     ("tower-organic", "door.wall"),
     ("tower-organic", "floor.guard"),
     ("tower-organic", "room.inside"),
     ("tower-organic", "room.reach"),
-    ("tower-organic", "stair.ends"),
     ("tower-round", "door.wall"),
-    ("tower-round", "room.inside"),
-    ("tower-round", "stair.ends"),
-    ("tower-setback", "door.wall"),
     ("tower-taper", "door.wall"),
-    ("tower-taper", "room.inside"),
-    ("tower-taper", "stair.ends"),
     ("tower-triangle", "door.wall"),
-    ("tower-triangle", "stair.ends"),
     ("tower-twist", "door.wall"),
-    ("tower-twist", "room.inside"),
-    ("tower-twist", "stair.ends"),
     ("village-chinese", "part.stands"),
     ("village-japanese", "part.stands"),
     ("walled-city", "stair.ends"),
@@ -293,6 +241,53 @@ fn main() {
                             say.push_str(&format!("    {} {} storey {} {}: {} ({} {}) at {} {} {}\n",
                                 inspect::severity_word(f.severity), f.id, f.storey, f.place, f.text, inspect::n2(f.size), f.unit,
                                 inspect::n2(f.at.x), inspect::n2(f.at.y), inspect::n2(f.at.z)));
+                        }
+                        // Two findings of a rule do not say whether a fault
+                        // is in one place or in a thousand, so each rule that
+                        // fired more than twice also gets a tally of the
+                        // places its findings name.
+                        let mut tally: Vec<(&'static str, String, usize)> = Vec::new();
+                        for f in found.findings.iter() {
+                            let mut hit = false;
+                            for t in tally.iter_mut() {
+                                if t.0 == f.id && t.1 == f.place {
+                                    t.2 += 1;
+                                    hit = true;
+                                }
+                            }
+                            if !hit {
+                                tally.push((f.id, f.place.clone(), 1));
+                            }
+                        }
+                        tally.sort_by(|a, b| b.2.cmp(&a.2));
+                        for t in shown.iter() {
+                            if t.1 < 3 {
+                                continue;
+                            }
+                            let mut line = format!("    where {} ({}):", t.0, t.1);
+                            let mut n = 0;
+                            for p in tally.iter() {
+                                if p.0 != t.0 || n >= 5 {
+                                    continue;
+                                }
+                                line.push_str(&format!(" {} x{},", p.1, p.2));
+                                n += 1;
+                            }
+                            say.push_str(&format!("{}\n", line));
+                        }
+                        // The sweep is about the inspector, but a build
+                        // that breaks a rule of its own should say so in the
+                        // same place, with the room the worst way out is
+                        // measured from.
+                        for c in m.checks.iter() {
+                            if c.failed > 0 {
+                                say.push_str(&format!("    rule {} breaks {} of {}, worst {}\n", c.rule, c.failed, c.tested, inspect::n2(c.worst)));
+                            }
+                        }
+                        for f in m.facts.iter() {
+                            if f.0 == "Longest way out" {
+                                say.push_str(&format!("    longest way out: {}\n", f.1));
+                            }
                         }
                         for note in found.notes.iter() {
                             say.push_str(&format!("    note: {}\n", note));

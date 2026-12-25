@@ -25,7 +25,22 @@ const one = async ([name, hash]) => {
       document.head.insertAdjacentHTML('beforeend', '<style>body *{visibility:hidden}canvas{visibility:visible}</style>')
       s.renderer.setPixelRatio(1); s.renderer.setSize(W, H, false); s.composer.setPixelRatio(1); s.composer.setSize(W, H)
       s.camera.aspect = W / H; s.camera.updateProjectionMatrix()
-      if (!s.walk) {
+      // A city says where its camera stands, so that the picture is taken
+      // from the same kind of place as the photograph beside it.
+      const eye = s.model.facts.find(f => f[0] === 'Camera')?.[1].split(',').map(Number)
+      if (eye) {
+        s.home()
+        const [x, y, z, tx, ty, tz, wide] = eye
+        if (z > 20) {
+          // From the air: the eye keeps its distance, so the near plane may
+          // stay far back and the picture stays clean.
+          s.camera.fov = wide; s.camera.near = Math.max(1, z / 300); s.camera.updateProjectionMatrix()
+          s.camera.position.set(x, z, -y)
+          s.controls.target.set(tx, tz, -ty)
+          s.controls.update(); s.moved()
+        } else s.gaze(...eye)
+      }
+      if (!eye && !s.walk) {
         // As a photographer would stand: near, and low.
         s.home()
         const [near, up] = lens

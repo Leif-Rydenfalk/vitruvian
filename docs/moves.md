@@ -1490,6 +1490,171 @@ Each comes in 10 frame materials and 5 metals.
 4. At a lake (`lake-site`)
 5. In a city block (`city-site`)
 
+## Dream cities: 66 moves, 708,750,000 designs
+
+**Land**
+
+1. A steep hill (`cone-hill`)
+2. A long ridge (`long-ridge`)
+3. The face of a cliff (`cliff-face`)
+4. A pillar of rock (`sea-pillar`)
+5. A cleft between two mountains (`rock-gorge`)
+6. An island in a ring of islands (`ring-isle`)
+
+**Tiers**
+
+1. Rings (`round-tiers`)
+2. Crescents against one back (`crescent-tiers`)
+3. Petals (`petal-tiers`)
+4. Broken shards (`shard-tiers`)
+5. Squares with bastions (`bastion-tiers`)
+6. Ovals that turn on each other (`drift-tiers`)
+
+**Way up**
+
+1. One great stair on the axis (`axis-stair`)
+2. Stairs along the walls, to and fro (`wall-stairs`)
+3. A way that winds round the hill (`winding-way`)
+4. Pairs of stairs that meet (`horseshoe-stairs`)
+5. Stairs on arches, from side to side (`flying-stairs`)
+
+**Crown**
+
+1. A great dome among lesser domes (`great-dome-crown`)
+2. A wood of spires (`spire-crown`)
+3. A keep in three steps (`stepped-crown`)
+4. A round temple (`round-temple-crown`)
+5. A gate to the sky (`gate-crown`)
+6. Two towers and a bridge (`twin-crown`)
+7. One tall light (`beacon-crown`)
+
+**Made of**
+
+1. White stone, pointed arches (`white-pointed`)
+2. White stone, round domes (`white-domed`)
+3. Marble and gold, with columns (`marble-order`)
+4. Cut from the rock it stands on (`rock-cut`)
+5. Black stone on ice (`dark-ice`)
+6. Honey stone and copper green (`honey-stone-city`)
+
+**Water**
+
+1. One cascade from tier to tier (`one-cascade`)
+2. Two cascades (`twin-cascades`)
+3. Broad veils of water (`veil-falls`)
+4. A chain of round pools (`stair-pools`)
+5. Many thin spouts from the walls (`wall-spouts`)
+6. No falling water (`dry-tiers`)
+
+**Edges**
+
+1. Balustrades over tall arches (`arch-edge`)
+2. Giant colonnades along the drop (`giant-order-edge`)
+3. Round balconies over the drop (`round-balconies`)
+4. Battlements and buttresses (`battle-edge`)
+5. Gardens that hang over the edge (`hanging-edge`)
+
+**Towers**
+
+1. One tower at each turn of the wall (`corner-watch`)
+2. Towers in pairs (`tower-pairs`)
+3. A wood of slim towers (`tower-wood`)
+4. Towers that grow towards the crown (`rising-towers`)
+5. A few giants (`few-giants`)
+
+**On the tiers**
+
+1. Domed pavilions (`pavilion-quarter`)
+2. Palaces (`palace-quarter`)
+3. Gardens with kiosks (`garden-quarter`)
+4. Temples (`temple-quarter`)
+5. Of every sort (`mixed-quarter`)
+
+**Gate**
+
+1. Two towers and an arch (`gate-towers`)
+2. A colossal door between guards (`colossal-door`)
+3. A triple arch (`triumph-arch`)
+4. A round gate (`ring-gate`)
+5. A gate under spires (`spired-gate`)
+
+**Below**
+
+1. A lake (`lake-below`)
+2. The sea (`sea-below`)
+3. Clouds (`clouds-below`)
+4. A wood (`wood-below`)
+5. Ice and black water (`ice-below`)
+
+**Sky**
+
+1. A clear day (`clear-noon`)
+2. Low golden sun (`gold-hour`)
+3. Dusk (`late-glow`)
+4. Moonlight (`star-night`)
+5. Mist (`morning-fog`)
+
+## Cave lounges: 35 moves, 128,000 designs
+
+**Cave**
+
+1. A round chamber (`bowl-cave`)
+2. A long chamber (`deep-cave`)
+3. A wide chamber (`wide-cave`)
+4. A chamber that bends (`bean-cave`)
+
+**Mouth**
+
+1. A round mouth (`round-mouth`)
+2. A tall arch (`arch-mouth`)
+3. A broad low mouth (`low-mouth`)
+4. A mouth with a pillar of rock (`pillar-mouth`)
+5. A mouth half closed with glass (`glass-mouth`)
+
+**Seats**
+
+1. A sunken ring of seats (`ring-seat`)
+2. A sunken half moon (`moon-seat`)
+3. A sunken square (`square-seat`)
+4. Seats round a sunken fire (`fire-seat`)
+5. Low sofas face to face (`two-sofas`)
+
+**Side**
+
+1. A stair to a ledge of books (`ledge-stair`)
+2. Lit niches cut in the rock (`lit-niches`)
+3. A hearth in the rock (`hearth-side`)
+4. Pictures under lamps (`picture-side`)
+5. A long bar (`bar-side`)
+
+**Floor**
+
+1. Red plaster (`red-floor`)
+2. Dark slate (`dark-slate-floor`)
+3. Worn flagstones (`worn-flags`)
+4. Dark planks (`plank-floor`)
+
+**Roof**
+
+1. Unbroken rock (`whole-roof`)
+2. Rock with an eye to the sky (`eye-roof`)
+3. Rock with hanging stone (`stone-teeth`)
+4. Rock with small lamps (`lamp-roof`)
+
+**View**
+
+1. A city across the water (`city-view`)
+2. The sea and cliffs (`open-sea`)
+3. Mountains over a lake (`peak-view`)
+4. Islands (`isle-view`)
+
+**Light**
+
+1. Dusk (`dusk-cave`)
+2. Moonlight (`moon-cave`)
+3. Day (`day-cave`)
+4. Low sun (`low-sun-cave`)
+
 ## City quarters: 79 moves, 5,334,336,000 designs
 
 **Block outline**
@@ -1606,6 +1771,190 @@ Each comes in 10 frame materials and 5 metals.
 4. A bowling alley and a sports bar (`bowling-anchor`)
 5. A branch library over the mall (`library-anchor`)
 6. A food hall round the upper void (`food-hall`)
+
+## Real cities: 26 moves, 5,376 designs
+
+**City**
+
+1. Stockholm, Gamla stan (`stockholm-gamla-stan`)
+2. Stockholm, the inner city (`stockholm-inner`)
+3. Umea after the fire (`umea`)
+4. Paris, Haussmann (`paris-haussmann`)
+5. Barcelona, the Eixample (`barcelona-eixample`)
+6. Amsterdam, the canal belt (`amsterdam-canals`)
+7. New York, the Manhattan grid (`new-york-grid`)
+
+**Part**
+
+1. A quarter of ordinary blocks (`plain-quarter`)
+2. Where the city meets its water (`by-the-water`)
+3. Round a square with a landmark on it (`round-a-square`)
+4. Along the widest street (`along-a-main-street`)
+
+**Seen**
+
+1. From the air, over the roofs (`from-the-air`)
+2. From the pavement, looking along a street (`from-the-street`)
+
+**Age**
+
+1. As first built, to the rule of its day (`as-first-built`)
+2. Raised by a storey, with a new roof (`raised-a-storey`)
+3. Patched: older and lower houses left between (`patched`)
+4. New buildings put in on a few plots (`new-infill`)
+
+**Ground**
+
+1. Level ground (`level-ground`)
+2. Falling to the water (`falls-to-the-water`)
+3. Rising over a ridge (`on-a-ridge`)
+
+**Trade**
+
+1. Homes only, a door to each house (`homes-only`)
+2. Shops below, homes above (`shops-below`)
+3. Workshops with yards behind (`workshops-and-yards`)
+4. Offices and banks, a tall base (`offices-and-banks`)
+
+**Grain**
+
+1. One builder, one height, one colour (`one-builder`)
+2. Plot by plot, each its own (`plot-by-plot`)
+
+## Villa from an idea: 106 moves, 1,254,113,280 designs
+
+**Idea**
+
+1. Long bar (`bar`)
+2. Two bars that slip past each other (`slipped`)
+3. Two wings at a right angle (`ell`)
+4. Three wings (`tee`)
+5. Four wings (`cross`)
+6. Pinwheel (`pinwheel`)
+7. Wings that turn opposite ways (`zee`)
+8. Wings round a garden (`yoo`)
+9. Ring round a court (`ring`)
+10. Hook (`hook`)
+11. Crescent (`crescent`)
+12. S-curve (`ess`)
+13. Boomerang (`boomerang`)
+14. Zigzag (`zigzag`)
+15. Coil (`coil`)
+16. Three wings at open angles (`wye`)
+17. Fan (`fan`)
+18. Splinters (`splinter`)
+19. Comb (`comb`)
+20. Serpent (`serpent`)
+21. Switchback (`switchback`)
+22. Arrow (`arrow`)
+23. Whirl of curved wings (`whirl`)
+24. One long finger (`finger`)
+
+**Second idea**
+
+1. crossed with a bar (`with-bar`)
+2. crossed with slipped bars (`with-slip`)
+3. crossed with a right angle (`with-ell`)
+4. crossed with three wings (`with-tee`)
+5. crossed with four wings (`with-cross`)
+6. crossed with a pinwheel (`with-pinwheel`)
+7. crossed with opposite turns (`with-zee`)
+8. crossed with a garden court (`with-yoo`)
+9. crossed with a ring (`with-ring`)
+10. crossed with a hook (`with-hook`)
+11. crossed with a crescent (`with-crescent`)
+12. crossed with an S-curve (`with-ess`)
+13. crossed with a boomerang (`with-boomerang`)
+14. crossed with a zigzag (`with-zigzag`)
+15. crossed with a coil (`with-coil`)
+16. crossed with open angles (`with-wye`)
+17. crossed with a fan (`with-fan`)
+18. crossed with splinters (`with-splinter`)
+19. crossed with a comb (`with-comb`)
+20. crossed with a serpent (`with-serpent`)
+21. crossed with a switchback (`with-switchback`)
+22. crossed with an arrow (`with-arrow`)
+23. crossed with a whirl (`with-whirl`)
+24. crossed with a finger (`with-finger`)
+
+**Mix**
+
+1. The first idea alone (`pure`)
+2. A touch of the second (`touch`)
+3. Half of each (`half`)
+4. Mostly the second (`mostly`)
+5. One idea on each storey (`apart`)
+
+**Storeys**
+
+1. All on the ground (`one-storey`)
+2. Storey on storey (`stacked`)
+3. Upper wings across the lower (`crossed`)
+4. Upper storey turned (`turned`)
+5. Upper storey slid along (`slid`)
+6. Lifted on columns (`raised`)
+7. Living room at the top (`upside`)
+8. A room above the roofs (`lookout`)
+9. Three storeys, each its own way (`three`)
+
+**Edge**
+
+1. Flush sides (`flush`)
+2. Rooms that step in and out (`staggered`)
+3. Bedrooms in a sawtooth (`sawtooth`)
+4. Pavilions joined by glass (`pavilions`)
+5. Wings that narrow (`telescope`)
+6. One room deep (`slender`)
+7. Rooms on both sides (`deep`)
+8. Broad wings (`broad`)
+
+**Inside**
+
+1. Living room at the end, in the garden (`garden-end`)
+2. Living room by the hall (`hearth-first`)
+3. Kitchen in the middle (`kitchen-heart`)
+4. One great room (`one-space`)
+5. Two living rooms apart (`split-living`)
+6. Through a library (`library-way`)
+7. Dining room in the bend (`long-table`)
+8. A studio of its own (`studio-wing`)
+
+**Roof**
+
+1. Floating plane (`plane`)
+2. Flat behind a parapet (`parapet`)
+3. Meadow roof (`meadow`)
+4. Roof that rises to the garden (`shed`)
+5. Row of north lights (`teeth`)
+6. Butterfly (`butterfly`)
+7. Long ridge (`ridge`)
+8. Wave (`wave`)
+9. Barrel vaults (`barrel`)
+10. Deep canopy (`canopy`)
+11. A peak over each room (`tents`)
+12. Creased plane (`crease`)
+
+**Openings**
+
+1. Open to the garden, shut to the street (`glass-side`)
+2. Glass all round (`all-glass`)
+3. Ribbon windows (`ribbon`)
+4. Tall slots (`slots`)
+5. Few and large windows (`frames`)
+6. Screened glass (`screens`)
+7. Heavy walls, deep openings (`solid`)
+
+**Walls**
+
+1. White render (`white`)
+2. Bare concrete (`board-concrete`)
+3. Timber boards (`larch`)
+4. Brick (`brickwork`)
+5. Stone (`rubble`)
+6. Dark metal (`black`)
+7. Limestone (`travertine`)
+8. Rammed earth (`earth`)
+9. Bronze sheet (`rust`)
 
 ## Examples
 
