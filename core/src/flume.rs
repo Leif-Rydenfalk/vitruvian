@@ -2586,8 +2586,13 @@ impl Masts {
             // The base plate, thick, square, and its four holding-down bolts.
             m.el(Kind::Footing, "base plate");
             let pl = d * 2.1;
-            m.cube(lk.frame, p.at.x - pl * 0.5, p.at.y - pl * 0.5, p.foot + max(proud, 0.0),
+            if claim.exact {
+                // Set in the floor: a round flange nobody stubs a toe on.
+                m.drum(lk.frame, p.at.x, p.at.y, d * 0.85, p.foot - 0.05, p.foot + 0.03, 18);
+            } else {
+                m.cube(lk.frame, p.at.x - pl * 0.5, p.at.y - pl * 0.5, p.foot + max(proud, 0.0),
                    p.at.x + pl * 0.5, p.at.y + pl * 0.5, p.foot + 0.115);
+            }
             if m.lod == 0 {
                 for sx in [-1.0, 1.0] {
                     for sy in [-1.0, 1.0] {
@@ -2606,7 +2611,7 @@ impl Masts {
                 }
             }
             m.el(Kind::Column, "flume mast");
-            m.drum(lk.frame, p.at.x, p.at.y, d * 0.5, p.foot + 0.115, top, if m.lod == 0 { 14 } else { 8 });
+            m.drum(lk.frame, p.at.x, p.at.y, d * 0.5, p.foot + if claim.exact { 0.03 } else { 0.115 }, top, if m.lod == 0 { 14 } else { 8 });
             // A cap on the top of the mast, as every hollow one has.
             m.el(Kind::Column, "mast cap");
             m.drum(lk.frame, p.at.x, p.at.y, d * 0.56, top, top + 0.016, 12);

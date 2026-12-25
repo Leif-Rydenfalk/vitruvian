@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal && rustup default stable && mkdir -p out
       - run: |
-          cargo test --release -p vitruvian 2>&1 | tee out/raw.txt | grep -E "^test |test result|breaks|^error" | cut -c1-200 | tail -80 > out/test.txt || true
+          timeout 420 cargo test --release -p vitruvian -- --test-threads=1 2>&1 | tee out/raw.txt | grep -E "^test |test result|breaks|^error" | cut -c1-200 | tail -80 > out/test.txt || true
           grep -A3 "panicked at" out/raw.txt | cut -c1-400 | head -60 >> out/test.txt || true
           grep -A12 "^error" out/raw.txt | head -80; rm -f out/raw.txt; cat out/test.txt
           cargo run --release -p vitruvian -- rules > out/rules.md 2>/dev/null

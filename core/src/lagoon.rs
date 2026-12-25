@@ -341,7 +341,7 @@ fn shell(m: &mut Model, s: &Hall, floor: &dyn Fn(f64, f64) -> f64, rng: &mut Rng
     // crown is clear, so that the light falls on the water; which of the
     // sides is clear is this hall's own.
     let style = rng.below(3);
-    let end = [Mat::Slate, Mat::ShellWhite, Mat::Lagoon, Mat::Slate][rng.below(4)];
+    let end = [Mat::Glass, Mat::ShellWhite, Mat::Aqua, Mat::Glass, Mat::Lagoon][rng.below(5)];
     let (ta, tb) = (rng.range(0.24, 0.31) * PI, rng.range(0.69, 0.76) * PI);
     let rows = 9;
     let cushion = |m: &mut Model, mat: Mat, put: &dyn Fn(f64, V2) -> V3, t0: f64, t1: f64| {
@@ -961,7 +961,22 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let fl = Floor { net };
     let hall = (ROOM, 0.0, true);
     let zero = |_: &Spot| 0.0;
-    fl.lay(m, Kind::Slab, "deck finish", lk.deck, &[hall, (LAGOON, -rings, false), (RIVER, -0.3, false), (GARDEN, -1.0, false), (PLAY, -2.4, false), (LAND, -1.5, false)], &zero, true);
+    // The promenade follows the river in a second paving, with a line of
+    // colour between it and the open deck, so that the floor shows the way.
+    let walk = rng.range(4.2, 6.4);
+    let prom = match lk.deck {
+        Mat::ClayTile => Mat::Limestone,
+        Mat::Limestone => [Mat::ClayTile, Mat::Timber][rng.below(2)],
+        _ => [Mat::ClayTile, Mat::Timber, Mat::Limestone][rng.below(3)],
+    };
+    let line = [Mat::Mosaic, Mat::Aqua, Mat::Coral, Mat::Lagoon][rng.below(4)];
+    for (name, mat, near, far) in [("promenade deck finish", prom, -0.3, -walk), ("deck finish line", line, -walk, -walk - 0.5), ("deck finish", lk.deck, -walk - 0.5, -1.0e9)] {
+        let mut keep = vec![hall, (LAGOON, -rings, false), (RIVER, near, false), (GARDEN, -1.0, false), (PLAY, -2.4, false), (LAND, -1.5, false)];
+        if far > -1.0e8 {
+            keep.push((RIVER, far, true));
+        }
+        fl.lay(m, Kind::Slab, name, mat, &keep, &zero, true);
+    }
     // Rough, bright tiles wherever feet are wet: round the play pool and
     // round every place a slide comes out.
     let wet_tile = [Mat::Aqua, Mat::Mosaic, Mat::Lagoon, Mat::Citrus][rng.below(4)];
@@ -1552,14 +1567,15 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             }
         }
     }
-    for k in 0..2600 {
+    let mut rest = 0;
+    for k in 0..6000 {
         let q = p2(rng.range(-l2 - a, l2 + 8.0), rng.range(-a, a));
         let r = if huts < 7 && k % 5 == 0 { 3.6 } else { rng.range(1.7, 4.6) };
         let free = min(min(-garden(q.x, q.y) - 1.4 - river_w, -lagoon(q.x, q.y) - rings), min(s.inside(q.x, q.y) - s.h.deep - 1.5, min(-landing(q.x, q.y), -played(q.x, q.y)))) - 2.6;
         if free < r || outs.iter().any(|o| dist2(o.0, q) < r + 5.0) || (q.y < -a * 0.8 && abs(q.x) < wide / 2.0 + 2.0 && s.inside(q.x, q.y) < 9.0 + r) {
             continue;
         }
-        if set.iter().any(|b| dist2(b.0, q) < b.1 + r + 2.4) || plan.iter().any(|t| dist2(t.0, q) < r + 9.0) {
+        if set.iter().any(|b| dist2(b.0, q) < b.1 + r + 1.7) || plan.iter().any(|t| dist2(t.0, q) < r + 9.0) {
             continue;
         }
         let mut clear = true;
@@ -1577,7 +1593,19 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         if huts < 7 && k % 5 == 0 && air > 6.5 {
             slides::hut(m, q, 2.5, 0.0, rng);
             huts += 1;
-        } else if air > 5.5 && (green < 14 || rng.chance(0.5)) {
+        } else if r > 2.6 && rest * 2 < green + 2 {
+            // Sun beds in a ring under one shade, heads to the middle.
+            slides::shade(m, q.x, q.y, 0.0, rng);
+            let n = ((r - 0.2) * 2.3) as usize;
+            for i in 0..n {
+                let t = (i as f64 + 0.5) / n as f64 * TAU + fg;
+                // Feet outward: the bed runs from its foot to its head.
+                let (o, e) = (p2(cos(t), sin(t)), p2(-sin(t), cos(t)));
+                let at = p2(q.x + o.x * (r - 0.1) + e.x * 0.35, q.y + o.y * (r - 0.1) + e.y * 0.35);
+                slides::sun_bed(m, at.x, at.y, 0.0, t + PI * 0.5, rng);
+            }
+            rest += 1;
+        } else if air > 5.5 && (green < 22 || rng.chance(0.5)) {
             slides::oasis(m, q, r, 0.0, min(air - 1.8, 8.5), rng);
             green += 1;
         } else {
@@ -1701,7 +1729,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let kindsof = had.iter().filter(|h| **h > 0).count();
     m.fact("Things", format!("{} things of {} kinds out of {}; not here for want of room: {}", had.iter().sum::<usize>(), kindsof, THINGS.len(),
         THINGS.iter().zip(had.iter()).filter(|(_, h)| **h == 0).map(|(t, _)| t.name).collect::<Vec<_>>().join(", ")));
-    m.fact("On the deck", format!("{} huts, {} green beds", huts, green));
+    m.fact("On the deck", format!("{} huts, {} green beds, {} rings of sun beds", huts, green, rest));
     m.focus = Some([-l2 - a - 4.0, -a - band - 4.0, 0.0, l2 + a + 4.0, a + 4.0, f + 1.0]);
     f + 1.0
 }
