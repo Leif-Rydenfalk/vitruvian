@@ -1581,7 +1581,15 @@ fn doors(m: &Model, bits: &Vec<Bit>, net: &mut Net, p: &mut Pad) {
                     }
                     let over = min(b.hi.x, c.x + hx) - max(b.lo.x, c.x - hx);
                     let deep = min(b.hi.y, c.y + hy) - max(b.lo.y, c.y - hy);
-                    let bite = min(over, deep);
+                    let mut bite = min(over, deep);
+                    // A door in a slanted wall has a slanted floor before it,
+                    // and a thing that stands askew is measured askew.
+                    for (g, w) in WAY.iter().enumerate() {
+                        let half = min(half, 1.0e6);
+                        let reach = half * abs1(wall.x * w.0 + wall.y * w.1) + min(half, 0.75) * abs1(out.x * w.0 + out.y * w.1);
+                        let at = c.x * w.0 + c.y * w.1;
+                        bite = min(bite, min(b.way[g].1, at + reach) - max(b.way[g].0, at - reach));
+                    }
                     if bite > worst {
                         worst = bite;
                         what = got[x];
@@ -1855,7 +1863,9 @@ fn holes(m: &Model, ls: &Vec<Lump>, deck: &Deck, p: &mut Pad) {
         for q in pts.iter() {
             // A third of a metre: a floor finish or a slab may sit that far
             // from the level recorded for the room.
-            if deck.floor_near(q.x, q.y, s.level, 0.35, false, ANY).is_none() {
+            // Ground or water that near is no fall either, and a floor that
+            // rises from this level, as a hill does, is not a hole in it.
+            if deck.floor_near(q.x, q.y, s.level + 1.6, 1.95, true, ANY).is_none() {
                 open += 1;
             }
         }

@@ -35,9 +35,9 @@ c11|kind=within&seed=11|0|0|0|fact:Place 3
 a12|kind=within&seed=12|0|0|0|fact:Place 1
 b12|kind=within&seed=12|0|0|0|fact:Place 2
 c12|kind=within&seed=12|0|0|0|fact:Place 3
-h6|kind=complex&seed=6|0|0|0|fact:Hall 1
-x35|kind=within&seed=6|0|0|0|fact:In the hallway
 s5|kind=within&seed=5|0|0|0|fact:The first hallway
 x34|kind=within&seed=1|0|0|0|fact:In the slideway
 x36|kind=within&seed=2|0|0|0|fact:In the slideway
 x37|kind=within&seed=6|0|0|0|fact:In the slideway
+x38|kind=within&seed=1|0|0|0|fact:In the exit stair
+x39|kind=within&seed=3|0|0|0|fact:In the sunken hall

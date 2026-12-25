@@ -480,10 +480,14 @@ fn bowling(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
         for b in 0..5 {
             ball(m, paint(a, rng), p3(start - 1.25, v - 0.52 + b as f64 * 0.26, 0.66), 0.108, 10);
         }
-        m.cube(Mat::Screen, start + 0.4, v - 0.55, 2.3, start + 0.46, v + 0.55, 2.9);
-        m.bar(Mat::Chrome, p3(start + 0.43, v, 2.9), p3(start + 0.43, v, a.h), 0.04, 0.04);
         m.cube(a.col[2], start - 3.4, v - 1.0, 0.0, start - 2.8, v + 1.0, 0.44);
         m.cube(a.col[2], start - 3.6, v - 1.0, 0.0, start - 3.4, v + 1.0, 0.92);
+    }
+    m.el(Kind::Ornament, "score screens");
+    for i in 0..n.div_ceil(2) {
+        let v = y0 + i as f64 * 2.0 * lane + lane;
+        m.cube(Mat::Screen, start + 0.4, v - 0.55, 2.3, start + 0.46, v + 0.55, 2.9);
+        m.bar(Mat::Chrome, p3(start + 0.43, v, 2.9), p3(start + 0.43, v, a.h), 0.04, 0.04);
     }
     take(t, -a.x, y0, a.x, a.y);
 }
@@ -599,13 +603,14 @@ fn bedroom(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
         m.lathe(Mat::Lamp, tx, ty, &[(0.2 * k, 0.72 * k), (0.11 * k, 0.98 * k)], 18, 0.0, TAU, 1);
         t.push((p2(tx, ty), 0.5 * k));
     }
+    m.el(Kind::Furniture, "books as steps");
     let sx = x0 + l * 0.62;
     let mut high = 0.0;
     let mut i = 0;
     while high < b * 1.1 && i < 9 {
         let e = 0.17;
         let y = y1 - w - 0.1 - (b * 1.1 / e - i as f64) * 0.3;
-        m.cube([Mat::Coral, Mat::Lagoon, Mat::Citrus, Mat::Lime][i % 4], sx - 0.6, y, high, sx + 0.6, y1 - w - 0.02, high + e);
+        m.cube([Mat::Coral, Mat::Lagoon, Mat::Citrus, Mat::Lime][i % 4], sx - 0.6, y, high, sx + 0.6, y1 - w - 0.03 - 0.04 * k, high + e);
         high += e;
         i += 1;
     }
