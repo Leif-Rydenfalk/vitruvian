@@ -4231,7 +4231,6 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, rng: &mut Rng
         return;
     }
     let keep = m.frame;
-    let whole = r;
     let a = k.c[0];
     let l = max(dist2(k.c[0], k.c[1]), 1e-9);
     let dir = p2((k.c[1].x - a.x) / l, (k.c[1].y - a.y) / l);
@@ -4257,7 +4256,14 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, rng: &mut Rng
             _ => (true, r[0], q.y, g.w),
         });
     }
-    if great(k) {
+    let mut worst: f64 = 0.0;
+    for j in 0..4 {
+        let q = to(k.c[j]);
+        let c = [p2(r[0], r[1]), p2(r[2], r[1]), p2(r[2], r[3]), p2(r[0], r[3])][j];
+        worst = max(worst, dist2(q, c));
+    }
+    let tall = great(k);
+    if tall || worst < 0.08 && !k.shaft && !k.tall && k.aisle < 0.01 && k.era < 5 && look != Look::Modern {
         let e = REVEAL;
         let mut air = [false; 4];
         for (s, a) in air.iter_mut().enumerate() {
@@ -4277,7 +4283,8 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, rng: &mut Rng
             name: k.name, r: [r[0] + e, r[1] + if k.mural { 0.02 } else { e }, r[2] - e, r[3] - e],
             z: k.level, h: k.clear - 0.05, doors, air, skin: grand::skin(mood(&p.pick)),
         };
-        if grand::dress(m, &g, rng) {
+        let done = if tall { grand::dress(m, &g, rng) } else { grand::state(m, &g, rng) };
+        if done {
             m.frame = keep;
             return;
         }
@@ -4308,13 +4315,6 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, rng: &mut Rng
         _ => 0.55,
     });
     // Rooms whose corners are square enough get the full treatment.
-    let mut worst: f64 = 0.0;
-    for j in 0..4 {
-        let q = to(k.c[j]);
-        let r = whole;
-        let c = [p2(r[0], r[1]), p2(r[2], r[1]), p2(r[2], r[3]), p2(r[0], r[3])][j];
-        worst = max(worst, dist2(q, c));
-    }
     if worst < 0.08 {
         furnish(m, k.name, &mut room, rng);
     } else {
