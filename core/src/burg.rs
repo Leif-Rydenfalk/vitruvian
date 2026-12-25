@@ -666,6 +666,8 @@ pub struct Plan {
     pub cells: Vec<Cell>,
     pub links: Vec<Link>,
     pub flights: Vec<Flight>,
+    /// Rooms the plan had to give up, because no stair could reach them.
+    pub left: usize,
     /// Segments with a gate through them.
     pub gates: Vec<usize>,
     /// Where the road runs, from the plain to the gate.
@@ -1742,42 +1744,21 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
     // A stair of stone is a space people stand in, and the way out of an
     // upper room is measured through its door into that space, not through
     // the air. Without this the escape route stops dead at the first floor.
-    for fi in 0..flights.len() {
-        let f = flights[fi];
-        if f.sort != 0 || mag(f.face.x) + mag(f.face.y) < 0.1 {
-            continue;
-        }
-        let h = f.r - 0.45;
-        if h < 0.8 {
-            continue;
-        }
-        // Side 2 of the room faces the room the stair serves, so the plan
-        // hangs the door on that side and no ward door is hung by mistake.
-        let u = p2(-f.face.x, -f.face.y);
-        let d = p2(-u.y, u.x);
-        let c = f.at;
-        let corners = [
-            p2(c.x - u.x * f.r + d.x * h, c.y - u.y * f.r + d.y * h),
-            p2(c.x - u.x * f.r - d.x * h, c.y - u.y * f.r - d.y * h),
-            p2(c.x + u.x * f.r - d.x * h, c.y + u.y * f.r - d.y * h),
-            p2(c.x + u.x * f.r + d.x * h, c.y + u.y * f.r + d.y * h),
-        ];
-        // Somewhere on its way the stair passes the level of the open ward,
-        // and there it has a door of its own.
-        let foot = turret_door(&wards, &f).is_some();
-        let mut z = f.from;
-        while z <= f.to + 0.4 {
-            let room = Cell {
-                name: TURRET, c: corners,
-                storey: max(0.0, ((z - low) / hh + 0.35).floor()) as usize, level: z,
-                clear: if z + hh * 0.9 <= f.to + 2.2 { hh * 0.9 } else { 2.15 }, zone: Zone::Pass, light: false,
-                era: f.era, part: 0, owner: NONE, tall: false, mural: false,
-                hole: 0.0, shaft: true, way_out: foot, glass: 0.0, aisle: 0.0,
-            };
-            if free(&cells, &room, hh * 0.9) {
-                cells.push(room);
+    for f in flights.iter() {
+        turret_rooms(&mut cells, f, &wards, low, hh);
+    }
+    // Every group of rooms that no stair serves gets a turret of its own on
+    // the side of the ward, for as long as there is a place for one.
+    for _ in 0..24 {
+        let (_, got) = doors(&cells, &flights, &wards, hh);
+        let mut shut: Vec<usize> = (0..cells.len()).filter(|i| !got[*i] && cells[*i].name != TURRET).collect();
+        shut.sort_by(|a, b| quad_area(&cells[*b].c).partial_cmp(&quad_area(&cells[*a].c)).unwrap_or(std::cmp::Ordering::Equal));
+        match shut.iter().find_map(|i| new_turret(&cells, *i, &flights, &towers, &wards, hh)) {
+            Some(f) => {
+                flights.push(f);
+                turret_rooms(&mut cells, &f, &wards, low, hh);
             }
-            z += hh;
+            None => break,
         }
     }
 
@@ -1785,6 +1766,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
     // Everything has to be reachable. Rooms that no door and no stair can
     // bring anybody to are not built: a castle is not a set of sealed boxes.
     let mut links = Vec::new();
+    let mut left = 0;
     for _ in 0..3 {
         let (l, got) = doors(&cells, &flights, &wards, hh);
         links = l;
@@ -1792,6 +1774,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
             break;
         }
         let keep: Vec<bool> = got.clone();
+        left += cells.iter().enumerate().filter(|(i, c)| !keep[*i] && c.name != TURRET).count();
         let mut out: Vec<Cell> = Vec::new();
         for (i, c) in cells.iter().enumerate() {
             if keep[i] {
@@ -1930,7 +1913,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
     score += 0.004 * cells.len() as f64 * min(ask.wide, 200.0);
 
     Some(Plan {
-        tall: ask.tall, pick: pick.clone(), land, wards, towers, segs, cells, links, flights, gates,
+        tall: ask.tall, pick: pick.clone(), land, wards, towers, segs, cells, links, flights, gates, left,
         road: road_line, eras, hh, score, tried: 0, lost: [0; 8], tests, yard,
     })
 }
@@ -2506,6 +2489,78 @@ fn turret_door(wards: &Vec<Ward>, f: &Flight) -> Option<f64> {
         .map(|w| w.level).fold(None, |a: Option<f64>, l| Some(a.map_or(l, |a| max(a, l))))
 }
 
+/// The rooms of one stair turret, one for every level it passes.
+fn turret_rooms(cells: &mut Vec<Cell>, f: &Flight, wards: &Vec<Ward>, low: f64, hh: f64) {
+    if f.sort != 0 || mag(f.face.x) + mag(f.face.y) < 0.1 {
+        return;
+    }
+    let h = f.r - 0.45;
+    if h < 0.8 {
+        return;
+    }
+    // Side 2 of the room faces the room the stair serves, so the plan
+    // hangs the door on that side and no ward door is hung by mistake.
+    let u = p2(-f.face.x, -f.face.y);
+    let d = p2(-u.y, u.x);
+    let c = f.at;
+    let corners = [
+        p2(c.x - u.x * f.r + d.x * h, c.y - u.y * f.r + d.y * h),
+        p2(c.x - u.x * f.r - d.x * h, c.y - u.y * f.r - d.y * h),
+        p2(c.x + u.x * f.r - d.x * h, c.y + u.y * f.r - d.y * h),
+        p2(c.x + u.x * f.r + d.x * h, c.y + u.y * f.r + d.y * h),
+    ];
+    // Somewhere on its way the stair passes the level of the open ward,
+    // and there it has a door of its own.
+    let foot = turret_door(wards, f).is_some();
+    let mut z = f.from;
+    while z <= f.to + 0.4 {
+        let room = Cell {
+            name: TURRET, c: corners,
+            storey: max(0.0, ((z - low) / hh + 0.35).floor()) as usize, level: z,
+            clear: if z + hh * 0.9 <= f.to + 2.2 { hh * 0.9 } else { 2.15 }, zone: Zone::Pass, light: false,
+            era: f.era, part: 0, owner: NONE, tall: false, mural: false,
+            hole: 0.0, shaft: true, way_out: foot, glass: 0.0, aisle: 0.0,
+        };
+        if free(cells, &room, hh * 0.9) {
+            cells.push(room);
+        }
+        z += hh;
+    }
+}
+
+/// A stair turret for a room that nothing reaches: on a side of it that looks
+/// into the ward, where it cuts into no other room and no tower.
+fn new_turret(cells: &Vec<Cell>, i: usize, flights: &Vec<Flight>, towers: &Vec<Tower>, wards: &Vec<Ward>, hh: f64) -> Option<Flight> {
+    let k = &cells[i];
+    let r = 1.62;
+    for side in [2usize, 1, 3, 0] {
+        let (a, b) = (k.c[side], k.c[(side + 1) % 4]);
+        if dist2(a, b) < 2.4 || across(cells, i, side, hh) != NONE {
+            continue;
+        }
+        let d = way(a, b);
+        let out = p2(d.y, -d.x);
+        for t in [0.5, 0.3, 0.7, 0.15, 0.85] {
+            let seat = p2(lerp(a.x, b.x, t), lerp(a.y, b.y, t));
+            let at = step(seat, out, r);
+            let w = match wards.iter().filter(|w| inside(&w.ring, at) > r * 0.6).max_by(|a, b| a.level.partial_cmp(&b.level).unwrap_or(std::cmp::Ordering::Equal)) {
+                Some(w) => w,
+                None => continue,
+            };
+            // Its levels are the levels of the room and of the ward.
+            let n = max(0.0, ceil((k.level - w.level - 0.35) / hh));
+            let (from, to) = (k.level - n * hh, max(k.level, w.level + 0.35));
+            let taken = cells.iter().enumerate().any(|(j, c)| j != i && c.level < to + 2.0 && c.level + c.clear > from && inside(&c.c.to_vec(), at) > -(r - 0.1))
+                || towers.iter().enumerate().any(|(j, t)| j != k.part && t.top > w.level && dist2(t.at, at) < t.r + r)
+                || flights.iter().any(|f| f.sort == 0 && dist2(f.at, at) < f.r + r + 0.6);
+            if !taken {
+                return Some(Flight { at, r, from, to, sort: 0, era: k.era, mouth: seat, face: out });
+            }
+        }
+    }
+    None
+}
+
 /// Hangs the doors, and says whether every room can be reached from the ward.
 fn doors(cells: &Vec<Cell>, flights: &Vec<Flight>, wards: &Vec<Ward>, hh: f64) -> (Vec<Link>, Vec<bool>) {
     let n = cells.len();
@@ -2888,6 +2943,7 @@ fn measure(m: &mut Model, p: &Plan) {
     let asked = HOUSEHOLD.iter().filter(|h| !(modern && h.0 == "chapel"));
     let have = asked.clone().filter(|h| served(&p.cells, h.1)).count();
     m.check("castle.household", have as f64 / asked.count() as f64, 1.0, false);
+    m.fact("Castle rooms", format!("{} built, {} left out because no stair could reach them", p.cells.iter().filter(|c| c.name != TURRET).count(), p.left));
     m.fact("Tallest tower", format!("{:.0} m above its own ward", tall));
     // The hall: its low end opens off a screens passage, and the buttery, the
     // pantry and the kitchen lie beyond that passage.

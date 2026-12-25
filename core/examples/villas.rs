@@ -43,6 +43,10 @@ fn main() {
                 if !dark.is_empty() && kind.starts_with("castle") {
                     said.push(format!("dark: {}", dark.chars().take(160).collect::<String>()));
                 }
+                let halls: Vec<String> = m.spaces.iter().filter(|s| ["great hall", "throne room", "chapel"].contains(&s.name.as_str())).map(|s| format!("{} {:.0} m2 {:.1} m high", s.name, s.area, s.height)).collect();
+                if kind.starts_with("castle") {
+                    said.push(format!("rooms: {}; {}", fact_of(&m, "Castle rooms"), halls.join("; ")));
+                }
                 let shut = fact_of(&m, "Rooms with no way out");
                 if !shut.is_empty() {
                     said.push(format!("shut: {}", shut.chars().take(260).collect::<String>()));
