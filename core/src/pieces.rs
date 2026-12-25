@@ -56,6 +56,9 @@ pub fn cushion(m: &mut Model, mat: Mat, a: V3, b: V3, r: f64, crown: f64, bend: 
         let k = max(1.0 - u * u / hu / hu, 0.0) * max(1.0 - v * v / hv / hv, 0.0);
         bend(add(c, add(add(q, mul(unit(sub(p, q)), r)), mul(n, crown * root(k)))))
     };
+    let o = bend(c);
+    let e0 = 0.01;
+    let mirrored = dot(cross(sub(bend(add(c, p3(e0, 0.0, 0.0))), o), sub(bend(add(c, p3(0.0, e0, 0.0))), o)), sub(bend(add(c, p3(0.0, 0.0, e0))), o)) < 0.0;
     for f in 0..6 {
         let (gu, gv) = match f { 0 | 1 => (&cx, &cz), 2 | 3 => (&cy, &cz), _ => (&cx, &cy) };
         let e = r * 0.05 + 1e-4;
@@ -69,8 +72,14 @@ pub fn cushion(m: &mut Model, mat: Mat, a: V3, b: V3, r: f64, crown: f64, bend: 
         for i in 0..gv.len() - 1 {
             for j in 0..gu.len() - 1 {
                 let (p, q, s, t) = (all[i][j], all[i][j + 1], all[i + 1][j + 1], all[i + 1][j]);
-                m.tri_n(mat, p.0, q.0, s.0, p.1, q.1, s.1);
-                m.tri_n(mat, p.0, s.0, t.0, p.1, s.1, t.1);
+                if mirrored {
+                    let n = |v: V3| mul(v, -1.0);
+                    m.tri_n(mat, p.0, s.0, q.0, n(p.1), n(s.1), n(q.1));
+                    m.tri_n(mat, p.0, t.0, s.0, n(p.1), n(t.1), n(s.1));
+                } else {
+                    m.tri_n(mat, p.0, q.0, s.0, p.1, q.1, s.1);
+                    m.tri_n(mat, p.0, s.0, t.0, p.1, s.1, t.1);
+                }
             }
         }
     }
@@ -429,12 +438,13 @@ pub fn game_chair(m: &mut Model, trim: Mat) {
 /// same in all four quarters, as on a loom, and new for every seed.
 pub fn persian(m: &mut Model, w: f64, d: f64, rng: &mut Rng) {
     m.el(Kind::Furniture, "knotted rug");
-    let k = max(0.034, max(w, d) / 120.0);
+    let k = max(0.022, max(w, d) / 170.0);
     let (nx, ny) = ((w / k / 2.0) as i64, (d / k / 2.0) as i64);
     let grounds = [(Mat::WoolRed, Mat::WoolNavy, Mat::WoolCream), (Mat::WoolNavy, Mat::WoolRed, Mat::WoolCream), (Mat::WoolCream, Mat::WoolRed, Mat::WoolNavy), (Mat::WoolRed, Mat::Olive, Mat::WoolCream)];
     let (ground, second, light) = grounds[rng.below(4)];
     let (seed, lobes, rings) = (rng.next(), 4.0 * (1 + rng.below(3)) as f64, rng.range(3.0, 6.0));
-    let band = 4 + rng.below(4) as i64;
+    let band = 7 + 2 * rng.below(4) as i64;
+    let (lat, kind) = (9 + 2 * rng.below(3) as i64, rng.below(3));
     let pick = |i: i64, j: i64| -> Mat {
         let (i, j) = (if i < 0 { -1 - i } else { i }, if j < 0 { -1 - j } else { j });
         let e = (nx - 1 - i).min(ny - 1 - j);
@@ -460,8 +470,15 @@ pub fn persian(m: &mut Model, w: f64, d: f64, rng: &mut Rng) {
         let shape = |u: f64, v: f64| root(u * u + v * v) * (1.0 + 0.09 * cos(lobes * angle(v, u)));
         let r = shape(u, v);
         let q = shape(1.02 - u, 1.02 - v);
-        let strew = noise(i as f64 * 0.61, j as f64 * 0.61, seed);
-        let bloom = |a: Mat, b: Mat, c: Mat| if strew > 0.8 { a } else if strew > 0.7 { b } else { c };
+        // Flowers stand in rows, every other row moved half a step.
+        let row = j / lat;
+        let (p, q0) = ((i + (row % 2) * (lat / 2)) % lat - lat / 2, j % lat - lat / 2);
+        let (o, s) = (p.abs().max(q0.abs()), p.abs() + q0.abs());
+        let bloom = |a: Mat, b: Mat, c: Mat| match kind {
+            0 => if s == 0 { b } else if s <= 2 { a } else if s == 4 && p != 0 && q0 != 0 { b } else { c },
+            1 => if o == 0 { a } else if o == 1 { b } else if o == 2 && p.abs() != q0.abs() { a } else { c },
+            _ => if s <= 1 { a } else if o <= 3 && p.abs() == q0.abs() { b } else if s == 3 && (p == 0 || q0 == 0) { a } else { c },
+        };
         if r < 0.52 {
             let t = r / 0.52 * rings;
             return if t > rings - 0.36 { light } else if t.floor() as i64 % 2 == 0 { bloom(light, ground, second) } else { bloom(second, light, ground) };
@@ -705,14 +722,23 @@ pub fn arc_lamp(m: &mut Model, h: f64, out: f64) {
 fn blade(m: &mut Model, a: V3, out: V3, l: f64, w: f64, droop: f64) {
     let side = unit(cross(out, p3(0.0, 0.0, 1.0)));
     let q = |t: f64| add(a, add(mul(out, l * t), p3(0.0, 0.0, -droop * l * t * t)));
-    let shape = [(0.0, 0.05), (0.25, 0.8), (0.55, 1.0), (0.82, 0.62), (1.0, 0.0)];
-    for i in 0..4 {
-        let ((t0, w0), (t1, w1)) = (shape[i], shape[i + 1]);
-        let (p, r) = (q(t0), q(t1));
+    let n = if l > 0.18 { 7 } else { 3 };
+    let half = |t: f64| w * (0.05 + sin(PI * root(t)) * 0.95) * if t > 0.999 { 0.0 } else { 1.0 };
+    let edge = |t: f64, s: f64| { let k = half(t); add(q(t), add(mul(side, s * k), p3(0.0, 0.0, k * 0.32 + 0.05 * w * sin(t * 14.0 + s)))) };
+    let up = |t: f64, s: f64| { let d = sub(q(min(t + 0.05, 1.0)), q(max(t - 0.05, 0.0))); let a = unit(cross(add(mul(side, 1.0), p3(0.0, 0.0, 0.32 * s)), d)); if a.z < 0.0 { mul(a, -1.0) } else { a } };
+    for i in 0..n {
+        let (t0, t1) = (i as f64 / n as f64, (i + 1) as f64 / n as f64);
         for s in [-1.0, 1.0] {
-            let (u, v) = (add(p, add(mul(side, s * w * w0), p3(0.0, 0.0, w * w0 * 0.35))), add(r, add(mul(side, s * w * w1), p3(0.0, 0.0, w * w1 * 0.35))));
-            m.tri(Mat::PlantLeaf, p, u, v);
-            if i < 3 { m.tri(Mat::PlantLeaf, p, v, r) } else { m.tri(Mat::PlantLeaf, p, u, r) }
+            let (a, b, c, d) = (q(t0), edge(t0, s), edge(t1, s), q(t1));
+            let (na, nb) = (up(t0, s), up(t1, s));
+            // Seen from above, both halves turn the same way.
+            if s > 0.0 {
+                m.tri_n(Mat::PlantLeaf, a, c, b, na, nb, na);
+                m.tri_n(Mat::PlantLeaf, a, d, c, na, nb, nb);
+            } else {
+                m.tri_n(Mat::PlantLeaf, a, b, c, na, na, nb);
+                m.tri_n(Mat::PlantLeaf, a, c, d, na, nb, nb);
+            }
         }
     }
 }

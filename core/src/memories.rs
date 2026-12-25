@@ -330,7 +330,7 @@ pub fn office(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
         let z = if fallen { 0.17 } else { a.h - rng.range(0.24, 0.6) };
         m.el(Kind::Ornament, "balloon");
         let c = [Mat::Citrus, Mat::Lagoon, Mat::Blossom, Mat::Coral, Mat::Aqua, Mat::Violet][rng.below(6)];
-        m.lathe(c, x, y, &[(0.0, z - 0.19), (0.05, z - 0.165), (0.125, z - 0.06), (0.152, z + 0.04), (0.12, z + 0.13), (0.055, z + 0.172), (0.0, z + 0.18)], 18, 0.0, TAU, 1);
+        m.lathe(c, x, y, &(0..=14).map(|i| { let e = PI * i as f64 / 14.0; (0.152 * sin(e) * (1.0 - 0.16 * cos(e)), z + 0.18 - 0.185 * (1.0 + cos(e)) * (1.0 + 0.0 * e)) }).collect::<Vec<_>>(), 24, 0.0, TAU, 1);
         if !fallen { let (e, l) = (rng.range(-0.1, 0.1), rng.range(0.6, 1.1)); m.limb(Mat::Linen, p3(x, y, z - 0.19), p3(x + e, y, z - 0.19 - l), 0.0016, 0.0016, 3); }
     }
 }

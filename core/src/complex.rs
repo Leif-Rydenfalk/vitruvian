@@ -2283,7 +2283,7 @@ fn draw_core(m: &mut Model, pl: &Plan, c: &Core, k: usize, col: Mat) {
     m.frame = Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 };
 }
 
-fn stand(m: &mut Model, name: &str, at: V3, to: V2) {
+pub fn stand(m: &mut Model, name: &str, at: V3, to: V2) {
     let a = angle(at.x - to.x, to.y - at.y) * 180.0 / PI;
     m.fact(name, format!("{:.2} {:.2} {:.2} {:.1}", at.x, at.y, at.z, a));
 }
