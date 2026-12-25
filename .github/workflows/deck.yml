@@ -16,4 +16,4 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 24 }
-      - run: node deck/test.mjs 2
+      - run: node deck/test.mjs 4

@@ -1,7 +1,7 @@
 // node deck/test.mjs: every form and every trade is drawn from many seeds and measured. Nothing is compared with a stored picture
 import assert from 'node:assert/strict';
 import { ship, fabric, LINES, area, SKELETONS, FITS, BOOKS, merge, dice } from './index.js';
-let plans = 0, rooms = 0, faults = 0, broke = 0, walls = 0, lines = 0, fed = 0, cut = 0; const shapes = new Set(), t0 = Date.now(), SEEDS = Number(process.argv[2]) || 1;
+const broken = []; let plans = 0, rooms = 0, faults = 0, broke = 0, walls = 0, lines = 0, fed = 0, cut = 0; const shapes = new Set(), t0 = Date.now(), SEEDS = Number(process.argv[2]) || 1;
 // how a plan is built: every side has a wall, every line has real points, and a need is fed exactly when a way of shared walls leads to a source
 function built(s, name) {
   const near = (a, b) => a[0] < b[2] + 0.1 && b[0] < a[2] + 0.1 && a[1] < b[3] + 0.1 && b[1] < a[3] + 0.1, C = s.cells, box = C.map(c => { const X = c.p.filter((_, i) => i % 2 === 0), Y = c.p.filter((_, i) => i % 2); return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; });
@@ -17,9 +17,9 @@ for (const trade in FITS) for (const form of new Set(FITS[trade])) for (let seed
   assert(s.cells.length > 2, name + ': has parts');
   for (const c of s.cells) { assert(simple(c.p), name + ': ' + c.kind + ' has a clean outline'); assert(Math.abs(area(c.p)) > 0.05, name + ': ' + c.kind + ' has a floor'); }
   assert.deepEqual(ship({ seed, trade, form }).cells, s.cells, name + ': the same seed gives the same plan');
-  plans++; rooms += s.cells.length; faults += s.faults.length; broke += s.facts.broke; if (seed === 1) built(s, name); shapes.add(JSON.stringify(s.cells.map(c => c.p.map(v => Math.round(v)))));
+  plans++; rooms += s.cells.length; faults += s.faults.length; if (s.faults.length) broken.push(name + ': ' + s.faults.join(', ')); broke += s.facts.broke; if (seed === 1) built(s, name); shapes.add(JSON.stringify(s.cells.map(c => c.p.map(v => Math.round(v)))));
 }
-assert.equal(faults, 0, 'every plan keeps its rules'); assert.equal(broke, 0, 'no try stops with an error'); assert(lines > 0 && fed > 0, 'lines were laid');
+assert.deepEqual(broken, [], 'every plan keeps its rules'); assert.equal(broke, 0, 'no try stops with an error'); assert(lines > 0 && fed > 0, 'lines were laid');
 assert.equal(shapes.size, plans, 'no two plans are alike');
 for (const f in SKELETONS) assert(Object.values(FITS).flat().includes(f), f + ' is used by a trade');
 { const m = merge({ halo: 1, lance: 1 }, dice(5), 0); for (const k in m) { const a = BOOKS.halo[k], b = BOOKS.lance[k]; assert(m[k] >= Math.min(a, b) - 1e-9 && m[k] <= Math.max(a, b) + 1e-9, k + ' meets in between'); } }
