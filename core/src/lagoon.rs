@@ -1356,7 +1356,10 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
 
     // ---- what stands on it ---------------------------------------------------
     // Bridges into the garden.
-    let mut busy: Vec<(V2, f64)> = outs.iter().map(|o| (o.0, 4.2)).collect();
+    // Every door of the hall, to the street and to the changing rooms, keeps
+    // the floor before it free.
+    let ways: Vec<V2> = outs.iter().map(|o| o.0).chain(m.doors.iter().map(|d| d.at).filter(|p| p.y > -a - 1.5)).collect();
+    let mut busy: Vec<(V2, f64)> = ways.iter().map(|o| (*o, 4.2)).collect();
     // Where a visitor stands to look stays clear.
     let on = |t: f64, more: f64| p2(c1.x + (shore(t) + more) * cos(t), c1.y + (shore(t) + more) * sin(t));
     let eyes = vec![on(PI * 0.80, 10.0), p2(deck_x + 1.0, a * 0.12), on(PI * 1.2, 2.0), p2(-l2 - a * 0.1, a * 0.32)];
@@ -1772,7 +1775,7 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
         let q = p2(rng.range(-l2 - a, l2 + 8.0), rng.range(-a, a));
         let r = if huts < 7 && k % 5 == 0 { 3.6 } else { rng.range(1.7, 4.6) };
         let free = min(min(-garden(q.x, q.y) - 1.4 - river_w, -lagoon(q.x, q.y) - rings), min(s.inside(q.x, q.y) - s.h.deep - 1.5, min(-landing(q.x, q.y), -played(q.x, q.y)))) - 2.6;
-        if free < r || outs.iter().any(|o| dist2(o.0, q) < r + 5.0) || (q.y < -a * 0.8 && abs(q.x) < wide / 2.0 + 2.0 && s.inside(q.x, q.y) < 9.0 + r) {
+        if free < r || ways.iter().any(|o| dist2(*o, q) < r + 5.0) || (q.y < -a * 0.8 && abs(q.x) < wide / 2.0 + 2.0 && s.inside(q.x, q.y) < 9.0 + r) {
             continue;
         }
         if set.iter().any(|b| dist2(b.0, q) < b.1 + r + 1.7) || plan.iter().any(|t| dist2(t.0, q) < r + 9.0) {
@@ -1803,7 +1806,7 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
                 let t = (i as f64 + 0.5) / n as f64 * TAU + fg;
                 // Feet outward: the bed runs from its foot to its head.
                 let (o, e) = (p2(cos(t), sin(t)), p2(-sin(t), cos(t)));
-                let at = p2(q.x + o.x * (r - 0.1) + e.x * 0.35, q.y + o.y * (r - 0.1) + e.y * 0.35);
+                let at = p2(q.x + o.x * (r - 0.1) - e.x * 0.36, q.y + o.y * (r - 0.1) - e.y * 0.36);
                 slides::sun_bed(m, at.x, at.y, 0.0, t + PI * 0.5, rng);
             }
             rest += 1;
@@ -1825,7 +1828,7 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
         let th = &THINGS[i];
         let q = p2(rng.range(-l2 - a, l2 + 8.0), rng.range(-a, a));
         let free = min(min(-garden(q.x, q.y) - 1.4 - river_w, -lagoon(q.x, q.y) - rings), min(s.inside(q.x, q.y) - s.h.deep - 1.5, min(-landing(q.x, q.y), -played(q.x, q.y)))) - 1.8;
-        if free < th.r || outs.iter().any(|o| dist2(o.0, q) < th.r + 4.0) || (q.y < -a * 0.8 && abs(q.x) < wide / 2.0 + 2.0 && s.inside(q.x, q.y) < 9.0 + th.r) {
+        if free < th.r || ways.iter().any(|o| dist2(*o, q) < th.r + 4.0) || (q.y < -a * 0.8 && abs(q.x) < wide / 2.0 + 2.0 && s.inside(q.x, q.y) < 9.0 + th.r) {
             continue;
         }
         if set.iter().any(|b| dist2(b.0, q) < b.1 + th.r + 1.6) || plan.iter().any(|t| dist2(t.0, q) < th.r + 8.0) || !air_over(q, 0.0, th.r + 0.2, max(th.high, 2.4), &claim) {

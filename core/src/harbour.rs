@@ -1072,12 +1072,12 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let (tw, starts) = flume::tower(m, at, PI, 2, 3.36, 1.25, false, &lk, &mut claim, 5, rng);
     let (from, _) = starts[starts.len() - 1];
     let mut tried = 0;
-    for (k, fam) in [flume::Family::Tube, flume::Family::Tube, flume::Family::Body, flume::Family::Body].iter().enumerate() {
+    for (k, fam) in [flume::Family::Tube, flume::Family::Tube, flume::Family::Body, flume::Family::Body, flume::Family::Tube, flume::Family::Body, flume::Family::Tube, flume::Family::Body, flume::Family::Tube, flume::Family::Body].iter().enumerate() {
         let ask = flume::Ask {
             land: None,
             family: *fam,
             from,
-            head: rng.range(-0.7, 0.7),
+            head: rng.range(-0.7, 0.7) * (1.0 + k as f64 * 0.12),
             ground: 0.0,
             room: 400.0,
             hold: 5.0,
@@ -1093,7 +1093,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
                 break;
             }
         }
-        if k == 3 {
+        if k == 9 {
             m.fact("Slide", format!("no line was found in {} tries: {}", tried, t.losses()));
         }
     }
@@ -1176,7 +1176,13 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         for (from, w, n) in [(y0, h.metal / nm as f64, nm), (h.yr(), wg, ng)] {
             let every = max(2.0, 2.0 * (4.5 / w / 2.0).floor()) as usize;
             for k in (every..n).step_by(every) {
-                let y = from + k as f64 * w;
+                let mut y = from + k as f64 * w;
+                // Beside the door and not in it.
+                let door = h.yr() + u;
+                let clear = wg + h.wind[0].2 / 2.0 + 0.12;
+                if (y - door) * (y - door) < clear * clear {
+                    y = if y < door { door - clear } else { door + clear };
+                }
                 if n as f64 * w + from - y < 1.0 {
                     continue;
                 }
@@ -1224,6 +1230,16 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         let l = along(p, q);
         m.block(Mat::Whitewash, &l, 0.0, l.l, -0.1, 0.1, 3.3, 3.95);
         m.block(Mat::Slate, &l, -0.05, l.l + 0.05, -0.14, 0.14, 3.95, 4.0);
+    }
+
+    // The rooms are a little shorter than the hall: a piece of wall closes
+    // each end.
+    m.el(Kind::Wall, "end of the rooms");
+    for e in [-1.0, 1.0] {
+        let (p, q) = (p2(e * hx, y0), p2(e * (hx - 0.4), y0 - 0.1));
+        let l = along(p, q);
+        m.block(Mat::Whitewash, &l, 0.0, l.l, -0.08, 0.08, -0.3, 3.4);
+        m.line(1, p, q, 0.16);
     }
 
     // The hall as a room, and its ways out.
