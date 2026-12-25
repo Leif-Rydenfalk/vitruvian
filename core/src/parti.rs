@@ -618,7 +618,7 @@ fn doors(cells: &Vec<Cell>, edges: &Vec<Edge>) -> Option<Vec<Gate>> {
             out.push(Gate { edge: k, w: min(dist2(e.p, e.q) - 0.24, 1.8), open: true });
         }
     }
-    for round in 0..4 {
+    for _ in 0..4 {
         for i in 0..cells.len() {
             if reached[i] || through(cells[i].want.zone) {
                 continue;
@@ -645,8 +645,6 @@ fn doors(cells: &Vec<Cell>, edges: &Vec<Edge>) -> Option<Vec<Gate>> {
                 } else {
                     0.0
                 };
-                // A lost own bath opens from the bedroom that it touches.
-                let s = if s == 0.0 && round > 1 && cells[i].want.name == "en suite" && z == Zone::Private { 2.0 } else { s };
                 if s > 0.0 && s + min(dist2(e.p, e.q), 2.0) * 0.1 > best.0 {
                     best = (s + min(dist2(e.p, e.q), 2.0) * 0.1, k);
                 }

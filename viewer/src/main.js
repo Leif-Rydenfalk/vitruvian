@@ -92,7 +92,7 @@ const like = id => catalogue.examples.find(e => e[0] === id)
 const request = () => Object.fromEntries(Object.entries(spec).filter(([k, v]) => {
   if (!v || k === 'mood') return false
   if (k === 'style') return styled(entry)
-  if (k === 'parts') return entry.group === 'Composed'
+  if (k === 'parts') return ['Composed', 'Grown'].includes(entry.group)
   if (k === 'floors' || k === 'width') return entry[k][0]
   if (k === 'beds' || k === 'baths') return planned(entry)
   if (['shape', 'build', 'climate', 'axis', 'rooms'].includes(k)) return isHouse(entry)

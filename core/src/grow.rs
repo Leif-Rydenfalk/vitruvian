@@ -78,7 +78,7 @@ static KINS: [Kin; 12] = [
         low: &["living room", "dining room", "kitchen diner", "gym", "studio"], high: &["living room", "study", "library", "studio"], great: &["living room", "dining room"], bed: ("main bedroom", "bathroom", 0.6), worth: 0.7,
     },
     Kin {
-        id: "glass", name: "Glass and steel", look: Look::HighTech, wall: Mat::DarkMetal, foot: Mat::Granite, trim: Mat::Steel, sash: Mat::DarkMetal,
+        id: "glass", name: "Glass and steel", look: Look::HighTech, wall: Mat::Titanium, foot: Mat::Granite, trim: Mat::Steel, sash: Mat::DarkMetal,
         win: (3.4, 0.95, 0.35, 2.95, Top::Flat, 2, 1), rib: (0.22, 0.5, 1.6), crown: CROWN,
         low: &["canteen", "gym", "lecture room", "office"], high: &["office", "office", "study room", "canteen", "library"], great: &["library", "gym", "auditorium"], bed: ("sky villa", "bathroom", 0.34), worth: 0.6,
     },
@@ -88,7 +88,7 @@ static KINS: [Kin; 12] = [
         low: &["castle kitchen", "buttery", "workshop", "store"], high: &["solar", "library", "hearth room"], great: &["great hall", "chapel"], bed: ("bedchamber", "garderobe", 0.5), worth: 0.55,
     },
     Kin {
-        id: "palace", name: "Palace", look: Look::Baroque, wall: Mat::Limestone, foot: Mat::Limestone, trim: Mat::Marble, sash: Mat::Whitewash,
+        id: "palace", name: "Palace", look: Look::Baroque, wall: Mat::Limestone, foot: Mat::Limestone, trim: Mat::Marble, sash: Mat::Oak,
         win: (2.4, 0.5, 0.2, 2.75, Top::Round, 2, 4), rib: (0.7, 0.22, 0.0), crown: MANSARD,
         low: &["dining room", "music room", "library", "living room"], high: &["music room", "study", "library", "living room"], great: &["living room", "dining room", "library", "music room"], bed: ("main bedroom", "bathroom", 0.5), worth: 1.0,
     },
@@ -118,7 +118,7 @@ static KINS: [Kin; 12] = [
         low: &["dining room", "library", "office", "gym"], high: &["office", "study", "music room"], great: &["music room", "library", "auditorium"], bed: ("main bedroom", "bathroom", 0.5), worth: 0.85,
     },
     Kin {
-        id: "moor", name: "Moorish", look: Look::Classic, wall: Mat::Whitewash, foot: Mat::Whitewash, trim: Mat::GlazedTile, sash: Mat::DarkTimber,
+        id: "moor", name: "Moorish", look: Look::Classic, wall: Mat::Plaster, foot: Mat::Stone, trim: Mat::Whitewash, sash: Mat::DarkTimber,
         win: (2.8, 0.44, 0.5, 2.75, Top::Ogee, 2, 2), rib: (0.4, 0.2, 0.9), crown: DOME,
         low: &["dining room", "library", "kitchen diner"], high: &["study", "library", "music room"], great: &["living room", "library"], bed: ("bedroom", "bathroom", 0.55), worth: 0.75,
     },
@@ -494,6 +494,12 @@ fn cores(bays: &Vec<Bay>) -> Vec<bool> {
                     core[at as usize] = true;
                 }
             }
+            // Two ways down from every storey, also from a short one.
+            for i in a..b + 1 {
+                if (a..b + 1).filter(|j| core[*j]).count() < 2 && !core[i] && fits(i) {
+                    core[i] = true;
+                }
+            }
             let mut last = a;
             for i in a..b + 1 {
                 if core[i] {
@@ -626,9 +632,9 @@ fn uses(acts: &Vec<Act>, bays: &Vec<Bay>, core: &Vec<bool>, rng: &mut Rng) -> (V
                 turn += 1;
                 let name = list[turn % list.len()];
                 let mut u = one(Use::Room(name), side, f, i);
-                if (f > 0 || side == 1) && deep(i, side) > 5.4 && rng.chance(kin.bed.2) {
+                if (f > 0 || side == 1) && mag(bays[i].bend) < 1e-9 && deep(i, side) > 5.4 && rng.chance(kin.bed.2) {
                     u.what = Use::Suite(kin.bed.0, kin.bed.1);
-                } else if rng.chance(0.28) && ["study", "office", "library", "studio", "workroom", "study room", "tablinum"].contains(&name) {
+                } else if mag(bays[i].bend) < 1e-9 && rng.chance(0.28) && ["study", "office", "library", "studio", "workroom", "study room", "tablinum"].contains(&name) {
                     u.what = Use::Pair(name, list[(turn + 1) % list.len()]);
                 } else {
                     let want = if rng.chance(0.45) { 1 } else { 0 };
@@ -670,6 +676,105 @@ struct Fit {
     bay: usize,
 }
 
+/// How deep the gallery in a great room is: none in a shallow one.
+fn loft(u: &Unit, b: &Bay) -> f64 {
+    let d = if u.side == 0 { b.south } else { b.north };
+    if d > 6.0 && (u.a + u.f) % 3 != 0 { 1.7 } else { 0.0 }
+}
+
+/// A ceiling with a shape: vault, coffers, steps, wave, dome or a slope up to
+/// the light. It hangs inside the height of the room, never lower than 2.5 m
+/// over the floor, and gives back the height at which lamps may hang.
+fn heaven(m: &mut Model, k: &Kin, r: [f64; 4], z: f64, h: f64, tall: bool, turn: usize) -> f64 {
+    let (w, d) = (r[2] - r[0], r[3] - r[1]);
+    let drop = if tall { min(2.2, w * 0.28) } else { 0.55 };
+    if w < 3.0 || d < 3.0 || h - drop < 2.5 {
+        return h;
+    }
+    m.el(Kind::Ornament, "shaped ceiling");
+    let old = [Look::Medieval, Look::Gothic, Look::Roman, Look::Baroque].contains(&k.look);
+    let sort = if old { [0, 1, 0, 4, 1, 0][turn] } else { turn };
+    let top = z + h - 0.05;
+    let (n, c) = (if tall { 20 } else { 14 }, 10);
+    let mat = if k.id == "wood" { Mat::Oak } else { Mat::Ceiling };
+    if sort == 1 || sort == 2 {
+        // Coffers, or steps that rise towards the middle.
+        if sort == 1 {
+            let (a, b) = (max(2.0, (w / 1.7).floor()) as usize, max(2.0, (d / 1.7).floor()) as usize);
+            for i in 0..a + 1 {
+                let x = lerp(r[0] + 0.1, r[2] - 0.1, i as f64 / a as f64);
+                m.cube(mat, x - 0.1, r[1], top - 0.28, x + 0.1, r[3], top + 0.03);
+            }
+            for i in 0..b + 1 {
+                let y = lerp(r[1] + 0.1, r[3] - 0.1, i as f64 / b as f64);
+                m.cube(mat, r[0], y - 0.1, top - 0.27, r[2], y + 0.1, top + 0.03);
+            }
+        } else {
+            for i in 0..3 {
+                let e = 0.45 + 0.45 * i as f64;
+                let (lo, hi) = (top - 0.42 + 0.14 * i as f64, top - 0.28 + 0.14 * i as f64 + 0.01);
+                let q = 0.45 * i as f64;
+                m.cube(mat, r[0] + q, r[1] + q, lo, r[0] + e, r[3] - q, hi);
+                m.cube(mat, r[2] - e, r[1] + q, lo, r[2] - q, r[3] - q, hi);
+                m.cube(mat, r[0] + e, r[1] + q, lo, r[2] - e, r[1] + e, hi);
+                m.cube(mat, r[0] + e, r[3] - e, lo, r[2] - e, r[3] - q, hi);
+            }
+        }
+        return h - 0.3;
+    }
+    let height = |u: f64, v: f64| -> f64 {
+        let a = 2.0 * u - 1.0;
+        let b = 2.0 * v - 1.0;
+        let up = match sort {
+            0 => root(max(0.0, 1.0 - a * a)),
+            3 => 0.5 + 0.5 * cos(TAU * (u * 1.5 + 0.25 * sin(PI * v))),
+            4 => root(max(0.0, 1.0 - min(1.0, a * a + b * b))),
+            _ => smooth(0.5 + 0.5 * b * if r[1] < 0.0 { -1.0 } else { 1.0 }),
+        };
+        top - drop * (1.0 - up)
+    };
+    let mut g: Vec<Vec<V3>> = Vec::new();
+    for j in 0..c + 1 {
+        let v = j as f64 / c as f64;
+        let mut row = Vec::new();
+        for i in 0..n + 1 {
+            // Seen from below, so the rows run the other way.
+            let u = 1.0 - i as f64 / n as f64;
+            row.push(p3(lerp(r[0], r[2], u), lerp(r[1], r[3], v), height(u, v)));
+        }
+        g.push(row);
+    }
+    m.grid(mat, &g, false, 1);
+    // What closes the edge between the shape and the flat ceiling.
+    for (a, along_x) in [(r[1], true), (r[3], true), (r[0], false), (r[2], false)] {
+        for i in 0..n {
+            let (t0, t1) = (i as f64 / n as f64, (i + 1) as f64 / n as f64);
+            let (p, q) = if along_x {
+                let v = if a == r[1] { 0.0 } else { 1.0 };
+                (p3(lerp(r[0], r[2], t0), a, height(t0, v)), p3(lerp(r[0], r[2], t1), a, height(t1, v)))
+            } else {
+                let u = if a == r[0] { 0.0 } else { 1.0 };
+                (p3(a, lerp(r[1], r[3], t0), height(u, t0)), p3(a, lerp(r[1], r[3], t1), height(u, t1)))
+            };
+            if top - min(p.z, q.z) > 0.02 {
+                m.quad(mat, p, q, p3(q.x, q.y, top + 0.04), p3(p.x, p.y, top + 0.04));
+                m.quad(mat, q, p, p3(p.x, p.y, top + 0.04), p3(q.x, q.y, top + 0.04));
+            }
+        }
+    }
+    if tall && sort == 0 && old {
+        // Ribs under the vault.
+        for j in 0..4 {
+            let y = lerp(r[1] + 0.2, r[3] - 0.2, j as f64 / 3.0);
+            for i in 0..n {
+                let (t0, t1) = (i as f64 / n as f64, (i + 1) as f64 / n as f64);
+                m.bar(k.trim, p3(lerp(r[0], r[2], t0), y, height(t0, 0.5) - 0.06), p3(lerp(r[0], r[2], t1), y, height(t1, 0.5) - 0.06), 0.2, 0.18);
+            }
+        }
+    }
+    h - drop * if sort == 0 || sort == 4 { 0.35 } else { 1.0 }
+}
+
 struct Site {
     /// Where the bay lines are.
     x: Vec<f64>,
@@ -684,8 +789,8 @@ pub fn build(m: &mut Model, text: &str, rng: &mut Rng) -> f64 {
     }
     let mut bays = row(&acts, rng);
     let l = (rng.range(7.2, 7.6) * 20.0).floor() / 20.0;
-    m.axis = bend(&mut bays, l, &acts, rng);
     let core = cores(&bays);
+    m.axis = bend(&mut bays, &core, l, &acts, rng);
     let (units, map) = uses(&acts, &bays, &core, rng);
     let mut told: Vec<String> = Vec::new();
     for a in acts.iter() {
@@ -713,20 +818,21 @@ pub fn build(m: &mut Model, text: &str, rng: &mut Rng) -> f64 {
 
 /// Bends the row: each part has a curve of its own, never tighter than its
 /// depth allows, and never so far that the row meets itself.
-fn bend(bays: &mut Vec<Bay>, l: f64, acts: &Vec<Act>, rng: &mut Rng) -> Vec<region::Arc> {
-    let even = acts.len() == 1 && acts[0].form == Form::Palace;
+fn bend(bays: &mut Vec<Bay>, core: &Vec<bool>, l: f64, acts: &Vec<Act>, rng: &mut Rng) -> Vec<region::Arc> {
     let want: Vec<f64> = acts.iter().map(|a| {
         let most = match a.form { Form::Palace | Form::Tower => 0.0, Form::Castle => 0.16, Form::Bridge => 0.14, _ => 0.2 };
         if rng.chance(0.2) { 0.0 } else { most * rng.range(0.4, 1.0) * if rng.chance(0.5) { 1.0 } else { -1.0 } }
     }).collect();
-    let curl = if even && rng.chance(0.4) { 0.05 } else { 0.0 };
     for k in 0..9 {
         let shrink = 1.0 - k as f64 / 8.0;
         let mut parts: Vec<(f64, f64)> = Vec::new();
-        for b in bays.iter_mut() {
+        for (i, b) in bays.iter_mut().enumerate() {
             let half = max(-b.y0(), b.y1()) + 1.5;
-            let most = 0.3 * l / half;
-            b.bend = limit((want[b.act] + curl) * shrink, -most, most);
+            let most = 0.36 * l / half;
+            // Every third bay takes the turn of three, so that the others
+            // are straight and hold rooms with square corners.
+            let k = if core[i] || i % 3 != 1 { 0.0 } else { 2.6 };
+            b.bend = limit(want[b.act] * shrink * k, -most, most);
             parts.push((l, b.bend));
         }
         let half = bays.len() as f64 * l / 2.0;
@@ -810,8 +916,8 @@ fn raise(m: &mut Model, acts: &Vec<Act>, bays: &Vec<Bay>, core: &Vec<bool>, unit
                 for side in 0..2 {
                     let u = map[g][side][i];
                     if u != FREE && units[u].high == 2 && units[u].f + 1 == g {
-                        let (c, d) = (b.lane(), if side == 0 { b.south } else { b.north });
-                        list.push(if side == 0 { [x[i], -c - d, x[i + 1], -c] } else { [x[i], c, x[i + 1], c + d] });
+                        let c = b.lane() + loft(&units[u], b);
+                        list.push(if side == 0 { [x[i], b.y0(), x[i + 1], -c] } else { [x[i], c, x[i + 1], b.y1()] });
                     }
                 }
             }
@@ -992,8 +1098,20 @@ fn raise(m: &mut Model, acts: &Vec<Act>, bays: &Vec<Bay>, core: &Vec<bool>, unit
                 let ways_of = |q: f64| (false, y(0.0), q, 1.0);
                 let bar: Vec<[f64; 4]> = columns_in(&posts, f, x0, x1, side);
                 if unit.f < f {
-                    // The upper half of a great room: only its walls.
-                    thin(m, p2(x0, y(0.0)), p2(x1, y(0.0)), z, clear, &[]);
+                    // The upper half of a great room: a gallery looks down
+                    // into it, and one steps onto it from the corridor.
+                    let wide = loft(&unit, b);
+                    if wide > 0.0 {
+                        let r = rect(x0, x1, 0.0, wide);
+                        let s = m.space("gallery", r[0], r[1], r[2], r[3], clear, 0.0, false);
+                        let q = x0 + l / 2.0;
+                        way(m, s, hall, q, y(0.0), 1.2);
+                        thin(m, p2(x0, y(0.0)), p2(x1, y(0.0)), z, clear, &[door(q - x0, 1.2, 2.1)]);
+                        let k = &KINS[unit.kin];
+                        m.rail(if k.worth > 0.72 { Mat::Bronze } else { Mat::DarkMetal }, p2(x0 + 0.1, y(wide - 0.06)), p2(x1 - 0.1, y(wide - 0.06)), z, 1.1, 0.11);
+                    } else {
+                        thin(m, p2(x0, y(0.0)), p2(x1, y(0.0)), z, clear, &[]);
+                    }
                     if has(unit.a as i64 - 1, f) {
                         thin(m, p2(x0, y(0.0)), p2(x0, y(d)), z, clear, &[]);
                     }
@@ -1021,7 +1139,21 @@ fn raise(m: &mut Model, acts: &Vec<Act>, bays: &Vec<Bay>, core: &Vec<bool>, unit
                             ways.push((false, y(0.0), q, 1.0));
                         }
                         face[u].push((x0, x1, s));
-                        fits.push(Fit { name, storey: f, r, h, out: out(true, west, east), ways, bar, bay: i });
+                        // Under a roof, or two storeys high, a room has a
+                        // ceiling with a shape of its own.
+                        let above = f + unit.high;
+                        let bare = (unit.a..unit.b + 1).all(|j| !bays[j].has(above));
+                        let mut h = h;
+                        if unit.high == 2 || bare {
+                            let v0 = if unit.high == 2 { loft(&unit, b) } else { 0.0 };
+                            h = heaven(m, &KINS[unit.kin], rect(x0 + 0.08, x1 - 0.08, v0 + 0.08, d - 0.14), z, h, unit.high == 2, rng.below(6));
+                        }
+                        // The floor under a gallery stays free to walk.
+                        let under = if unit.high == 2 { loft(&unit, b) } else { 0.0 };
+                        for w in ways.iter_mut() {
+                            w.1 = y(under);
+                        }
+                        fits.push(Fit { name, storey: f, r: rect(x0, x1, under, d), h, out: out(true, west, east), ways, bar, bay: i });
                     }
                     Use::Lobby => {
                         let name = if KINS[unit.kin].look == Look::Medieval { "gatehouse" } else { "lobby" };
@@ -1120,7 +1252,25 @@ fn raise(m: &mut Model, acts: &Vec<Act>, bays: &Vec<Bay>, core: &Vec<bool>, unit
                 if has(unit.a as i64 - 1, f) && unit.what != Use::Core {
                     let p = &bays[unit.a - 1];
                     let e = min(d, if side == 0 { p.south + p.lane() - c } else { p.north + p.lane() - c });
-                    if e > 0.2 {
+                    // Rooms to live in open into one another, so that a
+                    // storey is a chain of places and not a row of boxes.
+                    let v = map[f][side][unit.a - 1];
+                    let open = |k: Use| match k { Use::Room(a) => ["living room", "dining room", "kitchen diner", "library", "studio", "music room", "hearth room", "canteen", "triclinium", "gym", "solar"].contains(&a), _ => false };
+                    let joined = v != FREE && units[v].f == f && open(units[v].what) && open(unit.what) && bays[unit.a].act == p.act && mag(b.lane() - p.lane()) < 1e-6 && (u + f) % 3 != 0;
+                    if joined {
+                        let w = min(e - 2.2, 3.4);
+                        let mid = e * 0.55;
+                        let (s, t) = (face[u][0].2, face[v][face[v].len() - 1].2);
+                        m.link(s, t, x0, y(mid), w);
+                        m.line(4, p2(x0, y(mid - w / 2.0)), p2(x0, y(mid + w / 2.0)), 0.0);
+                        let k = &KINS[unit.kin];
+                        thin(m, p2(x0, y(0.0)), p2(x0, y(e)), z, clear, &[void(mid, w, 0.0, 2.75, if k.win.4 == Top::Flat { Top::Flat } else { Top::Round })]);
+                        for fit in fits.iter_mut() {
+                            if fit.storey == f && (fit.bay == unit.a || fit.bay == units[v].a) && fit.r[1] * sign >= 0.0 && fit.r[3] * sign >= 0.0 && (mag(fit.r[0] - x0) < 0.01 || mag(fit.r[2] - x0) < 0.01) {
+                                fit.ways.push((true, x0, y(mid), w));
+                            }
+                        }
+                    } else if e > 0.2 {
                         thin(m, p2(x0, y(0.0)), p2(x0, y(e)), z, clear, &[]);
                     }
                 }
@@ -1164,11 +1314,14 @@ fn raise(m: &mut Model, acts: &Vec<Act>, bays: &Vec<Bay>, core: &Vec<bool>, unit
                     continue;
                 }
                 let entry = if what == Use::Lobby && f == units[u].f { l / 2.0 } else { -1.0 };
-                facade(m, &st, p, q, z, RISE, &segs, entry, f, f + 1 == b.top, light && f > 5);
+                facade(m, &st, p, q, z, RISE, &segs, entry, f, f + 1 == b.top, light && f > 3);
                 if entry > 0.0 {
                     m.spot(if doors == 0 { "door" } else { "garden" }, p2((x[i] + x[i + 1]) / 2.0, yy), p2(0.0, -1.0));
                     doors += 1;
-                    porch(m, b, (x[i] + x[i + 1]) / 2.0, yy);
+                    let form = acts[b.act].form;
+                    if !(form == Form::Palace && acts[b.act].high > 2 && acts[b.act].bays % 2 == 1 && units[u].a > 2 && i + 3 < n && b.south > 8.5) {
+                        porch(m, b, (x[i] + x[i + 1]) / 2.0, yy);
+                    }
                 }
             }
         }
@@ -1248,7 +1401,7 @@ fn raise(m: &mut Model, acts: &Vec<Act>, bays: &Vec<Bay>, core: &Vec<bool>, unit
                     if hi - lo < 1.1 {
                         segs.clear();
                     }
-                    facade(m, &st, p, q, z, RISE, &segs, entry, f, f + 1 == b.top, light && f > 5);
+                    facade(m, &st, p, q, z, RISE, &segs, entry, f, f + 1 == b.top, light && f > 3);
                 }
             }
         }
@@ -1261,7 +1414,7 @@ fn raise(m: &mut Model, acts: &Vec<Act>, bays: &Vec<Bay>, core: &Vec<bool>, unit
         for f in 0..q.top {
             m.storey = f as i32;
             m.stand_on(level(f));
-            let mut side = max(0.3, 0.13 * root((q.top - f) as f64));
+            let mut side = max(0.3, 0.15 * root((q.top - f) as f64));
             for t in m.thick.iter() {
                 if t.0 == f as i32 && dist2(t.1, at) < 0.45 {
                     side = max(side, t.2);
@@ -1275,7 +1428,14 @@ fn raise(m: &mut Model, acts: &Vec<Act>, bays: &Vec<Bay>, core: &Vec<bool>, unit
     }
 
     ribs(m, bays, x, &level);
-    let peak = tops(m, bays, x, &level, rng);
+    let mut from = 0;
+    for a in acts.iter() {
+        if a.form == Form::Palace && a.bays % 2 == 1 && a.high > 2 {
+            portico(m, &bays[from + a.bays / 2], x[from + a.bays / 2 - 1], x[from + a.bays / 2 + 2], &level);
+        }
+        from += a.bays;
+    }
+    let peak = tops(m, acts, bays, x, &level, rng);
     if acts.iter().any(|a| a.form == Form::Bridge) {
         belly(m, bays, x, &level);
     }
@@ -1341,7 +1501,7 @@ fn columns_in(posts: &Vec<Post>, f: usize, x0: f64, x1: f64, side: usize) -> Vec
     let mut out = Vec::new();
     for q in posts.iter() {
         if f < q.top && q.x > x0 - 0.6 && q.x < x1 + 0.6 && (q.y < 0.0) == (side == 0) {
-            let s = max(0.3, 0.13 * root((q.top - f) as f64)) / 2.0 + 0.05;
+            let s = max(0.3, 0.15 * root((q.top - f) as f64)) / 2.0 + 0.05;
             out.push([q.x - s, q.y - s, q.x + s, q.y + s]);
         }
     }
@@ -1362,6 +1522,49 @@ fn porch(m: &mut Model, b: &Bay, x: f64, y: f64) {
         m.cube(k.trim, x - 1.75, y - 1.9, z, x + 1.75, y - 0.17, z + 0.3);
     } else {
         m.cube(k.trim, x - 1.6, y - 1.5, z, x + 1.6, y - 0.17, z + 0.14);
+    }
+}
+
+/// The great porch of a palace: columns two storeys high before the three
+/// middle bays, with a pediment over them, and broad steps.
+fn portico(m: &mut Model, b: &Bay, x0: f64, x1: f64, level: &dyn Fn(usize) -> f64) {
+    let k = &KINS[b.wears(0)];
+    let (y, z) = (b.y0() - 0.18, level(2) + 0.6);
+    let out = y - 4.2;
+    m.storey = 0;
+    m.el(Kind::Slab, "porch floor");
+    m.cube(Mat::Marble, x0 - 0.6, out - 0.7, -0.4, x1 + 0.6, y, BASE - 0.02);
+    m.steps(Mat::Marble, x0 - 0.6, x1 + 0.6, out - 0.7, 0.0, BASE - 0.02, 0.36, 2);
+    let n = 8;
+    for i in 0..n {
+        // The doors stand in the middle of the bays, and so does no column.
+        let x = lerp(x0 + 0.5, x1 - 0.5, i as f64 / (n - 1) as f64);
+        m.column(k.trim, x, out, BASE - 0.02, z, 0.95, 1);
+    }
+    m.el(Kind::Ornament, "entablature");
+    m.cube(k.wall, x0 - 0.2, out - 0.55, z, x1 + 0.2, y, z + 0.9);
+    m.cube(k.trim, x0 - 0.6, out - 0.95, z + 0.9, x1 + 0.6, y, z + 1.15);
+    // The pediment.
+    let (h, w) = ((x1 - x0) * 0.13, (x1 - x0) / 2.0 + 0.6);
+    let c = (x0 + x1) / 2.0;
+    let zz = z + 1.15;
+    for (e, m0, d0) in [(0.5, k.wall, 0.0), (0.3, k.trim, 1.0)] {
+        let front = out - e - d0 * 0.6;
+        let back = if d0 > 0.0 { y } else { out + 0.3 };
+        let low = if d0 > 0.0 { h } else { 0.0 };
+        for s in [-1.0, 1.0] {
+            // Half of the gable field, or one slope of its roof.
+            let (p, q) = (c + s * w, c);
+            let (za, zb) = (zz, zz + h);
+            let t = if low > 0.0 { 0.28 } else { 0.0 };
+            let f = |x: f64, y: f64, z: f64| p3(x, y, z);
+            let (lo0, lo1) = if low > 0.0 { (za, zb) } else { (za, za) };
+            let (l0, l1, h0, h1) = if s < 0.0 { (p, q, (lo0, za + t), (lo1, zb + t)) } else { (q, p, (lo1, zb + t), (lo0, za + t)) };
+            m.hexa(m0, [
+                f(l0, front, h0.0), f(l1, front, h1.0), f(l1, back, h1.0), f(l0, back, h0.0),
+                f(l0, front, h0.1), f(l1, front, h1.1), f(l1, back, h1.1), f(l0, back, h0.1),
+            ]);
+        }
     }
 }
 
@@ -1434,7 +1637,7 @@ fn belly(m: &mut Model, bays: &Vec<Bay>, x: &Vec<f64>, level: &dyn Fn(usize) -> 
 }
 
 /// Roofs, terraces and what crowns them. Gives back the highest point.
-fn tops(m: &mut Model, bays: &Vec<Bay>, x: &Vec<f64>, level: &dyn Fn(usize) -> f64, rng: &mut Rng) -> f64 {
+fn tops(m: &mut Model, acts: &Vec<Act>, bays: &Vec<Bay>, x: &Vec<f64>, level: &dyn Fn(usize) -> f64, rng: &mut Rng) -> f64 {
     let n = bays.len();
     let mut peak = 0.0;
     let mut i = 0;
@@ -1456,9 +1659,13 @@ fn tops(m: &mut Model, bays: &Vec<Bay>, x: &Vec<f64>, level: &dyn Fn(usize) -> f
         let summit = l < b.top && r < b.top;
         let k = &KINS[b.wears(b.top - 1)];
         let (x0, x1, y0, y1) = (x[a], x[e + 1], b.y0(), b.y1());
-        let crown = if b.low > 0 { FLAT } else { k.crown };
+        let palace = acts[b.act].form == Form::Palace;
+        let long = e - a + 1 > 3;
+        let crown = if b.low > 0 { FLAT } else if k.crown == DOME && long { HIP } else if palace && summit && k.crown == MANSARD && a > 1 && e + 2 < n { DOME } else { k.crown };
         peak = max(peak, z + 1.1);
-        let pitched = summit && mag(b.bend) < 1e-4 && [HIP, MANSARD, SPIRE, SONG].contains(&crown);
+        // Next to something taller the roof stops short of its wall, and a
+        // gutter runs between them.
+        let pitched = mag(b.bend) < 1e-4 && (summit && crown == SONG || [HIP, MANSARD, SPIRE].contains(&crown) && (e > a || summit));
         if pitched {
             let st = Style { wall: k.wall, trim: k.trim, cover: match crown {
                 HIP => Cover::Hip(if k.wall == Mat::Timber { Mat::Slate } else { Mat::ClayTile }, 0.42),
@@ -1468,8 +1675,10 @@ fn tops(m: &mut Model, bays: &Vec<Bay>, x: &Vec<f64>, level: &dyn Fn(usize) -> f
             }, ..b.style(b.top - 1) };
             m.el(Kind::Roof, "roof slab");
             m.cube(Mat::Concrete, x0, y0, z - SLAB, x1, y1, z);
-            peak = max(peak, put_roof(m, &st, x0, y0, x1, y1, z));
-            if crown == SPIRE {
+            let away = if crown == SONG { 0.0 } else { 0.95 };
+            let (x2, x3) = (x0 + if l >= b.top { away } else { 0.0 }, x1 - if r >= b.top { away } else { 0.0 });
+            peak = max(peak, put_roof(m, &st, x2, y0, x3, y1, z));
+            if crown == SPIRE && summit {
                 peak = max(peak, spire(m, k, (x0 + x1) / 2.0, 0.0, z + 2.0, min(x1 - x0, 7.0) * 0.32));
             }
             continue;
@@ -1644,12 +1853,15 @@ fn tests(m: &mut Model, acts: &Vec<Act>, bays: &Vec<Bay>, core: &Vec<bool>, unit
 /// Furnishes the rooms. In a very large building every storey near the
 /// ground and the top is furnished, and of the others every fourth.
 fn fit_out(m: &mut Model, bays: &Vec<Bay>, fits: Vec<Fit>, level: &dyn Fn(usize) -> f64, rng: &mut Rng) {
+    if m.bare {
+        return;
+    }
     let all = fits.len();
     let mut done = 0;
     for f in fits {
         let b = &bays[f.bay];
-        let seen = f.storey < 6 || f.storey + 3 > b.top || f.storey % 4 == 0;
-        if !seen || done > 420 {
+        let seen = f.storey < 3 || f.storey + 2 > b.top || f.storey % 5 == 0;
+        if !seen || done > 240 {
             continue;
         }
         done += 1;
