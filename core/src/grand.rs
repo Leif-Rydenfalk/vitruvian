@@ -234,7 +234,7 @@ fn way(sort: usize, rng: &mut Rng) -> Way {
         0 => Way { rock: true, wall: [Mat::RoughStone, Mat::Slate, Mat::Stone][rng.below(3)], rib: Mat::DarkTimber, trim: Mat::Bronze, step: Mat::Slate, face: Mat::RoughStone, pit: [Mat::RedClay, Mat::WoolRed, Mat::Walnut][rng.below(3)], ring: Mat::Slate, deck: [Mat::Walnut, Mat::Slate, Mat::DarkTimber][rng.below(3)], glow: Mat::AmberLight, yard: y(Mat::DarkTimber, Mat::DarkMetal, Mat::Bronze, Mat::RedPaint, Mat::AmberLight), bays: vec![1, 5, 4, 5, 1, 2], day: false },
         1 => { let glow = [Mat::BlueLight, Mat::VioletLight, Mat::AmberLight][rng.below(3)]; let shell = [Mat::ShellWhite, Mat::Steel, Mat::SandPaint][rng.below(3)]; Way { rock: false, wall: shell, rib: shell, trim: Mat::DarkMetal, step: Mat::DarkMetal, face: Mat::Steel, pit: [Mat::Carpet, Mat::WoolNavy, Mat::Olive][rng.below(3)], ring: Mat::DarkMetal, deck: [Mat::Oak, Mat::DarkMetal, Mat::Walnut][rng.below(3)], glow, yard: y(shell, Mat::DarkMetal, Mat::Steel, [Mat::Coral, Mat::Citrus][rng.below(2)], glow), bays: vec![0, 6, 0, 1, 4], day: false } }
         2 => Way { rock: false, wall: [Mat::Plaster, Mat::Limestone, Mat::Concrete][rng.below(3)], rib: Mat::ShellWhite, trim: Mat::Oak, step: Mat::Limestone, face: Mat::Limestone, pit: Mat::Mosaic, ring: Mat::Limestone, deck: Mat::Oak, glow: Mat::Lamp, yard: y(Mat::ShellWhite, Mat::Concrete, Mat::Oak, Mat::Lagoon, Mat::Lamp), bays: vec![4, 3, 1, 6, 3], day: true },
-        _ => Way { rock: false, wall: [Mat::WinePaint, Mat::BottlePaint, Mat::DarkTimber][rng.below(3)], rib: Mat::Bronze, trim: Mat::Gold, step: Mat::Walnut, face: Mat::DarkTimber, pit: Mat::WoolRed, ring: Mat::BlackMarble, deck: Mat::Walnut, glow: Mat::AmberLight, yard: y(Mat::DarkTimber, Mat::DarkMetal, Mat::Bronze, Mat::Gold, Mat::AmberLight), bays: vec![1, 2, 3, 1, 6, 0], day: false },
+        _ => Way { rock: false, wall: [Mat::WinePaint, Mat::BottlePaint, Mat::DarkTimber][rng.below(3)], rib: Mat::Bronze, trim: Mat::Gold, step: Mat::Walnut, face: Mat::DarkTimber, pit: Mat::WoolRed, ring: Mat::BlackMarble, deck: Mat::Walnut, glow: Mat::AmberLight, yard: y(Mat::DarkTimber, Mat::DarkMetal, Mat::Bronze, Mat::Gold, Mat::Bronze), bays: vec![1, 2, 3, 1, 6, 2], day: false },
     }
 }
 
@@ -422,17 +422,19 @@ fn city(m: &mut Model, x: f64, y0: f64, y1: f64, z0: f64, top: f64, cx: f64, rng
     m.tint = old;
     let lamp = |rng: &mut Rng| [Mat::AmberLight, Mat::Horizon, Mat::Horizon, Mat::Lamp, Mat::RedLight][rng.below(5)];
     let dry = |u: f64, d: f64| noise(u * 0.17 + 30.0, d * 3.2, e ^ 5) + 0.25 * noise(u * 0.7, d * 9.0, e ^ 6) > 0.56;
-    for _ in 0..5200 {
+    for _ in 0..15000 {
         let (u, d) = (rng.range(-0.97, 0.97) * x, rng.unit().powf(0.6) * 0.93);
         if !dry(u, d) { continue; }
         // Streets: lights prefer lines.
-        let u = if rng.chance(0.6) { (u / 0.7).floor() * 0.7 + 0.12 * sin(d * 30.0) } else { u };
+        let u = if rng.chance(0.4) { (u / 0.7).floor() * 0.7 + 0.12 * sin(d * 30.0) } else { u };
+        let d = if rng.chance(0.45) { (d * 26.0).floor() / 26.0 + 0.012 * sin(u * 1.3) } else { d };
+        if d < 0.0 { continue; }
         let r = lerp(0.028, 0.011, d) * rng.range(0.7, 1.5);
         let q = p3(u, y0 + deep * d - 0.25 * deep * (u / x) * (u / x) * d, ground(d) + r + 0.02);
         m.quad(lamp(rng), p3(q.x - r, q.y, q.z - r), p3(q.x + r, q.y, q.z - r), p3(q.x + r, q.y, q.z + r), p3(q.x - r, q.y, q.z + r));
     }
-    for i in 0..150 {
-        let far = i as f64 / 150.0;
+    for i in 0..230 {
+        let far = i as f64 / 230.0;
         let d = lerp(0.9, 0.34, far);
         let u = cx + (rng.unit() + rng.unit() + rng.unit() - 1.5) * x * 0.62;
         if abs(u) > x * 0.94 || !dry(u, d) && rng.chance(0.8) { continue; }
@@ -451,7 +453,7 @@ fn city(m: &mut Model, x: f64, y0: f64, y1: f64, z0: f64, top: f64, cx: f64, rng
 fn grand(m: &mut Model, a: &At, t: &mut Taken, sort: usize, rng: &mut Rng) {
     let w = way(sort, rng);
     let y = w.yard;
-    let e = Edge { cap: w.step, face: w.face, glow: w.glow, yard: y, clad: sort == 1 || sort == 3 };
+    let e = Edge { cap: w.step, face: w.face, glow: w.glow, yard: Yard { glow: y.trim, ..y }, clad: sort == 1 || sort == 3 };
     // How large it may be between the door's passage and the view.
     let view = max(2.0 * a.y * 0.3, 7.0);
     let (hx, hy) = (a.x - 0.9, a.y - 0.6 - view / 2.0);
@@ -510,7 +512,7 @@ fn grand(m: &mut Model, a: &At, t: &mut Taken, sort: usize, rng: &mut Rng) {
     let ground = |md: f64, f: f64| -> Vec<Strip> {
         let md = norm(md, h.wd);
         let r = h.r(f);
-        if abs(md) < h.wd { return vec![(r, 0.012, w.ring)]; }
+        if abs(md) < h.wd { return vec![(pit(f), 0.012, w.pit), (r, 0.012, w.ring)]; }
         let mut v = vec![(pit(f), 0.012, w.pit)];
         let k = side(md);
         let z = zt[k];
@@ -638,7 +640,8 @@ fn grand(m: &mut Model, a: &At, t: &mut Taken, sort: usize, rng: &mut Rng) {
             let (f0, f1) = (lerp(*f0, *f1, q as f64 / n as f64), lerp(*f0, *f1, (q + 1) as f64 / n as f64));
             let l = l / n as f64;
             let s = |u: f64, v: f64, o: f64| h.shell(f1 - (f1 - f0) * u / l, v, o);
-            if w.rock { sheet(m, w.wall, &s, 0.0, l, h.zs, top, 0.0, 0.3, 0); continue; }
+            // Behind the seam between wall and vault lies more rock, so no light comes through it.
+            if w.rock { sheet(m, w.wall, &s, -0.3, l + 0.3, h.zs - 0.4, h.zs + 0.5, -0.16, 0.3, 0); sheet(m, w.wall, &s, 0.0, l, h.zs, top, 0.0, 0.3, 0); continue; }
             if q > 0 { ribs.push((f0, h.zs)); }
             let rows = 4;
             for j in 0..rows {
@@ -724,7 +727,7 @@ fn grand(m: &mut Model, a: &At, t: &mut Taken, sort: usize, rng: &mut Rng) {
     let mut look = |m: &mut Model, n: &str, f: f64, r: f64, z: f64, to: V3| { let v = h.at(f, r, z); let (p, q) = (m.world(p2(v.x, v.y)), m.world(p2(to.x, to.y))); let z = v.z + m.frame.z; crate::complex::stand(m, n, p3(p.x, p.y, z), q); };
     let name = NAMES[sort];
     let far = h.at(mid, h.r(mid), 0.0);
-    look(m, &format!("Gallery of the {name}"), if left { u1 * 0.8 } else { u0 * 0.8 }, q2(0.0) + 0.16, z2 + 1.75, h.at(mid, h.r(mid) * 0.4, 0.0));
+    look(m, &format!("Gallery of the {name}"), if left || sort == 2 { u1 * 0.8 } else { u0 * 0.8 }, q2(0.0) + 0.16, z2 + 1.75, h.at(mid, h.r(mid) * 0.4, 0.0));
     look(m, &format!("Pit of the {name}"), 0.05, pit(0.0) + 1.4, 1.65, far);
     look(m, &format!("Terrace of the {name}"), wv - 0.25, h.r(wv) - 1.3, zn + 1.75, h.at(ge * 0.6, h.r(0.3) * 0.8, 0.0));
     look(m, &format!("Corner of the {name}"), we - se - 0.1, edge(we - se) + 0.3, ze + 1.7, h.at(-0.9, h.r(0.3) * 0.9, 0.0));
@@ -829,9 +832,13 @@ fn furnish(m: &mut Model, h: &Hall, w: &Way, sort: usize, q: Plan, rng: &mut Rng
         m.leaves = crowd;
         let f0 = q.u0 + 0.16;
         let r0 = h.r(f0) - 2.0;
-        let mut pts = vec![h.at(f0, r0 + 0.8, q.z2 + 0.1), h.at(f0, r0 + 0.1, q.z2 + 0.07), h.at(f0 - 0.02, r0 - 0.8, q.z2 - 0.05)];
+        let mut pts = vec![h.at(f0, r0 + 0.8, q.z2 + 0.1), h.at(f0, r0 + 0.1, q.z2 + 0.07)];
+        // Straight out over the edge, then a quarter turn, then round the tree.
+        let (bend, mut f1) = (2.5, f0);
+        for i in 0..=5 { let e = i as f64 / 5.0 * PI / 2.0; let r = r0 - 0.7 - bend * sin(e); f1 = f0 - bend * (1.0 - cos(e)) / h.pace(f0, r); pts.push(h.at(f1, r, q.z2 - 0.06 - 0.16 * i as f64)); }
+        let r1 = r0 - 0.7 - bend;
         let turns = 12;
-        for i in 1..=turns { let e = i as f64 / turns as f64; pts.push(h.at(f0 + 0.5 - e * 9.0 - 0.35 * (1.0 - e), lerp(r0 - 2.2, (q.pit)(0.0) * 0.6, e.powf(0.8)), lerp(q.z2 - 0.2, 0.42, e.powf(0.9)))); }
+        for i in 1..=turns { let e = i as f64 / turns as f64; pts.push(h.at(f1 - e * 8.4, lerp(r1, (q.pit)(0.0) * 0.6, smooth(e)), lerp(q.z2 - 0.86, 0.42, e))); }
         let line = sf::wire(&pts, 16);
         sf::flume(m, &line, 0.62, [Mat::Lagoon, Mat::Coral, Mat::Citrus][rng.below(3)], &|s| (s / 9.0) as i64 % 3 == 1, &|x, y| { let (dx, dy) = ((x - h.c.x) / h.ex, y - h.c.y); let f = angle(dx, -dy); (q.under)(norm(f, h.wd), root(dx * dx + dy * dy)) });
     } else {
@@ -845,9 +852,36 @@ fn furnish(m: &mut Model, h: &Hall, w: &Way, sort: usize, q: Plan, rng: &mut Rng
             m.lathe(top, 0.0, 0.0, &[(0.0, 0.36), (0.86, 0.36), (0.9, 0.38), (0.9, 0.42), (0.88, 0.44), (0.0, 0.44)], 56, 0.0, TAU, 2);
             for i in 0..5 { let a = i as f64 / 5.0 * TAU; pipe(m, w.trim, &[p3(0.72 * cos(a), 0.72 * sin(a), 0.0), p3(0.5 * cos(a), 0.5 * sin(a), 0.36)], 0.02, 7); }
             p::lived_in(m, 1.2, 1.2, 0.44, rng);
+            for _ in 0..3 { let (a, k) = (rng.range(PI * 1.1, PI * 1.9), p::cloth(rng)); let (x, y) = (r * 0.6 * cos(a), r * 0.6 * sin(a)); m.el(Kind::Furniture, "floor cushion"); orb(m, k, p3(x, y, 0.19), p3(0.33, 0.33, 0.19), 20); }
             let k = 2 + rng.below(3); p::candles(m, 0.1, 0.2, 0.44, k, rng);
             for s in [-1.0, 1.0] { at(m, s * r * 0.62, -r * 0.8, 0.0, PI - s * 0.7, |m| p::lounge_chair(m, Mat::Leather, s > 0.0, rng)); at(m, s * r * 0.98, -r * 0.35, 0.0, 0.0, |m| p::side_table(m, rng)); }
         });
+    }
+    // ---- on the broad ring about the pit: places to sit, each its own
+    let hide = [Mat::Leather, Mat::BlackLeather, Mat::Boucle][rng.below(3)];
+    let mut f = h.wd + 0.3;
+    let mut n = rng.below(6);
+    while f < TAU - h.wd - 0.25 {
+        let foot = (q.pit)(f) + if abs(f - q.mid) > 1.25 { 1.85 } else { 0.1 };
+        let wide = (q.edge)(f) - foot;
+        let r = foot + wide * 0.56;
+        let step = 1.0 / h.pace(f, r);
+        if wide < 1.7 || q.fl.iter().any(|a| f > a.0 - step * 1.1 && f < a.1 + step * 1.1) { f += step * 0.4; continue; }
+        let v = h.at(f, r, q.ring + 0.004);
+        let turn = h.out(f) + rng.range(-0.2, 0.2);
+        let c = p::cloth(rng);
+        let kind = n % 6;
+        n += 1;
+        at(m, v.x, v.y, v.z, turn, |m| match kind {
+            0 => { p::persian(m, 3.0, min(wide - 0.5, 2.0), rng); for s in [-1.0, 1.0] { at(m, s * 0.95, 0.1, 0.012, PI + s * 0.5, |m| p::lounge_chair(m, hide, false, rng)); } at(m, 0.0, 0.2, 0.012, 0.0, |m| p::side_table(m, rng)); }
+            1 => { for (x, y, g) in [(-0.55, 0.2, 2.5), (0.35, 0.35, 1.7), (0.1, -0.35, 0.9)] { let k = rng.below(4); at(m, x, y, 0.0, 0.0, |m| p::green(m, g, k, rng)); } p::lantern(m, 0.85, -0.3, 0.0, 0.55); }
+            2 => { p::jute(m, 2.5, 1.6, false); p::chesterfield(m, 1.7, c, rng); let k = rng.below(4); at(m, 0.0, -1.0, 0.012, 0.0, |m| p::low_table(m, 1.0, 0.45, k, rng)); }
+            3 => { p::jute(m, 2.4, 1.3, false); let k = p::paint_of(rng); if sort == 2 { let k = [Mat::Limestone, Mat::BlackMarble][rng.below(2)]; p::planter(m, 2.0, 0.6, 0.45, k, rng) } else { p::motorcycle(m, k, rng) } }
+            4 => { let k = [Mat::Walnut, Mat::DarkTimber][rng.below(2)]; p::pad(m, k, p3(-1.1, -0.2, 0.34), p3(1.1, 0.2, 0.42), 0.01, 0.0); for x in [-0.95, 0.95] { m.cube(Mat::DarkMetal, x - 0.02, -0.17, 0.0, x + 0.02, 0.17, 0.34); } for x in [-0.8, -0.35] { let k = 3 + rng.below(4); p::books_flat(m, x, 0.0, 0.42, k, rng); } p::shade_lamp(m, 0.15, 0.0, 0.42, 0.5); let k = 3; p::candles(m, 0.7, 0.0, 0.42, k, rng); }
+            _ => { p::persian(m, 2.2, 1.5, rng); at(m, -0.2, 0.1, 0.012, PI + 0.3, |m| p::lounge_chair(m, hide, true, rng)); p::arc_lamp_at(m, 0.8, 0.45, 1.9); }
+        });
+        t.push((p2(v.x, v.y), 1.3));
+        f += step * [4.2, 3.0, 3.4, 3.4, 3.3, 3.2][kind];
     }
     // Lanterns and pots at the foot and the head of the steps.
     for i in 0..26 {
@@ -855,7 +889,7 @@ fn furnish(m: &mut Model, h: &Hall, w: &Way, sort: usize, q: Plan, rng: &mut Rng
         if abs(norm2(f)) < h.wd + 0.1 { continue; }
         let r = (q.pit)(f) + 2.1;
         let v = h.at(f, r, q.ring);
-        if q.fl.iter().any(|a| f > a.0 - 0.06 && f < a.1 + 0.06) || r > (q.edge)(f) - 0.6 { continue; }
+        if q.fl.iter().any(|a| f > a.0 - 0.06 && f < a.1 + 0.06) || r > (q.edge)(f) - 0.6 || !free(&t, v, 0.2) { continue; }
         if rng.chance(0.55) { p::lantern(m, v.x, v.y, v.z, rng.range(0.3, 0.55)); } else if rng.chance(0.6) { let k = 2 + rng.below(4); p::candles(m, v.x, v.y, v.z, k, rng); }
     }
     // ---- along the edge of the terraces
