@@ -13,6 +13,8 @@ use crate::asks;
 use crate::crag;
 use crate::quarter;
 use crate::dread;
+use crate::cave;
+use crate::dream;
 use crate::newcast;
 use crate::fuse;
 use crate::hall;
@@ -167,6 +169,7 @@ entries! {
     "interior-chapel" "Chapel" "Interiors" "Light and structure" ("Storeys high", 1, 20, 3), ("Width, m", 8, 80, 18), "";
     "interior-garden" "Winter garden" "Interiors" "Planting under glass" ("Storeys high", 1, 20, 4), ("Width, m", 8, 80, 50), "";
     "interior-metro" "Metro station" "Interiors" "Platforms under ground" ("Storeys high", 1, 20, 2), ("Width, m", 8, 80, 20), "";
+    "interior-cave" "Cave lounge" "Interiors" "Rock, one great mouth and a view" ("Height, steps", 1, 6, 2), ("Width, m", 10, 30, 16), "";
     "interior-living" "Living space" "Interiors" "Lofts and lounges" ("Storeys high", 1, 20, 2), ("Width, m", 8, 80, 11), "";
     "room" "Furnished room" "Interiors" "One room, furnished by rule" NO, ("Width, m", 3, 20, 7), "";
     "village" "English village" "Settlements" "England" ("Dwellings", 8, 70, 38), NO, "";
@@ -186,6 +189,7 @@ entries! {
     "new-castle" "Modern castle" "Castles and palaces" "Concrete, glass and black steel" ("Storeys", 1, 8, 3), ("Ward, m", 60, 200, 110), "";
     "playground" "Playground" "Play" "Swings, slides, climbing frames and the ground between them, by EN 1176 and the CPSC handbook" NO, ("Ground, m", 22, 70, 40), "";
     "play-hall" "Indoor play hall" "Play" "A shed round a play frame of several levels, with a cafe, washrooms, ways out and a car park" ("Levels", 2, 5, 3), ("Across, m", 28, 92, 46), "";
+    "dream-city" "Dream city on the heights" "Castles and palaces" "Terraces, water and one crown, designed by the engine" ("Tiers", 3, 9, 6), ("Width, m", 140, 520, 300), "";
     "merged" "Merged rules" "Composed" "The rules of several building types merged into one building" NO, NO, "";
     "crag" "Castle and cliff villa" "Composed" "Castle, mountain villa and cliff house on one rock" ("Castle storeys", 4, 12, 7), ("Great tower, m", 50, 160, 92), "";
     "art-tower" "Tower from works of art" "Composed" "Rules of art and of real towers, merged in seven ways" ("Storeys", 12, 80, 38), ("Width", 34, 60, 46), "";
@@ -876,6 +880,8 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
         "city-quarter" => quarter::build(m, &spec.moves, wide, fl, spec.seed, rng),
         "dark-cathedral" => dread::cathedral(m, &spec.moves, wide, fl, rng),
         "dark-citadel" => dread::citadel(m, &spec.moves, wide, fl, rng),
+        "interior-cave" => cave::build(m, &spec.moves, wide, fl as f64, rng),
+        "dream-city" => dream::build(m, &spec.moves, wide, fl, rng),
         "new-castle" => newcast::build(m, &spec.moves, wide, fl, rng),
         "merged" => crate::blend::build(m, &spec.parts, rng),
         "crag" => crag::build(m, &spec.moves, wide, fl, rng),

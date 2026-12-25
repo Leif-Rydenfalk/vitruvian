@@ -1,3 +1,4 @@
+import { notes } from './ui/notes.js'
 import './style.css'
 import { Stage } from './stage.js'
 import { $, el, count, sentence, pressed } from './ui/dom.js'
@@ -268,6 +269,7 @@ $('#view').addEventListener('pointerup', e => {
   say(hit ? `${sentence(hit.name)}: ${hit.kind}, ${hit.material}${model.storeys.length ? `, floor ${hit.storey}` : ''}.` : '')
 })
 
+notes(app)
 make(false)
 // For tests and screenshots.
 window.vitruvian = { ask, stage, choose, spec, make, app }

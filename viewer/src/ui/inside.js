@@ -102,7 +102,7 @@ export function initInside(app) {
     press($('#walk'), true)
     press($('#orbit'), false)
     $('#view').focus()
-    app.say('W A S D to walk, drag to look, Shift to run.')
+    app.say('W A S D to walk, click to look round with the mouse, Shift to run, Space to jump, hold F to fly.')
   }
   $('#orbit').onclick = () => {
     if (stage.walk) leaveWalk()

@@ -84,7 +84,7 @@ static KINS: [Kin; 12] = [
     },
     Kin {
         id: "keep", name: "Castle", look: Look::Medieval, wall: Mat::Stone, foot: Mat::Stone, trim: Mat::Limestone, sash: Mat::Oak,
-        win: (3.4, 0.24, 1.0, 2.5, Top::Pointed, 2, 3), rib: (0.95, 0.85, 1.7), crown: MERLONS,
+        win: (2.9, 0.36, 0.9, 2.6, Top::Pointed, 2, 3), rib: (0.95, 0.85, 1.7), crown: MERLONS,
         low: &["castle kitchen", "buttery", "workshop", "store"], high: &["solar", "library", "hearth room"], great: &["great hall", "chapel"], bed: ("bedchamber", "garderobe", 0.5), worth: 0.55,
     },
     Kin {
@@ -731,6 +731,9 @@ fn heaven(m: &mut Model, k: &Kin, r: [f64; 4], z: f64, h: f64, tall: bool, turn:
             4 => root(max(0.0, 1.0 - min(1.0, a * a + b * b))),
             _ => smooth(0.5 + 0.5 * b * if r[1] < 0.0 { -1.0 } else { 1.0 }),
         };
+        // Towards the windows every shape rises, so that none cuts the light.
+        let far = d * if r[1] < 0.0 { v } else { 1.0 - v };
+        let up = 1.0 - (1.0 - up) * smooth(limit((far - 0.3) / 1.7, 0.0, 1.0));
         top - drop * (1.0 - up)
     };
     let mut g: Vec<Vec<V3>> = Vec::new();
@@ -945,6 +948,7 @@ fn raise(m: &mut Model, acts: &Vec<Act>, bays: &Vec<Bay>, core: &Vec<bool>, unit
         // Corridors, bay by bay, for they may bend.
         let mut lane: Vec<(usize, usize)> = vec![(NONE, NONE); n];
         let mut middle: Vec<usize> = vec![NONE; n];
+        let mut stair: Vec<usize> = vec![NONE; n];
         for i in 0..n {
             let b = &bays[i];
             if !b.has(f) {
@@ -994,6 +998,7 @@ fn raise(m: &mut Model, acts: &Vec<Act>, bays: &Vec<Bay>, core: &Vec<bool>, unit
             if core[i] {
                 let s = m.space("exit stair", x0, -h, x0 + SHAFT, h, clear, 0.0, false);
                 m.spaces[s].exit = true;
+                stair[i] = s;
                 way(m, lane[i].0, s, x0 + SHAFT / 2.0, -h, 1.0);
                 let pass = m.space("corridor", x0 + SHAFT + LIFT + 0.1, -h, x1, h, clear, 0.0, false);
                 let xm = (x0 + SHAFT + LIFT + 0.1 + x1) / 2.0;
@@ -1316,7 +1321,7 @@ fn raise(m: &mut Model, acts: &Vec<Act>, bays: &Vec<Bay>, core: &Vec<bool>, unit
                 let entry = if what == Use::Lobby && f == units[u].f { l / 2.0 } else { -1.0 };
                 facade(m, &st, p, q, z, RISE, &segs, entry, f, f + 1 == b.top, light && f > 3);
                 if entry > 0.0 {
-                    m.spot(if doors == 0 { "door" } else { "garden" }, p2((x[i] + x[i + 1]) / 2.0, yy), p2(0.0, -1.0));
+                    m.spot(if doors == 0 { "door" } else { "side" }, p2((x[i] + x[i + 1]) / 2.0, yy), p2(0.0, -1.0));
                     doors += 1;
                     let form = acts[b.act].form;
                     if !(form == Form::Palace && acts[b.act].high > 2 && acts[b.act].bays % 2 == 1 && units[u].a > 2 && i + 3 < n && b.south > 8.5) {
@@ -1353,7 +1358,7 @@ fn raise(m: &mut Model, acts: &Vec<Act>, bays: &Vec<Bay>, core: &Vec<bool>, unit
                         }
                         if b.mid > 0.0 {
                             line.push((-c, -b.mid / 2.0, lane[i].0));
-                            line.push((-b.mid / 2.0, b.mid / 2.0, if core[i] && !east { NONE } else { middle[i] }));
+                            line.push((-b.mid / 2.0, b.mid / 2.0, if core[i] && !east { stair[i] } else { middle[i] }));
                             line.push((b.mid / 2.0, c, lane[i].1));
                         } else {
                             line.push((-c, c, lane[i].0));

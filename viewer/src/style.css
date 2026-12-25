@@ -394,3 +394,9 @@ dialog::backdrop { background: var(--over); }
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.001s !important; transition-duration: 0.001s !important; }
 }
+
+#note { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 50; width: min(420px, calc(100vw - 32px)); padding: 16px; background: #fff; color: #1c1c1a; border: 1px solid #0002; border-radius: 6px; box-shadow: 0 8px 30px #0003; }
+#note[hidden] { display: none; }
+#note label { display: block; margin-bottom: 8px; font-weight: 600; }
+#note textarea { display: block; width: 100%; box-sizing: border-box; margin-bottom: 12px; padding: 8px; font: inherit; color: inherit; background: #fff; border: 1px solid #0004; border-radius: 4px; }
+#note button { margin-right: 8px; padding: 6px 12px; font: inherit; cursor: pointer; }
