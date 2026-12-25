@@ -99,7 +99,7 @@ pub fn audit(m: &mut Model, business: bool, se: bool) {
             worst = best;
             worst_room = format!("{} on storey {}", m.spaces[s].name, m.spaces[s].storey);
         }
-        if best < far / 2.0 {
+        if best < far / 2.0 && !m.paced {
             if business {
                 m.check("exit.travel.business", best, 91.44, true);
             } else {

@@ -102,7 +102,7 @@ pub fn stated(kind: &str, group: &str, m: &Model) -> (Occ, Stage) {
         "school" => return (Occ::School, Stage::New),
         "hospital" => return (Occ::Care, Stage::New),
         "factory" => return (Occ::Factory, Stage::New),
-        "water-park" | "water-park-wild" | "water-hall" | "park-book" | "harbour" | "lagoon" => return (Occ::Assembly, Stage::New),
+        "water-park" | "water-park-wild" | "water-hall" | "park-book" | "harbour" | "lagoon" | "complex" => return (Occ::Assembly, Stage::New),
         _ => {}
     }
     if group == "Water" {

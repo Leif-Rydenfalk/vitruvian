@@ -31,6 +31,8 @@ mod grammar;
 mod hall;
 mod harbour;
 mod lagoon;
+mod complex;
+mod memory;
 mod weave;
 mod things;
 mod landmark;

@@ -32,6 +32,8 @@ pub mod grammar;
 pub mod hall;
 pub mod harbour;
 pub mod lagoon;
+pub mod complex;
+pub mod memory;
 pub mod weave;
 pub mod things;
 pub mod landmark;

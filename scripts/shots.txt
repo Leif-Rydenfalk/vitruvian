@@ -14,3 +14,13 @@ w3|kind=water-park&seed=2|lookout
 w4|kind=water-park-wild&seed=1|lookout
 m1|kind=lagoon&seed=2|0|0|0|fact:Shore
 m2|kind=lagoon&seed=1|0.45|0.15|270
+c1|kind=complex&seed=1|lookout
+c2|kind=complex&seed=1|0|0|0|fact:Hall 1
+c3|kind=complex&seed=2|lookout
+c4|kind=complex&seed=3|lookout
+c5|kind=complex&seed=4|lookout
+c6|kind=complex&seed=1|1|0.6|40
+c7|kind=complex&seed=2|1|0.6|40
+c8|kind=complex&seed=3|1|0.6|40
+c9|kind=complex&seed=1|0|0|0|fact:In the skate park
+c10|kind=complex&seed=2|0|0|0|fact:In the skate park

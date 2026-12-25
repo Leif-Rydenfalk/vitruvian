@@ -2443,11 +2443,14 @@ pub struct Masts {
     pub list: Vec<Prop>,
     /// How far an arm may reach out from a mast.
     pub reach: f64,
+    /// The masts stand on a floor with rooms under it: the plate is bolted to
+    /// the slab and there is no footing.
+    pub slab: bool,
 }
 
 impl Masts {
     pub fn new() -> Masts {
-        Masts { list: Vec::new(), reach: 3.4, path: Vec::new(), around: 0.0 }
+        Masts { slab: false, list: Vec::new(), reach: 3.4, path: Vec::new(), around: 0.0 }
     }
     /// Gives every mast the thickness that its load so far asks for.
     pub fn size(&mut self) {
@@ -2607,9 +2610,11 @@ impl Masts {
             // Where two meet they are poured one after the other, each a few
             // millimetres lower than the last.
             let proud = if claim.exact { -0.055 } else { 0.09 } - 0.002 * (i % 25) as f64;
-            m.el(Kind::Footing, "flume footing");
-            m.cube(Mat::Concrete, p.at.x - b * 0.5, p.at.y - b * 0.5, p.foot - deep,
-                   p.at.x + b * 0.5, p.at.y + b * 0.5, p.foot + proud);
+            if !self.slab {
+                m.el(Kind::Footing, "flume footing");
+                m.cube(Mat::Concrete, p.at.x - b * 0.5, p.at.y - b * 0.5, p.foot - deep,
+                       p.at.x + b * 0.5, p.at.y + b * 0.5, p.foot + proud);
+            }
             // The base plate, thick, square, and its four holding-down bolts.
             m.el(Kind::Footing, "base plate");
             let pl = d * 2.1;
