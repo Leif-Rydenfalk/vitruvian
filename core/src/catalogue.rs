@@ -635,7 +635,16 @@ struct Mend {
 fn one(spec: &Spec) -> Option<Model> {
     let mut mend = Mend { thick: Vec::new(), stout: Vec::new(), props: Vec::new() };
     for round in 0..12 {
-        let mut m = drawn(spec, &mend)?;
+        // Large buildings are first drawn without furniture, until every
+        // column is strong enough, and then once more with it.
+        let draft = spec.kind.starts_with("grown") && !(spec.cut > 0.0 || spec.far || round == 11);
+        let mut m = drawn(spec, &mend, draft)?;
+        if draft && m.thicker.is_empty() && m.stouter.is_empty() && m.propped.is_empty() {
+            m = drawn(spec, &mend, false)?;
+            m.thicker.clear();
+            m.stouter.clear();
+            m.propped.clear();
+        }
         if m.thicker.is_empty() && m.stouter.is_empty() && m.propped.is_empty() || spec.cut > 0.0 || spec.far || round == 11 {
             if round > 0 {
                 m.fact("Mended", format!("{} columns and {} walls made thicker and {} columns added after {} calculations", mend.thick.len(), mend.stout.len(), mend.props.len(), round));
@@ -717,7 +726,7 @@ pub fn inspected(m: &mut Model) -> usize {
 
 /// One drawing without mending, to measure how long each part takes.
 pub fn once(spec: &Spec) -> Option<Model> {
-    drawn(spec, &Mend { thick: Vec::new(), stout: Vec::new(), props: Vec::new() })
+    drawn(spec, &Mend { thick: Vec::new(), stout: Vec::new(), props: Vec::new() }, false)
 }
 
 /// Calculates the structure once more, to measure how long that takes.
@@ -727,7 +736,7 @@ pub fn again(m: &mut Model, spec: &Spec) {
     }
 }
 
-fn drawn(spec: &Spec, mend: &Mend) -> Option<Model> {
+fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
     let e = entry(&spec.kind)?;
     // Examples become the moves that they stand for.
     let words = examples::expand(&spec.kind, &spec.moves, spec.seed);
@@ -737,6 +746,7 @@ fn drawn(spec: &Spec, mend: &Mend) -> Option<Model> {
     m.thick = mend.thick.clone();
     m.stout = mend.stout.clone();
     m.props = mend.props.clone();
+    m.bare = draft;
     let m = &mut m;
     if spec.cut > 0.0 {
         m.cut = spec.cut;

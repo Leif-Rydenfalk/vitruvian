@@ -1,16 +1,19 @@
 # Pictures drawn on every push to a parti branch. See shots.mjs.
-# name | hash | share of the usual distance | slope | turn in degrees | eye=x,y,z,yaw
+# name | hash | share of the usual distance | slope | turn in degrees | room to stand in
 h1|kind=water-hall&seed=1|0.80|0.30
 h2|kind=water-hall&seed=2|0.80|0.30|40
 h3|kind=water-hall&seed=3|0.62|0.16|120
-h4|kind=water-hall&seed=4|0.80|0.30
-h5|kind=water-hall&seed=5|0.80|0.30|200
-h6|kind=water-hall&seed=7|0.70|0.22|300
-e1|kind=water-hall&seed=1|0|0|0|eye=0,-26,1.7,90
-e2|kind=water-hall&seed=1|0|0|0|eye=0,4,1.7,90
-e3|kind=water-hall&seed=1|0|0|0|eye=-24,10,1.7,20
-e4|kind=water-hall&seed=2|0|0|0|eye=0,-24,1.7,90
-e5|kind=water-hall&seed=3|0|0|0|eye=0,0,1.7,0
+h4|kind=water-hall&seed=5|0.80|0.30|200
+h5|kind=water-hall&seed=7|0.70|0.22|300
+e1|kind=water-hall&seed=1|0|0|0|hall
+e2|kind=water-hall&seed=1|0|0|180|hall
+e3|kind=water-hall&seed=1|0|0|0|ticket hall
+e4|kind=water-hall&seed=1|0|0|0|corridor
+e5|kind=water-hall&seed=1|0|0|0|changing room
+e6|kind=water-hall&seed=1|0|0|0|start platform
+e7|kind=water-hall&seed=2|0|0|0|hall
+e8|kind=water-hall&seed=3|0|0|90|hall
+e9|kind=water-hall&seed=5|0|0|0|hall
 s1|kind=water-slide&seed=1|0.75|0.26
 s2|kind=water-slide&seed=2|0.75|0.26|90
 s3|kind=water-slide&seed=3|0.60|0.12|180

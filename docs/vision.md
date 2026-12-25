@@ -27,7 +27,16 @@ Here it is said plainly. His own words are kept in
    terraces, gates in the mountain, colonnades above the clouds, rooms in a
    cave with one great window) can be read as rules, and then built in endless
    ways.
-8. **Billions of designs, each one right.** The number is easy. The hard part
+8. **Start with the smallest part.** A swing, a wall, a step of a stair has its
+   rules. Parts make a room, rooms a storey, storeys a building, buildings a
+   park or a city. No part is a copy: every swing and every wall is new.
+9. **Then stretch it.** Take the same rules and go to the edge: huge palaces,
+   water parks for thousands, towers that grow out of villas. Still possible
+   to build, still safe to be in, only bigger.
+10. **Rooms have a shape in three dimensions.** They rise through storeys, look
+   down into each other, open into each other, and have ceilings and floors
+   of their own form.
+11. **Billions of designs, each one right.** The number is easy. The hard part
    is that every one of them is good.
 
 ## How a wish becomes a rule
@@ -41,6 +50,31 @@ Here it is said plainly. His own words are kept in
 
 When something looks wrong in a picture, the answer is never to repair that
 one building. The answer is a new rule, which then holds for all of them.
+
+## How the rules are written in code
+
+1. **Grammar.** A design is described by moves: small choices, each with a few
+   options, that may be combined freely (`moves`, in `parti.rs`), or by a
+   sentence of parts, such as `villa*5,bridge*4,tower*5:30,castle*8`
+   (`grow.rs`). A seed or a person writes the sentence.
+2. **Plan.** The moves become rooms with walls, doors and storeys. A search
+   draws many plans, throws away those that break a law, gives points for the
+   tests and wishes, and keeps the best.
+3. **Building.** The plan is raised to walls, floors, columns, stairs, windows
+   and roofs. A style is a row of numbers and materials, and that is why two
+   styles can be mixed.
+4. **Structure.** Every column and wall is calculated with the load above it.
+   What is too weak is made stronger, and the building is drawn again.
+5. **Measuring.** `m.check("corridor.width", measured, limit, ...)` compares
+   the drawn building with the rule. The table in `rules.rs` holds each rule
+   with its source, or says that it is only our own.
+6. **Inspection.** A program that knows nothing of how the building was made
+   walks through it and looks for faults.
+7. **Many seeds.** The tests run over hundreds of random designs. A fault in
+   one of them becomes a new rule or a better drawing.
+
+What passes is still a concept. An engineer, an architect and the authority
+have the last word on a real building.
 
 ## His own words
 
