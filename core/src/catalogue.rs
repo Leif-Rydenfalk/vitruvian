@@ -31,6 +31,7 @@ use crate::parcel;
 use crate::planned::*;
 use crate::region;
 use crate::settle::{self, Region};
+use crate::showroom;
 use crate::estate;
 use crate::keep;
 use crate::living;
@@ -193,6 +194,8 @@ entries! {
     "composed" "Composed quarter" "Composed" "Any parts together, each on a lot of its own" NO, ("Lots", 2, 30, 12), "";
     "metropolis" "Metropolis" "Settlements" "A whole city by a river" ("Tallest, m", 160, 800, 420), ("Across, m", 2000, 8000, 4000), "";
     "real-city" "Real city" "Settlements" "Stockholm, Umea, Paris, Barcelona, Amsterdam, New York, each from its own planning rules" ("Storeys at most", 3, 40, 24), ("Across, m", 240, 900, 470), "";
+    "furniture" "Furniture by rule" "Interiors" "One piece, or a sheet of a kind drawn from its own rules" NO, ("Pieces", 1, 60, 24), "";
+    "furniture-hall" "Furniture hall" "Interiors" "A showroom of bays with walkable aisles" NO, ("Across, m", 16, 70, 34), "";
 }
 
 pub struct Spec {
@@ -1123,6 +1126,8 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
             hall::build(m, &format!("{},{}", set, spec.moves), wide, fl as f64, rng)
         }
         "room" => chamber::build(m, &spec.moves, wide, rng),
+        "furniture" => showroom::piece(m, &spec.parts, &spec.moves, wide, rng),
+        "furniture-hall" => showroom::hall(m, &spec.moves, wide, rng),
         "room-merge" => chamber::merged(m, &spec.parts, &spec.moves, wide, rng),
         "village" => settle::village(m, Region::English, fl, spec.seed, rng),
         "village-nordic" => settle::village(m, Region::Nordic, fl, spec.seed, rng),

@@ -1,10 +1,9 @@
 # Pictures drawn on every push to a parti branch. See shots.mjs.
-g1|kind=grown&seed=1&parts=villa*5:3,bridge*4:2,tower*5:30,castle*8:5|0.62|0.3
-g3|kind=grown-palace&seed=4|0.55|0.3
-g7|kind=grown&seed=12|0.62|0.3
-g8|kind=grown&seed=20|0.62|0.3
-g9|kind=grown&seed=21|0.62|0.3
-r2|kind=grown-palace&seed=3|0|0|0|library
-r3|kind=grown&seed=4|0|0|0|living room
-r5|kind=grown&seed=8|0|0|0|studio
-r6|kind=grown-steps&seed=5|0|0|0|gallery
+sofas|kind=furniture&seed=1&parts=sofa,loveseat,corner-sofa,curved-sofa,chaise,daybed,sofa-bed,modular-sofa&width=24|0.5|0.42
+lamps|kind=furniture&seed=2&parts=Lamps&width=24|0.5|0.42
+chairs|kind=furniture&seed=3&parts=chair,carver,armchair,wing-chair,tub-chair,rocking-chair,office-chair,stool&width=24|0.5|0.42
+beds|kind=furniture&seed=4&parts=single-bed,double-bed,king-bed,four-poster,bunk-bed,cot&width=12|0.5|0.42
+kitchens|kind=furniture&seed=5&parts=Kitchen&width=12|0.5|0.42
+hall|kind=furniture-hall&seed=1&width=34|0|0|0|furniture hall
+living|kind=modern-villa&seed=3|0|0|0|living room
+kitchen|kind=house&seed=2|0|0|0|kitchen

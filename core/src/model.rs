@@ -933,3 +933,77 @@ impl Model {
         }
     }
 }
+
+/// How much had been built at one moment. Taken by `Model::mark`, it lets
+/// what comes after be measured as it really stands, or taken away again
+/// when it turns out to stand in the wrong place.
+pub struct Mark {
+    /// Vertices held for each material.
+    lens: Vec<usize>,
+    elems: usize,
+    frame: Frame,
+    base: Frame,
+}
+
+/// Turns a point of the world back into the frame it was drawn in.
+fn unframe(f: Frame, p: V3) -> V3 {
+    let (dx, dy) = (p.x - f.x, p.y - f.y);
+    p3(f.c * dx + f.s * dy, f.c * dy - f.s * dx, p.z - f.z)
+}
+
+impl Model {
+    /// Remembers how much stands now.
+    pub fn mark(&mut self) -> Mark {
+        self.close();
+        let mut lens = Vec::new();
+        for b in self.bufs.iter() {
+            lens.push(b.pos.len() / 3);
+        }
+        Mark { lens, elems: self.elems.len(), frame: self.frame, base: self.base }
+    }
+
+    /// The box round everything built since the mark, measured in the frame
+    /// that stood when the mark was taken, and counting only what reaches
+    /// above `above` in that frame. Nothing built means nothing to report.
+    pub fn since(&mut self, k: &Mark, above: f64) -> Option<[f64; 6]> {
+        self.close();
+        let mut b = [1.0e9, 1.0e9, 1.0e9, -1.0e9, -1.0e9, -1.0e9];
+        let mut any = false;
+        for i in 0..self.bufs.len() {
+            let mut j = k.lens[i] * 3;
+            while j + 2 < self.bufs[i].pos.len() {
+                let w = p3(self.bufs[i].pos[j] as f64, self.bufs[i].pos[j + 1] as f64, self.bufs[i].pos[j + 2] as f64);
+                let p = unframe(k.frame, unframe(k.base, w));
+                if p.z >= above {
+                    b[0] = min(b[0], p.x);
+                    b[1] = min(b[1], p.y);
+                    b[2] = min(b[2], p.z);
+                    b[3] = max(b[3], p.x);
+                    b[4] = max(b[4], p.y);
+                    b[5] = max(b[5], p.z);
+                    any = true;
+                }
+                j += 3;
+            }
+        }
+        if any {
+            Some(b)
+        } else {
+            None
+        }
+    }
+
+    /// Takes away everything built since the mark.
+    pub fn undo(&mut self, k: &Mark) {
+        self.close();
+        for i in 0..self.bufs.len() {
+            self.bufs[i].pos.truncate(k.lens[i] * 3);
+            self.bufs[i].nrm.truncate(k.lens[i] * 4);
+            self.marks[i] = k.lens[i];
+        }
+        self.elems.truncate(k.elems);
+        for e in self.elems.iter_mut() {
+            e.ranges.retain(|r| r.start + r.count <= k.lens[r.mat]);
+        }
+    }
+}
