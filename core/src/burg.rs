@@ -1908,7 +1908,8 @@ fn doors(cells: &Vec<Cell>, flights: &Vec<Flight>, wards: &Vec<Ward>, hh: f64) -
         }
         // The side of the room away from the curtain is the one on the ward.
         let (a, b) = (c.c[2], c.c[3]);
-        if dist2(a, b) < 3.8 {
+        let wide = dist2(a, b);
+        if wide < 2.0 {
             continue;
         }
         let q = mid(a, b);
@@ -1919,7 +1920,7 @@ fn doors(cells: &Vec<Cell>, flights: &Vec<Flight>, wards: &Vec<Ward>, hh: f64) -
             }
         }
         if clear {
-            out.push(Link { a: i, b: OUTSIDE, at: q, w: if c.zone == Zone::Service { 2.4 } else { 1.2 }, open: false });
+            out.push(Link { a: i, b: OUTSIDE, at: q, w: limit(wide - 0.9, 0.9, if c.zone == Zone::Service { 2.4 } else { 1.3 }), open: false });
             got[i] = true;
         }
     }
@@ -1984,7 +1985,7 @@ fn doors(cells: &Vec<Cell>, flights: &Vec<Flight>, wards: &Vec<Ward>, hh: f64) -
                     continue;
                 }
                 if let Some((q, l)) = touch(&cells[i].c, &cells[j].c) {
-                    if l < 2.6 {
+                    if l < 1.6 {
                         continue;
                     }
                     let z = cells[j].zone;
@@ -1996,7 +1997,8 @@ fn doors(cells: &Vec<Cell>, flights: &Vec<Flight>, wards: &Vec<Ward>, hh: f64) -
             }
             if best.1 != NONE {
                 got[i] = true;
-                out.push(Link { a: best.1, b: i, at: best.2, w: if cells[i].zone == Zone::Private || cells[i].zone == Zone::Wet { 1.0 } else { 1.3 }, open: false });
+                let want = if cells[i].zone == Zone::Private || cells[i].zone == Zone::Wet { 1.0 } else { 1.3 };
+                out.push(Link { a: best.1, b: i, at: best.2, w: limit(best.0 - 0.7, 0.76, want), open: false });
             }
         }
     }
@@ -2026,7 +2028,7 @@ fn doors(cells: &Vec<Cell>, flights: &Vec<Flight>, wards: &Vec<Ward>, hh: f64) -
                     continue;
                 }
                 if let Some((q, l)) = touch(&cells[i].c, &cells[j].c) {
-                    if l > 2.6 && l > best.0 {
+                    if l > 1.6 && l > best.0 {
                         best = (l, j, q);
                     }
                 }
@@ -2034,7 +2036,7 @@ fn doors(cells: &Vec<Cell>, flights: &Vec<Flight>, wards: &Vec<Ward>, hh: f64) -
             if best.1 != NONE {
                 got[i] = true;
                 again = true;
-                out.push(Link { a: best.1, b: i, at: best.2, w: 1.1, open: false });
+                out.push(Link { a: best.1, b: i, at: best.2, w: limit(best.0 - 0.7, 0.76, 1.1), open: false });
             }
         }
         if !again {
@@ -2054,7 +2056,7 @@ fn doors(cells: &Vec<Cell>, flights: &Vec<Flight>, wards: &Vec<Ward>, hh: f64) -
                 continue;
             }
             if let Some((q, l)) = touch(&cells[i].c, &cells[j].c) {
-                if l > 3.2 {
+                if l > 3.0 {
                     out.push(Link { a: i, b: j, at: q, w: min(l - 0.5, 2.6), open: true });
                 }
             }
@@ -2084,7 +2086,7 @@ fn touch(a: &[V2; 4], b: &[V2; 4]) -> Option<(V2, f64)> {
             let share = hi - lo;
             // The stretch has to cover the middle of this side, or the two
             // rooms will not agree on which wall divides them.
-            if share > 1.2 && lo < l / 2.0 - 0.05 && hi > l / 2.0 + 0.05 {
+            if share > 1.5 && lo < l / 2.0 - 0.05 && hi > l / 2.0 + 0.05 {
                 return Some((step(p, d, l / 2.0), share));
             }
         }
@@ -3092,7 +3094,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                 let pair = (g.a == i && (g.b == mate || g.b == OUTSIDE))
                     || (g.b == i && (g.a == mate || g.a == OUTSIDE))
                     || (mate != NONE && ((g.a == mate && g.b == i) || (g.b == mate && g.a == i)));
-                if !pair || l < g.w + 1.2 {
+                if !pair || l < g.w + 0.7 {
                     continue;
                 }
                 let off = (g.at.x - a.x) * d.y - (g.at.y - a.y) * d.x;
@@ -3101,7 +3103,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                 }
                 let u = limit(
                     (g.at.x - a.x) * d.x + (g.at.y - a.y) * d.y,
-                    g.w / 2.0 + 0.4, l - g.w / 2.0 - 0.4);
+                    g.w / 2.0 + 0.3, l - g.w / 2.0 - 0.3);
                 let head = min(k.clear - 0.4, if g.open { 3.2 } else { 2.25 });
                 let at = step(a, d, u);
                 opens.push(if g.open {
