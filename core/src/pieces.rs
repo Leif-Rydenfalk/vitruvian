@@ -1638,3 +1638,8 @@ pub fn paint_of(rng: &mut Rng) -> Mat {
 pub fn seat_group_cloth(rng: &mut Rng) -> Mat {
     soft_cloth(rng)
 }
+
+/// A rug with its middle somewhere else.
+pub fn persian_at(m: &mut Model, x: f64, y: f64, rng: &mut Rng) { at(m, x, y, 0.0, 0.0, |m| persian(m, 2.6, 1.9, rng)); }
+/// A bent lamp whose foot is beside a chair and whose shade hangs over it.
+pub fn arc_lamp_at(m: &mut Model, x: f64, y: f64, h: f64) { at(m, x, y, 0.0, PI * 0.8, |m| arc_lamp(m, h, 0.9)); }

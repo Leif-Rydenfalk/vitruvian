@@ -33,6 +33,7 @@ mod harbour;
 mod lagoon;
 mod memories;
 mod pieces;
+mod grand;
 mod scifi;
 mod showroom;
 mod complex;

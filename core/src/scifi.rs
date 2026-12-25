@@ -13,7 +13,7 @@ use crate::model::*;
 use crate::pieces::{self as p, at, orb, pad, pipe};
 use crate::slides::abs;
 
-type Skin<'a> = &'a dyn Fn(f64, f64, f64) -> V3;
+pub type Skin<'a> = &'a dyn Fn(f64, f64, f64) -> V3;
 
 /// The metals and lights one part of the ship was built with.
 #[derive(Clone, Copy)]
@@ -36,7 +36,7 @@ pub fn yard(rng: &mut Rng) -> Yard {
 }
 
 /// A plate with bevelled edges that stands `t` out from the skin.
-fn plate(m: &mut Model, mat: Mat, s: Skin, u0: f64, u1: f64, v0: f64, v1: f64, d: f64, t: f64) {
+pub fn plate(m: &mut Model, mat: Mat, s: Skin, u0: f64, u1: f64, v0: f64, v1: f64, d: f64, t: f64) {
     let b = min(min(t * 0.7, 0.012), min(u1 - u0, v1 - v0) * 0.3);
     // Long plates follow a round skin in several pieces.
     let n = limit(ceil((u1 - u0) / 0.5), 1.0, 60.0) as usize;
@@ -82,7 +82,7 @@ pub fn clad(m: &mut Model, y: &Yard, s: Skin, u0: f64, u1: f64, v0: f64, v1: f64
     m.tint = rng.range(-26.0, 14.0) as i8;
     let calm = fine > 0.5;
     let t = [0.014, 0.022, 0.034, 0.05][rng.below(4)];
-    match if min(w, h) < 0.13 { 20 } else if calm { [0, 1, 4, 5, 9, 17, 18, 19, 17, 18, 19, 17, 18, 19, 17][rng.below(15)] } else { rng.below(20) } {
+    match if min(w, h) < 0.13 { 20 } else if calm { [0, 4, 5, 9, 17, 18, 19, 17, 18, 19, 17, 18, 19, 17][rng.below(14)] } else { rng.below(20) } {
         0 | 1 => {
             // Louvres in a frame, dark behind.
             plate(m, y.trim, s, a, b, c, d, 0.0, 0.012);
@@ -184,7 +184,7 @@ pub fn clad(m: &mut Model, y: &Yard, s: Skin, u0: f64, u1: f64, v0: f64, v1: f64
         20 => plate(m, if rng.chance(0.2) { y.trim } else { y.shell }, s, a, b, c, d, 0.0, t),
         _ => {
             // Plain plate, sometimes with a second one riding on it.
-            let k = if rng.chance(if calm { 0.0 } else { 0.05 }) { y.mark } else if rng.chance(0.2) { y.trim } else { y.shell };
+            let k = if rng.chance(if calm { 0.0 } else { 0.05 }) { y.mark } else if rng.chance(if calm { 0.05 } else { 0.2 }) { y.trim } else { y.shell };
             plate(m, k, s, a, b, c, d, 0.0, t);
             if min(w, h) > 0.17 { bolts(m, y.trim, s, a, b, c, d, t); }
             if min(w, h) > 0.24 && rng.chance(0.6) {

@@ -13,6 +13,7 @@
 
 use crate::memories::*;
 use crate::scifi::*;
+use crate::grand::*;
 use crate::kit::*;
 use crate::math::*;
 use crate::model::*;
@@ -138,6 +139,11 @@ kinds! {
     "satellite workshop" 34.0 240.0 5.6 2.9 0.5, DarkMetal DarkMetal Plain, Steel DarkMetal Stars, [] 0.0 mending;
     "hall of machines" 26.0 300.0 4.8 2.8 0.4, DarkMetal DarkMetal Plain, Steel DarkMetal Stars, [] 0.0 thinking;
     "hall of columns" 1500.0 9000.0 30.0 20.0 4.0, Grass Grass Plain, Concrete Concrete Stars, [] 0.0 expanse;
+    // Great rooms with floors at many heights: see grand.rs.
+    "cave home" 700.0 2600.0 25.0 14.0 2.0, Screen Screen Plain, Screen Screen Globes, [] 0.0 cave_home;
+    "star house" 700.0 2600.0 25.0 14.0 2.0, Screen Screen Plain, Screen Screen Globes, [] 0.0 star_house;
+    "garden hall" 700.0 2600.0 25.0 14.0 2.0, Screen Screen Plain, Screen Screen Globes, [] 0.0 garden_hall;
+    "brass house" 700.0 2600.0 25.0 14.0 2.0, Screen Screen Plain, Screen Screen Globes, [] 0.0 brass_house;
     // The last one is for whatever is left over.
     "pump room" 20.0 90.0 3.4 2.8 0.6, Concrete Concrete Plain, Concrete Aqua Strips, [] 0.0 pumps;
 }

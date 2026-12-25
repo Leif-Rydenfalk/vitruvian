@@ -51,6 +51,8 @@ pub fn build(m: &mut Model, names: &str, size: f64, rng: &mut Rng) -> f64 {
         let mut taken: memory::Taken = vec![(p2(0.0, -hy), 1.8)];
         (k.draw)(m, &at, &mut taken, rng);
         m.el(Kind::Ornament, "ceiling lamp");
+        // A room that brings its own roof brings its own lamps.
+        if k.least >= 700.0 && k.least < 1500.0 { m.place(0.0, 0.0, 0.0, 0.0); x += hx + 0.4; continue; }
         let s = if k.light == memory::Light::Stars { 1.7 } else { 2.6 };
         for i in 0..ceil(2.0 * hx / s) as i64 {
             for j in 0..ceil(2.0 * hy / s) as i64 {
