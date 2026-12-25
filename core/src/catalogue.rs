@@ -197,6 +197,7 @@ entries! {
     "composed" "Composed quarter" "Composed" "Any parts together, each on a lot of its own" NO, ("Lots", 2, 30, 12), "";
     "metropolis" "Metropolis" "Settlements" "A whole city by a river" ("Tallest, m", 160, 800, 420), ("Across, m", 2000, 8000, 4000), "";
     "real-city" "Real city" "Settlements" "Stockholm, Umea, Paris, Barcelona, Amsterdam, New York, each from its own planning rules" ("Storeys at most", 3, 40, 24), ("Across, m", 240, 900, 470), "";
+    "water-park" "Water hall from a book of rules" "Composed" "One engine, any book of docs/design-rules.md, or any merge of them" NO, NO, "";
 }
 
 pub struct Spec {
@@ -895,6 +896,10 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
             t
         }
         "real-city" => crate::real::build(m, &spec.moves, &spec.parts, wide, fl, rng),
+        "water-park" => {
+            let words = if spec.parts.is_empty() { spec.moves.clone() } else { spec.parts.clone() };
+            crate::park::build(m, &words, rng)
+        }
         _ if e.group == "Towers" => {
             business = true;
             let form = match id {

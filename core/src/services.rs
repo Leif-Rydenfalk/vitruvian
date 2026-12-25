@@ -102,6 +102,7 @@ pub fn stated(kind: &str, group: &str, m: &Model) -> (Occ, Stage) {
         "school" => return (Occ::School, Stage::New),
         "hospital" => return (Occ::Care, Stage::New),
         "factory" => return (Occ::Factory, Stage::New),
+        "water-park" => return (Occ::Assembly, Stage::New),
         _ => {}
     }
     match group {

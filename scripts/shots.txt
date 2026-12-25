@@ -1,3 +1,10 @@
 # Pictures drawn on every push to a parti branch. See shots.mjs.
-g1|kind=grown&seed=1&parts=villa*5:3,bridge*4:2,tower*5:30,castle*8:5|0.62|0.3
-r2|kind=grown-palace&seed=3|0|0|0|library
+# name | hash of the design | share of the usual distance | slope | turn | room
+b1|kind=water-park&seed=1&parts=lagoon|0.52|0.42|25
+b2|kind=water-park&seed=4&parts=lagoon|0.52|0.42|25
+b3|kind=water-park&seed=7&parts=lagoon|0.30|0.18|140
+b4|kind=water-park&seed=1&parts=harbour|0.60|0.32|30
+b5|kind=water-park&seed=1&parts=saga|0.58|0.36|40
+b6|kind=water-park&seed=1&parts=bowl|0.58|0.34|0
+b7|kind=water-park&seed=1&parts=tiled|0.45|0.20|0
+b8|kind=water-park&seed=2&parts=lagoon*6,tiled*4|0.52|0.42|25
