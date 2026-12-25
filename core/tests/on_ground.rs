@@ -67,3 +67,16 @@ fn broken_ground_is_no_ground() {
         assert_eq!(castle(3, bad).elems.len(), plain.elems.len(), "{bad}");
     }
 }
+
+#[test]
+fn spires_are_asked_for_by_name() {
+    for land in [ground(&hill, "-"), ground(&cliff, "62")] {
+        for seed in 1..4 {
+            let spires = |m: &Model| m.elems.iter().filter(|e| e.name == "spire").count();
+            let (low, tall) = (castle(seed, &land), castle(seed, &format!("moves=spires;{land}")));
+            println!("{seed}: {} spires, {} rooms", spires(&tall), tall.spaces.len());
+            assert_eq!(spires(&low), 0);
+            assert!(spires(&tall) >= 5, "{seed} has {}", spires(&tall));
+        }
+    }
+}

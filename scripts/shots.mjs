@@ -24,7 +24,8 @@ const one = async ([name, hash, near = '0.8', up = '0.3', turn = '0', room = '']
       if (room) {
         // From inside a room, and then a walk of 20 seconds straight ahead.
         const size = r => Math.abs((r[7] - r[3]) * (r[8] - r[4])) + Math.abs((r[5] - r[3]) * (r[6] - r[4]))
-        const one = s.model.spaces.filter(r => r.includes(room)).sort((a, b) => size(b) - size(a))[0]
+        const one = room.split('/').flatMap(n => s.model.spaces.filter(r => r.includes(n)).sort((a, b) => size(b) - size(a)))[0]
+        if (!one) throw new Error(`no ${room} among ${[...new Set(s.model.spaces.map(r => r.find(x => typeof x === 'string')))].join(', ')}`)
         const t = performance.now()
         if (one) s.enterRoom(one, turn)
         else s.enter()

@@ -653,6 +653,8 @@ pub struct Flight {
 
 #[derive(Clone)]
 pub struct Plan {
+    /// Slender towers under steep spires.
+    tall: bool,
     pub pick: Vec<usize>,
     pub land: Land,
     pub wards: Vec<Ward>,
@@ -1042,6 +1044,8 @@ const CROSS: f64 = 1.2;
 const CLEAR: f64 = 7.0;
 
 struct Ask {
+    /// Slender towers under steep spires, and wards that climb.
+    tall: bool,
     wide: f64,
     keeps: usize,
     found: Option<Found>,
@@ -1182,7 +1186,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
         // so that as much is cut away above as is filled below, and each one
         // climbs from the one outside it by no more than a stair can.
         let level = match (&ask.found, wards.last()) {
-            (Some(f), Some(w)) => limit(f.share(&ring, 0.6), w.level + 1.2, w.level + 6.0),
+            (Some(f), Some(w)) => limit(f.share(&ring, 0.6), w.level + if ask.tall { 3.6 } else { 1.2 }, w.level + if ask.tall { 9.0 } else { 6.0 }),
             (Some(f), None) => f.share(&ring, 0.55),
             _ => level,
         };
@@ -1230,10 +1234,13 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
         land.pads.push(Pad { ring: inset(&w.ring, -w.t - 2.6), z: w.level });
     }
     // A ditch outside the outer wall.
+    // Ground that was there holds water only where it is level, and its bed
+    // is dug from the ward, not from a sea far below.
+    let own = ask.found.is_some() && site != 4;
     let dry = growth == 7 || site == 0 || site == 3 || site == 7;
-    if site == 4 || site == 6 || growth == 6 || dry {
+    if (site == 4 || site == 6 || growth == 6 || dry) && !(own && site == 5) {
         let ring = inset(&wards[0].ring, -(wards[0].t + rng.range(7.0, 13.0)));
-        let bed = if wet > -300.0 { wet - 2.4 } else { wards[0].level - rng.range(4.5, 8.0) };
+        let bed = if wet > -300.0 && !own { wet - 2.4 } else { wards[0].level - rng.range(4.5, 8.0) };
         land.moat = Some((ring, rng.range(5.0, 10.0), bed));
     }
 
@@ -1268,10 +1275,14 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
                 _ => if rng.chance(0.5) { 0 } else { if rng.chance(0.5) { 6 } else { 8 } },
             };
             let lift = rng.range(1.0, 7.5) * if w.era == 1 || w.era == 7 { 1.3 } else { 1.0 } * scale;
+            // Among the spires two towers in five shoot up, slender, and the
+            // more so the further in they stand.
+            let shoots = ask.tall && rng.chance(0.4);
+            let (lift, r) = if shoots { (lift + rng.range(7.0, 15.0) + 3.0 * k as f64, max(2.5, r * 0.8)) } else { (lift, r) };
             towers.push(Tower {
                 at, r, sides, turn: angle(d1.y + d0.y, d1.x + d0.x),
                 foot: w.level, top: w.level + w.high + lift, era: w.era, ward: k, role: 0,
-                cap: crown_of(w.era, pick[CROWN], 0, r, rng),
+                cap: if shoots || ask.tall && rng.chance(0.5) { 1 } else { crown_of(w.era, pick[CROWN], 0, r, rng) },
                 storeys: max(1.0, ((w.high + lift - 2.0) / hh).floor()) as usize,
             });
         }
@@ -1371,12 +1382,12 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
         5 => 4,
         _ => if rng.chance(0.5) { 6 } else { 8 },
     };
-    let keep_storeys = max(2.0, min(ask.keeps as f64, 8.0)) as usize;
+    let keep_storeys = max(2.0, min(ask.keeps as f64, 8.0)) as usize + if ask.tall { 3 } else { 0 };
     let keep_top = wards[inner].level + 2.2 + keep_storeys as f64 * hh + rng.range(2.5, 7.0);
     towers.push(Tower {
         at: keep_at, r: keep_r, sides: keep_sides, turn: rng.range(0.0, TAU),
         foot: wards[inner].level, top: keep_top, era: eras[0], ward: inner, role: 2,
-        cap: crown_of(eras[0], pick[CROWN], 2, keep_r, rng),
+        cap: if ask.tall { 1 } else { crown_of(eras[0], pick[CROWN], 2, keep_r, rng) },
         storeys: keep_storeys,
     });
     if inside(&wards[inner].ring, keep_at) < keep_r + 1.4 {
@@ -1869,7 +1880,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
     score += 0.004 * cells.len() as f64 * min(ask.wide, 200.0);
 
     Some(Plan {
-        pick: pick.clone(), land, wards, towers, segs, cells, links, flights, gates,
+        tall: ask.tall, pick: pick.clone(), land, wards, towers, segs, cells, links, flights, gates,
         road: road_line, eras, hh, score, tried: 0, lost: [0; 8], tests, yard,
     })
 }
@@ -2429,7 +2440,10 @@ pub fn build(m: &mut Model, words: &str, ground: &str, wide: f64, floors: usize,
     let found = Found::read(ground);
     // The castle leaves room round it for its road.
     let most = found.as_ref().map_or(260.0, |f| max(50.0, f.half() * 1.4));
-    let ask = Ask { wide: limit(wide, 50.0, min(260.0, most)), keeps: max(2.0, floors as f64) as usize, found };
+    // `spires` is not a move of the grammar: another one in a family would
+    // draw every castle there has been anew.
+    let tall = words.split(',').any(|w| w.trim() == "spires");
+    let ask = Ask { tall, wide: limit(wide, 50.0, min(260.0, most)), keeps: max(2.0, floors as f64) as usize, found };
     let mut lost = [0usize; 8];
     let mut tried = 0;
     let mut best: Option<Plan> = None;
@@ -2709,7 +2723,7 @@ fn ground(m: &mut Model, p: &Plan, rng: &mut Rng) {
         m.quad(Mat::Grass, p3(-reach, -reach, low), p3(reach, -reach, low), p3(reach, reach, low), p3(-reach, reach, low));
     }
     if let Some((ring, _, bed)) = &l.moat {
-        let dry = p.pick[GROWTH] == 7 || l.wet < -300.0 && (p.land.kind == 0 || p.land.kind == 3 || p.land.kind == 7);
+        let dry = p.pick[GROWTH] == 7 || l.found.is_some() && p.land.kind != 4 || l.wet < -300.0 && (p.land.kind == 0 || p.land.kind == 3 || p.land.kind == 7);
         if !dry {
             m.el(Kind::Terrain, "moat");
             let face = inset(ring, -6.0);
@@ -3035,7 +3049,7 @@ fn tower(m: &mut Model, p: &Plan, t: &Tower, rng: &mut Rng) -> f64 {
     }
     let mut high = t.top + 2.1;
     if t.cap == 1 && t.role != 4 {
-        high = max(high, tower_roof(m, t, roofm, dress, crown, seg, rng));
+        high = max(high, if p.tall { spire(m, t, wall, roofm, dress, seg, rng) } else { tower_roof(m, t, roofm, dress, crown, seg, rng) });
     } else if t.cap == 2 && t.role != 4 {
         // A low leaded cap that hides behind the parapet.
         m.el(Kind::Roof, "leaded cap");
@@ -3048,6 +3062,45 @@ fn tower(m: &mut Model, p: &Plan, t: &Tower, rng: &mut Rng) -> f64 {
         m.bar(Mat::DarkTimber, p3(t.at.x, t.at.y, high), p3(t.at.x, t.at.y, high + 6.5), 0.16, 0.16);
         m.quad(Mat::RedPaint, p3(t.at.x, t.at.y, high + 3.0), p3(t.at.x + 3.4, t.at.y, high + 3.4), p3(t.at.x + 3.4, t.at.y, high + 5.6), p3(t.at.x, t.at.y, high + 6.2));
         high += 6.5;
+    }
+    high
+}
+
+/// A spire over the walk, and on a wide tower turrets round its shoulders,
+/// each on its own corbel with a spire of its own.
+fn spire(m: &mut Model, t: &Tower, wall: Mat, roofm: Mat, dress: Mat, seg: usize, rng: &mut Rng) -> f64 {
+    let z = t.top;
+    let sides = if t.sides == 0 { seg } else { t.sides };
+    // A tower too wide for one roof carries a slimmer drum on its walk.
+    let steep = rng.range(2.4, 3.5);
+    let wide = t.r * 0.98 > roof_span(steep) * 0.5;
+    let (r, foot) = if wide { (min(t.r * 0.62, roof_span(steep) * 0.48), z + 5.5) } else { (t.r * 0.98, z + 2.1) };
+    m.check("castle.roof.span", 2.0 * r, roof_span(steep), true);
+    m.el(Kind::Wall, "drum under the spire");
+    m.prism(wall, &tower_ring(t, r, seg), z, foot);
+    m.check("castle.spire.pitch", steep, 3.73, true);
+    let one = |m: &mut Model, x: f64, y: f64, r: f64, z: f64, n: usize, curved: usize| -> f64 {
+        let h = r * steep;
+        m.el(Kind::Roof, "spire");
+        // The foot flares, so that the rain falls clear of the wall.
+        m.lathe(roofm, x, y, &[(r * 1.24, z - 0.25), (r * 0.96, z + h * 0.1), (r * 0.44, z + h * 0.55), (0.0, z + h)], n, 0.0, TAU, curved);
+        m.el(Kind::Ornament, "finial");
+        m.bar(Mat::Gold, p3(x, y, z + h - 0.2), p3(x, y, z + h + 1.3), 0.12, 0.12);
+        z + h + 1.3
+    };
+    let mut high = one(m, t.at.x, t.at.y, r, foot, sides, if t.sides == 0 { 2 } else { 0 });
+    if wide {
+        let many = if t.role == 2 { 4 } else { 2 + rng.below(2) };
+        for i in 0..many {
+            let a = t.turn + TAU * (i as f64 + 0.5) / many as f64;
+            let c = p2(t.at.x + cos(a) * t.r * 1.02, t.at.y + sin(a) * t.r * 1.02);
+            let q = limit(t.r * 0.2, 1.1, 1.7);
+            let head = z + rng.range(3.0, 5.0);
+            m.el(Kind::Wall, "corner turret");
+            m.lathe(dress, c.x, c.y, &[(0.1, z - 4.2), (q, z - 2.2)], 12, 0.0, TAU, 2);
+            m.lathe(wall, c.x, c.y, &[(q, z - 2.2), (q, head)], 12, 0.0, TAU, 2);
+            high = max(high, one(m, c.x, c.y, q, head, 12, 2));
+        }
     }
     high
 }
