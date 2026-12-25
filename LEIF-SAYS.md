@@ -149,3 +149,7 @@ Nobody tidies this file up. New words go at the end.
 > alright what are you doing? thesse are NOT plausible or following real life architcture rules thers so much wrong i cant even count you need to define the ruels and follow them and make the genrator follow them thats your job it looks horrible. we need all of the rules and show me it. work on the same codebase. hundreds of ruels and design covnentions and archietctrue these castles and buildings looks like cartoon not real life! no one would build htis and it wouldnt even stand up it would flal down. we need real engienering and architeture in this. billions of variations.
 
 > i saved tons of references and water parks. replicate and make the procedural genration system for them in vitruvian. billions of varitins and all of the rules which build them. what are rules we carea bout? design ruels and architecture rules. how to mkae osmething heabutiful and different designs have their own rules and we can mnerge these design rules to create osmething new. thats the concept.
+
+## 25 December 2026, 11:58
+
+> do all the work yourself tyou dont need 6 subagents do th ework yourself of writing these ruels and uunderstanding how it should be domne

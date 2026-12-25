@@ -1446,8 +1446,8 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         // Nothing big close by between the eye and the ship.
         let l = along(p, aim);
         if taken.iter().any(|q| {
-            let u = (q.0.x - p.x) * l.d.x + (q.0.y - p.y) * l.d.y;
-            let v = abs2(-(q.0.x - p.x) * l.d.y + (q.0.y - p.y) * l.d.x);
+            let u = (q.0.x - p.x) * l.dx + (q.0.y - p.y) * l.dy;
+            let v = abs2(-(q.0.x - p.x) * l.dy + (q.0.y - p.y) * l.dx);
             u > 0.0 && u < 6.5 && v < q.1 + 0.4 + u * 0.12
         }) {
             continue;
