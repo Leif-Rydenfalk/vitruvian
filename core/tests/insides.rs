@@ -171,3 +171,21 @@ fn every_room_is_lit_by_the_rules() {
     assert!(most <= 110, "{most} lamps in one room");
     assert!(vitruvian::light::looks() > 1_000_000_000);
 }
+
+#[test]
+fn a_slide_ends_on_deep_water_with_a_ladder_out() {
+    use vitruvian::flume::{landing, AHEAD, DEEP, PROFILE};
+    // It only goes down, never steeper than one in four, and it lies on the water at the end.
+    for q in PROFILE.windows(2) { let s = (q[0].1 - q[1].1) / (q[1].0 - q[0].0); assert!(s >= 0.0 && s < 0.25, "{s}") }
+    assert_eq!(PROFILE[4].1, 0.0);
+    for dir in [[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0]] { for free in [5.0, 9.0, 17.0] {
+        let l = landing([40.0, 60.0], dir, free, 2.0);
+        let out = |t: f64| [40.0 + dir[0] * t, 60.0 + dir[1] * t];
+        let deep = |p: [f64; 2]| l.cuts.iter().filter(|c| p[0] > c[0] && p[0] < c[1] && p[1] > c[4] && p[1] < c[5]).map(|c| -c[2]).fold(0.0, f64::max);
+        for i in 0..8 { let t = -0.7 + i as f64 * (AHEAD - 1.0) / 8.0; assert!(deep(out(t)) >= DEEP, "{free}: only {} m deep {t} m out", deep(out(t))) }
+        let far = l.water; let reach = (far[1] - far[0]).max(far[3] - far[2]); assert!(reach >= 8.0 && reach <= free.max(5.7) + 3.6);
+        assert_eq!(l.parts.iter().filter(|p| p.shape == Shape::Ladder).count(), 1);
+        let p = l.parts.iter().find(|p| p.shape == Shape::Ladder).unwrap(); assert_eq!(p.p[1], dir[0] + dir[1]);
+        assert!(l.parts.iter().all(|p| p.b[0] <= p.b[1] && p.b[2] < p.b[3] && p.b[4] <= p.b[5]));
+    } }
+}

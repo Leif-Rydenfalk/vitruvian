@@ -20,6 +20,7 @@ pub mod estate;
 pub mod examples;
 pub mod exchange;
 pub mod export;
+pub mod flume;
 pub mod folk;
 pub mod form;
 pub mod furnish;
