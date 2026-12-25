@@ -2419,6 +2419,10 @@ pub fn footing_size(load: f64, moment: f64) -> (f64, f64) {
 /// the work to a mast that is already there if one is near enough, and that
 /// is how several slides come to share one stalk.
 pub struct Masts {
+    /// The line now being held, with the room its rider needs: a mast may
+    /// not go up through a lower turn of the slide it carries.
+    pub path: Vec<V3>,
+    pub around: f64,
     pub list: Vec<Prop>,
     /// How far an arm may reach out from a mast.
     pub reach: f64,
@@ -2426,7 +2430,30 @@ pub struct Masts {
 
 impl Masts {
     pub fn new() -> Masts {
-        Masts { list: Vec::new(), reach: 3.4 }
+        Masts { list: Vec::new(), reach: 3.4, path: Vec::new(), around: 0.0 }
+    }
+    /// Whether a mast can stand at a place from one height to another: clear
+    /// of all that is there, and of the slide's own other turns.
+    fn stands(&self, at: V2, z0: f64, z1: f64, claim: &Claim, who: u16) -> bool {
+        if !claim.exact {
+            let mut z = z0;
+            while z < z1 {
+                if !claim.free(p3(at.x, at.y, z), 0.55, who) {
+                    return false;
+                }
+                z += 0.8;
+            }
+            return true;
+        }
+        let mut z = z0;
+        while z < z1 {
+            if !claim.free(p3(at.x, at.y, z), 0.85, who) {
+                return false;
+            }
+            z += 0.8;
+        }
+        let near = self.around + 0.30;
+        !self.path.iter().any(|p| p.z > z0 - near && p.z < z1 - near && dist2(p2(p.x, p.y), at) < near)
     }
     /// Asks for a point under a flume to be carried. Returns false if there
     /// is nowhere to stand a mast, which is a reason to move the line.
@@ -2447,10 +2474,13 @@ impl Masts {
         // A mast already standing, near enough to reach and clear of the
         // shell it would have to pass, takes another arm.
         let mut best: Option<usize> = None;
-        let mut near = self.reach;
+        // In a hall full of slides an arm may reach further: it is sized by
+        // its own bending, so a longer one is only a thicker one.
+        let far = if claim.exact { self.reach * 1.2 } else { self.reach };
+        let mut near = far;
         for (i, p) in self.list.iter().enumerate() {
             let d = len(p3(p.at.x - to.x, p.at.y - to.y, 0.0));
-            if d > self.reach || d < 0.25 {
+            if d > far || d < 0.25 {
                 continue;
             }
             // Two arms may not sit on top of one another.
@@ -2461,6 +2491,10 @@ impl Masts {
                 }
             }
             if tight || p.foot > under - 1.2 {
+                continue;
+            }
+            // A mast that has to grow for it needs the air above it too.
+            if claim.exact && under > p.top() + 0.1 && !self.stands(p.at, p.top() + 0.5, under - 0.3, claim, who) {
                 continue;
             }
             if d < near {
@@ -2482,10 +2516,10 @@ impl Masts {
         // Otherwise a new mast. It stands to one side, so that the line of
         // them is not under the flume and in the way of the path beneath.
         let mut tries = 0;
-        while tries < if claim.exact { 44 } else { 14 } {
+        while tries < if claim.exact { 90 } else { 14 } {
             tries += 1;
             let hand = if tries % 2 == 0 { 1.0 } else { -1.0 };
-            let out = lerp(0.35, self.reach * 0.92, rng.range(0.0, 1.0));
+            let out = lerp(0.35, if tries > 40 { far } else { self.reach * 0.92 }, rng.range(0.0, 1.0));
             let at = p2(to.x + fr.1.x * out * hand, to.y + fr.1.y * out * hand);
             let foot = ground(at.x, at.y);
             if under - foot < 0.55 {
@@ -2493,15 +2527,7 @@ impl Masts {
             }
             // Nothing may be in the way of the mast over its whole height:
             // not a flume, not a stair, not a door, not a swimmer.
-            let mut clear = true;
-            let mut z = foot + 0.4;
-            while z < under - 0.3 {
-                if !claim.free(p3(at.x, at.y, z), if claim.exact { 0.85 } else { 0.55 }, who) {
-                    clear = false;
-                    break;
-                }
-                z += 0.8;
-            }
+            let clear = self.stands(at, foot + 0.4, under - 0.3, claim, who);
             if !clear {
                 continue;
             }
@@ -2607,13 +2633,19 @@ impl Masts {
             if p.arms.len() == 1 {
                 let a = p.arms[0];
                 let span = len(p3(a.to.x - p.at.x, a.to.y - p.at.y, 0.0));
-                if span > max(high * 0.42, 1.6) {
+                let raked = span > max(high * 0.42, 1.6);
+                if raked {
                     let under = a.to.z - a.rad - SKIN - 0.02;
                     // The leg lands past the shell, leaning the other way
                     // from the mast, which is what makes the frame stiff.
                     let out = 0.55 + (under - p.foot) * 0.30;
                     let toe = p2(a.to.x + (a.to.x - p.at.x) / max(span, 0.1) * out,
                                  a.to.y + (a.to.y - p.at.y) / max(span, 0.1) * out);
+                    // Only where it is out of everybody's way; the arm is
+                    // sized to do without it.
+                    if claim.exact && !brace_free(claim, p3(a.to.x, a.to.y, under), p3(toe.x, toe.y, p.foot)) {
+                        continue;
+                    }
                     let (ld, _) = column_size(a.load * 0.6, under - p.foot);
                     m.el(Kind::Column, "raking leg");
                     pipe(m, lk.frame, p3(toe.x, toe.y, p.foot + 0.1), p3(a.to.x, a.to.y, under), ld * 0.5);
@@ -2655,6 +2687,11 @@ impl Masts {
                 for hand in [-1.0, 1.0] {
                     let out = p3(p.at.x + a.left.x * hand * high * 0.34,
                                  p.at.y + a.left.y * hand * high * 0.34, p.foot + 0.1);
+                    // The mast is sized to stand alone, so in a hall a tie
+                    // that would cross a slide or a path is left out.
+                    if claim.exact && !brace_free(claim, p3(p.at.x, p.at.y, p.foot + high * 0.62), out) {
+                        continue;
+                    }
                     pipe(m, lk.frame, p3(p.at.x, p.at.y, p.foot + high * 0.62), out, d * 0.20);
                     m.el(Kind::Footing, "brace footing");
                     m.cube(Mat::Concrete, out.x - 0.4, out.y - 0.4, p.foot - 0.5, out.x + 0.4, out.y + 0.4, p.foot + min(proud, 0.06));
@@ -3108,6 +3145,8 @@ pub fn build(
     // metres tall this, not the weight, is what decides the section.
     let push = side_load(&k, space, lanes, r.heavy.peak_side / G + 0.25);
     let mut props = 0;
+    masts.path = r.at.clone();
+    masts.around = if r.lanes > 1 { max(k.envelope(), r.gauge * 0.5 + 0.12) } else { k.envelope() };
     let mut last = -99.0;
     for j in joints.iter() {
         let s = *j as f64 * r.step;
@@ -3629,6 +3668,18 @@ fn lost_words(lost: &[usize; 14]) -> String {
 
 /// How near any two parts of the whole site come to each other: every ride
 /// against every other, and every ride against every mast.
+/// Whether a tie from a mast to the ground crosses nothing on its way.
+fn brace_free(claim: &Claim, top: V3, toe: V3) -> bool {
+    let n = max(4.0, ceil(len(sub(top, toe)) / 0.5)) as usize;
+    for i in 0..=n {
+        let t = lerp(0.22, 0.97, i as f64 / n as f64);
+        if !claim.free(p3(lerp(top.x, toe.x, t), lerp(top.y, toe.y, t), lerp(top.z, toe.z, t)), 0.25, 0) {
+            return false;
+        }
+    }
+    true
+}
+
 pub fn clearances(rides: &Vec<Ride>, masts: &Masts) -> f64 {
     let mut worst: f64 = 99.0;
     for a in 0..rides.len() {

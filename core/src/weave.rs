@@ -355,12 +355,12 @@ impl<'a> Course<'a> {
         true
     }
     /// A drop, until the riders have the speed that what comes next needs.
-    fn dive(&self, q: &mut Line, want: f64, steep: f64) -> bool {
+    fn dive(&self, q: &mut Line, want: f64, steep: f64, bend: f64) -> bool {
         for _ in 0..40 {
             if if steep > 0.6 { q.vl } else { (q.vl + q.vh) * 0.5 } >= want {
                 return true;
             }
-            if q.at[q.at.len() - 1].z < self.end_z + 4.0 || q.vh > self.cap() || !self.run(q, self.step, 0.0, Some(steep), 0.0) {
+            if q.at[q.at.len() - 1].z < self.end_z + 4.0 || q.vh > self.cap() || !self.run(q, self.step, bend, Some(steep), 0.0) {
                 break;
             }
         }
@@ -481,7 +481,14 @@ impl<'a> Course<'a> {
         let mut v;
         if form == Form::Bowl {
             let r = rng.range(5.6, 7.6) * small;
-            let deep = r * rng.range(0.24, 0.36);
+            // As deep as the rider's speed asks for: a rider who goes round at
+            // speed v climbs no higher than v * v / 2g, so a flatter dish
+            // would send him over the rim.
+            let deep = v0 * v0 / (2.0 * G) * rng.range(1.02, 1.18);
+            if deep > r * 0.52 || deep < r * 0.2 {
+                self.why.set(add_one(self.why.get(), 2));
+                return false;
+            }
             let side = p3(-sin(q.a) * hand, cos(q.a) * hand, 0.0);
             let c = add(p, mul(side, r * 0.90));
             big = Big {
@@ -868,6 +875,8 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
                 }
                 let r = max((c.k.turn + c.half) * (1.12 + 2.0 * rng.unit() * rng.unit()), 0.0);
                 let due = q.next < list.len() && round > 0 && left > if list[q.next].is_some() { 7.0 } else { 10.0 };
+                // Straight down, or down in a bend round what is in the way.
+                let veer = [0.0, 0.35, 0.6][rng.below(3)] * n.hand / r;
                 let good = if due && rng.chance(0.75) {
                     let ok = match list[q.next] {
                         Some(form) => {
@@ -875,11 +884,12 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
                             let want = match form {
                                 Form::Wall => rng.range(7.6, 9.2),
                                 Form::Pipe => rng.range(6.8, 8.4),
+                                Form::Bowl => rng.range(5.9, 7.2),
                                 _ => rng.range(4.6, 6.4),
                             };
-                            c.dive(&mut n, want, if form == Form::Wall { rng.range(0.42, 0.6) } else { rng.range(0.32, 0.58) }) && c.shape(&mut n, form, rng)
+                            c.dive(&mut n, want, if form == Form::Wall { rng.range(0.42, 0.6) } else { rng.range(0.32, 0.58) }, veer) && c.shape(&mut n, form, rng)
                         }
-                        None => c.dive(&mut n, rng.range(9.8, 11.4), rng.range(0.62, 0.80)) && c.looping(&mut n, rng),
+                        None => c.dive(&mut n, rng.range(9.8, 11.4), rng.range(0.62, 0.80), veer) && c.looping(&mut n, rng),
                     };
                     n.next += 1;
                     ok

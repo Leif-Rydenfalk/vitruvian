@@ -613,7 +613,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let mut lk = slides::look(rng);
     // Galvanised, or painted in one light colour, as the trade delivers them.
     lk.frame = [Mat::Titanium, Mat::ShellWhite, Mat::Aqua, Mat::Titanium, Mat::Lime][rng.below(5)];
-    lk.deck = [Mat::Limestone, Mat::ClayTile, Mat::Marble, Mat::Limestone][rng.below(4)];
+    lk.deck = [Mat::Limestone, Mat::ClayTile, Mat::FloorStone, Mat::Paving][rng.below(4)];
     m.storeys.clear();
     m.storeys.push(Storey { level: 0.0, height: f });
     m.occ = Occ::Assembly;
@@ -841,7 +841,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let fine = m.lod;
     m.lod = 1;
     for (n, (p, head, hold, _)) in from.iter().enumerate().chain(from.iter().enumerate()) {
-        if used[n] || rides.len() >= 26 || searched > 230 {
+        if used[n] || rides.len() >= 26 || searched > 300 {
             continue;
         }
         // What suits this height, the kinds that are not here yet first.
@@ -850,11 +850,13 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             let q = flume::kindly(*k);
             let fall = p.z - 1.15;
             if fall >= q.fall.0 * 0.85 && fall <= q.fall.1 * if q.slope_top > 0.25 { 1.6 } else { 3.6 } {
-                can.push((count[i] as f64 * 10.0 + if i < 11 { 0.0 } else { 3.0 } + rng.range(0.0, 6.0), i));
+                // The great shapes need the most room, so they are asked first.
+                let great = matches!(*k, Funnel | Loop | Boomerang | Bowl | Halfpipe | Tantrum | Dropout);
+                can.push((count[i] as f64 * 10.0 + if great { -3.0 } else if i < 11 { 0.0 } else { 3.0 } + rng.range(0.0, 6.0), i));
             }
         }
         can.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
-        for (_, i) in can.iter().take(4) {
+        for (_, i) in can.iter().take(5) {
             searched += 1;
             let mut aim = mid;
             for _ in 0..30 {
@@ -1169,6 +1171,15 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     // ---- what stands on it ---------------------------------------------------
     // Bridges into the garden.
     let mut busy: Vec<(V2, f64)> = Vec::new();
+    // Where a visitor stands to look stays clear.
+    let on = |t: f64, more: f64| p2(c1.x + (shore(t) + more) * cos(t), c1.y + (shore(t) + more) * sin(t));
+    let eyes = vec![on(PI * 0.80, 10.0), p2(deck_x + 1.0, a * 0.12), on(PI * 1.2, 2.0), p2(-l2 - a * 0.1, a * 0.32)];
+    let by_t = angle(c2.y - pc.y, c2.x - pc.x) + PI;
+    let by_pool = p2(pc.x + (pr + 1.2) * cos(by_t), pc.y + (pr + 1.2) * sin(by_t));
+    for q in eyes.iter() {
+        busy.push((*q, 3.2));
+    }
+    busy.push((by_pool, 3.2));
     for t in gates.iter() {
         let (p, q) = (edge(*t, 0.9), edge(*t, 1.4 + river_w + 1.0));
         slides::bridge(m, p, q, 0.1, 2.2, &lk, rng);
@@ -1680,15 +1691,12 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         let head = angle(to.y - p.y, to.x - p.x) * 180.0 / PI - 90.0;
         m.fact(name, format!("{:.2} {:.2} {:.2} {:.1}", p.x, p.y, floor(p.x, p.y) + 1.65, head));
     };
-    let on = |t: f64, more: f64| p2(c1.x + (shore(t) + more) * cos(t), c1.y + (shore(t) + more) * sin(t));
-    let eyes = vec![on(PI * 0.80, 10.0), p2(deck_x + 1.0, a * 0.12), on(PI * 1.2, 2.0), p2(-l2 - a * 0.1, a * 0.32)];
     stand(m, "Beach", eyes[0], c1);
     stand(m, "Slide deck", eyes[1], p2(far, 0.0));
     stand(m, "Shore", eyes[2], p2(-l2, a * 0.2));
     stand(m, "Side", p2(-l2 - a * 0.1, a * 0.32), p2(-l2 * 0.4, -a * 0.4));
     if has_play {
-        let t = angle(c2.y - pc.y, c2.x - pc.x) + PI;
-        stand(m, "Play", p2(pc.x + (pr + 1.2) * cos(t), pc.y + (pr + 1.2) * sin(t)), pc);
+        stand(m, "Play", by_pool, pc);
     }
     let kindsof = had.iter().filter(|h| **h > 0).count();
     m.fact("Things", format!("{} things of {} kinds out of {}; not here for want of room: {}", had.iter().sum::<usize>(), kindsof, THINGS.len(),
