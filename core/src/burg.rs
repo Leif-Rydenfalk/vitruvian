@@ -202,7 +202,7 @@ pub const RULES: &[(&str, Force, f64, &str)] = &[
 /// makes can be laid beside them and the difference reported honestly, not
 /// as a claim about the buildings themselves.
 pub const SAID: &[(&str, f64, f64, f64)] = &[
-    ("after-hedingham", 17.0, 21.0, 3.3),
+    ("after-hedingham", 110.0, 21.0, 3.3),
     ("after-bodiam", 46.0, 18.0, 2.0),
     ("after-krak", 140.0, 35.0, 5.0),
     ("after-eltz", 70.0, 35.0, 1.8),
@@ -897,8 +897,11 @@ fn roof_span(pitch: f64) -> f64 {
 const SPAN: f64 = 10.0;
 /// The widest a floor of timber joists is laid over one clear span. A room
 /// deeper than this is divided by a spine wall, or carried on an arcade of
-/// piers down its middle, which is what an aisled hall is.
-const JOIST: f64 = 5.0;
+/// piers down its middle, which is what an aisled hall is. The structure
+/// lane measures about this much for the deepest joist a 400 mm floor zone
+/// takes, at 2.0 kN per square metre of live load and a sag of L over 300.
+/// The real test is struct.floor, which sizes the joist itself.
+const JOIST: f64 = 8.0;
 /// The thickness of a spine wall that carries the floors each side of it.
 const SPINE: f64 = 0.8;
 /// How much of a storey is given to the floor structure: joists, boards,
@@ -1464,6 +1467,37 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
         }
     }
 
+    // ---- the floor between two storeys needs its own depth
+    // A room standing under another room cannot be as tall as the gap: the
+    // joists, the boards and the ceiling take DECK of it. A range that steps
+    // down the rock leaves less, and a room left under 2 m is no room.
+    for i in 0..cells.len() {
+        let mut lid = 1.0e9;
+        for j in 0..cells.len() {
+            if j == i || cells[j].level < cells[i].level + 1.2 {
+                continue;
+            }
+            if clash(&cells[i].c, &cells[j].c, -0.3) {
+                lid = min(lid, cells[j].level);
+            }
+        }
+        if lid < 1.0e8 {
+            cells[i].clear = min(cells[i].clear, lid - cells[i].level - DECK);
+        }
+        // A floor that reaches further than its joists is carried on an
+        // arcade down the middle of the room. An aisled hall is what that
+        // looks like when it is built.
+        let k = &cells[i];
+        let span = min(dist2(k.c[0], k.c[1]), dist2(k.c[0], k.c[3]));
+        if !k.tall && k.aisle < 0.01 && span > JOIST + 0.1 {
+            cells[i].aisle = 0.5;
+        }
+    }
+    cells.retain(|k| k.clear > 2.0);
+    if cells.is_empty() {
+        return None;
+    }
+
     // ---- the stair turrets, which are rooms like any other
     // A stair of stone is a space people stand in, and the way out of an
     // upper room is measured through its door into that space, not through
@@ -2012,7 +2046,7 @@ fn doors(cells: &Vec<Cell>, flights: &Vec<Flight>, wards: &Vec<Ward>, hh: f64) -
         }
         let q = mid(a, b);
         if across(cells, i, 2, hh) == NONE {
-            out.push(Link { a: i, b: OUTSIDE, at: q, w: limit(wide - 0.9, 0.9, if c.zone == Zone::Service { 2.4 } else { 1.3 }), open: false });
+            out.push(Link { a: i, b: OUTSIDE, at: q, w: limit(wide - 1.3, 0.96, if c.zone == Zone::Service { 2.4 } else { 1.3 }), open: false });
             got[i] = true;
         }
     }
@@ -2105,8 +2139,8 @@ fn doors(cells: &Vec<Cell>, flights: &Vec<Flight>, wards: &Vec<Ward>, hh: f64) -
             let from = if got[i] { i } else { j };
             got[to] = true;
             spread = true;
-            let want = if cells[to].zone == Zone::Private || cells[to].zone == Zone::Wet { 1.0 } else { 1.3 };
-            out.push(Link { a: from, b: to, at: at, w: limit(l - 1.3, 0.9, want), open: false });
+            let want = if cells[to].zone == Zone::Private || cells[to].zone == Zone::Wet { 1.02 } else { 1.3 };
+            out.push(Link { a: from, b: to, at: at, w: limit(l - 1.3, 0.96, want), open: false });
         }
         if !spread {
             break;
@@ -2137,7 +2171,7 @@ fn doors(cells: &Vec<Cell>, flights: &Vec<Flight>, wards: &Vec<Ward>, hh: f64) -
             let from = if got[i] { i } else { j };
             got[to] = true;
             again = true;
-            out.push(Link { a: from, b: to, at: at, w: limit(l - 1.3, 0.9, 1.2), open: false });
+            out.push(Link { a: from, b: to, at: at, w: limit(l - 1.3, 0.96, 1.2), open: false });
         }
         if !again {
             break;
@@ -2345,6 +2379,14 @@ fn measure(m: &mut Model, p: &Plan) {
         let across_ = if f.sort == 0 { 2.0 * (f.r - 0.42) } else { 2.0 * f.r };
         m.check("castle.newel", across_, 2.6, true);
     }
+    // How tall the tallest tower stands above the ward it is founded on.
+    // The height of a castle on a hill is not the height of the hill, and
+    // the published figures are heights of fabric, not of ground.
+    let mut tall: f64 = 0.0;
+    for t in p.towers.iter() {
+        tall = max(tall, t.top - p.wards[t.ward].level);
+    }
+    m.fact("Tallest tower", format!("{:.0} m above its own ward", tall));
     // The hall: its low end opens off a screens passage, and the buttery, the
     // pantry and the kitchen lie beyond that passage.
     for (i, k) in p.cells.iter().enumerate() {
@@ -2756,7 +2798,12 @@ fn tower(m: &mut Model, p: &Plan, t: &Tower, rng: &mut Rng) -> f64 {
                     m.el(Kind::Window, "window");
                     let o = Open { u: line.l / 2.0, w: fc.wide, sill: fc.sill, head: fc.sill + fc.head, top: fc.top, fill: Fill::Window(fc.lights, 2) };
                     m.block(dress, &line, 0.0, line.l, -0.12, 0.06, z, z + fc.sill + fc.head + 0.4);
-                    m.wall(Kind::Window, dress, a, b, z, fc.sill + fc.head + 0.4, 0.3, &[o]);
+                    // The masonry this window is cut through is the tower
+                    // wall itself: about 3.2 m in a great tower and about a
+                    // quarter of the radius in a mural tower, as the
+                    // measured keeps are built.
+                    let wt = if t.role == 2 { KEEP_WALL } else { max(0.9, t.r * 0.28) };
+                    m.wall(Kind::Window, dress, a, b, z, fc.sill + fc.head + 0.4, wt, &[o]);
                 }
             }
         }
@@ -3233,7 +3280,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                 // floors each side of it, so it is a bearing wall of real
                 // thickness and not a partition.
                 let spine = p.cells[mate].part == k.part && p.cells[mate].mural != k.mural;
-                let t = if spine { SPINE } else { 0.42 };
+                let t = if spine { SPINE } else { 0.6 };
                 if full {
                     m.wall(if spine { Kind::Wall } else { Kind::Partition }, wall, a, b, k.level, k.clear + if spine { DECK } else { 0.0 }, t, &opens);
                 } else {

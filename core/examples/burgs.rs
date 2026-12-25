@@ -75,6 +75,10 @@ fn take(m: &Model, seed: u64) -> Print {
     let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
     let mut sky = vec![0.0f64; RAYS];
     let mut top = 0.0f64;
+    // How far the built fabric reaches, walls and towers included, which is
+    // what a published size across measures. The rooms alone miss the
+    // curtain, and a curtain is most of a castle.
+    let (mut bx0, mut by0, mut bx1, mut by1) = (1.0e18f64, 1.0e18f64, -1.0e18f64, -1.0e18f64);
     for e in m.elems.iter() {
         if e.kind == Kind::Terrain || e.kind == Kind::Tree || e.kind == Kind::Road {
             continue;
@@ -90,6 +94,10 @@ fn take(m: &Model, seed: u64) -> Print {
                     sky[k] = z;
                 }
                 top = top.max(z);
+                bx0 = bx0.min(x);
+                by0 = by0.min(y);
+                bx1 = bx1.max(x);
+                by1 = by1.max(y);
                 v += 7;
             }
         }
@@ -106,7 +114,8 @@ fn take(m: &Model, seed: u64) -> Print {
         }
     }
     let text = format!("{} | {} | {}", fact(m, "Site"), fact(m, "How it grew"), fact(m, "Building periods"));
-    Print { seed, plan, sky, rooms: m.spaces.len(), kinds: names.len(), top, wide: w.max(d), text }
+    let built = if bx1 > bx0 { (bx1 - bx0).max(by1 - by0) } else { w.max(d) };
+    Print { seed, plan, sky, rooms: m.spaces.len(), kinds: names.len(), top, wide: built, text }
 }
 
 /// How unlike two castles are, from 0 (the same) to 1.
@@ -158,6 +167,8 @@ fn after() {
     println!();
     println!("Named castles sent through the same rules, laid beside what is published.");
     println!("The published figures are ESTIMATED FROM MEMORY, not checked against a survey.");
+    println!("Across is the whole enclosure. High is the tallest tower above the ward it stands");
+    println!("on, not above sea level, because the height of a hill is not the height of a castle.");
     println!("{:<24} {:>7} {:>7} {:>6} | {:>7} {:>7} {:>6} | {:>5} {:>5} {:>6}",
         "after", "across", "ours", "off", "high", "ours", "off", "rooms", "kinds", "faults");
     for e in examples::EXAMPLES.iter() {
@@ -177,9 +188,12 @@ fn after() {
                 let bad: usize = r.findings.iter().filter(|f| f.severity == vitruvian::inspect::FAULT).count();
                 let broke: usize = m.checks.iter().filter(|c| c.failed > 0).count();
                 let off = |a: f64, b: f64| 100.0 * (b - a) / a.max(1.0);
+                // The height of the fabric, as the model itself recorded it.
+                let high: f64 = fact(&m, "Tallest tower").split(' ').next()
+                    .and_then(|t| t.parse::<f64>().ok()).unwrap_or(p.top);
                 println!("{:<24} {:>7.0} {:>7.0} {:>5.0}% | {:>7.0} {:>7.0} {:>5.0}% | {:>5} {:>5} {:>6}",
                     e.1.replace("After ", ""), s.1, p.wide, off(s.1, p.wide),
-                    s.2, p.top, off(s.2, p.top), p.rooms, p.kinds, bad + broke);
+                    s.2, high, off(s.2, high), p.rooms, p.kinds, bad + broke);
             }
             _ => println!("{:<24} {:>7.0} {:>7}", e.1.replace("After ", ""), s.1, "PANIC"),
         }
