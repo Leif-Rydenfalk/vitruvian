@@ -3851,6 +3851,28 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             chairs += 1;
         }
     }
+    // The pace clock: a big face on the end wall that a swimmer can read
+    // from the water, which is how a lane swimmer times a set.
+    m.el(Kind::Furniture, "wall clock");
+    let ck = p3(px + pool_w * 0.5, hd - 0.18, 2.9);
+    m.drum(Mat::ShellWhite, ck.x, ck.y, 0.62, 2.28, 2.36, 28);
+    m.drum(Mat::DarkMetal, ck.x, ck.y, 0.66, 2.24, 2.28, 28);
+    for q in 0..12 {
+        let a = q as f64 / 12.0 * TAU;
+        m.cube(Mat::DarkMetal, ck.x + 0.50 * cos(a) - 0.025, hd - 0.20, 2.32 + 0.50 * sin(a) - 0.025,
+            ck.x + 0.58 * cos(a) + 0.025, hd - 0.18, 2.32 + 0.58 * sin(a) + 0.025);
+    }
+    for (l, w) in [(0.46, 0.028), (0.30, 0.040)] {
+        let a = rng.range(0.0, TAU);
+        m.cube(Mat::RedPaint, ck.x - w, hd - 0.21, 2.32 - w, ck.x + l * cos(a) + w, hd - 0.19, 2.32 + l * sin(a) + w);
+    }
+    // A sign over each door out of the changing rooms, so that a bather on
+    // the deck can find the way back in.
+    m.el(Kind::Ornament, "wall sign");
+    for q in doors_out.iter() {
+        m.cube(lk.frame, q - 0.85, -hd + band - 0.06, 2.25, q + 0.85, -hd + band - 0.02, 2.70);
+        m.cube(Mat::GreenLight, q - 0.78, -hd + band - 0.08, 2.31, q + 0.78, -hd + band - 0.06, 2.64);
+    }
     // A bench along the south side of the hall, where people wait.
     m.el(Kind::Furniture, "bench");
     // Every piece set down in the hall takes its own number in the record
