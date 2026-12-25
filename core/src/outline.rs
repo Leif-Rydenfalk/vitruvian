@@ -174,7 +174,7 @@ pub fn lines(w: f64, d: f64, keep: &[[f64; 4]], rng: &mut Rng) -> (Lines, Vec<Ru
     let mut out: Lines = Default::default();
     for s in 0..4 {
         let (run, across) = if s < 2 { (w, d) } else { (d, w) };
-        let most = if bend && s < 2 == (w >= d) { across } else { (across * 0.5 - HALF_WAY).max(0.0) };
+        let most = if bend && (s < 2) == (w >= d) { across } else { (across * 0.5 - HALF_WAY).max(0.0) };
         // The free floor as this wall sees it: from, to, how far away.
         let see: Vec<[f64; 3]> = free.iter().map(|q| match s { 0 => [q[0], q[1], q[2]], 1 => [q[0], q[1], d - q[3]], 2 => [q[2], q[3], q[0]], _ => [q[2], q[3], w - q[1]] }).collect();
         let deep = |t: f64| see.iter().filter(|q| t >= q[0] - 1e-9 && t <= q[1] + 1e-9).fold(drawn.iter().map(|q| q.0[s](t)).fold(0.0, f64::max).min(most), |a, q| a.min(q[2])).max(0.0);
