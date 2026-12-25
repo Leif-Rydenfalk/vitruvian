@@ -955,16 +955,27 @@ struct Bit {
     elem: usize,
     lo: V3,
     hi: V3,
-    /// How far it reaches along six slanted directions as well, so that a
+    /// How far it reaches along slanted directions as well, so that a
     /// thing that stands askew is not taken for the square box round it.
-    way: [(f64, f64); 6],
+    way: [(f64, f64); 22],
 }
 
-const ALL: [(f64, f64); 6] = [(-1.0e9, 1.0e9); 6];
+const ALL: [(f64, f64); 22] = [(-1.0e9, 1.0e9); 22];
+
+/// The cosine and sine of every seven and a half degrees, without the two
+/// that the box itself has.
+const WAY: [(f64, f64); 22] = [
+    (0.991445, 0.130526), (0.965926, 0.258819), (0.923880, 0.382683), (0.866025, 0.500000),
+    (0.793353, 0.608761), (0.707107, 0.707107), (0.608761, 0.793353), (0.500000, 0.866025),
+    (0.382683, 0.923880), (0.258819, 0.965926), (0.130526, 0.991445), (-0.130526, 0.991445),
+    (-0.258819, 0.965926), (-0.382683, 0.923880), (-0.500000, 0.866025), (-0.608761, 0.793353),
+    (-0.707107, 0.707107), (-0.793353, 0.608761), (-0.866025, 0.500000), (-0.923880, 0.382683),
+    (-0.965926, 0.258819), (-0.991445, 0.130526),
+];
 
 fn slant(k: usize, x: f64, y: f64) -> f64 {
-    let t = [15.0, 30.0, 45.0, 105.0, 120.0, 135.0][k] * PI / 180.0;
-    x * cos(t) + y * sin(t)
+    let d = WAY[k];
+    x * d.0 + y * d.1
 }
 
 /// The pieces of the furniture and the columns, and where each part's pieces
@@ -992,13 +1003,13 @@ fn chunks(m: &Model, ls: &Vec<Lump>) -> (Vec<Bit>, Vec<(usize, usize, usize)>) {
             for k in 0..t {
                 let v = r.start + k * 3;
                 let (mut lo, mut hi) = (p3(1.0e18, 1.0e18, 1.0e18), p3(-1.0e18, -1.0e18, -1.0e18));
-                let mut way = [(1.0e18, -1.0e18); 6];
+                let mut way = [(1.0e18, -1.0e18); 22];
                 for c in 0..3 {
                     let w = (v + c) * 3;
                     let (x, y, z) = (q[w] as f64, q[w + 1] as f64, q[w + 2] as f64);
                     lo = p3(min(lo.x, x), min(lo.y, y), min(lo.z, z));
                     hi = p3(max(hi.x, x), max(hi.y, y), max(hi.z, z));
-                    for g in 0..6 {
+                    for g in 0..22 {
                         let u = slant(g, x, y);
                         way[g] = (min(way[g].0, u), max(way[g].1, u));
                     }
@@ -1021,7 +1032,7 @@ fn chunks(m: &Model, ls: &Vec<Lump>) -> (Vec<Bit>, Vec<(usize, usize, usize)>) {
                     let o = &mut bits[into];
                     o.lo = p3(min(o.lo.x, lo.x), min(o.lo.y, lo.y), min(o.lo.z, lo.z));
                     o.hi = p3(max(o.hi.x, hi.x), max(o.hi.y, hi.y), max(o.hi.z, hi.z));
-                    for g in 0..6 {
+                    for g in 0..22 {
                         o.way[g] = (min(o.way[g].0, way[g].0), max(o.way[g].1, way[g].1));
                     }
                 } else {
@@ -1397,6 +1408,9 @@ fn doors(m: &Model, bits: &Vec<Bit>, net: &mut Net, p: &mut Pad) {
         // a wall, and the tests of the stairs look at it.
         let up = d.b < n && m.spaces[d.b].storey != sa.storey;
         let mut hold: Option<(V2, V2, f64)> = None;
+        // An open side between two parts of one floor is no door: nothing
+        // swings there and nobody is stopped by a table that stands on it.
+        let mut bare = false;
         if holes > 0 && !up {
             p.tried(T_DOOR_WALL);
             let mut best = 1.0e18;
@@ -1412,6 +1426,7 @@ fn doors(m: &Model, bits: &Vec<Bit>, net: &mut Net, p: &mut Pad) {
                 if away < best {
                     best = away;
                     hold = Some((l.a, l.b, dist2(l.a, l.b)));
+                    bare = l.kind == 4 && l.t < 0.05 && dist2(l.a, l.b) > 6.0;
                 }
             }
             // A door is recorded at the middle of its opening, so it should
@@ -1447,7 +1462,7 @@ fn doors(m: &Model, bits: &Vec<Bit>, net: &mut Net, p: &mut Pad) {
             }
         }
         // Clear floor on both sides.
-        if !bits.is_empty() && !up {
+        if !bits.is_empty() && !up && !bare {
             p.tried(T_DOOR_CLEAR);
             let mut wall = p2(0.0, 1.0);
             if let Some((a, b, long)) = hold {
@@ -2265,7 +2280,7 @@ fn furniture(m: &Model, ls: &Vec<Lump>, bits: &Vec<Bit>, runs: &Vec<(usize, usiz
                 // A tenth of a metre in all three ways: less is a touch and
                 // not a clash, and a box is wider than the thing inside it.
                 let mut bite = min(min(dx, dy), dz);
-                for g in 0..6 {
+                for g in 0..22 {
                     bite = min(bite, min(it.way[g].1, o.way[g].1) - max(it.way[g].0, o.way[g].0));
                 }
                 if bite > 0.1 && bite > worst {

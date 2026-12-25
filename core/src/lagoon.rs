@@ -1801,7 +1801,7 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
             slides::shade(m, q.x, q.y, 0.0, rng);
             // As many as lie side by side where they are closest, at the heads.
             let near = r - 0.1 - 2.04;
-            let n = min(((r - 0.2) * 2.3).floor(), (PI / angle(0.43, near)).floor()) as usize;
+            let n = min(((r - 0.2) * 2.3).floor(), (PI / angle(0.50, near)).floor()) as usize;
             for i in 0..n {
                 let t = (i as f64 + 0.5) / n as f64 * TAU + fg;
                 // Feet outward: the bed runs from its foot to its head.
@@ -1903,20 +1903,41 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
         m.el(Kind::Terrain, "hills around the park");
         let seed = rng.next();
         let steps = 14;
+        let land = |x: f64, y: f64| {
+            let u = root(max(len(p3(x, y, 0.0)) - out_r - 12.0, 0.0) / 900.0);
+            let lift = smooth(limit(u * 1.6, 0.0, 1.0));
+            lift * (22.0 + 60.0 * noise(x * 0.004, y * 0.004, seed) + 10.0 * noise(x * 0.015, y * 0.015, seed)) - 0.3
+        };
         for ring in 0..steps {
             let high = |k: usize, t: f64| {
                 let u = k as f64 / steps as f64;
-                let d = out_r + 12.0 + 900.0 * u * u;
+                let d = out_r + 900.0 * u * u + if k == 0 { 0.0 } else { 12.0 };
                 let (x, y) = (cos(t) * d, sin(t) * d);
-                let lift = smooth(limit(u * 1.6, 0.0, 1.0));
-                let z = lift * (22.0 + 60.0 * noise(x * 0.004, y * 0.004, seed) + 16.0 * noise(x * 0.015, y * 0.015, seed));
-                p3(x, y, z - 0.3)
+                p3(x, y, land(x, y))
             };
             for i in 0..96 {
                 let (t0, t1) = (i as f64 / 96.0 * TAU, (i as f64 + 1.0) / 96.0 * TAU);
-                let mat = if ring < 3 { Mat::Grass } else if (i / 3 + ring) % 5 == 0 { Mat::Moss } else { Mat::Leaf };
-                m.quad(mat, high(ring, t0), high(ring + 1, t0), high(ring + 1, t1), high(ring, t1));
+                m.quad(Mat::Grass, high(ring, t0), high(ring + 1, t0), high(ring + 1, t1), high(ring, t1));
             }
+        }
+        // Woods on them, in stands with clearings between.
+        m.el(Kind::Ornament, "woods on the hills");
+        for _ in 0..5200 {
+            let d = out_r + 26.0 + 760.0 * rng.unit() * root(rng.unit());
+            let t = rng.range(0.0, TAU);
+            let (x, y) = (cos(t) * d, sin(t) * d);
+            if noise(x * 0.012 + 40.0, y * 0.012, seed) < 0.44 {
+                continue;
+            }
+            let (z, high, wide) = (land(x, y), rng.range(8.0, 17.0), rng.range(2.6, 4.6));
+            let mat = [Mat::Leaf, Mat::Leaf, Mat::Moss][rng.below(3)];
+            // A crown of two tiers for a fir, a round one for a broad tree.
+            let line = if rng.chance(0.55) {
+                vec![(wide, z + high * 0.12), (wide * 0.45, z + high * 0.52), (wide * 0.66, z + high * 0.50), (0.0, z + high)]
+            } else {
+                vec![(wide * 0.5, z + high * 0.16), (wide * 1.15, z + high * 0.42), (wide * 0.85, z + high * 0.68), (0.0, z + high * 0.82)]
+            };
+            m.lathe(mat, x, y, &line, 6, 0.0, TAU, 1);
         }
         m.close();
     }

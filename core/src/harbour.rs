@@ -1070,9 +1070,9 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let mut ride: Option<flume::Ride> = None;
     let at = p2(-hx + 5.4, h.yr() + 4.4);
     let (tw, starts) = flume::tower(m, at, PI, 2, 3.36, 1.25, false, &lk, &mut claim, 5, rng);
-    let (from, _) = starts[starts.len() - 1];
     let mut tried = 0;
     for (k, fam) in [flume::Family::Tube, flume::Family::Tube, flume::Family::Body, flume::Family::Body, flume::Family::Tube, flume::Family::Body, flume::Family::Tube, flume::Family::Body, flume::Family::Tube, flume::Family::Body].iter().enumerate() {
+        let (from, _) = starts[starts.len() - 1 - if k > 3 { k % starts.len() } else { 0 }];
         let ask = flume::Ask {
             land: None,
             family: *fam,
@@ -1370,9 +1370,9 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         gx += 2.0;
     }
     let mut chairs = 0;
-    while !unseen.is_empty() && chairs < 8 {
+    while !unseen.is_empty() && chairs < 12 {
         let mut best: Option<(usize, V2)> = None;
-        for _ in 0..300 {
+        for _ in 0..1500 {
             let p = p2(rng.range(-hx, hx), rng.range(y0, y1));
             if !on_deck(p.x, p.y, 0.4, &taken) || pool.at(p.x, p.y) < -2.6 {
                 continue;

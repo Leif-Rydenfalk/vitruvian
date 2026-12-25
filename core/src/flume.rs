@@ -2897,9 +2897,15 @@ pub fn start_tub(m: &mut Model, at: V3, head: f64, k: &Kindly, lanes: usize, dec
     if k.craft > 15.0 {
         // They lie in one pile behind the attendant, on the platform, no
         // higher than a hand reaches.
-        m.el(Kind::Furniture, "rafts waiting");
+        // Two raft slides that start side by side share one pile.
         let q = l.flat(l.l - 3.75, -(w + 0.95));
-        for i in 0..3 + rng.below(4) {
+        let there = m.world(q);
+        let shared = m.spots.iter().any(|s| s.0 == "rafts" && dist2(s.1, there) < 1.6);
+        if !shared {
+            m.el(Kind::Furniture, "rafts waiting");
+            m.spot("rafts", q, p2(at.x, at.y));
+        }
+        for i in 0..if shared { 0 } else { 3 + rng.below(4) } {
             let z = deck + i as f64 * 0.30;
             let mat = [Mat::Citrus, Mat::Coral, Mat::Lagoon, Mat::Lime][rng.below(4)];
             m.lathe(mat, q.x, q.y, &[(0.0, z + 0.02), (0.62, z + 0.02), (0.72, z + 0.16), (0.60, z + 0.30), (0.40, z + 0.12), (0.0, z + 0.10)], 14, 0.0, TAU, 1);
@@ -2959,7 +2965,7 @@ pub fn water_steps(m: &mut Model, at: V2, out: V2, top: f64, deep: f64, w: f64, 
         let d = i as f64 + 1.0;
         let c = p2(at.x + out.x * d * 0.34, at.y + out.y * d * 0.34);
         let l = along(p2(c.x - out.y * w * 0.5, c.y + out.x * w * 0.5), p2(c.x + out.y * w * 0.5, c.y - out.x * w * 0.5));
-        m.block(lk.tank, &l, 0.0, l.l, -0.17, 0.17, top - deep, top - deep + (n - i) as f64 * deep / n as f64);
+        m.block(lk.tank, &l, 0.0, l.l, -0.17, 0.17, top - deep, top - deep + d * deep / n as f64);
     }
     m.el(Kind::Railing, "pool rail");
     for hand in [-1.0, 1.0] {
@@ -3080,6 +3086,44 @@ pub fn exit(m: &mut Model, r: &Ride, lk: &Look, ground: f64, claim: &mut Claim, 
             let rim = crate::slides::graded(m, lk.tank, &f, &|p| top - depth(p));
             site::fill(m, Mat::Water, &f, top - 0.04);
             tank_wall(m, &rim, &depth, top, lk.tank, lk.deck);
+            // The water stands above the deck, so the tank has an outside too:
+            // a wall down into the ground with a band of tiles round it, and
+            // a stair down from the lip.
+            let up = top - ground;
+            let mut down = 0.0;
+            if up > 0.12 {
+                m.el(Kind::Slab, "outside of the splash pool");
+                for (a, b) in rim.iter() {
+                    if dist2(*a, *b) < 1e-3 {
+                        continue;
+                    }
+                    let l = along(*a, *b);
+                    m.block(Mat::ShellWhite, &l, -0.02, l.l + 0.02, 0.01, 0.20, ground - 0.3, top);
+                    if up > 0.4 {
+                        m.block(lk.tank, &l, -0.02, l.l + 0.02, 0.20, 0.215, top - 0.28, top - 0.08);
+                    }
+                }
+                m.el(Kind::Stair, "steps down from the splash pool");
+                let n = ceil(up / 0.17) as usize;
+                let (tread, w) = (0.30, 1.5);
+                let foot = p2(cx + c * (long * 0.5 + 0.2), cy + s * (long * 0.5 + 0.2));
+                for i in 1..n {
+                    let d = (i as f64 - 0.5) * tread;
+                    let q = p2(foot.x + c * d, foot.y + s * d);
+                    let l = along(p2(q.x - s * w * 0.5, q.y + c * w * 0.5), p2(q.x + s * w * 0.5, q.y - c * w * 0.5));
+                    m.block(lk.deck, &l, 0.0, l.l, -tread * 0.5, tread * 0.5, ground - 0.05, top - i as f64 * up / n as f64);
+                }
+                m.check("stair.riser", up / n as f64, 0.178, true);
+                m.el(Kind::Railing, "rail beside the steps");
+                down = (n as f64 - 1.0) * tread;
+                for hand in [-1.0, 1.0] {
+                    let (x, y) = (foot.x + s * hand * w * 0.5, foot.y - c * hand * w * 0.5);
+                    let (u, v) = (x + c * down, y + s * down);
+                    pipe(m, Mat::Chrome, p3(x, y, top), p3(x, y, top + 0.9), 0.021);
+                    pipe(m, Mat::Chrome, p3(u, v, ground), p3(u, v, ground + 0.95), 0.021);
+                    pipe(m, Mat::Chrome, p3(x, y, top + 0.9), p3(u, v, ground + 0.95), 0.021);
+                }
+            }
             let out = p2(cx + c * (long * 0.5 - 1.0), cy + s * (long * 0.5 - 1.0));
             water_steps(m, out, p2(c, s), top, 0.45, 1.4, lk);
             grate(m, p2(cx - s * (wide * 0.5 + 0.3), cy + c * (wide * 0.5 + 0.3)),
@@ -3094,7 +3138,7 @@ pub fn exit(m: &mut Model, r: &Ride, lk: &Look, ground: f64, claim: &mut Claim, 
                 out: p2(c, s),
                 half: p2(long * 0.5, wide * 0.5),
                 deep,
-                step_out: p2(out.x + c * 1.4, out.y + s * 1.4),
+                step_out: p2(out.x + c * (1.6 + down), out.y + s * (1.6 + down)),
             }
         }
     }
@@ -3478,6 +3522,7 @@ pub fn site(m: &mut Model, size: f64, platforms: usize, rng: &mut Rng) -> f64 {
     m.el(Kind::Terrain, "ground");
     m.drum(Mat::Grass, 0.0, 0.0, room + 60.0, -0.8, -0.03, 72);
     let mut claim = Claim::new(room + 50.0, -3.0, levels as f64 * rise + 22.0, 1.0);
+    claim.exact = true;
     // The families on this site. The first is always a plain open flume:
     // the slide that every pool starts with and the one that has to be
     // right before anything else is worth drawing.
