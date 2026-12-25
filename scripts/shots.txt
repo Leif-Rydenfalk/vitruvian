@@ -1,11 +1,11 @@
 # Pictures drawn on every push to a parti branch. See shots.mjs.
-citadel|kind=dream-city&seed=11&moves=cone-hill,round-tiers,wall-stairs,spire-crown,white-pointed,one-cascade,battle-edge,rising-towers,lake-below,clear-noon|0.6|0.12
-domes|kind=dream-city&seed=12&moves=ring-isle,petal-tiers,winding-way,great-dome-crown,white-domed,twin-cascades,round-balconies,tower-wood,sea-below,clear-noon|0.6|0.12
-marble|kind=dream-city&seed=13&moves=sea-pillar,crescent-tiers,horseshoe-stairs,round-temple-crown,marble-order,veil-falls,giant-order-edge,clouds-below,gold-hour|0.6|0.12
-rockgate|kind=dream-city&seed=14&moves=cliff-face,crescent-tiers,flying-stairs,gate-crown,rock-cut,one-cascade,arch-edge,colossal-door,lake-below,gold-hour|0.6|0.04
-ice|kind=dream-city&seed=15&moves=cliff-face,shard-tiers,wall-stairs,twin-crown,dark-ice,one-cascade,arch-edge,ice-below,star-night|0.6|0.12
-honey|kind=dream-city&seed=16&moves=rock-gorge,bastion-tiers,axis-stair,stepped-crown,honey-stone-city,wall-spouts,hanging-edge,wood-below,clear-noon|0.6|0.15
-free1|kind=dream-city&seed=21|0.6|0.12
+citadel|kind=dream-city&seed=11&moves=cone-hill,round-tiers,wall-stairs,spire-crown,white-pointed,one-cascade,battle-edge,rising-towers,lake-below,clear-noon|0.66|0.12
+domes|kind=dream-city&seed=12&moves=ring-isle,petal-tiers,winding-way,great-dome-crown,white-domed,twin-cascades,round-balconies,tower-wood,sea-below,clear-noon|0.66|0.12
+marble|kind=dream-city&seed=13&moves=sea-pillar,crescent-tiers,horseshoe-stairs,round-temple-crown,marble-order,veil-falls,giant-order-edge,clouds-below,gold-hour|0.66|0.12
+rockgate|kind=dream-city&seed=14&moves=cliff-face,crescent-tiers,flying-stairs,gate-crown,rock-cut,one-cascade,arch-edge,colossal-door,lake-below,gold-hour|0.62|0.05
+ice|kind=dream-city&seed=15&moves=cliff-face,shard-tiers,wall-stairs,twin-crown,dark-ice,one-cascade,arch-edge,ice-below,star-night|0.66|0.12
+honey|kind=dream-city&seed=16&moves=rock-gorge,bastion-tiers,axis-stair,stepped-crown,honey-stone-city,wall-spouts,hanging-edge,wood-below,clear-noon|0.66|0.15
+free1|kind=dream-city&seed=21|0.66|0.12
 cave1|kind=interior-cave&seed=1&moves=bowl-cave,pillar-mouth,ring-seat,ledge-stair,city-view,dusk-cave,worn-flags|0.8|0.3
 cave2|kind=interior-cave&seed=2&moves=deep-cave,round-mouth,moon-seat,picture-side,red-floor,eye-roof,city-view,dusk-cave|0.8|0.3
 cave3|kind=interior-cave&seed=3&moves=wide-cave,glass-mouth,two-sofas,hearth-side,dark-slate-floor,open-sea,day-cave|0.8|0.3

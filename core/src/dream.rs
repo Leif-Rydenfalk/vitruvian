@@ -10,7 +10,7 @@
 //! ends in the open, and wild rock where it does not. A wish picks between
 //! what is left. Nothing here says what a city looks like.
 
-use crate::gothic::{self, spire, statue};
+use crate::gothic::{self, spire};
 use crate::grammar::{Grammar, Move};
 use crate::kit::*;
 use crate::math::*;
@@ -149,16 +149,18 @@ fn cloth(p: &Vec<usize>, near: bool) -> Cloth {
         0 => (Mat::Whitewash, Mat::Limestone, Mat::Slate, Mat::Steel, Mat::Granite, 0, 10.0, Top::Pointed, [0, 4, 3]),
         1 => (Mat::Whitewash, Mat::Marble, Mat::Marble, Mat::Gold, Mat::Limestone, 0, -30.0, Top::Round, [2, 1, 2]),
         2 => (Mat::Marble, Mat::Marble, Mat::GlazedTile, Mat::Gold, Mat::Limestone, 10, -10.0, Top::Round, [2, 1, 3]),
-        3 => (Mat::Stone, Mat::Stone, Mat::Stone, Mat::Bronze, Mat::Stone, -18, -20.0, Top::Pointed, [3, 3, 1]),
+        3 => (Mat::Stone, Mat::Stone, Mat::Stone, Mat::Bronze, Mat::Mudbrick, -18, -30.0, Top::Pointed, [3, 3, 1]),
         4 => (Mat::WetStone, Mat::Granite, Mat::Slate, Mat::DarkMetal, Mat::Snow, -10, -20.0, Top::Pointed, [3, 0, 1]),
-        _ => (Mat::Limestone, Mat::Limestone, Mat::GlazedTile, Mat::Gold, Mat::Stone, -8, 0.0, Top::Round, [1, 0, 2]),
+        _ => (Mat::Limestone, Mat::Limestone, Mat::GlazedTile, Mat::Gold, Mat::Granite, -8, 24.0, Top::Round, [1, 0, 2]),
     };
     Cloth { stone, trim, roof, metal, rock, tint, rock_tint, top, caps, night: p[SKY] >= 2, snow: p[KIT] == 4, near, fine: near }
 }
 
 const N: usize = 144;
 /// Lamplight behind a window.
-const GLOW: Mat = Mat::Lamp;
+const GLOW: Mat = Mat::AmberLight;
+/// A window by day: darker than the wall, but not a hole.
+const SHADE: Mat = Mat::Slate;
 
 /// One terrace: its outline, corner by corner round its own centre, the
 /// height of its floor, and which parts of its edge are wild rock.
@@ -289,7 +291,7 @@ impl Land {
                 let side = (size_of(x) - half + wave + face) / (r * 0.42);
                 let rear = (y - r * 1.05 + wave) / (r * 0.6);
                 let t = limit(max(side, rear), 0.0, 1.0);
-                let crest = 0.7 + 0.6 * noise(x * 1.5 / r + 9.0, y * 1.3 / r, self.seed + 6) + 0.25 * (self.ridge(x, y) - 0.4);
+                let crest = (0.7 + 0.6 * noise(x * 1.5 / r + 9.0, y * 1.3 / r, self.seed + 6) + 0.25 * (self.ridge(x, y) - 0.4)) * smooth(limit((y + r * 1.25) / (r * 1.0), 0.02, 1.0));
                 self.foot + (self.peak * crest - self.foot) * t * (0.7 + 0.3 * t) - if t <= 0.0 { 1000.0 } else { 0.0 }
             }
             _ => -1000.0,
@@ -405,7 +407,7 @@ fn tiers(p: &Vec<usize>, r: f64, count: usize, rng: &mut Rng) -> Vec<Tier> {
         }
         let size = r * lerp(1.0, last, s);
         let slack = r - size;
-        let c = p2(slack * sway * side * if p[PLAN] == 5 && i % 2 == 1 { -1.0 } else { 1.0 }, slack * back);
+        let mut c = p2(slack * sway * side * if p[PLAN] == 5 && i % 2 == 1 { -1.0 } else { 1.0 }, slack * back);
         let spin = if p[PLAN] == 5 { turn + i as f64 * 0.55 } else { 0.0 };
         let mut edge = Vec::new();
         for k in 0..N {
@@ -464,12 +466,23 @@ fn tiers(p: &Vec<usize>, r: f64, count: usize, rng: &mut Rng) -> Vec<Tier> {
             // Law: a tier lies inside the one below, with room to walk.
             let under = &out[i - 1];
             let shape = grown(&under.edge, 0.0);
+            let mut hub = c;
+            for _ in 0..60 {
+                if within(&under.edge, hub) && off(&under.edge, hub, true) > size * 0.45 {
+                    break;
+                }
+                hub = mid(hub, under.c, 0.08);
+            }
+            for q in edge.iter_mut() {
+                *q = p2(q.x + hub.x - c.x, q.y + hub.y - c.y);
+            }
+            c = hub;
             for k in 0..N {
                 let front = edge[k].y - c.y < size * 0.5;
                 let gap = if !front && (p[PLAN] == 1 || p[LAND] == 2) { 2.4 } else { min(9.0, r * 0.065) };
                 let mut g = 0;
                 while g < 60 && (!within(&shape, edge[k]) || off(&shape, edge[k], true) < gap) {
-                    edge[k] = mid(edge[k], under.c, 0.04);
+                    edge[k] = mid(edge[k], c, 0.04);
                     g += 1;
                 }
             }
@@ -488,7 +501,7 @@ fn tiers(p: &Vec<usize>, r: f64, count: usize, rng: &mut Rng) -> Vec<Tier> {
             for q in edge.iter_mut() {
                 let mut g = 0;
                 while g < 90 && (!within(&out[i - 1].edge, *q) || off(&out[i - 1].edge, *q, true) < 1.6) {
-                    *q = mid(*q, out[i - 1].c, 0.04);
+                    *q = mid(*q, c, 0.04);
                     g += 1;
                 }
             }
@@ -708,7 +721,7 @@ fn stem(m: &mut Model, c: &Cloth, sort: usize, x: f64, y: f64, foot: f64, z: f64
                 let k = r * lerp(1.0, 0.9, (zz - z) / h) * 1.035;
                 let l = along(p2(x + k * cos(a) + w * sin(a), y + k * sin(a) - w * cos(a)), p2(x + k * cos(a) - w * sin(a), y + k * sin(a) + w * cos(a)));
                 let lit = c.night && rng.chance(0.7);
-                pane(m, if lit { GLOW } else { Mat::Rubber }, &l, l.l / 2.0, 0.02, w, zz, hh, c.top);
+                pane(m, if lit { GLOW } else { SHADE }, &l, l.l / 2.0, 0.02, w, zz, hh, c.top);
                 if c.fine && r > 1.6 {
                     frame(m, c.trim, &l, l.l / 2.0, 0.0, w, zz, hh, c.top, 0.16);
                 }
@@ -742,15 +755,15 @@ fn block_house(m: &mut Model, c: &Cloth, w: f64, d: f64, floors: usize, fh: f64,
     m.cube(c.stone, -x, -y, 0.5, x, y, h);
     for s in 0..4 {
         let l = along(q[s], q[(s + 1) % 4]);
-        let n = max(1.0, (l.l / 3.1).floor()) as usize;
+        let n = max(1.0, (l.l / limit(fh * 0.72, 3.0, 5.4)).floor()) as usize;
         let bay = l.l / n as f64;
         m.el(Kind::Window, "windows");
         for f in 0..floors {
             for i in 0..n {
                 let u = (i as f64 + 0.5) * bay;
                 let first = f == 0 && s == 0 && i == n / 2;
-                let (ww, z0, hh) = if f == 0 { (min(1.9, bay * 0.56), 0.55, fh - 1.3) } else { (min(1.4, bay * 0.44), f as f64 * fh + 0.9, fh - 1.7) };
-                let mat = if first { Mat::DoorWood } else if c.night && rng.chance(0.75) { GLOW } else { Mat::Rubber };
+                let (ww, z0, hh) = if f == 0 { (min(fh * 0.42, bay * 0.6), 0.55, fh - 1.3) } else { (min(fh * 0.32, bay * 0.46), f as f64 * fh + 0.9, fh - 1.7) };
+                let mat = if first { Mat::DoorWood } else if c.night && rng.chance(0.75) { GLOW } else { SHADE };
                 pane(m, mat, &l, u, 0.03, ww, z0, hh, c.top);
                 if c.fine {
                     frame(m, c.trim, &l, u, 0.0, ww, z0, hh, c.top, 0.2);
@@ -779,7 +792,7 @@ fn block_house(m: &mut Model, c: &Cloth, w: f64, d: f64, floors: usize, fh: f64,
             for i in 0..10 {
                 let a = i as f64 / 10.0 * TAU;
                 let l = along(p2(r * 1.015 * cos(a) + sin(a), r * 1.015 * sin(a) - cos(a)), p2(r * 1.015 * cos(a) - sin(a), r * 1.015 * sin(a) + cos(a)));
-                pane(m, if c.night { GLOW } else { Mat::Rubber }, &l, 1.0, 0.0, r * 0.24, h + 1.0, r * 0.5, c.top);
+                pane(m, if c.night { GLOW } else { SHADE }, &l, 1.0, 0.0, r * 0.24, h + 1.0, r * 0.5, c.top);
             }
             let t = m.dome(c.roof, 0.0, 0.0, h + r * 0.94, r * 1.02, 0.55, 28);
             for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
@@ -817,11 +830,11 @@ fn tholos(m: &mut Model, c: &Cloth, x: f64, y: f64, z: f64, r: f64, h: f64, cell
         m.drum(c.trim, x, y, g, z - if i == 0 { 2.0 } else { 0.0 }, z + 0.16 * (i + 1) as f64, if r > 8.0 { 40 } else { 24 });
     }
     let z = z + 0.64;
-    let n = max(8.0, (TAU * r / (h * 0.32)).floor()) as usize;
+    let n = max(8.0, (TAU * r / (h * 0.28)).floor()) as usize;
     m.el(Kind::Column, "columns");
     for i in 0..n {
         let a = (i as f64 + 0.5) / n as f64 * TAU;
-        pillar(m, c, x + r * 0.94 * cos(a), y + r * 0.94 * sin(a), z, h, min(h * 0.12, r * 0.24));
+        pillar(m, c, x + r * 0.94 * cos(a), y + r * 0.94 * sin(a), z, h, min(h * 0.11, r * 0.24));
     }
     if cella {
         m.el(Kind::Wall, "cella");
@@ -830,7 +843,7 @@ fn tholos(m: &mut Model, c: &Cloth, x: f64, y: f64, z: f64, r: f64, h: f64, cell
             let a = i as f64 / 8.0 * TAU - PI / 2.0;
             let k = r * 0.668;
             let l = along(p2(x + k * cos(a) + sin(a), y + k * sin(a) - cos(a)), p2(x + k * cos(a) - sin(a), y + k * sin(a) + cos(a)));
-            pane(m, if c.night { GLOW } else { Mat::Rubber }, &l, 1.0, 0.0, r * 0.2, z + if i == 0 { 0.0 } else { h * 0.2 }, h * 0.62, Top::Round);
+            pane(m, if c.night { GLOW } else { SHADE }, &l, 1.0, 0.0, r * 0.2, z + if i == 0 { 0.0 } else { h * 0.2 }, h * 0.62, Top::Round);
         }
     }
     m.el(Kind::Roof, "entablature");
@@ -1009,7 +1022,7 @@ fn flight(m: &mut Model, c: &Cloth, path: &Vec<V2>, z0: f64, z1: f64, wide: f64,
                     let sidev = if s == 0 { 0.17 } else { -0.17 };
                     let ln = if s == 0 { l } else { along(l.flat(l.l, 0.0), l.flat(0.0, 0.0)) };
                     let _ = sidev;
-                    pane(m, if c.night { GLOW } else { Mat::Rubber }, &ln, l.l / 2.0, 0.17, w * if c.night { 0.5 } else { 1.0 }, z0 + 0.1, (low - z0) * if c.night { 0.6 } else { 1.0 }, c.top);
+                    pane(m, if c.night { GLOW } else { SHADE }, &ln, l.l / 2.0, 0.17, w * if c.night { 0.5 } else { 1.0 }, z0 + 0.1, (low - z0) * if c.night { 0.6 } else { 1.0 }, c.top);
                     frame(m, c.trim, &ln, l.l / 2.0, 0.15, w, z0 + 0.1, low - z0, c.top, 0.3);
                 }
             }
@@ -1179,8 +1192,7 @@ fn skin(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>) {
                 let (a, b, d, e) = (face(k, j + 1), face(k + 1, j + 1), face(k + 1, j), face(k, j));
                 let nn = unit(cross(sub(b, a), sub(e, a)));
                 let wild = t.wild[k] > 0.5;
-                let q = noise(a.x * 0.09, a.y * 0.09 + a.z * 0.06, l.seed + 77);
-                let mat = if !wild { c.stone } else if c.snow { if nn.z > 0.6 { Mat::Snow } else { Mat::Glazing } } else if nn.z > 0.62 { Mat::Grass } else { c.rock };
+                let mat = if !wild { c.stone } else if c.snow { if j == 0 || j + 1 == rows { Mat::Snow } else { Mat::Glazing } } else if j == 0 || nn.z > 0.8 { Mat::Grass } else { c.rock };
                 m.tint = if wild { rock_tint(c, mat, a, l.seed) } else { c.tint };
                 m.tri(mat, a, b, d);
                 m.tri(mat, a, d, e);
@@ -1281,9 +1293,9 @@ fn walls(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>, legs: &Vec<Leg>, ta
                         arch_bay(m, c.stone, &ln, 0.0, ln.l, *lo - 0.3, *hi, w, head, top, -1.2, 0.0);
                         // Light at the back of the arch, or shade.
                         let lit = c.night && (j * 7 + i * 3 + s) % 5 < 3;
-                        pane(m, if lit { GLOW } else if c.snow { Mat::Rubber } else { Mat::Interior }, &ln, ln.l / 2.0, -2.6, w * if lit { 0.34 } else { 1.05 }, *lo - 0.3, (head - lo) * if lit { 0.6 } else { 1.0 }, Top::Flat);
+                        pane(m, if lit { GLOW } else if c.snow { SHADE } else { Mat::Interior }, &ln, ln.l / 2.0, -2.6, w * if lit { 0.34 } else { 1.05 }, *lo - 0.3, (head - lo) * if lit { 0.6 } else { 1.0 }, Top::Flat);
                         if !lit {
-                            pane(m, Mat::Rubber, &ln, ln.l / 2.0, -2.5, w * 0.36, *lo, (head - lo) * 0.55, c.top);
+                            pane(m, SHADE, &ln, ln.l / 2.0, -2.5, w * 0.36, *lo, (head - lo) * 0.55, c.top);
                         }
                     }
                 }
@@ -1401,7 +1413,7 @@ fn crown(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>, need: f64, rng: &mu
     // The largest circle that fits on the top terrace, less the walk round it.
     let r = max(7.0, off(&t.edge, t.c, true) - 5.0);
     let (x, y, z) = (t.c.x, t.c.y, t.z);
-    let lift_up = max(need - z, r * 1.5);
+    let lift_up = limit(need - z, r * 1.5, r * [2.9, 5.0, 3.8, 2.3, 2.7, 5.0, 5.2][p[CROWN]]);
     let was = m.tint;
     m.tint = c.tint;
     let top = match p[CROWN] {
@@ -1417,7 +1429,7 @@ fn crown(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>, need: f64, rng: &mu
                 for e in 0..3 {
                     let u = ln.l * (e as f64 + 0.5) / 3.0;
                     let w = ln.l * 0.2;
-                    pane(m, if c.night { GLOW } else { Mat::Rubber }, &ln, u, 0.05, w, z + 0.2, h * 0.8, c.top);
+                    pane(m, if c.night { GLOW } else { SHADE }, &ln, u, 0.05, w, z + 0.2, h * 0.8, c.top);
                     frame(m, c.trim, &ln, u, 0.0, w, z + 0.2, h * 0.8, c.top, w * 0.16);
                 }
                 let k = f(s, 0.94);
@@ -1436,7 +1448,7 @@ fn crown(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>, need: f64, rng: &mu
                 let k = q * 0.85;
                 let a = a + PI / n as f64;
                 let ln = along(p2(x + k * cos(a) + sin(a), y + k * sin(a) - cos(a)), p2(x + k * cos(a) - sin(a), y + k * sin(a) + cos(a)));
-                pane(m, if c.night { GLOW } else { Mat::Rubber }, &ln, 1.0, 0.0, q * 1.7 / n as f64, z1 + g * 0.12, g * 0.7, c.top);
+                pane(m, if c.night { GLOW } else { SHADE }, &ln, 1.0, 0.0, q * 1.7 / n as f64, z1 + g * 0.12, g * 0.7, c.top);
             }
             m.el(Kind::Roof, "drum cornice");
             m.lathe(c.trim, x, y, &[(q * 0.8, z1 + g), (q * 1.08, z1 + g), (q * 1.08, z1 + g * 1.08), (q * 1.14, z1 + g * 1.12), (q * 1.14, z1 + g * 1.18), (q * 0.9, z1 + g * 1.2), (q * 0.9, z1 + g * 1.36)], 48, 0.0, TAU, 2);
@@ -1474,7 +1486,7 @@ fn crown(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>, need: f64, rng: &mu
                     let a = (i as f64 + 0.5) / 24.0 * TAU;
                     let q = r * k * 0.996;
                     let ln = along(p2(x + q * cos(a) + sin(a), y + q * sin(a) - cos(a)), p2(x + q * cos(a) - sin(a), y + q * sin(a) + cos(a)));
-                    pane(m, if c.night { GLOW } else { Mat::Rubber }, &ln, 1.0, 0.0, q * 0.12, z + h * g * 0.28, h * g * 0.6, c.top);
+                    pane(m, if c.night { GLOW } else { SHADE }, &ln, 1.0, 0.0, q * 0.12, z + h * g * 0.28, h * g * 0.6, c.top);
                 }
             }
             best
@@ -1630,22 +1642,46 @@ fn gate(m: &mut Model, c: &Cloth, sort: usize, w: f64, h: f64, rng: &mut Rng) ->
             m.block(c.trim, &l, mid_u - ww * 0.86, mid_u + ww * 0.86, -w * 0.42, 2.4, h * 1.62, h * 1.68);
             for s in 0..5 {
                 let u = mid_u + (s as f64 - 2.0) * ww * 0.3;
-                pane(m, if c.night { GLOW } else { Mat::Rubber }, &l, u, 2.03, ww * 0.13, h * 1.44, h * 0.14, c.top);
+                pane(m, if c.night { GLOW } else { SHADE }, &l, u, 2.03, ww * 0.13, h * 1.44, h * 0.14, c.top);
             }
+            // The great leaves stay shut, with gold set in them, and people pass
+            // through a door as high as four men in their foot.
             m.el(Kind::Door, "leaves");
             let spring = h * 0.8 - arch_rise(c.top, w);
+            let (dw, dh) = (w * 0.44, h * 0.24);
             for s in [-1.0, 1.0] {
-                m.cube(Mat::DarkMetal, s * w * 0.5 - 0.15, 1.6, 0.0, s * w * 0.5 + 0.15, 1.6 + w * 0.48, spring);
-                for i in 0..5 {
-                    let z = spring * (i as f64 + 0.5) / 5.0;
-                    m.cube(c.metal, s * w * 0.5 - 0.2, 1.7, z, s * w * 0.5 + 0.2, 1.5 + w * 0.48, z + 0.22);
-                }
+                m.block(Mat::DarkMetal, &l, mid_u + if s < 0.0 { -w * 0.5 } else { dw * 0.5 }, mid_u + if s < 0.0 { -dw * 0.5 } else { w * 0.5 }, -0.9, -0.5, 0.0, dh);
             }
-            let k = gothic::kit(c.stone, c.trim, c.roof, c.metal, Mat::Glass, c.tint, c.near);
+            m.block(Mat::DarkMetal, &l, mid_u - w * 0.5, mid_u + w * 0.5, -0.9, -0.5, dh, spring);
+            pane(m, Mat::DarkMetal, &l, mid_u, -0.5, w, spring, arch_rise(c.top, w), c.top);
+            m.el(Kind::Ornament, "gold in the leaves");
+            let t = w * 0.018;
+            let line = |m: &mut Model, a: (f64, f64), b: (f64, f64)| m.bar(Mat::Gold, l.at(mid_u + a.0 * w, -0.46, a.1), l.at(mid_u + b.0 * w, -0.46, b.1), t, 0.12);
             for s in [-1.0, 1.0] {
-                m.el(Kind::Ornament, "guard");
-                m.block(c.trim, &l, mid_u + s * (ww + w * 0.25) - w * 0.22, mid_u + s * (ww + w * 0.25) + w * 0.22, 3.6, 3.6 + w * 0.42, -1.0, h * 0.14);
-                statue(m, &k, &l, mid_u + s * (ww + w * 0.25), 3.6 + w * 0.2, h * 0.14, h * 0.78);
+                line(m, (s * 0.03, dh * 1.1), (s * 0.03, h * 0.76));
+                line(m, (s * 0.46, dh * 0.1), (s * 0.46, spring));
+                line(m, (s * dw / w * 0.56, 0.1), (s * dw / w * 0.56, dh * 1.04));
+                for i in 0..6 {
+                    let z = lerp(dh * 1.15, spring * 0.96, i as f64 / 6.0);
+                    let g = (spring - dh) / 6.0;
+                    line(m, (s * 0.03, z + g * 0.7), (s * 0.24, z));
+                    line(m, (s * 0.24, z), (s * 0.44, z + g * 0.7));
+                    if i % 2 == 0 {
+                        line(m, (s * 0.12, z + g * 0.8), (s * 0.36, z + g * 0.8));
+                    }
+                }
+                line(m, (0.0, dh * 1.05), (s * dw / w * 0.56, dh * 1.05));
+            }
+            // Fire bowls on pillars on both sides.
+            for s in [-1.0, 1.0] {
+                let u = mid_u + s * (ww + w * 0.25);
+                m.el(Kind::Ornament, "fire bowl");
+                m.block(c.trim, &l, u - w * 0.2, u + w * 0.2, 3.6, 3.6 + w * 0.4, -3.0, h * 0.1);
+                let q = l.flat(u, 3.6 + w * 0.2);
+                let k = w * 0.13;
+                m.lathe(c.trim, q.x, q.y, &[(k, h * 0.1), (k * 0.8, h * 0.5), (k * 1.2, h * 0.52), (k * 1.3, h * 0.55)], 10, 0.0, TAU, 0);
+                m.lathe(Mat::Bronze, q.x, q.y, &[(k * 0.5, h * 0.55), (k * 1.7, h * 0.6), (k * 1.7, h * 0.615), (0.0, h * 0.6)], 16, 0.0, TAU, 2);
+                m.lathe(Mat::AmberLight, q.x, q.y, &[(k * 1.2, h * 0.6), (k * 1.0, h * 0.65), (k * 0.4, h * 0.71), (0.0, h * 0.78)], 9, 0.0, TAU, 1);
             }
         }
         2 => {
@@ -1671,33 +1707,33 @@ fn gate(m: &mut Model, c: &Cloth, sort: usize, w: f64, h: f64, rng: &mut Rng) ->
         _ => {
             // A ring to walk through, on a low base.
             m.el(Kind::Wall, "ring gate");
-            let r = h * 0.52;
+            let r = h * 0.66;
             let mut g: Vec<Vec<V3>> = Vec::new();
-            for (k, v) in [(0.8, -1.3), (1.0, -1.3), (1.0, 1.3), (0.8, 1.3), (0.8, -1.3)] {
-                g.push((0..49).map(|i| { let a = i as f64 / 48.0 * TAU; p3(r * k * cos(a), v, r * 0.7 + r * k * sin(a)) }).collect());
+            for (k, v) in [(0.74, -2.2), (1.0, -2.2), (1.0, 2.2), (0.74, 2.2), (0.74, -2.2)] {
+                g.push((0..49).map(|i| { let a = i as f64 / 48.0 * TAU; p3(r * k * cos(a), v, r * 0.5 + r * k * sin(a)) }).collect());
             }
             // Wound so that the faces look out of the ring.
             g.reverse();
             m.grid(c.stone, &g, true, 2);
             m.el(Kind::Ornament, "ring");
-            for v in [-1.36, 1.3] {
+            for v in [-2.26, 2.2] {
                 let mut g: Vec<Vec<V3>> = Vec::new();
                 for (k, e) in [(0.87, v), (0.93, v), (0.93, v + 0.06), (0.87, v + 0.06), (0.87, v)] {
-                    g.push((0..49).map(|i| { let a = i as f64 / 48.0 * TAU; p3(r * k * cos(a), e, r * 0.7 + r * k * sin(a)) }).collect());
+                    g.push((0..49).map(|i| { let a = i as f64 / 48.0 * TAU; p3(r * k * cos(a), e, r * 0.5 + r * k * sin(a)) }).collect());
                 }
                 g.reverse();
                 m.grid(if c.night { GLOW } else { c.metal }, &g, true, 2);
             }
             for s in [-1.0, 1.0] {
-                stem(m, c, c.caps[0], s * r * 1.25, 0.0, -6.0, 0.0, h * 0.8, w * 0.24, rng);
+                stem(m, c, c.caps[0], s * r * 1.2, 0.0, -6.0, 0.0, h * 0.8, w * 0.24, rng);
             }
             m.tint = was;
             // The ring is as wide at the floor as its circle there.
-            return min(w, 2.0 * root(max(0.8 * 0.8 - 0.7 * 0.7, 0.05)) * r);
+            return min(w, 2.0 * root(0.74 * 0.74 - 0.5 * 0.5) * r);
         }
     }
     m.tint = was;
-    w * if sort == 1 { 0.9 } else { 1.0 }
+    w * if sort == 1 { 0.44 } else { 1.0 }
 }
 
 /// A bridge on tall arches from the bank to the gate, level at `z`.
@@ -2204,8 +2240,9 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
             let kk = (j as f64 + shift + rng.range(-0.12, 0.12)) / n as f64 * N as f64;
             let pair = if p[TOWER] == 1 { vec![-1.0, 1.0] } else { vec![0.0] };
             for s in pair {
-                let rr = tw * limit(r * 0.021, 1.6, 4.6) * rng.range(0.85, 1.15);
-                let at = land.on(i, kk + s * rr * 2.6 / all * N as f64, 1.0);
+                let kt = kk + s * tw * limit(r * 0.021, 1.6, 4.6) * 2.6 / all * N as f64;
+                let rr = tw * limit(r * 0.021, 1.6, 4.6) * lerp(0.7, 1.4, rng.unit() * rng.unit() + 0.3 * busy(i, kt));
+                let at = land.on(i, kt, 1.0);
                 if !land.open(at, t.z + 2.0) || !taken.free(at, t.z, rr * 1.4) || !free_of(&legs, at, t.z, rr * 1.5 + 0.6) || !free_under(&legs, at, foot, t.z, rr * 1.5 + 0.4) {
                     continue;
                 }
@@ -2214,7 +2251,6 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
                 if town < 0.5 && rng.chance(0.75) {
                     continue;
                 }
-                let rr = rr * lerp(0.75, 1.35, rng.unit() * rng.unit() + 0.3 * town);
                 let h = th * limit(whole / count as f64, 6.0, 18.0) * lerp(0.6, 1.25, e) * lerp(0.7, 1.7, rng.unit() * rng.unit() + 0.25 * town);
                 let h = min(h, roof_line - t.z - rr * 8.0);
                 if h < rr * 2.2 {
@@ -2248,15 +2284,21 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
             let f = m.frame;
             m.place(at.x, at.y, t.z, face);
             let up = min(step * rng.range(0.9, 1.3), roof_line - t.z - size * 0.9);
-            let floors = max(1.0, (up / 5.2 + 0.5).floor());
-            let q = if (i + p[QUARTER]) % 3 == 2 && c.top == Top::Round {
+                        let q = if (i + p[QUARTER]) % 3 == 2 && c.top == Top::Round {
                 m.frame = f;
                 tholos(m, &c, at.x, at.y, t.z, size * 0.46, max(up * 0.8, 5.0), true) - t.z
             } else {
-                let q = block_house(m, &c, size, size * 0.86, floors as usize, max(up, 4.2) / floors, match c.top { Top::Round => 1, _ => if p[KIT] == 0 { 0 } else { 3 } }, rng);
-                for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0)] {
-                    stem(m, &c, c.caps[0], sx * size * 0.5, sy * size * 0.43, -2.0, 0.0, max(up, 4.2) * 1.12, size * 0.085, rng);
+                // A broad hall with tall arches, and a smaller one on its back.
+                let (lo, hi) = (max(up * 0.62, 5.0), max(up * 0.5, 4.6));
+                let fl = max(1.0, (lo / 7.5 + 0.4).floor());
+                block_house(m, &c, size, size * 0.86, fl as usize, lo / fl, if c.top == Top::Round { 2 } else { 3 }, rng);
+                for (sx, sy, k) in [(-1.0, -1.0, 1.25), (1.0, -1.0, 1.25), (-1.0, 1.0, 1.7), (1.0, 1.0, 1.7)] {
+                    stem(m, &c, c.caps[0], sx * size * 0.5, sy * size * 0.43, -2.0, 0.0, lo * k, size * if sy < 0.0 { 0.09 } else { 0.075 }, rng);
                 }
+                let g = m.frame;
+                m.frame = Frame { x: g.x - 0.1 * size * g.s, y: g.y + 0.1 * size * g.c, z: g.z + lo + 0.2, c: g.c, s: g.s };
+                let fh = max(1.0, (hi / 6.5 + 0.4).floor());
+                let q = lo + 0.2 + block_house(m, &c, size * 0.64, size * 0.56, fh as usize, hi / fh, match c.top { Top::Round => 1, _ => if p[KIT] == 0 { 0 } else { 3 } }, rng);
                 m.frame = f;
                 q
             };
@@ -2333,24 +2375,36 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
                     taken.spots.push((at, 1.4, t.z));
                 }
             }
-            // Bushes hold to the wild rock.
-            m.el(Kind::Tree, "bushes");
+            // What grows on the wild rock: small trees at the head and the
+            // foot of it, and bushes between.
+            m.leaves = if m.lod == 0 { 44 } else { 12 };
             for q in 0..N {
                 if t.wild[q] > 0.5 && land.open(t.edge[q], t.z) {
                     let o = way_out(&t.edge, q);
                     let low = if i == 0 { land.foot } else { land.tiers[i - 1].z };
-                    for _ in 0..9 {
+                    for s in 0..if m.lod == 0 { 4 } else { 1 } {
                         let u = rng.unit();
-                        let v = -1.2 + u * u * (t.z - low) * 0.4;
-                        bush(m, p3(t.edge[q].x + o.x * v, t.edge[q].y + o.y * v, lerp(t.z, low, u) + 0.1), rng.range(0.9, 2.8), rng);
+                        let v = -1.0 + (0.35 * u + 0.65 * u * u) * min((t.z - low) * 0.75, 14.0) * 0.9;
+                        let side = rng.range(-2.0, 2.0);
+                        let at = p3(t.edge[q].x + o.x * v - o.y * side, t.edge[q].y + o.y * v + o.x * side, lerp(t.z, low, u) - 0.3);
+                        if !free_of(&legs, p2(at.x, at.y), at.z, 2.0) || !free_under(&legs, p2(at.x, at.y), low, t.z, 2.0) {
+                            continue;
+                        }
+                        if s < 3 {
+                            m.tree(at.x, at.y, at.z, rng.range(3.0, 6.5), if p[KIT] == 0 && s == 0 { 1 } else { 0 }, rng);
+                        } else {
+                            m.el(Kind::Tree, "bushes");
+                            bush(m, at, rng.range(0.6, 1.3), rng);
+                        }
                     }
                 }
             }
+            m.leaves = if m.lod == 0 { 90 } else { 24 };
         }
     }
     // A wood on the slopes.
     m.leaves = if m.lod == 0 { 42 } else { 16 };
-    let most = if m.lod == 0 { if c.snow { 160 } else { 950 } } else { 90 };
+    let most = if m.lod == 0 { if c.snow { 200 } else { 1300 } } else { 90 };
     let mut n = 0;
     for _ in 0..9000 {
         if n >= most {

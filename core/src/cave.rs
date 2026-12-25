@@ -57,6 +57,7 @@ fn fit(p: &Vec<usize>) -> f64 {
 }
 
 struct Cave {
+    stone: Mat,
     a: f64,
     b: f64,
     h: f64,
@@ -101,6 +102,8 @@ impl Cave {
         let small = noise(x * 2.3 + z * 1.7 + 50.0, y * 2.3 - z * 1.9 + 50.0, self.seed + 4) - 0.5;
         // Near the floor and the head of the mouth the rock keeps its line.
         let calm = smooth(limit(z / 1.2, 0.0, 1.0));
+        // The rock is kept up over people.
+        let big = if z > 2.0 { max(big, -0.1) } else { big };
         let d = (1.5 * big + 0.13 * bed - 0.75 * ridge * ridge + 0.34 * small) * lerp(0.25, 1.0, calm) * min(1.0, self.a / 7.0);
         let n = unit(p3(cos(t) * cos(q), sin(t) * cos(q), sin(q) * 0.9 + 0.05));
         p3(x + n.x * d, y + n.y * d, max(z + n.z * d, 0.0))
@@ -123,7 +126,7 @@ fn shell(m: &mut Model, c: &Cave, eye: bool) {
     let (rows, cols) = if m.lod == 0 { (84, 210) } else { (24, 60) };
     m.el(Kind::Wall, "rock");
     let was = m.tint;
-    let last = if eye { 0.86 } else { 1.0 };
+    let last = if eye { 0.955 } else { 1.0 };
     // Rows stand closer together just under the head of the mouth.
     let mut g: Vec<Vec<V3>> = Vec::new();
     let mut lip = 0;
@@ -140,8 +143,8 @@ fn shell(m: &mut Model, c: &Cave, eye: bool) {
         for j in 0..cols {
             let (a, b, d, e) = (g[i][j], g[i][j + 1], g[i + 1][j + 1], g[i + 1][j]);
             m.tint = (-34.0 + 60.0 * (noise(a.x * 0.6 + a.z, a.y * 0.6 + a.z * 0.4 + 40.0, c.seed + 6) - 0.5)) as i8;
-            m.tri(Mat::Stone, b, a, e);
-            m.tri(Mat::Stone, b, e, d);
+            m.tri(c.stone, b, a, e);
+            m.tri(c.stone, b, e, d);
         }
     }
     // The thickness of the rock round the mouth.
@@ -172,7 +175,7 @@ fn shell(m: &mut Model, c: &Cave, eye: bool) {
         for j in 0..edge.len() - 1 {
             m.tint = (-30.0 + 60.0 * (noise(j as f64 * 0.4, k as f64 * 0.7, c.seed + 7) - 0.5)) as i8;
             let (a, b, d, e) = (lips[k][j], lips[k][j + 1], lips[k + 1][j + 1], lips[k + 1][j]);
-            m.quad(Mat::Stone, a, b, d, e);
+            m.quad(c.stone, a, b, d, e);
         }
     }
     // The mountain that the cave is in, seen from outside.
@@ -189,7 +192,7 @@ fn shell(m: &mut Model, c: &Cave, eye: bool) {
             p3(q.x + n.x * 3.4, q.y + n.y * 3.4, if i == 0 { -30.0 } else { q.z + n.z * 3.4 })
         }).collect());
     }
-    m.grid(Mat::Stone, &o, true, 0);
+    m.grid(c.stone, &o, true, 0);
     if eye {
         // The eye: a short shaft up to the sky.
         m.el(Kind::Wall, "eye of the roof");
@@ -197,8 +200,8 @@ fn shell(m: &mut Model, c: &Cave, eye: bool) {
         let n = g[0].len();
         let r = &g[g.len() - 1];
         for j in 0..n - 1 {
-            let up = |q: V3| p3(q.x * 1.25, q.y * 1.25, q.z + 3.6);
-            m.quad(Mat::Stone, r[j + 1], r[j], up(r[j]), up(r[j + 1]));
+            let up = |q: V3| p3(q.x * 0.8, q.y * 0.8, q.z + 3.6);
+            m.quad(c.stone, r[j + 1], r[j], up(r[j]), up(r[j + 1]));
         }
     }
     m.tint = was;
@@ -242,6 +245,8 @@ fn ground(m: &mut Model, c: &Cave, mat: Mat, pit: &Vec<V2>, deep: f64) {
 /// softer edge than a box has.
 fn couch(m: &mut Model, line: &Vec<V2>, mid: V2, z: f64, mat: Mat, rng: &mut Rng) {
     m.el(Kind::Furniture, "sunken sofa");
+    let was = m.tint;
+    m.tint = -58;
     let inn = |q: V2, d: f64| -> V2 {
         let l = max(dist2(q, mid), 1e-6);
         p2(q.x + (mid.x - q.x) / l * d, q.y + (mid.y - q.y) / l * d)
@@ -262,7 +267,7 @@ fn couch(m: &mut Model, line: &Vec<V2>, mid: V2, z: f64, mat: Mat, rng: &mut Rng
         }
     }
     // Cushions leaning on the back.
-    let was = m.tint;
+    m.tint = 0;
     let mut run = 0.0;
     let mut next = 0.4;
     for i in 1..line.len() {
@@ -312,7 +317,7 @@ fn carpet(m: &mut Model, x: f64, y: f64, z: f64, w: f64, d: f64, turn: f64, rng:
 fn lantern(m: &mut Model, x: f64, y: f64, z: f64, s: f64) {
     m.el(Kind::Furniture, "lantern");
     m.drum(Mat::DarkMetal, x, y, 0.09 * s, z, z + 0.02 * s, 10);
-    m.lathe(Mat::Lamp, x, y, &[(0.0, z + 0.03 * s), (0.05 * s, z + 0.05 * s), (0.055 * s, z + 0.18 * s), (0.0, z + 0.22 * s)], 10, 0.0, TAU, 1);
+    m.lathe(Mat::AmberLight, x, y, &[(0.0, z + 0.03 * s), (0.05 * s, z + 0.05 * s), (0.055 * s, z + 0.18 * s), (0.0, z + 0.22 * s)], 10, 0.0, TAU, 1);
     for i in 0..4 {
         let a = i as f64 * PI / 2.0;
         m.drum(Mat::DarkMetal, x + 0.08 * s * cos(a), y + 0.08 * s * sin(a), 0.006 * s, z, z + 0.28 * s, 4);
@@ -329,20 +334,20 @@ fn niche(m: &mut Model, l: &Line, w: f64, h: f64, shelves: usize, rng: &mut Rng)
     let was = m.tint;
     m.tint = -24;
     // The line runs with the room on its right.
-    m.block(Mat::Stone, l, u - w / 2.0 - 0.28, u - w / 2.0, -0.9, 0.12, 0.0, spring);
-    m.block(Mat::Stone, l, u + w / 2.0, u + w / 2.0 + 0.28, -0.9, 0.12, 0.0, spring);
+    m.block(c.stone, l, u - w / 2.0 - 0.28, u - w / 2.0, -0.9, 0.12, 0.0, spring);
+    m.block(c.stone, l, u + w / 2.0, u + w / 2.0 + 0.28, -0.9, 0.12, 0.0, spring);
     let n = 16;
     for i in 0..n {
         let f = |i: usize, r: f64, v: f64| { let a = PI - i as f64 / n as f64 * PI; l.at(u + r * cos(a), v, spring + r * sin(a)) };
         let (r0, r1) = (w / 2.0, w / 2.0 + 0.28);
-        m.hexa(Mat::Stone, [f(i, r0, 0.12), f(i + 1, r0, 0.12), f(i + 1, r0, -0.9), f(i, r0, -0.9), f(i, r1, 0.12), f(i + 1, r1, 0.12), f(i + 1, r1, -0.9), f(i, r1, -0.9)]);
+        m.hexa(c.stone, [f(i, r0, 0.12), f(i + 1, r0, 0.12), f(i + 1, r0, -0.9), f(i, r0, -0.9), f(i, r1, 0.12), f(i + 1, r1, 0.12), f(i + 1, r1, -0.9), f(i, r1, -0.9)]);
         // The back of it, lit from below the shelves.
         m.tint = 10;
-        m.tri(Mat::Stone, l.at(u, -0.62, spring), f(i + 1, r0, -0.62), f(i, r0, -0.62));
+        m.tri(c.stone, l.at(u, -0.62, spring), f(i + 1, r0, -0.62), f(i, r0, -0.62));
         m.tint = -24;
     }
     m.tint = 10;
-    m.quad(Mat::Stone, l.at(u - w / 2.0, -0.62, 0.0), l.at(u + w / 2.0, -0.62, 0.0), l.at(u + w / 2.0, -0.62, spring), l.at(u - w / 2.0, -0.62, spring));
+    m.quad(c.stone, l.at(u - w / 2.0, -0.62, 0.0), l.at(u + w / 2.0, -0.62, 0.0), l.at(u + w / 2.0, -0.62, spring), l.at(u - w / 2.0, -0.62, spring));
     let _ = top;
     m.tint = was;
     for s in 0..shelves {
@@ -417,21 +422,21 @@ fn view(m: &mut Model, c: &Cave, sort: usize, night: bool, rng: &mut Rng) {
             hill(m, 2300.0, 4200.0, 3600.0, 420.0, 60, 0.0);
             m.el(Kind::Wall, "city");
             // Lower at the edges, a cluster of towers in the middle.
-            for _ in 0..620 {
+            for _ in 0..900 {
                 let s = (rng.unit() + rng.unit() + rng.unit() - 1.5) / 1.5;
                 let q = at(rng.range(900.0, 2100.0), s * 1700.0);
-                let tall = 14.0 + 210.0 * rng.unit() * rng.unit() * rng.unit() * (1.0 - size_of(s)) + 40.0 * rng.unit() * (1.0 - size_of(s));
-                let w = rng.range(12.0, 30.0);
+                let tall = 9.0 + 420.0 * rng.unit() * rng.unit() * rng.unit() * rng.unit() * (1.0 - size_of(s)) + 34.0 * rng.unit() * (1.0 - size_of(s));
+                let w = rng.range(9.0, 24.0);
                 m.cube(Mat::Slate, q.x - w, q.y - w, low, q.x + w, q.y + w, low + tall);
                 let n = (tall / 9.0) as usize + 1;
                 for f in 0..n {
-                    if night || rng.chance(0.2) {
+                    if night && rng.chance(0.55) {
                         let (z, u) = (low + 4.0 + f as f64 * 9.0, rng.range(-0.8, 0.3) * w);
                         let l = along(p2(q.x + w * oy - ox * w * 1.02, q.y - w * ox - oy * w * 1.02), p2(q.x - w * oy - ox * w * 1.02, q.y + w * ox - oy * w * 1.02));
                         let _ = u;
                         let a = rng.range(0.1, 0.5) * l.l;
                         let b = a + rng.range(0.15, 0.45) * l.l;
-                        let mat = if rng.chance(0.7) { Mat::Lamp } else { Mat::AmberLight };
+                        let mat = if rng.chance(0.3) { Mat::Lamp } else { Mat::AmberLight };
                         for v in [-1.5, 1.5] {
                             m.quad(mat, l.at(a, v, z), l.at(b, v, z), l.at(b, v, z + 3.0), l.at(a, v, z + 3.0));
                             m.quad(mat, l.at(b, v, z), l.at(a, v, z), l.at(a, v, z + 3.0), l.at(b, v, z + 3.0));
@@ -457,7 +462,7 @@ fn view(m: &mut Model, c: &Cave, sort: usize, night: bool, rng: &mut Rng) {
                 if s < 0.0 {
                     g.reverse();
                 }
-                m.grid(Mat::Stone, &g, false, 0);
+                m.grid(Mat::Granite, &g, false, 0);
             }
         }
         2 => {
@@ -476,10 +481,10 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
     let p = GRAMMAR.design(&GRAMMAR.read(text), &fit, rng);
     let a = wide / 2.0;
     let b = a * [1.02, 1.45, 0.82, 1.12][p[0]] * rng.range(0.95, 1.06);
-    let h = max(3.6, a * rng.range(0.5, 0.66)) + 0.8 * (floors - 1.0);
+    let h = max(3.6, a * rng.range(0.62, 0.8)) + 0.8 * (floors - 1.0);
     let at = PI / 2.0 + rng.range(-0.16, 0.16);
-    let (w, top) = match p[1] { 0 => (0.5, 0.8), 1 => (0.4, 0.86), 2 => (0.74, 0.58), 3 => (0.76, 0.74), _ => (0.62, 0.8) };
-    let c = Cave { a, b, h, w: w * rng.range(0.92, 1.08) * if p[0] == 1 { 0.86 } else { 1.0 }, top: h * top, at, seed: rng.next() % 100000, bean: p[0] == 3 };
+    let (w, top) = match p[1] { 0 => (0.72, 0.92), 1 => (0.56, 0.96), 2 => (0.98, 0.72), 3 => (0.96, 0.88), _ => (0.84, 0.92) };
+    let c = Cave { stone: if p[7] == 2 { Mat::Granite } else { Mat::Mudbrick }, a, b, h, w: w * rng.range(0.92, 1.08) * if p[0] == 1 { 0.86 } else { 1.0 }, top: h * top, at, seed: rng.next() % 100000, bean: p[0] == 3 };
     let night = p[7] < 2;
     match p[7] {
         0 => m.fact("Mood", "dusk".to_string()),
@@ -503,9 +508,9 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
         m.link(room, OUTSIDE, q.x, q.y, 1.0);
         m.el(Kind::Door, "door");
         m.tint = -30;
-        m.block(Mat::Stone, &l, 0.0, 0.2, -1.6, 0.2, 0.0, 2.35);
-        m.block(Mat::Stone, &l, 1.3, 1.5, -1.6, 0.2, 0.0, 2.35);
-        m.block(Mat::Stone, &l, 0.0, 1.5, -1.6, 0.2, 2.15, 2.4);
+        m.block(c.stone, &l, 0.0, 0.2, -1.6, 0.2, 0.0, 2.35);
+        m.block(c.stone, &l, 1.3, 1.5, -1.6, 0.2, 0.0, 2.35);
+        m.block(c.stone, &l, 0.0, 1.5, -1.6, 0.2, 2.15, 2.4);
         m.tint = -20;
         m.block(Mat::DoorWood, &l, 0.2, 1.3, -0.12, -0.06, 0.02, 2.15);
         m.block(Mat::Bronze, &l, 1.16, 1.2, -0.06, 0.0, 0.92, 1.12);
@@ -523,10 +528,10 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
         let k = if p[2] == 2 { min(1.0 / max(size_of(cos(t)), size_of(sin(t))), 1.32) * 0.88 } else { 1.0 };
         p2(mid.x + size * k * cos(t), mid.y + size * k * sin(t))
     }).collect();
-    m.tint = [-66, -40, -36, -20][p[4]];
+    m.tint = [-20, -30, -30, 0][p[4]];
     ground(m, &c, floor, &line, deep);
     m.tint = was;
-    let cloth = [Mat::Leather, Mat::Fabric, Mat::Curtain, Mat::Linen][rng.below(4)];
+    let cloth = [Mat::Leather, Mat::Fabric, Mat::Slate, Mat::Rug][rng.below(4)];
     // The steps down are on the side of the way in, clear of the seats.
     let steps = if p[2] == 1 { 1.5 } else { 1.68 } * PI;
     if deep > 0.0 {
@@ -546,7 +551,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
             let (z0, z1) = (-deep, -0.15 * (i as f64 + 1.0));
             let q = [f(r0, half), f(r0, -half), f(r1, -half), f(r1, half)];
             m.tint = -10;
-            m.hexa(Mat::Stone, [p3(q[0].x, q[0].y, z0), p3(q[1].x, q[1].y, z0), p3(q[2].x, q[2].y, z0), p3(q[3].x, q[3].y, z0), p3(q[0].x, q[0].y, z1), p3(q[1].x, q[1].y, z1), p3(q[2].x, q[2].y, z1), p3(q[3].x, q[3].y, z1)]);
+            m.hexa(c.stone, [p3(q[0].x, q[0].y, z0), p3(q[1].x, q[1].y, z0), p3(q[2].x, q[2].y, z0), p3(q[3].x, q[3].y, z0), p3(q[0].x, q[0].y, z1), p3(q[1].x, q[1].y, z1), p3(q[2].x, q[2].y, z1), p3(q[3].x, q[3].y, z1)]);
         }
         m.tint = was;
         m.check("stair.riser", 0.15, 0.178, true);
@@ -568,10 +573,9 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
     } else {
         m.tint = -30;
         for s in [-1.0, 1.0] {
-            let l: Vec<V2> = (0..14).map(|i| p2(mid.x - s * (i as f64 / 13.0 * 2.8 - 1.4), mid.y + s * 2.1)).collect();
+            let l: Vec<V2> = (0..14).map(|i| p2(mid.x + s * 2.2, mid.y + s * (i as f64 / 13.0 * 3.0 - 1.5))).collect();
             // A straight seat has its middle far off, so that it stays straight.
-            let l = if s > 0.0 { l } else { l };
-            couch(m, &l, p2(mid.x, mid.y - s * 60.0), 0.0, cloth, rng);
+            couch(m, &l, p2(mid.x - s * 60.0, mid.y), 0.0, cloth, rng);
         }
         m.tint = was;
     }
@@ -600,11 +604,11 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
     }
 
     // ----------------------------------------------------------------- the rock
-    shell(m, &c, p[5] == 1);
+    c.stoneCALL
     let light = |m: &mut Model, x: f64, y: f64, z: f64| {
         m.el(Kind::Ornament, "roof lamp");
         m.lathe(Mat::DarkMetal, x, y, &[(0.07, z - 0.12), (0.07, z + 0.4)], 10, 0.0, TAU, 1);
-        m.lathe(Mat::Lamp, x, y, &[(0.0, z - 0.125), (0.055, z - 0.12)], 10, 0.0, TAU, 1);
+        m.lathe(Mat::AmberLight, x, y, &[(0.0, z - 0.125), (0.055, z - 0.12)], 10, 0.0, TAU, 1);
     };
     if p[5] != 1 {
         for i in 0..if p[5] == 3 { 26 } else { 8 } {
@@ -627,7 +631,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
             if q.z - l < 2.5 {
                 continue;
             }
-            m.lathe(Mat::Stone, q.x, q.y, &[(0.0, q.z - l), (0.03, q.z - l * 0.8), (0.09, q.z - l * 0.4), (0.16, q.z - l * 0.1), (0.34, q.z + 0.4)], 7, 0.0, TAU, 0);
+            m.lathe(c.stone, q.x, q.y, &[(0.0, q.z - l), (0.03, q.z - l * 0.8), (0.09, q.z - l * 0.4), (0.16, q.z - l * 0.1), (0.34, q.z + 0.4)], 7, 0.0, TAU, 0);
         }
         m.tint = was;
     }
@@ -651,7 +655,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
                 p3(q.x + e * cos(v), q.y + e * sin(v), z)
             }).collect());
         }
-        m.grid(Mat::Stone, &g, true, 0);
+        m.grid(c.stone, &g, true, 0);
         m.tint = was;
     }
     // A guard across the whole of the mouth: there is a drop outside.
@@ -846,8 +850,8 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
     m.check("cave.roof", low, 2.29, false);
     m.fact("Mouth", format!("{} % of the wall is open", (share * 100.0) as i64));
     // Seen from beside the way in, over the seats, to the mouth.
-    let e = c.plan(PI * 1.46) * 0.8;
-    m.fact("View", format!("{},{},{},{},{},{},{}", e * cos(PI * 1.42), e * sin(PI * 1.46), if deep > 0.0 { 1.75 } else { 1.7 }, ox * r * 0.6, oy * r * 0.6, h * 0.3, 74.0));
+    let e = c.plan(PI * 1.46) * 0.72;
+    m.fact("View", format!("{},{},{},{},{},{},{}", e * cos(PI * 1.42), e * sin(PI * 1.46), if deep > 0.0 { 1.75 } else { 1.7 }, ox * r * 0.6, oy * r * 0.6, h * 0.34, 78.0));
     GRAMMAR.describe(m, &p);
     m.fact("Size", format!("{} by {} m, {} m high", (2.0 * a) as i64, (2.0 * b) as i64, h as i64));
     h
