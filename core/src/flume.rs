@@ -2904,7 +2904,7 @@ pub fn start_tub(m: &mut Model, at: V3, head: f64, k: &Kindly, lanes: usize, dec
         // Two raft slides that start side by side share one pile.
         let q = l.flat(l.l - 3.75, -(w + 0.95));
         let there = m.world(q);
-        let shared = m.spots.iter().any(|s| (s.0 == "rafts" && dist2(s.1, there) < 1.6) || (s.0 == "attendant" && dist2(s.1, there) < 1.45));
+        let shared = m.spots.iter().any(|s| (s.0 == "rafts" && dist2(s.1, there) < 1.6) || (s.0 == "attendant" && dist2(s.1, there) < 1.75));
         if !shared {
             m.el(Kind::Furniture, "rafts waiting");
             m.spot("rafts", q, p2(at.x, at.y));

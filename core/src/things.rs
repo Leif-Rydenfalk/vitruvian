@@ -1964,6 +1964,104 @@ fn manta(m: &mut Model, _: &[Mat; 3], rng: &mut Rng) {
     m.limb(Mat::Lagoon, p3(-0.8, 0.0, 0.42), p3(-2.4, 0.0, 0.5), 0.05, 0.008, 5);
 }
 
+/// A bed of green with a kerb, laid round the masts that stand close
+/// together, so that nobody has to walk between them. `air` says whether a
+/// plant of a radius and a height may stand at a place.
+pub fn bed(m: &mut Model, q: V2, r: f64, kerb: usize, feet: &[V2], col: &[Mat; 3], air: &dyn Fn(V2, f64, f64) -> bool, rng: &mut Rng) {
+    let (n1, n2, t1, t2) = (2.0 + rng.below(2) as f64, 3.0 + rng.below(4) as f64, rng.range(0.0, TAU), rng.range(0.0, TAU));
+    let edge = |t: f64| r * (0.92 + 0.05 * sin(n1 * t + t1) + 0.03 * sin(n2 * t + t2));
+    let n = if r > 3.0 { 44 } else { 30 };
+    let ring = |k: f64, z: f64| -> Vec<V3> {
+        (0..n).map(|j| {
+            let t = j as f64 / n as f64 * TAU;
+            let d = max(edge(t) - k, 0.0);
+            p3(q.x + d * cos(t), q.y + d * sin(t), z)
+        }).collect()
+    };
+    m.el(Kind::Ornament, "kerb round the masts");
+    if kerb == 1 {
+        // Rocks laid shoulder to shoulder.
+        let count = (r * TAU / 0.62) as usize;
+        for i in 0..count {
+            let t = i as f64 / count as f64 * TAU;
+            let d = edge(t) - 0.24;
+            let s = rng.range(0.24, 0.40);
+            egg(m, if i % 3 == 0 { Mat::Granite } else { Mat::Stone }, p3(q.x + d * cos(t), q.y + d * sin(t), s * 0.5), p3(s, s * 0.9, s * rng.range(0.7, 1.1)));
+        }
+    } else if kerb == 2 {
+        // Round posts of uneven height, side by side.
+        let count = (r * TAU / 0.26) as usize;
+        for i in 0..count {
+            let t = i as f64 / count as f64 * TAU;
+            let d = edge(t) - 0.13;
+            m.drum(if i % 4 == 0 { Mat::DarkTimber } else { Mat::Timber }, q.x + d * cos(t), q.y + d * sin(t), 0.125, 0.0, 0.42 + 0.12 * sin(i as f64 * 1.9), 7);
+        }
+    } else {
+        let (face, top) = if kerb == 0 { (Mat::Limestone, Mat::Limestone) } else { (Mat::Mosaic, col[0]) };
+        m.grid(face, &vec![ring(0.0, 0.0), ring(0.0, 0.42)], true, 1);
+        m.grid(top, &vec![ring(-0.03, 0.42), ring(-0.03, 0.47), ring(0.36, 0.47), ring(0.36, 0.3)], true, 0);
+    }
+    m.el(Kind::Terrain, "planted earth");
+    let up = min(0.10 * r, 0.45);
+    m.grid(if rng.chance(0.6) { Mat::Grass } else { Mat::Moss }, &vec![ring(0.2, 0.30), ring(r * 0.35, 0.36 + up * 0.6), ring(r * 0.7, 0.38 + up * 0.9), ring(r * 1.2, 0.38 + up)], true, 1);
+    m.el(Kind::Tree, "planting round the masts");
+    let mut set: Vec<(V2, f64)> = feet.iter().map(|f| (*f, 0.45)).collect();
+    // The tall ones first, then ever lower down to the flowers at the kerb.
+    for k in 0..(26.0 + r * r * 5.0) as usize {
+        let (t, u) = (rng.range(0.0, TAU), root(rng.unit()));
+        let kind = if k < 12 { 0 } else if k < 26 { 1 } else { 2 + rng.below(4) };
+        let size = [0.75, 0.6, 0.34, 0.24, 0.30, 0.38][kind];
+        let d = u * max(edge(t) - 0.42 - size * 0.6, 0.0);
+        let p = p2(q.x + d * cos(t), q.y + d * sin(t));
+        if set.iter().any(|b| dist2(b.0, p) < b.1 + size) {
+            continue;
+        }
+        let z = 0.34 + up * (1.0 - u) * 0.9;
+        match kind {
+            0 => {
+                let mut high = 8.5;
+                while high > 3.4 && !air(p, 1.7, high + 0.6) {
+                    high -= 0.8;
+                }
+                if high <= 3.4 {
+                    continue;
+                }
+                crate::slides::palm(m, p.x, p.y, z - 0.1, high - 0.6, rng);
+            }
+            1 => {
+                if !air(p, 0.8, 1.9) {
+                    continue;
+                }
+                let c = p3(p.x, p.y, z);
+                for i in 0..9 {
+                    leaf(m, if i % 4 == 0 { Mat::Lime } else { Mat::Leaf }, c, i as f64 * 2.4 + t, rng.range(0.8, 1.25), 0.17, 1.25, 1.5);
+                }
+            }
+            2 => {
+                let c = p3(p.x, p.y, z);
+                for i in 0..7 {
+                    leaf(m, if i % 3 == 0 { Mat::Lime } else { Mat::Leaf }, c, i as f64 * 0.9 + t, rng.range(0.4, 0.6), 0.07, 1.1, 1.4);
+                }
+            }
+            3 => {
+                let mat = [col[0], Mat::Blossom, Mat::Citrus, Mat::Coral][rng.below(4)];
+                for i in 0..5 {
+                    let (x, y) = round(i, 5, 0.14);
+                    let h = z + rng.range(0.16, 0.34);
+                    m.limb(Mat::Leaf, p3(p.x + x, p.y + y, z - 0.05), p3(p.x + x * 1.3, p.y + y * 1.3, h), 0.012, 0.01, 4);
+                    m.lathe(mat, p.x + x * 1.3, p.y + y * 1.3, &[(0.02, h - 0.02), (0.085, h + 0.05), (0.0, h + 0.03)], 6, 0.0, TAU, 1);
+                }
+            }
+            4 => {
+                let s = rng.range(0.2, 0.42);
+                m.lathe(if rng.chance(0.5) { Mat::Leaf } else { Mat::Moss }, p.x, p.y, &[(s * 0.7, z - 0.05), (s, z + s * 0.5), (s * 0.7, z + s), (0.0, z + s * 1.2)], 9, 0.0, TAU, 1);
+            }
+            _ => stone(m, p.x, p.y, z - 0.12, rng.range(0.22, 0.42), rng.range(0.22, 0.5), rng),
+        }
+        set.push((p, size));
+    }
+}
+
 // ------------------------------------------------------ the second batch
 
 fn first_aid(m: &mut Model, _: &[Mat; 3], _: &mut Rng) {

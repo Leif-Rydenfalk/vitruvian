@@ -738,6 +738,17 @@ impl Model {
         if rows < 2 {
             return;
         }
+        // A closed ring ends where it began. One that was given without its
+        // last point is closed here, or a slit would be left open in it.
+        if closed && g[0].len() > 2 && g.iter().any(|w| len(sub(w[0], w[w.len() - 1])) > 1e-6) {
+            let mut whole = g.clone();
+            for w in whole.iter_mut() {
+                let first = w[0];
+                w.push(first);
+            }
+            self.grid(m, &whole, true, mode);
+            return;
+        }
         let cols = g[0].len();
         let zero = p3(0.0, 0.0, 0.0);
         let mut whole: Vec<Vec<V3>> = Vec::new();

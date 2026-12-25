@@ -1054,6 +1054,40 @@ struct Face {
     lo: V2,
     hi: V2,
     elem: usize,
+    tri: [V2; 3],
+}
+
+/// How much two level triangles cover of each other, by cutting the first
+/// along the three sides of the second.
+fn shared(a: &[V2; 3], b: &[V2; 3]) -> f64 {
+    let turn = |p: V2, q: V2, r: V2| (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+    let way = if turn(b[0], b[1], b[2]) < 0.0 { -1.0 } else { 1.0 };
+    let mut left: Vec<V2> = a.to_vec();
+    for i in 0..3 {
+        let (p, q) = (b[i], b[(i + 1) % 3]);
+        let mut next = Vec::new();
+        for k in 0..left.len() {
+            let (u, v) = (left[k], left[(k + 1) % left.len()]);
+            let (du, dv) = (turn(p, q, u) * way, turn(p, q, v) * way);
+            if du >= 0.0 {
+                next.push(u);
+            }
+            if (du > 0.0 && dv < 0.0) || (du < 0.0 && dv > 0.0) {
+                let t = du / (du - dv);
+                next.push(p2(lerp(u.x, v.x, t), lerp(u.y, v.y, t)));
+            }
+        }
+        left = next;
+        if left.len() < 3 {
+            return 0.0;
+        }
+    }
+    let mut sum = 0.0;
+    for k in 0..left.len() {
+        let (u, v) = (left[k], left[(k + 1) % left.len()]);
+        sum += u.x * v.y - v.x * u.y;
+    }
+    (if sum < 0.0 { -sum } else { sum }) * 0.5
 }
 
 // The whole inspection.
@@ -2351,7 +2385,7 @@ fn flicker(m: &Model, ls: &Vec<Lump>, p: &mut Pad) {
                 if (bx - ax) * (by - ay) < 1.0 {
                     continue;
                 }
-                faces.push(Face { z: (z * 1000.0) as i64, lo: p2(ax, ay), hi: p2(bx, by), elem: l.elem });
+                faces.push(Face { z: (z * 1000.0) as i64, lo: p2(ax, ay), hi: p2(bx, by), elem: l.elem, tri: [0, 1, 2].map(|i| p2(q[(v + i) * 3] as f64, q[(v + i) * 3 + 1] as f64)) });
                 if faces.len() > 12_000 {
                     break;
                 }
@@ -2387,14 +2421,18 @@ fn flicker(m: &Model, ls: &Vec<Lump>, p: &mut Pad) {
             // builds a corner, not a fault. Above a square metre the two
             // faces are a floor over a floor, or a roof over a roof, and a
             // person sees them fight.
-            if dx > 0.5 && dy > 0.5 && dx * dy > 1.0 {
+            // The boxes round two slanting faces may cross where the faces do
+            // not, so what counts is what the triangles themselves share. Half
+            // a square metre of a triangle is a whole one of the pair.
+            let over = if dx > 0.5 && dy > 0.5 && dx * dy > 1.0 { shared(&faces[i].tri, &faces[j].tri) } else { 0.0 };
+            if over > 0.5 {
                 let cx = (max(faces[i].lo.x, faces[j].lo.x) + min(faces[i].hi.x, faces[j].hi.x)) / 2.0;
                 let cy = (max(faces[i].lo.y, faces[j].lo.y) + min(faces[i].hi.y, faces[j].hi.y)) / 2.0;
                 let z = faces[i].z as f64 / 1000.0;
                 p.fault(T_FLICKER, m.elems[faces[i].elem].storey,
                     format!("{} and {}", m.elems[faces[i].elem].name, m.elems[faces[j].elem].name),
-                    p3(cx, cy, z), dx * dy, "m2",
-                    format!("two faces lie at one height, {} m2 of them over each other", n2(dx * dy)));
+                    p3(cx, cy, z), over, "m2",
+                    format!("two faces lie at one height, {} m2 of them over each other", n2(over)));
                 if p.scores[T_FLICKER].failed > 400 {
                     return;
                 }

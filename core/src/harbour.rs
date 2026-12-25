@@ -1072,7 +1072,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let (tw, starts) = flume::tower(m, at, PI, 2, 3.36, 1.25, false, &lk, &mut claim, 5, rng);
     let mut tried = 0;
     let mut lost = flume::Tally::default();
-    for (k, fam) in [flume::Family::Tube, flume::Family::Tube, flume::Family::Body, flume::Family::Body, flume::Family::Tube, flume::Family::Body, flume::Family::Tube, flume::Family::Body, flume::Family::Tube, flume::Family::Body, flume::Family::Tube, flume::Family::Body, flume::Family::Tube, flume::Family::Body, flume::Family::Tube, flume::Family::Body].iter().enumerate() {
+    for (k, fam) in [flume::Family::Body; 10].iter().chain([flume::Family::Tube, flume::Family::Body, flume::Family::Tube, flume::Family::Body, flume::Family::Tube, flume::Family::Body].iter()).copied().collect::<Vec<_>>().iter().enumerate() {
         let high = starts.iter().fold(0.0, |v: f64, s| max(v, s.0.z));
         let top: Vec<V3> = starts.iter().filter(|s| s.0.z > high - 0.1).map(|s| s.0).collect();
         let from = top[(k + top.len() - 1) % top.len()];

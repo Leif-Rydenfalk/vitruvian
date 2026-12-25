@@ -1764,6 +1764,7 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
     let mut pads: Vec<(V2, f64)> = Vec::new();
     for _ in 0..2 + (2.0 * size) as usize {
         let mut best = (0.0, 0.0, p2(0.0, 0.0));
+        let widest = rng.range(5.0, 9.5);
         for _ in 0..1600 {
             let q = p2(rng.range(-l2 - a, l2 + 8.0), rng.range(-a, a));
             let mut r = min(min(-garden(q.x, q.y) - 1.4 - river_w, -lagoon(q.x, q.y) - rings), min(s.inside(q.x, q.y) - s.h.deep - 2.0, min(-landing(q.x, q.y), -played(q.x, q.y)))) - 2.6;
@@ -1783,7 +1784,7 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
                 r = min(r, dist2(b.0, q) - b.1 - 2.0);
             }
             // Few masts in it is better than many.
-            let r = min(r, 9.5);
+            let r = min(r, widest);
             let worth = r - 0.35 * legs.iter().filter(|f| dist2(f.0, q) < r).count() as f64;
             if r > 4.2 && worth > best.0 {
                 best = (worth, r, q);
@@ -1829,6 +1830,75 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
         busy.push((q, r));
     }
     m.fact("Splash pads", format!("{} on the deck, with no standing water: {}", pads.len(), pads.iter().map(|p| format!("{:.0} m across", p.1 * 2.0)).collect::<Vec<_>>().join(", ")));
+    // Where the masts stand close, the ground is planted and nobody walks
+    // there: the way goes round every bed, 1.8 m wide at the least.
+    let mut bare_feet: Vec<V2> = masts.list.iter().map(|p| p.at).filter(|p| played(p.x, p.y) < -1.0 && landing(p.x, p.y) < -0.5 && pads.iter().all(|b| dist2(b.0, *p) > b.1 + 0.5)).collect();
+    let (mut beds, mut hidden) = (0, 0);
+    let kerb = rng.below(4);
+    for _ in 0..(110.0 * size) as usize + 30 {
+        if bare_feet.is_empty() {
+            break;
+        }
+        let mut best = (0.0, 0.0, p2(0.0, 0.0));
+        for _ in 0..260 {
+            let f = bare_feet[rng.below(bare_feet.len())];
+            let r = rng.range(1.4, 5.4);
+            let q = p2(f.x + rng.range(-0.6, 0.6) * r, f.y + rng.range(-0.6, 0.6) * r);
+            let mut room = min(min(-garden(q.x, q.y) - 1.4 - river_w, -lagoon(q.x, q.y) - rings), min(s.inside(q.x, q.y) - s.h.deep - 1.5, min(-landing(q.x, q.y), -played(q.x, q.y)))) - 2.2;
+            if q.y < -a * 0.8 && abs(q.x) < wide / 2.0 + 2.0 {
+                room = min(room, s.inside(q.x, q.y) - 9.0);
+            }
+            if room < r || ways.iter().any(|o| dist2(*o, q) < r + 4.6) || plan.iter().any(|t| dist2(t.0, q) < r + 9.0) || squares.iter().any(|o| dist2(*o, q) < r + 6.6) || busy.iter().any(|b| dist2(b.0, q) < b.1 + r + 1.8) {
+                continue;
+            }
+            // A mast stands well inside the kerb or well outside it.
+            let mut n = 0.0;
+            for p in masts.list.iter() {
+                let d = dist2(p.at, q);
+                if d < r * 0.84 - 0.75 {
+                    n += 1.0;
+                } else if d < r + 0.7 {
+                    n = -1.0e6;
+                }
+            }
+            let worth = n - 0.045 * r * r;
+            if n > 0.5 && worth > best.0 && claim.free(p3(q.x, q.y, 1.1), 0.5, 60) {
+                best = (worth, r, q);
+            }
+        }
+        let (_, r, q) = best;
+        if r <= 0.0 {
+            continue;
+        }
+        let inside: Vec<V2> = masts.list.iter().map(|p| p.at).filter(|p| dist2(*p, q) < r).collect();
+        let air = |p: V2, wide: f64, high: f64| {
+            let mut z = 0.9;
+            while z < high {
+                if !claim.free(p3(p.x, p.y, z), min(wide, 0.5 + z * 0.3), 80) {
+                    return false;
+                }
+                z += 0.8;
+            }
+            claim.free(p3(p.x, p.y, high), wide, 80)
+        };
+        things::bed(m, q, r, if rng.chance(0.75) { kerb } else { rng.below(4) }, &inside, &kit, &air, rng);
+        hidden += inside.len();
+        beds += 1;
+        busy.push((q, r));
+        bare_feet.retain(|p| dist2(*p, q) > r);
+    }
+    // A mast that stands alone where people walk wears a soft sleeve.
+    m.el(Kind::Ornament, "soft sleeve on a mast");
+    for p in masts.list.iter() {
+        if bare_feet.iter().any(|f| dist2(*f, p.at) < 0.01) || played(p.at.x, p.at.y) > 0.0 || pads.iter().any(|b| dist2(b.0, p.at) < b.1) {
+            let (w, from) = (p.dia * 0.5 + 0.05, max(p.foot, 0.0));
+            for k in 0..5 {
+                let z = from + 0.06 + 0.42 * k as f64;
+                m.drum(if k % 2 == 0 { kit[0] } else { Mat::ShellWhite }, p.at.x, p.at.y, w, z, z + 0.42, 16);
+            }
+        }
+    }
+    m.fact("Beds round the masts", format!("{} beds of green round {} masts, {} masts stand alone in a soft sleeve", beds, hidden, bare_feet.len()));
     // The wide deck: green beds, huts, tables and seats, with room to walk
     // between them all.
     let mut set: Vec<(V2, f64)> = busy.clone();
