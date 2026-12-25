@@ -1,3 +1,8 @@
 # Pictures drawn on every push to a parti branch. See shots.mjs.
-g1|kind=grown&seed=1&parts=villa*5:3,bridge*4:2,tower*5:30,castle*8:5|0.62|0.3
-r2|kind=grown-palace&seed=3|0|0|0|library
+# name | hash of the design | share of the usual distance | slope | turn | room
+p20|kind=interior-pod&seed=7&width=14&moves=cluster-cells,bubble-pod,big-port,eye-lights,ring-seats,shelf-bays,stone-pads,amber-pod,day-pod|0|0|0|Living space
+p20b|kind=interior-pod&seed=7&width=14&moves=cluster-cells,bubble-pod,big-port,eye-lights,ring-seats,shelf-bays,stone-pads,amber-pod,day-pod|0|0|140|Living space
+pv1|kind=interior-pod&seed=22&width=11&moves=one-cell,dome-pod,bay-port,lantern-roof,moon-seats,book-niches,tile-floor,rust-pod,day-pod|0|0|0|Living space
+pv2|kind=interior-pod&seed=48&width=18&moves=chain-cells,low-pod,many-ports,eye-lights,pit-seats,picture-wall,poured-floor,cream-pod,low-sun-pod|0|0|0|Living space
+pv3|kind=interior-pod&seed=93&width=16&moves=spiral-cells,egg-pod,port-pair,ribbed-roof,nook-seats,plant-wall,stone-pads,moss-pod,day-pod|0|0|0|Living space
+pv4|kind=interior-pod&seed=140&width=22&moves=ring-cells,tall-pod,long-light,eye-lights,facing-seats,shelf-bays,mat-floor,ink-pod,dusk-pod|0|0|0|Living space
