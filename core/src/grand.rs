@@ -218,6 +218,7 @@ pub fn dress(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
         great_fire(m, &a, &s, &line, u, rng);
     }
     lamps(m, &a, &s, far);
+    life(m, &a, &s, far, fire, rng);
     m.frame = was.0;
     m.tint = was.1;
     true
@@ -769,6 +770,9 @@ fn tables(m: &mut Model, a: &Axes, s: &Skin, deep: f64, far: f64, rng: &mut Rng)
                 let fr = m.seat(x, y - 0.4, 0.014, 0);
                 m.el(Kind::Furniture, "long table");
                 dining(m, long, 0.8, &f, Look::Medieval, true, rng);
+                decor::candelabra(m, long * 0.3, 0.4, 0.78, 3, s.metal);
+                decor::food(m, long * 0.62, 0.4, 0.78, rng);
+                decor::vessel(m, long * 0.48, 0.36, 0.78, 0.27, 2, Mat::Bronze);
                 m.frame = fr;
             }
         }
@@ -930,6 +934,23 @@ pub fn state(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
             kitchen(m, &a, rng);
         }
     }
+    // What people leave about: books by the seats, candles on the floor,
+    // something green in a corner nobody walks through.
+    let mut n = 0;
+    for (u, v) in [(a.l - 0.5, 0.5), (a.l - 0.5, a.w - 0.5), (0.5, 0.5), (0.5, a.w - 0.5)] {
+        // The corners beside a bed or a wall of books are taken.
+        if sort == 2 && u > 1.0 || (sort == 0 || sort == 1) && u > 1.0 || a.doors.iter().any(|d| dist2(a.side(d.0).flat(d.1, 0.0), p2(u, v)) < 1.3) {
+            continue;
+        }
+        n += 1;
+        if n % 2 == 1 {
+            m.el(Kind::Furniture, "plant");
+            crate::furnish::plant(m, &feel(Look::Medieval), u, v, 0.014, rng.range(1.3, 1.9), rng.below(4) as u8);
+        } else {
+            books(m, u, v, 0.014, 7, rng);
+            decor::candle(m, u + if u < 1.0 { 0.34 } else { -0.34 }, v, 0.014, 0.3, s.metal);
+        }
+    }
     // One ring of candles over the middle, above everybody's head.
     if a.h > 2.95 {
         let r = limit(min(a.l, a.w) * 0.1, 0.4, 0.62);
@@ -938,6 +959,175 @@ pub fn state(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
     m.frame = was.0;
     m.tint = was.1;
     true
+}
+
+/// A heap of books that somebody means to put back.
+fn books(m: &mut Model, x: f64, y: f64, z: f64, n: usize, rng: &mut Rng) {
+    m.el(Kind::Furniture, "books");
+    let was = m.tint;
+    let mut z = z;
+    for _ in 0..n {
+        let (w, d, h) = (rng.range(0.11, 0.17), rng.range(0.08, 0.12), rng.range(0.03, 0.06));
+        let t = rng.range(-0.5, 0.5);
+        let q = |u: f64, v: f64| p2(x + u * cos(t) - v * sin(t), y + u * sin(t) + v * cos(t));
+        m.tint = -(8 + rng.below(30) as i8);
+        let mat = [Mat::Leather, Mat::RedPaint, Mat::SignBlue, Mat::GlazedTile, Mat::Leather][rng.below(5)];
+        m.prism(mat, &vec![q(-w, -d), q(w, -d), q(w, d), q(-w, d)], z, z + h);
+        m.tint = 20;
+        m.prism(Mat::Linen, &vec![q(-w + 0.01, -d - 0.002), q(w - 0.01, -d - 0.002), q(w - 0.01, d - 0.02), q(-w + 0.01, d - 0.02)], z + 0.006, z + h - 0.006);
+        z += h;
+    }
+    m.tint = was;
+}
+
+/// A cushion that leans or lies, plump in the middle.
+fn cushion(m: &mut Model, mat: Mat, x: f64, y: f64, z: f64, r: f64) {
+    m.lathe(mat, x, y, &[(0.0, z), (r * 0.8, z + r * 0.14), (r, z + r * 0.42), (r * 0.78, z + r * 0.76), (0.0, z + r * 0.9)], 9, 0.0, TAU, 1);
+}
+
+/// What fills the sides of a great room: every bay has a place of its own
+/// against the wall, and no two that stand side by side are the same kind.
+fn life(m: &mut Model, a: &Axes, s: &Skin, far: f64, fire: Option<(usize, usize)>, rng: &mut Rng) {
+    let f = feel(Look::Medieval);
+    let deep = if a.aisle > 1.1 { min(a.aisle - 0.35, 1.1) } else { 0.5 };
+    let mut kind = rng.below(6);
+    for side in [0usize, 2] {
+        let l = a.side(side);
+        for i in 0..a.bays {
+            let x = (i as f64 + 0.5) * a.bay();
+            let u = if side == 0 { x } else { a.l - x };
+            if x > far - 0.6 || a.blocked(side, u, 1.2) {
+                continue;
+            }
+            if fire == Some((side, i)) {
+                // Two deep seats and a stool before the fire, on a rug.
+                let c = l.flat(u, -a.aisle - 0.2);
+                if a.aisle > 1.5 {
+                    m.el(Kind::Furniture, "rug");
+                    m.tint = -20;
+                    m.block(s.cloth, &l, u - 1.3, u + 1.3, -a.aisle - 0.3, -1.05, 0.017, 0.028);
+                    m.tint = 0;
+                    m.block(Mat::Gold, &l, u - 1.2, u + 1.2, -a.aisle - 0.22, -a.aisle - 0.18, 0.028, 0.03);
+                    m.block(Mat::Gold, &l, u - 1.2, u + 1.2, -1.16, -1.12, 0.028, 0.03);
+                    m.lathe(Mat::Leather, c.x, c.y, &[(0.0, 0.03), (0.24, 0.05), (0.28, 0.26), (0.2, 0.4), (0.0, 0.42)], 12, 0.0, TAU, 1);
+                }
+                for t in [-1.0, 1.0] {
+                    let p = l.flat(u + t * min(a.bay() * 0.44, 1.75), -0.42);
+                    books(m, p.x, p.y, 0.014, 5, rng);
+                }
+                continue;
+            }
+            kind = (kind + 1 + rng.below(4)) % 6;
+            let p = |x: f64, v: f64| l.flat(u + x, -v);
+            let half = min(a.bay() * 0.3, 1.05);
+            match kind {
+                0 | 1 => {
+                    // A bench with cushions, a throw and something to read.
+                    m.el(Kind::Furniture, "cushioned bench");
+                    m.block(Mat::DarkTimber, &l, u - half, u + half, -0.6, -0.2, 0.36, 0.42);
+                    for t in [-0.9, 0.0, 0.9] {
+                        m.block(Mat::DarkTimber, &l, u + t * half - 0.05, u + t * half + 0.05, -0.58, -0.22, 0.012, 0.36);
+                    }
+                    m.tint = -20;
+                    m.block(if kind == 0 { s.cloth } else { Mat::Leather }, &l, u - half + 0.02, u + half - 0.02, -0.59, -0.21, 0.42, 0.51);
+                    let n = 3 + rng.below(3);
+                    for j in 0..n {
+                        let c = p(lerp(-half + 0.2, half - 0.2, j as f64 / (n - 1) as f64), 0.33);
+                        m.tint = -(4 + rng.below(20) as i8);
+                        cushion(m, [s.cloth, Mat::Gold, Mat::SignBlue, Mat::Linen, Mat::Leather][rng.below(5)], c.x, c.y, 0.51, rng.range(0.15, 0.21));
+                    }
+                    m.tint = 0;
+                    let c = p(half + 0.22, 0.42);
+                    books(m, c.x, c.y, 0.014, 6, rng);
+                    decor::candle(m, c.x, c.y, 0.3, 0.16, s.metal);
+                }
+                2 => {
+                    // A chest under a candlestick, with the plate on it.
+                    let c = p(0.0, 0.5);
+                    let d = l.flat(u + 1.0, 0.0);
+                    let o = l.flat(u, 0.0);
+                    let along_x = mag(d.x - o.x) > 0.5;
+                    let (hx, hy) = if along_x { (0.62, 0.27) } else { (0.27, 0.62) };
+                    m.el(Kind::Furniture, "chest");
+                    m.cube(Mat::DarkTimber, c.x - hx, c.y - hy, 0.03, c.x + hx, c.y + hy, 0.56);
+                    m.cube(Mat::Oak, c.x - hx - 0.02, c.y - hy - 0.02, 0.56, c.x + hx + 0.02, c.y + hy + 0.02, 0.62);
+                    for t in [-0.7, 0.0, 0.7] {
+                        let (bx, by) = if along_x { (c.x + t * hx, c.y) } else { (c.x, c.y + t * hy) };
+                        let (wx, wy) = if along_x { (0.03, hy + 0.03) } else { (hx + 0.03, 0.03) };
+                        m.cube(s.metal, bx - wx, by - wy, 0.04, bx + wx, by + wy, 0.63);
+                    }
+                    decor::candelabra(m, c.x, c.y, 0.63, 5, s.metal);
+                    for j in 0..4 {
+                        let q = p(-0.48 + 0.32 * j as f64, 0.42);
+                        decor::vessel(m, q.x, q.y, 0.63, rng.range(0.14, 0.28), rng.below(6) as u8, if j % 2 == 0 { Mat::Gold } else { Mat::GlazedTile });
+                    }
+                }
+                3 => {
+                    // Something green, with smaller pots round it.
+                    m.el(Kind::Furniture, "plants");
+                    let c = p(0.0, 0.5);
+                    crate::furnish::plant(m, &f, c.x, c.y, 0.014, rng.range(1.7, 2.3), rng.below(4) as u8);
+                    for t in [-0.62, 0.58] {
+                        let c = p(t, 0.42);
+                        crate::furnish::plant(m, &f, c.x, c.y, 0.014, rng.range(0.6, 1.0), rng.below(4) as u8);
+                    }
+                    let c = p(0.3, 0.88);
+                    decor::candle(m, c.x, c.y, 0.014, 0.24, s.metal);
+                }
+                4 => {
+                    // An open cabinet of glasses, jugs and bottles.
+                    m.el(Kind::Furniture, "bottle cabinet");
+                    let high = 2.15;
+                    m.block(Mat::DarkTimber, &l, u - half, u + half, -0.24, -0.2, 0.012, high);
+                    for t in [-1.0, 0.0, 1.0] {
+                        m.block(Mat::DarkTimber, &l, u + t * (half - 0.03) - 0.03, u + t * (half - 0.03) + 0.03, -0.58, -0.2, 0.012, high);
+                    }
+                    m.block(Mat::DarkTimber, &l, u - half - 0.05, u + half + 0.05, -0.63, -0.19, high, high + 0.09);
+                    m.block(s.metal, &l, u - half - 0.05, u + half + 0.05, -0.64, -0.63, high + 0.02, high + 0.05);
+                    for j in 0..5 {
+                        let z = 0.12 + j as f64 * 0.4;
+                        m.block(Mat::Oak, &l, u - half + 0.02, u + half - 0.02, -0.57, -0.24, z, z + 0.03);
+                        let n = (half * 2.0 / 0.17) as usize;
+                        for t in 0..n {
+                            if rng.chance(0.16) {
+                                continue;
+                            }
+                            let q = p(lerp(-half + 0.12, half - 0.12, t as f64 / (n - 1) as f64), rng.range(0.34, 0.46));
+                            m.tint = -(rng.below(34) as i8);
+                            decor::vessel(m, q.x, q.y, z + 0.03, rng.range(0.16, 0.29), [2, 2, 3, 0, 4][rng.below(5)], [Mat::GlazedTile, Mat::Bronze, Mat::SignBlue, Mat::Ceramic, Mat::Gold][rng.below(5)]);
+                        }
+                    }
+                    m.tint = 0;
+                    let q = p(0.0, 0.4);
+                    decor::candle(m, q.x, q.y, high + 0.09, 0.2, s.metal);
+                }
+                _ => {
+                    // A suit of armour on its stand.
+                    if deep < 0.6 && a.aisle < 0.9 {
+                        continue;
+                    }
+                    m.el(Kind::Furniture, "armour");
+                    let c = p(0.0, 0.52);
+                    m.lathe(Mat::DarkTimber, c.x, c.y, &[(0.34, 0.012), (0.34, 0.1), (0.28, 0.14), (0.0, 0.14)], 8, 0.0, TAU, 1);
+                    for t in [-0.12, 0.12] {
+                        let q = p(t, 0.52);
+                        m.lathe(Mat::Steel, q.x, q.y, &[(0.07, 0.14), (0.055, 0.3), (0.075, 0.55), (0.09, 0.64), (0.075, 0.7), (0.1, 0.98)], 10, 0.0, TAU, 1);
+                    }
+                    m.lathe(Mat::Steel, c.x, c.y, &[(0.24, 0.92), (0.17, 1.12), (0.23, 1.38), (0.2, 1.54), (0.07, 1.6), (0.07, 1.64)], 14, 0.0, TAU, 1);
+                    m.lathe(Mat::Steel, c.x, c.y, &[(0.09, 1.62), (0.125, 1.72), (0.115, 1.86), (0.05, 1.95), (0.0, 1.98)], 12, 0.0, TAU, 1);
+                    m.lathe(s.cloth, c.x, c.y, &[(0.02, 1.95), (0.06, 2.08), (0.0, 2.24)], 8, 0.0, TAU, 1);
+                    for t in [-1.0, 1.0] {
+                        let q = p(t * 0.27, 0.52);
+                        m.dome(Mat::Steel, q.x, q.y, 1.4, 0.12, 0.0, 10);
+                        let (h, g) = (l.at(u + t * 0.29, -0.52, 1.42), l.at(u + t * 0.31, -0.62, 0.98));
+                        m.bar(Mat::Steel, h, g, 0.1, 0.1);
+                    }
+                    m.bar(Mat::DarkTimber, l.at(u + 0.42, -0.66, 0.014), l.at(u + 0.42, -0.62, 2.5), 0.035, 0.035);
+                    m.bar(Mat::Steel, l.at(u + 0.42, -0.62, 2.45), l.at(u + 0.42, -0.62, 2.78), 0.07, 0.02);
+                }
+            }
+        }
+    }
 }
 
 /// A ring of candles that hangs close under a low ceiling.
