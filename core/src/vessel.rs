@@ -294,6 +294,10 @@ fn hull(a: &mut Assembly, h: &Lines, y: &Yard) -> Hull {
     Hull { keel, ribs: frames, rails, deck, top }
 }
 
+/// Sailcloth is two millimetres thick. It is drawn thicker, so that its two
+/// sides keep their own light and shadow.
+const CLOTH: f64 = 0.04;
+
 /// A sail between two edges that belly out in the wind.
 fn sail(a: V3, b: V3, c: V3, d: V3, belly: V3) -> Form {
     let mut rows = Vec::new();
@@ -307,7 +311,7 @@ fn sail(a: V3, b: V3, c: V3, d: V3, belly: V3) -> Form {
         }
         rows.push(row);
     }
-    Form::Skin(rows, 0.012)
+    Form::Skin(rows, CLOTH)
 }
 
 struct Rig {
@@ -383,11 +387,11 @@ fn mast(a: &mut Assembly, g: &Rig, on: usize, ties: &[(V3, usize)], wood: Mat) -
                 let (p, q) = edge(k as f64 / 5.0);
                 let mut row = Vec::new();
                 for j in 0..6 {
-                    row.push(add(add(p, mul(sub(q, p), j as f64 / 5.0)), p3(0.0, y * 0.6 + 0.006, 0.0)));
+                    row.push(add(add(p, mul(sub(q, p), j as f64 / 5.0)), p3(0.0, y * 0.6 + CLOTH / 2.0, 0.0)));
                 }
                 rows.push(row);
             }
-            a.fix(Kind::Roof, "sail", Mat::ClayTile, Form::Skin(rows, 0.012), How::Sewn, &near);
+            a.fix(Kind::Roof, "sail", Mat::ClayTile, Form::Skin(rows, CLOTH), How::Sewn, &near);
         }
         _ => {
             // Two spars that meet at the bow, with the sail between them.
@@ -400,10 +404,9 @@ fn mast(a: &mut Assembly, g: &Rig, on: usize, ties: &[(V3, usize)], wood: Mat) -
             a.fix(Kind::Roof, "sail", cloth, sail(tack, p, q, tack, p3(0.0, l * 0.1, 0.0)), How::Lashed, &[up, low]);
         }
     }
-    // Sailcloth is two millimetres thick, and is drawn thicker.
     for q in a.parts[was..].iter_mut() {
         if q.name == "sail" {
-            q.solid = 0.17;
+            q.solid = 0.002 / CLOTH;
         }
     }
     id
@@ -504,8 +507,8 @@ pub fn build(m: &mut Model, id: &str, text: &str, wide: f64, rng: &mut Rng) -> f
     let t = a.draught.unwrap_or(0.0);
     if !v.bare {
         m.el(Kind::Terrain, "water");
-        let r = l * 2.2 + 12.0;
-        m.drum(Mat::Water, 0.0, 0.0, r, -0.3, 0.0, 48);
+        m.drum(Mat::Water, 0.0, 0.0, 2000.0, -0.3, 0.0, 64);
+        m.fact("Foot", "On the open sea".to_string());
     }
     m.place(0.0, 0.0, -t, 0.0);
     let top = show(m, a, &v) - t;
@@ -671,7 +674,8 @@ fn timber(m: &mut Model, a: &mut Assembly, p: &Vec<usize>, l: f64, rng: &mut Rng
         let s0 = if stern == 2 { 0.34 } else { 0.25 };
         let (e, f) = (h.at(0.04, y.deck, 1.0), h.at(s0, y.deck, 1.0));
         let up = d * if stern == 2 { 0.75 } else { 0.5 };
-        let w = min(e.y, f.y) * 1.86;
+        // The deck rises to the stern, so the foot of the cabin lies where the hull is narrower.
+        let w = min(h.at(0.04, y.deck * 0.92 * min(f.z / e.z, 1.0), 1.0).y, f.y) * 1.8;
         let z = min(e.z, f.z) - 0.02;
         let cabin = a.fix(Kind::Wall, "stern cabin", wood, block((e.x + f.x) / 2.0, 0.0, z, f.x - e.x, w, up), How::Nailed, &[u.deck[2], u.deck[3]]);
         a.hollow(cabin, 0.08);
@@ -742,7 +746,7 @@ fn timber(m: &mut Model, a: &mut Assembly, p: &Vec<usize>, l: f64, rng: &mut Rng
         let along = |t: f64| add(end, mul(sub(head, end), t));
         let clew = p3(lerp(end.x, x, 0.86), 0.12, h.rail(s) + l * 0.045);
         let jib = a.fix(Kind::Roof, "jib", Mat::Linen, sail(along(0.06), along(0.86), clew, clew, p3(0.0, l * 0.035, 0.0)), How::Hung, &[stay]);
-        a.hollow(jib, 0.17);
+        a.hollow(jib, 0.002 / CLOTH);
     }
     let _ = u.ribs.len();
     ballast(a, &h, u.keel, if boat { 0.36 } else { 0.46 }, false);

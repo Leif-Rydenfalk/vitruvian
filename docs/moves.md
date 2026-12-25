@@ -1607,6 +1607,344 @@ Each comes in 10 frame materials and 5 metals.
 5. A branch library over the mall (`library-anchor`)
 6. A food hall round the upper void (`food-hall`)
 
+## Real cities: 26 moves, 5,376 designs
+
+**City**
+
+1. Stockholm, Gamla stan (`stockholm-gamla-stan`)
+2. Stockholm, the inner city (`stockholm-inner`)
+3. Umea after the fire (`umea`)
+4. Paris, Haussmann (`paris-haussmann`)
+5. Barcelona, the Eixample (`barcelona-eixample`)
+6. Amsterdam, the canal belt (`amsterdam-canals`)
+7. New York, the Manhattan grid (`new-york-grid`)
+
+**Part**
+
+1. A quarter of ordinary blocks (`plain-quarter`)
+2. Where the city meets its water (`by-the-water`)
+3. Round a square with a landmark on it (`round-a-square`)
+4. Along the widest street (`along-a-main-street`)
+
+**Seen**
+
+1. From the air, over the roofs (`from-the-air`)
+2. From the pavement, looking along a street (`from-the-street`)
+
+**Age**
+
+1. As first built, to the rule of its day (`as-first-built`)
+2. Raised by a storey, with a new roof (`raised-a-storey`)
+3. Patched: older and lower houses left between (`patched`)
+4. New buildings put in on a few plots (`new-infill`)
+
+**Ground**
+
+1. Level ground (`level-ground`)
+2. Falling to the water (`falls-to-the-water`)
+3. Rising over a ridge (`on-a-ridge`)
+
+**Trade**
+
+1. Homes only, a door to each house (`homes-only`)
+2. Shops below, homes above (`shops-below`)
+3. Workshops with yards behind (`workshops-and-yards`)
+4. Offices and banks, a tall base (`offices-and-banks`)
+
+**Grain**
+
+1. One builder, one height, one colour (`one-builder`)
+2. Plot by plot, each its own (`plot-by-plot`)
+
+## Villa from an idea: 106 moves, 1,254,113,280 designs
+
+**Idea**
+
+1. Long bar (`bar`)
+2. Two bars that slip past each other (`slipped`)
+3. Two wings at a right angle (`ell`)
+4. Three wings (`tee`)
+5. Four wings (`cross`)
+6. Pinwheel (`pinwheel`)
+7. Wings that turn opposite ways (`zee`)
+8. Wings round a garden (`yoo`)
+9. Ring round a court (`ring`)
+10. Hook (`hook`)
+11. Crescent (`crescent`)
+12. S-curve (`ess`)
+13. Boomerang (`boomerang`)
+14. Zigzag (`zigzag`)
+15. Coil (`coil`)
+16. Three wings at open angles (`wye`)
+17. Fan (`fan`)
+18. Splinters (`splinter`)
+19. Comb (`comb`)
+20. Serpent (`serpent`)
+21. Switchback (`switchback`)
+22. Arrow (`arrow`)
+23. Whirl of curved wings (`whirl`)
+24. One long finger (`finger`)
+
+**Second idea**
+
+1. crossed with a bar (`with-bar`)
+2. crossed with slipped bars (`with-slip`)
+3. crossed with a right angle (`with-ell`)
+4. crossed with three wings (`with-tee`)
+5. crossed with four wings (`with-cross`)
+6. crossed with a pinwheel (`with-pinwheel`)
+7. crossed with opposite turns (`with-zee`)
+8. crossed with a garden court (`with-yoo`)
+9. crossed with a ring (`with-ring`)
+10. crossed with a hook (`with-hook`)
+11. crossed with a crescent (`with-crescent`)
+12. crossed with an S-curve (`with-ess`)
+13. crossed with a boomerang (`with-boomerang`)
+14. crossed with a zigzag (`with-zigzag`)
+15. crossed with a coil (`with-coil`)
+16. crossed with open angles (`with-wye`)
+17. crossed with a fan (`with-fan`)
+18. crossed with splinters (`with-splinter`)
+19. crossed with a comb (`with-comb`)
+20. crossed with a serpent (`with-serpent`)
+21. crossed with a switchback (`with-switchback`)
+22. crossed with an arrow (`with-arrow`)
+23. crossed with a whirl (`with-whirl`)
+24. crossed with a finger (`with-finger`)
+
+**Mix**
+
+1. The first idea alone (`pure`)
+2. A touch of the second (`touch`)
+3. Half of each (`half`)
+4. Mostly the second (`mostly`)
+5. One idea on each storey (`apart`)
+
+**Storeys**
+
+1. All on the ground (`one-storey`)
+2. Storey on storey (`stacked`)
+3. Upper wings across the lower (`crossed`)
+4. Upper storey turned (`turned`)
+5. Upper storey slid along (`slid`)
+6. Lifted on columns (`raised`)
+7. Living room at the top (`upside`)
+8. A room above the roofs (`lookout`)
+9. Three storeys, each its own way (`three`)
+
+**Edge**
+
+1. Flush sides (`flush`)
+2. Rooms that step in and out (`staggered`)
+3. Bedrooms in a sawtooth (`sawtooth`)
+4. Pavilions joined by glass (`pavilions`)
+5. Wings that narrow (`telescope`)
+6. One room deep (`slender`)
+7. Rooms on both sides (`deep`)
+8. Broad wings (`broad`)
+
+**Inside**
+
+1. Living room at the end, in the garden (`garden-end`)
+2. Living room by the hall (`hearth-first`)
+3. Kitchen in the middle (`kitchen-heart`)
+4. One great room (`one-space`)
+5. Two living rooms apart (`split-living`)
+6. Through a library (`library-way`)
+7. Dining room in the bend (`long-table`)
+8. A studio of its own (`studio-wing`)
+
+**Roof**
+
+1. Floating plane (`plane`)
+2. Flat behind a parapet (`parapet`)
+3. Meadow roof (`meadow`)
+4. Roof that rises to the garden (`shed`)
+5. Row of north lights (`teeth`)
+6. Butterfly (`butterfly`)
+7. Long ridge (`ridge`)
+8. Wave (`wave`)
+9. Barrel vaults (`barrel`)
+10. Deep canopy (`canopy`)
+11. A peak over each room (`tents`)
+12. Creased plane (`crease`)
+
+**Openings**
+
+1. Open to the garden, shut to the street (`glass-side`)
+2. Glass all round (`all-glass`)
+3. Ribbon windows (`ribbon`)
+4. Tall slots (`slots`)
+5. Few and large windows (`frames`)
+6. Screened glass (`screens`)
+7. Heavy walls, deep openings (`solid`)
+
+**Walls**
+
+1. White render (`white`)
+2. Bare concrete (`board-concrete`)
+3. Timber boards (`larch`)
+4. Brick (`brickwork`)
+5. Stone (`rubble`)
+6. Dark metal (`black`)
+7. Limestone (`travertine`)
+8. Rammed earth (`earth`)
+9. Bronze sheet (`rust`)
+
+## Boat: 24 moves, 1,620 designs
+
+**Hull**
+
+1. Raft (`raft`)
+2. Dugout canoe (`dugout`)
+3. Sailing boat (`sailboat`)
+4. Galley (`galley`)
+5. Caravel (`caravel`)
+6. Frigate (`frigate`)
+7. Steamship (`steamship`)
+8. Ironclad (`ironclad`)
+9. Freighter (`freighter`)
+
+**Rig**
+
+1. Square sails (`rig-square`)
+2. Lateen sails (`rig-lateen`)
+3. Gaff sails (`rig-gaff`)
+4. Battened sails (`rig-junk`)
+5. Crab claw sails (`rig-claw`)
+
+**Bow**
+
+1. Raked bow (`bow-raked`)
+2. Full round bow (`bow-full`)
+3. Sharp bow (`bow-sharp`)
+4. High swept bow (`bow-high`)
+
+**Stern**
+
+1. Flat stern (`stern-flat`)
+2. Pointed stern (`stern-pointed`)
+3. High stern (`stern-high`)
+
+**Wood**
+
+1. Oak (`of-oak`)
+2. Pine (`of-pine`)
+3. Tarred wood (`of-dark-wood`)
+
+## Building and machine: 78 moves, 1,120 designs
+
+**Thing**
+
+1. Campfire (`campfire`)
+2. Hut (`shelter`)
+3. Farm (`farm`)
+4. Granary (`store`)
+5. Woodcutters (`woodcamp`)
+6. Fibre gatherers (`fibrecamp`)
+7. Quarry (`quarry`)
+8. Clay pit (`claypit`)
+9. Kiln (`kiln`)
+10. Brick house (`house`)
+11. Wall (`wall`)
+12. Mine (`mine`)
+13. Copper furnace (`furnace`)
+14. Charcoal pit (`charcoal`)
+15. Scribes' house (`scribe`)
+16. Bronze foundry (`foundry`)
+17. Glassworks (`glassworks`)
+18. Harbour (`dock`)
+19. Iron bloomery (`bloomery`)
+20. Watchtower (`tower`)
+21. Crucible steel works (`steelpot`)
+22. Paper mill (`papermill`)
+23. Water mill (`watermill`)
+24. Lighthouse (`lookout`)
+25. Catapult (`ballista`)
+26. Windmill (`windmill`)
+27. Powder mill (`powdermill`)
+28. Castle (`castle`)
+29. University (`school`)
+30. Cannon (`cannon`)
+31. Blast furnace (`blast`)
+32. Coal mine (`coalmine`)
+33. Steam engine (`steam`)
+34. Factory (`factory`)
+35. Machine shop (`workshop`)
+36. Railway (`rail`)
+37. Artillery (`artillery`)
+38. Steelworks (`steelworks`)
+39. Power station (`generator`)
+40. Oil well (`oilwell`)
+41. Refinery (`refinery`)
+42. Aluminium smelter (`smelter`)
+43. Plastics plant (`plastics`)
+44. Guard post (`mg`)
+45. Rocket range (`rocketlab`)
+46. Radar (`radar`)
+47. Missile battery (`missile`)
+48. Uranium mine (`uranium`)
+49. Silo (`nuke`)
+50. Reactor (`reactor`)
+51. Research laboratory (`lab`)
+52. Launch pad (`launchpad`)
+53. Computing centre (`computer`)
+54. Chip factory (`chipfab`)
+55. Robot works (`robotworks`)
+56. Solar field (`solar`)
+57. Drone base (`drone`)
+58. Missile defence (`shield`)
+59. Space station yard (`station`)
+60. Battery works (`battery`)
+61. Android works (`androids`)
+62. Giant wind turbine (`turbine`)
+63. Print hall (`printer`)
+64. Hydrogen plant (`electrolyser`)
+65. Ice fuel plant (`fuelplant`)
+66. Fusion plant (`fusion`)
+67. Asteroid tug (`asteroid`)
+68. Space elevator (`elevator`)
+69. Ring city (`ringcity`)
+70. Star swarm (`swarm`)
+
+**Wall**
+
+1. Clay on woven sticks (`in-daub`)
+2. Brick (`in-brick`)
+3. Stone (`in-stone`)
+4. Boards (`in-boards`)
+
+**Roof**
+
+1. Thatch (`under-thatch`)
+2. Clay tile (`under-tile`)
+3. Wooden shingles (`under-shingle`)
+4. Slate (`under-slate`)
+
+## Settlement: 13 moves, 48 designs
+
+**Plan**
+
+1. Ring round a fire (`round-fire`)
+2. Winding lanes (`winding`)
+3. Straight streets (`streets`)
+
+**Age**
+
+1. Fire and stone (`age-fire`)
+2. Bronze (`age-bronze`)
+3. Iron (`age-iron`)
+4. Wind and water mills (`age-mills`)
+5. Steam (`age-steam`)
+6. Electricity (`age-electric`)
+7. Atoms and rockets (`age-atom`)
+8. Fusion and the stars (`age-stars`)
+
+**Edge**
+
+1. Open (`open-edge`)
+2. Wall and towers (`walled`)
+
 ## Examples
 
 Each is a recipe of the moves above. They study the idea of a work and are not models of it. Write `moves=like:ID`, or cross two with `moves=like:ID,like:ID`.

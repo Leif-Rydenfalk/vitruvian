@@ -642,12 +642,27 @@ pub fn build(m: &mut Model, parts: &str, text: &str, floors: usize, seed: u64, r
 /// Grass that slopes into the water.
 fn ground(m: &mut Model, land: &Land, r: f64) {
     m.el(Kind::Terrain, "ground");
+    // Fine where people live, and wider and wider steps out to the horizon.
     let n = 72;
+    let mut line = Vec::new();
+    for i in 0..n + 1 {
+        line.push(r * (2.0 * i as f64 / n as f64 - 1.0));
+    }
+    let wide = if land.n == 0 {
+        let mut e = r;
+        while e < 2000.0 {
+            e = min(e * 1.35, 2000.0);
+            line.push(e);
+            line.insert(0, -e);
+        }
+        e
+    } else { r };
+    let n = line.len() - 1;
     let mut rows = Vec::new();
     for j in 0..n + 1 {
         let mut row = Vec::new();
         for i in 0..n + 1 {
-            let (x, y) = (r * (2.0 * i as f64 / n as f64 - 1.0), r * (2.0 * j as f64 / n as f64 - 1.0));
+            let (x, y) = (line[i], line[j]);
             let z = if land.n == 0 { -4.0 * smooth((land.coast(x) - y + 1.0) / 11.0) } else {
                 match land.at(p2(x, y)) {
                     WET => -2.5,
@@ -661,5 +676,9 @@ fn ground(m: &mut Model, land: &Land, r: f64) {
     }
     m.grid(Mat::Grass, &rows, false, 1);
     m.el(Kind::Terrain, "sea");
-    m.cube(Mat::Water, -r, -r, -4.4, r, r, -0.7);
+    m.cube(Mat::Water, -wide, -wide, -4.4, wide, wide, -0.7);
+    if land.n == 0 {
+        // The ground is drawn to the horizon already.
+        m.fact("Foot", "By the open sea".to_string());
+    }
 }

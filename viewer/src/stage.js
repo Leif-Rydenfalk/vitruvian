@@ -319,7 +319,7 @@ export class Stage {
     this.mid = box.getCenter(new THREE.Vector3())
     const fact = name => model.facts.find(f => f[0] === name)?.[1]
     this.setting = fact('Setting') ?? 'Earth'
-    this.sea = fact('Foot') === 'On the open sea' || /^(Island|Rock split)/.test(fact('Rock') ?? '')
+    this.sea = /^(On|By) the open sea/.test(fact('Foot') ?? '') || /^(Island|Rock split)/.test(fact('Rock') ?? '')
     this.indoors = !!fact('View')
     // One designed object, however wide, is framed whole.
     this.designed = !!fact('Design number')
