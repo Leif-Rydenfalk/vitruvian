@@ -22,6 +22,9 @@ const fn d(id: &'static str, group: &'static str, label: &'static str, lo: f64, 
 
 /// What can be set in the complex.
 pub const COMPLEX: &[Dial] = &[
+    d("site.wide", "What is given", "Land from west to east, m", 40.0, 200.0, 1.0),
+    d("site.deep", "What is given", "Land from south to north, m", 40.0, 200.0, 1.0),
+    d("glass.count", "What is given", "Sheets of glass at hand", 50.0, 6000.0, 50.0),
     d("level.area", "Building", "Floor area of a level, m2", 900.0, 9000.0, 100.0),
     d("level.height", "Building", "Height of a level, m", 3.6, 8.0, 0.1),
     d("level.less", "Building", "Narrower for each level up, percent", -6.0, 12.0, 0.5),
@@ -64,7 +67,8 @@ pub const COMPLEX: &[Dial] = &[
     d("window.lean", "Windows and walls", "Windows lean, percent", -70.0, 70.0, 2.0),
     d("window.egg", "Windows and walls", "Wider below or above", -0.7, 0.7, 0.05),
     d("window.wild", "Windows and walls", "How unlike the windows are, percent", 0.0, 90.0, 5.0),
-    d("glass.panel", "Windows and walls", "Width of a glass panel, m", 0.8, 2.6, 0.1),
+    d("glass.panel", "What is given", "Width of a sheet of glass, m", 0.8, 2.6, 0.1),
+    d("glass.high", "What is given", "Height of a sheet of glass, m", 0.8, 6.0, 0.1),
     d("brow.deep", "Windows and walls", "Overhang above each level, m", 0.0, 2.4, 0.1),
     d("brow.wave", "Windows and walls", "How much the overhang swells, percent", 0.0, 100.0, 5.0),
     d("brow.green", "Windows and walls", "Planted edge, percent of the length", 0.0, 100.0, 5.0),

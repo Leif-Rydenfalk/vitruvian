@@ -25,3 +25,6 @@ g5|kind=complex&seed=5|0|0|0|fact:Among the houses
 g7|kind=complex&seed=7|0|0|0|fact:Among the houses
 l1|kind=lagoon&seed=1|lookout
 w1|kind=water-park&seed=1|lookout
+t1|kind=complex&seed=21&floors=30&set=park.every=6|0.8|0.3|30
+t2|kind=complex&seed=4&floors=24&set=site.wide=70,site.deep=52,window.form=2|0.8|0.3|200
+t3|kind=complex&seed=9&set=site.wide=120,site.deep=60,glass.count=800,glass.panel=1.2|0.72|0.45|120

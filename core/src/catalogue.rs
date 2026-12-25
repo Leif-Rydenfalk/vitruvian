@@ -204,7 +204,7 @@ entries! {
     "metropolis" "Metropolis" "Settlements" "A whole city by a river" ("Tallest, m", 160, 800, 420), ("Across, m", 2000, 8000, 4000), "";
     "real-city" "Real city" "Settlements" "Stockholm, Umea, Paris, Barcelona, Amsterdam, New York, each from its own planning rules" ("Storeys at most", 3, 40, 24), ("Across, m", 240, 900, 470), "";
     "lagoon" "Great lagoon hall" "Water" "A hall two hundred metres long on calculated steel arches: a lagoon with a beach in rings, a garden with a river round it, and slides from three towers" NO, ("Size, percent", 80, 130, 100), "";
-    "complex" "Complex of childhood rooms" "Water" "One huge inside of many levels: halls with slides cut through them, bridges and corridors above and below, a skate park, and rooms that each are a memory from childhood. Outline, levels, halls and rooms are all grown by rules" ("Levels, 0 lets it choose", 0, 12, 0), ("Size, percent", 50, 200, 100), "";
+    "complex" "Complex of childhood rooms" "Water" "One huge inside of many levels: halls with slides cut through them, bridges and corridors above and below, a skate park, and rooms that each are a memory from childhood. Outline, levels, halls and rooms are all grown by rules" ("Levels, 0 lets it choose", 0, 60, 0), ("Size, percent", 50, 200, 100), "";
     "harbour" "Harbour under glass" "Water" "A calculated steel hall with a sloping glass roof, a play ship in shallow water and one closed slide" NO, ("Size, percent", 90, 125, 100), "";
     "park-book" "Water hall from a book of rules" "Composed" "One engine, any book of docs/design-rules.md, or any merge of them" NO, NO, "";
 }

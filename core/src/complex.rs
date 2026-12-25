@@ -92,6 +92,8 @@ struct Shape {
     size: f64,
     at: V2,
     turn: f64,
+    /// Half the sides of the land it has to stay on, whatever its form asks for.
+    lot: Option<V2>,
 }
 
 impl Shape {
@@ -113,7 +115,10 @@ impl Shape {
         for s in self.parts.iter().filter(|s| s.cut) {
             v = min(v, -s.inside(q));
         }
-        v * self.size
+        match self.lot {
+            Some(l) => min(v * self.size, min(l.x - abs(p.x), l.y - abs(p.y))),
+            None => v * self.size,
+        }
     }
 }
 
@@ -210,13 +215,13 @@ fn outline(rng: &mut Rng) -> Shape {
             c.cut = true;
             parts.push(c);
         }
-        let s = Shape { parts, fold, soft: [0.0, 0.0, 0.25, 0.6][rng.below(4)], size: 1.0, at: p2(0.0, 0.0), turn: rng.range(0.0, TAU) };
+        let s = Shape { parts, fold, soft: [0.0, 0.0, 0.25, 0.6][rng.below(4)], size: 1.0, at: p2(0.0, 0.0), turn: rng.range(0.0, TAU), lot: None };
         let good = one_piece(&s);
         if good {
             return s;
         }
     }
-    Shape { parts: vec![Part { sort: Sort::Block, at: p2(0.0, 0.0), turn: 0.0, a: 1.0, b: 0.7, n: 4.0, wave: 0.2, phase: 0.0, cut: false }], fold: 1, soft: 0.0, size: 1.0, at: p2(0.0, 0.0), turn: 0.3 }
+    Shape { parts: vec![Part { sort: Sort::Block, at: p2(0.0, 0.0), turn: 0.0, a: 1.0, b: 0.7, n: 4.0, wave: 0.2, phase: 0.0, cut: false }], fold: 1, soft: 0.0, size: 1.0, at: p2(0.0, 0.0), turn: 0.3, lot: None }
 }
 
 // ---------------------------------------------------------- the parts of it
@@ -1294,11 +1299,23 @@ fn plan(size: f64, floors: usize, d: &Dials, rng: &mut Rng) -> Plan {
     // A slide needs a hall of some thirty metres, and the hall a ring of rooms.
     let broadest = if d.asked("hall.wide") { d.get("hall.wide", 0.0) / 0.74 } else if d.asked("level.area") { 0.0 } else { 22.5 * root(size) };
     base.size = max(base.size, broadest / max(broad, 0.05));
+    // The land that there is: the building is grown until it fills it, and
+    // cut straight where it meets the border.
+    if d.asked("site.wide") || d.asked("site.deep") {
+        let (w, l) = (d.get("site.wide", d.get("site.deep", 60.0)) / 2.0, d.get("site.deep", d.get("site.wide", 60.0)) / 2.0);
+        base.lot = Some(p2(w, l));
+        if !d.asked("level.area") {
+            base.size = 1.1 * root(w * l * 4.0 / max(sum, 0.2));
+        }
+    }
     // How it changes on the way up.
     let way = rng.below(6);
     let slope = rng.range(0.04, 0.12);
     let less = d.get("level.less", 100.0 * match way { 1 | 2 => slope, 3 => -0.028, _ => 0.0 }) / 100.0;
-    let way = if d.asked("level.less") { 1 } else { way };
+    // Many levels are each a little narrower than the one below, or the top
+    // ones would have no floor left.
+    let less = if count > 12 && !d.asked("level.less") { 0.3 / count as f64 } else { less };
+    let way = if count > 12 || d.asked("level.less") { 1 } else { way };
     let twist = if rng.chance(0.4) { rng.range(-0.13, 0.13) } else { 0.0 };
     let twist = d.get("level.twist", twist * 180.0 / PI) * PI / 180.0;
     let drift = p2(rng.range(-2.0, 2.0), rng.range(-2.0, 2.0));
@@ -1443,7 +1460,7 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
             s.at = p2(0.8 * cos(a), 0.8 * sin(a));
             parts.push(s);
         }
-        let shape = Shape { parts, fold: [1, 1, 1, 2, 3][rng.below(5)], soft: [0.0, 0.3][rng.below(2)], size: best.0 * rng.range(1.3, 2.2), at: best.1, turn: rng.range(0.0, TAU) };
+        let shape = Shape { parts, fold: [1, 1, 1, 2, 3][rng.below(5)], soft: [0.0, 0.3][rng.below(2)], size: best.0 * rng.range(1.3, 2.2), at: best.1, turn: rng.range(0.0, TAU), lot: None };
         let mut h = Hole { shape, b, t, grow: -set_steps[rng.below(5)], truss: 0.0, mouth: None, under: None };
         let fits = |h: &Hole| {
             grid.iter().all(|p| {
@@ -1506,7 +1523,7 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
                 _ => (1.0, 1.0),
             };
             a.at = p2(0.0, 0.0);
-            let mouth = Shape { parts: vec![a], fold: 1, soft: 0.0, size, at: first.shape.at, turn: rng.range(0.0, TAU) };
+            let mouth = Shape { parts: vec![a], fold: 1, soft: 0.0, size, at: first.shape.at, turn: rng.range(0.0, TAU), lot: None };
             let shape = first.shape.clone();
             let truss = first.truss;
             let mut at = b;
@@ -2021,6 +2038,9 @@ struct Skin {
     mats: [Mat; 3],
     seed: u64,
     band: f64,
+    /// Height of a sheet of glass, and how many are used, with their area.
+    high: f64,
+    used: std::cell::Cell<(usize, f64)>,
 }
 
 /// The floors that reach out over the wall, and what grows on their edge.
@@ -2635,7 +2655,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
         };
         let mut pads = places(&claim, rng);
         for (n, (k, rim, head)) in (0..3).flat_map(|_| from.iter().enumerate()) {
-            if used[n] || rides.len() >= most || searched > if through { 90 } else { 260 } {
+            if used[n] || rides.len() >= most || searched > if through { 90 } else { slides::many(260 / (1 + pl.holes.iter().filter(|h| h.under.is_some()).count()), 90) } {
                 continue;
             }
             let z = pl.levels[*k].z;
@@ -2885,7 +2905,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
             a.b = if a.sort == Sort::Star { 0.7 } else { 0.5 };
             a.wave = set.get("water.round", rng.range(0.3, 1.0));
             let deep = if h.b == 0 || pl.levels[h.b - 1].h > 5.4 { set.get("water.deep", [0.4, 0.45, 0.9, 1.2][rng.below(4)]) } else { min(set.get("water.deep", 0.4), 0.45) };
-            pools.push(Water { hole: i, shape: Shape { parts: vec![a], fold: 1, soft: 0.0, size: best.0, at: best.1, turn: rng.range(0.0, TAU) }, deep });
+            pools.push(Water { hole: i, shape: Shape { parts: vec![a], fold: 1, soft: 0.0, size: best.0, at: best.1, turn: rng.range(0.0, TAU), lot: None }, deep });
             wet += PI * best.0 * best.0 * 0.75;
         }
     }
@@ -2995,7 +3015,17 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
         },
         seed: rng.next() % 9000,
         band: rng.range(5.0, 16.0),
+        high: set.get("glass.high", 3.2),
+        used: std::cell::Cell::new((0, 0.0)),
     };
+    // Where only so many sheets of glass are at hand, the windows are made
+    // small enough for them.
+    let mut look = look;
+    if set.asked("glass.count") {
+        let wall: f64 = nets.iter().zip(pl.levels.iter()).map(|(n, l)| n.0.skin.iter().map(|s| dist2(s.a, s.b)).sum::<f64>() * l.h).sum();
+        let have = set.get("glass.count", 0.0) * set.get("glass.panel", 1.5) * look.high;
+        look.share = min(look.share, 0.62 * have / max(wall, 1.0));
+    }
     let brow = Brow {
         deep: set.get("brow.deep", if rng.chance(0.85) { rng.range(0.9, 2.4) } else { 0.0 }),
         wave: set.get("brow.wave", rng.range(0.0, 90.0)) / 100.0,
@@ -3360,7 +3390,11 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
             let a = ducts(m, &pl, net, &frame, k, air_flow, duct_mat);
             aired = (aired.0 + a.0, aired.1 + a.1, aired.2 + a.2);
         }
-        // Every room is filled by its own rule.
+        // Every room is filled by its own rule. In a very high house each level
+        // gets its share of detail, so that the whole can still be drawn.
+        let begun = m.triangles();
+        let budget = if count > 9 { 1_900_000 / count } else { usize::MAX };
+        let full = m.bare;
         let clear = h - SLAB - 0.05;
         let mut list: Vec<String> = Vec::new();
         for (i, r) in net.rooms.iter().enumerate() {
@@ -3397,6 +3431,8 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
                 }
             }
             // What is too small for its kind stays an empty niche to sit in.
+            let spare = m.triangles() - begun > budget;
+            m.bare = full || spare;
             if !m.bare && 2.0 * r.half.y > kind.side * 0.7 && 4.0 * r.half.x * r.half.y > kind.least * 0.55 {
                 (kind.draw)(m, &at, &mut taken, rng);
             }
@@ -3436,6 +3472,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
                 eyes.push((kind.name.to_string(), p3(e.x, e.y, z + 1.6), r.at));
             }
         }
+        m.bare = full;
         words.push(format!("level {}: {}", k + 1, list.join(", ")));
         // Lamps along the corridors.
         m.el(Kind::Ornament, "corridor lamp");
@@ -3815,6 +3852,8 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
     let rooms: usize = nets.iter().map(|n| n.0.rooms.iter().filter(|r| !r.niche).count()).sum();
     m.fact("Set by the rules", set.say());
     m.fact("What the halls are for", (0..uses.len()).map(|i| format!("{} {}", i + 1, ["park with slides", "village", "farm", "playground", "market hall"][uses[i]])).collect::<Vec<String>>().join(", "));
+    let used = look.used.get();
+    m.fact("Glass", format!("{} sheets of at most {:.1} by {:.1} m, {:.0} m2 of it in the openings", used.0, glass_wide, look.high, used.1));
     m.fact("Homes and food", format!("{} houses inside, {:.0} m2 of beds and shelves for vegetables", lived, farmed));
     m.fact("Air", format!("{:.1} litres a second for each m2, {:.0} m3/s in all, through {:.0} m of ducts at 7 m/s; {} branches into rooms, {} room controls, {} air handling units on the roof. Not calculated: pressure, noise and the heat of the pools", air_flow, air_flow * whole_area / 1000.0, aired.2, aired.0, aired.1, machines.len()));
     m.fact("Complex", format!("{} levels, {:.0} m high, {:.0} m2 of floor, {} rooms of {} kinds, {} halls through several levels, {} slides on {} masts, {} bridges, {} stairs, {} loose things", count, pl.top(), whole_area, rooms, kindsof, pl.holes.len(), all.len(), props, pl.levels.iter().map(|l| l.bridges.len()).sum::<usize>(), pl.cores.len(), loose));
@@ -4045,6 +4084,19 @@ fn facade(m: &mut Model, s: &Skin, a: V2, b: V2, run: (f64, f64), z0: f64, z1: f
     let (lo, hi) = (at(0, slides::many(rows[0], 1) - 1).1, at(0, slides::few(rows[rows.len() - 1] + 1, nz)).1);
     m.el(Kind::CurtainWall, "outer glass");
     m.block(Mat::Glazing, &l, 0.0, l.l, -0.015, 0.015, lo, hi);
+    let sheets = max(1.0, ceil((hi - lo) / s.high));
+    let had = s.used.get();
+    s.used.set((had.0 + sheets as usize, had.1 + open * l.l * h));
+    // A rail where one sheet stands on the next.
+    for n in 1..sheets as usize {
+        let z = lerp(lo, hi, n as f64 / sheets);
+        let j = slides::few(((z - z0) / h * nz as f64 + 0.5) as usize, nz);
+        for i in 0..nu {
+            if val[j * (nu + 1) + i] > 0.0 && val[j * (nu + 1) + i + 1] > 0.0 {
+                m.block(Mat::DarkMetal, &l, at(i, 0).0, at(i + 1, 0).0, -0.06, 0.06, at(0, j).1 - 0.025, at(0, j).1 + 0.025);
+            }
+        }
+    }
     let mut from: Option<f64> = None;
     for j in 0..=nz {
         let on = j < nz && val[j * (nu + 1)] > 0.0 && val[(j + 1) * (nu + 1)] > 0.0;
