@@ -388,8 +388,8 @@ fn niche(m: &mut Model, l: &Line, w: f64, h: f64, shelves: usize, rng: &mut Rng)
 fn view(m: &mut Model, c: &Cave, sort: usize, night: bool, rng: &mut Rng) {
     let low = -46.0;
     m.el(Kind::Terrain, "water");
-    m.tint = if night { -90 } else { -30 };
-    m.quad(Mat::Water, p3(-6000.0, -6000.0, low), p3(6000.0, -6000.0, low), p3(6000.0, 6000.0, low), p3(-6000.0, 6000.0, low));
+    m.tint = if night { -70 } else { 10 };
+    m.quad(Mat::Slate, p3(-6000.0, -6000.0, low), p3(6000.0, -6000.0, low), p3(6000.0, 6000.0, low), p3(-6000.0, 6000.0, low));
     m.tint = 0;
     let (ox, oy) = (cos(c.at), sin(c.at));
     let at = |d: f64, s: f64| p2(ox * d - oy * s, oy * d + ox * s);
@@ -528,6 +528,9 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
     let deep = if p[2] == 4 { 0.0 } else { 0.6 };
     let size = min(a, b) * if p[2] == 4 { 0.42 } else { rng.range(0.46, 0.54) };
     let size = min(size, 5.2);
+    // Where the rock comes in, the pit gives way.
+    let tight = (0..72).fold(1.0e9, |k, i| min(k, c.plan(i as f64 / 72.0 * TAU)));
+    let size = max(1.7, min(size, tight - 1.9));
     let mid = p2(0.0, b * if p[0] == 1 { 0.05 } else { 0.0 });
     let n = 96;
     let line: Vec<V2> = (0..n).map(|i| {

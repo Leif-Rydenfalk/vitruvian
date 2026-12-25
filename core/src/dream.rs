@@ -147,9 +147,9 @@ struct Cloth {
 fn cloth(p: &Vec<usize>, near: bool) -> Cloth {
     let (stone, trim, roof, metal, rock, tint, rock_tint, top, caps) = match p[KIT] {
         0 => (Mat::Whitewash, Mat::Limestone, Mat::Slate, Mat::Steel, Mat::Granite, 0, 10.0, Top::Pointed, [0, 4, 3]),
-        1 => (Mat::Whitewash, Mat::Marble, Mat::Marble, Mat::Gold, Mat::Limestone, 0, -30.0, Top::Round, [2, 1, 2]),
+        1 => (Mat::Whitewash, Mat::Marble, Mat::Titanium, Mat::Gold, Mat::Limestone, -6, -36.0, Top::Round, [2, 1, 2]),
         2 => (Mat::Marble, Mat::Marble, Mat::GlazedTile, Mat::Gold, Mat::Limestone, 10, -10.0, Top::Round, [2, 1, 3]),
-        3 => (Mat::Mudbrick, Mat::Mudbrick, Mat::Mudbrick, Mat::Bronze, Mat::Mudbrick, -34, -44.0, Top::Pointed, [3, 3, 1]),
+        3 => (Mat::Mudbrick, Mat::Mudbrick, Mat::Mudbrick, Mat::Bronze, Mat::Earth, -60, -10.0, Top::Pointed, [3, 3, 1]),
         4 => (Mat::WetStone, Mat::Granite, Mat::Slate, Mat::DarkMetal, Mat::Snow, -10, -20.0, Top::Pointed, [3, 0, 1]),
         _ => (Mat::Limestone, Mat::Limestone, Mat::GlazedTile, Mat::Gold, Mat::Granite, -8, 24.0, Top::Round, [1, 0, 2]),
     };
@@ -1183,7 +1183,7 @@ fn skin(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>) {
             let w = t.wild[k];
             let u = j as f64 / rows as f64;
             let room = if i == 0 { (t.z - foot) * 0.4 } else { min(off(&l.tiers[i - 1].edge, e, true) * 0.62, (t.z - foot) * 0.75) };
-            let rough = ((noise(k as f64 * 0.9, u * 4.0 + i as f64 * 7.0, l.seed + 60) - 0.5) * 4.6 + (noise(k as f64 * 0.31, u * 1.5 + i as f64 * 7.0, l.seed + 61) - 0.5) * 6.0) * w * sin(u * PI) * min(1.0, room / 6.0);
+            let rough = ((noise(k as f64 * 0.9, u * 4.0 + i as f64 * 7.0, l.seed + 60) - 0.5) * 4.6 + (noise(k as f64 * 0.31, u * 1.5 + i as f64 * 7.0, l.seed + 61) - 0.5) * 6.0 + (noise(k as f64 * 1.7, 5.0 + i as f64 * 7.0, l.seed + 62) - 0.5) * 4.0) * w * sin(u * PI) * min(1.0, room / 6.0);
             let plain = if j == 0 { -0.6 } else { -3.0 };
             let v = lerp(plain, -0.6 + room * (0.35 * u + 0.65 * u * u) + rough, w);
             let z = if j == 1 { lerp(t.z - 0.7, lerp(t.z, foot, u), w) } else { lerp(t.z, foot, u) };
@@ -1295,7 +1295,10 @@ fn walls(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>, legs: &Vec<Leg>, ta
                         arch_bay(m, c.stone, &ln, 0.0, ln.l, *lo - 0.3, *hi, w, head, top, -1.2, 0.0);
                         // Light at the back of the arch, or shade.
                         let lit = c.night && (j * 7 + i * 3 + s) % 5 < 3;
-                        pane(m, if lit { GLOW } else if c.snow { SHADE } else { Mat::Interior }, &ln, ln.l / 2.0, -2.6, w * if lit { 0.34 } else { 1.05 }, *lo - 0.3, (head - lo) * if lit { 0.6 } else { 1.0 }, Top::Flat);
+                        let was = m.tint;
+                        m.tint = if lit { 0 } else { -90 };
+                        pane(m, if lit { GLOW } else { c.stone }, &ln, ln.l / 2.0, -2.6, w * if lit { 0.34 } else { 1.05 }, *lo - 0.3, (head - lo) * if lit { 0.6 } else { 1.0 }, Top::Flat);
+                        m.tint = was;
                         if !lit {
                             pane(m, SHADE, &ln, ln.l / 2.0, -2.5, w * 0.36, *lo, (head - lo) * 0.55, c.top);
                         }
@@ -2218,7 +2221,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
                     let g = along(p2(a.x, a.y), p2(b.x, b.y));
                     let v = (u as f64 / cols as f64 - 0.5) * w * 1.1;
                     let e = 0.5 * (noise(j as f64 * 0.8, u as f64 * 0.9, land.seed + 91) - 0.5);
-                    p3(line[j].x + g.dy * v, line[j].y - g.dx * v, line[j].z + e + 0.25 - 0.8 * (v / w) * (v / w))
+                    p3(line[j].x + g.dy * v, line[j].y - g.dx * v, line[j].z + e + 1.3 - 0.8 * (v / w) * (v / w))
                 };
                 let was = m.tint;
                 for j in 0..line.len() - 1 {
@@ -2310,12 +2313,12 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
             }
             let step = land.tiers[i + 1].z - t.z;
             let face = angle(b.y - a.y, b.x - a.x) + PI / 2.0;
-            let f = m.frame;
-            m.place(at.x, at.y, t.z, face);
             let up = min(step * rng.range(0.9, 1.3), roof_line - t.z - size * 1.4);
             if up < 2.0 {
                 break;
             }
+            let f = m.frame;
+            m.place(at.x, at.y, t.z, face);
                         let q = if (i + p[QUARTER]) % 3 == 2 && c.top == Top::Round {
                 m.frame = f;
                 tholos(m, &c, at.x, at.y, t.z, size * 0.46, max(up * 0.8, 5.0), true) - t.z
@@ -2491,6 +2494,8 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
         }
         if whole && clear {
             good += 1.0;
+        } else {
+            m.fact("Way broken at", format!("height {} m: {}", (b.z - base) as i64, if clear { format!("{} up in {} cm", (up * 100.0) as i64, (d * 100.0) as i64) } else { "something stands on it".to_string() }));
         }
     }
     m.check("dream.way", good / (route.len() - 1) as f64, 1.0, false);

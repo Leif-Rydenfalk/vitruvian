@@ -11,7 +11,7 @@ fn main() {
         let (mut tris, mut ms, mut most, mut slow) = (0, 0, 0, 0);
         let mut bad: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for seed in 1..n + 1 {
-            let size = if kind == "dream-city" && seed % 3 == 1 { ";floors=9;width=520" } else if kind == "dream-city" && seed % 7 == 2 { ";floors=3;width=140" } else { "" };
+            let size = if kind == "dream-city" && seed % 3 == 1 { ";floors=9;width=520" } else if kind == "dream-city" && seed % 7 == 2 { ";floors=3;width=140" } else if kind == "interior-cave" && seed % 3 == 1 { ";floors=1;width=10" } else if kind == "interior-cave" && seed % 3 == 2 { ";floors=6;width=30" } else { "" };
             let ask = format!("kind={kind};seed={seed}{size}");
             let t = Instant::now();
             let m = catalogue::build(&catalogue::parse(&ask)).expect("known type");
@@ -22,6 +22,9 @@ fn main() {
             slow = slow.max(took);
             for c in m.checks.iter().filter(|c| c.failed > 0) {
                 bad.entry(c.rule.to_string()).or_default().push(format!("{seed}:{:.2}", c.worst));
+            }
+            for f in m.facts.iter().filter(|f| f.0 == "Way broken at") {
+                println!("  way {seed}: {}", f.1);
             }
             if seed == 2 || kind == "dream-city" && (seed == 1 || seed == 3) {
                 let mut parts: BTreeMap<String, usize> = BTreeMap::new();
