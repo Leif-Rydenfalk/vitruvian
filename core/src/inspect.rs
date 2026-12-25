@@ -955,6 +955,16 @@ struct Bit {
     elem: usize,
     lo: V3,
     hi: V3,
+    /// How far it reaches along six slanted directions as well, so that a
+    /// thing that stands askew is not taken for the square box round it.
+    way: [(f64, f64); 6],
+}
+
+const ALL: [(f64, f64); 6] = [(-1.0e9, 1.0e9); 6];
+
+fn slant(k: usize, x: f64, y: f64) -> f64 {
+    let t = [15.0, 30.0, 45.0, 105.0, 120.0, 135.0][k] * PI / 180.0;
+    x * cos(t) + y * sin(t)
 }
 
 /// The pieces of the furniture and the columns, and where each part's pieces
@@ -971,7 +981,7 @@ fn chunks(m: &Model, ls: &Vec<Lump>) -> (Vec<Bit>, Vec<(usize, usize, usize)>) {
         // A part drawn with more triangles than this is left as one box, and
         // the box is all the test can say about it.
         if l.tris > 4000 {
-            bits.push(Bit { lump: i, elem: l.elem, lo: l.lo, hi: l.hi });
+            bits.push(Bit { lump: i, elem: l.elem, lo: l.lo, hi: l.hi, way: ALL });
             runs.push((i, start, bits.len()));
             continue;
         }
@@ -982,11 +992,16 @@ fn chunks(m: &Model, ls: &Vec<Lump>) -> (Vec<Bit>, Vec<(usize, usize, usize)>) {
             for k in 0..t {
                 let v = r.start + k * 3;
                 let (mut lo, mut hi) = (p3(1.0e18, 1.0e18, 1.0e18), p3(-1.0e18, -1.0e18, -1.0e18));
+                let mut way = [(1.0e18, -1.0e18); 6];
                 for c in 0..3 {
                     let w = (v + c) * 3;
                     let (x, y, z) = (q[w] as f64, q[w + 1] as f64, q[w + 2] as f64);
                     lo = p3(min(lo.x, x), min(lo.y, y), min(lo.z, z));
                     hi = p3(max(hi.x, x), max(hi.y, y), max(hi.z, z));
+                    for g in 0..6 {
+                        let u = slant(g, x, y);
+                        way[g] = (min(way[g].0, u), max(way[g].1, u));
+                    }
                 }
                 // Grown into the first piece it touches, or kept as a new
                 // one. Beyond 48 pieces the nearest one takes it, so that a
@@ -1006,13 +1021,16 @@ fn chunks(m: &Model, ls: &Vec<Lump>) -> (Vec<Bit>, Vec<(usize, usize, usize)>) {
                     let o = &mut bits[into];
                     o.lo = p3(min(o.lo.x, lo.x), min(o.lo.y, lo.y), min(o.lo.z, lo.z));
                     o.hi = p3(max(o.hi.x, hi.x), max(o.hi.y, hi.y), max(o.hi.z, hi.z));
+                    for g in 0..6 {
+                        o.way[g] = (min(o.way[g].0, way[g].0), max(o.way[g].1, way[g].1));
+                    }
                 } else {
-                    bits.push(Bit { lump: i, elem: l.elem, lo, hi });
+                    bits.push(Bit { lump: i, elem: l.elem, lo, hi, way });
                 }
             }
         }
         if bits.len() == start {
-            bits.push(Bit { lump: i, elem: l.elem, lo: l.lo, hi: l.hi });
+            bits.push(Bit { lump: i, elem: l.elem, lo: l.lo, hi: l.hi, way: ALL });
         }
         runs.push((i, start, bits.len()));
     }
@@ -2246,7 +2264,10 @@ fn furniture(m: &Model, ls: &Vec<Lump>, bits: &Vec<Bit>, runs: &Vec<(usize, usiz
                 let dz = min(it.hi.z, o.hi.z) - max(it.lo.z, o.lo.z);
                 // A tenth of a metre in all three ways: less is a touch and
                 // not a clash, and a box is wider than the thing inside it.
-                let bite = min(min(dx, dy), dz);
+                let mut bite = min(min(dx, dy), dz);
+                for g in 0..6 {
+                    bite = min(bite, min(it.way[g].1, o.way[g].1) - max(it.way[g].0, o.way[g].0));
+                }
                 if bite > 0.1 && bite > worst {
                     worst = bite;
                     what = m.elems[o.elem].name.clone();

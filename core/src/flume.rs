@@ -1630,7 +1630,7 @@ pub fn why(i: usize) -> &'static str {
 pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -> (Option<Ride>, Tally) {
     let mut k = kindly(ask.family);
     // In a building a line is threaded between what stands there already.
-    let threads = ask.walls.is_some();
+    let threads = ask.walls.is_some() && claim.exact;
     if threads {
         k.turn = min(k.turn, 9.0);
         // In a high hall they are all built as Type 4 of EN 1069-1, whose

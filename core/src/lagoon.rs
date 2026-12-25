@@ -299,7 +299,7 @@ fn rib(m: &mut Model, h: &Arch, at: V2, dir: V2, t0: f64, t1: f64, paint: Mat) {
 
 /// All of the steel, the skin, the low wall round the foot and its doors.
 /// Gives the ways out.
-fn shell(m: &mut Model, s: &Hall, floor: &dyn Fn(f64, f64) -> f64, rng: &mut Rng) -> Vec<(V2, V2, V2, f64)> {
+fn shell(m: &mut Model, s: &Hall, floor: &dyn Fn(f64, f64) -> f64, free: &dyn Fn(V2) -> bool, rng: &mut Rng) -> Vec<(V2, V2, V2, f64)> {
     let h = &s.h;
     let paint = Mat::ShellWhite;
     let sill = 3.6;
@@ -463,7 +463,7 @@ fn shell(m: &mut Model, s: &Hall, floor: &dyn Fn(f64, f64) -> f64, rng: &mut Rng
         let w = l / n as f64;
         let low = floor(mid.x * 0.97, mid.y * 0.95) < -0.01 || mid.x > s.xb - 4.0;
         since += 1;
-        let door = !low && since >= 2;
+        let door = !low && since >= 2 && free(p2(mid.x * 0.98, mid.y * 0.98));
         let u = ((n / 2) as f64 + if (n / 2) % 2 == 0 { 1.0 } else { 0.0 }) * w;
         if door {
             since = 0;
@@ -631,7 +631,7 @@ pub fn garden(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
 /// The fence of an open park. It keeps children out when nobody watches the
 /// water, so its bars stand less than ten centimetres apart and it is too
 /// high to climb. The gates are the ways out.
-fn fence(m: &mut Model, s: &Hall, floor: &dyn Fn(f64, f64) -> f64, wide: f64) -> Vec<(V2, V2, V2, f64)> {
+fn fence(m: &mut Model, s: &Hall, floor: &dyn Fn(f64, f64) -> f64, free: &dyn Fn(V2) -> bool, wide: f64) -> Vec<(V2, V2, V2, f64)> {
     let h = &s.h;
     let r = h.a + 0.12;
     let mut line: Vec<(V2, V2)> = Vec::new();
@@ -663,7 +663,7 @@ fn fence(m: &mut Model, s: &Hall, floor: &dyn Fn(f64, f64) -> f64, wide: f64) ->
         let low = floor(mid.x * 0.97, mid.y * 0.95) < -0.01 || mid.x > s.xb - 4.0;
         since += 1;
         let (u, w) = (g.l / 2.0, 2.4);
-        let gate = !low && since >= 2 && g.l > 5.0 && i < s.bays + 2 * s.ribs + 2;
+        let gate = !low && since >= 2 && free(p2(mid.x * 0.98, mid.y * 0.98)) && g.l > 5.0 && i < s.bays + 2 * s.ribs + 2;
         if gate {
             since = 0;
             harbour::way_out(m, a, b, u, w);
@@ -1190,7 +1190,9 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
     let floor = move |x: f64, y: f64| level(lagoon(x, y));
 
     // ---- the building ----------------------------------------------------
-    let outs = if outdoors { fence(m, &s, &floor, min(2.0 * l2 - 1.0, 74.0)) } else { shell(m, &s, &floor, rng) };
+    // A way out opens where no leg of a slide and no landing is in front.
+    let way = |q: V2| claim.apart(p3(q.x, q.y, 1.2), 1.8, 84) && landing(q.x, q.y) < -2.2 && played(q.x, q.y) < -2.0;
+    let outs = if outdoors { fence(m, &s, &floor, &way, min(2.0 * l2 - 1.0, 74.0)) } else { shell(m, &s, &floor, &way, rng) };
     // The painted sky behind the lagoon, on a wall with piers behind it.
     let wy = root(max(pow(a * 0.93, 2.0) - pow(s.xb - l2, 2.0), 1.0));
     let wall_h = min(s.h.high(root(pow(s.xb - l2, 2.0) + wy * wy)) - 1.0, rng.range(9.0, 11.0));
@@ -1354,7 +1356,7 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
 
     // ---- what stands on it ---------------------------------------------------
     // Bridges into the garden.
-    let mut busy: Vec<(V2, f64)> = Vec::new();
+    let mut busy: Vec<(V2, f64)> = outs.iter().map(|o| (o.0, 4.2)).collect();
     // Where a visitor stands to look stays clear.
     let on = |t: f64, more: f64| p2(c1.x + (shore(t) + more) * cos(t), c1.y + (shore(t) + more) * sin(t));
     let eyes = vec![on(PI * 0.80, 10.0), p2(deck_x + 1.0, a * 0.12), on(PI * 1.2, 2.0), p2(-l2 - a * 0.1, a * 0.32)];
@@ -1834,6 +1836,86 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
         things::put(m, th, p3(q.x, q.y, 0.0), head + rng.range(-0.3, 0.3), &kit, rng);
         set.push((q, th.r));
         had[i] += 1;
+    }
+    // What is painted and laid on the deck. From every landing a line of dots
+    // in the slide's own colour leads back to the foot of its stair, and in
+    // the open places lie round pictures in mosaic.
+    let bare = |q: V2, r: f64| -garden(q.x, q.y) - 1.4 - river_w > r && -lagoon(q.x, q.y) - rings > r && s.inside(q.x, q.y) - s.h.deep - 1.0 > r
+        && landing(q.x, q.y) < -r && played(q.x, q.y) < -r - 0.3;
+    m.el(Kind::Ornament, "painted way back to the stair");
+    let mut dots = 0;
+    for (i, (r, e)) in rides.iter().zip(exits.iter()).enumerate() {
+        let from = p2(r.at[0].x, r.at[0].y);
+        let home = plan.iter().fold(plan[0].0, |b, t| if dist2(t.0, from) < dist2(b, from) { t.0 } else { b });
+        let d = dist2(home, e.step_out);
+        let (ux, uy) = ((home.x - e.step_out.x) / max(d, 1e-6), (home.y - e.step_out.y) / max(d, 1e-6));
+        let bow = rng.range(-0.16, 0.16) * d;
+        let n = (d / 0.8) as usize;
+        for k in 1..n {
+            let t = k as f64 / n as f64;
+            let w = bow * sin(PI * t);
+            let q = p2(e.step_out.x + ux * d * t - uy * w, e.step_out.y + uy * d * t + ux * w);
+            if d - d * t < 5.5 || !bare(q, 0.2) || set.iter().any(|b| dist2(b.0, q) < b.1 + 0.2) {
+                continue;
+            }
+            m.drum(strong[i % 7], q.x, q.y, 0.17, -0.01, 0.014, 10);
+            dots += 1;
+        }
+    }
+    let mut pictures = 0;
+    for _ in 0..1500 {
+        if pictures >= 26 {
+            break;
+        }
+        let r = rng.range(1.7, 3.6);
+        let q = p2(rng.range(-l2 - a, l2 + 8.0), rng.range(-a, a));
+        if !bare(q, r + 0.4) || set.iter().any(|b| dist2(b.0, q) < b.1 + r + 0.3) || plan.iter().any(|t| dist2(t.0, q) < r + 6.0) || !claim.apart(p3(q.x, q.y, 0.5), r, 84) {
+            continue;
+        }
+        set.push((q, r));
+        m.el(Kind::Ornament, "mosaic in the deck");
+        let (one, two, three) = (strong[rng.below(7)], strong[rng.below(7)], [Mat::ShellWhite, Mat::Aqua, Mat::Citrus][rng.below(3)]);
+        m.drum(one, q.x, q.y, r, -0.01, 0.010, 40);
+        m.drum(Mat::ShellWhite, q.x, q.y, r * 0.92, -0.01, 0.014, 40);
+        // A star of so many arms: a sun, a starfish, a compass or a flower.
+        let arms = [5, 6, 8, 12, 16][rng.below(5)];
+        let (deep, twist, turn0) = (rng.range(0.28, 0.62), rng.range(-0.5, 0.5), rng.range(0.0, TAU));
+        let at = |t: f64, d: f64, z: f64| p3(q.x + d * cos(t), q.y + d * sin(t), z);
+        for (big, mat, z, shift) in [(0.86, two, 0.018, 0.0), (0.56, three, 0.022, 0.5), (0.30, one, 0.026, 0.0)] {
+            for j in 0..arms {
+                let t = turn0 + (j as f64 + shift) / arms as f64 * TAU;
+                let h = PI / arms as f64;
+                let tip = at(t + twist * h, r * big, z);
+                m.tri(mat, at(0.0, 0.0, z), at(t - h, r * big * deep, z), tip);
+                m.tri(mat, at(0.0, 0.0, z), tip, at(t + h, r * big * deep, z));
+            }
+        }
+        pictures += 1;
+    }
+    m.close();
+    m.fact("Laid in the deck", format!("{} dots that lead from the landings back to the stairs, {} mosaics", dots, pictures));
+    if outdoors {
+        // Land all round: low wooded hills, so that the park lies in a valley
+        // and not on an endless lawn.
+        m.el(Kind::Terrain, "hills around the park");
+        let seed = rng.next();
+        let steps = 14;
+        for ring in 0..steps {
+            let high = |k: usize, t: f64| {
+                let u = k as f64 / steps as f64;
+                let d = out_r + 12.0 + 900.0 * u * u;
+                let (x, y) = (cos(t) * d, sin(t) * d);
+                let lift = smooth(limit(u * 1.6, 0.0, 1.0));
+                let z = lift * (22.0 + 60.0 * noise(x * 0.004, y * 0.004, seed) + 16.0 * noise(x * 0.015, y * 0.015, seed));
+                p3(x, y, z - 0.3)
+            };
+            for i in 0..96 {
+                let (t0, t1) = (i as f64 / 96.0 * TAU, (i as f64 + 1.0) / 96.0 * TAU);
+                let mat = if ring < 3 { Mat::Grass } else if (i / 3 + ring) % 5 == 0 { Mat::Moss } else { Mat::Leaf };
+                m.quad(mat, high(ring, t0), high(ring + 1, t0), high(ring + 1, t1), high(ring, t1));
+            }
+        }
+        m.close();
     }
     // The way in: a roof like a wave on six posts, over the street doors.
     m.el(Kind::Roof, "wave roof over the entrance");
