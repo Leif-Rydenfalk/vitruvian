@@ -3956,38 +3956,50 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
         m.storey = k.storey as i32;
         m.stand_on(k.level);
         let (wall, _, dress) = stone_of(k.era, &p.pick);
-        let a = p2(lerp(k.c[0].x, k.c[3].x, k.aisle), lerp(k.c[0].y, k.c[3].y, k.aisle));
-        let b = p2(lerp(k.c[1].x, k.c[2].x, k.aisle), lerp(k.c[1].y, k.c[2].y, k.aisle));
-        let l = along(a, b);
-        if l.l < 3.0 {
-            continue;
-        }
-        let bays = max(2.0, (l.l / 3.6).floor()) as usize;
-        let t = if k.tall { 0.62 } else { 0.5 };
-        let head = min(k.clear - 0.5, if k.tall { 4.2 } else { 2.6 });
-        m.el(Kind::Column, "arcade pier");
-        for i in 0..bays + 1 {
-            let u = l.l * i as f64 / bays as f64;
-            let u = limit(u, t / 2.0, l.l - t / 2.0);
-            m.block(dress, &l, u - t / 2.0, u + t / 2.0, -t / 2.0, t / 2.0, k.level, k.level + head);
-            // A moulded base and a cap, so the pier reads as built stone.
-            m.block(dress, &l, u - t * 0.72, u + t * 0.72, -t * 0.72, t * 0.72, k.level, k.level + 0.3);
-            m.block(dress, &l, u - t * 0.72, u + t * 0.72, -t * 0.72, t * 0.72, k.level + head - 0.3, k.level + head);
-        }
-        let feet: Vec<V2> = (0..bays + 1).map(|i| l.flat(limit(l.l * i as f64 / bays as f64, t / 2.0, l.l - t / 2.0), 0.0)).collect();
-        underpin(m, p, ki, &feet, t / 2.0, hh);
-        // The arches between them, and the wall they carry.
-        m.el(Kind::Vault, "arcade");
-        for i in 0..bays {
-            let (u0, u1) = (l.l * i as f64 / bays as f64 + t / 2.0, l.l * (i + 1) as f64 / bays as f64 - t / 2.0);
-            if u1 - u0 < 0.6 {
+        // One row of piers down the middle, or as many as the depth needs.
+        // The floor spans the shorter way: along the row or between rows.
+        let (long, depth) = (dist2(k.c[0], k.c[1]), dist2(k.c[0], k.c[3]));
+        let rows: Vec<f64> = if depth * max(k.aisle, 1.0 - k.aisle) > JOIST && long > JOIST {
+            let n = ceil(depth / JOIST);
+            (1..n as usize).map(|i| i as f64 / n).collect()
+        } else {
+            vec![k.aisle]
+        };
+        let span = if rows.len() > 1 { depth / (rows.len() + 1) as f64 } else { depth * max(k.aisle, 1.0 - k.aisle) };
+        m.check("castle.joist.span", min(long, span), JOIST, true);
+        for at in rows {
+            let a = p2(lerp(k.c[0].x, k.c[3].x, at), lerp(k.c[0].y, k.c[3].y, at));
+            let b = p2(lerp(k.c[1].x, k.c[2].x, at), lerp(k.c[1].y, k.c[2].y, at));
+            let l = along(a, b);
+            if l.l < 3.0 {
                 continue;
             }
-            let o = Open { u: (u0 + u1) / 2.0, w: u1 - u0, sill: 0.0, head: head + (u1 - u0) * 0.5,
-                top: if k.era == 1 || k.era == 3 { Top::Pointed } else { Top::Round }, fill: Fill::Void };
-            m.wall(Kind::Beam, wall, a, b, k.level, head + (u1 - u0) * 0.5 + 0.9, t, &[o]);
+            let bays = max(2.0, (l.l / 3.6).floor()) as usize;
+            let t = if k.tall { 0.62 } else { 0.5 };
+            let head = min(k.clear - 0.5, if k.tall { 4.2 } else { 2.6 });
+            m.el(Kind::Column, "arcade pier");
+            for i in 0..bays + 1 {
+                let u = l.l * i as f64 / bays as f64;
+                let u = limit(u, t / 2.0, l.l - t / 2.0);
+                m.block(dress, &l, u - t / 2.0, u + t / 2.0, -t / 2.0, t / 2.0, k.level, k.level + head);
+                // A moulded base and a cap, so the pier reads as built stone.
+                m.block(dress, &l, u - t * 0.72, u + t * 0.72, -t * 0.72, t * 0.72, k.level, k.level + 0.3);
+                m.block(dress, &l, u - t * 0.72, u + t * 0.72, -t * 0.72, t * 0.72, k.level + head - 0.3, k.level + head);
+            }
+            let feet: Vec<V2> = (0..bays + 1).map(|i| l.flat(limit(l.l * i as f64 / bays as f64, t / 2.0, l.l - t / 2.0), 0.0)).collect();
+            underpin(m, p, ki, &feet, t / 2.0, hh);
+            // The arches between them, and the wall they carry.
+            m.el(Kind::Vault, "arcade");
+            for i in 0..bays {
+                let (u0, u1) = (l.l * i as f64 / bays as f64 + t / 2.0, l.l * (i + 1) as f64 / bays as f64 - t / 2.0);
+                if u1 - u0 < 0.6 {
+                    continue;
+                }
+                let o = Open { u: (u0 + u1) / 2.0, w: u1 - u0, sill: 0.0, head: head + (u1 - u0) * 0.5,
+                    top: if k.era == 1 || k.era == 3 { Top::Pointed } else { Top::Round }, fill: Fill::Void };
+                m.wall(Kind::Beam, wall, a, b, k.level, head + (u1 - u0) * 0.5 + 0.9, t, &[o]);
+            }
         }
-        m.check("castle.joist.span", min(dist2(k.c[0], k.c[1]), dist2(k.c[0], k.c[3])) * max(k.aisle, 1.0 - k.aisle), JOIST, true);
     }
 
     // Roofs over the ranges.
@@ -4074,10 +4086,28 @@ fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress:
     let l = along(a, b);
     // Loops light the stores. Where people live in a range, the wall has
     // real windows, high over the ditch.
-    let lived = k.part >= 100 && k.light && k.zone != Zone::Pass;
+    let lived = k.light && k.zone != Zone::Pass;
     let fc = daylit(face_of(k.era, k.storey, 3, grand, !lived), k, l.l, 0.1);
     let mut glass = 0.0;
-    m.line(0, a, b, 0.3);
+    // This face is the lining of the masonry behind it, and the two are
+    // bonded: what bears is the wall itself, as thick as it stands there.
+    let own = if k.part < 100 && k.part < p.towers.len() {
+        let t = &p.towers[k.part];
+        (if t.sides > 4 { t.r * cos(PI / t.sides as f64) } else { t.r }) - dist2(mid(a, b), t.at)
+    } else {
+        let q = mid(a, b);
+        p.segs.iter().filter(|s| {
+            let d = way(s.a, s.b);
+            let (u, v) = ((q.x - s.a.x) * d.x + (q.y - s.a.y) * d.y, (q.y - s.a.y) * d.x - (q.x - s.a.x) * d.y);
+            u > 0.0 && u < dist2(s.a, s.b) && mag(v) < s.t + 1.0
+        }).map(|s| s.t).fold(0.3, max)
+    };
+    let own = limit(own, 0.3, 0.9);
+    {
+        let d = way(a, b);
+        let e = p2(d.y * (own - 0.3) / 2.0, -d.x * (own - 0.3) / 2.0);
+        m.line(0, p2(a.x + e.x, a.y + e.y), p2(b.x + e.x, b.y + e.y), own);
+    }
     if great(k) {
         for (u, w, sill, head) in great_windows(k, l.l, opens) {
             m.line(1, l.flat(u - w / 2.0, 0.0), l.flat(u + w / 2.0, 0.0), 0.3);
@@ -4100,11 +4130,13 @@ fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress:
     if l.l > wide + 0.6 && top > fc.sill + 0.5 {
         let n = max(1.0, (l.l / max(fc.bay, wide + 0.6)).floor()) as usize;
         for i in 0..n {
-            let u = (i as f64 + 0.5) * l.l / n as f64;
-            if opens.iter().any(|o| mag(o.u - u) < o.w / 2.0 + wide / 2.0 + 0.3) {
-                continue;
+            // Beside a door the window moves over, as far as its bay allows.
+            let bay = l.l / n as f64;
+            let free = |u: &f64| *u > wide / 2.0 + 0.2 && *u < l.l - wide / 2.0 - 0.2
+                && !opens.iter().any(|o| mag(o.u - u) < o.w / 2.0 + wide / 2.0 + 0.3) && !at.iter().any(|q: &f64| mag(q - u) < wide + 0.3);
+            if let Some(u) = [0.5, 0.3, 0.7, 0.18, 0.82].iter().map(|t| (i as f64 + t) * bay).find(free) {
+                at.push(u);
             }
-            at.push(u);
         }
     }
     if recess {
@@ -4113,7 +4145,10 @@ fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress:
             all.push(void(*u, wide, 0.0, top, Top::Flat));
         }
         all.sort_by(|x, y| x.u.partial_cmp(&y.u).unwrap_or(std::cmp::Ordering::Equal));
+        let veil = m.veil;
+        m.veil = true;
         m.wall(Kind::Partition, wall, a, b, k.level, k.clear + DECK, 0.3, &all);
+        m.veil = veil;
     }
     for u in at.iter() {
         let u = *u;
@@ -4182,13 +4217,16 @@ fn inner_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress:
             all.push(Open { u, w, sill, head, top, fill: Fill::Window(3, 5) });
             glass += w * (head - sill) * 0.9;
         }
-    } else if l.l > fc.wide + 2.0 && k.light {
+    } else if l.l > fc.wide + 0.9 && k.light {
         let n = max(1.0, (l.l / fc.bay).floor()) as usize;
         for i in 0..n {
-            let u = (i as f64 + 0.5) * l.l / n as f64;
-            if all.iter().any(|o| mag(o.u - u) < o.w / 2.0 + fc.wide / 2.0 + 0.4) {
-                continue;
-            }
+            let bay = l.l / n as f64;
+            let free = |u: &f64| *u > fc.wide / 2.0 + 0.4 && *u < l.l - fc.wide / 2.0 - 0.4
+                && !all.iter().any(|o| mag(o.u - u) < o.w / 2.0 + fc.wide / 2.0 + 0.4);
+            let u = match [0.5, 0.3, 0.7, 0.18, 0.82].iter().map(|t| (i as f64 + t) * bay).find(free) {
+                Some(u) => u,
+                None => continue,
+            };
             let head = min(k.clear - 0.45, fc.head);
             all.push(Open { u, w: fc.wide, sill: fc.sill, head: fc.sill + head, top: fc.top, fill: Fill::Window(fc.lights, if head > 2.4 { 3 } else { 2 }) });
             glass += fc.wide * head;
