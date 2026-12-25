@@ -70,6 +70,7 @@ entries! {
     "grown" "Growing building" "Grown" "One building that turns from villa to bridge, tower, castle or palace" NO, ("Width", 90, 110, 100), "";
     "grown-steps" "Staircase of storeys" "Grown" "One storey at one end and ten at the other, wider and wider" NO, ("Width", 90, 110, 100), "";
     "grown-palace" "Great palace" "Grown" "Up to thirty bays with two storey halls" NO, ("Width", 90, 110, 100), "";
+    "water-baths" "Town baths" "Water" "An indoor pool for a town: lanes, a toddler pool, two flumes, changing rooms, a cafe" NO, ("Size, percent", 80, 150, 100), "";
     "water-slide" "Water slide tower" "Water" "One tower, its flumes, their pools and the way back to the stair" ("Platforms", 3, 9, 5), ("Size, percent", 60, 160, 100), "";
     "water-park" "Water park" "Water" "Towers, flumes, wave pool, river, pools, changing rooms, car park" NO, ("Size, percent", 70, 170, 100), "";
     "water-hall" "Indoor water park" "Water" "The whole park under one long-span roof, walked from the door to the deck" NO, ("Size, percent", 70, 170, 100), "";
@@ -779,6 +780,7 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
             let n = if spec.floors > 0 { within(spec.floors, e.floors) as usize } else { 0 };
             crate::flume::site(m, wide / 100.0, n, rng)
         }
+        "water-baths" => slides::baths(m, wide / 100.0, rng),
         "water-park" => slides::park(m, wide / 100.0, rng),
         "water-hall" => slides::hall(m, wide / 100.0, rng),
         "water-park-wild" => slides::whole(m, wide / 100.0, rng.chance(0.5), rng),
