@@ -46,7 +46,8 @@ jobs:
       - working-directory: viewer
         run: mkdir -p public && cp ../target/wasm32-unknown-unknown/release/vitruvian_wasm.wasm public/core.wasm && npm install --no-audit --no-fund && npm run build
       - run: |
-          npm i --no-save --no-audit playwright && npx playwright install --with-deps chromium >/dev/null
+          # The machine brings its own Chrome; fetching another one took twenty minutes.
+          npm i --no-save --no-audit playwright
           (cd viewer/dist && python3 -m http.server 4173 >/dev/null 2>&1 & sleep 1)
           LIST=scripts/shots.txt; case "$GITHUB_REF_NAME" in parti-keep*) LIST=scripts/shots-keeps.txt;; parti-ground*) LIST=scripts/shots-ground.txt;; esac
           timeout 1500 node scripts/shots.mjs http://localhost:4173/ $LIST out && cat out/log.txt

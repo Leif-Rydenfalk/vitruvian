@@ -5,7 +5,7 @@ import fs from 'node:fs'
 const [url, list, out] = process.argv.slice(2)
 const jobs = fs.readFileSync(list, 'utf8').split('\n').filter(l => l.trim() && !l.startsWith('#')).map(l => l.split('|').map(s => s.trim()))
 fs.mkdirSync(out, { recursive: true })
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 const said = []
 const one = async ([name, hash, near = '0.8', up = '0.3', turn = '0', room = '']) => {
   const page = await browser.newPage({ viewport: { width: 960, height: 640 } })

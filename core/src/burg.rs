@@ -1431,7 +1431,8 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
             let c = middle(&w.ring);
             let out2 = way(c, at);
             // The shoulder of a bastion lies two sevenths along the side.
-            let side = dist2(w.ring[i], w.ring[(i + 1) % n]);
+            // It has two of them, and answers for the longer one.
+            let side = max(dist2(w.ring[i], w.ring[(i + 1) % n]), dist2(w.ring[i], w.ring[(i + n - 1) % n]));
             let r = max(6.0, side * 2.0 / 7.0);
             towers.push(Tower {
                 at: step(at, out2, r * 0.55), r, sides: 5, turn: angle(out2.y, out2.x),
@@ -1756,9 +1757,16 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
     // Every group of rooms that no stair serves gets a turret of its own on
     // the side of the ward, for as long as there is a place for one.
     for _ in 0..24 {
-        let (_, got) = doors(&cells, &flights, &wards, hh);
+        let (links, got) = doors(&cells, &flights, &wards, hh);
         let mut shut: Vec<usize> = (0..cells.len()).filter(|i| !got[*i] && cells[*i].name != TURRET).collect();
         shut.sort_by(|a, b| quad_area(&cells[*b].c).partial_cmp(&quad_area(&cells[*a].c)).unwrap_or(std::cmp::Ordering::Equal));
+        if shut.is_empty() {
+            // Everything can be reached. What lies too far from a way out
+            // gets a stair of its own.
+            let far = travel(&cells, &links);
+            shut = (0..cells.len()).filter(|i| far[*i] > 68.0 && far[*i] < 1.0e8 && cells[*i].name != TURRET).collect();
+            shut.sort_by(|a, b| far[*b].partial_cmp(&far[*a]).unwrap_or(std::cmp::Ordering::Equal));
+        }
         match shut.iter().find_map(|i| new_turret(&cells, *i, &flights, &towers, &wards, hh)) {
             Some(f) => {
                 flights.push(f);
@@ -1992,7 +2000,9 @@ fn lay_range(
     // The rock under one range does not lie level, so a range sits a half
     // storey above or below its neighbours. Within one range the floors are
     // level, or no wall between two of its rooms would be in doubt.
-    let drop_ = rng.range(-1.4, 1.4).floor() * hh * 0.5;
+    // Only stores stand half in the ground: a chapel, a kitchen and the rooms
+    // of a house begin at the ward or above it.
+    let drop_ = max(rng.range(-1.4, 1.4).floor(), if role == 0 { -1.0 } else { 0.0 }) * hh * 0.5;
     let mut lowest = w.level + 0.35;
     let mut highest = w.level + 0.35;
     let mut last_in = (p2(0.0, 0.0), p2(0.0, 0.0));
@@ -2250,6 +2260,69 @@ fn outlook(cells: &Vec<Cell>, i: usize, hh: f64) -> bool {
     (0..4).any(|s| dist2(cells[i].c[s], cells[i].c[(s + 1) % 4]) > 1.8 && across(cells, i, s, hh) == NONE)
 }
 
+/// What a room is called that can be given up for the low end of a hall.
+const SPARE: [&str; 11] = ["store", "chamber", "wall chamber", "study", "garderobe", "guard room", "gallery", "cross passage", "armoury", "workshop", "wine cellar"];
+
+/// Whether a hall here can have its screens passage and its buttery: in rooms
+/// beside it, or behind a screen across its own end.
+fn low_end(cells: &Vec<Cell>, i: usize) -> bool {
+    let h = &cells[i];
+    let at = quad_mid(&h.c);
+    let near = |c: &Cell, most: f64| c.part == h.part && mag(c.level - h.level) <= 1.0 && dist2(quad_mid(&c.c), at) < most;
+    let others = || cells.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, c)| c);
+    let mut lacks = 2;
+    if others().any(|c| near(c, 34.0) && c.name == "screens passage") {
+        lacks -= 1;
+    }
+    if others().any(|c| near(c, 1.0e9) && ["buttery", "medieval pantry", "castle kitchen"].contains(&c.name)) {
+        lacks -= 1;
+    }
+    let spare = others().filter(|c| near(c, 34.0) && SPARE.contains(&c.name)).count();
+    let long = max(dist2(h.c[0], h.c[1]), dist2(h.c[1], h.c[2]));
+    lacks <= spare || !h.shaft && long > if lacks - spare == 1 { 6.7 } else { 9.4 }
+}
+
+/// How far it is from the back of every room to the open air or to a stair
+/// that leads there, through the doors.
+fn travel(cells: &Vec<Cell>, links: &Vec<Link>) -> Vec<f64> {
+    let n = cells.len();
+    let mut at: Vec<Vec<usize>> = vec![Vec::new(); n];
+    let mut way: Vec<f64> = vec![1.0e9; links.len()];
+    for (x, g) in links.iter().enumerate() {
+        for i in [g.a, g.b] {
+            if i >= n || cells[i].way_out {
+                way[x] = 0.0;
+            } else {
+                at[i].push(x);
+            }
+        }
+    }
+    for _ in 0..n {
+        let mut done = true;
+        for on in at.iter() {
+            for x in on {
+                for y in on {
+                    let d = way[*y] + dist2(links[*x].at, links[*y].at) + if links[*x].up { 6.0 } else { 0.0 };
+                    if d < way[*x] - 1e-6 {
+                        way[*x] = d;
+                        done = false;
+                    }
+                }
+            }
+        }
+        if done {
+            break;
+        }
+    }
+    (0..n).map(|i| {
+        if cells[i].way_out {
+            return 0.0;
+        }
+        let back = |x: &usize| cells[i].c.iter().map(|c| dist2(*c, links[*x].at)).fold(0.0, max);
+        at[i].iter().map(|x| way[*x] + back(x)).fold(1.0e9, min)
+    }).collect()
+}
+
 /// Gives every purpose the household needs a room. Where the ground left no
 /// place for the range that would have held it, the best room that can be
 /// spared takes it over, as the first floor of a great tower held the hall
@@ -2260,11 +2333,18 @@ fn household(cells: &mut Vec<Cell>, lived: bool, hh: f64) -> usize {
     // store, whatever was planned.
     let poor: Vec<bool> = (0..cells.len()).map(|i| {
         let c = &cells[i];
-        c.dim || min(dist2(c.c[0], c.c[1]), dist2(c.c[1], c.c[2])) < 2.2 || !outlook(cells, i, hh)
+        c.dim || c.clear < 2.2 || min(dist2(c.c[0], c.c[1]), dist2(c.c[1], c.c[2])) < 2.2 || !outlook(cells, i, hh)
     }).collect();
     for (c, bad) in cells.iter_mut().zip(poor.iter()) {
         if *bad && c.light && c.zone != Zone::Pass {
             store(c);
+        }
+    }
+    // A hall that can have no low end is a great chamber.
+    for i in 0..cells.len() {
+        if cells[i].name == "great hall" && !low_end(cells, i) {
+            cells[i].name = "great chamber";
+            cells[i].zone = Zone::Private;
         }
     }
     // First the rooms that can be spared, then any that is not the only one
@@ -2289,6 +2369,9 @@ fn household(cells: &mut Vec<Cell>, lived: bool, hh: f64) -> usize {
             }
             // People live where there is daylight; stores can do without.
             if room_of(name).1 && poor[i] {
+                continue;
+            }
+            if *name == "great hall" && !low_end(cells, i) {
                 continue;
             }
             let mut score = min(area, room_of(name).2);
@@ -2347,7 +2430,7 @@ fn household(cells: &mut Vec<Cell>, lived: bool, hh: f64) -> usize {
             }
             let mut best = (34.0, NONE);
             for (i, c) in cells.iter().enumerate() {
-                let spare = ["store", "chamber", "wall chamber", "study", "garderobe", "guard room", "gallery", "cross passage", "armoury", "workshop", "wine cellar"].contains(&c.name);
+                let spare = SPARE.contains(&c.name);
                 let d = dist2(quad_mid(&c.c), at);
                 if i != h && spare && same(c) && d < best.0 {
                     best = (d, i);
@@ -2969,6 +3052,41 @@ pub fn build(m: &mut Model, words: &str, ground: &str, wide: f64, floors: usize,
     raise(m, &p, rng)
 }
 
+/// What is left of a convex piece of ground round a room, in convex pieces.
+fn beside(ground: &Vec<V2>, room: &[V2; 4]) -> Vec<Vec<V2>> {
+    let mut out: Vec<Vec<V2>> = Vec::new();
+    let mut rest = ground.clone();
+    for i in 0..4 {
+        let (a, b) = (room[i], room[(i + 1) % 4]);
+        let off = |p: V2| (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+        let (mut within, mut without): (Vec<V2>, Vec<V2>) = (Vec::new(), Vec::new());
+        for j in 0..rest.len() {
+            let (p, q) = (rest[j], rest[(j + 1) % rest.len()]);
+            let (u, v) = (off(p), off(q));
+            if u >= 0.0 {
+                within.push(p);
+            }
+            if u <= 0.0 {
+                without.push(p);
+            }
+            if u * v < 0.0 {
+                let t = u / (u - v);
+                let c = p2(lerp(p.x, q.x, t), lerp(p.y, q.y, t));
+                within.push(c);
+                without.push(c);
+            }
+        }
+        if without.len() > 2 && ring_area(&without) > 0.01 {
+            out.push(without);
+        }
+        if within.len() < 3 || ring_area(&within) < 0.01 {
+            return out;
+        }
+        rest = within;
+    }
+    out
+}
+
 /// The colours of one castle.
 struct Coat {
     wall: Mat,
@@ -2996,7 +3114,22 @@ fn raise(m: &mut Model, p: &Plan, rng: &mut Rng) -> f64 {
             4 => Mat::Earth,
             _ => Mat::Paving,
         };
-        m.prism(skin, &inset(&w.ring, w.t * 0.4), w.level - 0.5, w.level - 0.02);
+        // The paving stops at the walls of a room that stands in the ground.
+        let sunk: Vec<[V2; 4]> = p.cells.iter().filter(|c| c.level < w.level - 0.1 && c.level + c.clear > w.level - 0.5).map(|c| c.c).collect();
+        let ring = inset(&w.ring, w.t * 0.4);
+        let o = middle(&ring);
+        let n = ring.len();
+        let mut parts: Vec<Vec<V2>> = (0..n).map(|i| vec![o, ring[i], ring[(i + 1) % n]]).collect();
+        if sunk.is_empty() || parts.iter().any(|t| ring_area(t) < 0.01) {
+            parts = vec![ring];
+        } else {
+            for q in sunk.iter() {
+                parts = parts.iter().flat_map(|t| beside(t, q)).collect();
+            }
+        }
+        for t in parts.iter() {
+            m.prism(skin, t, w.level - 0.5, w.level - 0.02);
+        }
     }
 
     // Every curtain, with its walk, its parapet and its loops.
@@ -4024,6 +4157,17 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
 
     // Where piers come down through a room from the rooms above it.
     let mut posts: Vec<(usize, V2)> = Vec::new();
+    // Columns that the last calculation asked for stand in the rooms too.
+    let (o, u, v) = (m.world(p2(0.0, 0.0)), m.world(p2(1.0, 0.0)), m.world(p2(0.0, 1.0)));
+    for q in m.props.iter() {
+        let (x, y) = (q.1.x - o.x, q.1.y - o.y);
+        let at = p2(x * (u.x - o.x) + y * (u.y - o.y), x * (v.x - o.x) + y * (v.y - o.y));
+        for (j, c) in p.cells.iter().enumerate() {
+            if c.storey as i32 == q.0 && in_quad(&c.c, at) > 0.0 {
+                posts.push((j, at));
+            }
+        }
+    }
     // The arcades that halve the span of the wide rooms, and the span every
     // other room answers for.
     for (ki, k) in p.cells.iter().enumerate() {
@@ -4371,7 +4515,10 @@ fn range_roofs(m: &mut Model, p: &Plan, c: &Coat, hh: f64, rng: &mut Rng) {
             done.push(i);
             let z = k.level + k.clear + 0.4;
             let era = k.era;
-            let pitch = pitch_of(era, p.pick[CROWN]);
+            // Over a deep range the roof is laid flatter, so that a couple of
+            // rafters still reaches across.
+            let over_deep = 2.0 * OAK / max(dist2(k.c[0], k.c[3]) * 1.002, 0.1);
+            let pitch = min(pitch_of(era, p.pick[CROWN]), root(max(over_deep * over_deep - 1.0, 0.04)));
             let (_, roofm, dress) = stone_of(era, &p.pick);
             m.check("castle.roof.span", dist2(k.c[0], k.c[3]), roof_span(pitch), true);
             m.check("castle.roof.pitch", pitch, 1.73, true);
@@ -4645,7 +4792,7 @@ fn underpin(m: &mut Model, p: &Plan, i: usize, feet: &[V2], half: f64, hh: f64, 
             m.el(Kind::Column, "pier foundation");
             let l = along(step(*f, d, -half), step(*f, d, half));
             // Wider than the pier it carries, for it stands on earth.
-            let e = half * 0.8;
+            let e = half * 1.1;
             m.block(dress, &l, -e, half * 2.0 + e, -half - e, half + e, z, z + hh);
         }
     }
