@@ -472,6 +472,16 @@ impl Model {
         }
     }
 
+    /// Every corner that was drawn.
+    pub fn corners(&self) -> Vec<V3> {
+        let mut v = Vec::new();
+        for b in self.bufs.iter() {
+            for p in b.pos.chunks(3) {
+                v.push(p3(p[0] as f64, p[1] as f64, p[2] as f64));
+            }
+        }
+        v
+    }
     pub fn triangles(&self) -> usize {
         let mut n = 0;
         for b in self.bufs.iter() {

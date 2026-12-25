@@ -128,6 +128,15 @@ pub struct Course<'a> {
     pub open: &'a dyn Fn(V3) -> bool,
     pub claim: &'a Claim,
     pub who: u16,
+    /// Why big shapes were given up: no speed, no room on the way in, thrown
+    /// off, wrong way out, in something's way; and loops: not level, too
+    /// small, in something's way.
+    pub why: std::cell::Cell<[usize; 8]>,
+}
+
+fn add_one(mut v: [usize; 8], i: usize) -> [usize; 8] {
+    v[i] += 1;
+    v
 }
 
 fn turned(d: V3) -> f64 {
@@ -285,6 +294,19 @@ impl<'a> Course<'a> {
         }
         true
     }
+    /// A drop, until the riders have the speed that what comes next needs.
+    fn dive(&self, q: &mut Line, want: f64, steep: f64) -> bool {
+        for _ in 0..40 {
+            if q.vl >= want {
+                return true;
+            }
+            if q.at[q.at.len() - 1].z < self.end_z + 4.0 || q.vh > self.cap() || !self.run(q, self.step, 0.0, Some(steep), 0.0) {
+                break;
+            }
+        }
+        self.why.set(add_one(self.why.get(), 0));
+        false
+    }
     /// A loop leaned over on its side, as the trade builds them: the bend
     /// comes on slowly, so the rider is pressed down and never thrown.
     fn looping(&self, q: &mut Line, rng: &mut Rng) -> bool {
@@ -297,6 +319,7 @@ impl<'a> Course<'a> {
             }
         }
         if q.s > 0.12 || abs(q.c) > 0.02 {
+            self.why.set(add_one(self.why.get(), 5));
             return false;
         }
         // The light rider has to come over the top with speed to spare, and
@@ -305,7 +328,8 @@ impl<'a> Course<'a> {
         let vm2 = (q.vh * q.vh + q.vl * q.vl) * 0.5;
         let high = (q.vl * q.vl / (2.0 * G) - 1.2) / 1.2 * rng.range(0.62, 1.0);
         let tight = high / (2.1 * sin(tilt));
-        if tight < 3.6 {
+        if tight < 3.4 {
+            self.why.set(add_one(self.why.get(), 6));
             return false;
         }
         let long = TAU * tight / 0.70;
@@ -335,6 +359,7 @@ impl<'a> Course<'a> {
             q.mark.push(LOOP);
             q.bank.push(0.0);
             if !self.clear(q) {
+                self.why.set(add_one(self.why.get(), 7));
                 return false;
             }
             self.notice(q);
@@ -372,6 +397,7 @@ impl<'a> Course<'a> {
     /// where a flume can take it on.
     fn shape(&self, q: &mut Line, form: Form, rng: &mut Rng) -> bool {
         if !self.run(q, 6.0, 0.0, None, 0.0) || abs(q.c) > 0.03 {
+            self.why.set(add_one(self.why.get(), 1));
             return false;
         }
         let from = q.at.len();
@@ -449,6 +475,7 @@ impl<'a> Course<'a> {
         for i in 0..1700 {
             let speed = len(v);
             if speed < 0.7 {
+                self.why.set(add_one(self.why.get(), 2));
                 return false;
             }
             let slow = mul(v, -(self.k.mu * push / speed + drag * speed));
@@ -460,6 +487,7 @@ impl<'a> Course<'a> {
             push = lerp(push, max(-off / dt, 0.0), 0.2);
             free = if off > 0.0 { free + 1 } else { 0 };
             if free > 12 || push > 2.45 * G {
+                self.why.set(add_one(self.why.get(), 2));
                 return false;
             }
             went += len(sub(on, last));
@@ -508,12 +536,14 @@ impl<'a> Course<'a> {
             }
         }
         if !out || q.at.len() < from + 6 {
+            self.why.set(add_one(self.why.get(), 3));
             return false;
         }
         big.to = q.at.len() - 1;
         // The shape itself needs room, not only the path in it.
         for (c, r) in big.balls() {
             if !self.claim.apart(c, r + 0.3, self.who) || (form != Form::Bowl && c.z - r < 0.6) {
+                self.why.set(add_one(self.why.get(), 4));
                 return false;
             }
             let near = self.k.envelope() + r;
@@ -527,6 +557,7 @@ impl<'a> Course<'a> {
                 let u = i as f64 / 5.0;
                 let at = big.skin(if form == Form::Bowl { big.r0 * lerp(0.35, 1.0, u) } else { big.long * u }, lerp(a0, a1, j as f64 / 14.0), 0.3);
                 if at.z < 0.8 || !self.claim.free(at, 0.4, self.who) {
+                    self.why.set(add_one(self.why.get(), 4));
                     return false;
                 }
             }
@@ -653,7 +684,7 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
     let list = wants(f, from.z - c.end_z, rng);
     let first = Line {
         at: vec![from], bank: vec![0.0], mark: vec![0], big: Vec::new(), loops: 0, passes: 0,
-        a: head, c: 0.0, s: c.k.slope * 0.8, vh: 1.2, vl: 1.2, fun: 0.0, next: 0, hand: 1.0, under: None, value: 0.0,
+        a: head, c: 0.0, s: max(c.k.slope * 0.8, c.k.mu * 1.7), vh: 1.6, vl: 1.6, fun: 0.0, next: 0, hand: 1.0, under: None, value: 0.0,
     };
     let mut beam = vec![first];
     let mut done: Vec<Line> = Vec::new();
@@ -688,11 +719,19 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
                     n.hand = -n.hand;
                 }
                 let r = max((c.k.turn + c.half) * (1.12 + 2.0 * rng.unit() * rng.unit()), 0.0);
-                let due = q.next < list.len() && round > 1 && left > if list[q.next].is_some() { 7.0 } else { 5.0 };
+                let due = q.next < list.len() && round > 0 && left > if list[q.next].is_some() { 7.0 } else { 10.0 };
                 let good = if due && rng.chance(0.55) {
                     let ok = match list[q.next] {
-                        Some(form) => (n.vh > 6.0 || c.run(&mut n, 9.0, 0.0, Some(0.30), 0.0)) && c.shape(&mut n, form, rng),
-                        None => c.run(&mut n, 40.0, 0.0, Some(rng.range(0.42, 0.7)), 0.0) && c.looping(&mut n, rng),
+                        Some(form) => {
+                            // A wall is only climbed by who comes fast.
+                            let want = match form {
+                                Form::Wall => rng.range(7.6, 9.2),
+                                Form::Pipe => rng.range(6.8, 8.4),
+                                _ => rng.range(4.6, 6.4),
+                            };
+                            c.dive(&mut n, want, rng.range(0.30, 0.55)) && c.shape(&mut n, form, rng)
+                        }
+                        None => c.dive(&mut n, rng.range(10.4, 12.0), rng.range(0.45, 0.72)) && c.looping(&mut n, rng),
                     };
                     n.next += 1;
                     ok
@@ -746,9 +785,9 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
         young.truncate(12);
         beam = young;
     }
-    if done.is_empty() {
+    if done.is_empty() || (!list.is_empty() && done.iter().all(|q| q.big.len() + q.loops == 0)) {
         let low = seen.iter().fold(from.z, |a: f64, b| min(a, *b));
-        lost.push(format!("{:?} from {:.0} m: {} rounds, down to {:.0} m", f, from.z, seen.len(), low));
+        lost.push(format!("{:?} from {:.0} m: {} rounds, down to {:.0} m, shapes {:?}", f, from.z, seen.len(), low, c.why.get()));
     }
     let worth = |q: &Line| q.fun - 40.0 * (list.len() as f64 - (q.big.len() + q.loops) as f64);
     done.sort_by(|a, b| worth(b).partial_cmp(&worth(a)).unwrap());
@@ -906,7 +945,7 @@ pub fn build(m: &mut Model, b: &Big, line: &Vec<V3>, rad: f64, lk: &Look, claim:
         m.el(Kind::Column, "leg of a big shape");
         m.limb(lk.frame, p3(foot.x, foot.y, 0.0), *p, d * 0.5, d * 0.5, 12);
         m.el(Kind::Footing, "pad");
-        m.cube(Mat::Concrete, foot.x - d - 0.4, foot.y - d - 0.4, -0.6, foot.x + d + 0.4, foot.y + d + 0.4, 0.06);
+        m.cube(Mat::Concrete, foot.x - d - 0.4, foot.y - d - 0.4, -0.6, foot.x + d + 0.4, foot.y + d + 0.4, -0.05);
         claim.pole(*foot, d * 0.5 + 0.05, p.z, who);
     }
     // A bowl on nine legs may lose two of them and still stand on seven.
@@ -946,11 +985,11 @@ mod tests {
             claim.exact = true;
             let mut k = kindly(f);
             k.turn = min(k.turn, 9.0);
-            k.slope_top = max(k.slope_top, 0.14);
+            k.slope_top = max(k.slope_top, 0.18);
             let lim = loosen(&k);
             let open = |_: V3| true;
             let step = if k.rad > 1.0 { 1.3 } else { 1.0 };
-            let c = Course { half: k.wide() * 0.5, lim, step, end_z: 1.15, open: &open, claim: &claim, who: 3, k };
+            let c = Course { half: k.wide() * 0.5, lim, step, end_z: 1.15, open: &open, claim: &claim, who: 3, k, why: std::cell::Cell::new([0; 8]) };
             let mut rng = Rng::new(5);
             let mut lost = Vec::new();
             let got = thread(&c, f, p3(0.0, 0.0, 26.0), 0.4, &mut lost, &mut rng);

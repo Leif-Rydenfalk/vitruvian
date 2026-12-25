@@ -32,6 +32,7 @@ mod hall;
 mod harbour;
 mod lagoon;
 mod weave;
+mod things;
 mod landmark;
 mod historic;
 mod inspect;

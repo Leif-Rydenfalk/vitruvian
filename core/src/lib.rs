@@ -33,6 +33,7 @@ pub mod hall;
 pub mod harbour;
 pub mod lagoon;
 pub mod weave;
+pub mod things;
 pub mod landmark;
 pub mod historic;
 pub mod inspect;

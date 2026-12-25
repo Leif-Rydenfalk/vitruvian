@@ -1623,10 +1623,9 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
     let threads = ask.walls.is_some();
     if threads {
         k.turn = min(k.turn, 9.0);
-        // A raft that is to swing up a wall needs the speed of a Type 4.
-        if matches!(ask.family, Family::Raft | Family::Boomerang | Family::Halfpipe | Family::Tube2 | Family::Saucer | Family::Funnel) {
-            k.slope_top = max(k.slope_top, 0.14);
-        }
+        // In a high hall they are all built as Type 4 of EN 1069-1, whose
+        // slope is 13 to 20 percent.
+        k.slope_top = max(k.slope_top, 0.18);
     }
     let lim = loosen(&k);
     let step = if k.rad > 1.0 { 1.3 } else { 1.0 };
@@ -1663,7 +1662,7 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
     let near0 = ask.hold + k.wide();
     let open = |q: V3| len(p3(q.x - ask.from.x, q.y - ask.from.y, 0.0)) < near0 || claim.free(q, env, who);
     let list = if threads {
-        let c = weave::Course { k, lim, step, end_z, half, open: &open, claim, who };
+        let c = weave::Course { k, lim, step, end_z, half, open: &open, claim, who, why: std::cell::Cell::new([0; 8]) };
         weave::thread(&c, ask.family, ask.from, ask.head, &mut t.words, rng)
     } else {
         Vec::new()
@@ -2476,7 +2475,7 @@ impl Masts {
         // Otherwise a new mast. It stands to one side, so that the line of
         // them is not under the flume and in the way of the path beneath.
         let mut tries = 0;
-        while tries < 14 {
+        while tries < if claim.exact { 44 } else { 14 } {
             tries += 1;
             let hand = if tries % 2 == 0 { 1.0 } else { -1.0 };
             let out = lerp(0.35, self.reach * 0.92, rng.range(0.0, 1.0));
@@ -2537,13 +2536,15 @@ impl Masts {
             pad = max(pad, b);
             // The footing: a pad in the ground, its top a little proud of it
             // so that the plate above never stands in water.
+            // In a hall it lies under the tiles, where nobody trips on it.
+            let proud = if claim.exact { -0.05 } else { 0.09 };
             m.el(Kind::Footing, "flume footing");
             m.cube(Mat::Concrete, p.at.x - b * 0.5, p.at.y - b * 0.5, p.foot - deep,
-                   p.at.x + b * 0.5, p.at.y + b * 0.5, p.foot + 0.09);
+                   p.at.x + b * 0.5, p.at.y + b * 0.5, p.foot + proud);
             // The base plate, thick, square, and its four holding-down bolts.
             m.el(Kind::Footing, "base plate");
             let pl = d * 2.1;
-            m.cube(lk.frame, p.at.x - pl * 0.5, p.at.y - pl * 0.5, p.foot + 0.09,
+            m.cube(lk.frame, p.at.x - pl * 0.5, p.at.y - pl * 0.5, p.foot + max(proud, 0.0),
                    p.at.x + pl * 0.5, p.at.y + pl * 0.5, p.foot + 0.115);
             if m.lod == 0 {
                 for sx in [-1.0, 1.0] {
@@ -2612,7 +2613,7 @@ impl Masts {
                     m.el(Kind::Footing, "raking leg footing");
                     let (lb, ldeep) = footing_size(a.load * 0.6, a.load * 0.2);
                     m.cube(Mat::Concrete, toe.x - lb * 0.5, toe.y - lb * 0.5, p.foot - ldeep,
-                           toe.x + lb * 0.5, toe.y + lb * 0.5, p.foot + 0.09);
+                           toe.x + lb * 0.5, toe.y + lb * 0.5, p.foot + proud);
                     claim.block(p3(toe.x - 0.4, toe.y - 0.4, p.foot), p3(toe.x + 0.4, toe.y + 0.4, under), who);
                 }
             }
@@ -2649,7 +2650,7 @@ impl Masts {
                                  p.at.y + a.left.y * hand * high * 0.34, p.foot + 0.1);
                     pipe(m, lk.frame, p3(p.at.x, p.at.y, p.foot + high * 0.62), out, d * 0.20);
                     m.el(Kind::Footing, "brace footing");
-                    m.cube(Mat::Concrete, out.x - 0.4, out.y - 0.4, p.foot - 0.5, out.x + 0.4, out.y + 0.4, p.foot + 0.06);
+                    m.cube(Mat::Concrete, out.x - 0.4, out.y - 0.4, p.foot - 0.5, out.x + 0.4, out.y + 0.4, p.foot + min(proud, 0.06));
                     m.el(Kind::Beam, "mast bracing");
                 }
             }

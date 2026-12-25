@@ -594,7 +594,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let s = Hall { l2, bays, xb: l2 + a * rng.range(0.46, 0.58), ribs, ring: a * 0.11, h };
     let mut lk = slides::look(rng);
     lk.frame = Mat::ShellWhite;
-    lk.deck = Mat::WetDeck;
+    lk.deck = [Mat::Limestone, Mat::Timber, Mat::ClayTile, Mat::Limestone][rng.below(4)];
     m.storeys.clear();
     m.storeys.push(Storey { level: 0.0, height: f });
     m.occ = Occ::Assembly;
@@ -704,7 +704,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let deck_x = c2.x - rg - river_w - 4.0;
     let mid = p2((deck_x - l2 - a) / 2.0 + 2.0, 0.0);
     let mut masts = flume::Masts::new();
-    masts.reach = 5.0;
+    masts.reach = 6.0;
     let mut rides: Vec<flume::Ride> = Vec::new();
     let mut exits: Vec<flume::Exit> = Vec::new();
     let mut said = Vec::new();
@@ -783,7 +783,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             let who = 100 + n as u16;
             let (got, t) = flume::design(&ask, &claim, who, rng, 90);
             tried += t.tried;
-            if stuck.len() < 9 {
+            if stuck.len() < 14 {
                 stuck.extend(t.words.iter().cloned());
             }
             for q in 0..14 {
@@ -843,8 +843,8 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         for (at, _) in plan.iter() {
             r = min(r, dist2(q, *at) - 8.5);
         }
-        if min(r, 15.0) > best.0 {
-            best = (min(r, 15.0), q, rng.range(0.0, TAU));
+        if min(r, 21.0) > best.0 {
+            best = (min(r, 21.0), q, rng.range(0.0, TAU));
         }
     }
     let (pr, pc, pt) = best;
@@ -1074,6 +1074,56 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     slides::bridge(m, p, q, low + 0.12, 1.9, &lk, rng);
     busy.push((q, 2.5));
 
+    use crate::things::{self, Zone, THINGS};
+    let mut had = vec![0usize; THINGS.len()];
+    let kit = [strong[turn], strong[(turn + 2) % 7], strong[(turn + 4) % 7]];
+    // One thing of a zone that still has a turn left, big ones first.
+    let pick = |zone: Zone, had: &Vec<usize>, k: usize, all: usize, rng: &mut Rng| -> Option<usize> {
+        let mut can: Vec<usize> = (0..THINGS.len()).filter(|i| THINGS[*i].zone == zone && had[*i] < THINGS[*i].most).collect();
+        if can.is_empty() {
+            return None;
+        }
+        can.sort_by(|a, b| (THINGS[*b].r - 4.0 * had[*b] as f64).partial_cmp(&(THINGS[*a].r - 4.0 * had[*a] as f64)).unwrap());
+        // As the tries run on, the choice moves from the big to the small.
+        let n = can.len();
+        let from = (k * n / max(all as f64, 1.0) as usize).min(n - 1);
+        Some(can[(from + rng.below(5)).min(n - 1)])
+    };
+    // Is there air for it, all the way up?
+    let air_over = |q: V2, z: f64, r: f64, high: f64, c: &Claim| {
+        let mut h = min(r, 0.8) + 0.2;
+        while h < high {
+            if !c.free(p3(q.x, q.y, z + h), r + 0.25, 80) {
+                return false;
+            }
+            h += 1.2;
+        }
+        true
+    };
+    // The things that stand between the plants come first, the plants after.
+    for k in 0..900 {
+        let Some(i) = pick(Zone::Green, &had, k, 900, rng) else { break };
+        let th = &THINGS[i];
+        let (t, r) = (rng.range(0.0, TAU), rg * 1.1 * root(rng.unit()));
+        let q = p2(c2.x + r * cos(t), c2.y + r * sin(t));
+        let ground = |x: f64, y: f64| 0.28 + hill * smooth(limit(min(garden(x, y), -path(x, y)) / 7.0, 0.0, 1.0));
+        if garden(q.x, q.y) < th.r + 0.5 || -path(q.x, q.y) < th.r + 0.3 || busy.iter().any(|b| dist2(b.0, q) < b.1 + th.r) {
+            continue;
+        }
+        let e = th.r * 0.7;
+        let (mut lo, mut hi) = (ground(q.x, q.y), ground(q.x, q.y));
+        for (u, v) in [(e, 0.0), (-e, 0.0), (0.0, e), (0.0, -e)] {
+            lo = min(lo, ground(q.x + u, q.y + v));
+            hi = max(hi, ground(q.x + u, q.y + v));
+        }
+        if hi - lo > 0.55 || !air_over(q, lo, th.r * 0.8, th.high, &claim) {
+            continue;
+        }
+        things::put(m, th, p3(q.x, q.y, lerp(lo, hi, 0.4)), rng.range(0.0, TAU), &kit, rng);
+        claim.block(p3(q.x - e, q.y - e, lo), p3(q.x + e, q.y + e, lo + th.high), 86);
+        busy.push((q, th.r + 0.3));
+        had[i] += 1;
+    }
     // Rocks, palms and bushes, each where it has room.
     let mut plants = 0;
     let open = |x: f64, y: f64, z: f64, r: f64, c: &Claim| c.free(p3(x, y, z + 1.0), r, 80) && c.free(p3(x, y, z + 3.5), r, 80) && c.free(p3(x, y, z + 7.0), r, 80);
@@ -1096,6 +1146,9 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             continue;
         }
         let z = 0.28 + hill * smooth(limit(min(g, -w) / 7.0, 0.0, 1.0));
+        if busy.iter().any(|b| dist2(b.0, q) < b.1 + 0.2) {
+            continue;
+        }
         let kind = rng.below(10);
         if kind < 4 && min(g, -w) > 1.4 && open(q.x, q.y, z, 1.6, &claim) {
             slides::palm(m, q.x, q.y, z - 0.1, rng.range(5.0, 11.0), rng);
@@ -1184,6 +1237,66 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     }
     m.check("pool.watch", if unseen.is_empty() { 17.5 } else { 30.0 }, 18.0, true);
 
+    // What lies on the sand and what is afloat.
+    for k in 0..700 {
+        let Some(i) = pick(Zone::Beach, &had, k, 700, rng) else { break };
+        let th = &THINGS[i];
+        let t = rng.range(PI * 0.55, PI * 1.45);
+        let r = shore(t) + rng.range(th.r + 0.3, max(sand - th.r, th.r + 0.4));
+        let q = p2(c1.x + r * cos(t), c1.y + r * sin(t));
+        if lagoon(q.x, q.y) > -th.r - 0.2 || lagoon(q.x, q.y) < -sand + th.r || s.inside(q.x, q.y) < s.h.deep + 2.0 + th.r || busy.iter().any(|b| dist2(b.0, q) < b.1 + th.r + 0.4) || !air_over(q, low, th.r, th.high, &claim) {
+            continue;
+        }
+        things::put(m, th, p3(q.x, q.y, low), rng.range(0.0, TAU), &kit, rng);
+        busy.push((q, th.r + 0.7));
+        had[i] += 1;
+    }
+    let mut afloat: Vec<(V2, f64)> = busy.clone();
+    for k in 0..900 {
+        let Some(i) = pick(Zone::Float, &had, k, 900, rng) else { break };
+        let th = &THINGS[i];
+        let q = p2(rng.range(c1.x - r0 * 1.2, c1.x), rng.range(-r0 * 1.2, r0 * 1.2));
+        if lagoon(q.x, q.y) < th.r + 1.5 || afloat.iter().any(|b| dist2(b.0, q) < b.1 + th.r + 1.2) || !air_over(q, low, th.r, th.high, &claim) {
+            continue;
+        }
+        things::put(m, th, p3(q.x, q.y, low - 0.05), rng.range(0.0, TAU), &kit, rng);
+        afloat.push((q, th.r));
+        had[i] += 1;
+    }
+    // What hangs under the roof, each on its own line from an arch.
+    let mut hung: Vec<(V3, f64)> = Vec::new();
+    for k in 0..1200 {
+        let Some(i) = pick(Zone::Air, &had, k, 1200, rng) else { break };
+        let th = &THINGS[i];
+        let bay = -l2 + step * rng.below(bays + 1) as f64;
+        let q = p2(bay, rng.range(-0.7, 0.7) * a);
+        let roof = s.roof(q.x, q.y) - s.h.deep;
+        if roof < th.high + 12.0 || q.x > s.xb - th.r - 1.0 {
+            continue;
+        }
+        let z = rng.range(9.0, roof - th.high - 1.5);
+        let c = p3(q.x, q.y, z + th.high * 0.5);
+        if hung.iter().any(|h| len(sub(h.0, c)) < h.1 + th.r + 7.0) || !air_over(q, z - 1.0, th.r, th.high + 1.0, &claim) {
+            continue;
+        }
+        let mut line = z + th.high;
+        let mut open = true;
+        while line < roof && open {
+            open = claim.free(p3(q.x, q.y, line), 0.5, 80);
+            line += 1.0;
+        }
+        if !open {
+            continue;
+        }
+        things::put(m, th, p3(q.x, q.y, z), rng.range(0.0, TAU), &kit, rng);
+        for (u, v) in [(0.5, 0.0), (-0.25, 0.43), (-0.25, -0.43)] {
+            m.limb(Mat::Chrome, p3(q.x + u * th.r, q.y + v * th.r, z + th.high * 0.6), p3(q.x, q.y, z + th.high + 1.0), 0.012, 0.012, 4);
+        }
+        m.limb(Mat::Chrome, p3(q.x, q.y, z + th.high + 1.0), p3(q.x, q.y, roof), 0.014, 0.014, 4);
+        claim.block(p3(q.x - th.r, q.y - th.r, z), p3(q.x + th.r, q.y + th.r, z + th.high), 87);
+        hung.push((c, th.r));
+        had[i] += 1;
+    }
     // The beach: rows of beds that follow the shore, a way through every
     // twelve metres, a parasol here and there, palms between.
     let mut beds = 0;
@@ -1221,6 +1334,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         m.frame = f;
         things.push("a ship in the lagoon".to_string());
     }
+    let mut wet: Vec<(V2, f64)> = Vec::new();
     if has_play {
         let mut set: Vec<(V2, f64)> = play.feet.iter().map(|p| (*p, 0.7)).collect();
         let mut put = |r: f64, rng: &mut Rng| -> Option<V2> {
@@ -1267,6 +1381,22 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
                 harbour::jet(m, q, rng.range(0.0, TAU), deep(q), strong[i % 6], rng);
             }
         }
+        wet = set;
+    }
+    if has_play {
+        let mut set: Vec<(V2, f64)> = play.feet.iter().map(|p| (*p, 0.7)).collect();
+        set.extend(wet.iter().copied());
+        for k in 0..1500 {
+            let Some(i) = pick(Zone::Splash, &had, k, 1500, rng) else { break };
+            let th = &THINGS[i];
+            let q = p2(pc.x + rng.range(-pr, pr) * 1.1, pc.y + rng.range(-pr, pr) * 1.1);
+            if play.at(q.x, q.y) < th.r + 0.6 || set.iter().any(|b| dist2(b.0, q) < b.1 + th.r + 0.9) || !air_over(q, 0.0, th.r, th.high, &claim) {
+                continue;
+            }
+            things::put(m, th, p3(q.x, q.y, -0.03), rng.range(0.0, TAU), &kit, rng);
+            set.push((q, th.r));
+            had[i] += 1;
+        }
     }
     // The wide deck: green beds, huts, tables and seats, with room to walk
     // between them all.
@@ -1307,6 +1437,25 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
                 m.table(q.x + d * cos(t) - 0.4, q.y + d * sin(t) - 0.4, 0.0, 0.8, 0.8, 4);
             }
         }
+    }
+    // And everything else a day at the water needs, down to the bins, with
+    // 1.6 m left round each to walk past.
+    for k in 0..5200 {
+        let Some(i) = pick(Zone::Deck, &had, k, 5200, rng) else { break };
+        let th = &THINGS[i];
+        let q = p2(rng.range(-l2 - a, l2 + 8.0), rng.range(-a, a));
+        let free = min(min(-garden(q.x, q.y) - 1.4 - river_w, -lagoon(q.x, q.y) - rings), min(s.inside(q.x, q.y) - s.h.deep - 1.5, min(-landing(q.x, q.y), -played(q.x, q.y)))) - 1.8;
+        if free < th.r || outs.iter().any(|o| dist2(o.0, q) < th.r + 4.0) || (q.y < -a * 0.8 && abs(q.x) < wide / 2.0 + 2.0 && s.inside(q.x, q.y) < 9.0 + th.r) {
+            continue;
+        }
+        if set.iter().any(|b| dist2(b.0, q) < b.1 + th.r + 1.6) || plan.iter().any(|t| dist2(t.0, q) < th.r + 8.0) || !air_over(q, 0.0, th.r + 0.2, max(th.high, 2.4), &claim) {
+            continue;
+        }
+        // Its face to the water.
+        let head = angle(c1.y - q.y, c1.x - q.x) + PI * 0.5;
+        things::put(m, th, p3(q.x, q.y, 0.0), head + rng.range(-0.3, 0.3), &kit, rng);
+        set.push((q, th.r));
+        had[i] += 1;
     }
     // The way in: a roof like a wave on six posts, over the street doors.
     m.el(Kind::Roof, "wave roof over the entrance");
@@ -1402,6 +1551,9 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         let t = angle(c2.y - pc.y, c2.x - pc.x) + PI;
         stand(m, "Play", p2(pc.x + (pr + 1.2) * cos(t), pc.y + (pr + 1.2) * sin(t)), pc);
     }
+    let kindsof = had.iter().filter(|h| **h > 0).count();
+    m.fact("Things", format!("{} things of {} kinds out of {}; not here for want of room: {}", had.iter().sum::<usize>(), kindsof, THINGS.len(),
+        THINGS.iter().zip(had.iter()).filter(|(_, h)| **h == 0).map(|(t, _)| t.name).collect::<Vec<_>>().join(", ")));
     m.fact("On the deck", format!("{} huts, {} green beds", huts, green));
     m.focus = Some([-l2 - a - 4.0, -a - band - 4.0, 0.0, l2 + a + 4.0, a + 4.0, f + 1.0]);
     f + 1.0

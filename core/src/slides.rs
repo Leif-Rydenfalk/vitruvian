@@ -1603,10 +1603,24 @@ pub fn sun_bed(m: &mut Model, x: f64, y: f64, z: f64, turn: f64, rng: &mut Rng) 
         m.limb(Mat::Chrome, q(u, v, 0.0), q(u, v, 0.34), 0.016, 0.016, 5);
     }
     let back = l * rng.range(0.3, 0.4);
-    m.quad(sling, q(0.0, 0.0, 0.36), q(w, 0.0, 0.36), q(w, l - back, 0.36), q(0.0, l - back, 0.36));
+    let pad = |m: &mut Model, mat: Mat, a: V3, b: V3, t: f64, in_: f64| {
+        // A cushion between two ends, with a thickness and a face all round.
+        let d = unit(sub(b, a));
+        let up = p3(-d.x * d.z / max(root(1.0 - d.z * d.z), 0.05), -d.y * d.z / max(root(1.0 - d.z * d.z), 0.05), root(1.0 - d.z * d.z));
+        let e = p3(c, s, 0.0);
+        let at = |p: V3, u: f64, h: f64| add(add(p, mul(e, u)), mul(up, h));
+        let row = |p: V3, k: f64| vec![at(p, in_, 0.0), at(p, in_, t * k), at(p, in_ + 0.04, t), at(p, w - in_ - 0.04, t), at(p, w - in_, t * k), at(p, w - in_, 0.0)];
+        m.grid(mat, &vec![row(a, 0.5), row(add(a, mul(d, 0.05)), 0.7), row(add(b, mul(d, -0.05)), 0.7), row(b, 0.5)], false, 0);
+        m.quad(mat, at(a, in_, 0.0), at(a, w - in_, 0.0), at(a, w - in_, t), at(a, in_, t));
+        m.quad(mat, at(b, w - in_, 0.0), at(b, in_, 0.0), at(b, in_, t), at(b, w - in_, t));
+    };
+    for u in [0.0, w] {
+        m.limb(Mat::Oak, q(u, 0.0, 0.33), q(u, l, 0.33), 0.028, 0.028, 5);
+    }
+    pad(m, sling, q(0.0, 0.0, 0.36), q(0.0, l - back, 0.36), 0.075, 0.03);
     let hi = 0.36 + sin(lean) * back;
     let dy = cos(lean) * back;
-    m.quad(sling, q(0.0, l - back, 0.36), q(w, l - back, 0.36), q(w, l - back + dy, hi), q(0.0, l - back + dy, hi));
+    pad(m, sling, q(0.0, l - back, 0.36), q(0.0, l - back + dy, hi), 0.075, 0.03);
     m.frame = f;
 }
 
@@ -1620,8 +1634,19 @@ pub fn shade(m: &mut Model, x: f64, y: f64, z: f64, rng: &mut Rng) {
     let n = 6 + rng.below(4);
     for i in 0..n {
         let (a, b) = (i as f64 / n as f64 * TAU, (i + 1) as f64 / n as f64 * TAU);
-        m.tri(cloth, p3(x, y, z + h), p3(x + r * cos(a), y + r * sin(a), z + h - 0.4), p3(x + r * cos(b), y + r * sin(b), z + h - 0.4));
+        let other = if cloth == Mat::Thatch || i % 2 == 0 { cloth } else { Mat::Linen };
+        let at = |t: f64, k: f64, d: f64| p3(x + r * k * cos(t), y + r * k * sin(t), z + h - d);
+        let c = (a + b) * 0.5;
+        m.grid(other, &vec![
+            vec![at(a, 0.0, 0.0), at(a, 0.0, 0.0), at(a, 0.0, 0.0)],
+            vec![at(a, 0.55, 0.16), at(c, 0.53, 0.18), at(b, 0.55, 0.16)],
+            vec![at(a, 1.0, 0.42), at(c, 0.95, 0.44), at(b, 1.0, 0.42)],
+            vec![at(a, 1.01, 0.62), at(c, 0.96, 0.66), at(b, 1.01, 0.62)],
+        ], false, 0);
+        m.limb(Mat::Oak, p3(x, y, z + h - 0.03), at(a, 1.0, 0.45), 0.012, 0.010, 4);
     }
+    m.lathe(Mat::Oak, x, y, &[(0.05, z + h - 0.02), (0.06, z + h + 0.05), (0.0, z + h + 0.12)], 8, 0.0, TAU, 1);
+    m.drum(Mat::Limestone, x, y, 0.26, z, z + 0.07, 14);
 }
 
 /// A lamp on a mast, for an evening in the park and a hall at night.
