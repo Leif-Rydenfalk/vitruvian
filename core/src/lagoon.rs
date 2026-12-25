@@ -345,10 +345,10 @@ fn shell(m: &mut Model, s: &Hall, floor: &dyn Fn(f64, f64) -> f64, rng: &mut Rng
     // height, from the horizon to the crown. Some are left clear.
     let sky: [Mat; 4] = [
         [Mat::ShellWhite, Mat::Aqua, Mat::Aqua, Mat::Lagoon],
-        [Mat::Citrus, Mat::Coral, Mat::Violet, Mat::Lagoon],
+        [Mat::ShellWhite, Mat::ShellWhite, Mat::Aqua, Mat::Lagoon],
         [Mat::Glass, Mat::Glass, Mat::Glass, Mat::Glass],
         [Mat::Aqua, Mat::Aqua, Mat::Lagoon, Mat::SignBlue],
-        [Mat::Citrus, Mat::ShellWhite, Mat::Aqua, Mat::Lagoon],
+        [Mat::Glass, Mat::ShellWhite, Mat::Aqua, Mat::SignBlue],
     ][rng.below(5)];
     let hue = [Mat::Aqua, Mat::Lagoon, Mat::Citrus, Mat::Lime, Mat::Coral][rng.below(5)];
     let (ta, tb) = (rng.range(0.24, 0.31) * PI, rng.range(0.69, 0.76) * PI);
@@ -900,9 +900,10 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
                     break;
                 }
             }
+            let dry = |q: V2| land(q, 0.0);
             let ask = flume::Ask {
                 family: kinds[*i], from: *p, head: *head + rng.range(-0.35, 0.35), ground: 0.0, room: 900.0, hold: *hold,
-                walls: Some((l2 + a - 7.0, a - 6.0)), aim: Some(aim), lanes: 0, docks: docks.clone(),
+                walls: Some((l2 + a - 7.0, a - 6.0)), aim: Some(aim), lanes: 0, docks: docks.clone(), land: Some(&dry),
             };
             let who = 100 + n as u16;
             let (got, t) = flume::design(&ask, &claim, who, rng, 90);

@@ -599,7 +599,9 @@ impl<'a> Course<'a> {
                 if i > 60 && x > big.r0 * 0.97 {
                     return false;
                 }
-                if x < max(1.25, self.k.rad * 1.5) {
+                // The drain of a bowl for rafts is some four metres across: a
+                // light rider who is slow by then still gets there.
+                if x < max(2.0, self.k.rad * 2.4) {
                     out = true;
                     break;
                 }
@@ -996,7 +998,7 @@ pub fn build(m: &mut Model, b: &Big, line: &Vec<V3>, rad: f64, lk: &Look, claim:
         // The dish, left open where the flume comes in and where it goes out.
         let (nr, na) = (11, 56);
         area = PI * b.r0 * b.r0 * 1.15;
-        let hole = max(1.15, rad * 1.4);
+        let hole = max(1.7, rad * 2.1);
         let taken = |p: V3| line.iter().enumerate().any(|(i, q)| {
             (i + 12 > b.from && i < b.from || i > b.to && i < b.to + 14) && dist2(p2(q.x, q.y), p2(p.x, p.y)) < rad + 0.35 && p.z > q.z - 0.1 && p.z < q.z + 2.0 * rad + 0.5
         });

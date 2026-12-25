@@ -1456,7 +1456,7 @@ impl MaxAt for f64 {
 // ====================================================================
 
 /// What a park asks of this file for one ride.
-pub struct Ask {
+pub struct Ask<'a> {
     pub family: Family,
     /// The lip of the start tub, in world co-ordinates.
     pub from: V3,
@@ -1476,6 +1476,8 @@ pub struct Ask {
     pub lanes: usize,
     /// Slides that stand already and have room beside them at the end.
     pub docks: Vec<weave::Dock>,
+    /// Whether the landing may stand on a place, if somebody minds.
+    pub land: Option<&'a dyn Fn(V2) -> bool>,
 }
 
 /// A ride: the line, what the riders do on it, and what it needs.
@@ -1532,9 +1534,13 @@ impl Ride {
     }
     /// The rectangle in plan the landing needs kept clear.
     pub fn room(&self) -> [f64; 4] {
-        let k = kindly(self.kind);
-        let e = self.end();
-        let a = self.out();
+        room_for(self.kind, self.end(), self.out())
+    }
+}
+
+/// The same for a line that ends at `e` and points along `a`.
+fn room_for(kind: Family, e: V3, a: f64) -> [f64; 4] {
+        let k = kindly(kind);
         let (deep, long) = k.splash();
         let _ = deep;
         let reach = match k.ending {
@@ -1544,7 +1550,6 @@ impl Ride {
         let w = k.wide() * 1.6 + 3.2;
         let far = p2(e.x + cos(a) * reach, e.y + sin(a) * reach);
         [min(e.x, far.x) - w, min(e.y, far.y) - w, max(e.x, far.x) + w, max(e.y, far.y) + w]
-    }
 }
 
 /// Litres a second the ride takes, over all its lanes.
@@ -1763,6 +1768,15 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
             }
         }
         claim.dock.set(false);
+        if let (Some(dry), 0) = (ask.land, clash) {
+            // The pool at its end has to lie on open deck, all four corners.
+            if !(threads && list[go].dock.is_some()) {
+                let b = room_for(ask.family, at[at.len() - 1], angle(at[at.len() - 1].y - at[at.len() - 3].y, at[at.len() - 1].x - at[at.len() - 3].x));
+                if ![p2(b[0], b[1]), p2(b[2], b[1]), p2(b[2], b[3]), p2(b[0], b[3])].iter().all(|c| dry(*c)) {
+                    clash = 2;
+                }
+            }
+        }
         if clash == 0 {
             // And clear of itself. Points far apart along the line may not
             // come within two envelopes of each other. Every second point is
@@ -3540,7 +3554,7 @@ pub fn site(m: &mut Model, size: f64, platforms: usize, rng: &mut Rng) -> f64 {
             hold,
             walls: None,
             aim: None,
-            lanes: 0, docks: Vec::new(),
+            lanes: 0, docks: Vec::new(), land: None,
         };
         let (got, t) = design(&ask, &claim, 10 + n as u16, rng, 55);
         tried += t.tried;
@@ -4013,7 +4027,7 @@ mod tests {
             hold: 7.0,
             walls: None,
             aim: None,
-            lanes: 0, docks: Vec::new(),
+            lanes: 0, docks: Vec::new(), land: None,
         };
         let (got, t) = design(&ask, &claim, 11, &mut rng, 60);
         (got, t)
