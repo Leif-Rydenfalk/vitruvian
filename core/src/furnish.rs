@@ -2365,27 +2365,37 @@ fn lights(m: &mut Model, name: &str, room: &Room, f: &Feel, s: &decor::Scheme, p
     // has no crown of candles, unless it has no wall to put a torch on.
     let torches = olden(room.look) && s.use_ == decor::SERVICE && room.h > 2.4 && p.can(m, 2)
         && (0..4).any(|q| !room.out[q] && decor::spans(room, q, 0.3).iter().any(|(a, b)| b - a >= 2.6));
+    let mut hung: Vec<V2> = Vec::new();
     for i in 0..if torches { 0 } else { nx } {
         for j in 0..ny {
             let x = lerp(r[0] + rw / (nx as f64 * 2.0), r[2] - rw / (nx as f64 * 2.0), if nx == 1 { 0.5 } else { i as f64 / (nx - 1) as f64 });
             let y = lerp(r[1] + rd / (ny as f64 * 2.0), r[3] - rd / (ny as f64 * 2.0), if ny == 1 { 0.5 } else { j as f64 / (ny - 1) as f64 });
             // A crown of candles hangs low. In an old room it moves to the
-            // nearest place that is not over a bed, a hearth or a rack, and
-            // stays in the middle where there is none.
-            let over = |x: f64, y: f64| room.solid.iter().any(|q| hits(q, &[x - 0.5, y - 0.5, x + 0.5, y + 0.5]));
+            // nearest place clear of the bed, the hearth and the racks, which
+            // stand against the walls, and of the crown before it. It stays
+            // where it was if there is none. Over a table it is welcome.
+            let ring = limit(room.h * 0.22, 0.4, 0.8);
+            let tall = |q: &[f64; 4]| q[0] < r[0] + 0.15 || q[1] < r[1] + 0.15 || q[2] > r[2] - 0.15 || q[3] > r[3] - 0.15;
+            let over = |x: f64, y: f64| {
+                // A hearth stone and its logs reach 0.35 m before the fireplace.
+                let g = ring + 0.4;
+                hung.iter().any(|q| dist2(*q, p2(x, y)) < ring * 2.0 + 0.2) || room.solid.iter().any(|q| tall(q) && hits(q, &[x - g, y - g, x + g, y + g]))
+            };
             let (mut x, mut y) = (x, y);
             if olden(room.look) && over(x, y) {
-                'seek: for k in 1..9 {
-                    for a in 0..8 {
-                        let a = a as f64 / 8.0 * TAU;
-                        let (u, v) = (x + 0.3 * k as f64 * cos(a), y + 0.3 * k as f64 * sin(a));
-                        if u > r[0] + 0.6 && u < r[2] - 0.6 && v > r[1] + 0.6 && v < r[3] - 0.6 && !over(u, v) {
+                let e = ring + 0.15;
+                'seek: for k in 1..11 {
+                    for a in 0..12 {
+                        let a = a as f64 / 12.0 * TAU;
+                        let (u, v) = (x + 0.25 * k as f64 * cos(a), y + 0.25 * k as f64 * sin(a));
+                        if u > r[0] + e && u < r[2] - e && v > r[1] + e && v < r[3] - e && !over(u, v) {
                             (x, y) = (u, v);
                             break 'seek;
                         }
                     }
                 }
             }
+            hung.push(p2(x, y));
             if s.rich > 0.45 && classical(room.look) && room.ceiled && room.h < 3.95 {
                 decor::rose(m, x, y, room.z + room.h, limit(min(rw, rd) * 0.1, 0.2, 0.46), s.trim);
             }
