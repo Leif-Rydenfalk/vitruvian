@@ -1,10 +1,11 @@
 # Pictures drawn on every push to a parti branch. See shots.mjs.
-g1|kind=grown&seed=1&parts=villa*5:3,bridge*4:2,tower*5:30,castle*8:5|0.62|0.3
-g3|kind=grown-palace&seed=4|0.55|0.3
-g7|kind=grown&seed=12|0.62|0.3
-g8|kind=grown&seed=20|0.62|0.3
-g9|kind=grown&seed=21|0.62|0.3
-r2|kind=grown-palace&seed=3|0|0|0|library
-r3|kind=grown&seed=4|0|0|0|living room
-r5|kind=grown&seed=8|0|0|0|studio
-r6|kind=grown-steps&seed=5|0|0|0|gallery
+t1|kind=skyscraper&seed=1&floors=78&width=56|0.62|0.22
+t2|kind=skyscraper&seed=4&floors=96&width=60|0.62|0.22
+t3|kind=skyscraper&seed=10&floors=48&width=46|0.60|0.25
+t4|kind=skyscraper-known&floors=1|0.62|0.22
+t5|kind=skyscraper-known&floors=4|0.62|0.22
+t6|kind=skyscraper-cluster&seed=3&floors=70&width=48|0.66|0.26
+t7|kind=skyscraper&seed=3&floors=24&width=20|0.55|0.28
+t8|kind=skyscraper&seed=17&floors=44&width=48|0.58|0.26
+r1|kind=skyscraper&seed=1&floors=78&width=56|0|0|0|living room
+r2|kind=skyscraper&seed=1&floors=78&width=56|0|0|0|lobby

@@ -1,5 +1,6 @@
 //! Everything that can be asked for, and the way from a request to a model.
 
+use crate::skyline;
 use crate::arcology;
 use crate::audit::audit;
 use crate::bones;
@@ -193,6 +194,9 @@ entries! {
     "composed" "Composed quarter" "Composed" "Any parts together, each on a lot of its own" NO, ("Lots", 2, 30, 12), "";
     "metropolis" "Metropolis" "Settlements" "A whole city by a river" ("Tallest, m", 160, 800, 420), ("Across, m", 2000, 8000, 4000), "";
     "real-city" "Real city" "Settlements" "Stockholm, Umea, Paris, Barcelona, Amsterdam, New York, each from its own planning rules" ("Storeys at most", 3, 40, 24), ("Across, m", 240, 900, 470), "";
+    "skyscraper" "Shenzhen skyscraper" "Towers" "Plan, curve, twist, skin, crown and podium, all from rules" ("Storeys", 20, 128, 72), ("Width", 34, 80, 52), "";
+    "skyscraper-cluster" "Skyscraper cluster" "Towers" "Two to five towers on one podium, joined by sky bridges" ("Storeys", 20, 110, 60), ("Width", 30, 70, 46), "";
+    "skyscraper-known" "Towers that stand" "Towers" "Beijing, Shanghai, Shenzhen and Guangzhou, from published figures" ("Which", 1, 6, 1), NO, "";
 }
 
 pub struct Spec {
@@ -888,6 +892,9 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
             let (t, _) = city::build(m, &city::Asks { x: wide, y: wide * 0.8, high: fl, old: 0.42, flyover: true, keep: 0.0 }, rng);
             t
         }
+        "skyscraper" => skyline::build(m, fl, wide / 2.0, spec.seed),
+        "skyscraper-cluster" => skyline::build_cluster(m, fl, wide / 2.0, spec.seed),
+        "skyscraper-known" => skyline::build_known(m, if fl > 0 { fl - 1 } else { 0 }),
         "real-city" => crate::real::build(m, &spec.moves, &spec.parts, wide, fl, rng),
         _ if e.group == "Towers" => {
             business = true;
@@ -1146,7 +1153,7 @@ fn structure(m: &mut Model, e: &Entry) {
         || ["hall-house", "burgess-house", "byre-house", "domus", "siheyuan"].contains(&e.id);
     let light = !m.cast && e.group == "Houses" || e.id == "terrace" || e.id == "pavilion";
     let trade = if old { bones::Trade::Old } else if light { bones::Trade::Light } else { bones::Trade::Frame };
-    let alone = ["Houses", "Homes", "Work and public", "Towers", "Grown"].contains(&e.group) && e.id != "estate" && e.id != "tower-joined" && e.id != "city-lot";
+    let alone = ["Houses", "Homes", "Work and public", "Towers", "Grown"].contains(&e.group) && e.id != "estate" && e.id != "tower-joined" && e.id != "city-lot" && e.id != "skyscraper-cluster";
     // A room without the building round it, and places off the Earth, have no
     // structure to follow.
     if e.group == "Interiors" || e.group == "Space" || e.id == "room-merge" {

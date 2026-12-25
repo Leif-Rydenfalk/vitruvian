@@ -62,6 +62,7 @@ mod shell;
 mod site;
 mod space;
 mod tower;
+mod skyline;
 
 const HELP: &str = "vitruvian list
 vitruvian rules
