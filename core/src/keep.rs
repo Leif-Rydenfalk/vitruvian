@@ -3816,7 +3816,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                         curtain(m, &roofed, e.flat(cut + 6.4, -1.2), b, t - 0.6, t, t + 0.3, 1.4, false, rng);
                         let f = m.frame;
                         m.frame = turned(f, 0.0, 0.0, 0.0, 1.0, 0.0);
-                        let flat = Land { site: 0, base: t, rho: vec![1.0e6; 8], rise: 0.0, tilt: 0.0, deep: 1.0, road: Vec::new(), seed };
+                        let flat = Land { site: 0, base: t, rho: vec![1.0e6; 8], rise: 0.0, tilt: 0.0, deep: 1.0, road: Vec::new(), seed, steps: std::cell::RefCell::new(Vec::new()) };
                         gatehouse(m, k, &flat, p2(x - 6.4, q[1] + 1.2), p2(x + 6.4, q[1] + 1.2), t + 4.0, rng);
                         m.frame = f;
                         m.el(Kind::Stair, "ward stair");
