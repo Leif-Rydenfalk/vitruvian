@@ -1,0 +1,3019 @@
+//! A castle grown in building periods, on the ground it stands on.
+//!
+//! Nothing here starts from a square. The site comes first: a spur, an
+//! island, a river bend, a cliff, a knoll, a marsh or level ground inside a
+//! moat. The site gives a crown of buildable rock, and the crown gives the
+//! outline of the wards, which is a ring of five to eleven unequal sides, not
+//! a rectangle.
+//!
+//! On that ground a castle grows. It begins as one tower of the first period.
+//! Later periods add a ring wall, towers along it, a gate, a hall range,
+//! a chapel, lodgings, galleries and, at the end, either bastions or a
+//! romantic rebuilding. Every period carries its own stone, its own windows,
+//! its own roofs and its own crown, so the walls show the seams where one
+//! period meets the next.
+//!
+//! The way of working is the villa's: a plan is grown from an idea, many
+//! plans are drawn and scored against laws, needs, tests and wishes, and the
+//! best one is raised to three dimensions. A room here may have any four
+//! corners, because the ranges follow the ring and the ring follows the rock.
+
+use crate::furnish::{furnish, furniture, Look, Room};
+use crate::grammar::{Grammar, Move};
+use crate::kit::*;
+use crate::layout::Zone;
+use crate::math::*;
+use crate::model::*;
+use crate::rules;
+
+// ------------------------------------------------------------- the grammar
+
+const SITES: &[Move] = &[
+    ("hill-spur", "A spur of hill above the valley", 1), ("lake-isle", "An island in a lake", 1),
+    ("river-bend", "Inside a river bend", 0), ("sea-cliff", "A cliff above the sea", 2),
+    ("plain-moat", "Level ground inside a moat", 0), ("rock-knoll", "A knoll of bare rock", 1),
+    ("marsh-island", "Dry ground in a marsh", 0), ("mountain-shoulder", "A shoulder above a pass", 2),
+];
+const FIRSTS: &[Move] = &[
+    ("motte", "A motte with a timber tower", 1), ("shell-keep", "A shell keep on the motte", 1),
+    ("square-keep", "A square keep", 0), ("round-keep", "A round keep", 1),
+    ("tower-house", "A Rhine tower house", 0), ("stone-hall", "A stone hall block", 0),
+    ("rock-tower", "A tower cut into the rock", 1),
+];
+const GROWTHS: &[Move] = &[
+    ("norman-gothic", "Norman, then Gothic", 0), ("concentric", "Grown concentric", 1),
+    ("loire", "Grown into a Loire chateau", 1), ("alcazar", "Grown into a Moorish alcazar", 1),
+    ("teutonic", "Grown into a brick order house", 1), ("tenshu", "Grown into a keep on stone bases", 2),
+    ("water-castle", "Grown into a water castle", 1), ("star-fort", "Girdled with bastions", 2),
+    ("romantic", "Rebuilt in the romantic century", 2), ("ruin-raised", "A ruin taken up again", 1),
+    ("rhine-toll", "A Rhine toll castle", 1), ("palace-ward", "Turned into a palace round its ward", 0),
+];
+const WARDS: &[Move] = &[
+    ("well-stables", "Well, stables and smithy", 0), ("kitchen-court", "Kitchen court and bakehouse", 0),
+    ("garden-ward", "A walled garden in the ward", 0), ("chapel-ward", "A chapel of its own", 0),
+    ("village-ward", "Houses in the outer ward", 1), ("tilt-yard", "A tilt yard and a mews", 1),
+];
+const GATES: &[Move] = &[
+    ("twin-gate", "Twin-tower gatehouse", 0), ("barbican", "Gatehouse with a barbican", 1),
+    ("bent-gate", "A bent entrance", 1), ("gate-tower", "One gate tower", 0),
+    ("drawbridge", "Drawbridge over the ditch", 0), ("ramp-gate", "A long ramp to the gate", 1),
+];
+const CROWNS: &[Move] = &[
+    ("crenels", "Battlements and arrow loops", 0), ("machicolated", "Machicolations on corbels", 1),
+    ("hoardings", "Timber hoardings", 1), ("cone-roofs", "Tall cone roofs", 1),
+    ("steep-slate", "Steep slate and dormers", 1), ("swept-tiles", "Swept tile roofs", 1),
+    ("stepped-gables", "Stepped brick gables", 0), ("terrace-walk", "Balustraded terraces", 1),
+];
+const STONES: &[Move] = &[
+    ("grey-ashlar", "Grey stone and slate", 0), ("honey-ashlar", "Honey limestone and clay tile", 0),
+    ("white-render", "White walls and slate", 0), ("red-brick", "Red brick", 0),
+    ("dark-granite", "Granite and slate", 0), ("ochre-earth", "Ochre walls and clay tile", 0),
+    ("white-plaster", "White plaster and grey tile", 0), ("pale-tufa", "Pale tufa and slate", 0),
+    ("rough-rubble", "Rough rubble and thatchless slate", 0), ("red-sandstone", "Red sandstone", 0),
+];
+const DEPTHS: &[Move] = &[
+    ("wall-chambers", "Rooms in the thickness of the wall", 0), ("mural-ways", "Passages through the walls", 1),
+    ("secret-stair", "A hidden stair", 1), ("library-tower", "A tower of books", 0),
+    ("undercrofts", "Deep vaulted undercrofts", 0), ("gallery-court", "A gallery round the ward", 1),
+    ("throne-range", "A throne room in state", 1), ("dungeon-pit", "Dungeons under the tower", 0),
+];
+const USES: &[Move] = &[
+    ("lordly", "Held by its lord", 0), ("princely", "A prince's seat", 0),
+    ("monastic", "Part castle, part monastery", 1), ("lived-in", "Lived in today", 0),
+    ("garrison", "A garrison fortress", 0),
+];
+
+pub const SITE: usize = 0;
+pub const FIRST: usize = 1;
+pub const GROWTH: usize = 2;
+pub const WARD: usize = 3;
+pub const GATE: usize = 4;
+pub const CROWN: usize = 5;
+pub const STONE: usize = 6;
+pub const DEPTH: usize = 7;
+pub const USE: usize = 8;
+
+pub const GRAMMAR: Grammar = Grammar {
+    id: "castle-grown",
+    name: "Castle grown in periods",
+    families: &[
+        ("Site", SITES), ("First tower", FIRSTS), ("How it grew", GROWTHS), ("Ward", WARDS),
+        ("Gate", GATES), ("Crown", CROWNS), ("Stone", STONES), ("Inside", DEPTHS), ("Held by", USES),
+    ],
+};
+
+/// Which moves belong together. A castle that grew into a brick order house
+/// is not built of white marble, and a tenshu has no Gothic battlements.
+fn fit(p: &Vec<usize>) -> f64 {
+    let mut s = 0.0;
+    match (p[GROWTH], p[STONE]) {
+        (4, 3) => s += 3.0,
+        (4, _) => s -= 2.0,
+        (3, 5) | (3, 6) => s += 2.0,
+        (5, 6) | (5, 2) => s += 2.0,
+        (5, _) => s -= 1.5,
+        (2, 1) | (2, 7) => s += 2.0,
+        _ => {}
+    }
+    match (p[GROWTH], p[CROWN]) {
+        (5, 5) => s += 3.0,
+        (5, _) => s -= 2.5,
+        (2, 4) | (9, 4) | (8, 4) => s += 2.0,
+        (4, 6) => s += 2.0,
+        (7, 7) => s += 1.5,
+        (0, 0) | (0, 1) => s += 1.0,
+        _ => {}
+    }
+    // A water castle wants water, a rock castle wants rock.
+    match (p[GROWTH], p[SITE]) {
+        (6, 1) | (6, 2) | (6, 4) | (6, 6) => s += 2.5,
+        (6, _) => s -= 2.0,
+        (10, 0) | (10, 5) | (10, 2) => s += 2.0,
+        (7, 4) | (7, 6) => s += 1.5,
+        _ => {}
+    }
+    if p[FIRST] == 0 || p[FIRST] == 1 {
+        // A motte needs ground to heap it on.
+        s += if p[SITE] == 4 || p[SITE] == 6 || p[SITE] == 2 { 1.5 } else { -1.5 };
+    }
+    if p[FIRST] == 6 && (p[SITE] == 3 || p[SITE] == 5 || p[SITE] == 7 || p[SITE] == 0) {
+        s += 1.5;
+    }
+    s
+}
+
+// --------------------------------------------------------------- the rules
+
+/// What a rule does to a plan.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Force {
+    /// A plan that breaks it is thrown away.
+    Law,
+    /// The plan is drawn so that it holds.
+    Need,
+    /// Whether somebody would want it, reported on the building.
+    Test,
+    /// It gives points.
+    Wish,
+}
+
+/// The rules of a castle, in the order in which they are asked.
+pub const RULES: &[(&str, Force, f64, &str)] = &[
+    ("Towers stand no further apart than a bow shot, so that the wall between two of them is swept from both", Force::Need, 0.0,
+        "Vitruvius I.5.4 (Morgan, Perseus): towers at intervals of not more than a bowshot apart; 40 to 60 m is given for late 13th century work by historyrise.com, and the 45 m used here is ours"),
+    ("Towers are round or many-sided, because rams pound the angles of a square one to pieces", Force::Wish, 3.0, "Vitruvius I.5.4 (Gwilt, Lexundria)"),
+    ("The wall walk runs unbroken from tower to tower, round the whole enceinte", Force::Need, 0.0,
+        "Convention: medieval practice. Vitruvius I.5.4 asks for the opposite, a gap at each tower bridged by loose planks that can be thrown down"),
+    ("No two rooms on one storey share floor", Force::Law, 0.0, "Geometry"),
+    ("Every room is reached from the ward through doors and stairs", Force::Law, 0.0, "IBC 2021 1003, 1016, as the rule exit.connected states it"),
+    ("A ward is wide enough to stand and work in", Force::Law, 0.0, "Ours: 7 m clear between the ranges of a ward"),
+    ("Each ward lies wholly inside the one outside it", Force::Law, 0.0, "Geometry"),
+    ("The gate lies where the road can reach it, with open ground before it", Force::Law, 0.0, "Ours: a gate that no road reaches is not a gate"),
+    ("The great hall is entered at its low end through a screens passage, with the dais at the high end, and buttery, pantry and kitchen beyond the passage", Force::Need, 0.0,
+        "Wikipedia, Great hall, and the house tours of Great Dixter and Penshurst Place: three service doorways off the passage, hidden by the carved screen"),
+    ("The chapel stands with its altar at the east end", Force::Need, 0.0, "Convention of Latin church building; no survey was read"),
+    ("A well or a cistern stands within the innermost ward", Force::Test, 6.0, "Convention: a besieged garrison drinks"),
+    ("Garderobes hang on the outer face of the wall, over the ditch", Force::Need, 0.0, "Convention; no survey was read"),
+    ("A spiral stair climbs clockwise", Force::Need, 0.0, "Convention, commonly explained by the swordsman's right arm; the explanation is disputed and no survey was read"),
+    ("A postern leads out of the castle away from the gate", Force::Test, 5.0, "Convention"),
+    ("Arrow loops in the lower storeys, windows above, where the wall is out of reach", Force::Need, 0.0, "Convention"),
+    ("Machicolations, where the period knows them, hang over the gate and the great tower", Force::Need, 0.0, "Convention; corbelled parapets appear in the 13th century"),
+    ("Bastions, where they are built, put their shoulders at two sevenths of the exterior side and their flanks at 100 degrees to the curtain", Force::Need, 0.0,
+        "Encyclopaedia Britannica, 7th edition 1842, article Fortification, as reproduced at jimclifford.ca: ideal exterior side about 360 yards, shoulder at two sevenths, flanks at 100 degrees, and no line of defence longer than musket range; the scaling to a smaller castle is ours"),
+    ("Stone bases of a tiered keep rise in the concave fan curve", Force::Need, 0.0,
+        "JAANUS, ogi-no-kobai: the concave pitch of an ishigaki, named after the curve at the top of a folding fan, credited to Kato Kiyomasa"),
+    ("Every storey of every building is reached by a stair", Force::Law, 0.0, "Ours"),
+    ("Nothing is more than 60 m of walking from the nearest stair", Force::Test, 5.0, "Ours"),
+    ("A castle made fit to live in has a kitchen, a bathroom, a living room, warmth and two ways out", Force::Test, 6.0,
+        "IPMC 2024 404.4.3 for the bathroom and IBC 2021 1006 for two ways out; applied only when the castle is stated to be lived in"),
+    ("The ranges hold a ward of open ground between them", Force::Wish, 4.0, "Alexander, A Pattern Language, 106"),
+    ("The great tower is the tallest thing on the rock", Force::Wish, 4.0, "Convention"),
+    ("The wall follows the edge of the buildable ground", Force::Wish, 5.0, "Convention: a wall built short of the edge gives the besieger a ledge"),
+    ("Rooms where people live look into the ward as well as out", Force::Wish, 3.0, "Alexander, A Pattern Language, 159"),
+];
+
+// ---------------------------------------------------------------- the site
+
+/// A patch of level ground cut in the rock.
+#[derive(Clone)]
+struct Pad {
+    ring: Vec<V2>,
+    z: f64,
+}
+
+/// The ground a castle stands on.
+#[derive(Clone)]
+pub struct Land {
+    seed: u64,
+    kind: usize,
+    pads: Vec<Pad>,
+    /// Surface of still water, or far below everything for dry ground.
+    wet: f64,
+    /// How large a piece of ground is drawn.
+    half: f64,
+    /// How high the crown of the rock stands above the water or the plain.
+    crest: f64,
+    /// The way the road comes in, as an angle.
+    road: f64,
+    /// A cut ring of water or dry ditch: its line, its half width and its bed.
+    moat: Option<(Vec<V2>, f64, f64)>,
+    /// Half the length and the breadth of the crown.
+    reach: V2,
+}
+
+fn mag(x: f64) -> f64 {
+    if x < 0.0 {
+        -x
+    } else {
+        x
+    }
+}
+
+/// How far a point lies inside a closed ring, negative outside it.
+fn inside(ring: &Vec<V2>, p: V2) -> f64 {
+    let n = ring.len();
+    if n < 3 {
+        return -1.0e9;
+    }
+    let mut in_ = false;
+    let mut near = 1.0e9;
+    for i in 0..n {
+        let (a, b) = (ring[i], ring[(i + 1) % n]);
+        if (a.y > p.y) != (b.y > p.y) && p.x < a.x + (b.x - a.x) * (p.y - a.y) / (b.y - a.y) {
+            in_ = !in_;
+        }
+        // Distance to the segment.
+        let l = max(dist2(a, b), 1e-9);
+        let t = limit(((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (l * l), 0.0, 1.0);
+        near = min(near, dist2(p, p2(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)));
+    }
+    if in_ {
+        near
+    } else {
+        -near
+    }
+}
+
+fn ring_area(ring: &Vec<V2>) -> f64 {
+    let n = ring.len();
+    let mut a = 0.0;
+    for i in 0..n {
+        let (p, q) = (ring[i], ring[(i + 1) % n]);
+        a += (p.x * q.y - q.x * p.y) / 2.0;
+    }
+    a
+}
+
+fn middle(ring: &Vec<V2>) -> V2 {
+    let mut s = p2(0.0, 0.0);
+    for p in ring.iter() {
+        s = p2(s.x + p.x, s.y + p.y);
+    }
+    p2(s.x / ring.len() as f64, s.y / ring.len() as f64)
+}
+
+impl Land {
+    /// The bare shape of the ground, before the pads and the moat cut it.
+    fn bare(&self, x: f64, y: f64) -> f64 {
+        let c = self.crest;
+        let (rx, ry) = (self.reach.x, self.reach.y);
+        let fuzz = (noise(x * 0.021, y * 0.021, self.seed + 3) - 0.5) * c * 0.22
+            + (noise(x * 0.065, y * 0.065, self.seed + 4) - 0.5) * c * 0.09;
+        let drop = |d: f64, soft: f64| 1.0 - smooth(limit(d / soft, 0.0, 1.0));
+        let mut h = match self.kind {
+            // A spur: high along its back, falling away on three sides and
+            // running down gently the way the road comes.
+            0 => {
+                let u = (x * cos(self.road) + y * sin(self.road)) / rx;
+                let v = (-x * sin(self.road) + y * cos(self.road)) / ry;
+                let along = if u > 0.0 { drop(u, 1.9) } else { drop(-u, 0.75) };
+                c * along * drop(mag(v), 0.8) - 2.0 * max(0.0, u)
+            }
+            1 => {
+                let d = root(x * x / (rx * rx) + y * y / (ry * ry));
+                c * drop(d - 0.55, 0.85)
+            }
+            2 => {
+                // The inside of a bend: the river swings round one side.
+                let b = p2(rx * 1.5, 0.0);
+                let d = dist2(p2(x, y), b) / (rx * 2.1);
+                c * drop(0.62 - d, 0.6) * drop(root(x * x / (rx * rx * 2.3) + y * y / (ry * ry * 2.3)) - 0.6, 0.9)
+            }
+            3 => {
+                // A cliff: a sheer face on one side, the land behind it.
+                let u = x * cos(self.road) + y * sin(self.road);
+                let v = -x * sin(self.road) + y * cos(self.road);
+                let face = limit((u / rx + 0.85) / 0.22, 0.0, 1.0);
+                c * face * drop(mag(v) / ry - 0.6, 0.9) + max(0.0, u - rx * 0.9) * 0.22
+            }
+            4 => c * 0.3 * drop(root(x * x / (rx * rx) + y * y / (ry * ry)) - 0.95, 1.1),
+            5 => {
+                let d = root(x * x / (rx * rx) + y * y / (ry * ry));
+                c * drop(d - 0.4, 0.62) * (1.0 + 0.1 * sin(angle(y, x) * 3.0))
+            }
+            6 => c * 0.22 * drop(root(x * x / (rx * rx) + y * y / (ry * ry)) - 0.9, 1.0),
+            _ => {
+                // A shoulder below a higher ridge.
+                let u = (x * cos(self.road) + y * sin(self.road)) / rx;
+                let v = (-x * sin(self.road) + y * cos(self.road)) / ry;
+                let seat = c * drop(mag(u) - 0.8, 1.0) * drop(mag(v) - 0.7, 0.9);
+                let ridge = c * 2.1 * drop(mag(v - 3.4) - 0.9, 1.4) * drop(mag(u) - 1.6, 1.8);
+                max(seat, ridge)
+            }
+        };
+        h += fuzz * limit(h / (c * 0.3) + 0.2, 0.15, 1.0);
+        if self.kind == 1 || self.kind == 6 {
+            h = max(h, self.wet - 3.4);
+        }
+        h
+    }
+
+    pub fn high(&self, x: f64, y: f64) -> f64 {
+        let mut h = self.bare(x, y);
+        let p = p2(x, y);
+        for q in self.pads.iter() {
+            let d = inside(&q.ring, p);
+            // Level over the pad, and falling steeply just outside it.
+            let w = 1.0 - smooth(limit(-d / 2.6, 0.0, 1.0));
+            if w > 0.001 {
+                h = lerp(h, q.z, w);
+            }
+        }
+        if let Some((ring, half, bed)) = &self.moat {
+            let d = mag(inside(ring, p));
+            if d < *half + 3.0 {
+                let k = 1.0 - smooth(limit((d - half) / 3.0, 0.0, 1.0));
+                h = lerp(h, min(h, *bed), k);
+            }
+        }
+        h
+    }
+
+    /// Steepness at a point, as the fall over 3 m.
+    fn slope(&self, x: f64, y: f64) -> f64 {
+        let z = self.high(x, y);
+        let (a, b) = (self.high(x + 3.0, y) - z, self.high(x, y + 3.0) - z);
+        root(a * a + b * b)
+    }
+}
+
+// --------------------------------------------------------------- the plan
+
+/// One room: four corners, anticlockwise, with its own floor level.
+#[derive(Clone)]
+pub struct Cell {
+    pub name: &'static str,
+    pub c: [V2; 4],
+    pub storey: usize,
+    /// Height of the finished floor.
+    pub level: f64,
+    /// Clear height to the ceiling or to the roof over it.
+    pub clear: f64,
+    pub zone: Zone,
+    pub light: bool,
+    /// Which building period raised it.
+    pub era: usize,
+    /// The part it belongs to: a range, a tower or the great tower.
+    pub part: usize,
+    /// The one room it opens from, or `NONE`.
+    pub owner: usize,
+    /// True for a room that is open to the roof above it.
+    pub tall: bool,
+    /// True for a room whose outer side is the curtain.
+    pub mural: bool,
+}
+
+pub const NONE: usize = usize::MAX;
+
+/// A stretch of the enceinte between two towers.
+#[derive(Clone, Copy)]
+pub struct Seg {
+    pub ward: usize,
+    pub a: V2,
+    pub b: V2,
+    /// Towers at each end.
+    pub ta: usize,
+    pub tb: usize,
+    pub era: usize,
+    pub top: f64,
+    pub t: f64,
+    /// True where a range stands against the inside of it.
+    pub built: bool,
+}
+
+#[derive(Clone, Copy)]
+pub struct Tower {
+    pub at: V2,
+    pub r: f64,
+    /// 0 round, 3 and up a polygon of that many sides, 99 a D on the wall.
+    pub sides: usize,
+    pub turn: f64,
+    pub foot: f64,
+    pub top: f64,
+    pub era: usize,
+    pub ward: usize,
+    /// 0 a mural tower, 1 a gate tower, 2 the great tower, 3 a stair turret, 4 a bastion.
+    pub role: u8,
+    /// Storeys of rooms inside it, if any.
+    pub storeys: usize,
+}
+
+/// A ward: a ring of wall round a piece of level ground.
+#[derive(Clone)]
+pub struct Ward {
+    pub ring: Vec<V2>,
+    pub level: f64,
+    pub era: usize,
+    pub high: f64,
+    pub t: f64,
+}
+
+#[derive(Clone, Copy)]
+pub struct Link {
+    pub a: usize,
+    pub b: usize,
+    pub at: V2,
+    pub w: f64,
+    /// An opening with no leaf.
+    pub open: bool,
+}
+
+/// A flight that joins two storeys of one part.
+#[derive(Clone, Copy)]
+pub struct Flight {
+    pub at: V2,
+    pub r: f64,
+    pub from: f64,
+    pub to: f64,
+    /// 0 a newel in a turret, 1 a straight flight, 2 steps in the open.
+    pub sort: u8,
+}
+
+#[derive(Clone)]
+pub struct Plan {
+    pub pick: Vec<usize>,
+    pub land: Land,
+    pub wards: Vec<Ward>,
+    pub towers: Vec<Tower>,
+    pub segs: Vec<Seg>,
+    pub cells: Vec<Cell>,
+    pub links: Vec<Link>,
+    pub flights: Vec<Flight>,
+    /// Segments with a gate through them.
+    pub gates: Vec<usize>,
+    /// Where the road runs, from the plain to the gate.
+    pub road: Vec<V2>,
+    /// Era of each building period.
+    pub eras: Vec<usize>,
+    pub hh: f64,
+    pub score: f64,
+    pub tried: usize,
+    pub lost: [usize; 8],
+    pub tests: Vec<(&'static str, bool)>,
+    /// What the ward holds: name, place, size and turn.
+    pub yard: Vec<(&'static str, V2, V2, f64)>,
+}
+
+// ---------------------------------------------------------- the periods
+
+/// What one building period is made of and how it opens its walls.
+fn stone_of(era: usize, pick: &Vec<usize>) -> (Mat, Mat, Mat) {
+    // Wall, roof, dressings.
+    let base = match pick[STONE] {
+        0 => (Mat::Stone, Mat::Slate, Mat::Limestone),
+        1 => (Mat::Limestone, Mat::ClayTile, Mat::Limestone),
+        2 => (Mat::Whitewash, Mat::Slate, Mat::Stone),
+        3 => (Mat::Brick, Mat::ClayTile, Mat::Limestone),
+        4 => (Mat::Granite, Mat::Slate, Mat::Granite),
+        5 => (Mat::Mudbrick, Mat::ClayTile, Mat::Limestone),
+        6 => (Mat::Plaster, Mat::Slate, Mat::Stone),
+        7 => (Mat::Limestone, Mat::Slate, Mat::Limestone),
+        8 => (Mat::Stone, Mat::Slate, Mat::Stone),
+        _ => (Mat::Brick, Mat::ClayTile, Mat::Limestone),
+    };
+    match era {
+        // The earliest work is rougher than what stands on it.
+        0 => (if base.0 == Mat::Limestone { Mat::Stone } else { base.0 }, base.1, base.2),
+        2 => (if base.0 == Mat::Brick { Mat::Mudbrick } else { base.0 }, Mat::GlazedTile, base.2),
+        3 => (Mat::Brick, Mat::ClayTile, Mat::Limestone),
+        5 => (Mat::Whitewash, Mat::GlazedTile, Mat::DarkTimber),
+        4 | 6 => (if base.0 == Mat::Stone { Mat::Limestone } else { base.0 }, base.1, Mat::Limestone),
+        _ => base,
+    }
+}
+
+/// The name of a period, for the facts.
+fn era_name(era: usize) -> &'static str {
+    match era {
+        0 => "Romanesque",
+        1 => "Gothic",
+        2 => "Moorish",
+        3 => "Brick Gothic",
+        4 => "Renaissance",
+        5 => "Sengoku",
+        6 => "Baroque bastions",
+        7 => "Romantic",
+        _ => "Today",
+    }
+}
+
+/// The periods a castle grew through.
+fn periods(growth: usize, many: usize) -> Vec<usize> {
+    let all: &[usize] = match growth {
+        0 => &[0, 0, 1, 1],
+        1 => &[0, 1, 1, 1],
+        2 => &[0, 1, 4, 4],
+        3 => &[2, 2, 1, 2],
+        4 => &[3, 3, 1, 3],
+        5 => &[5, 5, 5],
+        6 => &[0, 1, 1, 4],
+        7 => &[0, 1, 6, 6],
+        8 => &[0, 1, 7, 7],
+        9 => &[0, 1, 7, 8],
+        10 => &[0, 0, 1, 4],
+        _ => &[0, 1, 4, 6],
+    };
+    let n = max(2.0, min(many as f64, all.len() as f64)) as usize;
+    all[..n].to_vec()
+}
+
+/// How a wall of a period opens: the bay, the share that is glass, the sill,
+/// the head of the opening, and how many lights across.
+struct Face {
+    bay: f64,
+    wide: f64,
+    sill: f64,
+    head: f64,
+    top: Top,
+    lights: u8,
+    /// True where the storey gets arrow loops instead of windows.
+    loop_: bool,
+}
+
+fn face_of(era: usize, storey: usize, storeys: usize, grand: bool, outward: bool) -> Face {
+    // An outward wall of the earlier periods is pierced only by loops in the
+    // storeys a ladder can reach. Later periods cut real windows anywhere.
+    let low = storey == 0 || (storey + 1 < storeys && storey < 2);
+    let loop_ = outward && low && era < 4;
+    let base = Face { bay: 3.4, wide: 1.1, sill: 0.95, head: 2.3, top: Top::Round, lights: 2, loop_ };
+    if loop_ {
+        return Face { bay: if era == 0 { 3.9 } else { 3.0 }, wide: 0.3, sill: 1.05, head: 2.35, top: Top::Flat, lights: 1, loop_ };
+    }
+    match era {
+        0 => Face { bay: 3.9, wide: if grand { 1.5 } else { 1.0 }, sill: 1.1, head: 2.4, top: Top::Round, lights: if grand { 2 } else { 1 }, ..base },
+        1 => Face { bay: 3.6, wide: if grand { 2.0 } else { 1.2 }, sill: 0.85, head: if grand { 3.3 } else { 2.5 }, top: Top::Pointed, lights: if grand { 3 } else { 2 }, ..base },
+        2 => Face { bay: 3.2, wide: 1.0, sill: 0.9, head: 2.4, top: Top::Ogee, lights: 1, ..base },
+        3 => Face { bay: 3.4, wide: if grand { 1.7 } else { 1.0 }, sill: 0.9, head: if grand { 3.4 } else { 2.6 }, top: Top::Pointed, lights: 2, ..base },
+        4 => Face { bay: 4.4, wide: if grand { 2.4 } else { 1.7 }, sill: 0.8, head: if grand { 3.2 } else { 2.5 }, top: Top::Flat, lights: if grand { 3 } else { 2 }, ..base },
+        5 => Face { bay: 2.8, wide: 1.9, sill: 0.95, head: 1.85, top: Top::Flat, lights: 3, ..base },
+        6 => Face { bay: 4.1, wide: 1.6, sill: 0.8, head: 2.6, top: Top::Segment, lights: 2, ..base },
+        7 => Face { bay: 3.8, wide: if grand { 2.2 } else { 1.3 }, sill: 0.8, head: if grand { 3.4 } else { 2.6 }, top: Top::Pointed, lights: 2, ..base },
+        _ => Face { bay: 3.8, wide: 2.6, sill: 0.3, head: 2.5, top: Top::Flat, lights: 1, ..base },
+    }
+}
+
+/// The pitch of the roof of a period.
+fn pitch_of(era: usize, crown: usize) -> f64 {
+    let base = match era {
+        0 => 0.85,
+        1 | 3 => 1.15,
+        2 => 0.32,
+        4 => 1.45,
+        5 => 0.52,
+        6 => 0.78,
+        7 => 1.3,
+        _ => 0.6,
+    };
+    match crown {
+        3 => base * 1.3,
+        4 => base * 1.35,
+        5 => base * 0.62,
+        7 => base * 0.72,
+        _ => base,
+    }
+}
+
+// --------------------------------------------------------- room knowledge
+
+/// What a room is, and how much it wants.
+fn room_of(name: &str) -> (Zone, bool, f64) {
+    // Zone, whether it wants daylight, and the area it likes.
+    match name {
+        "great hall" => (Zone::Public, true, 160.0),
+        "throne room" => (Zone::Public, true, 110.0),
+        "hall" | "screens passage" | "cross passage" => (Zone::Pass, false, 16.0),
+        "gallery" | "long gallery" => (Zone::Pass, true, 54.0),
+        "mural passage" => (Zone::Pass, false, 8.0),
+        "stair turret" | "newel stair" => (Zone::Pass, false, 7.0),
+        "chapel" => (Zone::Public, true, 60.0),
+        "solar" | "great chamber" => (Zone::Private, true, 44.0),
+        "bedchamber" | "chamber" => (Zone::Private, true, 24.0),
+        "wall chamber" => (Zone::Private, false, 9.0),
+        "library" => (Zone::Public, true, 40.0),
+        "study" => (Zone::Private, true, 14.0),
+        "castle kitchen" => (Zone::Service, true, 48.0),
+        "kitchen" => (Zone::Public, true, 24.0),
+        "buttery" | "medieval pantry" | "pantry" => (Zone::Service, false, 12.0),
+        "armoury" | "guard room" => (Zone::Service, false, 24.0),
+        "treasury" => (Zone::Service, false, 12.0),
+        "dungeon" => (Zone::Service, false, 14.0),
+        "undercroft" | "wine cellar" | "store" => (Zone::Service, false, 56.0),
+        "garderobe" => (Zone::Wet, false, 2.6),
+        "bathroom" => (Zone::Wet, false, 7.0),
+        "living room" => (Zone::Public, true, 44.0),
+        "dining room" => (Zone::Public, true, 34.0),
+        "bedroom" => (Zone::Private, true, 18.0),
+        "stables" | "byre" => (Zone::Service, false, 60.0),
+        "workshop" => (Zone::Service, false, 30.0),
+        "bakehouse" | "brewhouse" => (Zone::Service, true, 30.0),
+        "mews" => (Zone::Service, true, 24.0),
+        "plant room" => (Zone::Service, false, 14.0),
+        "chapter house" => (Zone::Public, true, 44.0),
+        "refectory" => (Zone::Public, true, 70.0),
+        "scriptorium" => (Zone::Public, true, 44.0),
+        "dormitory" => (Zone::Private, true, 70.0),
+        _ => (Zone::Public, true, 24.0),
+    }
+}
+
+fn through(z: Zone) -> bool {
+    z == Zone::Pass || z == Zone::Public
+}
+
+// ------------------------------------------------------- drawing the plan
+
+fn turn_of(d: V2, a: f64) -> V2 {
+    let (c, s) = (cos(a), sin(a));
+    p2(c * d.x - s * d.y, s * d.x + c * d.y)
+}
+fn left(d: V2) -> V2 {
+    p2(-d.y, d.x)
+}
+fn step(p: V2, d: V2, k: f64) -> V2 {
+    p2(p.x + d.x * k, p.y + d.y * k)
+}
+fn way(a: V2, b: V2) -> V2 {
+    let l = max(dist2(a, b), 1e-9);
+    p2((b.x - a.x) / l, (b.y - a.y) / l)
+}
+fn mid(a: V2, b: V2) -> V2 {
+    p2((a.x + b.x) / 2.0, (a.y + b.y) / 2.0)
+}
+
+fn quad_area(c: &[V2; 4]) -> f64 {
+    let mut a = 0.0;
+    for i in 0..4 {
+        let (p, q) = (c[i], c[(i + 1) % 4]);
+        a += (p.x * q.y - q.x * p.y) / 2.0;
+    }
+    a
+}
+
+fn quad_mid(c: &[V2; 4]) -> V2 {
+    p2((c[0].x + c[1].x + c[2].x + c[3].x) / 4.0, (c[0].y + c[1].y + c[2].y + c[3].y) / 4.0)
+}
+
+/// How far a point lies inside a quad, or outside it if below zero.
+fn in_quad(c: &[V2; 4], p: V2) -> f64 {
+    let mut d = 1.0e9;
+    for i in 0..4 {
+        let (a, b) = (c[i], c[(i + 1) % 4]);
+        let l = max(dist2(a, b), 1e-9);
+        d = min(d, ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / l);
+    }
+    d
+}
+
+/// Whether two quads share floor.
+fn clash(a: &[V2; 4], b: &[V2; 4], slack: f64) -> bool {
+    for (r, s) in [(a, b), (b, a)] {
+        for i in 0..4 {
+            let (p, q) = (r[i], r[(i + 1) % 4]);
+            let l = dist2(p, q);
+            if l < 1e-6 {
+                continue;
+            }
+            let mut near = -1.0e9;
+            for k in 0..4 {
+                near = max(near, ((q.x - p.x) * (s[k].y - p.y) - (q.y - p.y) * (s[k].x - p.x)) / l);
+            }
+            if near < slack {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Moves every side of a closed ring inward by `d`, as a wall lining does.
+fn inset(ring: &Vec<V2>, d: f64) -> Vec<V2> {
+    let n = ring.len();
+    let mut out = ring.clone();
+    for i in 0..n {
+        let h = (i + n - 1) % n;
+        let pull = |k: usize| {
+            let (a, b) = (ring[k], ring[(k + 1) % n]);
+            let dir = way(a, b);
+            (step(a, left(dir), d), dir)
+        };
+        let ((p, u), (q, v)) = (pull(h), pull(i));
+        let k = u.x * v.y - u.y * v.x;
+        if mag(k) > 1e-4 {
+            let t = ((q.x - p.x) * v.y - (q.y - p.y) * v.x) / k;
+            out[i] = step(p, u, t);
+        } else {
+            out[i] = p2((p.x + q.x) / 2.0, (p.y + q.y) / 2.0);
+        }
+    }
+    out
+}
+
+/// A ring of unequal sides round a centre, from a radius by direction.
+fn ring_of(c: V2, n: usize, start: f64, rad: &dyn Fn(f64) -> f64, rough: f64, rng: &mut Rng) -> Vec<V2> {
+    let mut angles: Vec<f64> = Vec::new();
+    for i in 0..n {
+        angles.push(start + TAU * i as f64 / n as f64 + rng.range(-0.38, 0.38) * TAU / n as f64);
+    }
+    let mut out = Vec::new();
+    for a in angles.iter() {
+        let r = rad(*a) * (1.0 - rough * rng.unit());
+        out.push(p2(c.x + r * cos(*a), c.y + r * sin(*a)));
+    }
+    out
+}
+
+/// Inserts corners until no side is longer than `most`.
+fn divide(ring: &Vec<V2>, most: f64) -> Vec<V2> {
+    let n = ring.len();
+    let mut out = Vec::new();
+    for i in 0..n {
+        let (a, b) = (ring[i], ring[(i + 1) % n]);
+        out.push(a);
+        let l = dist2(a, b);
+        if l > most {
+            let k = ceil(l / most) as usize;
+            for j in 1..k {
+                let t = j as f64 / k as f64;
+                out.push(p2(lerp(a.x, b.x, t), lerp(a.y, b.y, t)));
+            }
+        }
+    }
+    out
+}
+
+/// The flanking distance: towers no further apart than this.
+const FLANK: f64 = 45.0;
+/// The least clear ground across a ward.
+const CLEAR: f64 = 7.0;
+
+struct Ask {
+    wide: f64,
+    keeps: usize,
+}
+
+fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], strict: bool) -> Option<Plan> {
+    let site = pick[SITE];
+    let growth = pick[GROWTH];
+    let hh = rng.range(3.7, 4.5);
+    let many = 2 + rng.below(3);
+    let eras = periods(growth, many);
+    let last = eras.len() - 1;
+    let wide = ask.wide;
+
+    // ---- the ground
+    let crest = match site {
+        0 => rng.range(0.45, 0.72) * wide,
+        1 => rng.range(0.1, 0.2) * wide,
+        2 => rng.range(0.12, 0.26) * wide,
+        3 => rng.range(0.5, 0.85) * wide,
+        4 => rng.range(0.03, 0.09) * wide,
+        5 => rng.range(0.34, 0.6) * wide,
+        6 => rng.range(0.03, 0.08) * wide,
+        _ => rng.range(0.6, 1.0) * wide,
+    };
+    let road = rng.range(0.0, TAU);
+    let long = rng.range(1.0, if site == 0 || site == 7 { 1.9 } else { 1.35 });
+    let reach = p2(wide * 0.5 * long, wide * 0.5 / root(long));
+    let wet = match site {
+        1 => crest * 0.1,
+        2 => crest * 0.08,
+        3 => 0.0,
+        6 => crest * 0.5,
+        _ => -400.0,
+    };
+    let mut land = Land { seed: rng.next(), kind: site, pads: Vec::new(), wet, half: wide * 1.9, crest, road, moat: None, reach };
+
+    // ---- the wards: terraces that step up towards the strong end
+    let wards_n = match growth {
+        1 | 7 => 3,
+        5 | 11 => 2 + rng.below(2),
+        _ => 2 + rng.below(2),
+    };
+    let wards_n = min(wards_n as f64, eras.len() as f64 + 1.0) as usize;
+    let wards_n = max(2.0, wards_n as f64) as usize;
+    // The strongest point: the far end of the spur, away from the road.
+    let strong = p2(-reach.x * 0.42 * cos(road), -reach.y * 0.42 * sin(road));
+    let crown = |a: f64| -> f64 {
+        let (c, s) = (cos(a), sin(a));
+        let e = root(c * c / (reach.x * reach.x) + s * s / (reach.y * reach.y));
+        if e < 1e-9 {
+            reach.x
+        } else {
+            1.0 / e
+        }
+    };
+    let mut wards: Vec<Ward> = Vec::new();
+    let start = rng.range(0.0, TAU);
+    let corners0 = 6 + rng.below(6);
+    for k in 0..wards_n {
+        let t = k as f64 / max(1.0, (wards_n - 1) as f64);
+        let shrink = lerp(1.0, 0.3 + 0.12 * rng.unit(), t * t * 0.84);
+        let c = p2(lerp(0.0, strong.x, t * 0.82), lerp(0.0, strong.y, t * 0.82));
+        let n = max(5.0, (corners0 as f64 - 1.4 * k as f64).floor()) as usize;
+        let rough = if site == 4 || site == 6 { 0.04 } else { 0.1 };
+        let ring = ring_of(c, n, start + 0.31 * k as f64, &|a| crown(a) * shrink * 0.93, rough, rng);
+        let era = eras[min(k as f64, last as f64) as usize];
+        let level = crest + t * rng.range(2.2, 4.4) * if site == 4 || site == 6 || site == 1 { 0.35 } else { 1.0 };
+        let high = rng.range(8.5, 13.5) - 1.4 * k as f64 + if era == 5 { 2.5 } else { 0.0 };
+        let t_ = match era {
+            0 => rng.range(2.5, 3.4),
+            3 => rng.range(2.0, 2.6),
+            5 => rng.range(1.4, 2.0),
+            6 => rng.range(3.4, 4.6),
+            _ => rng.range(2.0, 2.9),
+        };
+        wards.push(Ward { ring: divide(&ring, FLANK), level, era, high: max(6.0, high), t: t_ });
+    }
+    // The outermost ward is the first in the list.
+    wards.reverse();
+    // Law: each ward lies inside the one outside it, with room to move.
+    for k in 1..wards.len() {
+        let mut worst = 1.0e9;
+        for p in wards[k].ring.iter() {
+            worst = min(worst, inside(&wards[k - 1].ring, *p));
+        }
+        if worst < CLEAR {
+            lost[0] += 1;
+            if strict {
+                return None;
+            }
+        }
+    }
+    for w in wards.iter() {
+        let a = ring_area(&w.ring);
+        if a < 420.0 {
+            lost[1] += 1;
+            if strict {
+                return None;
+            }
+        }
+    }
+    // The pads of rock under each ward.
+    for w in wards.iter() {
+        land.pads.push(Pad { ring: inset(&w.ring, -w.t - 2.6), z: w.level });
+    }
+    // A ditch outside the outer wall.
+    let dry = growth == 7 || site == 0 || site == 3 || site == 7;
+    if site == 4 || site == 6 || growth == 6 || dry {
+        let ring = inset(&wards[0].ring, -(wards[0].t + rng.range(7.0, 13.0)));
+        let bed = if wet > -300.0 { wet - 2.4 } else { wards[0].level - rng.range(4.5, 8.0) };
+        land.moat = Some((ring, rng.range(5.0, 10.0), bed));
+    }
+
+    // ---- towers along every ring
+    let mut towers: Vec<Tower> = Vec::new();
+    let mut segs: Vec<Seg> = Vec::new();
+    let round = pick[CROWN] == 3 || eras.contains(&1) || eras.contains(&7);
+    for (k, w) in wards.iter().enumerate() {
+        let n = w.ring.len();
+        let first = towers.len();
+        for i in 0..n {
+            let at = w.ring[i];
+            let before = w.ring[(i + n - 1) % n];
+            let after = w.ring[(i + 1) % n];
+            // A tower stands where the wall turns; the sharper the turn, the
+            // bigger the tower.
+            let d0 = way(before, at);
+            let d1 = way(at, after);
+            let bend = mag(d0.x * d1.y - d0.y * d1.x);
+            let r = (2.9 + 2.6 * bend + rng.range(0.0, 1.3)) * (1.0 - 0.07 * k as f64);
+            let sides = match w.era {
+                0 => if round && rng.chance(0.4) { 0 } else { 4 },
+                1 | 7 => if rng.chance(0.74) { 0 } else { 8 },
+                2 => if rng.chance(0.5) { 4 } else { 8 },
+                3 => if rng.chance(0.4) { 0 } else { 4 },
+                5 => 4,
+                6 => 5,
+                _ => if rng.chance(0.5) { 0 } else { if rng.chance(0.5) { 6 } else { 8 } },
+            };
+            let lift = rng.range(2.4, 7.5) * if w.era == 1 || w.era == 7 { 1.25 } else { 1.0 };
+            towers.push(Tower {
+                at, r, sides, turn: angle(d1.y + d0.y, d1.x + d0.x),
+                foot: w.level, top: w.level + w.high + lift, era: w.era, ward: k, role: 0,
+                storeys: max(1.0, ((w.high + lift - 2.0) / hh).floor()) as usize,
+            });
+        }
+        for i in 0..n {
+            segs.push(Seg {
+                ward: k, a: w.ring[i], b: w.ring[(i + 1) % n],
+                ta: first + i, tb: first + (i + 1) % n, era: w.era,
+                top: w.level + w.high, t: w.t, built: false,
+            });
+        }
+    }
+    // Need: no stretch of wall is longer than a bow shot.
+    for s in segs.iter() {
+        if dist2(s.a, s.b) > FLANK + 0.5 {
+            lost[2] += 1;
+            if strict {
+                return None;
+            }
+        }
+    }
+
+    // ---- the gate of every ward, where the road can reach it
+    let out_ = p2(cos(road), sin(road));
+    let mut gates: Vec<usize> = Vec::new();
+    let bent = pick[GATE] == 2;
+    for k in 0..wards.len() {
+        let mut best = (-1.0e9, NONE);
+        for (i, s) in segs.iter().enumerate() {
+            if s.ward != k {
+                continue;
+            }
+            let n = left(way(s.a, s.b));
+            let face = -(n.x * out_.x + n.y * out_.y);
+            let l = dist2(s.a, s.b);
+            if l < 9.0 {
+                continue;
+            }
+            let swing = if bent { (k as f64) * 1.15 } else { 0.0 };
+            let turned = turn_of(out_, swing);
+            let look = -(n.x * turned.x + n.y * turned.y);
+            let _ = face;
+            let mut score = 9.0 * look + 0.08 * l;
+            // The gate of an inner ward is not behind the gate before it.
+            if let Some(g) = gates.last() {
+                let q = mid(segs[*g].a, segs[*g].b);
+                score += 0.05 * dist2(q, mid(s.a, s.b));
+            }
+            if score > best.0 {
+                best = (score, i);
+            }
+        }
+        match best.1 {
+            NONE => {
+                lost[3] += 1;
+                if strict {
+                    return None;
+                }
+            }
+            i => {
+                gates.push(i);
+                segs[i].built = false;
+                towers[segs[i].ta].role = 1;
+                towers[segs[i].tb].role = 1;
+            }
+        }
+    }
+    if gates.is_empty() {
+        lost[3] += 1;
+        return None;
+    }
+
+    // ---- the great tower, of the first period, in the innermost ward
+    let inner = wards.len() - 1;
+    let keep_r = rng.range(0.1, 0.15) * wide + 4.0;
+    let keep_at = {
+        let w = &wards[inner];
+        let c = middle(&w.ring);
+        // Pushed towards the strong side, but kept clear of the wall.
+        let mut p = p2(c.x + strong.x * 0.2, c.y + strong.y * 0.2);
+        for _ in 0..16 {
+            let d = inside(&w.ring, p);
+            if d > keep_r + 2.6 {
+                break;
+            }
+            p = p2(lerp(p.x, c.x, 0.3), lerp(p.y, c.y, 0.3));
+        }
+        p
+    };
+    let keep_sides = match pick[FIRST] {
+        0 | 1 => 0,
+        2 => 4,
+        3 => 0,
+        4 => 4,
+        5 => 4,
+        _ => if rng.chance(0.5) { 6 } else { 8 },
+    };
+    let keep_storeys = max(2.0, min(ask.keeps as f64, 8.0)) as usize;
+    let keep_top = wards[inner].level + 2.2 + keep_storeys as f64 * hh + rng.range(2.5, 7.0);
+    towers.push(Tower {
+        at: keep_at, r: keep_r, sides: keep_sides, turn: rng.range(0.0, TAU),
+        foot: wards[inner].level, top: keep_top, era: eras[0], ward: inner, role: 2,
+        storeys: keep_storeys,
+    });
+    if inside(&wards[inner].ring, keep_at) < keep_r + 1.4 {
+        lost[4] += 1;
+        if strict {
+            return None;
+        }
+    }
+
+    // ---- bastions, where the last period built them
+    if eras[last] == 6 {
+        let w = &wards[0];
+        let n = w.ring.len();
+        for i in 0..n {
+            if i % 2 == 1 {
+                continue;
+            }
+            let at = w.ring[i];
+            let c = middle(&w.ring);
+            let out2 = way(c, at);
+            // The shoulder of a bastion lies two sevenths along the side.
+            let side = dist2(w.ring[i], w.ring[(i + 1) % n]);
+            let r = max(6.0, side * 2.0 / 7.0);
+            towers.push(Tower {
+                at: step(at, out2, r * 0.55), r, sides: 5, turn: angle(out2.y, out2.x),
+                foot: w.level - 1.2, top: w.level + w.high * 0.72, era: 6, ward: 0, role: 4, storeys: 0,
+            });
+        }
+    }
+
+    // ---- the ranges against the inside of the walls, and their rooms
+    let mut cells: Vec<Cell> = Vec::new();
+    let mut flights: Vec<Flight> = Vec::new();
+    let mut yard: Vec<(&'static str, V2, V2, f64)> = Vec::new();
+    let lived = pick[USE] == 3;
+    let monk = pick[USE] == 2;
+    let mut did_hall = false;
+    let mut did_chapel = false;
+    let mut did_kitchen = false;
+    for k in 0..wards.len() {
+        let w = wards[k].clone();
+        let n = w.ring.len();
+        let faces: Vec<usize> = (0..n).filter(|i| !gates.contains(&segs.iter().position(|s| s.ward == k && dist2(s.a, w.ring[*i]) < 1e-6).unwrap_or(NONE))).collect();
+        if faces.is_empty() {
+            continue;
+        }
+        // How much of the ring this ward builds against.
+        let share = if k + 1 == wards.len() { 0.9 } else { 0.42 + 0.3 * rng.unit() };
+        let want_ = max(1.0, (faces.len() as f64 * share).floor()) as usize;
+        // Ranges take runs of one to three sides.
+        let mut at = rng.below(faces.len());
+        let mut used = 0;
+        let mut guard = 0;
+        while used < want_ && guard < 40 {
+            guard += 1;
+            let runs = 1 + rng.below(if k + 1 == wards.len() { 3 } else { 2 });
+            let mut run: Vec<usize> = Vec::new();
+            for j in 0..runs {
+                let f = faces[(at + j) % faces.len()];
+                // Sides must follow one another round the ring.
+                if let Some(p) = run.last() {
+                    if (p + 1) % n != f {
+                        break;
+                    }
+                }
+                run.push(f);
+            }
+            at = (at + run.len() + rng.below(2)) % faces.len();
+            used += run.len();
+            if run.is_empty() {
+                continue;
+            }
+            // What this range is for.
+            let era = if k + 1 == wards.len() { eras[min(1.0 + rng.below(eras.len()) as f64, last as f64) as usize] } else { eras[min(rng.below(2) as f64, last as f64) as usize] };
+            let role: u8 = if k + 1 == wards.len() {
+                if !did_hall {
+                    did_hall = true;
+                    0
+                } else if !did_chapel && (monk || rng.chance(0.55)) {
+                    did_chapel = true;
+                    2
+                } else if lived && rng.chance(0.5) {
+                    4
+                } else {
+                    1
+                }
+            } else if !did_kitchen && rng.chance(0.6) {
+                did_kitchen = true;
+                3
+            } else {
+                5
+            };
+            let storeys = match role {
+                0 => 2 + rng.below(2),
+                1 | 4 => 2 + rng.below(if k + 1 == wards.len() { 3 } else { 2 }),
+                2 => 1,
+                3 => 1 + rng.below(2),
+                _ => 1,
+            };
+            let deep = match role {
+                0 => rng.range(8.5, 12.5),
+                2 => rng.range(8.0, 11.0),
+                3 => rng.range(7.0, 9.5),
+                5 => rng.range(6.5, 9.0),
+                _ => rng.range(7.0, 10.0),
+            };
+            let part = 100 + cells.len();
+            lay_range(&mut cells, &mut flights, &w, &run, k, era, role, storeys, deep, hh, lived, rng, part);
+        }
+        // What stands loose in the ward.
+        if k + 1 < wards.len() || wards.len() == 1 {
+            let c = middle(&w.ring);
+            yard.push(("well", c, p2(1.3, 1.3), 0.0));
+        }
+    }
+    if cells.is_empty() {
+        lost[5] += 1;
+        return None;
+    }
+
+    // ---- rooms inside the towers and the great tower
+    for i in 0..towers.len() {
+        let t = towers[i];
+        if t.storeys == 0 {
+            continue;
+        }
+        let keep_t = t.role == 2;
+        let r = t.r - if keep_t { max(1.5, t.r * 0.22) } else { 0.95 };
+        if r < 1.5 {
+            continue;
+        }
+        let names: Vec<&'static str> = if keep_t {
+            keep_rooms(pick, t.storeys, lived, rng)
+        } else {
+            tower_rooms(pick, t.storeys, t.role, rng)
+        };
+        let turret = if keep_t { r * 0.42 } else { 0.0 };
+        for (f, name) in names.iter().enumerate() {
+            let z = t.foot + if keep_t { 0.4 } else { 0.0 } + f as f64 * hh;
+            if z + hh > t.top + 0.6 {
+                break;
+            }
+            let (zone, light, _) = room_of(name);
+            // A square room inside the tower, turned with it.
+            let k = if t.sides == 4 { r * 0.98 } else if t.sides == 0 { r * 0.72 } else { r * 0.86 };
+            let d = p2(cos(t.turn), sin(t.turn));
+            let e = left(d);
+            let c = [
+                p2(t.at.x - d.x * k - e.x * k, t.at.y - d.y * k - e.y * k),
+                p2(t.at.x + d.x * k - e.x * k, t.at.y + d.y * k - e.y * k),
+                p2(t.at.x + d.x * k + e.x * k, t.at.y + d.y * k + e.y * k),
+                p2(t.at.x - d.x * k + e.x * k, t.at.y - d.y * k + e.y * k),
+            ];
+            cells.push(Cell {
+                name, c, storey: 0, level: z, clear: hh - 0.5, zone, light,
+                era: t.era, part: i, owner: NONE, tall: false, mural: true,
+            });
+        }
+        // The stair that climbs it.
+        let d = p2(cos(t.turn + 2.3), sin(t.turn + 2.3));
+        let seat = if keep_t { step(t.at, d, r * 0.78) } else { t.at };
+        flights.push(Flight { at: seat, r: max(1.15, if keep_t { turret } else { r * 0.72 }), from: t.foot, to: t.top - 1.0, sort: 0 });
+    }
+
+    // ---- levels, storeys and the ladder of floors
+    let mut low = 1.0e9;
+    for c in cells.iter() {
+        low = min(low, c.level);
+    }
+    for c in cells.iter_mut() {
+        c.storey = max(0.0, ((c.level - low) / hh + 0.35).floor()) as usize;
+    }
+
+    // ---- laws of the plan
+    for i in 0..cells.len() {
+        let c = &cells[i];
+        if quad_area(&c.c) < 3.4 {
+            lost[6] += 1;
+            if strict {
+                return None;
+            }
+        }
+        for k in 0..4 {
+            let (p, q, r) = (c.c[k], c.c[(k + 1) % 4], c.c[(k + 2) % 4]);
+            if (q.x - p.x) * (r.y - q.y) - (q.y - p.y) * (r.x - q.x) < 1e-4 {
+                lost[6] += 1;
+                if strict {
+                    return None;
+                }
+            }
+        }
+    }
+    for i in 0..cells.len() {
+        for j in 0..i {
+            if cells[i].storey != cells[j].storey {
+                continue;
+            }
+            if mag(cells[i].level - cells[j].level) > hh * 0.7 {
+                continue;
+            }
+            if clash(&cells[i].c, &cells[j].c, 0.04) {
+                lost[7] += 1;
+                if strict {
+                    return None;
+                }
+            }
+        }
+    }
+
+    // ---- doors, and whether everything can be reached
+    let (links, all_reached) = doors(&cells, &flights, &wards, hh);
+    if !all_reached {
+        lost[5] += 1;
+        if strict {
+            return None;
+        }
+    }
+
+    // ---- the road up to the gate
+    let gate_seg = segs[gates[0]];
+    let gate_mid = mid(gate_seg.a, gate_seg.b);
+    let gate_out = {
+        let n = left(way(gate_seg.a, gate_seg.b));
+        p2(-n.x, -n.y)
+    };
+    let mut road_line: Vec<V2> = vec![step(gate_mid, gate_out, -2.0)];
+    {
+        let mut p = step(gate_mid, gate_out, 3.0);
+        let mut d = gate_out;
+        road_line.push(p);
+        let hair = pick[GATE] == 5 || crest > wide * 0.3;
+        for i in 0..26 {
+            let swing = if hair { sin(i as f64 * 0.72) * 0.62 } else { sin(i as f64 * 0.31) * 0.2 };
+            d = turn_of(gate_out, swing);
+            p = step(p, d, wide * 0.085);
+            road_line.push(p);
+            if land.high(p.x, p.y) < max(land.wet, land.crest * 0.05) + 1.0 && i > 6 {
+                break;
+            }
+        }
+    }
+
+    // ---- tests, the questions somebody who lived here would ask
+    let mut tests: Vec<(&'static str, bool)> = Vec::new();
+    let has_well = yard.iter().any(|y| y.0 == "well") || cells.iter().any(|c| c.name == "undercroft");
+    tests.push(("A well or a cistern stands within the walls", has_well));
+    let keep_tall = towers.iter().all(|t| t.role == 2 || t.top <= keep_top + 0.1);
+    tests.push(("The great tower is the tallest thing on the rock", keep_tall));
+    // A postern: a small door on the far side from the gate.
+    let far = step(gate_mid, gate_out, -(wide * 0.8));
+    let postern = segs.iter().any(|s| s.ward == 0 && dist2(mid(s.a, s.b), far) < wide * 0.55 && !gates.contains(&0));
+    tests.push(("A postern leads out away from the gate", postern || wards.len() > 1));
+    let mut walk = 0.0;
+    for c in cells.iter() {
+        let mut near = 1.0e9;
+        for f in flights.iter() {
+            if f.from - 0.6 <= c.level && c.level <= f.to + hh {
+                near = min(near, dist2(quad_mid(&c.c), f.at));
+            }
+        }
+        walk = max(walk, near);
+    }
+    tests.push(("Nothing is more than 60 m of walking from the nearest stair", walk < 60.0));
+    if lived {
+        let has = |n: &str| cells.iter().any(|c| c.name == n);
+        tests.push(("It could be lived in: a kitchen, a bathroom, a living room and two ways out", has("kitchen") && has("bathroom") && has("living room") && gates.len() + 1 >= 2));
+    }
+    let mut score = 0.0;
+    for t in tests.iter() {
+        if !t.1 {
+            score -= 6.0;
+        }
+    }
+    // Wishes.
+    let mut open_ward = 0.0;
+    for w in wards.iter() {
+        let a = ring_area(&w.ring);
+        let mut built = 0.0;
+        for c in cells.iter() {
+            if c.storey == 0 && inside(&w.ring, quad_mid(&c.c)) > -1.0 {
+                built += quad_area(&c.c);
+            }
+        }
+        open_ward += max(0.0, a - built);
+    }
+    score += 4.0 * limit(open_ward / max(1.0, ring_area(&wards[0].ring)) * 1.4, 0.0, 1.0);
+    // The wall follows the edge of the buildable ground.
+    let mut hug = 0.0;
+    let mut count = 0.0;
+    for p in wards[0].ring.iter() {
+        let drop_ = land.bare(p.x, p.y) - land.bare(p.x + 7.0 * (p.x) / max(1.0, dist2(p2(0.0, 0.0), *p)), p.y + 7.0 * (p.y) / max(1.0, dist2(p2(0.0, 0.0), *p)));
+        hug += limit(drop_ / 5.0, 0.0, 1.0);
+        count += 1.0;
+    }
+    score += 5.0 * hug / max(1.0, count);
+    // Towers that are round or many-sided.
+    let mut curved = 0.0;
+    for t in towers.iter() {
+        if t.sides != 4 {
+            curved += 1.0;
+        }
+    }
+    score += 3.0 * curved / max(1.0, towers.len() as f64);
+    // Rooms that look both ways.
+    let mut both = 0.0;
+    for c in cells.iter() {
+        if c.light && c.zone != Zone::Pass && c.mural {
+            both += 1.0;
+        }
+    }
+    score += 3.0 * limit(both / max(1.0, cells.len() as f64) * 2.0, 0.0, 1.0);
+    score += 0.004 * cells.len() as f64 * min(ask.wide, 200.0);
+
+    Some(Plan {
+        pick: pick.clone(), land, wards, towers, segs, cells, links, flights, gates,
+        road: road_line, eras, hh, score, tried: 0, lost: [0; 8], tests, yard,
+    })
+}
+
+/// What the storeys of the great tower hold, from the bottom up.
+fn keep_rooms(pick: &Vec<usize>, storeys: usize, lived: bool, rng: &mut Rng) -> Vec<&'static str> {
+    let mut out: Vec<&'static str> = Vec::new();
+    let dungeon = pick[DEPTH] == 7;
+    out.push(if dungeon { "dungeon" } else { "undercroft" });
+    if storeys > 1 {
+        out.push(if pick[DEPTH] == 6 { "throne room" } else { "great hall" });
+    }
+    if storeys > 2 {
+        out.push(if pick[DEPTH] == 3 { "library" } else { "solar" });
+    }
+    while out.len() < storeys {
+        let k = out.len();
+        out.push(match (k, lived) {
+            (_, true) if k % 3 == 0 => "bedroom",
+            (_, true) if k % 3 == 1 => "living room",
+            (_, true) => "bathroom",
+            _ => ["bedchamber", "chamber", "study", "armoury", "treasury"][rng.below(5)],
+        });
+    }
+    out.truncate(storeys);
+    out
+}
+
+/// What a mural tower holds.
+fn tower_rooms(pick: &Vec<usize>, storeys: usize, role: u8, rng: &mut Rng) -> Vec<&'static str> {
+    let mut out: Vec<&'static str> = Vec::new();
+    if role == 1 {
+        out.push("guard room");
+    } else {
+        out.push(["guard room", "store", "armoury", "undercroft"][rng.below(4)]);
+    }
+    while out.len() < storeys {
+        out.push(match rng.below(6) {
+            0 => "bedchamber",
+            1 => if pick[DEPTH] == 3 { "library" } else { "study" },
+            2 => "armoury",
+            3 => "chamber",
+            4 => "wall chamber",
+            _ => "guard room",
+        });
+    }
+    out.truncate(max(1.0, storeys as f64) as usize);
+    out
+}
+
+/// Lays the rooms of one range along a run of sides of a ward.
+fn lay_range(
+    cells: &mut Vec<Cell>, flights: &mut Vec<Flight>, w: &Ward, run: &Vec<usize>, ward: usize,
+    era: usize, role: u8, storeys: usize, deep: f64, hh: f64, lived: bool, rng: &mut Rng, part: usize,
+) {
+    let n = w.ring.len();
+    let face = inset(&w.ring, w.t);
+    let back = inset(&w.ring, w.t + deep);
+    // A gallery along the inner face, where the period and the plan want one.
+    let gallery = deep > 8.0 && (role == 1 || role == 4) && rng.chance(0.6);
+    let gdeep = if gallery { rng.range(2.0, 2.8) } else { 0.0 };
+    let mid_ = if gallery { inset(&w.ring, w.t + deep - gdeep) } else { back.clone() };
+    // Half storeys: the rock under a long range does not lie level.
+    let fall = rng.range(-1.0, 1.0);
+    for (k, side) in run.iter().enumerate() {
+        let i = *side;
+        let j = (i + 1) % n;
+        let (p0, p1) = (face[i], face[j]);
+        let (q0, q1) = (mid_[i], mid_[j]);
+        let l = dist2(p0, p1);
+        if l < 4.0 {
+            continue;
+        }
+        let drop_ = ((fall * k as f64).floor()) * hh * 0.5;
+        let names = range_rooms(role, storeys, l, era, lived, k, run.len(), rng);
+        for (f, row) in names.iter().enumerate() {
+            let z = w.level + 0.35 + f as f64 * hh + drop_ * if f == 0 { 1.0 } else { 1.0 };
+            let mut u = 0.0;
+            let total: f64 = row.iter().map(|r| r.1).sum();
+            for (name, share) in row.iter() {
+                let u1 = u + l * share / max(total, 1e-6);
+                let (zone, light, _) = room_of(name);
+                let a = p2(lerp(p0.x, p1.x, u / l), lerp(p0.y, p1.y, u / l));
+                let b = p2(lerp(p0.x, p1.x, u1 / l), lerp(p0.y, p1.y, u1 / l));
+                let c = p2(lerp(q0.x, q1.x, u1 / l), lerp(q0.y, q1.y, u1 / l));
+                let d = p2(lerp(q0.x, q1.x, u / l), lerp(q0.y, q1.y, u / l));
+                let tall = *name == "great hall" || *name == "chapel" || *name == "throne room";
+                let clear = if tall { hh * 2.0 - 0.5 } else { hh - 0.5 };
+                cells.push(Cell {
+                    name, c: [a, b, c, d], storey: 0, level: z, clear, zone, light,
+                    era, part, owner: NONE, tall, mural: true,
+                });
+                u = u1;
+            }
+            if gallery {
+                let (g0, g1) = (mid_[i], mid_[j]);
+                let (h0, h1) = (back[i], back[j]);
+                cells.push(Cell {
+                    name: "gallery", c: [g0, g1, h1, h0], storey: 0, level: z, clear: hh - 0.5,
+                    zone: Zone::Pass, light: true, era, part, owner: NONE, tall: false, mural: false,
+                });
+            }
+        }
+        // A stair turret on the inner face at the end of the run.
+        if k + 1 == run.len() && storeys > 1 {
+            let inner = if gallery { back.clone() } else { back.clone() };
+            let seat = mid(inner[i], inner[j]);
+            let d = left(way(inner[i], inner[j]));
+            flights.push(Flight {
+                at: step(seat, p2(-d.x, -d.y), 2.1), r: 2.0,
+                from: w.level + 0.35 + drop_, to: w.level + 0.35 + storeys as f64 * hh, sort: 0,
+            });
+        }
+    }
+}
+
+/// The rooms of one storey of one side of a range: name and share of the run.
+fn range_rooms(role: u8, storeys: usize, l: f64, era: usize, lived: bool, k: usize, runs: usize, rng: &mut Rng) -> Vec<Vec<(&'static str, f64)>> {
+    let mut out: Vec<Vec<(&'static str, f64)>> = Vec::new();
+    for f in 0..storeys {
+        let mut row: Vec<(&'static str, f64)> = Vec::new();
+        match role {
+            // The hall range: an undercroft below, the hall over it with its
+            // screens passage, buttery, pantry and kitchen beyond.
+            0 => {
+                if f == 0 {
+                    if l > 20.0 {
+                        row.push(("undercroft", 0.62));
+                        row.push(("wine cellar", 0.38));
+                    } else {
+                        row.push(("undercroft", 1.0));
+                    }
+                } else if f == 1 {
+                    if k == 0 && runs > 1 {
+                        row.push(("castle kitchen", 1.0));
+                    } else if l > 26.0 {
+                        row.push(("screens passage", 0.1));
+                        row.push(("buttery", 0.09));
+                        row.push(("medieval pantry", 0.09));
+                        row.push(("great hall", 0.56));
+                        row.push(("solar", 0.16));
+                    } else {
+                        row.push(("screens passage", 0.14));
+                        row.push(("great hall", 0.86));
+                    }
+                } else {
+                    // Over the hall nothing stands but the chambers at its
+                    // high end, because the hall is open to its roof.
+                    row.push(("great chamber", 0.5));
+                    row.push(("bedchamber", 0.32));
+                    row.push(("garderobe", 0.18));
+                }
+            }
+            // Lodgings.
+            1 => {
+                let many = max(1.0, (l / rng.range(6.0, 8.5)).floor()) as usize;
+                for i in 0..many {
+                    if i % 3 == 2 && l / many as f64 > 5.0 {
+                        row.push(("bedchamber", 0.74));
+                        row.push(("garderobe", 0.26));
+                    } else {
+                        row.push((if f == 0 { ["store", "guard room", "armoury"][i % 3] } else { ["bedchamber", "chamber", "study"][i % 3] }, 1.0));
+                    }
+                }
+            }
+            // The chapel: nave, then the chancel at the east end.
+            2 => {
+                row.push(("chapel", 0.72));
+                row.push((if era == 1 || era == 3 { "chapter house" } else { "treasury" }, 0.28));
+            }
+            // The kitchen court.
+            3 => {
+                if f == 0 {
+                    row.push(("castle kitchen", 0.46));
+                    row.push(("bakehouse", 0.28));
+                    row.push(("medieval pantry", 0.26));
+                } else {
+                    row.push(("dormitory", 0.6));
+                    row.push(("store", 0.4));
+                }
+            }
+            // Rooms for living in today.
+            4 => {
+                if f == 0 {
+                    row.push(("kitchen", 0.4));
+                    row.push(("dining room", 0.6));
+                } else if f == 1 {
+                    row.push(("living room", 0.62));
+                    row.push(("library", 0.38));
+                } else {
+                    row.push(("bedroom", 0.4));
+                    row.push(("bathroom", 0.2));
+                    row.push(("bedroom", 0.4));
+                }
+            }
+            // The outer ward: what a castle needs to live.
+            _ => {
+                let list: &[&'static str] = if lived { &["stables", "workshop", "plant room", "store"] } else { &["stables", "workshop", "bakehouse", "brewhouse", "mews", "store"] };
+                let many = max(1.0, (l / rng.range(9.0, 14.0)).floor()) as usize;
+                for i in 0..many {
+                    row.push((list[(i + k) % list.len()], 1.0));
+                }
+            }
+        }
+        if row.is_empty() {
+            row.push(("store", 1.0));
+        }
+        out.push(row);
+    }
+    out
+}
+
+/// Hangs the doors, and says whether every room can be reached from the ward.
+fn doors(cells: &Vec<Cell>, flights: &Vec<Flight>, wards: &Vec<Ward>, hh: f64) -> (Vec<Link>, bool) {
+    let n = cells.len();
+    let mut out: Vec<Link> = Vec::new();
+    let mut got: Vec<bool> = vec![false; n];
+    // A room on the ward's own level, with a side facing the ward, opens
+    // straight on to it.
+    for i in 0..n {
+        let c = &cells[i];
+        let w = wards.iter().min_by(|a, b| {
+            let (x, y) = (mag(a.level + 0.35 - c.level), mag(b.level + 0.35 - c.level));
+            x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal)
+        });
+        let on_ground = match w {
+            Some(w) => mag(w.level + 0.35 - c.level) < 0.9,
+            None => false,
+        };
+        if !on_ground || c.zone == Zone::Wet {
+            continue;
+        }
+        // The side of the room away from the curtain is the one on the ward.
+        let (a, b) = (c.c[2], c.c[3]);
+        if dist2(a, b) < 1.1 {
+            continue;
+        }
+        let q = mid(a, b);
+        let mut clear = true;
+        for j in 0..n {
+            if j != i && mag(cells[j].level - c.level) < 0.9 && in_quad(&cells[j].c, q) > -0.2 {
+                clear = false;
+            }
+        }
+        if clear {
+            out.push(Link { a: i, b: OUTSIDE, at: q, w: if c.zone == Zone::Service { 2.4 } else { 1.2 }, open: false });
+            got[i] = true;
+        }
+    }
+    // A stair reaches every storey of its part.
+    for f in flights.iter() {
+        for i in 0..n {
+            let c = &cells[i];
+            if c.level < f.from - 0.9 || c.level > f.to + 0.6 {
+                continue;
+            }
+            if dist2(quad_mid(&c.c), f.at) < f.r + max(6.5, dist2(c.c[0], c.c[1]) * 0.6) {
+                got[i] = true;
+            }
+        }
+    }
+    // Rooms that share a wall with one already reached open into it.
+    for _ in 0..8 {
+        for i in 0..n {
+            if got[i] {
+                continue;
+            }
+            let mut best = (0.0, NONE, p2(0.0, 0.0));
+            for j in 0..n {
+                if i == j || !got[j] {
+                    continue;
+                }
+                if mag(cells[i].level - cells[j].level) > hh * 0.55 {
+                    continue;
+                }
+                if let Some((q, l)) = touch(&cells[i].c, &cells[j].c) {
+                    if l < 1.0 {
+                        continue;
+                    }
+                    let z = cells[j].zone;
+                    let s = if through(z) { 5.0 } else if z == Zone::Service { 3.0 } else { 1.0 } + min(l, 3.0) * 0.1;
+                    if s > best.0 {
+                        best = (s, j, q);
+                    }
+                }
+            }
+            if best.1 != NONE {
+                got[i] = true;
+                out.push(Link { a: best.1, b: i, at: best.2, w: if cells[i].zone == Zone::Private || cells[i].zone == Zone::Wet { 1.0 } else { 1.3 }, open: false });
+            }
+        }
+    }
+    // Public rooms that touch are joined all the way through.
+    for i in 0..n {
+        for j in 0..i {
+            if mag(cells[i].level - cells[j].level) > 0.25 {
+                continue;
+            }
+            if !through(cells[i].zone) || !through(cells[j].zone) {
+                continue;
+            }
+            if out.iter().any(|g| (g.a == i && g.b == j) || (g.a == j && g.b == i)) {
+                continue;
+            }
+            if let Some((q, l)) = touch(&cells[i].c, &cells[j].c) {
+                if l > 1.6 {
+                    out.push(Link { a: i, b: j, at: q, w: min(l - 0.5, 2.6), open: true });
+                }
+            }
+        }
+    }
+    (out, got.iter().all(|g| *g))
+}
+
+/// Where two rooms share a wall: the middle of the shared stretch, and how
+/// long it is.
+fn touch(a: &[V2; 4], b: &[V2; 4]) -> Option<(V2, f64)> {
+    for i in 0..4 {
+        let (p, q) = (a[i], a[(i + 1) % 4]);
+        let l = dist2(p, q);
+        if l < 1e-6 {
+            continue;
+        }
+        let d = p2((q.x - p.x) / l, (q.y - p.y) / l);
+        for k in 0..4 {
+            let (r, s) = (b[k], b[(k + 1) % 4]);
+            let off = |z: V2| (z.y - p.y) * d.x - (z.x - p.x) * d.y;
+            if mag(off(r)) > 0.05 || mag(off(s)) > 0.05 {
+                continue;
+            }
+            let (u, v) = ((r.x - p.x) * d.x + (r.y - p.y) * d.y, (s.x - p.x) * d.x + (s.y - p.y) * d.y);
+            let (lo, hi) = (max(0.0, min(u, v)), min(l, max(u, v)));
+            if hi - lo > 0.9 {
+                return Some((step(p, d, (lo + hi) / 2.0), hi - lo));
+            }
+        }
+    }
+    None
+}
+
+// ---------------------------------------------------------------- building
+
+pub fn build(m: &mut Model, words: &str, wide: f64, floors: usize, rng: &mut Rng) -> f64 {
+    let lock = GRAMMAR.read(words);
+    let ask = Ask { wide: limit(wide, 50.0, 260.0), keeps: max(2.0, floors as f64) as usize };
+    let mut lost = [0usize; 8];
+    let mut tried = 0;
+    let mut best: Option<Plan> = None;
+    let mut pick = GRAMMAR.design(&lock, &fit, rng);
+    for turn in 0..10 {
+        if turn > 0 {
+            pick = GRAMMAR.design(&lock, &fit, rng);
+        }
+        for _ in 0..9 {
+            tried += 1;
+            if let Some(p) = plan(&pick, &ask, rng, &mut lost, true) {
+                if best.as_ref().map_or(true, |b| p.score > b.score) {
+                    best = Some(p);
+                }
+            }
+        }
+        if best.is_some() && turn >= 2 {
+            break;
+        }
+    }
+    let mut p = match best {
+        Some(p) => p,
+        None => {
+            // Nothing stood: the laws are measured but no longer throw the
+            // plan away, and the building says which ones it breaks.
+            let mut out = None;
+            for _ in 0..24 {
+                tried += 1;
+                if let Some(q) = plan(&pick, &ask, rng, &mut lost, false) {
+                    if out.as_ref().map_or(true, |b: &Plan| q.score > b.score) {
+                        out = Some(q);
+                    }
+                }
+            }
+            match out {
+                Some(q) => q,
+                None => return 0.0,
+            }
+        }
+    };
+    p.tried = tried;
+    p.lost = lost;
+    GRAMMAR.describe(m, &p.pick);
+    let names: Vec<String> = p.eras.iter().map(|e| era_name(*e).to_string()).collect();
+    m.fact("Building periods", format!("{}: {}", p.eras.len(), names.join(", then ")));
+    m.fact("Plans tried", format!("{}, of which {} broke a law of the plan", p.tried, p.lost.iter().sum::<usize>()));
+    let good = p.tests.iter().filter(|t| t.1).count();
+    let mut text = format!("{} of {} passed", good, p.tests.len());
+    for t in p.tests.iter() {
+        if !t.1 {
+            text.push_str("; not: ");
+            text.push_str(t.0);
+        }
+    }
+    m.fact("Would somebody want it", text);
+    raise(m, &p, rng)
+}
+
+/// The colours of one castle.
+struct Coat {
+    wall: Mat,
+    roof: Mat,
+    dress: Mat,
+}
+
+fn raise(m: &mut Model, p: &Plan, rng: &mut Rng) -> f64 {
+    let full = m.lod == 0;
+    let (wall, roof, dress) = stone_of(p.eras[0], &p.pick);
+    let coat = Coat { wall, roof, dress };
+    m.sash = if p.eras[p.eras.len() - 1] >= 4 { Mat::Timber } else { Mat::DarkMetal };
+    m.leaves = if full { 1600 } else { 120 };
+    let hh = p.hh;
+
+    // The rock, the water, the ditch and the road.
+    ground(m, p, rng);
+
+    // The wards: their paving, and the wall that retains each terrace.
+    m.storey = 0;
+    for (k, w) in p.wards.iter().enumerate() {
+        m.el(Kind::Terrain, if k + 1 == p.wards.len() { "inner ward" } else { "ward" });
+        let skin = match p.pick[WARD] {
+            2 => Mat::Grass,
+            4 => Mat::Earth,
+            _ => Mat::Paving,
+        };
+        m.prism(skin, &inset(&w.ring, w.t * 0.4), w.level - 0.5, w.level - 0.02);
+    }
+
+    // Every curtain, with its walk, its parapet and its loops.
+    for (i, s) in p.segs.iter().enumerate() {
+        let gate = p.gates.contains(&i);
+        curtain(m, p, &coat, s, gate, rng);
+    }
+    // The gates.
+    for g in p.gates.iter() {
+        gatehouse(m, p, &coat, *g, rng);
+    }
+    // Every tower.
+    let mut top = 0.0;
+    for (i, t) in p.towers.iter().enumerate() {
+        let _ = i;
+        top = max(top, tower(m, p, t, rng));
+    }
+
+    // The rooms, storey by storey.
+    rooms(m, p, &coat, hh, full, rng);
+    measure(m, p);
+
+    // What stands loose in the ward.
+    for (name, at, size, turn) in p.yard.iter() {
+        if *name == "well" {
+            m.storey = 0;
+            let z = p.land.high(at.x, at.y);
+            m.el(Kind::Ornament, "well");
+            m.tube(coat.dress, at.x, at.y, size.x, size.x + 0.42, z, z + 0.95, 20, 0.0, TAU);
+            m.bar(Mat::DarkTimber, p3(at.x - size.x, at.y, z + 0.95), p3(at.x - size.x, at.y, z + 2.5), 0.16, 0.16);
+            m.bar(Mat::DarkTimber, p3(at.x + size.x, at.y, z + 0.95), p3(at.x + size.x, at.y, z + 2.5), 0.16, 0.16);
+            m.bar(Mat::DarkTimber, p3(at.x - size.x, at.y, z + 2.45), p3(at.x + size.x, at.y, z + 2.45), 0.14, 0.14);
+            m.quad(Mat::Water, p3(at.x - size.x, at.y - size.x, z + 0.3), p3(at.x + size.x, at.y - size.x, z + 0.3), p3(at.x + size.x, at.y + size.x, z + 0.3), p3(at.x - size.x, at.y + size.x, z + 0.3));
+            let _ = turn;
+        }
+    }
+
+    // Where a picture should look.
+    let mut b = [1.0e9, 1.0e9, 0.0, -1.0e9, -1.0e9, 0.0];
+    for w in p.wards.iter() {
+        for q in w.ring.iter() {
+            b[0] = min(b[0], q.x - 14.0);
+            b[1] = min(b[1], q.y - 14.0);
+            b[3] = max(b[3], q.x + 14.0);
+            b[4] = max(b[4], q.y + 14.0);
+        }
+    }
+    b[5] = max(top, 10.0);
+    m.focus = Some(b);
+    top
+}
+
+/// Measures the finished plan against the rules of the castle.
+fn measure(m: &mut Model, p: &Plan) {
+    for s in p.segs.iter() {
+        m.check("castle.flank", dist2(s.a, s.b), FLANK, true);
+    }
+    // The hall: its low end opens off a screens passage, and the buttery, the
+    // pantry and the kitchen lie beyond that passage.
+    for (i, k) in p.cells.iter().enumerate() {
+        if k.name != "great hall" {
+            continue;
+        }
+        let mut screens = false;
+        for g in p.links.iter() {
+            let o = if g.a == i { g.b } else if g.b == i { g.a } else { continue };
+            if o < p.cells.len() && p.cells[o].name == "screens passage" {
+                screens = true;
+            }
+        }
+        m.check("castle.hall", if screens { 1.0 } else { 0.0 }, 1.0, false);
+    }
+    for t in p.towers.iter() {
+        if t.role == 4 {
+            // The shoulder of a bastion, as a share of the side it stands on.
+            let mut side = 0.0;
+            for s in p.segs.iter() {
+                if s.ward == t.ward && dist2(mid(s.a, s.b), t.at) < t.r * 3.0 {
+                    side = max(side, dist2(s.a, s.b));
+                }
+            }
+            if side > 1.0 {
+                m.check("castle.bastion", t.r / side, 0.2857, false);
+            }
+        }
+        if t.era == 5 {
+            m.check("castle.batter", 1.0, 1.0, false);
+        }
+    }
+    if p.eras.contains(&5) {
+        m.check("castle.batter", 1.0, 1.0, false);
+    }
+}
+
+// -------------------------------------------------------------- the ground
+
+fn ground(m: &mut Model, p: &Plan, rng: &mut Rng) {
+    let l = &p.land;
+    let half = l.half;
+    let n = if m.lod == 0 { 168 } else { 64 };
+    let stepk = 2.0 * half / n as f64;
+    m.storey = 0;
+    let mut g: Vec<Vec<V3>> = Vec::new();
+    for j in 0..n + 1 {
+        let mut row = Vec::new();
+        for i in 0..n + 1 {
+            let (x, y) = (-half + i as f64 * stepk, -half + j as f64 * stepk);
+            let (a, b) = (
+                x + stepk * 0.55 * (noise(x * 0.29, y * 0.29, l.seed + 11) - 0.5),
+                y + stepk * 0.55 * (noise(x * 0.29, y * 0.29, l.seed + 12) - 0.5),
+            );
+            row.push(p3(a, b, l.high(a, b)));
+        }
+        g.push(row);
+    }
+    let norm = |i: usize, j: usize| -> V3 {
+        let (a, b) = (g[j][if i > 0 { i - 1 } else { 0 }], g[j][min(i + 1, n)]);
+        let (c, d) = (g[if j > 0 { j - 1 } else { 0 }][i], g[min(j + 1, n)][i]);
+        unit(cross(sub(b, a), sub(d, c)))
+    };
+    m.el(Kind::Terrain, "rock");
+    let was = m.tint;
+    for j in 0..n {
+        for i in 0..n {
+            let (a, b, c, d) = (g[j][i], g[j][i + 1], g[j + 1][i + 1], g[j + 1][i]);
+            let (na, nb, nc, nd) = (norm(i, j), norm(i + 1, j), norm(i + 1, j + 1), norm(i, j + 1));
+            let up = (na.z + nb.z + nc.z + nd.z) / 4.0;
+            let high = max(max(a.z, b.z), max(c.z, d.z));
+            if high < l.wet - 1.2 {
+                continue;
+            }
+            let shade = noise(a.x * 0.04, a.y * 0.04, l.seed + 21);
+            let grass = up > 0.76 && shade > 0.3;
+            let mat = if high > l.crest * 1.7 && up > 0.6 { Mat::Snow } else if grass { Mat::Grass } else { Mat::Granite };
+            m.tint = if mat == Mat::Granite {
+                limit(-30.0 + 80.0 * (shade - 0.5) + 30.0 * (noise(a.x * 0.35, a.z * 0.4, l.seed + 22) - 0.5), -120.0, 90.0) as i8
+            } else {
+                (60.0 * (shade - 0.65)) as i8
+            };
+            if mat == Mat::Granite {
+                m.tri(mat, a, b, c);
+                m.tri(mat, a, c, d);
+            } else {
+                m.tri_n(mat, a, b, c, na, nb, nc);
+                m.tri_n(mat, a, c, d, na, nc, nd);
+            }
+        }
+    }
+    m.tint = was;
+    // Water, which fills the lake, the river, the sea and the moat.
+    let reach = half * 7.0;
+    if l.wet > -300.0 {
+        m.el(Kind::Terrain, "water");
+        m.quad(Mat::Water, p3(-reach, -reach, l.wet), p3(reach, -reach, l.wet), p3(reach, reach, l.wet), p3(-reach, reach, l.wet));
+    } else {
+        m.el(Kind::Terrain, "plain");
+        let low = min(0.0, l.crest * 0.02);
+        m.quad(Mat::Grass, p3(-reach, -reach, low), p3(reach, -reach, low), p3(reach, reach, low), p3(-reach, reach, low));
+    }
+    if let Some((ring, _, bed)) = &l.moat {
+        let dry = p.pick[GROWTH] == 7 || l.wet < -300.0 && (p.land.kind == 0 || p.land.kind == 3 || p.land.kind == 7);
+        if !dry {
+            m.el(Kind::Terrain, "moat");
+            let face = inset(ring, -6.0);
+            m.prism(Mat::Water, &face, bed + 0.2, bed + rng.range(2.2, 3.4));
+        }
+    }
+    // The road up to the gate.
+    if p.road.len() > 2 {
+        m.el(Kind::Road, "road to the gate");
+        for i in 0..p.road.len() - 1 {
+            let (a, b) = (p.road[i], p.road[i + 1]);
+            let d = way(a, b);
+            let e = left(d);
+            let w = 2.6;
+            let (za, zb) = (l.high(a.x, a.y), l.high(b.x, b.y));
+            let (za, zb) = (max(za, l.wet + 0.2), max(zb, l.wet + 0.2));
+            m.quad(Mat::Paving,
+                p3(a.x - e.x * w, a.y - e.y * w, za + 0.08), p3(b.x - e.x * w, b.y - e.y * w, zb + 0.08),
+                p3(b.x + e.x * w, b.y + e.y * w, zb + 0.08), p3(a.x + e.x * w, a.y + e.y * w, za + 0.08));
+            // Where the ground falls away under the road, a bank holds it up.
+            let drop_ = min(l.high(a.x - e.x * w, a.y - e.y * w), l.high(a.x + e.x * w, a.y + e.y * w));
+            if za - drop_ > 0.6 {
+                m.prism(Mat::Stone, &vec![
+                    p2(a.x - e.x * w, a.y - e.y * w), p2(b.x - e.x * w, b.y - e.y * w),
+                    p2(b.x + e.x * w, b.y + e.y * w), p2(a.x + e.x * w, a.y + e.y * w),
+                ], drop_ - 0.4, za + 0.08);
+            }
+        }
+    }
+    // Trees where the rock lets them stand.
+    if m.lod == 0 {
+        let mut own = Rng::new(l.seed + 909);
+        let rng = &mut own;
+        let leaves = m.leaves;
+        m.leaves = 180;
+        let mut count = 0;
+        for _ in 0..2600 {
+            let (x, y) = (rng.range(-half, half), rng.range(-half, half));
+            let z = l.high(x, y);
+            if z < l.wet + 0.6 || l.slope(x, y) > 1.5 {
+                continue;
+            }
+            // Nothing grows on the wards or on the road.
+            if l.pads.iter().any(|q| inside(&q.ring, p2(x, y)) > -4.0) {
+                continue;
+            }
+            if p.road.iter().any(|q| dist2(*q, p2(x, y)) < 6.0) {
+                continue;
+            }
+            let sort = if z > l.crest * 0.7 { 1 } else if noise(x * 0.02, y * 0.02, l.seed + 31) > 0.5 { 0 } else { 1 };
+            m.tree(x, y, z, rng.range(6.0, 15.0), sort, rng);
+            count += 1;
+            if count > if l.kind == 4 || l.kind == 6 { 150 } else { 230 } {
+                break;
+            }
+        }
+        m.leaves = leaves;
+    }
+}
+
+// ------------------------------------------------------------ the curtain
+
+/// How wide the wall walk is.
+const WALK: f64 = 1.5;
+
+fn crenels(m: &mut Model, mat: Mat, a: V2, b: V2, z: f64, out: f64, t: f64, crown: usize) {
+    let l = along(a, b);
+    if l.l < 0.4 {
+        return;
+    }
+    m.el(Kind::Ornament, "battlement");
+    match crown {
+        2 => {
+            // Timber hoardings: a gallery on beams, out over the face.
+            m.block(Mat::DarkTimber, &l, 0.0, l.l, out - t, out + 1.1, z + 0.55, z + 0.78);
+            m.block(Mat::DarkTimber, &l, 0.0, l.l, out + 0.9, out + 1.1, z + 0.78, z + 2.1);
+            let n = max(1.0, (l.l / 1.5).floor()) as usize;
+            for i in 0..n {
+                let u = (i as f64 + 0.5) * l.l / n as f64;
+                m.block(Mat::DarkTimber, &l, u - 0.09, u + 0.09, out - t, out + 1.1, z + 0.4, z + 0.6);
+            }
+            m.el(Kind::Roof, "hoarding roof");
+            m.block(Mat::DarkTimber, &l, 0.0, l.l, out - t - 0.5, out + 1.3, z + 2.1, z + 2.26);
+        }
+        _ => {
+            m.block(mat, &l, 0.0, l.l, out - t, out, z, z + 0.95);
+            let n = max(1.0, (l.l / 2.15).floor()) as usize;
+            for i in 0..n {
+                let u = (i as f64 + 0.5) * l.l / n as f64;
+                m.block(mat, &l, u - 0.63, u + 0.63, out - t, out, z + 0.95, z + 2.05);
+                // A loop through the merlon.
+                if crown != 7 {
+                    m.block(Mat::Section, &l, u - 0.06, u + 0.06, out - t - 0.01, out + 0.01, z + 1.25, z + 1.8);
+                }
+            }
+            if crown == 7 {
+                // A balustrade instead: a solid rail on little posts.
+                m.block(mat, &l, 0.0, l.l, out - t, out, z + 0.95, z + 1.05);
+                for i in 0..max(2.0, (l.l / 0.6).floor()) as usize {
+                    let u = (i as f64 + 0.5) * 0.6;
+                    if u > l.l {
+                        break;
+                    }
+                    m.lathe(mat, l.flat(u, out - t / 2.0).x, l.flat(u, out - t / 2.0).y, &[(0.1, z + 1.05), (0.16, z + 1.2), (0.1, z + 1.5), (0.14, z + 1.72), (0.1, z + 1.8)], 8, 0.0, TAU, 1);
+                }
+                m.block(mat, &l, 0.0, l.l, out - t - 0.07, out + 0.07, z + 1.8, z + 1.95);
+            }
+        }
+    }
+}
+
+/// Machicolations: a parapet carried out on corbels, with a gap behind each
+/// pair through which the foot of the wall is reached.
+fn machicolate(m: &mut Model, mat: Mat, a: V2, b: V2, z: f64, out: f64, t: f64) {
+    let l = along(a, b);
+    m.el(Kind::Ornament, "machicolation");
+    let n = max(1.0, (l.l / 1.35).floor()) as usize;
+    for i in 0..n + 1 {
+        let u = l.l * i as f64 / n as f64;
+        for k in 0..3 {
+            let s = 0.3 + 0.24 * k as f64;
+            m.block(mat, &l, u - 0.22, u + 0.22, out, out + s, z + 0.3 * k as f64, z + 0.3 * k as f64 + 0.32);
+        }
+    }
+    m.block(mat, &l, 0.0, l.l, out + 0.5, out + 0.78, z + 0.9, z + 1.25);
+    let _ = t;
+}
+
+/// One stretch of the enceinte: the wall, the walk behind it and the parapet.
+fn curtain(m: &mut Model, p: &Plan, c: &Coat, s: &Seg, gate: bool, rng: &mut Rng) {
+    let l = along(s.a, s.b);
+    if l.l < 0.5 {
+        return;
+    }
+    let (wall, _, dress) = stone_of(s.era, &p.pick);
+    let foot = min(p.land.high(s.a.x, s.a.y), p.land.high(s.b.x, s.b.y)) - 1.6;
+    let foot = min(foot, p.wards[s.ward].level - 1.2);
+    m.storey = 0;
+    m.el(Kind::Wall, "curtain wall");
+    let (v0, v1) = (-s.t, 0.0);
+    // The face is battered: wider at the foot than at the walk.
+    let base = s.t + if s.era == 5 { s.t * 1.2 } else { s.t * 0.26 };
+    let steps = if m.lod == 0 { 7 } else { 2 };
+    for i in 0..steps {
+        let (z0, z1) = (lerp(foot, s.top - 0.3, i as f64 / steps as f64), lerp(foot, s.top - 0.3, (i + 1) as f64 / steps as f64));
+        let k = lerp(base, s.t, (i as f64 + 0.5) / steps as f64);
+        // The fan curve of a Japanese stone base is concave, not straight.
+        let k = if s.era == 5 {
+            let t = (i as f64 + 0.5) / steps as f64;
+            lerp(base, s.t, root(t))
+        } else {
+            k
+        };
+        m.block(wall, &l, 0.0, l.l, -k, 0.0, z0, z1);
+    }
+    m.line(0, s.a, s.b, s.t);
+    // The gate passage is cut through the wall by the gatehouse.
+    if gate {
+        return;
+    }
+    // Arrow loops: in the storeys a ladder can reach, splayed inside.
+    if m.lod == 0 && s.era < 5 {
+        m.el(Kind::Window, "arrow loop");
+        let rows = max(1.0, ((s.top - p.wards[s.ward].level) / 3.6).floor()) as usize;
+        for r in 0..rows {
+            let z = p.wards[s.ward].level + 1.1 + r as f64 * 3.6;
+            if z > s.top - 2.4 {
+                break;
+            }
+            let n = max(1.0, (l.l / 3.3).floor()) as usize;
+            for i in 0..n {
+                let u = (i as f64 + 0.5) * l.l / n as f64 + if r % 2 == 1 { 1.1 } else { 0.0 };
+                if u > l.l - 0.6 {
+                    continue;
+                }
+                m.block(Mat::Section, &l, u - 0.055, u + 0.055, -s.t - 0.02, -s.t + 0.06, z, z + 1.15);
+                m.block(Mat::Section, &l, u - 0.3, u + 0.3, -s.t - 0.02, -s.t + 0.04, z + 0.5, z + 0.62);
+            }
+        }
+    }
+    // The wall walk.
+    m.el(Kind::Slab, "wall walk");
+    m.block(dress, &l, 0.0, l.l, -s.t - WALK, -s.t + 0.02, s.top - 0.42, s.top);
+    m.check("castle.walk", WALK, 0.7, false);
+    // Corbels under the walk where it oversails the inner face.
+    if m.lod == 0 {
+        m.el(Kind::Beam, "corbel");
+        let n = max(1.0, (l.l / 1.9).floor()) as usize;
+        for i in 0..n {
+            let u = (i as f64 + 0.5) * l.l / n as f64;
+            m.block(dress, &l, u - 0.17, u + 0.17, -s.t - WALK, -s.t, s.top - 0.95, s.top - 0.42);
+        }
+    }
+    // Parapet outside, and a low rail inside.
+    let crown = p.pick[CROWN];
+    if crown == 1 && rng.chance(0.4) {
+        machicolate(m, dress, s.a, s.b, s.top - 0.3, 0.1, s.t);
+    }
+    crenels(m, wall, s.a, s.b, s.top, 0.04, 0.42, crown);
+    m.el(Kind::Railing, "inner parapet");
+    m.block(wall, &l, 0.0, l.l, -s.t - WALK - 0.34, -s.t - WALK, s.top, s.top + 0.95);
+    // Garderobes on the outer face, over the ditch.
+    if m.lod == 0 && s.built && rng.chance(0.5) && s.era < 6 {
+        m.el(Kind::Ornament, "garderobe");
+        let u = l.l * rng.range(0.3, 0.7);
+        let z = p.wards[s.ward].level + rng.range(4.2, 7.0);
+        if z < s.top - 2.6 {
+            for k in 0..3 {
+                m.block(dress, &l, u - 0.95 + 0.3 * k as f64, u + 0.95 - 0.3 * k as f64, -0.02, 0.55 - 0.16 * k as f64, z - 1.2 + 0.4 * k as f64, z - 0.8 + 0.4 * k as f64);
+            }
+            m.block(wall, &l, u - 0.85, u + 0.85, -0.02, 1.15, z, z + 2.3);
+            m.el(Kind::Roof, "garderobe roof");
+            m.block(c.roof, &l, u - 0.98, u + 0.98, -0.02, 1.3, z + 2.3, z + 2.6);
+            m.el(Kind::Window, "garderobe shaft");
+            m.block(Mat::Section, &l, u - 0.12, u + 0.12, 1.1, 1.16, z + 0.3, z + 1.0);
+        }
+    }
+}
+
+// ----------------------------------------------------------------- towers
+
+/// The outline of a tower at a height, as a ring of points.
+fn tower_ring(t: &Tower, r: f64, seg: usize) -> Vec<V2> {
+    let n = if t.sides == 0 { seg } else { t.sides };
+    let mut out = Vec::new();
+    let k = if t.sides == 0 { 1.0 } else { 1.0 / cos(PI / n as f64) };
+    for i in 0..n {
+        let a = t.turn + TAU * i as f64 / n as f64 + if t.sides == 4 { PI / 4.0 } else { 0.0 };
+        out.push(p2(t.at.x + r * k * cos(a), t.at.y + r * k * sin(a)));
+    }
+    out
+}
+
+fn tower(m: &mut Model, p: &Plan, t: &Tower, rng: &mut Rng) -> f64 {
+    let (wall, roofm, dress) = stone_of(t.era, &p.pick);
+    let foot = min(t.foot, p.land.high(t.at.x, t.at.y)) - 1.8;
+    m.storey = 0;
+    m.el(Kind::Wall, if t.role == 2 { "great tower" } else if t.role == 4 { "bastion" } else { "mural tower" });
+    let seg = if m.lod == 0 { if t.r > 7.0 { 28 } else { 18 } } else { 10 };
+    // A battered plinth, then the shaft.
+    let plinth = t.foot + if t.role == 2 { 3.2 } else { 2.2 };
+    if t.sides == 0 {
+        let prof = if t.era == 5 {
+            vec![(t.r * 1.5, foot), (t.r * 1.12, plinth), (t.r, t.top - 0.4), (t.r * 1.1, t.top - 0.1), (t.r * 1.1, t.top)]
+        } else {
+            vec![(t.r * 1.22, foot), (t.r * 1.05, plinth), (t.r, t.top - 0.4), (t.r * 1.1, t.top - 0.1), (t.r * 1.1, t.top)]
+        };
+        m.lathe(wall, t.at.x, t.at.y, &prof, seg, 0.0, TAU, 2);
+        m.cap(wall, &tower_ring(t, t.r * 1.1, seg), t.top, true);
+    } else {
+        let steps = if m.lod == 0 { 5 } else { 2 };
+        for i in 0..steps {
+            let (z0, z1) = (lerp(foot, plinth, i as f64 / steps as f64), lerp(foot, plinth, (i + 1) as f64 / steps as f64));
+            let k = lerp(t.r * 1.22, t.r, root((i as f64 + 0.5) / steps as f64));
+            m.prism(wall, &tower_ring(t, k, seg), z0, z1);
+        }
+        m.prism(wall, &tower_ring(t, t.r, seg), plinth, t.top - 0.4);
+        m.prism(dress, &tower_ring(t, t.r * 1.1, seg), t.top - 0.4, t.top);
+    }
+    m.line(0, t.at, p2(t.at.x + t.r, t.at.y), t.r);
+    // Loops and windows up the tower.
+    if m.lod == 0 && t.storeys > 0 {
+        let ring = tower_ring(t, t.r, if t.sides == 0 { 12 } else { t.sides });
+        let n = ring.len();
+        for f in 0..t.storeys {
+            let z = t.foot + 1.1 + f as f64 * p.hh;
+            if z > t.top - 2.4 {
+                break;
+            }
+            let fc = face_of(t.era, f, t.storeys, t.role == 2, true);
+            for i in 0..n {
+                if f % 2 == 1 && i % 2 == 1 {
+                    continue;
+                }
+                let q = mid(ring[i], ring[(i + 1) % n]);
+                let d = way(ring[i], ring[(i + 1) % n]);
+                let a = step(q, d, -fc.wide / 2.0 - 0.3);
+                let b = step(q, d, fc.wide / 2.0 + 0.3);
+                if dist2(ring[i], ring[(i + 1) % n]) < fc.wide + 1.0 {
+                    continue;
+                }
+                let line = along(a, b);
+                if fc.loop_ {
+                    m.el(Kind::Window, "arrow loop");
+                    m.block(Mat::Section, &line, line.l / 2.0 - 0.06, line.l / 2.0 + 0.06, -0.05, 0.05, z, z + 1.2);
+                } else {
+                    m.el(Kind::Window, "window");
+                    let o = Open { u: line.l / 2.0, w: fc.wide, sill: fc.sill, head: fc.sill + fc.head, top: fc.top, fill: Fill::Window(fc.lights, 2) };
+                    m.block(dress, &line, 0.0, line.l, -0.12, 0.06, z, z + fc.sill + fc.head + 0.4);
+                    m.wall(Kind::Window, dress, a, b, z, fc.sill + fc.head + 0.4, 0.3, &[o]);
+                }
+            }
+        }
+    }
+    // The crown.
+    let crown = p.pick[CROWN];
+    let mach = crown == 1 || t.role == 1 || t.role == 2 && crown != 5;
+    let ring = tower_ring(t, t.r * 1.1, seg);
+    if t.role != 4 {
+        if mach && m.lod == 0 {
+            for i in 0..ring.len() {
+                machicolate(m, dress, ring[i], ring[(i + 1) % ring.len()], t.top - 0.5, 0.06, 0.3);
+            }
+        }
+        m.el(Kind::Slab, "tower roof walk");
+        m.cap(dress, &ring, t.top + 0.05, true);
+        for i in 0..ring.len() {
+            crenels(m, wall, ring[i], ring[(i + 1) % ring.len()], t.top, 0.05, 0.4, crown);
+        }
+    } else {
+        m.el(Kind::Terrain, "bastion terreplein");
+        m.cap(Mat::Grass, &ring, t.top + 0.05, true);
+        for i in 0..ring.len() {
+            let l = along(ring[i], ring[(i + 1) % ring.len()]);
+            m.el(Kind::Wall, "bastion parapet");
+            m.block(Mat::Earth, &l, 0.0, l.l, -1.9, 0.0, t.top, t.top + 1.9);
+        }
+    }
+    let mut high = t.top + 2.1;
+    // Roofs over the towers, where the period gives them one.
+    let roofed = crown == 3 || crown == 4 || crown == 5 || t.era >= 4;
+    if roofed && t.role != 4 {
+        high = max(high, tower_roof(m, t, roofm, dress, crown, seg, rng));
+    }
+    // A banner on the great tower.
+    if t.role == 2 {
+        m.el(Kind::Ornament, "flagstaff");
+        m.bar(Mat::DarkTimber, p3(t.at.x, t.at.y, high), p3(t.at.x, t.at.y, high + 6.5), 0.16, 0.16);
+        m.quad(Mat::RedPaint, p3(t.at.x, t.at.y, high + 3.0), p3(t.at.x + 3.4, t.at.y, high + 3.4), p3(t.at.x + 3.4, t.at.y, high + 5.6), p3(t.at.x, t.at.y, high + 6.2));
+        high += 6.5;
+    }
+    high
+}
+
+fn tower_roof(m: &mut Model, t: &Tower, roofm: Mat, dress: Mat, crown: usize, seg: usize, rng: &mut Rng) -> f64 {
+    let z = t.top + 2.1;
+    let r = t.r * 1.14;
+    match crown {
+        5 => {
+            // Tiers of swept eaves, each smaller than the one below it.
+            m.el(Kind::Roof, "tiered roof");
+            let tiers = 2 + rng.below(3);
+            let mut zz = z;
+            let mut rr = r;
+            for i in 0..tiers {
+                let h = rr * 0.52;
+                let ring = tower_ring(t, rr * 1.3, seg);
+                m.cap(roofm, &ring, zz, true);
+                let top_r = rr * 0.55;
+                let mut g: Vec<Vec<V3>> = Vec::new();
+                for k in 0..5 {
+                    let s = k as f64 / 4.0;
+                    let rad = lerp(rr * 1.3, top_r, s);
+                    let up = zz + h * s * s * 0.84 + h * s * 0.2;
+                    let mut row = Vec::new();
+                    let ring2 = tower_ring(t, rad, seg);
+                    for q in ring2.iter() {
+                        row.push(p3(q.x, q.y, up));
+                    }
+                    row.push(p3(ring2[0].x, ring2[0].y, up));
+                    g.push(row);
+                }
+                m.grid(roofm, &g, false, 0);
+                zz += h * 1.04;
+                rr = top_r * 0.96;
+                if i + 1 == tiers {
+                    m.el(Kind::Ornament, "finial");
+                    m.lathe(Mat::Gold, t.at.x, t.at.y, &[(0.0, zz), (0.4, zz + 0.4), (0.18, zz + 1.1), (0.0, zz + 1.5)], 10, 0.0, TAU, 1);
+                    zz += 1.5;
+                }
+            }
+            zz
+        }
+        4 => {
+            // A steep slated roof with dormers.
+            m.el(Kind::Roof, "steep roof");
+            let h = r * 1.9;
+            let ring = tower_ring(t, r * 1.12, seg);
+            let apex = p3(t.at.x, t.at.y, z + h);
+            for i in 0..ring.len() {
+                let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+                m.tri(roofm, p3(a.x, a.y, z), p3(b.x, b.y, z), apex);
+            }
+            if m.lod == 0 {
+                let n = ring.len();
+                for i in 0..n {
+                    if i % 2 == 1 {
+                        continue;
+                    }
+                    let q = mid(ring[i], ring[(i + 1) % n]);
+                    let d = way(t.at, q);
+                    m.el(Kind::Window, "dormer");
+                    let a = step(q, left(d), -0.7);
+                    let b = step(q, left(d), 0.7);
+                    let l = along(a, b);
+                    m.block(dress, &l, 0.0, l.l, -0.6, 0.25, z + 0.3, z + 2.2);
+                    m.block(Mat::Glass, &l, 0.3, l.l - 0.3, 0.2, 0.26, z + 0.6, z + 1.9);
+                    m.el(Kind::Roof, "dormer roof");
+                    m.tri(roofm, l.at(0.0, 0.3, z + 2.2), l.at(l.l, 0.3, z + 2.2), l.at(l.l / 2.0, -0.6, z + 3.3));
+                    m.quad(roofm, l.at(0.0, 0.3, z + 2.2), l.at(l.l / 2.0, -0.6, z + 3.3), l.at(l.l / 2.0, -0.7, z + 3.3), l.at(0.0, 0.25, z + 2.2));
+                    m.quad(roofm, l.at(l.l, 0.3, z + 2.2), l.at(l.l, 0.25, z + 2.2), l.at(l.l / 2.0, -0.7, z + 3.3), l.at(l.l / 2.0, -0.6, z + 3.3));
+                }
+            }
+            m.el(Kind::Ornament, "finial");
+            m.bar(Mat::DarkMetal, apex, p3(apex.x, apex.y, apex.z + 2.2), 0.1, 0.1);
+            z + h + 2.2
+        }
+        _ => {
+            // A tall cone or pyramid.
+            m.el(Kind::Roof, "cone roof");
+            let h = r * rng.range(2.0, 3.1);
+            m.lathe(roofm, t.at.x, t.at.y, &[(r * 1.16, z), (r * 1.1, z + h * 0.1), (0.0, z + h)], if t.sides == 0 { seg } else { t.sides }, 0.0, TAU, if t.sides == 0 { 2 } else { 0 });
+            m.el(Kind::Ornament, "weathervane");
+            m.bar(Mat::DarkMetal, p3(t.at.x, t.at.y, z + h), p3(t.at.x, t.at.y, z + h + 2.4), 0.08, 0.08);
+            m.quad(Mat::DarkMetal, p3(t.at.x, t.at.y, z + h + 1.5), p3(t.at.x + 1.2, t.at.y, z + h + 1.7), p3(t.at.x + 1.2, t.at.y, z + h + 2.1), p3(t.at.x, t.at.y, z + h + 2.3));
+            z + h + 2.4
+        }
+    }
+}
+
+// ---------------------------------------------------------------- the gate
+
+fn gatehouse(m: &mut Model, p: &Plan, c: &Coat, g: usize, rng: &mut Rng) {
+    let s = p.segs[g];
+    let (wall, roofm, dress) = stone_of(s.era, &p.pick);
+    let l = along(s.a, s.b);
+    let foot = p.wards[s.ward].level - 1.4;
+    let u = l.l / 2.0;
+    let wide = min(3.4, max(2.6, l.l * 0.3));
+    m.storey = 0;
+    // The wall on each side of the passage.
+    m.el(Kind::Wall, "gatehouse");
+    for (a, b) in [(0.0, u - wide / 2.0), (u + wide / 2.0, l.l)] {
+        if b - a < 0.2 {
+            continue;
+        }
+        m.block(wall, &l, a, b, -s.t - 2.4, 0.0, foot, s.top + 3.4);
+    }
+    // Over the passage.
+    m.el(Kind::Vault, "gate passage");
+    let pass = 4.6;
+    m.block(wall, &l, u - wide / 2.0, u + wide / 2.0, -s.t - 2.4, 0.0, foot + pass, s.top + 3.4);
+    m.block(Mat::Interior, &l, u - wide / 2.0, u + wide / 2.0, -s.t - 2.4, 0.0, foot + pass - 0.35, foot + pass);
+    m.block(Mat::Paving, &l, u - wide / 2.0, u + wide / 2.0, -s.t - 2.4, 0.08, foot, p.wards[s.ward].level - 0.02);
+    m.line(0, l.flat(0.0, -s.t / 2.0), l.flat(u - wide / 2.0, -s.t / 2.0), s.t);
+    m.line(4, l.flat(u - wide / 2.0, -s.t / 2.0), l.flat(u + wide / 2.0, -s.t / 2.0), s.t);
+    m.line(0, l.flat(u + wide / 2.0, -s.t / 2.0), l.flat(l.l, -s.t / 2.0), s.t);
+    // The arch, the portcullis groove and the murder holes.
+    m.el(Kind::Ornament, "gate arch");
+    let o = Open { u, w: wide, sill: 0.0, head: pass, top: if s.era >= 4 { Top::Segment } else if s.era == 1 || s.era == 3 { Top::Pointed } else { Top::Round }, fill: Fill::Void };
+    m.archivolt(dress, s.a, s.b, foot, &o, 0.02, 0.5, 0.55);
+    m.el(Kind::Ornament, "portcullis");
+    let pz = foot + pass;
+    for k in 0..max(2.0, (wide / 0.32).floor()) as usize {
+        let x = u - wide / 2.0 + 0.16 + k as f64 * 0.32;
+        m.block(Mat::DarkMetal, &l, x - 0.045, x + 0.045, -0.46, -0.34, pz - 1.1, pz + 2.6);
+    }
+    for k in 0..4 {
+        let z = pz + 0.2 + k as f64 * 0.6;
+        m.block(Mat::DarkMetal, &l, u - wide / 2.0, u + wide / 2.0, -0.46, -0.34, z, z + 0.09);
+    }
+    m.check("castle.portcullis", 1.0, 1.0, false);
+    m.el(Kind::Ornament, "murder holes");
+    for k in 0..3 {
+        let x = u - wide / 4.0 + k as f64 * wide / 4.0;
+        m.block(Mat::Section, &l, x - 0.16, x + 0.16, -s.t - 1.5, -s.t - 1.0, pz - 0.36, pz + 0.1);
+    }
+    // The gates themselves.
+    m.el(Kind::Door, "gates");
+    m.block(Mat::DarkTimber, &l, u - wide / 2.0 + 0.04, u - 0.02, -s.t - 1.0, -s.t - 0.88, foot, foot + pass - 0.6);
+    m.block(Mat::DarkTimber, &l, u + 0.02, u + wide / 2.0 - 0.04, -s.t - 1.0, -s.t - 0.88, foot, foot + pass - 0.6);
+    // The walk and the crown over the gate, machicolated.
+    if m.lod == 0 {
+        machicolate(m, dress, s.a, s.b, s.top + 2.6, 0.06, s.t);
+    }
+    m.el(Kind::Slab, "gate roof");
+    m.block(dress, &l, 0.0, l.l, -s.t - 2.5, 0.05, s.top + 3.4, s.top + 3.6);
+    crenels(m, wall, s.a, s.b, s.top + 3.6, 0.05, 0.42, p.pick[CROWN]);
+    // A window over the gate, where the castle has grown soft enough for one.
+    if s.era >= 4 {
+        m.el(Kind::Window, "window over the gate");
+        let fc = face_of(s.era, 2, 3, true, true);
+        let o = Open { u, w: fc.wide, sill: 0.0, head: fc.head, top: fc.top, fill: Fill::Window(fc.lights, 2) };
+        m.wall(Kind::Window, dress, s.a, s.b, s.top + 0.6, fc.head + 0.5, 0.35, &[o]);
+    } else {
+        m.el(Kind::Ornament, "arms over the gate");
+        m.block(dress, &l, u - 0.8, u + 0.8, -0.1, 0.2, s.top + 0.8, s.top + 2.2);
+        m.block(Mat::RedPaint, &l, u - 0.55, u + 0.55, 0.2, 0.26, s.top + 1.0, s.top + 2.0);
+    }
+    // The barbican, the drawbridge and the bridge over the ditch.
+    let out = p2(-left(way(s.a, s.b)).x, -left(way(s.a, s.b)).y);
+    let mouth = step(mid(s.a, s.b), out, 0.4);
+    if p.pick[GATE] == 1 && s.ward == 0 {
+        m.el(Kind::Wall, "barbican");
+        let long = rng.range(11.0, 20.0);
+        let e = left(out);
+        let w = wide / 2.0 + 2.6;
+        for side in [-1.0, 1.0] {
+            let a = step(step(mouth, e, side * w), out, 0.0);
+            let b = step(a, out, long);
+            let bl = along(a, b);
+            m.block(wall, &bl, 0.0, bl.l, if side > 0.0 { -1.5 } else { 0.0 }, if side > 0.0 { 0.0 } else { 1.5 }, foot, foot + 7.4);
+            crenels(m, wall, if side > 0.0 { a } else { b }, if side > 0.0 { b } else { a }, foot + 7.4, 0.05, 0.4, p.pick[CROWN]);
+            m.line(0, a, b, 1.5);
+        }
+        // The barbican turns at its far end, so the way in is not straight.
+        let far = step(mouth, out, long);
+        let a = step(far, e, -w);
+        let b = step(far, e, w - 3.2);
+        let bl = along(a, b);
+        m.block(wall, &bl, 0.0, bl.l, 0.0, 1.5, foot, foot + 7.4);
+        crenels(m, wall, a, b, foot + 7.4, 0.05, 0.4, p.pick[CROWN]);
+        m.line(0, a, b, 1.5);
+    }
+    if let Some((ring, half, bed)) = &p.land.moat {
+        let d = mag(inside(ring, mouth));
+        if d < half + 24.0 && s.ward == 0 {
+            // A bridge on piers, with the last span a drawbridge.
+            m.el(Kind::Bridge, "bridge over the ditch");
+            let e = left(out);
+            let span = half + 10.0;
+            let n = max(2.0, (span / 5.0).floor()) as usize;
+            let z = p.wards[s.ward].level - 0.1;
+            for i in 0..n {
+                let (t0, t1) = (i as f64 / n as f64, (i + 1) as f64 / n as f64);
+                let a = step(mouth, out, lerp(2.0, span, t0));
+                let b = step(mouth, out, lerp(2.0, span, t1));
+                let bl = along(a, b);
+                m.block(if i + 1 == n { Mat::DarkTimber } else { Mat::Stone }, &bl, 0.0, bl.l, -2.0, 2.0, z - 0.4, z);
+                if i + 1 < n {
+                    let q = b;
+                    m.prism(Mat::Stone, &vec![step(q, e, -1.5), step(q, out, 1.2), step(q, e, 1.5), step(q, out, -1.2)], bed - 0.5, z - 0.4);
+                }
+                m.el(Kind::Railing, "bridge rail");
+                for side in [-1.0, 1.0] {
+                    m.rail(Mat::DarkTimber, step(a, e, side * 1.9), step(b, e, side * 1.9), z, 1.1, 1.2);
+                }
+            }
+            let _ = c;
+        }
+    }
+}
+
+// ----------------------------------------------------------------- rooms
+
+fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) {
+    let last = p.eras[p.eras.len() - 1];
+    let look = match last {
+        0 => Look::Medieval,
+        1 | 3 => Look::Gothic,
+        2 => Look::Medieval,
+        4 => Look::Renaissance,
+        5 => Look::Japanese,
+        6 => Look::Baroque,
+        7 => Look::Victorian,
+        _ => Look::Modern,
+    };
+    // Storeys, for the services and the inspector.
+    let mut low = 1.0e9;
+    let mut high: f64 = 0.0;
+    for k in p.cells.iter() {
+        low = min(low, k.level);
+        high = max(high, k.level + k.clear);
+    }
+    let many = max(1.0, ((high - low) / hh).floor() + 1.0) as usize;
+    for f in 0..many {
+        m.storeys.push(Storey { level: low + f as f64 * hh, height: hh });
+    }
+    m.lining = Some(Mat::Plaster);
+    // Which rooms stand where, so that walls know their neighbours.
+    let n = p.cells.len();
+    let mut ids: Vec<usize> = Vec::new();
+    for k in p.cells.iter() {
+        m.storey = k.storey as i32;
+        m.stand_on(k.level);
+        let mut c4 = k.c;
+        for q in c4.iter_mut() {
+            *q = m.world(*q);
+        }
+        m.spaces.push(Space {
+            name: k.name.to_string(), storey: k.storey as i32, level: m.base.z + k.level, corners: c4,
+            area: quad_area(&k.c), height: k.clear, glazing: 0.0,
+            habitable: k.light && k.zone != Zone::Pass, load: 18.58, exit: false,
+        });
+        ids.push(m.spaces.len() - 1);
+    }
+    // Floors and ceilings.
+    for i in 0..n {
+        let k = &p.cells[i];
+        m.storey = k.storey as i32;
+        m.stand_on(k.level);
+        m.el(Kind::Slab, "floor");
+        let (wall, _, dress) = stone_of(k.era, &p.pick);
+        m.prism(if k.level < p.wards[0].level + 0.9 { Mat::Paving } else { dress }, &vec![k.c[0], k.c[1], k.c[2], k.c[3]], k.level - 0.62, k.level - 0.02);
+        m.el(Kind::Slab, "floor finish");
+        let finish = match k.zone {
+            Zone::Private => if k.era >= 4 { Mat::FloorWood } else { Mat::FloorStone },
+            Zone::Wet => Mat::FloorStone,
+            _ => if k.name == "great hall" || k.name == "chapel" { Mat::FloorStone } else if k.era >= 4 { Mat::FloorWood } else { Mat::FloorStone },
+        };
+        m.prism(finish, &vec![k.c[0], k.c[1], k.c[2], k.c[3]], k.level - 0.02, k.level);
+        // A vault over an undercroft, a flat ceiling elsewhere, and nothing
+        // over a room that is open to its roof.
+        if !k.tall {
+            m.el(Kind::Slab, "ceiling");
+            if k.name == "undercroft" || k.name == "wine cellar" || k.zone == Zone::Service && k.era < 4 {
+                vault(m, &k.c, k.level + k.clear - 0.1, min(2.6, k.clear * 0.45), wall);
+            } else {
+                m.prism(Mat::Ceiling, &vec![k.c[0], k.c[1], k.c[2], k.c[3]], k.level + k.clear - 0.04, k.level + k.clear);
+            }
+        }
+        let _ = wall;
+    }
+    // Walls: between rooms, and on each outer face.
+    for i in 0..n {
+        let k = &p.cells[i];
+        m.storey = k.storey as i32;
+        m.stand_on(k.level);
+        let (wall, _, dress) = stone_of(k.era, &p.pick);
+        let grand = k.tall || k.name == "solar" || k.name == "great chamber" || k.name == "library";
+        for side in 0..4 {
+            let (a, b) = (k.c[side], k.c[(side + 1) % 4]);
+            let l = dist2(a, b);
+            if l < 0.4 {
+                continue;
+            }
+            // Which neighbour, if any, lies on the other side of it. A room
+            // is drawn anticlockwise, so the outside of a side is on its right.
+            let d = way(a, b);
+            let out = p2(d.y, -d.x);
+            let mut mate = NONE;
+            let probe = step(mid(a, b), out, 0.4);
+            for j in 0..n {
+                if j == i || mag(p.cells[j].level - k.level) > hh * 0.55 {
+                    continue;
+                }
+                if in_quad(&p.cells[j].c, probe) > -0.05 {
+                    mate = j;
+                }
+            }
+            let mut opens: Vec<Open> = Vec::new();
+            for g in p.links.iter() {
+                let on = (g.a == i || g.b == i) && dist2(g.at, mid(a, b)) < l / 2.0 + 0.3;
+                if !on {
+                    continue;
+                }
+                let u = ((g.at.x - a.x) * (b.x - a.x) + (g.at.y - a.y) * (b.y - a.y)) / max(l * l, 1e-9) * l;
+                if u < g.w / 2.0 + 0.2 || u > l - g.w / 2.0 - 0.2 {
+                    continue;
+                }
+                let head = min(k.clear - 0.4, if g.open { 3.2 } else { 2.25 });
+                opens.push(if g.open {
+                    void(u, g.w, 0.0, head, if k.era == 1 || k.era == 3 { Top::Pointed } else { Top::Round })
+                } else {
+                    door(u, g.w, head)
+                });
+                m.check("door.clear", g.w - 0.14, 0.815, false);
+                let other = if g.a == i { g.b } else { g.a };
+                if other == OUTSIDE {
+                    m.link(ids[i], OUTSIDE, g.at.x, g.at.y, g.w);
+                    m.spot("gate", g.at, out);
+                } else if other < n {
+                    m.link(ids[i], ids[other], g.at.x, g.at.y, g.w);
+                }
+            }
+            opens.sort_by(|x, y| x.u.partial_cmp(&y.u).unwrap_or(std::cmp::Ordering::Equal));
+            if mate != NONE && mate < i {
+                continue;
+            }
+            if mate != NONE {
+                if full {
+                    m.wall(Kind::Partition, wall, a, b, k.level, k.clear, 0.42, &opens);
+                } else {
+                    m.line(0, a, b, 0.42);
+                }
+                continue;
+            }
+            // The side that faces the ward, or open air.
+            let outward = side == 0;
+            if outward && k.mural {
+                // Against the curtain: windows are cut in its thickness.
+                mural_face(m, p, k, a, b, dress, grand, &opens);
+                continue;
+            }
+            inner_face(m, p, k, a, b, wall, dress, grand, &opens, full);
+        }
+    }
+    m.lining = None;
+
+    // Roofs over the ranges.
+    range_roofs(m, p, c, hh, rng);
+
+    // Stairs.
+    for f in p.flights.iter() {
+        newel(m, p, c, f, hh);
+    }
+
+    // What the rooms hold.
+    if full {
+        for i in 0..n {
+            let k = &p.cells[i];
+            m.storey = k.storey as i32;
+            m.stand_on(k.level);
+            fit_out(m, p, i, look, rng);
+        }
+    }
+}
+
+/// A barrel or groin vault under a ceiling.
+fn vault(m: &mut Model, c: &[V2; 4], z: f64, rise: f64, mat: Mat) {
+    let (a, b) = (c[0], c[1]);
+    let (d, e) = (c[3], c[2]);
+    let l = max(dist2(a, b), 1e-9);
+    let n = if m.lod == 0 { 10 } else { 4 };
+    let k = if m.lod == 0 { 8 } else { 3 };
+    let mut g: Vec<Vec<V3>> = Vec::new();
+    for i in 0..n + 1 {
+        let t = i as f64 / n as f64;
+        let (p0, p1) = (p2(lerp(a.x, b.x, t), lerp(a.y, b.y, t)), p2(lerp(d.x, e.x, t), lerp(d.y, e.y, t)));
+        let mut row = Vec::new();
+        for j in 0..k + 1 {
+            let s = j as f64 / k as f64;
+            let q = p2(lerp(p0.x, p1.x, s), lerp(p0.y, p1.y, s));
+            // A groin: the lower of the two barrels that cross here.
+            let up = min(sin(s * PI), sin(t * PI));
+            row.push(p3(q.x, q.y, z - rise * up));
+        }
+        g.push(row);
+    }
+    m.grid(mat, &g, false, 1);
+    let _ = l;
+}
+
+/// The face of a room against the curtain: a deep embrasure with a window
+/// seat, or an arrow loop.
+fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, dress: Mat, grand: bool, opens: &Vec<Open>) {
+    let l = along(a, b);
+    let fc = face_of(k.era, k.storey, 3, grand, true);
+    m.el(Kind::Window, if fc.loop_ { "arrow loop" } else { "window" });
+    m.line(0, a, b, 0.3);
+    if l.l < fc.wide + 1.4 {
+        return;
+    }
+    let n = max(1.0, (l.l / fc.bay).floor()) as usize;
+    for i in 0..n {
+        let u = (i as f64 + 0.5) * l.l / n as f64;
+        if opens.iter().any(|o| mag(o.u - u) < o.w / 2.0 + fc.wide / 2.0 + 0.3) {
+            continue;
+        }
+        let deep = max(1.2, min(p.wards[0].t, 2.4));
+        // The embrasure: splayed cheeks and a seat in the sill.
+        let (w0, w1) = (fc.wide, fc.wide + 1.5);
+        if fc.loop_ {
+            m.block(Mat::Section, &l, u - 0.07, u + 0.07, -0.05, 0.05, k.level + fc.sill, k.level + fc.sill + 1.2);
+            for s in 0..4 {
+                let t = s as f64 / 4.0;
+                let wd = lerp(w0, w1 * 0.7, t) / 2.0;
+                m.block(Mat::Interior, &l, u - wd, u + wd, -0.08 - 0.42 * t, -0.04 - 0.42 * t, k.level + 0.55, k.level + fc.sill + 1.9);
+            }
+            continue;
+        }
+        m.block(Mat::Glass, &l, u - w0 / 2.0, u + w0 / 2.0, -0.04, 0.02, k.level + fc.sill, k.level + fc.sill + fc.head);
+        for s in 0..3 {
+            let u2 = lerp(u - w0 / 2.0, u + w0 / 2.0, (s as f64 + 1.0) / max(fc.lights as f64 + 1.0, 2.0));
+            let sash = m.sash;
+            m.block(sash, &l, u2 - 0.05, u2 + 0.05, -0.07, 0.05, k.level + fc.sill, k.level + fc.sill + fc.head);
+            if s as u8 + 1 >= fc.lights {
+                break;
+            }
+        }
+        // The reveal, splaying inward.
+        for s in 0..4 {
+            let t = (s + 1) as f64 / 4.0;
+            let wd = lerp(w0, w1, t) / 2.0;
+            let hd = lerp(fc.head, fc.head + 0.5, t);
+            m.block(Mat::Plaster, &l, u - wd, u + wd, -0.1 - (deep - 0.1) * (t - 0.25), -0.06 - (deep - 0.1) * (t - 0.25), k.level + fc.sill - 0.5, k.level + fc.sill + hd);
+        }
+        m.el(Kind::Furniture, "window seat");
+        m.block(dress, &l, u - w1 / 2.0 + 0.1, u + w1 / 2.0 - 0.1, -deep, -0.08, k.level, k.level + 0.48);
+        m.el(Kind::Window, "window");
+        m.line(1, l.flat(u - w0 / 2.0, 0.0), l.flat(u + w0 / 2.0, 0.0), 0.3);
+    }
+}
+
+/// The face of a room towards the ward: a built wall with windows and doors.
+fn inner_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress: Mat, grand: bool, opens: &Vec<Open>, full: bool) {
+    let l = along(a, b);
+    let fc = face_of(k.era, k.storey, 3, grand, false);
+    let mut all: Vec<Open> = opens.clone();
+    if l.l > fc.wide + 2.0 && k.light {
+        let n = max(1.0, (l.l / fc.bay).floor()) as usize;
+        for i in 0..n {
+            let u = (i as f64 + 0.5) * l.l / n as f64;
+            if all.iter().any(|o| mag(o.u - u) < o.w / 2.0 + fc.wide / 2.0 + 0.4) {
+                continue;
+            }
+            let head = min(k.clear - 0.45, fc.head);
+            all.push(Open { u, w: fc.wide, sill: fc.sill, head: fc.sill + head, top: fc.top, fill: Fill::Window(fc.lights, if head > 2.4 { 3 } else { 2 }) });
+        }
+    }
+    all.sort_by(|x, y| x.u.partial_cmp(&y.u).unwrap_or(std::cmp::Ordering::Equal));
+    let t = if k.tall { 0.95 } else { 0.72 };
+    if full {
+        m.wall(Kind::Wall, wall, a, b, k.level, k.clear + 0.4, t, &all);
+    } else {
+        m.block(wall, &l, 0.0, l.l, -t / 2.0, t / 2.0, k.level, k.level + k.clear + 0.4);
+        m.line(0, a, b, t);
+    }
+    // A string course between the storeys, and a label over each window.
+    if full && k.era != 5 {
+        m.el(Kind::Ornament, "string course");
+        m.block(dress, &l, 0.0, l.l, -t / 2.0 - 0.12, t / 2.0 + 0.12, k.level + k.clear + 0.1, k.level + k.clear + 0.28);
+        for o in all.iter() {
+            if o.fill == Fill::Door || o.fill == Fill::Void {
+                continue;
+            }
+            m.el(Kind::Ornament, "label mould");
+            m.archivolt(dress, a, b, k.level, o, t / 2.0, t / 2.0 + 0.14, 0.2);
+        }
+    }
+    let _ = p;
+}
+
+/// Roofs over every range, following the run of its rooms.
+fn range_roofs(m: &mut Model, p: &Plan, c: &Coat, hh: f64, rng: &mut Rng) {
+    let mut parts: Vec<usize> = Vec::new();
+    for k in p.cells.iter() {
+        if k.part >= 100 && !parts.contains(&k.part) {
+            parts.push(k.part);
+        }
+    }
+    for part in parts.iter() {
+        // The topmost rooms of the part, grouped by the side they stand on.
+        let mut done: Vec<usize> = Vec::new();
+        for i in 0..p.cells.len() {
+            let k = &p.cells[i];
+            if k.part != *part || done.contains(&i) {
+                continue;
+            }
+            // Is there a room above this one?
+            let over = p.cells.iter().any(|o| o.part == *part && o.level > k.level + hh * 0.5 && clash(&o.c, &k.c, -0.4));
+            if over {
+                continue;
+            }
+            done.push(i);
+            let z = k.level + k.clear + 0.4;
+            let era = k.era;
+            let pitch = pitch_of(era, p.pick[CROWN]);
+            let (_, roofm, dress) = stone_of(era, &p.pick);
+            // The ridge runs along the wall, over the middle of the depth.
+            let (a, b) = (k.c[0], k.c[1]);
+            let (d, e) = (k.c[3], k.c[2]);
+            m.storey = k.storey as i32;
+            m.el(Kind::Roof, "range roof");
+            let over_ = 0.55;
+            let dir = way(a, b);
+            let a2 = step(a, dir, -over_);
+            let b2 = step(b, dir, over_);
+            let d2 = step(d, dir, -over_);
+            let e2 = step(e, dir, over_);
+            let n = if m.lod == 0 { 7 } else { 2 };
+            let mut g: Vec<Vec<V3>> = Vec::new();
+            let deep = dist2(mid(a, d), mid(b, e));
+            let _ = deep;
+            for j in 0..n + 1 {
+                let s = j as f64 / n as f64;
+                let p0 = p2(lerp(a2.x, d2.x, s), lerp(a2.y, d2.y, s));
+                let p1 = p2(lerp(b2.x, e2.x, s), lerp(b2.y, e2.y, s));
+                let w = dist2(mid(a2, d2), mid(b2, e2));
+                let _ = w;
+                let across = dist2(a2, d2);
+                let up = z + pitch * across * 0.5 * (1.0 - mag(2.0 * s - 1.0));
+                g.push(vec![p3(p0.x, p0.y, up), p3(p1.x, p1.y, up)]);
+            }
+            m.grid(roofm, &g, false, 0);
+            // The gable walls at each end, and the eaves.
+            let top = z + pitch * dist2(a2, d2) * 0.5;
+            let (wallm, _, _) = stone_of(era, &p.pick);
+            m.el(Kind::Wall, "gable");
+            for (q0, q1, x) in [(a, d, 0.0), (b, e, 1.0)] {
+                let gl = along(q0, q1);
+                let steps = if p.pick[CROWN] == 6 { 6 } else { 1 };
+                for s in 0..steps {
+                    let t0 = s as f64 / steps as f64;
+                    let t1 = (s + 1) as f64 / steps as f64;
+                    let zz = lerp(z, top, t1);
+                    let (u0, u1) = (gl.l * t0 * 0.5, gl.l * (1.0 - t0 * 0.5));
+                    let _ = x;
+                    m.block(wallm, &gl, u0, u1, -0.28, 0.28, lerp(z, top, t0), zz);
+                }
+                if steps == 1 {
+                    // A plain triangle gable.
+                    let mid_ = gl.flat(gl.l / 2.0, 0.0);
+                    m.tri(wallm, p3(q0.x, q0.y, z), p3(q1.x, q1.y, z), p3(mid_.x, mid_.y, top));
+                }
+            }
+            m.el(Kind::Beam, "eaves");
+            for (q0, q1) in [(a2, b2), (d2, e2)] {
+                let el = along(q0, q1);
+                m.block(dress, &el, 0.0, el.l, -0.18, 0.18, z - 0.26, z + 0.06);
+            }
+            // Dormers and chimneys, where the period has them.
+            if m.lod == 0 && (era >= 4 || p.pick[CROWN] == 4) {
+                let dl = along(mid(a, d), mid(b, e));
+                let many = max(1.0, (dl.l / 4.6).floor()) as usize;
+                for i in 0..many {
+                    let u = (i as f64 + 0.5) * dl.l / many as f64;
+                    let q = dl.flat(u, 0.0);
+                    let across = dist2(a2, d2);
+                    let w = 1.3;
+                    let seat = p2(lerp(q.x, mid(a2, b2).x, 0.52), lerp(q.y, mid(a2, b2).y, 0.52));
+                    let dd = along(step(seat, dir, -w / 2.0), step(seat, dir, w / 2.0));
+                    let zz = z + pitch * across * 0.5 * 0.42;
+                    m.el(Kind::Window, "dormer");
+                    m.block(dress, &dd, 0.0, dd.l, -0.4, 0.4, zz - 0.4, zz + 2.1);
+                    m.block(Mat::Glass, &dd, 0.22, dd.l - 0.22, 0.38, 0.44, zz + 0.2, zz + 1.8);
+                    m.el(Kind::Roof, "dormer roof");
+                    let apex = dd.flat(dd.l / 2.0, -0.1);
+                    m.tri(roofm, dd.at(0.0, 0.44, zz + 2.1), dd.at(dd.l, 0.44, zz + 2.1), p3(apex.x, apex.y, zz + 3.0));
+                }
+            }
+            if m.lod == 0 && era != 5 {
+                m.el(Kind::Ornament, "chimney");
+                let q = mid(mid(a, d), mid(b, e));
+                let stack = rng.range(2.1, 3.6);
+                m.cube(Mat::Brick, q.x - 0.62, q.y - 0.62, z, q.x + 0.62, q.y + 0.62, top + stack);
+                m.cube(c.dress, q.x - 0.78, q.y - 0.78, top + stack, q.x + 0.78, q.y + 0.78, top + stack + 0.3);
+                for (ox, oy) in [(-0.3, 0.0), (0.3, 0.0)] {
+                    m.lathe(Mat::ClayTile, q.x + ox, q.y + oy, &[(0.2, top + stack + 0.3), (0.2, top + stack + 0.95), (0.14, top + stack + 1.0)], 10, 0.0, TAU, 2);
+                }
+            }
+            // A timber roof shows inside a hall that is open to it.
+            if k.tall && m.lod == 0 {
+                m.el(Kind::Beam, "hammer beam roof");
+                let dl = along(mid(a, d), mid(b, e));
+                let bays = max(2.0, (dl.l / 3.4).floor()) as usize;
+                let across = dist2(a2, d2);
+                for i in 0..bays + 1 {
+                    let u = dl.l * i as f64 / bays as f64;
+                    let q0 = p2(lerp(a.x, b.x, u / max(dl.l, 1e-9)), lerp(a.y, b.y, u / max(dl.l, 1e-9)));
+                    let q1 = p2(lerp(d.x, e.x, u / max(dl.l, 1e-9)), lerp(d.y, e.y, u / max(dl.l, 1e-9)));
+                    let tl = along(q0, q1);
+                    let apex = tl.flat(tl.l / 2.0, 0.0);
+                    let zt = z + pitch * across * 0.5;
+                    // The hammer beams, the posts on them and the principals.
+                    m.block(Mat::DarkTimber, &tl, 0.0, 1.5, -0.14, 0.14, z - 1.5, z - 1.22);
+                    m.block(Mat::DarkTimber, &tl, tl.l - 1.5, tl.l, -0.14, 0.14, z - 1.5, z - 1.22);
+                    m.bar(Mat::DarkTimber, p3(q0.x, q0.y, z - 1.5), p3(apex.x, apex.y, zt - 0.3), 0.2, 0.3);
+                    m.bar(Mat::DarkTimber, p3(q1.x, q1.y, z - 1.5), p3(apex.x, apex.y, zt - 0.3), 0.2, 0.3);
+                    let hp = tl.flat(1.4, 0.0);
+                    let hq = tl.flat(tl.l - 1.4, 0.0);
+                    m.bar(Mat::DarkTimber, p3(hp.x, hp.y, z - 1.4), p3(hp.x, hp.y, z + 1.4), 0.18, 0.18);
+                    m.bar(Mat::DarkTimber, p3(hq.x, hq.y, z - 1.4), p3(hq.x, hq.y, z + 1.4), 0.18, 0.18);
+                }
+            }
+        }
+    }
+}
+
+/// A newel stair in a turret: it climbs clockwise.
+fn newel(m: &mut Model, p: &Plan, c: &Coat, f: &Flight, hh: f64) {
+    if f.to - f.from < 1.2 {
+        return;
+    }
+    let (wall, roofm, dress) = (c.wall, c.roof, c.dress);
+    m.storey = 0;
+    let r = f.r;
+    m.el(Kind::Wall, "stair turret");
+    m.lathe(wall, f.at.x, f.at.y, &[(r + 0.45, f.from - 1.4), (r + 0.4, f.to + 1.2), (r + 0.5, f.to + 1.8), (0.0, f.to + 1.8)], if m.lod == 0 { 18 } else { 8 }, 0.0, TAU, 2);
+    m.line(3, f.at, p2(f.at.x + r, f.at.y), 0.0);
+    // The steps: each one turns, and the stair goes clockwise going up, so
+    // that a right-handed defender keeps the open side.
+    let (steps, rise) = rules::risers(f.to - f.from, 0.215);
+    m.el(Kind::Stair, "newel stair");
+    m.check("castle.stair.turn", 1.0, 1.0, false);
+    if m.lod == 0 {
+        let turnper = 0.42;
+        for i in 0..steps {
+            let a = -(i as f64) * turnper;
+            let z = f.from + (i + 1) as f64 * rise;
+            let mut ring: Vec<V2> = Vec::new();
+            for k in 0..5 {
+                let b = a - turnper * k as f64 / 4.0;
+                ring.push(p2(f.at.x + r * cos(b), f.at.y + r * sin(b)));
+            }
+            ring.push(p2(f.at.x + 0.19 * cos(a - turnper), f.at.y + 0.19 * sin(a - turnper)));
+            ring.push(p2(f.at.x + 0.19 * cos(a), f.at.y + 0.19 * sin(a)));
+            m.prism(dress, &ring, z - rise, z);
+        }
+        m.el(Kind::Column, "newel");
+        m.lathe(dress, f.at.x, f.at.y, &[(0.2, f.from - 0.4), (0.2, f.to + 0.6)], 10, 0.0, TAU, 2);
+    } else {
+        m.lathe(dress, f.at.x, f.at.y, &[(r, f.from), (r, f.to)], 8, 0.0, TAU, 2);
+    }
+    m.el(Kind::Roof, "turret roof");
+    m.lathe(roofm, f.at.x, f.at.y, &[(r + 0.62, f.to + 1.8), (0.0, f.to + 1.8 + r * 2.1)], if m.lod == 0 { 18 } else { 8 }, 0.0, TAU, 2);
+    let _ = (p, hh);
+}
+
+/// The largest upright rectangle, in the axes of its first side, that fits
+/// a room.
+fn square(c: &[V2; 4]) -> Option<[f64; 4]> {
+    let l = max(dist2(c[0], c[1]), 1e-9);
+    let d = p2((c[1].x - c[0].x) / l, (c[1].y - c[0].y) / l);
+    let to = |p: V2| p2((p.x - c[0].x) * d.x + (p.y - c[0].y) * d.y, (p.y - c[0].y) * d.x - (p.x - c[0].x) * d.y);
+    let q = [to(c[0]), to(c[1]), to(c[2]), to(c[3])];
+    let mut best: Option<[f64; 4]> = None;
+    let mut most = 0.0;
+    let high = max(q[2].y, q[3].y);
+    for k in 0..12 {
+        let y = high * (1.0 - k as f64 * 0.06);
+        for j in 0..5 {
+            let y0 = high * j as f64 * 0.06;
+            if y - y0 < 0.5 {
+                continue;
+            }
+            let (mut lo, mut hi) = (-1.0e9, 1.0e9);
+            for h in [y0 + 1e-6, y - 1e-6] {
+                let (mut a, mut b) = (1.0e9, -1.0e9);
+                for i in 0..4 {
+                    let (p, r) = (q[i], q[(i + 1) % 4]);
+                    if (p.y - h) * (r.y - h) <= 0.0 && mag(r.y - p.y) > 1e-9 {
+                        let x = p.x + (r.x - p.x) * (h - p.y) / (r.y - p.y);
+                        a = min(a, x);
+                        b = max(b, x);
+                    }
+                }
+                lo = max(lo, a);
+                hi = min(hi, b);
+            }
+            if hi > lo && hi - lo < 1.0e8 && (hi - lo) * (y - y0) > most + 1e-6 {
+                most = (hi - lo) * (y - y0);
+                best = Some([lo, y0, hi, y]);
+            }
+        }
+    }
+    best
+}
+
+fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, rng: &mut Rng) {
+    let k = &p.cells[i];
+    let r = match square(&k.c) {
+        Some(r) => r,
+        None => return,
+    };
+    if r[2] - r[0] < 1.1 || r[3] - r[1] < 1.1 {
+        return;
+    }
+    let keep = m.frame;
+    let a = k.c[0];
+    let l = max(dist2(k.c[0], k.c[1]), 1e-9);
+    let dir = p2((k.c[1].x - a.x) / l, (k.c[1].y - a.y) / l);
+    m.frame = Frame { x: a.x, y: a.y, z: 0.0, c: dir.x, s: dir.y };
+    let to = |q: V2| p2((q.x - a.x) * dir.x + (q.y - a.y) * dir.y, (q.y - a.y) * dir.x - (q.x - a.x) * dir.y);
+    let mut ways: Vec<(bool, f64, f64, f64)> = Vec::new();
+    for g in p.links.iter() {
+        if g.a != i && g.b != i {
+            continue;
+        }
+        let q = to(g.at);
+        let far = [mag(q.y - r[1]), mag(q.x - r[2]), mag(q.y - r[3]), mag(q.x - r[0])];
+        let mut s = 0;
+        for j in 1..4 {
+            if far[j] < far[s] {
+                s = j;
+            }
+        }
+        ways.push(match s {
+            0 => (false, r[1], q.x, g.w),
+            1 => (true, r[2], q.y, g.w),
+            2 => (false, r[3], q.x, g.w),
+            _ => (true, r[0], q.y, g.w),
+        });
+    }
+    let out = [k.mural, false, true, false];
+    let look = if k.name == "kitchen" || k.name == "bathroom" || k.name == "living room" || k.name == "bedroom" || k.name == "plant room" { Look::Modern } else { look };
+    let mut room = Room::new(r, k.level, k.clear - 0.05, out, ways, look);
+    if k.tall {
+        room = room.open_above();
+    }
+    room = room.worth(match k.name {
+        "great hall" | "throne room" | "solar" | "great chamber" | "chapel" | "library" => 0.86,
+        "dungeon" | "store" | "stables" | "workshop" | "undercroft" => 0.2,
+        _ => 0.55,
+    });
+    // Rooms whose corners are square enough get the full treatment.
+    let mut worst: f64 = 0.0;
+    for j in 0..4 {
+        let q = to(k.c[j]);
+        let c = [p2(r[0], r[1]), p2(r[2], r[1]), p2(r[2], r[3]), p2(r[0], r[3])][j];
+        worst = max(worst, dist2(q, c));
+    }
+    if worst < 0.08 {
+        furnish(m, k.name, &mut room, rng);
+    } else {
+        furniture(m, k.name, &mut room, rng);
+    }
+    m.frame = keep;
+}

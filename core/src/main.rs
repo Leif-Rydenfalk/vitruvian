@@ -4,6 +4,7 @@ mod arcology;
 mod audit;
 mod asks;
 mod bridge;
+mod burg;
 mod catalogue;
 mod chamber;
 mod looks;

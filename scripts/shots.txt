@@ -1,10 +1,11 @@
 # Pictures drawn on every push to a parti branch. See shots.mjs.
-g1|kind=grown&seed=1&parts=villa*5:3,bridge*4:2,tower*5:30,castle*8:5|0.62|0.3
-g3|kind=grown-palace&seed=4|0.55|0.3
-g7|kind=grown&seed=12|0.62|0.3
-g8|kind=grown&seed=20|0.62|0.3
-g9|kind=grown&seed=21|0.62|0.3
-r2|kind=grown-palace&seed=3|0|0|0|library
-r3|kind=grown&seed=4|0|0|0|living room
-r5|kind=grown&seed=8|0|0|0|studio
-r6|kind=grown-steps&seed=5|0|0|0|gallery
+c1|kind=castle-grown&seed=1|0.62|0.26
+c2|kind=castle-grown&seed=3|0.58|0.2
+c3|kind=castle-grown&seed=7|0.66|0.34
+c4|kind=castle-grown&seed=11|0.6|0.16|40
+c5|kind=castle-grown&seed=19|0.64|0.3|200
+c6|kind=castle-grown&seed=26|0.56|0.22|120
+i1|kind=castle-grown&seed=1|0|0|0|great hall
+i2|kind=castle-grown&seed=3|0|0|0|undercroft
+i3|kind=castle-grown&seed=7|0|0|0|chapel
+i4|kind=castle-grown&seed=11|0|0|0|solar
