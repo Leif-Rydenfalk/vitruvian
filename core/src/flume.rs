@@ -360,7 +360,7 @@ impl Kindly {
     /// How far the splash pool must be kept deep, and how deep.
     pub fn splash(&self) -> (f64, f64) {
         // Deeper and longer the faster and heavier what arrives is.
-        let deep = limit(0.90 + 0.10 * self.riders + 0.22 * self.rad, 0.90, 1.45);
+        let deep = limit(0.914 + 0.10 * self.riders + 0.22 * self.rad, 0.914, 1.45);
         let long = limit(6.0 + 2.6 * self.rad + 1.1 * self.riders, 6.0, 15.0);
         (deep, long)
     }
@@ -448,10 +448,11 @@ pub const LIMITS: Lim = Lim {
 pub fn loosen(k: &Kindly) -> Lim {
     let mut l = LIMITS;
     if k.slope_top >= 0.20 {
-        // Type 5. The standard sets no ceiling, so ours stands: a rider who
-        // leaves the flume at this speed can still be stopped in a trough of
-        // the length we build.
-        l.speed = 22.0;
+        // Type 5. EN 1069-1 sets no ceiling for it, so the rule table's own
+        // 18 m/s stands: that is about 65 km/h, which is what the fastest
+        // slides really published reach, and a rider arriving at it can be
+        // stopped in a trough of the length we build.
+        l.speed = 18.0;
     } else if k.slope_top > 0.13 {
         l.speed = 14.0;
     } else {
@@ -714,6 +715,12 @@ pub fn plan_for(k: &Kindly, f: Family, fall: f64, rng: &mut Rng) -> Vec<Move> {
     // the ride, and one the shell is really moulded in: the trade's curve
     // radii run 3.0, 4.25 and 6.0 m for a 1200 mm tube.
     let shelf = [3.0, 4.25, 6.0, 7.5, 9.0, 11.0, 14.0];
+    // A helix must have room between one coil and the next: the drop over a
+    // whole turn has to be more than two riders' envelopes. That sets the
+    // smallest radius a helix of this family can be built in, and it is
+    // usually bigger than the smallest bend the family can take.
+    let coil = (2.0 * k.envelope() + 0.55) / (TAU * max(k.slope, 0.03));
+    let least_r = max(k.turn, coil);
     let pick = |rng: &mut Rng, least: f64| -> f64 {
         let mut best = shelf[shelf.len() - 1];
         for s in shelf.iter() {
@@ -722,10 +729,10 @@ pub fn plan_for(k: &Kindly, f: Family, fall: f64, rng: &mut Rng) -> Vec<Move> {
                 break;
             }
         }
-        max(best, least) * rng.range(1.0, 1.35)
+        max(least, best * rng.range(0.92, 1.28))
     };
-    let r1 = pick(rng, k.turn);
-    let r2 = pick(rng, k.turn * 1.3);
+    let r1 = pick(rng, least_r);
+    let r2 = pick(rng, least_r * 1.3);
     let mut v: Vec<Move> = Vec::new();
     match f {
         Family::Body | Family::Tube | Family::Lightline => {
@@ -911,7 +918,54 @@ pub fn plan_for(k: &Kindly, f: Family, fall: f64, rng: &mut Rng) -> Vec<Move> {
             v.push(Move::Straight(rng.range(2.5, 6.0)));
         }
     }
+    fit(&mut v, k, fall, rng);
     v
+}
+
+/// Cuts the plan to the drop there really is. A flume that falls at its own
+/// slope covers so much ground for so much height, and a plan longer than
+/// that would run out of height half way through a helix and wind the rest
+/// of its coils into itself. So every move is scaled, and a plan that is
+/// still too long has its moves dropped from the middle, where a ride can
+/// lose one and still read as itself.
+pub fn fit(v: &mut Vec<Move>, k: &Kindly, fall: f64, rng: &mut Rng) {
+    let slope = lerp(k.slope, k.slope_top, 0.45);
+    let want = limit(fall / max(slope, 0.02), k.long.0, k.long.1) * rng.range(0.92, 1.06);
+    let mut total: f64 = 0.0;
+    for q in v.iter() {
+        total += q.long();
+    }
+    if total < 1.0 {
+        return;
+    }
+    // Throw whole moves away from the middle until what is left can be
+    // scaled without stretching it out of shape.
+    while v.len() > 3 && total > want * 1.9 {
+        let cut = 1 + rng.below(v.len() - 2);
+        total -= v[cut].long();
+        v.remove(cut);
+    }
+    // The straights give way before the turns do: a flume that has lost a
+    // coil has lost its shape, one that has lost ten metres of straight has
+    // only lost ten metres.
+    let f = limit(want / total, 0.40, 2.2);
+    let fs = limit(f * f * 1.15, 0.22, 2.6);
+    let ft = limit(root(f) * 0.96, 0.52, 1.7);
+    for q in v.iter_mut() {
+        *q = match *q {
+            Move::Straight(l) => Move::Straight(max(l * fs, 2.5)),
+            Move::Helix(t, r, h) => Move::Helix(max(t * ft, 0.6), r, h),
+            Move::Bend(a, r, h) => Move::Bend(limit(a * ft, 0.3, 3.4), r, h),
+            Move::Ess(a, r, h) => Move::Ess(limit(a * ft, 0.3, 2.2), r, h),
+            Move::Drop(d, sl) => Move::Drop(min(d * f, fall * 0.92), sl),
+            Move::Crest(l) => Move::Crest(l * ft),
+            Move::Uphill(h) => Move::Uphill(min(h * f, fall * 0.3)),
+            Move::Cone(d) => Move::Cone(d),
+            Move::Round(d, t) => Move::Round(d, max(t * ft, 0.8)),
+            Move::Wall(h) => Move::Wall(h),
+            Move::Flat(l) => Move::Flat(l),
+        };
+    }
 }
 
 // ====================================================================
@@ -1009,6 +1063,13 @@ pub fn march(
         } else {
             None
         };
+        if tailing >= 0.0 {
+            // The last stretch runs out straight: a flume that is still
+            // turning as it reaches the water cannot be climbed out of, and
+            // a helix that goes on after the height is gone winds into
+            // itself.
+            want = want * 0.12;
+        }
         if let Some(to) = steer {
             let mut d = to - a;
             while d > PI {
@@ -2240,7 +2301,7 @@ pub fn start_tub(m: &mut Model, at: V3, head: f64, k: &Kindly, lanes: usize, dec
         m.bar(Mat::ShellWhite, p3(hx.x, hx.y, deck), p3(hx.x, hx.y, deck + 1.65), 0.11, 0.035);
         let hl = along(l.flat(l.l - 4.35, w + 0.55), l.flat(l.l - 4.05, w + 0.55));
         m.block(Mat::RedPaint, &hl, 0.0, hl.l, -0.021, 0.021, deck + k.tall - 0.02, deck + k.tall + 0.02);
-        m.check("slide.sign", 1.0, 1.0, false);
+        m.check("slide.rider.sign", 1.0, 1.0, false);
     }
     // The light over the mouth: red while the one before is still in it.
     m.el(Kind::Ornament, "start light");
@@ -2441,7 +2502,7 @@ pub fn exit(m: &mut Model, r: &Ride, lk: &Look, ground: f64, claim: &mut Claim, 
             // The lifeguard, where the arrival can be seen.
             crate::slides::guard_chair(m, p2(cx - s * (wide * 0.5 + 1.6), cy + c * (wide * 0.5 + 1.6)), angle(-c, s), lk, rng);
             claim.block(p3(cx - long * 0.6, cy - long * 0.6, top - 1.6), p3(cx + long * 0.6, cy + long * 0.6, top + 0.25), who);
-            m.check("slide.splash", deep, 0.90, false);
+            m.check("slide.plunge", deep, 0.914, false);
             Exit {
                 kind: k.ending,
                 at: p2(cx, cy),
@@ -2751,6 +2812,7 @@ pub fn site(m: &mut Model, size: f64, platforms: usize, rng: &mut Rng) -> f64 {
             None => continue,
         };
         let (from, head) = starts[si];
+        let _ = si;
         let ask = Ask {
             family: *fam,
             from,
@@ -2848,7 +2910,7 @@ pub fn site(m: &mut Model, size: f64, platforms: usize, rng: &mut Rng) -> f64 {
     // ---- the tests -------------------------------------------------
     m.check("slide.built", rides.len() as f64, 1.0, false);
     m.check("slide.held", unheld as f64, 0.0, true);
-    m.check("slide.speed", fastest, 22.0, true);
+    m.check("slide.speed", fastest, 18.0, true);
     m.check("slide.force", hardest, 2.6, true);
     m.check("park.path", if walks == exits.len() { 1.0 } else { 0.0 }, 1.0, false);
     let gap = clearances(&rides, &masts);
