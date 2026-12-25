@@ -1272,16 +1272,30 @@ pub fn march(
         s = limit(limit(want_s, -0.16, roof_s), s - ds_now * 1.8, s + ds_now);
         let kv = (s - s_was) / step;
         let flat_now = root(max(1.0 - s * s, 0.0));
-        // Flattening out is a dip, and a dip presses the rider into the
-        // shell: whichever way the line bends vertically, take the cost.
-        let n_need = G * flat_now + abs(kv) * vh2;
+        // Flattening out is a dip and presses the rider into the shell;
+        // steepening is a crest and lifts them off it. Both are real, so
+        // take the sign rather than the size: charging for a crest as if
+        // it were a dip throws away capacity the line actually has. A
+        // floor is kept under it so that a crest can never be read as
+        // free room to turn as hard as one likes.
+        let lift = -kv * vh2 / max(flat_now, 0.3);
+        let n_need = max(G * flat_now + lift, 0.35 * G);
         let roof_f = lim.force * G * 0.94;
         let room = root(max(roof_f * roof_f - n_need * n_need, 0.0));
         c = limit(c, -room / max(flat_now * vh2, 1e-6), room / max(flat_now * vh2, 1e-6));
         // --- forward ---------------------------------------------------
         let flat = root(max(1.0 - s * s, 0.0));
         a += c * step;
-        at = p3(at.x + flat * cos(a) * step, at.y + flat * sin(a) * step, at.z - s * step);
+        // A flume cannot be built below the ground it stands on. If the
+        // plan asks for more drop than there is, the line runs out level
+        // instead of digging, and the search then rejects it for being the
+        // wrong length rather than for being underground, which is both
+        // true and a far more useful thing to be told.
+        let down = min(s * step, max(at.z - end_z, 0.0));
+        at = p3(at.x + flat * cos(a) * step, at.y + flat * sin(a) * step, at.z - down);
+        if down < s * step - 1e-9 {
+            s = 0.0;
+        }
         // Bank for a rider between the two. Banking for the heavy one
         // throws the light one up the inside wall, and banking for the
         // light one throws the heavy one up the outside, so the middle is
