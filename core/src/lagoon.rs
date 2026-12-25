@@ -839,7 +839,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let mut early = 0;
     for _ in 0..60 {
         let i = rng.below(from.len());
-        if early < 4 && i >= early && from[i].0.z > 12.0 && from[i].0.z < 25.0 {
+        if early < 7 && i >= early && from[i].0.z > 12.0 && from[i].0.z < 25.0 {
             let one = from.remove(i);
             from.insert(0, one);
             early += 1;
@@ -886,7 +886,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
                 // The great shapes need the most room, so they are asked first.
                 let great = matches!(*k, Funnel | Loop | Boomerang | Bowl | Halfpipe | Tantrum | Dropout);
                 // The widest shape of all goes first, while the air is empty.
-                let bowl = matches!(*k, Bowl | Dropout) && count[i] == 0 && searched < 30;
+                let bowl = matches!(*k, Bowl | Dropout | Loop | Boomerang) && count[i] == 0 && searched < 90;
                 can.push((count[i] as f64 * 10.0 + if bowl { -14.0 } else if great { -3.0 } else if i < 11 { 0.0 } else { 3.0 } + rng.range(0.0, 6.0), i));
             }
         }
@@ -952,7 +952,16 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
                     let (mut some, mut kept) = (masts.clone(), claim.clone());
                     kept.wade = true;
                     let q = flume::build(&mut paper, &r, &lk, &|_, _| 0.0, &mut some, &mut kept, who, rng);
-                    if q.unheld == 0 {
+                    if q.unheld > 0 {
+                        continue;
+                    }
+                    // And with every mast as thick as it now has to be, all
+                    // of them still have air between them.
+                    some.size();
+                    rides.push(r.clone());
+                    let gap = flume::clearances(&rides, &some);
+                    rides.pop();
+                    if gap >= 0.60 {
                         held = Some(start);
                         break;
                     }
@@ -981,6 +990,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
                 }
                 claim.wade = false;
                 unheld += q.unheld;
+                masts.size();
                 // The masts of this one are in the way of the next.
                 for k in masts.list.iter().skip(known) {
                     claim.pole(k.at, max(k.dia * 0.5 + 0.02, 0.36), k.top(), who);

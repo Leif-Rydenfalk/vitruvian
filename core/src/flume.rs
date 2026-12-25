@@ -2449,6 +2449,12 @@ impl Masts {
     pub fn new() -> Masts {
         Masts { list: Vec::new(), reach: 3.4, path: Vec::new(), around: 0.0 }
     }
+    /// Gives every mast the thickness that its load so far asks for.
+    pub fn size(&mut self) {
+        for p in self.list.iter_mut() {
+            p.dia = column_sized(p.load() * 1.35, p.top() - p.foot, p.side).0;
+        }
+    }
     /// Whether a mast can stand at a place from one height to another: clear
     /// of all that is there, and of the slide's own other turns.
     fn stands(&self, at: V2, z0: f64, z1: f64, claim: &Claim, who: u16) -> bool {
