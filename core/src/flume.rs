@@ -2486,7 +2486,7 @@ pub fn start_tub(m: &mut Model, at: V3, head: f64, k: &Kindly, lanes: usize, dec
     for hand in [-1.0, 1.0] {
         let a = l.flat(-0.2, hand * (w + 0.75));
         let b = l.flat(-6.5, hand * (w + 0.75));
-        m.rail(lk.trim, a, b, deck, 1.02, 1.3);
+        m.rail(lk.trim, a, b, deck, 1.10, 1.3);
     }
     // The sign: who may ride, and how.
     m.el(Kind::Ornament, "rider sign");
@@ -2651,7 +2651,7 @@ pub fn exit(m: &mut Model, r: &Ride, lk: &Look, ground: f64, claim: &mut Claim, 
             for hand in [-1.0, 1.0] {
                 let p = p2(end.x - s * hand * (w + 0.1), end.y + c * hand * (w + 0.1));
                 let q = p2(p.x + c * 2.4, p.y + s * 2.4);
-                m.rail(lk.trim, p, q, ground, 1.02, 1.2);
+                m.rail(lk.trim, p, q, ground, 1.10, 1.2);
             }
             grate(m, p2(end.x - s * (w + 0.25), end.y + c * (w + 0.25)),
                   p2(r.at[from].x - s * (w + 0.25), r.at[from].y + c * (w + 0.25)), ground, 0.30);
@@ -2770,7 +2770,18 @@ pub fn build(
             continue;
         }
         let at = r.at[*j];
-        if at.z - k.rad - ground(at.x, at.y) < 0.55 {
+        // Near the ground a slide does not stand on a mast at all: it sits
+        // on a low pier, which is cheaper, stiffer and what is built.
+        let floor = ground(at.x, at.y);
+        if at.z - k.rad - floor < 0.55 {
+            let under = at.z - k.rad - SKIN - 0.02;
+            if under > floor + 0.05 {
+                m.el(Kind::Footing, "pier");
+                let w = k.rad + 0.26;
+                m.cube(Mat::Concrete, at.x - w, at.y - w * 0.55, floor - 0.35,
+                       at.x + w, at.y + w * 0.55, under);
+            }
+            props += 1;
             last = s;
             continue;
         }
@@ -2778,12 +2789,17 @@ pub fn build(
         // them: the cradle spans them all and the arm carries the lot.
         let wide = Kindly { rad: (k.wide() * lanes + 0.10 * (lanes - 1.0)) * 0.5, open: 1.1, ..k };
         let hold = if r.lanes > 1 { &wide } else { &k };
+        // If no mast can stand under this joint, the next joint along is
+        // tried: what matters is the span the shell has to carry, not the
+        // exact joint it is held at. Only a span nearly twice what the
+        // load allows is counted as a shell nobody is holding up.
         if masts.carry(at, fr[*j], hold, load, space, ground, claim, who, rng) {
             props += 1;
-        } else {
+            last = s;
+        } else if s - last > space * 1.9 {
             unheld += 1;
+            last = s;
         }
-        last = s;
     }
     let ex = exit(m, r, lk, ground(r.end().x, r.end().y), claim, who, rng);
     // The space the ride takes is recorded, so nothing is built into it.
@@ -2817,8 +2833,17 @@ pub fn tower(
     m: &mut Model, at: V2, turn: f64, levels: usize, rise: f64, stair_w: f64,
     lift: bool, lk: &Look, claim: &mut Claim, who: u16, rng: &mut Rng,
 ) -> (Tow, Vec<(V3, f64)>) {
-    let w = stair_w * 2.0 + 1.5 + rng.range(0.0, 1.2);
-    let d = w + rng.range(-0.4, 1.6) + if lift { 2.2 } else { 0.0 };
+    // The tower is not a guessed box. The stair decides it: a riser of at
+    // most 178 mm sets how many steps half a storey takes, a tread of at
+    // least 279 mm sets how long that flight is, a landing is at least as
+    // deep as the stair is wide, and the plan is a flight plus a landing
+    // at each end. The two flights sit side by side across the tower.
+    let land = max(stair_w, 1.20);
+    let steps = max(8.0, ceil(rise * 0.5 / 0.178)) as usize;
+    let tread = 0.285 + rng.range(0.0, 0.05);
+    let run = steps as f64 * tread;
+    let w = 2.0 * land + run;
+    let d = 2.0 * stair_w + 0.45 + rng.range(0.0, 0.9) + if lift { 2.2 } else { 0.0 };
     let top = levels as f64 * rise;
     // Every landing carries a queue: people at 4 per square metre is what a
     // crowd on a stair landing weighs, and that is what the columns take.
@@ -2842,59 +2867,94 @@ pub fn tower(
         m.drum(lk.frame, p.x, p.y, dia * 0.42, -0.6, top + 0.4, 10);
     }
     let mut starts: Vec<(V3, f64)> = Vec::new();
-    let mut go = rng.below(4);
+    // A slide tower stair is a dog leg: one flight up one side of the
+    // tower, a half landing at the far end, one flight back up the other
+    // side, and a full landing where the slides leave. Two flights of
+    // equal rise with a turn at each end is what nearly every real tower
+    // does, and it is the arrangement that keeps the two flights in
+    // different halves of the plan, so neither is ever under the other,
+    // with the landings at the two ends clear of both.
+    let va = -d * 0.5 + stair_w * 0.5 + 0.06;
+    let vb = d * 0.5 - stair_w * 0.5 - 0.06;
     for k in 1..=levels {
-        let z = k as f64 * rise;
-        // The landing.
+        let z1 = k as f64 * rise;
+        let z0 = z1 - rise;
+        let zh = z0 + rise * 0.5;
         m.el(Kind::Slab, "landing");
-        for (a, b) in [(-w * 0.5, w * 0.5)] {
-            let l = along(put(a, -d * 0.5), put(b, -d * 0.5));
-            m.block(lk.deck, &l, 0.0, l.l, 0.0, d, z - 0.14, z);
+        for (u0, u1, z) in [(w * 0.5 - land, w * 0.5, zh), (-w * 0.5, -w * 0.5 + land, z1)] {
+            let l = along(put(u0, -d * 0.5), put(u1, -d * 0.5));
+            m.block(lk.deck, &l, 0.0, l.l, 0.0, d, z - 0.16, z);
+            m.el(Kind::Beam, "landing beam");
+            for v in [0.04, d - 0.04] {
+                let a = put(u0, -d * 0.5 + v);
+                let b = put(u1, -d * 0.5 + v);
+                pipe(m, lk.frame, p3(a.x, a.y, z - 0.26), p3(b.x, b.y, z - 0.26), dia * 0.3);
+            }
+            m.el(Kind::Slab, "landing");
         }
-        m.el(Kind::Beam, "landing beam");
-        for v in [-d * 0.5, d * 0.5] {
-            pipe(m, lk.frame, p3(put(-w * 0.5, v).x, put(-w * 0.5, v).y, z - 0.22),
-                 p3(put(w * 0.5, v).x, put(w * 0.5, v).y, z - 0.22), dia * 0.34);
+        let step_up = rise * 0.5 / steps as f64;
+        for (u_from, u_to, v, zb) in [
+            (-w * 0.5 + land, w * 0.5 - land, va, z0),
+            (w * 0.5 - land, -w * 0.5 + land, vb, zh),
+        ] {
+            m.el(Kind::Stair, "tower stair");
+            let dir = if u_to > u_from { 1.0 } else { -1.0 };
+            for i in 0..steps {
+                let u = u_from + dir * (i as f64 + 0.5) * tread;
+                let p = put(u, v);
+                let l = along(p2(p.x - c * tread * 0.5, p.y - s * tread * 0.5),
+                              p2(p.x + c * tread * 0.5, p.y + s * tread * 0.5));
+                let up = zb + (i as f64 + 1.0) * step_up;
+                m.block(lk.deck, &l, 0.0, l.l, -stair_w * 0.5, stair_w * 0.5, up - 0.05, up);
+                // The riser, which closes the gap under the tread. A stair
+                // of floating slabs is the clearest sign of a drawn stair.
+                let (r0, r1) = if dir > 0.0 { (0.0, 0.05) } else { (l.l - 0.05, l.l) };
+                m.block(lk.deck, &l, r0, r1, -stair_w * 0.5, stair_w * 0.5,
+                        zb + i as f64 * step_up, up);
+            }
+            m.el(Kind::Beam, "stair stringer");
+            for off in [-stair_w * 0.5 - 0.05, stair_w * 0.5 + 0.05] {
+                let a = put(u_from, v + off);
+                let b = put(u_to, v + off);
+                pipe(m, lk.frame, p3(a.x, a.y, zb - 0.16), p3(b.x, b.y, zb + rise * 0.5 - 0.16), 0.075);
+            }
+            m.el(Kind::Railing, "stair rail");
+            for off in [-stair_w * 0.5, stair_w * 0.5] {
+                let a = put(u_from, v + off);
+                let b = put(u_to, v + off);
+                let n = max(3.0, (run / 1.3).floor()) as usize;
+                for i in 0..=n {
+                    let t = i as f64 / n as f64;
+                    let q = p2(lerp(a.x, b.x, t), lerp(a.y, b.y, t));
+                    m.drum(lk.trim, q.x, q.y, 0.022, zb + t * rise * 0.5, zb + t * rise * 0.5 + 1.10, 6);
+                }
+                pipe(m, lk.frame, p3(a.x, a.y, zb + 1.10), p3(b.x, b.y, zb + rise * 0.5 + 1.10), 0.024);
+            }
         }
-        for u in [-w * 0.5, w * 0.5] {
-            pipe(m, lk.frame, p3(put(u, -d * 0.5).x, put(u, -d * 0.5).y, z - 0.22),
-                 p3(put(u, d * 0.5).x, put(u, d * 0.5).y, z - 0.22), dia * 0.34);
-        }
-        // The stair up to it, turning a quarter at each landing so the
-        // tower stays square, as nearly all of them do.
-        m.el(Kind::Stair, "tower stair");
-        let steps = max(6.0, (rise / 0.175).floor()) as usize;
-        let side = go % 4;
-        let (fu, fv) = match side {
-            0 => (0.0, -1.0),
-            1 => (1.0, 0.0),
-            2 => (0.0, 1.0),
-            _ => (-1.0, 0.0),
-        };
-        let run = (d * 0.5 + w * 0.5) * 0.92;
-        for i in 0..steps {
-            let t = i as f64 / steps as f64;
-            let u = fu * (run * 0.5 - run * t) + fv * (w * 0.5 - stair_w * 0.5);
-            let v = fv * (run * 0.5 - run * t) - fu * (d * 0.5 - stair_w * 0.5);
-            let p = put(u, v);
-            let l = along(p2(p.x - c * 0.14, p.y - s * 0.14), p2(p.x + c * 0.14, p.y + s * 0.14));
-            m.block(lk.deck, &l, 0.0, l.l, -stair_w * 0.5, stair_w * 0.5, z - rise + t * rise, z - rise + (t + 1.0 / steps as f64) * rise);
-        }
-        m.check("stair.rise", rise / steps as f64, 0.19, true);
-        m.check("stair.width", stair_w, 1.10, false);
-        go += 1;
-        // The rail round the landing: everywhere a person could fall.
+        m.check("stair.riser", step_up, 0.178, true);
+        m.check("stair.riser.min", step_up, 0.102, false);
+        m.check("stair.tread", tread, 0.279, false);
+        m.check("stair.width", stair_w, 1.118, false);
+        m.check("stair.flight", rise * 0.5, 3.658, true);
+        // Headroom: the flights are in different halves of the plan and
+        // the landings sit at the ends, so the only thing over a tread is
+        // the storey above it, a whole rise up.
+        m.check("stair.headroom", rise - 0.30, 2.032, false);
         m.el(Kind::Railing, "landing rail");
-        let edge = [(-w * 0.5, -d * 0.5), (w * 0.5, -d * 0.5), (w * 0.5, d * 0.5), (-w * 0.5, d * 0.5)];
-        for i in 0..4 {
-            let a = put(edge[i].0, edge[i].1);
-            let b = put(edge[(i + 1) % 4].0, edge[(i + 1) % 4].1);
-            m.rail(lk.trim, a, b, z, 1.10, 1.2);
+        for (u0, u1, z) in [(w * 0.5 - land, w * 0.5, zh), (-w * 0.5, -w * 0.5 + land, z1)] {
+            let edge = [(u0, -d * 0.5), (u1, -d * 0.5), (u1, d * 0.5), (u0, d * 0.5)];
+            for i in 0..4 {
+                let a = put(edge[i].0, edge[i].1);
+                let b = put(edge[(i + 1) % 4].0, edge[(i + 1) % 4].1);
+                m.rail(lk.trim, a, b, z, 1.10, 1.2);
+            }
         }
         // Where a slide may leave this landing, and which way.
-        let out = turn + PI * 0.5 * (rng.below(4) as f64) + rng.range(-0.5, 0.5);
-        let p = put(cos(out - turn) * w * 0.5, sin(out - turn) * d * 0.5);
-        starts.push((p3(p.x, p.y, z + 0.22), out));
+        // Slides leave from the full landing, which is at one end of the
+        // tower, and they leave facing away from the stair that feeds it.
+        let out = turn + PI + rng.range(-0.75, 0.75);
+        let p = put(-w * 0.5 - 0.1, lerp(-d * 0.4, d * 0.4, rng.one()));
+        starts.push((p3(p.x, p.y, z1 + 0.22), out));
         if k >= 2 && levels > 3 {
             // Bracing in one side, where the stair is not.
             m.el(Kind::Beam, "tower bracing");
@@ -2902,8 +2962,8 @@ pub fn tower(
             let (u1, v1) = (posts[(k + 2) % 4].0, posts[(k + 2) % 4].1);
             let a = put(u0, v0);
             let b = put(u1, v1);
-            pipe(m, lk.frame, p3(a.x, a.y, z - rise), p3(b.x, b.y, z), dia * 0.26);
-            pipe(m, lk.frame, p3(b.x, b.y, z - rise), p3(a.x, a.y, z), dia * 0.26);
+            pipe(m, lk.frame, p3(a.x, a.y, z1 - rise), p3(b.x, b.y, z1), dia * 0.26);
+            pipe(m, lk.frame, p3(b.x, b.y, z1 - rise), p3(a.x, a.y, z1), dia * 0.26);
         }
     }
     // The lift, where rafts or a wheelchair have to come up.

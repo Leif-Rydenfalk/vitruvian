@@ -259,3 +259,41 @@ What is **not** calculated and is only drawn: the saddle band and its two legs, 
 bolts in a flange, the base-plate stiffeners, the tie from a long arm back to its mast,
 and the bracing of a tall one. They are drawn at sizes that look right beside the
 members that were calculated. They are not sized, and nothing here claims they are.
+
+## Two things the references taught that no standard says
+
+**A flume is two colours.** Every moulded slide in the reference photographs is
+pale on the face the rider is on and saturated on the outside: a white or
+near-white gel coat inside the shell, the ride's own colour outside, and the
+bolted flange rings a lighter band again. A slide drawn in one colour inside
+and out is the clearest sign that nobody looked at a real one, because it
+loses the thing the eye reads first, which is the bright edge of the lip
+against the dark inside of the bend. `section` therefore returns its strips
+with a tag saying which face they are, and `shell` gives them different
+materials.
+
+**An arm that reaches far is not a cantilever.** Where the shell sits well to
+one side of the mast, the real answer everywhere is an A frame: a raking leg
+from under the flume down to its own pad, so the arm is propped rather than
+bent. The generator now stands that leg whenever the reach is more than about
+four tenths of the height, and sizes it for six tenths of the arm's load. A
+mast carrying more than one arm at nearly the same level gets a head beam
+across it and the arms spring from the head, not from the shaft.
+
+## A fault worth writing down
+
+For a long time every line the search made was thrown away, all sixty tries,
+with the same reason: too much force on the rider. The numbers said 7.95 g at
+6.2 m/s, right at the end of the line. No real line does that at 6 m/s.
+
+The curvature at a point is found from the point before and the point after.
+At the last point there is no point after, so the window had been folded onto
+itself: the step to the next point became a step of zero length. The unit of a
+vector of zero length is, by the convention in `math.rs`, straight up. So the
+last metre of every line appeared to bend violently upwards, and the search
+duly rejected it. Nothing was wrong with any of the lines. The three point
+rule had been asked for an answer at a point with two.
+
+The window is now slid inwards at both ends instead of folded. The lesson is
+general: when a measurement says something impossible, suspect the
+measurement before the thing measured.
