@@ -3559,13 +3559,23 @@ pub fn changing(m: &mut Model, r: [f64; 4], places: usize, lk: &Look, rng: &mut 
     let mut cub = 0;
     for i in 0..bays {
         let by = y0 + 1.6 + i as f64 * 2.6;
+        // Every third bay is cubicles rather than lockers: village changing
+        // is a row of bays off one wet lane, some to lock a bag in and some
+        // to change in, and a bather uses one of each.
+        let is_cub = i % 3 == 2;
         for side in 0..2 {
-            // A bay: a run of lockers with a bench down the middle of it.
             let far = if side == 0 { x0 + 0.3 } else { sx + spine / 2.0 + 0.3 };
             let room = if side == 0 { sx - spine / 2.0 - 0.6 - x0 } else { x1 - 0.6 - (sx + spine / 2.0) };
             if room < 1.6 {
                 continue;
             }
+            if is_cub {
+                let n = few(max(1.0, (room / 1.12).floor()) as usize, 8);
+                cubicles(m, far, by, n, 1.5, 0.0, lk, rng);
+                cub += n;
+                continue;
+            }
+            // A bay of lockers with a bench down the middle of it.
             let n = few(max(4.0, (room / 0.34).floor()) as usize, 26);
             lockers(m, far, by, n, 0.0, side == 0, lk, rng);
             lockers_n += n;
@@ -3577,14 +3587,6 @@ pub fn changing(m: &mut Model, r: [f64; 4], places: usize, lk: &Look, rng: &mut 
             }
         }
     }
-    // The cubicles, at the dry end, opening on to the spine. A third of the
-    // places are cubicles, as the worked example in the guidance has it; the
-    // rest are lockers with a bench, counted above.
-    let want = max(2.0, ceil(places as f64 / 3.0)) as usize;
-    let room = sx - spine / 2.0 - 0.4 - (x0 + 0.3);
-    let cn = few(want, max(2.0, (room / 1.12).floor()) as usize);
-    cub += cn;
-    cubicles(m, sx - spine / 2.0 - 0.3 - cn as f64 * 1.12, y0 + 1.4, cn, 1.5, 0.0, lk, rng);
     // The showers, at the wet end, open to the spine and tiled all round.
     let far = x1 - 0.5 - (sx + spine / 2.0 + 0.3);
     let sn = few(max(3.0, (places as f64 / 6.0).floor()) as usize, max(3.0, (far / 1.1).floor()) as usize);
@@ -3627,14 +3629,19 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let d_places = heads as f64 / 0.75 / 4.5;
     let i_places = heads as f64 / 5.0 * 0.8 + d_places * 0.5;
     let want_places = ceil(max(d_places, i_places) * 1.1);
-    // Two changing rooms, each 0.30 of the width, a wet spine 2.0 m wide and
-    // a locker 0.34 m along the bench.
+    // Two changing rooms, each 0.30 of the width, with a wet spine 2.0 m
+    // wide down the middle. The bays either side are lockers, except every
+    // third, which is cubicles. A locker is 0.34 m along the bench and two
+    // lockers with a bench is one changing place; a cubicle is 1.12 m wide
+    // and is a place on its own. Three bays therefore give
+    // 2 bays x 2 sides x n_side lockers / 2 + 1 bay x 2 sides x n_cub.
     let room_w = w * 0.30;
     let side = max(1.0, (room_w - 2.0) / 2.0 - 1.0);
-    let n_side = max(2.0, (side / 0.34).floor());
+    let n_side = min(max(4.0, (side / 0.34).floor()), 26.0);
+    let n_cub = min(max(1.0, (side / 1.12).floor()), 8.0);
+    let per_three = 2.0 * n_side + 2.0 * n_cub;
     let per_room = ceil(want_places / 2.0);
-    let cubs_room = max(2.0, ceil(per_room / 3.0));
-    let bays = max(1.0, ceil(max(per_room - cubs_room, 0.0) * 2.0 / (2.0 * n_side)));
+    let bays = max(3.0, ceil(per_room / max(per_three, 1.0)) * 3.0);
     let band = 9.5 + 3.4 + 5.6 + 2.6 * bays;
     m.storeys.clear();
     let rise = rng.range(2.55, 2.85);
@@ -3670,7 +3677,10 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     m.check("pool.kid", kid_d, 0.6, true);
 
     // --- the frame and the roof ------------------------------------------
-    let bays = 5 + rng.below(5);
+    // An odd number of bays, so that the middle of the entrance front falls
+    // between two columns and the door has its own clear opening. An even
+    // number puts a column squarely in the way in, which is what it did.
+    let bays = 5 + 2 * rng.below(3);
     let bay = w / bays as f64;
     let camber = rng.range(1.4, 3.4) * size;
     let arched = rng.chance(0.45);
@@ -3816,7 +3826,9 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             ways.push(l.flat(*at, 0.0));
         }
     }
-    let id = m.space("pool hall", -hw + 0.3, -hd + band + 0.4, hw - 0.3, hd - 0.3, high, 0.0, false);
+    // The hall space reaches the glass on all three open sides: a door in
+    // the glazing has to stand in the room it opens out of.
+    let id = m.space("pool hall", -hw, -hd + band, hw, hd, high, 0.0, false);
     for q in ways.iter() {
         m.link(id, OUTSIDE, q.x, q.y, 1.8);
     }
@@ -3959,9 +3971,15 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     // --- what it is, in numbers ------------------------------------------
     let water = main + kid;
     let floor = w * d;
+    // Four real town baths that have been published, so that the sizes this
+    // generator picks can be read against buildings that were actually put
+    // up. These are from trade journals and architects' case studies, not
+    // from the drawings, so they are what those sources state and no more.
+    m.fact("Four real town baths", String::from(
+        "Trowbridge Leisure Centre, Wiltshire: a six lane 25 m pool and a learner pool in one open hall 22 m wide under a roof pitched at 15 degrees, carried on a 22 m truss (New Steel Construction, Trowbridge Leisure Centre).          Swimming baths at Arzua, Galicia: laminated timber trusses spanning 20 m over the swimming hall, with prefabricated main and secondary beams between them (Detail, Swimming Baths in Arzua).          Indoor aquatic centre at Stutensee by 4a Architekten: a 25 m pool in a rectangular hall, laminated timber beams spanning the full breadth (Detail, Clearly Structured: Indoor Aquatic Centre in Stutensee).          Coventry Swimming Baths of 1966: the roof steel 28 ft 6 in, that is 8.69 m, above poolside, designed so the roof could deflect its full amount without putting load into the walls (New Steel Construction, The New Coventry Swimming Baths).          Against those: a pool hall 22 m wide and a roof 8.7 m over the deck are ordinary for a six lane town baths, and both a steel truss and a laminated timber beam are used at that span."));
     m.fact("Against the guidance", format!(
-        "clear height {} m (guidance: 3.5 m flat, 4.5 to 6.0 m shaped); shallow end {} m (0.9 m, or 1.0 m with a learner pool); deep end {} m (1.8 or 2.0 m); water a bather {} m2 (3 m2); changing places {} of {} the water asks for; deck {} m all round the tank",
-        high as i64, (shallow * 100.0) as i64 as f64 / 100.0, (deep * 100.0) as i64 as f64 / 100.0,
+        "clear height {} m (guidance: 3.5 m flat, 4.5 to 6.0 m shaped; Trowbridge and Coventry built 8.7 m); hall {} m wide (Trowbridge 22 m); roof span {} m (Arzua 20 m in timber, Trowbridge 22 m in steel); shallow end {} m (0.9 m, or 1.0 m with a learner pool); deep end {} m (1.8 or 2.0 m); water a bather {} m2 (3 m2); changing places {} of {} the water asks for; deck {} m all round the tank",
+        high as i64, w as i64, w as i64, (shallow * 100.0) as i64 as f64 / 100.0, (deep * 100.0) as i64 as f64 / 100.0,
         ((main + kid) / max(people as f64, 1.0) * 10.0) as i64 as f64 / 10.0, places_made, places_want,
         (min(deck_n, deck_s) * 100.0) as i64 as f64 / 100.0));
     m.fact("Baths", format!("a hall {} by {} m and {} m to the tie, {} lanes of {} m over {} m, water {} percent of the floor",
@@ -4099,7 +4117,9 @@ pub fn baths_front(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people: u
                     let side = if q % 2 == 0 { 1.0 } else { -1.0 };
                     let tx = x + lane + side * (1.9 + (q / 2) as f64 * 0.1);
                     let ty = cor_y + 2.9 + (q / 2) as f64 * 2.3;
-                    if tx - 0.7 < x + 1.7 || tx + 0.7 > x + ww - 0.6 || ty + 1.0 > y0 + band - 0.6 {
+                    // A table reaches further than its top: the chairs round
+                    // it stand about 0.45 m clear on every side.
+                    if tx - 1.1 < x + 1.7 || tx + 1.1 > x + ww - 0.6 || ty + 1.4 > y0 + band - 0.6 {
                         continue;
                     }
                     m.table(tx, ty, 0.0, 1.1, 0.8, 4);
