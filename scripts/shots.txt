@@ -6,6 +6,6 @@ c4|kind=castle-grown&seed=11|0.6|0.16|40
 c5|kind=castle-grown&seed=19|0.64|0.3|200
 c6|kind=castle-grown&seed=26|0.56|0.22|120
 i1|kind=castle-grown&seed=1|0|0|0|great hall
-i2|kind=castle-grown&seed=3|0|0|0|undercroft
-i3|kind=castle-grown&seed=7|0|0|0|chapel
+i2|kind=castle-grown&seed=3|0|0|0|chapel
+i3|kind=castle-grown&seed=7|0|0|0|undercroft
 i4|kind=castle-grown&seed=11|0|0|0|solar

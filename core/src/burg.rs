@@ -273,6 +273,14 @@ fn middle(ring: &Vec<V2>) -> V2 {
 }
 
 impl Land {
+    /// Pulls a height towards the top of the band it lies in, which gives
+    /// the rock the ledges that bedding planes cut into a real cliff.
+    fn ledge(h: f64, band: f64, much: f64) -> f64 {
+        let t = h / band;
+        let f = t - (t).floor();
+        h + much * band * (smooth(limit(f * 1.7, 0.0, 1.0)) - f)
+    }
+
     /// The bare shape of the ground, before the pads and the moat cut it.
     fn bare(&self, x: f64, y: f64) -> f64 {
         let c = self.crest;
@@ -322,6 +330,19 @@ impl Land {
             }
         };
         h += fuzz * limit(h / (c * 0.3) + 0.2, 0.15, 1.0);
+        // The strata of the rock, stronger where the ground is a cliff or a
+        // crag and absent on level ground.
+        let strata = match self.kind {
+            3 => 0.6,
+            0 | 5 | 7 => 0.42,
+            2 => 0.2,
+            _ => 0.0,
+        };
+        if strata > 0.0 && c > 6.0 {
+            let band = c * 0.13 + 2.0;
+            let tilt = h + (noise(x * 0.012, y * 0.012, self.seed + 7) - 0.5) * band * 1.4;
+            h = lerp(h, Land::ledge(tilt, band, 0.6), strata);
+        }
         if self.kind == 1 || self.kind == 6 {
             h = max(h, self.wet - 3.4);
         }
@@ -381,6 +402,12 @@ pub struct Cell {
     pub tall: bool,
     /// True for a room whose outer side is the curtain.
     pub mural: bool,
+    /// Radius of the well a newel stair climbs through this floor, or zero.
+    pub hole: f64,
+    /// True for a room in the shaft of a tower, open to the storey above.
+    pub shaft: bool,
+    /// Share of the floor that is glass.
+    pub glass: f64,
 }
 
 pub const NONE: usize = usize::MAX;
@@ -414,6 +441,8 @@ pub struct Tower {
     pub ward: usize,
     /// 0 a mural tower, 1 a gate tower, 2 the great tower, 3 a stair turret, 4 a bastion.
     pub role: u8,
+    /// 0 a crenellated walk open to the sky, 1 a roof over it, 2 a low cap.
+    pub cap: u8,
     /// Storeys of rooms inside it, if any.
     pub storeys: usize,
 }
@@ -438,15 +467,18 @@ pub struct Link {
     pub open: bool,
 }
 
-/// A flight that joins two storeys of one part.
+/// A flight of stairs. A castle climbs by newel stairs: either in a turret
+/// that stands out from the wall it serves, or in the shaft of a tower.
 #[derive(Clone, Copy)]
 pub struct Flight {
     pub at: V2,
     pub r: f64,
     pub from: f64,
     pub to: f64,
-    /// 0 a newel in a turret, 1 a straight flight, 2 steps in the open.
+    /// 0 a turret that stands out and carries its own roof, 1 a newel in the
+    /// shaft of a tower, which needs no wall of its own.
     pub sort: u8,
+    pub era: usize,
 }
 
 #[derive(Clone)]
@@ -572,24 +604,68 @@ fn face_of(era: usize, storey: usize, storeys: usize, grand: bool, outward: bool
     }
 }
 
-/// The pitch of the roof of a period.
+/// The pitch of the roof of a period, as a rise over a run. A tiled or
+/// slated roof that sheds snow stands between 45 and 60 degrees, which is a
+/// rise of 1.0 to 1.73; a flat Moorish or Japanese roof is shallower because
+/// it is laid in pantiles on boards and sees little snow.
 fn pitch_of(era: usize, crown: usize) -> f64 {
     let base = match era {
-        0 => 0.85,
-        1 | 3 => 1.15,
+        0 => 1.0,
+        1 | 3 => 1.25,
         2 => 0.32,
         4 => 1.45,
-        5 => 0.52,
-        6 => 0.78,
-        7 => 1.3,
-        _ => 0.6,
+        5 => 0.55,
+        6 => 0.95,
+        7 => 1.35,
+        _ => 0.75,
     };
-    match crown {
-        3 => base * 1.3,
-        4 => base * 1.35,
-        5 => base * 0.62,
-        7 => base * 0.72,
+    let k = match crown {
+        3 => base * 1.15,
+        4 => base * 1.2,
+        5 => base * 0.75,
+        7 => base * 0.8,
         _ => base,
+    };
+    if era == 2 || era == 5 {
+        limit(k, 0.3, 0.7)
+    } else {
+        limit(k, 1.0, 1.73)
+    }
+}
+
+/// What crowns one tower. A castle is not a pincushion of equal spires: most
+/// mural towers end in a crenellated walk, and only some carry a roof.
+fn crown_of(era: usize, crown: usize, role: u8, r: f64, rng: &mut Rng) -> u8 {
+    // 0 a crenellated walk and nothing above it, 1 a roof over the walk,
+    // 2 a low leaded cap behind the parapet.
+    if role == 4 {
+        return 0;
+    }
+    let roofy = match crown {
+        3 | 4 => 0.75,
+        5 => 0.9,
+        6 => 0.45,
+        7 => 0.3,
+        _ => 0.2,
+    };
+    let roofy = roofy * match era {
+        0 => 0.5,
+        1 => 0.8,
+        4 | 7 => 1.25,
+        5 => 1.3,
+        6 => 0.5,
+        _ => 1.0,
+    };
+    if r > SPAN * 0.5 && rng.chance(0.6) {
+        // Too wide to frame in one span, so it is left open to the sky.
+        return 0;
+    }
+    if rng.chance(limit(roofy, 0.0, 0.95)) {
+        1
+    } else if rng.chance(0.25) {
+        2
+    } else {
+        0
     }
 }
 
@@ -763,6 +839,9 @@ fn divide(ring: &Vec<V2>, most: f64) -> Vec<V2> {
 
 /// The flanking distance: towers no further apart than this.
 const FLANK: f64 = 45.0;
+/// The widest a timber roof is framed over one clear span. Anything wider
+/// gets an inner support, a ring of roofs round a court, or a leaded walk.
+const SPAN: f64 = 14.0;
 /// The least clear ground across a ward.
 const CLEAR: f64 = 7.0;
 
@@ -896,7 +975,11 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
             let d0 = way(before, at);
             let d1 = way(at, after);
             let bend = mag(d0.x * d1.y - d0.y * d1.x);
-            let r = (2.9 + 2.6 * bend + rng.range(0.0, 1.3)) * (1.0 - 0.07 * k as f64);
+            // Most towers are of a size; some are great flanking towers and
+            // some are little turrets, as a real enceinte has.
+            let grade = rng.unit();
+            let scale = if grade > 0.88 { rng.range(1.5, 2.1) } else if grade < 0.2 { rng.range(0.62, 0.8) } else { 1.0 };
+            let r = (2.9 + 2.6 * bend + rng.range(0.0, 1.3)) * (1.0 - 0.07 * k as f64) * scale;
             let sides = match w.era {
                 0 => if round && rng.chance(0.4) { 0 } else { 4 },
                 1 | 7 => if rng.chance(0.74) { 0 } else { 8 },
@@ -906,10 +989,11 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
                 6 => 5,
                 _ => if rng.chance(0.5) { 0 } else { if rng.chance(0.5) { 6 } else { 8 } },
             };
-            let lift = rng.range(2.4, 7.5) * if w.era == 1 || w.era == 7 { 1.25 } else { 1.0 };
+            let lift = rng.range(1.0, 7.5) * if w.era == 1 || w.era == 7 { 1.3 } else { 1.0 } * scale;
             towers.push(Tower {
                 at, r, sides, turn: angle(d1.y + d0.y, d1.x + d0.x),
                 foot: w.level, top: w.level + w.high + lift, era: w.era, ward: k, role: 0,
+                cap: crown_of(w.era, pick[CROWN], 0, r, rng),
                 storeys: max(1.0, ((w.high + lift - 2.0) / hh).floor()) as usize,
             });
         }
@@ -983,7 +1067,9 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
 
     // ---- the great tower, of the first period, in the innermost ward
     let inner = wards.len() - 1;
-    let keep_r = rng.range(0.1, 0.15) * wide + 4.0;
+    // A great tower stands 12 to 26 m across. Wider than that is a ward with
+    // a wall round it, not a tower somebody roofed.
+    let keep_r = limit(rng.range(0.05, 0.085) * wide + 4.5, 6.0, 13.0);
     let keep_at = {
         let w = &wards[inner];
         let c = middle(&w.ring);
@@ -1011,6 +1097,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
     towers.push(Tower {
         at: keep_at, r: keep_r, sides: keep_sides, turn: rng.range(0.0, TAU),
         foot: wards[inner].level, top: keep_top, era: eras[0], ward: inner, role: 2,
+        cap: crown_of(eras[0], pick[CROWN], 2, keep_r, rng),
         storeys: keep_storeys,
     });
     if inside(&wards[inner].ring, keep_at) < keep_r + 1.4 {
@@ -1036,7 +1123,8 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
             let r = max(6.0, side * 2.0 / 7.0);
             towers.push(Tower {
                 at: step(at, out2, r * 0.55), r, sides: 5, turn: angle(out2.y, out2.x),
-                foot: w.level - 1.2, top: w.level + w.high * 0.72, era: 6, ward: 0, role: 4, storeys: 0,
+                foot: w.level - 1.2, top: w.level + w.high * 0.72, era: 6, ward: 0, role: 4,
+                cap: 0, storeys: 0,
             });
         }
     }
@@ -1110,13 +1198,14 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
                 3 => 1 + rng.below(2),
                 _ => 1,
             };
-            let deep = match role {
-                0 => rng.range(8.5, 12.5),
+            // No range is deeper than a timber roof spans over it.
+            let deep = min(SPAN - 2.0, match role {
+                0 => rng.range(8.5, 12.0),
                 2 => rng.range(8.0, 11.0),
                 3 => rng.range(7.0, 9.5),
                 5 => rng.range(6.5, 9.0),
                 _ => rng.range(7.0, 10.0),
-            };
+            });
             let part = 100 + cells.len();
             lay_range(&mut cells, &mut flights, &w, &run, k, era, role, storeys, deep, hh, lived, rng, part);
         }
@@ -1139,7 +1228,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
         }
         let keep_t = t.role == 2;
         let r = t.r - if keep_t { max(1.5, t.r * 0.22) } else { 0.95 };
-        if r < 1.5 {
+        if r < 1.6 {
             continue;
         }
         let names: Vec<&'static str> = if keep_t {
@@ -1147,32 +1236,58 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
         } else {
             tower_rooms(pick, t.storeys, t.role, rng)
         };
-        let turret = if keep_t { r * 0.42 } else { 0.0 };
+        // The largest square that fits the shaft, turned with the tower.
+        let k = if t.sides == 4 { r * 0.92 } else { r * 0.68 };
+        if k < 1.3 {
+            continue;
+        }
+        let d = p2(cos(t.turn), sin(t.turn));
+        let e = left(d);
+        // A great tower climbs by a turret that stands out from one face. A
+        // mural tower climbs by a newel in the middle of its own shaft, and
+        // its upper floors are rings of stone round the well.
+        let out_stair = keep_t || k > 4.2;
+        let sr = if out_stair { max(1.6, k * 0.3) } else { min(1.35, k * 0.55) };
+        let well = if out_stair { 0.0 } else { sr + 0.25 };
+        let mut lowest = t.foot;
+        let mut highest = t.foot;
         for (f, name) in names.iter().enumerate() {
             let z = t.foot + if keep_t { 0.4 } else { 0.0 } + f as f64 * hh;
             if z + hh > t.top + 0.6 {
                 break;
             }
             let (zone, light, _) = room_of(name);
-            // A square room inside the tower, turned with it.
-            let k = if t.sides == 4 { r * 0.98 } else if t.sides == 0 { r * 0.72 } else { r * 0.86 };
-            let d = p2(cos(t.turn), sin(t.turn));
-            let e = left(d);
             let c = [
                 p2(t.at.x - d.x * k - e.x * k, t.at.y - d.y * k - e.y * k),
                 p2(t.at.x + d.x * k - e.x * k, t.at.y + d.y * k - e.y * k),
                 p2(t.at.x + d.x * k + e.x * k, t.at.y + d.y * k + e.y * k),
                 p2(t.at.x - d.x * k + e.x * k, t.at.y - d.y * k + e.y * k),
             ];
-            cells.push(Cell {
+            let cell = Cell {
                 name, c, storey: 0, level: z, clear: hh - 0.5, zone, light,
                 era: t.era, part: i, owner: NONE, tall: false, mural: true,
-            });
+                hole: if f == 0 { 0.0 } else { well }, shaft: well > 0.1, glass: 0.0,
+            };
+            if free(&cells, &cell, hh) {
+                if f == 0 {
+                    lowest = z;
+                }
+                highest = z;
+                cells.push(cell);
+            }
         }
-        // The stair that climbs it.
-        let d = p2(cos(t.turn + 2.3), sin(t.turn + 2.3));
-        let seat = if keep_t { step(t.at, d, r * 0.78) } else { t.at };
-        flights.push(Flight { at: seat, r: max(1.15, if keep_t { turret } else { r * 0.72 }), from: t.foot, to: t.top - 1.0, sort: 0 });
+        if highest - lowest < hh * 0.8 {
+            continue;
+        }
+        if out_stair {
+            // The turret stands out from the face the tower is turned to, and
+            // its treads reach a metre into the room behind it.
+            flights.push(Flight {
+                at: step(t.at, d, k + sr - 1.0), r: sr, from: lowest, to: highest, sort: 0, era: t.era,
+            });
+        } else {
+            flights.push(Flight { at: t.at, r: sr, from: lowest, to: highest, sort: 1, era: t.era });
+        }
     }
 
     // ---- levels, storeys and the ladder of floors
@@ -1221,12 +1336,38 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
     }
 
     // ---- doors, and whether everything can be reached
-    let (links, all_reached) = doors(&cells, &flights, &wards, hh);
-    if !all_reached {
+    // Everything has to be reachable. Rooms that no door and no stair can
+    // bring anybody to are not built: a castle is not a set of sealed boxes.
+    let mut links = Vec::new();
+    for _ in 0..3 {
+        let (l, got) = doors(&cells, &flights, &wards, hh);
+        links = l;
+        if got.iter().all(|g| *g) {
+            break;
+        }
+        let keep: Vec<bool> = got.clone();
+        let mut out: Vec<Cell> = Vec::new();
+        for (i, c) in cells.iter().enumerate() {
+            if keep[i] {
+                out.push(c.clone());
+            }
+        }
+        if out.len() == cells.len() || out.is_empty() {
+            break;
+        }
+        cells = out;
+    }
+    let (links2, got) = doors(&cells, &flights, &wards, hh);
+    links = links2;
+    let _ = &links;
+    if !got.iter().all(|g| *g) {
         lost[5] += 1;
         if strict {
             return None;
         }
+    }
+    if cells.is_empty() {
+        return None;
     }
 
     // ---- the road up to the gate
@@ -1376,69 +1517,117 @@ fn tower_rooms(pick: &Vec<usize>, storeys: usize, role: u8, rng: &mut Rng) -> Ve
 }
 
 /// Lays the rooms of one range along a run of sides of a ward.
+///
+/// Every room is a true rectangle: its end walls stand square to the curtain
+/// it is built against, not along the mitre where two curtains meet. A room
+/// that is square can be fitted out properly, with a hearth on a wall, a
+/// table down its length and seats in its window embrasures, and the little
+/// wedges left over at the corners of the ward are given to the corner
+/// chambers in the thickness of the wall.
 fn lay_range(
     cells: &mut Vec<Cell>, flights: &mut Vec<Flight>, w: &Ward, run: &Vec<usize>, _ward: usize,
     era: usize, role: u8, storeys: usize, deep: f64, hh: f64, lived: bool, rng: &mut Rng, part: usize,
 ) {
     let n = w.ring.len();
     let face = inset(&w.ring, w.t);
-    let back = inset(&w.ring, w.t + deep);
-    // A gallery along the inner face, where the period and the plan want one.
-    let gallery = deep > 8.0 && (role == 1 || role == 4) && rng.chance(0.6);
-    let gdeep = if gallery { rng.range(2.0, 2.8) } else { 0.0 };
-    let mid_ = if gallery { inset(&w.ring, w.t + deep - gdeep) } else { back.clone() };
     // Half storeys: the rock under a long range does not lie level.
     let fall = rng.range(-1.0, 1.0);
+    let mut lowest = w.level + 0.35;
+    let mut highest = w.level + 0.35;
+    let mut last_in = (p2(0.0, 0.0), p2(0.0, 0.0));
     for (k, side) in run.iter().enumerate() {
         let i = *side;
         let j = (i + 1) % n;
         let (p0, p1) = (face[i], face[j]);
-        let (q0, q1) = (mid_[i], mid_[j]);
         let l = dist2(p0, p1);
-        if l < 4.0 {
+        if l < 5.0 {
             continue;
         }
+        // The back of the range runs parallel to this curtain, so the rooms
+        // between them are rectangles.
+        let dir = way(p0, p1);
+        let into = left(dir);
+        let q0 = step(p0, into, deep);
+        let q1 = step(p1, into, deep);
+        last_in = (q0, q1);
+        // A gallery along the inner face, where the period wants one.
+        let gallery = deep > 9.0 && (role == 1 || role == 4 || role == 2) && rng.chance(0.55);
+        let gdeep = if gallery { rng.range(2.2, 3.0) } else { 0.0 };
+        let (r0, r1) = (step(p0, into, deep - gdeep), step(p1, into, deep - gdeep));
         let drop_ = ((fall * k as f64).floor()) * hh * 0.5;
         let names = range_rooms(role, storeys, l, era, lived, k, run.len(), rng);
         for (f, row) in names.iter().enumerate() {
-            let z = w.level + 0.35 + f as f64 * hh + drop_ * if f == 0 { 1.0 } else { 1.0 };
+            let z = w.level + 0.35 + f as f64 * hh + drop_;
+            lowest = min(lowest, z);
+            highest = max(highest, z);
             let mut u = 0.0;
             let total: f64 = row.iter().map(|r| r.1).sum();
             for (name, share) in row.iter() {
                 let u1 = u + l * share / max(total, 1e-6);
+                let (a, b) = (step(p0, dir, u), step(p0, dir, u1));
+                let (c, d) = (step(r0, dir, u1), step(r0, dir, u));
+                u = u1;
+                if name.is_empty() {
+                    continue;
+                }
                 let (zone, light, _) = room_of(name);
-                let a = p2(lerp(p0.x, p1.x, u / l), lerp(p0.y, p1.y, u / l));
-                let b = p2(lerp(p0.x, p1.x, u1 / l), lerp(p0.y, p1.y, u1 / l));
-                let c = p2(lerp(q0.x, q1.x, u1 / l), lerp(q0.y, q1.y, u1 / l));
-                let d = p2(lerp(q0.x, q1.x, u / l), lerp(q0.y, q1.y, u / l));
                 let tall = *name == "great hall" || *name == "chapel" || *name == "throne room";
                 let clear = if tall { hh * 2.0 - 0.5 } else { hh - 0.5 };
-                cells.push(Cell {
+                let cell = Cell {
                     name, c: [a, b, c, d], storey: 0, level: z, clear, zone, light,
-                    era, part, owner: NONE, tall, mural: true,
-                });
-                u = u1;
+                    era, part, owner: NONE, tall, mural: true, hole: 0.0, shaft: false, glass: 0.0,
+                };
+                if free(cells, &cell, hh) {
+                    cells.push(cell);
+                }
             }
             if gallery {
-                let (g0, g1) = (mid_[i], mid_[j]);
-                let (h0, h1) = (back[i], back[j]);
-                cells.push(Cell {
-                    name: "gallery", c: [g0, g1, h1, h0], storey: 0, level: z, clear: hh - 0.5,
+                let cell = Cell {
+                    name: "gallery", c: [r0, r1, q1, q0], storey: 0, level: z, clear: hh - 0.5,
                     zone: Zone::Pass, light: true, era, part, owner: NONE, tall: false, mural: false,
-                });
+                    hole: 0.0, shaft: false, glass: 0.0,
+                };
+                if free(cells, &cell, hh) {
+                    cells.push(cell);
+                }
             }
         }
-        // A stair turret on the inner face at the end of the run.
-        if k + 1 == run.len() && storeys > 1 {
-            let inner = if gallery { back.clone() } else { back.clone() };
-            let seat = mid(inner[i], inner[j]);
-            let d = left(way(inner[i], inner[j]));
-            flights.push(Flight {
-                at: step(seat, p2(-d.x, -d.y), 2.1), r: 2.0,
-                from: w.level + 0.35 + drop_, to: w.level + 0.35 + storeys as f64 * hh, sort: 0,
-            });
+    }
+    // A stair turret standing out from the inner face at the end of the run.
+    // Its treads reach a little way into the range, so that every storey of
+    // the range is joined to the one below it.
+    if storeys > 1 && dist2(last_in.0, last_in.1) > 1.0 {
+        let seat = p2(lerp(last_in.0.x, last_in.1.x, 0.78), lerp(last_in.0.y, last_in.1.y, 0.78));
+        let inward = left(way(last_in.0, last_in.1));
+        let r = 2.0;
+        flights.push(Flight {
+            at: step(seat, p2(-inward.x, -inward.y), r - 0.6), r,
+            from: lowest, to: highest, sort: 0, era,
+        });
+    }
+}
+
+/// Whether a room can stand where it is drawn, without sharing floor with one
+/// that already stands there.
+fn free(cells: &Vec<Cell>, c: &Cell, hh: f64) -> bool {
+    if quad_area(&c.c) < 3.4 {
+        return false;
+    }
+    for k in 0..4 {
+        let (p, q, r) = (c.c[k], c.c[(k + 1) % 4], c.c[(k + 2) % 4]);
+        if (q.x - p.x) * (r.y - q.y) - (q.y - p.y) * (r.x - q.x) < 1e-4 {
+            return false;
         }
     }
+    for o in cells.iter() {
+        if mag(o.level - c.level) > hh * 0.7 {
+            continue;
+        }
+        if clash(&o.c, &c.c, 0.04) {
+            return false;
+        }
+    }
+    true
 }
 
 /// The rooms of one storey of one side of a range: name and share of the run.
@@ -1470,12 +1659,15 @@ fn range_rooms(role: u8, storeys: usize, l: f64, era: usize, lived: bool, k: usi
                         row.push(("screens passage", 0.14));
                         row.push(("great hall", 0.86));
                     }
+                } else if l > 26.0 {
+                    // Over the open height of the hall nothing stands. Only
+                    // the blocks at each end of the range carry a storey.
+                    row.push(("great chamber", 0.19));
+                    row.push(("garderobe", 0.09));
+                    row.push(("", 0.56));
+                    row.push(("bedchamber", 0.16));
                 } else {
-                    // Over the hall nothing stands but the chambers at its
-                    // high end, because the hall is open to its roof.
-                    row.push(("great chamber", 0.5));
-                    row.push(("bedchamber", 0.32));
-                    row.push(("garderobe", 0.18));
+                    row.push(("", 1.0));
                 }
             }
             // Lodgings.
@@ -1538,7 +1730,7 @@ fn range_rooms(role: u8, storeys: usize, l: f64, era: usize, lived: bool, k: usi
 }
 
 /// Hangs the doors, and says whether every room can be reached from the ward.
-fn doors(cells: &Vec<Cell>, flights: &Vec<Flight>, wards: &Vec<Ward>, hh: f64) -> (Vec<Link>, bool) {
+fn doors(cells: &Vec<Cell>, flights: &Vec<Flight>, wards: &Vec<Ward>, hh: f64) -> (Vec<Link>, Vec<bool>) {
     let n = cells.len();
     let mut out: Vec<Link> = Vec::new();
     let mut got: Vec<bool> = vec![false; n];
@@ -1636,7 +1828,7 @@ fn doors(cells: &Vec<Cell>, flights: &Vec<Flight>, wards: &Vec<Ward>, hh: f64) -
             }
         }
     }
-    (out, got.iter().all(|g| *g))
+    (out, got)
 }
 
 /// Where two rooms share a wall: the middle of the shared stretch, and how
@@ -1889,13 +2081,18 @@ fn ground(m: &mut Model, p: &Plan, rng: &mut Rng) {
             if high < l.wet - 1.2 {
                 continue;
             }
-            let shade = noise(a.x * 0.04, a.y * 0.04, l.seed + 21);
-            let grass = up > 0.76 && shade > 0.3;
-            let mat = if high > l.crest * 1.7 && up > 0.6 { Mat::Snow } else if grass { Mat::Grass } else { Mat::Granite };
+            // Rock shows where the ground is steep, grass where it lies
+            // back. The line between them is broken by noise at the size of
+            // the triangles, so that no grey patch has a straight edge.
+            let shade = noise(a.x * 0.035, a.y * 0.035, l.seed + 21);
+            let fine = noise(a.x * 0.42, a.y * 0.42, l.seed + 22);
+            let steep = limit((0.86 - up) * 6.5, 0.0, 1.0);
+            let rocky = steep + 0.5 * (shade - 0.5) + 0.34 * (fine - 0.5) + if high > l.crest * 0.95 { 0.18 } else { 0.0 };
+            let mat = if high > l.crest * 1.75 && up > 0.62 { Mat::Snow } else if rocky > 0.45 { Mat::Granite } else { Mat::Grass };
             m.tint = if mat == Mat::Granite {
-                limit(-30.0 + 80.0 * (shade - 0.5) + 30.0 * (noise(a.x * 0.35, a.z * 0.4, l.seed + 22) - 0.5), -120.0, 90.0) as i8
+                limit(-25.0 + 55.0 * (shade - 0.5) + 45.0 * (fine - 0.5), -90.0, 70.0) as i8
             } else {
-                (60.0 * (shade - 0.65)) as i8
+                limit(40.0 * (shade - 0.6) + 26.0 * (fine - 0.5), -60.0, 45.0) as i8
             };
             if mat == Mat::Granite {
                 m.tri(mat, a, b, c);
@@ -2237,10 +2434,13 @@ fn tower(m: &mut Model, p: &Plan, t: &Tower, rng: &mut Rng) -> f64 {
         }
     }
     let mut high = t.top + 2.1;
-    // Roofs over the towers, where the period gives them one.
-    let roofed = crown == 3 || crown == 4 || crown == 5 || t.era >= 4;
-    if roofed && t.role != 4 {
+    if t.cap == 1 && t.role != 4 {
         high = max(high, tower_roof(m, t, roofm, dress, crown, seg, rng));
+    } else if t.cap == 2 && t.role != 4 {
+        // A low leaded cap that hides behind the parapet.
+        m.el(Kind::Roof, "leaded cap");
+        let h = min(t.r * 0.45, 2.4);
+        m.lathe(Mat::Bronze, t.at.x, t.at.y, &[(t.r * 1.05, t.top + 0.1), (0.0, t.top + 0.1 + h)], seg, 0.0, TAU, 2);
     }
     // A banner on the great tower.
     if t.role == 2 {
@@ -2255,25 +2455,33 @@ fn tower(m: &mut Model, p: &Plan, t: &Tower, rng: &mut Rng) -> f64 {
 fn tower_roof(m: &mut Model, t: &Tower, roofm: Mat, dress: Mat, crown: usize, seg: usize, rng: &mut Rng) -> f64 {
     let z = t.top + 2.1;
     let r = t.r * 1.14;
+    let pitch = pitch_of(t.era, crown);
+    // No timber roof is framed over more than one clear span. A tower wider
+    // than that carries a ring of roof round an open court instead, which is
+    // what a shell keep is.
+    let ring_roof = 2.0 * r > SPAN;
+    let well = if ring_roof { r - SPAN * 0.5 } else { 0.0 };
+    m.check("castle.roof.span", 2.0 * (r - well), SPAN, false);
+    m.check("castle.roof.pitch", pitch, 1.73, false);
     match crown {
         5 => {
-            // Tiers of swept eaves, each smaller than the one below it.
+            // Tiers of swept eaves, each clearly smaller than the one below
+            // it, on the fan curve of the stone base below.
             m.el(Kind::Roof, "tiered roof");
             let tiers = 2 + rng.below(3);
             let mut zz = z;
-            let mut rr = r;
+            let mut rr = min(r, SPAN * 0.5);
             for i in 0..tiers {
-                let h = rr * 0.52;
-                let ring = tower_ring(t, rr * 1.3, seg);
-                m.cap(roofm, &ring, zz, true);
-                let top_r = rr * 0.55;
+                let eave = rr * 1.22;
+                let h = eave * pitch;
                 let mut g: Vec<Vec<V3>> = Vec::new();
-                for k in 0..5 {
-                    let s = k as f64 / 4.0;
-                    let rad = lerp(rr * 1.3, top_r, s);
-                    let up = zz + h * s * s * 0.84 + h * s * 0.2;
-                    let mut row = Vec::new();
+                for k in 0..6 {
+                    let sx = k as f64 / 5.0;
+                    // The eave lifts at the edge and the ridge is small.
+                    let rad = lerp(eave, rr * 0.16, sx);
+                    let up = zz + h * (sx * sx * 0.72 + sx * 0.28) - h * 0.1 * (1.0 - sx) * (1.0 - sx);
                     let ring2 = tower_ring(t, rad, seg);
+                    let mut row = Vec::new();
                     for q in ring2.iter() {
                         row.push(p3(q.x, q.y, up));
                     }
@@ -2281,27 +2489,64 @@ fn tower_roof(m: &mut Model, t: &Tower, roofm: Mat, dress: Mat, crown: usize, se
                     g.push(row);
                 }
                 m.grid(roofm, &g, false, 0);
-                zz += h * 1.04;
-                rr = top_r * 0.96;
+                // The white storey under the next tier, with its dark boards.
+                zz += h * 0.92;
+                let next = rr * 0.76;
+                if i + 1 < tiers {
+                    m.el(Kind::Wall, "tier");
+                    m.prism(Mat::Whitewash, &tower_ring(t, next, seg), zz - 0.1, zz + 2.5);
+                    m.el(Kind::Window, "tier window");
+                    let ring2 = tower_ring(t, next, if t.sides == 0 { 8 } else { t.sides });
+                    for k in 0..ring2.len() {
+                        let q = mid(ring2[k], ring2[(k + 1) % ring2.len()]);
+                        let e = left(way(ring2[k], ring2[(k + 1) % ring2.len()]));
+                        let wide = min(1.9, dist2(ring2[k], ring2[(k + 1) % ring2.len()]) * 0.45);
+                        let line = along(step(q, e, -wide / 2.0), step(q, e, wide / 2.0));
+                        m.block(Mat::DarkTimber, &line, 0.0, line.l, -0.07, 0.07, zz + 0.6, zz + 1.9);
+                        m.block(Mat::Section, &line, 0.1, line.l - 0.1, -0.02, 0.02, zz + 0.7, zz + 1.8);
+                    }
+                    zz += 2.4;
+                }
+                rr = next;
                 if i + 1 == tiers {
                     m.el(Kind::Ornament, "finial");
-                    m.lathe(Mat::Gold, t.at.x, t.at.y, &[(0.0, zz), (0.4, zz + 0.4), (0.18, zz + 1.1), (0.0, zz + 1.5)], 10, 0.0, TAU, 1);
-                    zz += 1.5;
+                    m.lathe(Mat::Gold, t.at.x, t.at.y, &[(0.0, zz), (0.42, zz + 0.5), (0.16, zz + 1.2), (0.0, zz + 1.7)], 10, 0.0, TAU, 1);
+                    zz += 1.7;
                 }
             }
             zz
         }
+        _ if ring_roof => {
+            // A ring of roof round an open court, with a parapet inside it.
+            m.el(Kind::Roof, "ring roof");
+            let h = (r - well) * pitch * 0.5;
+            let outer = tower_ring(t, r * 1.12, seg);
+            let inner = tower_ring(t, well, seg);
+            let ridge = tower_ring(t, (r + well) / 2.0, seg);
+            for i in 0..outer.len() {
+                let j = (i + 1) % outer.len();
+                m.quad(roofm, p3(outer[i].x, outer[i].y, z), p3(outer[j].x, outer[j].y, z),
+                    p3(ridge[j].x, ridge[j].y, z + h), p3(ridge[i].x, ridge[i].y, z + h));
+                m.quad(roofm, p3(ridge[i].x, ridge[i].y, z + h), p3(ridge[j].x, ridge[j].y, z + h),
+                    p3(inner[j].x, inner[j].y, z + 0.4), p3(inner[i].x, inner[i].y, z + 0.4));
+            }
+            m.el(Kind::Railing, "court parapet");
+            for i in 0..inner.len() {
+                m.rail(dress, inner[i], inner[(i + 1) % inner.len()], z + 0.4, 1.0, 1.1);
+            }
+            z + h + 0.4
+        }
         4 => {
-            // A steep slated roof with dormers.
+            // A steep slated roof with dormers in it.
             m.el(Kind::Roof, "steep roof");
-            let h = r * 1.9;
+            let h = r * pitch;
             let ring = tower_ring(t, r * 1.12, seg);
             let apex = p3(t.at.x, t.at.y, z + h);
             for i in 0..ring.len() {
                 let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
                 m.tri(roofm, p3(a.x, a.y, z), p3(b.x, b.y, z), apex);
             }
-            if m.lod == 0 {
+            if m.lod == 0 && r > 3.0 {
                 let n = ring.len();
                 for i in 0..n {
                     if i % 2 == 1 {
@@ -2322,18 +2567,19 @@ fn tower_roof(m: &mut Model, t: &Tower, roofm: Mat, dress: Mat, crown: usize, se
                 }
             }
             m.el(Kind::Ornament, "finial");
-            m.bar(Mat::DarkMetal, apex, p3(apex.x, apex.y, apex.z + 2.2), 0.1, 0.1);
-            z + h + 2.2
+            m.bar(Mat::DarkMetal, apex, p3(apex.x, apex.y, apex.z + min(2.2, r * 0.5)), 0.1, 0.1);
+            z + h + min(2.2, r * 0.5)
         }
         _ => {
-            // A tall cone or pyramid.
+            // A cone or a pyramid, at the pitch the climate allows.
             m.el(Kind::Roof, "cone roof");
-            let h = r * rng.range(2.0, 3.1);
-            m.lathe(roofm, t.at.x, t.at.y, &[(r * 1.16, z), (r * 1.1, z + h * 0.1), (0.0, z + h)], if t.sides == 0 { seg } else { t.sides }, 0.0, TAU, if t.sides == 0 { 2 } else { 0 });
+            let h = r * pitch;
+            m.lathe(roofm, t.at.x, t.at.y, &[(r * 1.16, z), (r * 1.1, z + h * 0.08), (0.0, z + h)], if t.sides == 0 { seg } else { t.sides }, 0.0, TAU, if t.sides == 0 { 2 } else { 0 });
+            let staff = min(2.4, r * 0.55);
             m.el(Kind::Ornament, "weathervane");
-            m.bar(Mat::DarkMetal, p3(t.at.x, t.at.y, z + h), p3(t.at.x, t.at.y, z + h + 2.4), 0.08, 0.08);
-            m.quad(Mat::DarkMetal, p3(t.at.x, t.at.y, z + h + 1.5), p3(t.at.x + 1.2, t.at.y, z + h + 1.7), p3(t.at.x + 1.2, t.at.y, z + h + 2.1), p3(t.at.x, t.at.y, z + h + 2.3));
-            z + h + 2.4
+            m.bar(Mat::DarkMetal, p3(t.at.x, t.at.y, z + h), p3(t.at.x, t.at.y, z + h + staff), 0.08, 0.08);
+            m.quad(Mat::DarkMetal, p3(t.at.x, t.at.y, z + h + staff * 0.6), p3(t.at.x + 1.2, t.at.y, z + h + staff * 0.7), p3(t.at.x + 1.2, t.at.y, z + h + staff * 0.88), p3(t.at.x, t.at.y, z + h + staff * 0.96));
+            z + h + staff
         }
     }
 }
@@ -2511,17 +2757,33 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
         m.stand_on(k.level);
         m.el(Kind::Slab, "floor");
         let (wall, _, dress) = stone_of(k.era, &p.pick);
-        m.prism(if k.level < p.wards[0].level + 0.9 { Mat::Paving } else { dress }, &vec![k.c[0], k.c[1], k.c[2], k.c[3]], k.level - 0.62, k.level - 0.02);
+        let under = if k.level < p.wards[0].level + 0.9 { Mat::Paving } else { dress };
+        if k.hole > 0.1 {
+            // A ring of stone round the well of the newel stair.
+            let mid_ = quad_mid(&k.c);
+            let wide = max(dist2(k.c[0], k.c[1]), dist2(k.c[1], k.c[2])) * 0.76;
+            m.tube(under, mid_.x, mid_.y, k.hole, wide, k.level - 0.62, k.level, 20, 0.0, TAU);
+            m.el(Kind::Railing, "stair guard");
+            let n = 14;
+            for j in 0..n {
+                let (a, b) = (TAU * j as f64 / n as f64, TAU * (j + 1) as f64 / n as f64);
+                m.rail(dress, p2(mid_.x + k.hole * cos(a), mid_.y + k.hole * sin(a)), p2(mid_.x + k.hole * cos(b), mid_.y + k.hole * sin(b)), k.level, 1.0, 0.9);
+            }
+        } else {
+            m.prism(under, &vec![k.c[0], k.c[1], k.c[2], k.c[3]], k.level - 0.62, k.level - 0.02);
+        }
         m.el(Kind::Slab, "floor finish");
         let finish = match k.zone {
             Zone::Private => if k.era >= 4 { Mat::FloorWood } else { Mat::FloorStone },
             Zone::Wet => Mat::FloorStone,
             _ => if k.name == "great hall" || k.name == "chapel" { Mat::FloorStone } else if k.era >= 4 { Mat::FloorWood } else { Mat::FloorStone },
         };
-        m.prism(finish, &vec![k.c[0], k.c[1], k.c[2], k.c[3]], k.level - 0.02, k.level);
+        if k.hole < 0.1 {
+            m.prism(finish, &vec![k.c[0], k.c[1], k.c[2], k.c[3]], k.level - 0.02, k.level);
+        }
         // A vault over an undercroft, a flat ceiling elsewhere, and nothing
         // over a room that is open to its roof.
-        if !k.tall {
+        if !k.tall && !k.shaft {
             m.el(Kind::Slab, "ceiling");
             if k.name == "undercroft" || k.name == "wine cellar" || k.zone == Zone::Service && k.era < 4 {
                 vault(m, &k.c, k.level + k.clear - 0.1, min(2.6, k.clear * 0.45), wall);
@@ -2531,7 +2793,11 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
         }
         let _ = wall;
     }
-    // Walls: between rooms, and on each outer face.
+    // Walls: between rooms, and on each outer face. A wall shared by two
+    // rooms is drawn once, by the one with the lower number, and that same
+    // pass hangs the doors in it, so that every door recorded really is an
+    // opening in the plan.
+    let mut glass: Vec<f64> = vec![0.0; n];
     for i in 0..n {
         let k = &p.cells[i];
         m.storey = k.storey as i32;
@@ -2544,8 +2810,8 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
             if l < 0.4 {
                 continue;
             }
-            // Which neighbour, if any, lies on the other side of it. A room
-            // is drawn anticlockwise, so the outside of a side is on its right.
+            // A room is drawn anticlockwise, so the outside of a side lies
+            // on its right.
             let d = way(a, b);
             let out = p2(d.y, -d.x);
             let mut mate = NONE;
@@ -2558,17 +2824,23 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                     mate = j;
                 }
             }
+            if mate != NONE && mate < i {
+                continue;
+            }
             let mut opens: Vec<Open> = Vec::new();
             for g in p.links.iter() {
-                let on = (g.a == i || g.b == i) && dist2(g.at, mid(a, b)) < l / 2.0 + 0.3;
-                if !on {
+                let mine = g.a == i || g.b == i || g.a == mate || g.b == mate;
+                if !mine || dist2(g.at, mid(a, b)) > l / 2.0 + 0.4 {
                     continue;
                 }
-                let u = ((g.at.x - a.x) * (b.x - a.x) + (g.at.y - a.y) * (b.y - a.y)) / max(l * l, 1e-9) * l;
-                if u < g.w / 2.0 + 0.2 || u > l - g.w / 2.0 - 0.2 {
+                let u = limit(
+                    ((g.at.x - a.x) * (b.x - a.x) + (g.at.y - a.y) * (b.y - a.y)) / max(l * l, 1e-9) * l,
+                    g.w / 2.0 + 0.35, l - g.w / 2.0 - 0.35);
+                if l < g.w + 0.9 {
                     continue;
                 }
                 let head = min(k.clear - 0.4, if g.open { 3.2 } else { 2.25 });
+                let at = step(a, d, u);
                 opens.push(if g.open {
                     void(u, g.w, 0.0, head, if k.era == 1 || k.era == 3 { Top::Pointed } else { Top::Round })
                 } else {
@@ -2577,16 +2849,13 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                 m.check("door.clear", g.w - 0.14, 0.815, false);
                 let other = if g.a == i { g.b } else { g.a };
                 if other == OUTSIDE {
-                    m.link(ids[i], OUTSIDE, g.at.x, g.at.y, g.w);
-                    m.spot("gate", g.at, out);
-                } else if other < n {
-                    m.link(ids[i], ids[other], g.at.x, g.at.y, g.w);
+                    m.link(ids[i], OUTSIDE, at.x, at.y, g.w);
+                    m.spot("gate", at, out);
+                } else if g.a < n && g.b < n {
+                    m.link(ids[g.a], ids[g.b], at.x, at.y, g.w);
                 }
             }
             opens.sort_by(|x, y| x.u.partial_cmp(&y.u).unwrap_or(std::cmp::Ordering::Equal));
-            if mate != NONE && mate < i {
-                continue;
-            }
             if mate != NONE {
                 if full {
                     m.wall(Kind::Partition, wall, a, b, k.level, k.clear, 0.42, &opens);
@@ -2595,24 +2864,25 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                 }
                 continue;
             }
-            // The side that faces the ward, or open air.
-            let outward = side == 0;
-            if outward && k.mural {
-                // Against the curtain: windows are cut in its thickness.
-                mural_face(m, p, k, a, b, dress, grand, &opens);
-                continue;
+            // The side that faces the curtain, or open air.
+            if side == 0 && k.mural {
+                glass[i] += mural_face(m, p, k, a, b, dress, grand, &opens);
+            } else {
+                glass[i] += inner_face(m, p, k, a, b, wall, dress, grand, &opens, full);
             }
-            inner_face(m, p, k, a, b, wall, dress, grand, &opens, full);
         }
     }
-    m.lining = None;
+    for i in 0..n {
+        let area = max(quad_area(&p.cells[i].c), 1.0);
+        m.spaces[ids[i]].glazing = glass[i] / area;
+    }
 
     // Roofs over the ranges.
     range_roofs(m, p, c, hh, rng);
 
     // Stairs.
     for f in p.flights.iter() {
-        newel(m, p, c, f, hh);
+        newel(m, p, f);
     }
 
     // What the rooms hold.
@@ -2653,13 +2923,14 @@ fn vault(m: &mut Model, c: &[V2; 4], z: f64, rise: f64, mat: Mat) {
 
 /// The face of a room against the curtain: a deep embrasure with a window
 /// seat, or an arrow loop.
-fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, dress: Mat, grand: bool, opens: &Vec<Open>) {
+fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, dress: Mat, grand: bool, opens: &Vec<Open>) -> f64 {
     let l = along(a, b);
     let fc = face_of(k.era, k.storey, 3, grand, true);
+    let mut glass = 0.0;
     m.el(Kind::Window, if fc.loop_ { "arrow loop" } else { "window" });
     m.line(0, a, b, 0.3);
     if l.l < fc.wide + 1.4 {
-        return;
+        return glass;
     }
     let n = max(1.0, (l.l / fc.bay).floor()) as usize;
     for i in 0..n {
@@ -2699,14 +2970,17 @@ fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, dress: Mat, grand
         m.block(dress, &l, u - w1 / 2.0 + 0.1, u + w1 / 2.0 - 0.1, -deep, -0.08, k.level, k.level + 0.48);
         m.el(Kind::Window, "window");
         m.line(1, l.flat(u - w0 / 2.0, 0.0), l.flat(u + w0 / 2.0, 0.0), 0.3);
+        glass += w0 * fc.head;
     }
+    glass
 }
 
 /// The face of a room towards the ward: a built wall with windows and doors.
-fn inner_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress: Mat, grand: bool, opens: &Vec<Open>, full: bool) {
+fn inner_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress: Mat, grand: bool, opens: &Vec<Open>, full: bool) -> f64 {
     let l = along(a, b);
     let fc = face_of(k.era, k.storey, 3, grand, false);
     let mut all: Vec<Open> = opens.clone();
+    let mut glass = 0.0;
     if l.l > fc.wide + 2.0 && k.light {
         let n = max(1.0, (l.l / fc.bay).floor()) as usize;
         for i in 0..n {
@@ -2716,6 +2990,7 @@ fn inner_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress:
             }
             let head = min(k.clear - 0.45, fc.head);
             all.push(Open { u, w: fc.wide, sill: fc.sill, head: fc.sill + head, top: fc.top, fill: Fill::Window(fc.lights, if head > 2.4 { 3 } else { 2 }) });
+            glass += fc.wide * head;
         }
     }
     all.sort_by(|x, y| x.u.partial_cmp(&y.u).unwrap_or(std::cmp::Ordering::Equal));
@@ -2739,6 +3014,7 @@ fn inner_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress:
         }
     }
     let _ = p;
+    glass
 }
 
 /// Roofs over every range, following the run of its rooms.
@@ -2767,6 +3043,8 @@ fn range_roofs(m: &mut Model, p: &Plan, c: &Coat, hh: f64, rng: &mut Rng) {
             let era = k.era;
             let pitch = pitch_of(era, p.pick[CROWN]);
             let (_, roofm, dress) = stone_of(era, &p.pick);
+            m.check("castle.roof.span", dist2(k.c[0], k.c[3]), SPAN, false);
+            m.check("castle.roof.pitch", pitch, 1.73, false);
             // The ridge runs along the wall, over the middle of the depth.
             let (a, b) = (k.c[0], k.c[1]);
             let (d, e) = (k.c[3], k.c[2]);
@@ -2877,19 +3155,38 @@ fn range_roofs(m: &mut Model, p: &Plan, c: &Coat, hh: f64, rng: &mut Rng) {
     }
 }
 
-/// A newel stair in a turret: it climbs clockwise.
-fn newel(m: &mut Model, p: &Plan, c: &Coat, f: &Flight, hh: f64) {
+/// A newel stair. It climbs clockwise, so that a right-handed defender
+/// coming down keeps the open side and the man climbing meets the newel.
+fn newel(m: &mut Model, p: &Plan, f: &Flight) {
     if f.to - f.from < 1.2 {
         return;
     }
-    let (wall, roof_m, dress) = (c.wall, c.roof, c.dress);
+    let (wall, roof_m, dress) = stone_of(f.era, &p.pick);
     m.storey = 0;
     let r = f.r;
-    m.el(Kind::Wall, "stair turret");
-    m.lathe(wall, f.at.x, f.at.y, &[(r + 0.45, f.from - 1.4), (r + 0.4, f.to + 1.2), (r + 0.5, f.to + 1.8), (0.0, f.to + 1.8)], if m.lod == 0 { 18 } else { 8 }, 0.0, TAU, 2);
+    let head = f.to + 2.2;
+    if f.sort == 0 {
+        m.el(Kind::Wall, "stair turret");
+        let seg = if m.lod == 0 { 18 } else { 8 };
+        m.lathe(wall, f.at.x, f.at.y, &[(r + 0.52, f.from - 2.2), (r + 0.45, head), (r + 0.55, head + 0.6), (0.0, head + 0.6)], seg, 0.0, TAU, 2);
+        m.el(Kind::Roof, "turret roof");
+        m.lathe(roof_m, f.at.x, f.at.y, &[(r + 0.7, head + 0.6), (0.0, head + 0.6 + r * 2.0)], seg, 0.0, TAU, 2);
+        // A loop lights each turn of the stair.
+        if m.lod == 0 {
+            m.el(Kind::Window, "stair loop");
+            let mut z = f.from + 1.4;
+            let mut a = 0.0;
+            while z < f.to {
+                let q = p2(f.at.x + (r + 0.45) * cos(a), f.at.y + (r + 0.45) * sin(a));
+                let e = left(way(f.at, q));
+                let line = along(step(q, e, -0.25), step(q, e, 0.25));
+                m.block(Mat::Section, &line, 0.17, 0.33, -0.1, 0.12, z, z + 0.9);
+                z += 2.2;
+                a += 1.9;
+            }
+        }
+    }
     m.line(3, f.at, p2(f.at.x + r, f.at.y), 0.0);
-    // The steps: each one turns, and the stair goes clockwise going up, so
-    // that a right-handed defender keeps the open side.
     let (steps, rise) = rules::risers(f.to - f.from, 0.215);
     m.el(Kind::Stair, "newel stair");
     m.check("castle.stair.turn", 1.0, 1.0, false);
@@ -2912,9 +3209,6 @@ fn newel(m: &mut Model, p: &Plan, c: &Coat, f: &Flight, hh: f64) {
     } else {
         m.lathe(dress, f.at.x, f.at.y, &[(r, f.from), (r, f.to)], 8, 0.0, TAU, 2);
     }
-    m.el(Kind::Roof, "turret roof");
-    m.lathe(roof_m, f.at.x, f.at.y, &[(r + 0.62, f.to + 1.8), (0.0, f.to + 1.8 + r * 2.1)], if m.lod == 0 { 18 } else { 8 }, 0.0, TAU, 2);
-    let _ = (p, hh);
 }
 
 /// The largest upright rectangle, in the axes of its first side, that fits
