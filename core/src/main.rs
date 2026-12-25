@@ -73,6 +73,7 @@ mod canonsite;
 mod canonskin;
 mod hold;
 mod plain;
+mod raise;
 mod works;
 
 const HELP: &str = "vitruvian list

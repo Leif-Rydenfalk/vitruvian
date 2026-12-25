@@ -1,3 +1,12 @@
 # Pictures drawn on every push to a parti branch. See shots.mjs.
-g1|kind=grown&seed=1&parts=villa*5:3,bridge*4:2,tower*5:30,castle*8:5|0.62|0.3
-r2|kind=grown-palace&seed=3|0|0|0|library
+# g1|kind=grown&seed=1&parts=villa*5:3,bridge*4:2,tower*5:30,castle*8:5|0.62|0.3
+# r2|kind=grown-palace&seed=3|0|0|0|library
+street|kind=plain&seed=7|0.78|0.1|0
+garden|kind=plain&seed=7|0.8|0.18|180
+corner|kind=plain&seed=7|0.34|0.46|52
+section|kind=plain&seed=7&cut=3.1|0.7|0.22|20
+hall|kind=plain&seed=7|0|0|0|hall
+kitchen|kind=plain&seed=7|0|0|0|kitchen
+living|kind=plain&seed=7|0|0|0|living room
+stair|kind=plain&seed=7|0|0|0|landing
+bedroom|kind=plain&seed=7|0|0|0|bedroom 1

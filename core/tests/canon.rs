@@ -6,6 +6,7 @@
 //! test says so by name.
 
 use vitruvian::canon;
+use vitruvian::math::*;
 use vitruvian::plain;
 use vitruvian::works::*;
 

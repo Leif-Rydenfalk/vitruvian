@@ -63,6 +63,7 @@ macro_rules! entries {
 }
 
 entries! {
+    "plain" "Plain house" "Houses" "An ordinary detached two storey family house, set out on structural bays and designed by the rule book" NO, ("Size, percent", 80, 130, 100), "";
     "house" "House" "Houses" "Any style" ("Storeys", 1, 4, 2), ("Width", 7, 24, 13), "invented";
     "luxury" "Luxury villa" "Houses" "Any style" ("Storeys", 1, 3, 2), ("Width", 16, 34, 23), "invented";
     "modern-villa" "Modern villa" "Houses" "Grown from an idea: a hall with arms that bend, curl and cross" NO, ("Size, percent", 80, 150, 108), "";
@@ -770,6 +771,20 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
     let marble = Mat::Marble;
     let half = PI / 2.0;
     let height = match id {
+        "plain" => {
+            let w = crate::plain::design(spec.seed);
+            let t = crate::raise::raise(m, &w, rng);
+            m.look_at_rooms(t);
+            m.lot = Some(w.site.lot);
+            for line in w.asked.iter() {
+                m.fact("Asked of the structure", line.clone());
+            }
+            let bad = crate::canon::broken(&w);
+            if !bad.is_empty() {
+                m.fact("Rules not met", bad.join("; "));
+            }
+            t
+        }
         "modern-villa" => {
             let beds = if spec.beds <= 0 { 3 + rng.below(3) } else if spec.beds > 7 { 7 } else { spec.beds as usize };
             let t = crate::villa::build(m, &spec.moves, beds, wide / 100.0, rng);

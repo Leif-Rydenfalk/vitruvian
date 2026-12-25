@@ -92,7 +92,7 @@ fn rooms_say(m: &Model) -> Occ {
 /// its rooms where the type covers many uses.
 pub fn stated(kind: &str, group: &str, m: &Model) -> (Occ, Stage) {
     match kind {
-        "house" | "luxury" | "modern-villa" | "estate" | "farmhouse" | "terrace" | "pavilion" | "shotgun" => return (Occ::House, Stage::New),
+        "house" | "plain" | "luxury" | "modern-villa" | "estate" | "farmhouse" | "terrace" | "pavilion" | "shotgun" => return (Occ::House, Stage::New),
         "hall-house" | "burgess-house" | "byre-house" | "domus" | "siheyuan" => return (Occ::House, Stage::Historic),
         "student-house" | "apartments" | "city-lot" | "tower-homes" => return (Occ::Flats, Stage::New),
         // Shops below, homes and offices above: the use that asks most.

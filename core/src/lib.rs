@@ -74,4 +74,5 @@ pub mod canonsite;
 pub mod canonskin;
 pub mod hold;
 pub mod plain;
+pub mod raise;
 pub mod works;

@@ -216,7 +216,8 @@ pub fn design(seed: u64) -> Works {
     d.rear = mod10(rear);
     let deep = d.front + d.rear;
     let span = max(d.front, d.rear);
-    let fl = hold::floor(span, live, dead, 0.0).unwrap_or(hold::Hold {
+    let fl = hold::floor(span, live, dead, 0.0);
+    let fl_h = fl.clone().unwrap_or(hold::Hold {
         what: String::from("no joist found"),
         depth: 0.25,
         width: 0.047,
@@ -249,7 +250,7 @@ pub fn design(seed: u64) -> Works {
     // ---- the storeys ----
     let clear0 = 2.5;
     let clear1 = 2.45;
-    let deep0 = mod10((fl.depth + 0.07) * 100.0) / 100.0;
+    let deep0 = mod10((fl_h.depth + 0.07) * 100.0) / 100.0;
     // Storey heights come out in whole brick courses.
     let course = |v: f64| {
         let k = v / 0.075;
@@ -261,8 +262,8 @@ pub fn design(seed: u64) -> Works {
     let st1 = course(clear1 + deep0);
     let clear1 = st1 - deep0;
     let levels = vec![
-        Level { z: 0.0, clear: clear0, deep: deep0, joist: fl.depth, gap: fl.gap, span, used: fl.used },
-        Level { z: st0, clear: clear1, deep: deep0, joist: fl.depth, gap: fl.gap, span, used: fl.used },
+        Level { z: 0.0, clear: clear0, deep: deep0, joist: fl_h.depth, gap: fl_h.gap, span, used: fl_h.used },
+        Level { z: st0, clear: clear1, deep: deep0, joist: fl_h.depth, gap: fl_h.gap, span, used: fl_h.used },
     ];
 
     // ---- the rooms ----
@@ -314,8 +315,10 @@ pub fn design(seed: u64) -> Works {
     for s in 0..2 {
         let high = if s == 0 { st0 } else { clear1 + deep0 };
         // The four outside walls, anticlockwise, so that open air is on the
-        // right of a to b.
-        let c = [p2(0.0, 0.0), p2(long, 0.0), p2(long, deep), p2(0.0, deep)];
+        // right of a to b. Their centre lines lie outside the rooms, so that
+        // the floor areas measured are the areas one walks on.
+        let o = outer.t() / 2.0;
+        let c = [p2(-o, -o), p2(long + o, -o), p2(long + o, deep + o), p2(-o, deep + o)];
         for i in 0..4 {
             let (a, b) = (c[i], c[(i + 1) % 4]);
             walls.push(Wall { a: b, b: a, storey: s, high, make: outer.clone(), bears: true, outer: true, left: OUT, right: OUT, load: 0.0 });
@@ -438,7 +441,8 @@ pub fn design(seed: u64) -> Works {
 
     // ---- what it is built on ----
     let wall_load = 48.0;
-    let foot = hold::footing(wall_load, outer.t(), max(site.frost + 0.15, 0.6)).unwrap_or(hold::Hold {
+    let foot = hold::footing(wall_load, outer.t(), max(site.frost + 0.15, 0.6));
+    let foot_h = foot.clone().unwrap_or(hold::Hold {
         what: String::from("no footing found"),
         depth: 0.3,
         width: 0.6,
@@ -451,9 +455,9 @@ pub fn design(seed: u64) -> Works {
     });
     let base = Base {
         deep: max(site.frost + 0.15, 0.6),
-        wide: foot.width,
+        wide: foot_h.width,
         wall: outer.t(),
-        press: wall_load / foot.width + 6.0,
+        press: wall_load / foot_h.width + 6.0,
         soil: 287.0,
         damp: 0.15,
         void: false,
@@ -510,7 +514,37 @@ pub fn design(seed: u64) -> Works {
         doors: Vec::new(),
         entry,
         frame_of: Stuff::Block,
+        asked: Vec::new(),
     };
+
+    // What the structure answered, before any of it was drawn.
+    if let Ok(h) = &fl {
+        w.asked.push(format!("floor: {}, {} per cent used, {}", h.what, (h.used * 100.0) as i64, h.source));
+    }
+    if let Ok(h) = &ro {
+        w.asked.push(format!("roof: {}, {} per cent used, {}", h.what, (h.used * 100.0) as i64, h.source));
+    }
+    if let Ok(h) = &foot {
+        w.asked.push(format!("foundation: {}, {} per cent used, {}", h.what, (h.used * 100.0) as i64, h.source));
+    }
+
+    // Name the rooms, so that a picture can be asked for one by name.
+    let mut seen: Vec<(Job, usize)> = Vec::new();
+    for i in 0..w.rooms.len() {
+        let job = w.rooms[i].job;
+        let n = match seen.iter_mut().find(|s| s.0 == job) {
+            Some(s) => {
+                s.1 += 1;
+                s.1
+            }
+            None => {
+                seen.push((job, 1));
+                1
+            }
+        };
+        let many = w.rooms.iter().filter(|r| r.job == job).count() > 1;
+        w.rooms[i].tag = if many { format!("{} {}", job.name(), n) } else { job.name().to_string() };
+    }
 
     openings(&mut w, &d, &mut rng);
     ways(&mut w, &d);
@@ -591,36 +625,33 @@ fn openings(w: &mut Works, d: &Draft, rng: &mut Rng) {
         let s = w.walls[i].storey;
         let head = if s == 0 { 2.2 } else { 2.05 };
         let wall_len = w.walls[i].len();
-        let along_x = {
-            let dd = w.walls[i].dir();
-            (if dd.x < 0.0 { -dd.x } else { dd.x }) > 0.5
-        };
-        // One opening at the middle of every bay this wall runs past.
-        let mut beats: Vec<f64> = Vec::new();
+        let dd = w.walls[i].dir();
+        let along_x = (if dd.x < 0.0 { -dd.x } else { dd.x }) > 0.5;
+        // One opening at the middle of every bay this wall runs past. The
+        // place along the wall is found by projection, so that it holds
+        // whichever way the wall was written down.
+        let mut aims: Vec<V2> = Vec::new();
         if along_x {
+            let y = if w.walls[i].a.y < deep / 2.0 { 0.0 } else { deep };
             for k in 0..d.xs.len() - 1 {
-                let c = (d.xs[k] + d.xs[k + 1]) / 2.0;
-                // Along the wall from its first end.
-                let a = w.walls[i].a;
-                let t = if a.x < 0.5 { c } else { long - c };
-                beats.push(t);
+                aims.push(p2((d.xs[k] + d.xs[k + 1]) / 2.0, y));
             }
         } else {
+            let x = if w.walls[i].a.x < long / 2.0 { 0.0 } else { long };
             for c in [d.front / 2.0, d.front + d.rear / 2.0] {
-                let a = w.walls[i].a;
-                let t = if a.y < 0.5 { c } else { deep - c };
-                beats.push(t);
+                aims.push(p2(x, c));
             }
         }
         let wide = mod10(rng.range(0.9, 1.3));
-        for t in beats {
+        for aim in aims {
+            let a = w.walls[i].a;
+            let t = (aim.x - a.x) * dd.x + (aim.y - a.y) * dd.y;
             if t < 0.9 || t > wall_len - 0.9 {
                 continue;
             }
             let mid = w.walls[i].at(t);
-            let dd = w.walls[i].dir();
             let n = p2(dd.y, -dd.x);
-            let q = p2(mid.x - n.x * 0.4, mid.y - n.y * 0.4);
+            let q = p2(mid.x - n.x * 0.45, mid.y - n.y * 0.45);
             let room = (0..w.rooms.len()).find(|k| w.rooms[*k].storey == s && w.rooms[*k].holds(q));
             let room = match room {
                 Some(r) => r,
@@ -673,7 +704,10 @@ fn openings(w: &mut Works, d: &Draft, rng: &mut Rng) {
         };
         if q == want {
             let a = w.walls[i].a;
-            let t = if (if a.x < 0.5 { 1.0 } else { -1.0 }) > 0.0 { hc } else { long - hc };
+            let dd = w.walls[i].dir();
+            let along_x = (if dd.x < 0.0 { -dd.x } else { dd.x }) > 0.5;
+            let aim = if along_x { p2(hc, a.y) } else { p2(a.x, (d.front) / 2.0) };
+            let t = (aim.x - a.x) * dd.x + (aim.y - a.y) * dd.y;
             best = (i, t);
         }
     }

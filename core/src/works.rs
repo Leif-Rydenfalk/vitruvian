@@ -691,6 +691,9 @@ pub struct Works {
     pub entry: usize,
     /// What it is framed in.
     pub frame_of: Stuff,
+    /// What the structure library was asked and what it answered, in its own
+    /// words, so that the drawing can say what was calculated and by what.
+    pub asked: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -990,12 +993,34 @@ impl Works {
             _ => p2(-1.0, 0.0),
         }
     }
-    /// The outside walls that bound a room.
+    /// The outside walls that bound a room: the ones whose line runs along a
+    /// side of it, for as much of that side as a window would need.
     pub fn outer_of(&self, room: usize) -> Vec<usize> {
+        let r = &self.rooms[room];
+        let off = |a: f64, b: f64| {
+            let d = a - b;
+            if d < 0.0 {
+                -d
+            } else {
+                d
+            }
+        };
         (0..self.walls.len())
             .filter(|i| {
-                let w = &self.walls[*i];
-                w.outer && (w.left == room || w.right == room)
+                let wall = &self.walls[*i];
+                if !wall.outer || wall.storey != r.storey {
+                    return false;
+                }
+                let d = wall.dir();
+                let along_x = (if d.x < 0.0 { -d.x } else { d.x }) > 0.5;
+                let reach = wall.t() + 0.05;
+                if along_x {
+                    let near = min(off(wall.a.y, r.r[1]), off(wall.a.y, r.r[3]));
+                    near < reach && min(wall.a.x, wall.b.x) < r.r[2] - 0.3 && max(wall.a.x, wall.b.x) > r.r[0] + 0.3
+                } else {
+                    let near = min(off(wall.a.x, r.r[0]), off(wall.a.x, r.r[2]));
+                    near < reach && min(wall.a.y, wall.b.y) < r.r[3] - 0.3 && max(wall.a.y, wall.b.y) > r.r[1] + 0.3
+                }
             })
             .collect()
     }
