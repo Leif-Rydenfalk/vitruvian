@@ -127,7 +127,7 @@ impl Site {
 fn look_of(mat: Mat, night: bool, rng: &mut Rng) -> Look {
     Look {
         frame: mat,
-        pale: [Mat::Whitewash, Mat::Limestone, Mat::Plaster, Mat::Marble][rng.below(4)],
+        pale: if night { [Mat::Slate, Mat::DarkMetal, Mat::WetStone, Mat::Concrete][rng.below(4)] } else { [Mat::Whitewash, Mat::Limestone, Mat::Plaster, Mat::Marble][rng.below(4)] },
         metal: [Mat::Steel, Mat::DarkMetal, Mat::Bronze, Mat::Titanium][rng.below(4)],
         glass: if night { Mat::DarkMetal } else { Mat::Glazing },
         lit: [Mat::Lamp, Mat::AmberLight, Mat::Lamp][rng.below(3)],
@@ -218,20 +218,28 @@ struct Carpet {
     clear: Option<(V2, f64, V2)>,
 }
 
-/// A carpet of city: a grid of blocks whose height falls from the middle,
-/// each block split into a few lumps. Ten triangles a lump, so a plain of
-/// forty thousand buildings stays inside the budget.
+/// A carpet of city. Every lot is built on edge to edge, so that what the eye
+/// sees between the roofs is a street and not a gap. A lot is split into a
+/// few parts that touch one another, each a whole number of 3 m storeys, with
+/// a cornice on top; near the lookout the lots are finer and some of them are
+/// blocks round a court. Ten to forty triangles a part, so a plain of fifty
+/// thousand buildings stays inside the budget.
 fn carpet(m: &mut Model, s: &Site, a: &Carpet, rng: &mut Rng) {
     m.el(Kind::Wall, "city fabric");
     let mut cell = a.cell;
     let mut n = (a.r_out * 2.0 / cell) as i64;
-    while n > 150 {
-        cell *= 1.4;
+    while n > 210 {
+        cell *= 1.3;
         n = (a.r_out * 2.0 / cell) as i64;
     }
     let half = n / 2;
-    let street = max(9.0, cell * 0.22);
+    let street = limit(cell * 0.24, 9.0, 22.0);
     let seed = s.seed;
+    // The ground the fabric stands on, so that the streets are not the sky.
+    m.el(Kind::Road, "streets");
+    let q = min(a.r_out, (half as f64 + 0.5) * cell);
+    m.quad(Mat::Asphalt, p3(a.mid.x - q, a.mid.y - q, a.z + 0.02), p3(a.mid.x + q, a.mid.y - q, a.z + 0.02), p3(a.mid.x + q, a.mid.y + q, a.z + 0.02), p3(a.mid.x - q, a.mid.y + q, a.z + 0.02));
+    m.el(Kind::Wall, "city fabric");
     for i in -half..half + 1 {
         for j in -half..half + 1 {
             let (bx, by) = (a.mid.x + i as f64 * cell, a.mid.y + j as f64 * cell);
@@ -246,48 +254,85 @@ fn carpet(m: &mut Model, s: &Site, a: &Carpet, rng: &mut Rng) {
                 }
             }
             if rng.unit() > a.dense {
+                // A park, a yard or a square where the block is left out.
+                if rng.chance(0.4) {
+                    m.el(Kind::Terrain, "open block");
+                    let e = cell * 0.5 - street * 0.5;
+                    m.quad([Mat::Grass, Mat::Paving, Mat::Earth][rng.below(3)], p3(bx - e, by - e, a.z + 0.06), p3(bx + e, by - e, a.z + 0.06), p3(bx + e, by + e, a.z + 0.06), p3(bx - e, by + e, a.z + 0.06));
+                    m.el(Kind::Wall, "city fabric");
+                }
                 continue;
             }
             // Density and height fall away from the middle, with slow waves
             // of their own so that quarters of height form.
             let far = limit(d / max(a.r_out, 1.0), 0.0, 1.0);
-            let wave = noise(bx * 0.0011, by * 0.0011, seed);
-            let k = max(0.0, (1.0 - far) * (0.35 + 1.3 * wave));
-            let tall = max(2.0 * STOREY, a.tall * k * rng.range(0.35, 1.0));
+            let wave = noise(bx * 0.0011, by * 0.0011, seed) * 0.65 + noise(bx * 0.004, by * 0.004, seed + 7) * 0.35;
+            let k = max(0.05, (1.0 - 0.75 * far) * (0.3 + 1.4 * wave));
+            let tall = max(3.0 * STOREY, a.tall * k);
             let x0 = bx - cell * 0.5 + street * 0.5;
             let y0 = by - cell * 0.5 + street * 0.5;
             let x1 = bx + cell * 0.5 - street * 0.5;
             let y1 = by + cell * 0.5 - street * 0.5;
-            let parts = 1 + rng.below(if s.near(bx, by) > 0.4 { 4 } else { 2 });
-            let mat = [s.look.pale, Mat::Concrete, Mat::Plaster, Mat::Limestone, s.look.frame][rng.below(5)];
+            let grain = s.near(bx, by);
+            let mat = [s.look.pale, Mat::Concrete, Mat::Plaster, Mat::Limestone, Mat::Brick, s.look.frame][rng.below(6)];
             m.tint = rng.range(-70.0, 70.0) as i8;
-            for q in 0..parts {
-                let (u0, u1) = (rng.range(0.0, 0.45), rng.range(0.55, 1.0));
-                let (v0, v1) = (rng.range(0.0, 0.45), rng.range(0.55, 1.0));
-                let h = a.z + tall * rng.range(0.45, 1.0) * if q == 0 { 1.0 } else { 0.8 };
-                // Storeys are whole: a building is a number of 3 m floors.
-                let floors = max(1.0, ((h - a.z) / STOREY).floor());
+            let roof = if a.lit { Mat::DarkMetal } else { [Mat::Slate, Mat::ClayTile, Mat::Concrete, Mat::DarkMetal][rng.below(4)] };
+            // A block round a court, which is what a dense old quarter is.
+            if grain > 0.2 && rng.chance(0.3) {
+                let t = (x1 - x0) * rng.range(0.2, 0.3);
+                let floors = max(2.0, (tall * rng.range(0.5, 0.9) / STOREY).floor());
                 let h = a.z + floors * STOREY;
-                let (p0, p1) = (lerp(x0, x1, u0), lerp(x0, x1, u1));
-                let (q0, q1) = (lerp(y0, y1, v0), lerp(y0, y1, v1));
-                lump(m, mat, p0, q0, a.z, p1, q1, h);
-                if rng.chance(0.3) {
-                    // A setback, which is what makes a carpet read as roofs.
-                    lump(m, mat, lerp(p0, p1, 0.2), lerp(q0, q1, 0.2), h, lerp(p0, p1, 0.8), lerp(q0, q1, 0.8), h + STOREY * rng.range(1.0, 3.0));
-                }
-                if a.lit && s.near(bx, by) > 0.25 {
-                    // Lit bands, which is all a window is at this distance.
-                    let rows = min(6.0, floors / 3.0) as usize;
-                    for r in 0..rows {
-                        let z = a.z + (h - a.z) * (r as f64 + 0.6) / (rows as f64 + 0.4);
-                        if rng.chance(0.35) {
-                            continue;
+                lump(m, mat, x0, y0, a.z, x1, y0 + t, h);
+                lump(m, mat, x0, y1 - t, a.z, x1, y1, h);
+                lump(m, mat, x0, y0 + t, a.z, x0 + t, y1 - t, h);
+                lump(m, mat, x1 - t, y0 + t, a.z, x1, y1 - t, h);
+                lump(m, roof, x0 - 0.5, y0 - 0.5, h, x1 + 0.5, y1 + 0.5, h + 0.8);
+                m.el(Kind::Terrain, "court");
+                m.quad(Mat::Paving, p3(x0 + t, y0 + t, a.z + 0.1), p3(x1 - t, y0 + t, a.z + 0.1), p3(x1 - t, y1 - t, a.z + 0.1), p3(x0 + t, y1 - t, a.z + 0.1));
+                m.el(Kind::Wall, "city fabric");
+                m.tint = 0;
+                continue;
+            }
+            // Otherwise the lot is tiled by parts that touch, so the block has
+            // a solid street wall and a broken roofline.
+            let gx = 1 + rng.below(1 + (grain * 2.6) as usize);
+            let gy = 1 + rng.below(1 + (grain * 2.6) as usize);
+            for u in 0..gx {
+                for v in 0..gy {
+                    let p0 = lerp(x0, x1, u as f64 / gx as f64);
+                    let p1 = lerp(x0, x1, (u + 1) as f64 / gx as f64);
+                    let q0 = lerp(y0, y1, v as f64 / gy as f64);
+                    let q1 = lerp(y0, y1, (v + 1) as f64 / gy as f64);
+                    if gx * gy > 1 && rng.chance(0.14) {
+                        continue;
+                    }
+                    // Storeys are whole: a building is a number of 3 m floors.
+                    let floors = max(2.0, (tall * rng.range(0.45, 1.0) / STOREY).floor());
+                    let h = a.z + floors * STOREY;
+                    lump(m, mat, p0, q0, a.z, p1, q1, h);
+                    if grain > 0.1 {
+                        lump(m, roof, p0 - 0.6, q0 - 0.6, h, p1 + 0.6, q1 + 0.6, h + 0.7);
+                    }
+                    if floors > 9.0 && rng.chance(0.45) {
+                        // A setback, which is what makes a carpet read as roofs.
+                        let e = (p1 - p0) * 0.18;
+                        lump(m, mat, p0 + e, q0 + e, h, p1 - e, q1 - e, h + STOREY * rng.range(2.0, 5.0));
+                    }
+                    if a.lit && grain > 0.12 {
+                        // Lit bands, which is all a window is at this distance.
+                        let rows = min(7.0, floors / 2.0) as usize;
+                        for r in 0..rows {
+                            let z = a.z + (h - a.z) * (r as f64 + 0.6) / (rows as f64 + 0.4);
+                            if rng.chance(0.3) {
+                                continue;
+                            }
+                            m.quad(s.look.lit, p3(p0 - 0.2, q0 - 0.2, z), p3(p1 + 0.2, q0 - 0.2, z), p3(p1 + 0.2, q0 - 0.2, z + STOREY * 0.7), p3(p0 - 0.2, q0 - 0.2, z + STOREY * 0.7));
+                            m.quad(s.look.lit, p3(p1 + 0.2, q1 + 0.2, z), p3(p0 - 0.2, q1 + 0.2, z), p3(p0 - 0.2, q1 + 0.2, z + STOREY * 0.7), p3(p1 + 0.2, q1 + 0.2, z + STOREY * 0.7));
                         }
-                        m.quad(s.look.lit, p3(p0 - 0.3, q0 - 0.3, z), p3(p1 + 0.3, q0 - 0.3, z), p3(p1 + 0.3, q0 - 0.3, z + STOREY * 0.6), p3(p0 - 0.3, q0 - 0.3, z + STOREY * 0.6));
-                        m.quad(s.look.lit, p3(p1 + 0.3, q1 + 0.3, z), p3(p0 - 0.3, q1 + 0.3, z), p3(p0 - 0.3, q1 + 0.3, z + STOREY * 0.6), p3(p1 + 0.3, q1 + 0.3, z + STOREY * 0.6));
                     }
                 }
             }
+            m.tint = 0;
         }
     }
     m.tint = 0;
@@ -318,8 +363,11 @@ fn landmarks(m: &mut Model, s: &Site, at: V2, r: f64, n: usize, tall: f64, rng: 
 /// at the brink, a bench, a lamp and a few trees, all at the size of a body.
 /// The camera of a picture is put here, and the fact says where.
 fn lookout(m: &mut Model, s: &Site, at: V3, toward: V3, kind: u8, rng: &mut Rng) {
-    let w = 11.0;
-    let d = 7.0;
+    let w = 16.0;
+    let d = 9.0;
+    // The brink stands well in front of the eye, so that the guard reads as
+    // a guard and does not fill the picture.
+    let brink = 5.0;
     let go = p2(toward.x - at.x, toward.y - at.y);
     let l = max(dist2(p2(at.x, at.y), p2(toward.x, toward.y)), 1e-6);
     let (ux, uy) = (go.x / l, go.y / l);
@@ -328,17 +376,27 @@ fn lookout(m: &mut Model, s: &Site, at: V3, toward: V3, kind: u8, rng: &mut Rng)
     m.el(Kind::Slab, "lookout");
     // The terrace, a hand's width of kerb proud of the ground.
     let pave = if kind == 2 { Mat::FloorStone } else { Mat::Paving };
-    let c = [at_(-d, -w * 0.5), at_(1.6, -w * 0.5), at_(1.6, w * 0.5), at_(-d, w * 0.5)];
+    let c = [at_(-d, -w * 0.5), at_(brink, -w * 0.5), at_(brink, w * 0.5), at_(-d, w * 0.5)];
     m.cap(pave, &vec![c[0], c[1], c[2], c[3]], at.z, true);
     for i in 0..4 {
         let (p, q) = (c[i], c[(i + 1) % 4]);
         m.quad(Mat::Concrete, p3(p.x, p.y, at.z - 1.4), p3(q.x, q.y, at.z - 1.4), p3(q.x, q.y, at.z), p3(p.x, p.y, at.z));
     }
-    // The rail at the brink, 1.1 m, with posts at 1.2 m. This is the one
-    // thing in the picture whose size everybody already knows.
-    m.rail(s.look.metal, at_(1.6, -w * 0.5), at_(1.6, w * 0.5), at.z, RAIL, 1.2);
-    m.rail(s.look.metal, at_(1.6, -w * 0.5), at_(-d, -w * 0.5), at.z, RAIL, 1.2);
-    m.rail(s.look.metal, at_(1.6, w * 0.5), at_(-d, w * 0.5), at.z, RAIL, 1.2);
+    // The guard at the brink. On a terrace high up it is a solid parapet, as
+    // in the fourth and fifth pictures; on the ground it is a rail. Either
+    // way it is 1.1 m, the one size in the picture everybody already knows.
+    if kind == 2 {
+        m.el(Kind::Railing, "parapet");
+        m.check("guard.height", RAIL, 1.067, false);
+        let (a0, b0) = (at_(brink - 0.25, -w * 0.5), at_(brink - 0.25, w * 0.5));
+        m.bar(s.look.pale, p3(a0.x, a0.y, at.z + RAIL * 0.5), p3(b0.x, b0.y, at.z + RAIL * 0.5), 0.5, RAIL);
+        // A coping that overhangs, so the parapet reads as masonry.
+        m.bar(s.look.pale, p3(a0.x, a0.y, at.z + RAIL + 0.07), p3(b0.x, b0.y, at.z + RAIL + 0.07), 0.84, 0.14);
+    } else {
+        m.rail(s.look.metal, at_(brink, -w * 0.5), at_(brink, w * 0.5), at.z, RAIL, 1.4);
+        m.rail(s.look.metal, at_(brink, -w * 0.5), at_(-d, -w * 0.5), at.z, RAIL, 1.4);
+        m.rail(s.look.metal, at_(brink, w * 0.5), at_(-d, w * 0.5), at.z, RAIL, 1.4);
+    }
     // A bench and a lamp: bodies for the eye to measure against.
     m.el(Kind::Furniture, "bench");
     let b = at_(-2.2, 0.0);
@@ -519,9 +577,13 @@ fn well(eye: usize, x: f64, y: f64, l: f64, w: f64, seed: u64) -> bool {
             ((x / g + 100.0) % 1.0) < 0.26 && ((y / g + 100.0) % 1.0) < 0.26
         }
         4 => ((x / (l * 0.035) + 100.0) % 2.0) < 0.5 && ab(y) < w * 0.33,
+        // Light at the rim: one open ring just inside the edge, kept as a
+        // garden terrace, so that the ground below is lit all round.
         _ => {
             let _ = seed;
-            false
+            let r = root(x * x + y * y) / (l * 0.5);
+            let e = max(ab(x) / (l * 0.5), ab(y) / (w * 0.5));
+            (r > 0.78 && r < 0.9) || (e > 0.76 && e < 0.89)
         }
     }
 }
@@ -735,10 +797,21 @@ fn deck_legs(m: &mut Model, s: &Site, p: &Plate, carry: usize, f: &Frameplan, fe
         let hz = p.z - f.depth;
         match carry {
             1 => {
-                // One enormous fluted column with a capital.
+                // One enormous fluted column, a capital, and under the deck
+                // a stepped understructure of three drums that carries the
+                // load of the whole disc back into the one shaft.
                 let r = f.leg * 2.4;
-                fluted(m, s.look.pale, head.x, head.y, 0.0, hz * 0.94, r * 1.18, r, 24, 0.22, 18);
-                m.lathe(s.look.pale, head.x, head.y, &[(r, hz * 0.94), (r * 1.5, hz * 0.985), (r * 2.1, hz), (r * 2.1, hz + f.depth * 0.3), (0.0, hz + f.depth * 0.3)], 48, 0.0, TAU, 2);
+                fluted(m, s.look.pale, head.x, head.y, 0.0, hz * 0.9, r * 1.18, r, 24, 0.22, 20);
+                bands(m, s, p3(head.x, head.y, 0.0), p3(head.x, head.y, hz * 0.9), r, r);
+                m.el(Kind::Beam, "understructure");
+                let steps = 4;
+                let deep = p.l * 0.16;
+                for k in 0..steps {
+                    let t0 = k as f64 / steps as f64;
+                    let t1 = (k + 1) as f64 / steps as f64;
+                    let q = lerp(r * 1.7, p.l * 0.47, t1);
+                    m.drum(s.look.frame, head.x, head.y, q, hz - deep * (1.0 - t0), hz - deep * (1.0 - t1) + 1.0, 56);
+                }
                 m.el(Kind::Footing, "footing");
                 m.drum(Mat::Concrete, head.x, head.y, f.foot * 1.6, -3.0, 6.0, 36);
                 m.el(Kind::Column, "leg");
@@ -890,11 +963,11 @@ fn build_deck(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) ->
     let mat = MATS[g[6]];
     let night = false;
     let seed = rng.next();
-    let s = Site { look: look_of(mat, night, rng), seed, eye: p2(0.0, -wide * 1.5), reach: wide * 1.4, night };
-
-    // The deck. A band is long and narrow; a disc is round.
-    let l = if plan == 0 { wide * 2.4 } else { wide * 1.15 };
-    let w = if plan == 0 { wide * 0.72 } else { wide * 1.15 };
+    // The deck. A band is long and narrow; a disc is round. One column can
+    // only carry a small disc, so the deck shrinks when it stands on one.
+    let l = if plan == 0 { wide * 2.4 } else if carry == 1 { wide * 0.6 } else { wide * 1.15 };
+    let w = if plan == 0 { wide * 0.72 } else { l };
+    let s = Site { look: look_of(mat, night, rng), seed, eye: p2(0.0, -l * 0.62), reach: l * 1.2, night };
     let p = Plate { plan, l, w, z: high };
     let area = match plan {
         1 => PI * l * l * 0.25,
@@ -906,7 +979,9 @@ fn build_deck(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) ->
 
     // Where the legs stand, and what they carry.
     let mut feet: Vec<(V2, V2)> = Vec::new();
-    let span = if carry == 1 { l * 0.55 } else { max(300.0, l / 7.0) };
+    // The span is held short enough that nobody on the deck is more than
+    // 400 m from a lift in a leg, which is the rule mega.way.
+    let span = if carry == 1 { l * 0.55 } else { limit(l / 9.0, 220.0, 520.0) };
     let splay = rng.range(0.5, 1.5);
     if carry == 1 {
         feet.push((p2(0.0, 0.0), p2(0.0, 0.0)));
@@ -938,25 +1013,42 @@ fn build_deck(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) ->
             m.fact("Open water", "yes".to_string());
         }
         2 => {
-            m.quad(Mat::Water, p3(-reach, -reach, -0.1), p3(reach, -reach, -0.1), p3(reach, reach, -0.1), p3(-reach, reach, -0.1));
-            m.fact("Open water", "yes".to_string());
+            m.quad(Mat::Earth, p3(-reach, -reach, -0.1), p3(reach, -reach, -0.1), p3(reach, reach, -0.1), p3(-reach, reach, -0.1));
+            // A coast far below, which is what the cloud layer is seen over.
+            m.el(Kind::Terrain, "sea");
+            for k in 0..3 {
+                let e = reach * (0.45 + 0.2 * k as f64);
+                m.drum(Mat::Water, reach * 0.9 * cos(k as f64), reach * 0.9 * sin(k as f64), e * 0.5, -0.05, 0.02, 32);
+            }
+            // Land far below, seen between the clouds.
+            carpet(m, &s, &Carpet { mid: p2(0.0, 0.0), r_in: 0.0, r_out: reach * 0.8, z: 0.0, cell: limit(l / 60.0, 34.0, 70.0), tall: 8.0 * STOREY, dense: 0.55, lit: false, clear: None }, rng);
+            // A layer of cloud at one height, each cloud a few flat puffs, so
+            // that it reads as weather and not as a bag of marbles.
             m.el(Kind::Ornament, "cloud");
-            for _ in 0..90 {
+            let base = high * rng.range(0.38, 0.52);
+            for _ in 0..70 {
                 let a = rng.range(0.0, TAU);
                 let d = reach * root(rng.unit());
-                let z = high * rng.range(0.3, 0.62);
-                let r = l * rng.range(0.012, 0.035);
-                m.dome(Mat::Whitewash, d * cos(a), d * sin(a), z, r, 0.4, 10);
+                let (cx, cy) = (d * cos(a), d * sin(a));
+                let z = base * rng.range(0.9, 1.1);
+                let r = l * rng.range(0.02, 0.05);
+                for k in 0..4 {
+                    let b = rng.range(0.0, TAU);
+                    let e = r * rng.range(0.0, 0.9);
+                    m.dome(Mat::Whitewash, cx + e * cos(b), cy + e * sin(b), z + rng.range(-0.1, 0.1) * r, r * rng.range(0.5, 0.9), 0.1, 10);
+                    let _ = k;
+                }
             }
         }
         _ => {
-            m.quad(if under == 3 { Mat::Leaf } else if under == 4 { Mat::Crop } else { Mat::Grass }, p3(-reach, -reach, -0.05), p3(reach, -reach, -0.05), p3(reach, reach, -0.05), p3(-reach, reach, -0.05));
+            m.quad(if under == 3 { Mat::Leaf } else if under == 4 { Mat::Crop } else { Mat::Earth }, p3(-reach, -reach, -0.05), p3(reach, -reach, -0.05), p3(reach, reach, -0.05), p3(-reach, reach, -0.05));
         }
     }
     if under == 0 {
-        // The older city, dense, low, and darker where the deck shades it.
-        carpet(m, &s, &Carpet { mid: p2(0.0, 0.0), r_in: 0.0, r_out: reach, z: 0.0, cell: max(34.0, l / 70.0), tall: 13.0 * STOREY, dense: 0.82, lit: false, clear: None }, rng);
-        landmarks(m, &s, p2(0.0, 0.0), reach * 0.6, 14, 120.0, rng);
+        // The older city: dense, low, built edge to edge, and going on past
+        // the deck in every direction.
+        carpet(m, &s, &Carpet { mid: p2(0.0, 0.0), r_in: 0.0, r_out: reach, z: 0.0, cell: limit(l / 90.0, 30.0, 52.0), tall: 14.0 * STOREY, dense: 0.93, lit: false, clear: None }, rng);
+        landmarks(m, &s, p2(0.0, 0.0), reach * 0.6, 18, 140.0, rng);
     } else if under == 3 {
         m.el(Kind::Tree, "forest");
         m.leaves = 0;
@@ -1024,24 +1116,26 @@ fn build_deck(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) ->
         _ => {}
     }
 
-    // Where a person stands: a hill in front, looking along the road.
-    let eye_at = p2(0.0, -l * 0.86);
+    // Where a person stands: a hill in front, looking along the road at the
+    // deck. The hill is a hill and not a mountain, and the eye is a head
+    // above it, so the city and the deck are read at their true size.
+    let eye_at = s.eye;
     m.el(Kind::Terrain, "hill");
-    // A hill of 30 m, which is a hill and not a mountain. It is the one
-    // thing in the picture whose height the eye already knows.
-    let hz = 30.0;
-    let hr = l * 0.12;
+    let hz = 70.0;
+    let hr = l * 0.16;
     m.lathe(Mat::Grass, eye_at.x, eye_at.y, &[(hr, -2.0), (hr, 0.0), (hr * 0.62, hz * 0.62), (hr * 0.3, hz), (0.0, hz)], 32, 0.0, TAU, 1);
-    lookout(m, &s, p3(eye_at.x, eye_at.y + hr * 0.18, hz), p3(0.0, 0.0, high * 0.9), 0, rng);
+    lookout(m, &s, p3(eye_at.x, eye_at.y + hr * 0.12, hz), p3(0.0, 0.0, high * 0.75), 0, rng);
 
     say_frame(m, &f, feet.len(), area, high);
     under_light(m, open, high, max(l * 0.08, w * 0.14));
-    drainage(m, area, feet.len() * 6);
+    // One stack to every two hectares of deck, so that no stack is a tunnel.
+    let stacks = max(feet.len() as f64 * 4.0, area / 20000.0) as usize;
+    drainage(m, area, stacks);
     honest(m, "a deck a kilometre and more across, carried a third of a kilometre above an older city");
     m.fact("Growth above", format!("Streets at {} m, blocks of {} m, density and height falling from the crown to the rim; squares where a block is left out; nothing is built within {} m of the edge, which is kept as a promenade", (max(11.0, l / 54.0 * 0.24)) as i64, (max(44.0, l / 54.0)) as i64, (max(44.0, l / 54.0) * 0.6) as i64));
     m.fact("Growth below", "The old city keeps its streets and grows denser at the feet of the legs, where the lifts land; under the middle of the deck it is in shade and is used for markets, yards and night work".to_string());
     m.fact("Deck", format!("{} by {} m, {:.0} hectares, {} m above the old ground", l as i64, w as i64, area / 10000.0, high as i64));
-    m.fact("Haze", format!("{:.6}", 0.9 / max(l * 2.0, 1200.0)));
+    m.fact("Haze", format!("{:.6}", 2.6 / max(l * 2.0, 1200.0)));
     m.fact("Hour", "9".to_string());
     wanted(m, &vec![
         ("the deck is deep enough for its span", f.depth / f.span >= 1.0 / 12.0 - 1e-9),
@@ -1095,10 +1189,19 @@ fn build_grove(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) -
     let (grid, cap, coffer, shaftk, floor) = (g[0], g[1], g[2], g[3], g[4]);
     let mat = MATS[g[5]];
     let seed = rng.next();
-    let bay = max(160.0, wide * 0.42);
-    let side = bay * rng.range(0.2, 0.3);
-    let reach = wide * 3.4;
-    let s = Site { look: look_of(mat, false, rng), seed, eye: p2(0.0, -bay * 1.4), reach: bay * 3.5, night: false };
+    let bay = max(120.0, wide);
+    // A shaft is between a fifth and a third of the bay across, so that the
+    // light between them is wider than the shadow of one.
+    let side = bay * rng.range(0.1, 0.16);
+    let reach = bay * 7.0;
+    // The eye stands in the middle of a bay and looks down the aisle, so
+    // that no shaft stands in front of it.
+    let stand = match grid {
+        2 => p2(0.0, -bay * 0.55),
+        4 => p2(0.0, -bay * 1.2),
+        _ => p2(bay * 0.5, -bay * 1.2),
+    };
+    let s = Site { look: look_of(mat, false, rng), seed, eye: stand, reach: bay * 3.5, night: false };
 
     // The ground: a meadow with lakes, under a roof a kilometre up.
     m.el(Kind::Terrain, "ground");
@@ -1313,8 +1416,8 @@ fn build_grove(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) -
     }
 
     // Where a person stands: a low platform on a path in the meadow.
-    let eye_at = p2(0.0, -bay * 1.5);
-    lookout(m, &s, p3(eye_at.x, eye_at.y, 0.6), p3(0.0, bay * 6.0, high * 0.75), 1, rng);
+    let eye_at = s.eye;
+    lookout(m, &s, p3(eye_at.x, eye_at.y, 0.6), p3(eye_at.x, eye_at.y + bay * 6.0, high * 0.82), 1, rng);
 
     say_frame(m, &f, count, bay * bay * count as f64, high);
     under_light(m, share, high, bay * 0.4);
@@ -1366,7 +1469,7 @@ fn build_axis(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) ->
     let seed = rng.next();
     let reach = wide * 3.2;
     // The person stands high up and near, as both pictures do.
-    let eye_z = high * 0.55 + 90.0;
+    let eye_z = high * 0.38 + 60.0;
     let s = Site { look: look_of(mat, false, rng), seed, eye: p2(0.0, -reach * 0.62), reach: reach * 0.9, night: false };
 
     m.el(Kind::Terrain, "plain");
@@ -1419,7 +1522,7 @@ fn build_axis(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) ->
     }
 
     // The axis itself, straight from the lookout to the head.
-    let far = reach * 0.74;
+    let far = reach * 0.45;
     m.el(Kind::Road, "axis");
     let amat = if axis == 1 { Mat::Water } else { Mat::Paving };
     m.quad(amat, p3(-axis_w * 0.6, -reach * 0.7, 0.3), p3(axis_w * 0.6, -reach * 0.7, 0.3), p3(axis_w * 0.6, far, 0.3), p3(-axis_w * 0.6, far, 0.3));
@@ -1564,7 +1667,7 @@ fn build_axis(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) ->
     m.fact("Access", "The axis carries the rail under its paving and the road on it; cross streets pass under the colonnade every 26 m, and every block fronts a street".to_string());
     m.fact("Water", format!("The plain drains to the river in {} loops; the head stands above the flood on a plinth 16 m high", if water == 0 { 2 } else { 1 }));
     honest(m, "a built plain tens of kilometres across with one axis and one tower of a kilometre");
-    m.fact("Haze", format!("{:.6}", 1.5 / max(reach, 2000.0)));
+    m.fact("Haze", format!("{:.6}", 3.2 / max(reach, 2000.0)));
     m.fact("Hour", "15".to_string());
     m.check("mega.light", 1.0, 0.12, false);
     m.check("mega.way", 300.0, 400.0, true);
@@ -1638,7 +1741,13 @@ fn build_night(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) -
     let mat = MATS[g[5]];
     let seed = rng.next();
     let reach = wide * 2.6;
-    let s = Site { look: look_of(mat, true, rng), seed, eye: p2(-wide * 0.7, -wide * 0.95), reach: wide * 1.8, night: true };
+    // Where the transit runs, settled first because the eye may stand by it.
+    let vz = high * 0.26;
+    let vx0 = -reach * 0.8;
+    let vx1 = reach * 0.3;
+    let vy = -wide * 0.55;
+    let stand = if transit == 0 { p2(lerp(vx0, vx1, 0.185), vy - 44.0) } else { p2(-wide * 0.7, -wide * 0.95) };
+    let s = Site { look: look_of(mat, true, rng), seed, eye: stand, reach: wide * 1.8, night: true };
     let mood = ["mist", "storm", "moonlight", "red-moon", "dusk"][weather];
     m.fact("Mood", mood.to_string());
     m.fact("Hour", "21".to_string());
@@ -1746,7 +1855,7 @@ fn build_night(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) -
                     p2(w - c, w), p2(-w + c, w), p2(-w, w - c), p2(-w, -w + c),
                 ];
                 m.prism(s.look.frame, &poly, z, z + hgt);
-                lit_bands(m, &s, lit, -w * 0.98, -w * 0.98, w * 0.98, w * 0.98, z, z + hgt, lights);
+                lit_bands(m, &s, lit, -w, -w, w, w, z, z + hgt, lights);
                 z += hgt;
                 w = w1;
             }
@@ -1759,35 +1868,46 @@ fn build_night(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) -
     }
 
     // The transit: the hanging train of the seventh picture, or a road.
-    let vz = high * 0.26;
     m.el(Kind::Bridge, "viaduct");
-    let vx0 = -reach * 0.8;
-    let vx1 = reach * 0.3;
-    let vy = -wide * 0.55;
     match transit {
         0 => {
-            // A viaduct, a lit canopy under it, and a train hung from a rail.
+            // A viaduct carrying a road, with a train hung from a rail under
+            // its soffit and a lit canopy over the train. Everything here is
+            // at the size of a real suspended railway: a car 16 m long and
+            // 2.6 m wide, a floor 1 m above the platform, a window 1.1 m high.
+            m.tint = -30;
             lump(m, s.look.frame, vx0, vy - 9.0, vz, vx1, vy + 9.0, vz + 7.0);
+            m.tint = 0;
+            // The soffit box that the rail hangs from.
+            lump(m, s.look.frame, vx0, vy - 4.2, vz - 3.4, vx1, vy + 4.2, vz);
             m.el(Kind::Ornament, "canopy light");
-            lump(m, s.look.lit, vx0, vy - 7.5, vz - 1.4, vx1, vy + 7.5, vz - 0.2);
+            // A narrow lit strip either side of the rail, not a lit ceiling.
+            for e in [-1.0, 1.0] {
+                lump(m, s.look.lit, vx0, vy + e * 3.3, vz - 3.6, vx1, vy + e * 4.0, vz - 3.35);
+            }
             m.el(Kind::Beam, "rail");
-            lump(m, s.look.metal, vx0, vy - 1.4, vz - 2.6, vx1, vy + 1.4, vz - 1.4);
+            lump(m, s.look.metal, vx0, vy - 0.9, vz - 4.6, vx1, vy + 0.9, vz - 3.5);
             m.el(Kind::Furniture, "hanging train");
-            let cars = 5;
-            let cl = 17.0;
-            let x0 = lerp(vx0, vx1, 0.42);
+            let cars = 6;
+            let cl = 16.0;
+            let x0 = lerp(vx0, vx1, 0.2);
             for k in 0..cars {
-                let a = x0 + k as f64 * (cl + 1.4);
-                m.tint = -40;
-                lump(m, Mat::DarkMetal, a, vy - 1.6, vz - 4.4, a + cl, vy + 1.6, vz - 2.6);
-                lump(m, s.look.frame, a, vy - 1.7, vz - 7.6, a + cl, vy + 1.7, vz - 4.2);
+                let a = x0 + k as f64 * (cl + 1.2);
+                // The bogie arm, then the body hung under it.
+                m.tint = -60;
+                lump(m, Mat::DarkMetal, a + cl * 0.2, vy - 0.7, vz - 5.6, a + cl * 0.8, vy + 0.7, vz - 4.5);
+                lump(m, s.look.frame, a, vy - 1.3, vz - 9.2, a + cl, vy + 1.3, vz - 5.4);
                 m.tint = 0;
                 // Lit windows at the size of a person: 1.1 m high, 2 m apart.
                 for q in 0..7 {
-                    let u = a + 1.4 + q as f64 * 2.1;
+                    let u = a + 1.1 + q as f64 * 2.0;
                     for e in [-1.0, 1.0] {
-                        lump(m, s.look.lit, u, vy + e * 1.72, vz - 6.4, u + 1.5, vy + e * 1.76, vz - 5.3);
+                        lump(m, s.look.lit, u, vy + e * 1.32, vz - 8.1, u + 1.4, vy + e * 1.36, vz - 7.0);
                     }
+                }
+                // The front of the leading car is glass to the floor.
+                if k == cars - 1 {
+                    lump(m, s.look.lit, a + cl - 0.1, vy - 1.2, vz - 8.4, a + cl + 0.06, vy + 1.2, vz - 6.4);
                 }
             }
             m.el(Kind::Column, "viaduct pier");
@@ -1795,6 +1915,8 @@ fn build_night(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) -
             for i in 0..n + 1 {
                 let x = lerp(vx0, vx1, i as f64 / max(n as f64, 1.0));
                 lump(m, s.look.frame, x - 5.0, vy - 6.0, 0.0, x + 5.0, vy + 6.0, vz);
+                // A bracket where the pier meets the deck, so it is not a post.
+                lump(m, s.look.frame, x - 8.0, vy - 8.0, vz - 6.0, x + 8.0, vy + 8.0, vz);
             }
         }
         1 | 2 => {
@@ -1827,12 +1949,23 @@ fn build_night(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) -
         }
     }
 
-    // Where a person stands: a deck with a rail, across from the mass.
-    let eye_at = p2(-wide * 0.72, -wide * 1.0);
-    let ez = high * 0.3;
-    m.el(Kind::Wall, "near building");
-    lump(m, s.look.frame, eye_at.x - 50.0, eye_at.y - 50.0, 0.0, eye_at.x + 26.0, eye_at.y + 8.0, ez);
-    lookout(m, &s, p3(eye_at.x, eye_at.y + 4.0, ez), p3(0.0, 0.0, top * 0.5), 2, rng);
+    // Where a person stands. Beside a hanging railway the eye is level with
+    // the train and close to it, because that is the only distance at which
+    // a train says how big everything else is. Otherwise it is a deck high
+    // up, across from the mass.
+    if transit == 0 {
+        let eye_at = s.eye;
+        let ez = vz - 11.0;
+        m.el(Kind::Wall, "near building");
+        lump(m, s.look.frame, eye_at.x - 60.0, eye_at.y - 70.0, 0.0, eye_at.x + 34.0, eye_at.y + 9.0, ez);
+        lookout(m, &s, p3(eye_at.x, eye_at.y + 5.0, ez), p3(lerp(vx0, vx1, 0.5), vy - 2.0, vz - 7.0), 2, rng);
+    } else {
+        let eye_at = p2(-wide * 0.72, -wide * 1.0);
+        let ez = high * 0.22;
+        m.el(Kind::Wall, "near building");
+        lump(m, s.look.frame, eye_at.x - 50.0, eye_at.y - 50.0, 0.0, eye_at.x + 26.0, eye_at.y + 8.0, ez);
+        lookout(m, &s, p3(eye_at.x, eye_at.y + 4.0, ez), p3(0.0, 0.0, top * 0.55), 2, rng);
+    }
 
     let f = plan_frame(wide * 0.22, wide * wide * 0.1, 4.0, high / STOREY, high);
     say_frame(m, &f, 4, wide * wide * 0.1, high);
@@ -1854,26 +1987,45 @@ fn build_night(m: &mut Model, text: &str, wide: f64, high: f64, rng: &mut Rng) -
     top
 }
 
-/// Bands of lit window up a face, at the pitch of a storey.
+/// Bands of lit window up a face, at the pitch of a storey, and the upright
+/// fins between them. The fins are what give a face the size of a mountain
+/// its grain: without them it is a mirror and reads as a toy.
 fn lit_bands(m: &mut Model, s: &Site, lit: Mat, x0: f64, y0: f64, x1: f64, y1: f64, z0: f64, z1: f64, kind: usize) {
-    if kind == 3 {
+    let rise = z1 - z0;
+    if rise < 12.0 {
         return;
     }
-    m.el(Kind::CurtainWall, "lit windows");
-    let n = min(60.0, (z1 - z0) / (STOREY * 2.0)) as usize;
-    if n < 1 {
-        return;
+    let e = max(0.5, (x1 - x0) * 0.004);
+    if kind != 3 {
+        m.el(Kind::CurtainWall, "lit windows");
+        let n = limit(rise / (STOREY * 2.0), 1.0, 90.0) as usize;
+        let mut r = Rng::new(s.seed ^ ((z0 * 7.0 + 11.0) as u64));
+        for i in 0..n {
+            let z = z0 + rise * (i as f64 + 0.35) / n as f64;
+            if kind == 2 && r.chance(0.3) {
+                continue;
+            }
+            let h = STOREY * 1.2;
+            for (a, b, c, d) in [(x0, y0 - e, x1, y0 - e), (x1, y1 + e, x0, y1 + e), (x0 - e, y1, x0 - e, y0), (x1 + e, y0, x1 + e, y1)] {
+                m.quad(lit, p3(a, b, z), p3(c, d, z), p3(c, d, z + h), p3(a, b, z + h));
+            }
+        }
     }
-    let mut r = Rng::new(s.seed ^ ((z0 * 7.0) as u64));
-    for i in 0..n {
-        let z = z0 + (z1 - z0) * (i as f64 + 0.35) / n as f64;
-        if kind == 2 && r.chance(0.3) {
-            continue;
-        }
-        let h = STOREY * 1.1;
-        for (a, b, c, d) in [(x0, y0 - 0.4, x1, y0 - 0.4), (x1, y1 + 0.4, x0, y1 + 0.4), (x0 - 0.4, y1, x0 - 0.4, y0), (x1 + 0.4, y0, x1 + 0.4, y1)] {
-            m.quad(lit, p3(a, b, z), p3(c, d, z), p3(c, d, z + h), p3(a, b, z + h));
-        }
+    // Upright fins, one about every nine metres, which is three windows.
+    m.el(Kind::Beam, "fins");
+    let step = max(9.0, (x1 - x0) / 60.0);
+    let fw = max(0.5, step * 0.1);
+    let nx = limit((x1 - x0) / step, 1.0, 70.0) as usize;
+    let ny = limit((y1 - y0) / step, 1.0, 70.0) as usize;
+    for i in 0..nx + 1 {
+        let x = lerp(x0, x1, i as f64 / nx as f64);
+        lump(m, s.look.metal, x - fw, y0 - e * 1.6, z0, x + fw, y0 - e * 0.4, z1);
+        lump(m, s.look.metal, x - fw, y1 + e * 0.4, z0, x + fw, y1 + e * 1.6, z1);
+    }
+    for i in 0..ny + 1 {
+        let y = lerp(y0, y1, i as f64 / ny as f64);
+        lump(m, s.look.metal, x0 - e * 1.6, y - fw, z0, x0 - e * 0.4, y + fw, z1);
+        lump(m, s.look.metal, x1 + e * 0.4, y - fw, z0, x1 + e * 1.6, y + fw, z1);
     }
 }
 
