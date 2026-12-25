@@ -747,6 +747,12 @@ pub fn march(from: V3, head: f64, end_z: f64, k: &Kindly, lim: &Lim, w: &Wish, s
         // The shell cannot be banked past the limit, and what the bank does
         // not take, the rider takes sideways.
         let c_bank = 1.35 * G / max(vh2, 1e-6);
+        // An open shell is only banked so far, and the smoothing afterwards
+        // cuts the bank back to that. Past it the rider is carried sideways
+        // whatever the shell does, so the turn is held to what the bank the
+        // shell will really have can hold.
+        let roll = if k.closed() { lim.bank } else { 0.62 };
+        let c_roll = (sin(roll) / max(cos(roll), 0.05)) * G / max(vm * vm, 1e-6);
         // The bank is set for the middle rider, so the heavy one is carried a
         // little sideways and the light one a little the other way. That gap
         // grows with the square of the speed and is bounded here.
@@ -756,7 +762,7 @@ pub fn march(from: V3, head: f64, end_z: f64, k: &Kindly, lim: &Lim, w: &Wish, s
         // sideways by the difference in their speeds. Bound by the worse.
         let gap = max(abs(vh2 - vm2), abs(vl2 - vm2));
         let c_side = lim.side * G / max(flat * gap, 1e-6);
-        let c_max = min(min(min(c_force, c_bank), c_side), 1.0 / k.turn) * 0.85;
+        let c_max = min(min(min(c_force, c_bank), min(c_side, c_roll)), 1.0 / k.turn) * 0.85;
         // Where the line wants to go: its own rhythm, and the pull of the
         // ground it is allowed to use.
         let mut want = spin[which].0 * c_max * keen;
