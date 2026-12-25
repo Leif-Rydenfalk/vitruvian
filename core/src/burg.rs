@@ -897,6 +897,32 @@ struct Ask {
     keeps: usize,
 }
 
+/// The room on the other side of one side of a room: the one the probe just
+/// outside that side lies deepest inside, nearest the room's own level.
+fn across(cells: &Vec<Cell>, i: usize, side: usize, hh: f64) -> usize {
+    let k = &cells[i];
+    let (a, b) = (k.c[side], k.c[(side + 1) % 4]);
+    if dist2(a, b) < 0.4 {
+        return NONE;
+    }
+    let d = way(a, b);
+    let probe = step(mid(a, b), p2(d.y, -d.x), 0.4);
+    let mut mate = NONE;
+    let mut best = (-1.0e9, 1.0e9);
+    for j in 0..cells.len() {
+        if j == i || mag(cells[j].level - k.level) > hh * 0.55 {
+            continue;
+        }
+        let deep = in_quad(&cells[j].c, probe);
+        let apart = mag(cells[j].level - k.level);
+        if deep > -0.05 && (apart < best.1 - 0.05 || (apart < best.1 + 0.05 && deep > best.0)) {
+            best = (deep, apart);
+            mate = j;
+        }
+    }
+    mate
+}
+
 fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], strict: bool) -> Option<Plan> {
     let site = pick[SITE];
     let growth = pick[GROWTH];
@@ -2261,7 +2287,7 @@ fn measure(m: &mut Model, p: &Plan) {
             if o.name == "screens passage" && (near || touch(&o.c, &k.c).is_some()) {
                 screens = true;
             }
-            if near && (o.name == "buttery" || o.name == "medieval pantry" || o.name == "castle kitchen") {
+            if o.name == "buttery" || o.name == "medieval pantry" || o.name == "castle kitchen" {
                 service = true;
             }
             let _ = j;
@@ -3070,22 +3096,21 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
             // The room on the other side is the one the probe lies deepest
             // inside, and of those the one nearest this room's own level, so
             // that both rooms name the same wall.
-            let mut mate = NONE;
-            let mut best = (-1.0e9, 1.0e9);
-            let probe = step(mid(a, b), out, 0.4);
-            for j in 0..n {
-                if j == i || mag(p.cells[j].level - k.level) > hh * 0.55 {
+            let mate = across(&p.cells, i, side, hh);
+            // Only step aside for the other room where it names this room
+            // back. A long room faces several short ones and can name only
+            // one of them, and the rest would be left with no wall and no
+            // door at all.
+            if mate != NONE && mate < i {
+                let mut back = false;
+                for t in 0..4 {
+                    if across(&p.cells, mate, t, hh) == i {
+                        back = true;
+                    }
+                }
+                if back {
                     continue;
                 }
-                let deep = in_quad(&p.cells[j].c, probe);
-                let apart = mag(p.cells[j].level - k.level);
-                if deep > -0.05 && (apart < best.1 - 0.05 || (apart < best.1 + 0.05 && deep > best.0)) {
-                    best = (deep, apart);
-                    mate = j;
-                }
-            }
-            if mate != NONE && mate < i {
-                continue;
             }
             let mut opens: Vec<Open> = Vec::new();
             for g in p.links.iter() {
