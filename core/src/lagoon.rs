@@ -663,20 +663,26 @@ fn fence(m: &mut Model, s: &Hall, floor: &dyn Fn(f64, f64) -> f64, free: &dyn Fn
         // Beside the rooms at the front.
         let (p, q) = (p2(e * wide / 2.0, -r), p2(e * s.l2, -r));
         if dist2(p, q) > 1.0 {
-            line.push(if e > 0.0 { (p, q) } else { (q, p) });
+            // In lengths of one bay, so that gates can open along it.
+            let n = max(1.0, (dist2(p, q) / h.step).ceil()) as usize;
+            let (p, q) = if e > 0.0 { (p, q) } else { (q, p) };
+            for i in 0..n {
+                let at = |i: usize| p2(lerp(p.x, q.x, i as f64 / n as f64), -r);
+                line.push((at(i), at(i + 1)));
+            }
         }
     }
     let high = 2.4;
     let mut outs = Vec::new();
     let mut since = 1;
-    for (i, (a, b)) in line.iter().enumerate() {
+    for (a, b) in line.iter() {
         let (a, b) = (*a, *b);
         let mid = p2((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
         let g = along(a, b);
         let low = floor(mid.x * 0.97, mid.y * 0.95) < -0.01 || mid.x > s.xb - 4.0;
         since += 1;
         let (u, w) = (g.l / 2.0, 2.4);
-        let gate = !low && since >= 2 && free(p2(mid.x * 0.98, mid.y * 0.98)) && g.l > 5.0 && i < s.bays + 2 * s.ribs + 2;
+        let gate = !low && since >= 2 && free(p2(mid.x * 0.98, mid.y * 0.98)) && g.l > 5.0;
         if gate {
             since = 0;
             harbour::way_out(m, a, b, u, w);
@@ -1331,11 +1337,13 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
             m.spaces[n].glazing = ground[0] * 0.03;
             // The line is open from end to end, so one crosses it wherever the
             // way is shortest: in the middle or out by either side.
-            for y in [0.0, -0.85, 0.85] {
-                m.link(back, n, x0, y * half, 0.6 * half);
+            for y in [0.0, -2.0 / 3.0, 2.0 / 3.0] {
+                m.link(back, n, x0, y * half, half * 2.0 / 3.0);
             }
             // Nothing is built here, so the line has no thickness.
-            m.line(4, p2(x0, -half), p2(x0, half), 0.0);
+            for y in [-1.0, -1.0 / 3.0, 1.0 / 3.0] {
+                m.line(4, p2(x0, y * half), p2(x0, (y + 2.0 / 3.0) * half), 0.0);
+            }
             for (k, (p, _, _, _)) in outs.iter().enumerate() {
                 let o = p.x * side - l2;
                 if o > 0.5 && min(o, end) > was + 0.01 && min(o, end) <= d + 0.06 {
@@ -1409,7 +1417,7 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
     // One thing of a zone that still has a turn left, big ones first.
     // A larger park has more of everything small; of the great pieces one is
     // enough.
-    let more = limit(1.4 * size, 1.0, 3.0);
+    let more = limit(2.4 * size, 1.5, 4.5);
     let most = |i: usize| if THINGS[i].most > 1 && THINGS[i].r < 2.45 && THINGS[i].zone != Zone::Air { (THINGS[i].most as f64 * more).ceil() as usize } else { THINGS[i].most };
     let pick = |zone: Zone, had: &Vec<usize>, k: usize, all: usize, rng: &mut Rng| -> Option<usize> {
         let mut can: Vec<usize> = (0..THINGS.len()).filter(|i| THINGS[*i].zone == zone && had[*i] < most(*i)).collect();

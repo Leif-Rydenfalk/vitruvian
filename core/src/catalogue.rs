@@ -1181,7 +1181,7 @@ fn structure(m: &mut Model, e: &Entry) {
         m.fact("Structure", "Not calculated for a single room".to_string());
         return;
     }
-    if e.group == "Water" {
+    if e.group == "Water" || e.id == "park-book" {
         // The frames of a water park are sized in its own module, from the
         // load each flume support and each platform really carries, and the
         // answer is in the facts. The building lane's calculation is for
