@@ -1490,6 +1490,171 @@ Each comes in 10 frame materials and 5 metals.
 4. At a lake (`lake-site`)
 5. In a city block (`city-site`)
 
+## Dream cities: 66 moves, 708,750,000 designs
+
+**Land**
+
+1. A steep hill (`cone-hill`)
+2. A long ridge (`long-ridge`)
+3. The face of a cliff (`cliff-face`)
+4. A pillar of rock (`sea-pillar`)
+5. A cleft between two mountains (`rock-gorge`)
+6. An island in a ring of islands (`ring-isle`)
+
+**Tiers**
+
+1. Rings (`round-tiers`)
+2. Crescents against one back (`crescent-tiers`)
+3. Petals (`petal-tiers`)
+4. Broken shards (`shard-tiers`)
+5. Squares with bastions (`bastion-tiers`)
+6. Ovals that turn on each other (`drift-tiers`)
+
+**Way up**
+
+1. One great stair on the axis (`axis-stair`)
+2. Stairs along the walls, to and fro (`wall-stairs`)
+3. A way that winds round the hill (`winding-way`)
+4. Pairs of stairs that meet (`horseshoe-stairs`)
+5. Stairs on arches, from side to side (`flying-stairs`)
+
+**Crown**
+
+1. A great dome among lesser domes (`great-dome-crown`)
+2. A wood of spires (`spire-crown`)
+3. A keep in three steps (`stepped-crown`)
+4. A round temple (`round-temple-crown`)
+5. A gate to the sky (`gate-crown`)
+6. Two towers and a bridge (`twin-crown`)
+7. One tall light (`beacon-crown`)
+
+**Made of**
+
+1. White stone, pointed arches (`white-pointed`)
+2. White stone, round domes (`white-domed`)
+3. Marble and gold, with columns (`marble-order`)
+4. Cut from the rock it stands on (`rock-cut`)
+5. Black stone on ice (`dark-ice`)
+6. Honey stone and copper green (`honey-stone-city`)
+
+**Water**
+
+1. One cascade from tier to tier (`one-cascade`)
+2. Two cascades (`twin-cascades`)
+3. Broad veils of water (`veil-falls`)
+4. A chain of round pools (`stair-pools`)
+5. Many thin spouts from the walls (`wall-spouts`)
+6. No falling water (`dry-tiers`)
+
+**Edges**
+
+1. Balustrades over tall arches (`arch-edge`)
+2. Giant colonnades along the drop (`giant-order-edge`)
+3. Round balconies over the drop (`round-balconies`)
+4. Battlements and buttresses (`battle-edge`)
+5. Gardens that hang over the edge (`hanging-edge`)
+
+**Towers**
+
+1. One tower at each turn of the wall (`corner-watch`)
+2. Towers in pairs (`tower-pairs`)
+3. A wood of slim towers (`tower-wood`)
+4. Towers that grow towards the crown (`rising-towers`)
+5. A few giants (`few-giants`)
+
+**On the tiers**
+
+1. Domed pavilions (`pavilion-quarter`)
+2. Palaces (`palace-quarter`)
+3. Gardens with kiosks (`garden-quarter`)
+4. Temples (`temple-quarter`)
+5. Of every sort (`mixed-quarter`)
+
+**Gate**
+
+1. Two towers and an arch (`gate-towers`)
+2. A colossal door between guards (`colossal-door`)
+3. A triple arch (`triumph-arch`)
+4. A round gate (`ring-gate`)
+5. A gate under spires (`spired-gate`)
+
+**Below**
+
+1. A lake (`lake-below`)
+2. The sea (`sea-below`)
+3. Clouds (`clouds-below`)
+4. A wood (`wood-below`)
+5. Ice and black water (`ice-below`)
+
+**Sky**
+
+1. A clear day (`clear-noon`)
+2. Low golden sun (`gold-hour`)
+3. Dusk (`late-glow`)
+4. Moonlight (`star-night`)
+5. Mist (`morning-fog`)
+
+## Cave lounges: 35 moves, 128,000 designs
+
+**Cave**
+
+1. A round chamber (`bowl-cave`)
+2. A long chamber (`deep-cave`)
+3. A wide chamber (`wide-cave`)
+4. A chamber that bends (`bean-cave`)
+
+**Mouth**
+
+1. A round mouth (`round-mouth`)
+2. A tall arch (`arch-mouth`)
+3. A broad low mouth (`low-mouth`)
+4. A mouth with a pillar of rock (`pillar-mouth`)
+5. A mouth half closed with glass (`glass-mouth`)
+
+**Seats**
+
+1. A sunken ring of seats (`ring-seat`)
+2. A sunken half moon (`moon-seat`)
+3. A sunken square (`square-seat`)
+4. Seats round a sunken fire (`fire-seat`)
+5. Low sofas face to face (`two-sofas`)
+
+**Side**
+
+1. A stair to a ledge of books (`ledge-stair`)
+2. Lit niches cut in the rock (`lit-niches`)
+3. A hearth in the rock (`hearth-side`)
+4. Pictures under lamps (`picture-side`)
+5. A long bar (`bar-side`)
+
+**Floor**
+
+1. Red plaster (`red-floor`)
+2. Dark slate (`dark-slate-floor`)
+3. Worn flagstones (`worn-flags`)
+4. Dark planks (`plank-floor`)
+
+**Roof**
+
+1. Unbroken rock (`whole-roof`)
+2. Rock with an eye to the sky (`eye-roof`)
+3. Rock with hanging stone (`stone-teeth`)
+4. Rock with small lamps (`lamp-roof`)
+
+**View**
+
+1. A city across the water (`city-view`)
+2. The sea and cliffs (`open-sea`)
+3. Mountains over a lake (`peak-view`)
+4. Islands (`isle-view`)
+
+**Light**
+
+1. Dusk (`dusk-cave`)
+2. Moonlight (`moon-cave`)
+3. Day (`day-cave`)
+4. Low sun (`low-sun-cave`)
+
 ## City quarters: 79 moves, 5,334,336,000 designs
 
 **Block outline**
