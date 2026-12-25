@@ -865,14 +865,14 @@ pub fn flume(m: &mut Model, line: &[V3], r: f64, hue: Mat, shut: &dyn Fn(f64) ->
         let up = unit(cross(side, d));
         at_.push((b, add(mul(side, cos(lean)), mul(up, sin(lean))), sub(mul(up, cos(lean)), mul(side, sin(lean)))));
     }
-    let ring = |i: usize, r: f64, full: bool| -> Vec<V3> { let (o, s, u) = at_[i]; let w = if full { PI } else { 1.95 }; (0..=22).map(|k| { let e = -PI / 2.0 - w + 2.0 * w * k as f64 / 22.0; add(o, add(mul(s, r * cos(e)), mul(u, r * sin(e) + r))) }).collect() };
+    let ring = |i: usize, q: f64, full: bool| -> Vec<V3> { let (o, s, u) = at_[i]; let w = if full { PI } else { 1.95 }; (0..=22).map(|k| { let e = -PI / 2.0 - w + 2.0 * w * k as f64 / 22.0; add(o, add(mul(s, q * cos(e)), mul(u, q * sin(e) + r))) }).collect() };
     let mut i = 0;
     let mut run = 0.0;
     while i + 1 < n {
         let full = shut(run);
         let from = i;
         while i + 1 < n && shut(run) == full && i - from < 60 { run += dist3(line[i], line[i + 1]); i += 1; }
-        for (q, mat) in [(r, hue), (r + 0.03, Mat::ShellWhite)] { let g: Vec<Vec<V3>> = (from..=i).map(|j| ring(j, q, full)).collect(); m.grid(mat, &g, full, 1); }
+        for (q, mat) in [(r, Mat::ShellWhite), (r + 0.04, hue)] { let g: Vec<Vec<V3>> = (from..=i).map(|j| ring(j, q, full)).collect(); m.grid(mat, &g, full, 1); }
         if !full { for (a, b) in [(0usize, 0usize), (22, 22)] { for j in from..i { m.limb(Mat::ShellWhite, ring(j, r + 0.015, full)[a], ring(j + 1, r + 0.015, full)[b], 0.03, 0.03, 7); } } }
         for j in [from, i] { let g = vec![ring(j, r + 0.03, full), ring(j, r + 0.075, full)]; m.grid(Mat::ShellWhite, &g, false, 0); }
     }

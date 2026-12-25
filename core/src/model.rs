@@ -108,7 +108,7 @@ pub const MATS: [(Mat, &str, u32); 108] = [
     (Mat::SandPaint, "sand car paint", 0x9a9a7c),
     (Mat::WinePaint, "wine car paint", 0x4a1018),
     (Mat::Carpet, "carpet", 0xb39a78),
-    (Mat::Dusk, "dusk light", 0x24407c),
+    (Mat::Dusk, "dusk light", 0x8d86a4),
     (Mat::Horizon, "horizon light", 0xe0824a),
     (Mat::Daylight, "day light", 0xcfe2f7),
 ];

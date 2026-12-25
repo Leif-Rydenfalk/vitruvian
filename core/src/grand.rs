@@ -58,9 +58,11 @@ impl Hall {
         if self.crag <= 0.0 { return 0.0; }
         let k = self.s * 0.3;
         let (x, y) = (cos(f) * k + v * 0.13, sin(f) * k + v * 0.09);
+        // It grows smooth towards the eye, where a rim has to meet it.
+        let calm = 1.0 - smooth(limit((v - self.zs - self.ld * 0.78) / (self.ld * 0.2), 0.0, 1.0));
         let n = |q: f64, e: u64| noise(x * q + 40.0, y * q + v * 0.05 * q + 40.0, self.seed ^ e);
         let ridge = |q: f64, e: u64| 1.0 - abs(2.0 * n(q, e) - 1.0);
-        self.crag * (1.1 * n(0.8, 1) + 0.75 * ridge(2.1, 2) * ridge(1.3, 3) + 0.34 * ridge(5.3, 4) + 0.12 * n(13.0, 5)) - self.crag * 0.35
+        self.crag * (1.1 * n(0.8, 1) + 0.75 * ridge(2.1, 2) * ridge(1.3, 3) + 0.34 * ridge(5.3, 4) + 0.12 * n(13.0, 5)) * calm - self.crag * 0.35 * calm
     }
     /// A point of the shell, `o` into the room.
     fn shell(&self, f: f64, v: f64, o: f64) -> V3 {
@@ -281,7 +283,9 @@ fn bay(m: &mut Model, w: &Way, s: Skin, l: f64, v0: f64, v1: f64, kind: usize, r
             moulding(m, w.trim, s, &line, c, 0.13, 0.09);
             for i in 0..16 { let e = i as f64 / 16.0 * TAU; let (u, v) = (c.x + (r + 0.065) * cos(e), c.y + (r + 0.065) * sin(e)); m.limb(Mat::Chrome, s(u, v, 0.09), s(u, v, 0.105), 0.018, 0.014, 6); }
             let sky = |x: f64, y: f64| s(c.x + x * r, c.y + y * r, -0.54);
+            m.tint = -78;
             for i in 0..40 { let (e, f) = (i as f64 / 40.0 * TAU, (i + 1) as f64 / 40.0 * TAU); m.tri(Mat::Dusk, sky(0.0, 0.0), sky(cos(e), sin(e)), sky(cos(f), sin(f))); }
+            m.tint = 0;
             let n = 26;
             for i in 0..n {
                 let x = -0.92 + 1.84 * i as f64 / n as f64;
@@ -372,7 +376,7 @@ fn rail(m: &mut Model, line: &[V3], sort: usize, w: &Way) {
     for i in 0..line.len() - 1 {
         let (a, b) = (line[i], line[i + 1]);
         m.limb(if sort == 1 { w.trim } else { w.deckwood() }, up(a, 1.02), up(b, 1.02), 0.034, 0.034, 9);
-        if sort == 1 { m.quad(Mat::TintedGlass, up(a, 0.06), up(b, 0.06), up(b, 0.96), up(a, 0.96)); m.limb(w.trim, up(a, 0.05), up(b, 0.05), 0.03, 0.03, 6); }
+        if sort == 1 { m.quad(Mat::Glass, up(a, 0.06), up(b, 0.06), up(b, 0.96), up(a, 0.96)); m.limb(w.trim, up(a, 0.05), up(b, 0.05), 0.03, 0.03, 6); }
         else { for k in 1..6 { m.limb(w.trim, up(a, 0.16 * k as f64), up(b, 0.16 * k as f64), 0.007, 0.007, 5); } }
         if i % 3 == 0 { m.limb(w.trim, a, up(a, 1.02), 0.022, 0.016, 8); m.limb(w.trim, a, up(a, 0.03), 0.05, 0.04, 10); }
     }
@@ -403,24 +407,13 @@ fn city(m: &mut Model, x: f64, y0: f64, y1: f64, z0: f64, top: f64, cx: f64, rng
     for i in 0..n { for j in 0..10 { let (a, b) = (-x + 2.0 * x * i as f64 / n as f64, -x + 2.0 * x * (i + 1) as f64 / n as f64); let (c, d) = (j as f64 / 10.0, (j + 1) as f64 / 10.0); m.quad(Mat::Screen, p3(a, y0 + deep * c, ground(c)), p3(b, y0 + deep * c, ground(c)), p3(b, y0 + deep * d, ground(d)), p3(a, y0 + deep * d, ground(d))); } }
     // The sky goes up behind it and comes over.
     let sky = |u: f64, t: f64| { let a = t * PI / 2.0; let q = y1 - 0.15 - 0.25 * deep * (u / x) * (u / x); p3(u, q - deep * 0.55 * (1.0 - cos(a)), ground(1.0) - 0.3 + (top - ground(1.0) + 0.1) * sin(a)) };
-    let (n, k) = (40, 30);
+    // How high a strip of it is stands in the tint, nought at the horizon;
+    // whoever draws it paints glow, clouds and stars by that.
+    let (n, k) = (40, 110);
     for j in 0..k {
         let (t0, t1) = (j as f64 / k as f64, (j + 1) as f64 / k as f64);
-        let mat = if j < 3 { Mat::Horizon } else { Mat::Dusk };
-        for i in 0..n {
-            let (a, b) = (-x + 2.0 * x * i as f64 / n as f64, -x + 2.0 * x * (i + 1) as f64 / n as f64);
-            m.tint = if j < 3 { 20 - 45 * j as i32 } else { (110 - 9 * j as i32).max(-120) } as i8;
-            m.quad(mat, sky(a, t0), sky(b, t0), sky(b, t1), sky(a, t1));
-        }
-    }
-    // Clouds, drawn out by the wind.
-    for _ in 0..46 {
-        let (u, t) = (rng.range(-0.9, 0.9) * x, rng.range(0.08, 0.5));
-        let (w, h) = (rng.range(0.8, 4.2), rng.range(0.006, 0.016));
-        m.tint = rng.range(-90.0, 10.0) as i8;
-        let k = if t < 0.2 { Mat::Horizon } else { [Mat::WoolNavy, Mat::Dusk][rng.below(2)] };
-        let q = |a: f64, v: f64| { let p = sky(limit(u + w * a, -x, x), t + h * v); p3(p.x, p.y - 0.12, p.z) };
-        for i in 0..14 { let (a, b) = (-1.0 + i as f64 / 7.0, -1.0 + (i + 1) as f64 / 7.0); let f = |a: f64| root(max(1.0 - a * a, 0.0)) * (0.6 + 0.8 * noise(a * 3.0 + u, t * 9.0, e)); m.quad(k, q(a, -0.5 * f(a)), q(b, -0.5 * f(b)), q(b, f(b)), q(a, f(a))); }
+        m.tint = (-126.0 + 252.0 * t0) as i8;
+        for i in 0..n { let (a, b) = (-x + 2.0 * x * i as f64 / n as f64, -x + 2.0 * x * (i + 1) as f64 / n as f64); m.quad(Mat::Dusk, sky(a, t0), sky(b, t0), sky(b, t1), sky(a, t1)); }
     }
     m.tint = -80;
     for l in 0..3 { let d = 0.97 - 0.07 * l as f64; for i in 0..60 { let (a, b) = (-x + x * i as f64 / 30.0, -x + x * (i + 1) as f64 / 30.0); let f = |u: f64| ground(d) + (0.3 + 1.2 * noise(u * 0.22 + 5.0 * l as f64, 3.0, e ^ l)) * (0.35 + 0.65 * smooth(limit((abs(u - cx) - 2.0) / 8.0, 0.0, 1.0))); let q = |u: f64| y0 + deep * d - 0.25 * deep * (u / x) * (u / x); m.quad([Mat::WoolNavy, Mat::Slate, Mat::Screen][l as usize], p3(a, q(a), ground(d) - 0.2), p3(b, q(b), ground(d) - 0.2), p3(b, q(b), f(b)), p3(a, q(a), f(a))); } }
@@ -515,14 +508,14 @@ fn grand(m: &mut Model, a: &At, t: &mut Taken, sort: usize, rng: &mut Rng) {
     let ground = |md: f64, f: f64| -> Vec<Strip> {
         let md = norm(md, h.wd);
         let r = h.r(f);
-        if abs(md) < h.wd { return vec![(r, 0.0, w.ring)]; }
-        let mut v = vec![(pit(f), 0.0, w.pit)];
+        if abs(md) < h.wd { return vec![(r, 0.012, w.ring)]; }
+        let mut v = vec![(pit(f), 0.012, w.pit)];
         let k = side(md);
         let z = zt[k];
         if broad(md) { for j in 1..6 { v.push((pit(f) + 0.36 * j as f64, ST * j as f64, w.step)); } }
         let n = ((z - ring) / ST + 0.5).floor() as usize;
         let ed = edge(f);
-        if fl2.iter().any(|q| md > q.0 && md < q.1) { for j in 0..n { v.push((ed - 0.32 * (n - 1 - j) as f64, ring + ST * j as f64, if j == 0 { w.ring } else { w.step })); } } else { v.push((ed, ring, w.ring)); }
+        if fl2.iter().any(|q| md > q.0 && md < q.1) { for j in 0..n { v.push((ed - 0.32 * (n - 1 - j) as f64, ring + ST * j as f64, if j == 0 { w.ring } else { w.step })); } } else { let p = pit(f) + if broad(md) { 1.8 } else { 0.0 }; if ed - p > 1.1 { for (o, k) in [(0.22, w.ring), (0.27, w.trim), (0.33, w.ring), (0.35, w.trim)] { v.push((p + o, ring, k)); } v.push((ed - 0.4, ring, w.ring)); v.push((ed - 0.34, ring, w.trim)); } v.push((ed, ring, w.ring)); }
         let climb = if md > we - se && md < we { Some(((we - md) / se * ne as f64).floor()) } else if md > wv && md < wv + sw { Some(((md - wv) / sw * nw as f64).floor()) } else { None };
         match climb { Some(i) => { v.push((r - sd, z, w.deck)); v.push((r + 0.3, z + ST * (i + 1.0), w.step)); } None => v.push((r + 0.3, z, w.deck)) }
         v
@@ -597,7 +590,7 @@ fn grand(m: &mut Model, a: &At, t: &mut Taken, sort: usize, rng: &mut Rng) {
         let prof = |q: f64| -> Vec<V2> { let mut v = vec![p2(-1.42 + q, 0.0)]; for i in 0..=14 { let e = PI - PI * i as f64 / 14.0; v.push(p2((1.42 - q) * cos(e) * if abs(cos(e)) > 0.99 { 1.0 } else { 1.0 }, 1.5 + (1.4 - q) * sin(e))); } v.push(p2(1.42 - q, 0.0)); v };
         let g: Vec<Vec<V3>> = (0..=n).map(|i| prof(0.0).iter().map(|v| p3(v.x, lerp(y0, y1, i as f64 / n as f64), v.y)).collect()).collect();
         m.grid(w.wall, &g, false, 0);
-        m.quad(w.ring, p3(-1.45, y0, 0.004), p3(1.45, y0, 0.004), p3(1.45, y1 + 0.6, 0.004), p3(-1.45, y1 + 0.6, 0.004));
+        m.quad(w.ring, p3(-1.45, y0, 0.016), p3(1.45, y0, 0.016), p3(1.45, y1 + 0.6, 0.016), p3(-1.45, y1 + 0.6, 0.016));
         for i in 0..=n { let v = lerp(y0 + 0.06, y1, i as f64 / n as f64); for (k, q, d) in [(w.rib, 0.09, 0.07), (w.glow, 0.1, 0.012)] { let c = prof(q); for j in 0..c.len() - 1 { m.bar(k, p3(c[j].x, v, c[j].y), p3(c[j + 1].x, v, c[j + 1].y), d, if q > 0.095 { 0.012 } else { 0.1 }); } } }
     }
     // The great opening.
@@ -648,7 +641,7 @@ fn grand(m: &mut Model, a: &At, t: &mut Taken, sort: usize, rng: &mut Rng) {
             let rows = 4;
             for j in 0..rows {
                 let (v0, v1) = (lerp(h.zs, top, j as f64 / rows as f64), lerp(h.zs, top, (j + 1) as f64 / rows as f64));
-                coffer(m, &s, 0.0, l, v0, v1, &w, (q + j) % 2 == 0, rng);
+                coffer(m, &s, 0.0, l, v0, v1, &w, j % 2 == 0, rng);
             }
         }
     }
@@ -676,7 +669,19 @@ fn grand(m: &mut Model, a: &At, t: &mut Taken, sort: usize, rng: &mut Rng) {
         let n = 150;
         for i in 0..n {
             let (f0, f1) = (i as f64 / n as f64 * TAU, (i + 1) as f64 / n as f64 * TAU);
-            for (k, v0, o0, v1, o1) in [(w.rib, -0.12, 0.0, -0.05, 0.42), (w.rib, -0.05, 0.42, 0.1, 0.42), (w.rib, 0.1, 0.42, 0.1, 0.36), (if w.day { Mat::Lamp } else { w.glow }, 0.0, 0.3, 0.0, 0.16)] { m.quad(k, h.shell(f1, h.zs + v0, o0), h.shell(f0, h.zs + v0, o0), h.shell(f0, h.zs + v1, o1), h.shell(f1, h.zs + v1, o1)); }
+            for (k, v0, o0, v1, o1) in [(w.rib, -0.12, 0.0, -0.05, 0.42), (w.rib, -0.05, 0.42, 0.1, 0.42), (w.rib, 0.1, 0.42, 0.1, 0.36), (if w.day { Mat::Daylight } else { w.glow }, 0.0, 0.32, 0.0, 0.1)] { m.quad(k, h.shell(f1, h.zs + v0, o0), h.shell(f0, h.zs + v0, o0), h.shell(f0, h.zs + v1, o1), h.shell(f1, h.zs + v1, o1)); }
+        }
+    }
+    // Lamps on the piers that wash the wall upwards and downwards.
+    m.el(Kind::Ornament, "wall lamp");
+    for (f, z) in &ribs {
+        if *z > zn + 0.5 { continue; }
+        for z in [z + 2.05, z1 + 2.0] {
+            let q = h.shell(*f, z, if w.rock { 0.16 } else { 0.42 });
+            let b = h.shell(*f, z, 0.0);
+            m.bar(w.trim, b, q, 0.06, 0.06);
+            m.lathe(w.trim, q.x, q.y, &[(0.06, z - 0.2), (0.085, z - 0.2), (0.085, z + 0.2), (0.06, z + 0.2)], 18, 0.0, TAU, 2);
+            for (a, s) in [(z - 0.17, 0.08), (z + 0.17, 0.08)] { m.lathe(Mat::Lamp, q.x, q.y, &[(0.0, a), (s, a)], 14, 0.0, TAU, 0); }
         }
     }
     the_eye(m, &h, &w, sort, rng);
@@ -699,7 +704,10 @@ fn grand(m: &mut Model, a: &At, t: &mut Taken, sort: usize, rng: &mut Rng) {
         // Rails and what hangs over them.
         let n = max(ceil(h.pace(0.0, h.r(0.0)) * (c1 - c0) / 0.5), 3.0) as usize;
         let pts: Vec<V3> = (0..=n).map(|i| { let f = lerp(c0, c1, i as f64 / n as f64); h.at(f, q(f) + 0.09, zb + 0.36) }).collect();
-        rail(m, &pts, if sort == 1 || sort == 2 { 1 } else { 0 }, &w);
+        // Where a slide begins there is no rail.
+        let gap = if sort == 2 && zb > z1 { let e = 1.0 / h.pace(0.0, h.r(0.0)); Some((((u0 + 0.16 - e - c0) / (c1 - c0) * n as f64).max(0.0) as usize, ((u0 + 0.16 + e - c0) / (c1 - c0) * n as f64).ceil() as usize)) } else { None };
+        let k = if sort == 1 || sort == 2 { 1 } else { 0 };
+        match gap { Some((a, b)) => { if a > 0 { rail(m, &pts[..=a], k, &w); } if b < n { rail(m, &pts[b..], k, &w); } } None => rail(m, &pts, k, &w) }
         for i in 0..n { if rng.chance(if sort == 2 { 0.5 } else { 0.16 }) { let l = rng.range(0.6, 2.2); hang(m, p3(pts[i].x, pts[i].y, pts[i].z + 0.02), l, rng); } }
     }
     // Outer strings of the stairs along the wall get a rail as well.
@@ -714,7 +722,7 @@ fn grand(m: &mut Model, a: &At, t: &mut Taken, sort: usize, rng: &mut Rng) {
     let mut look = |m: &mut Model, n: &str, f: f64, r: f64, z: f64, to: V3| { let v = h.at(f, r, z); let (p, q) = (m.world(p2(v.x, v.y)), m.world(p2(to.x, to.y))); let z = v.z + m.frame.z; crate::complex::stand(m, n, p3(p.x, p.y, z), q); };
     let name = NAMES[sort];
     let far = h.at(mid, h.r(mid), 0.0);
-    look(m, &format!("Gallery of the {name}"), if left { u1 * 0.8 } else { u0 * 0.8 }, q2(0.0) + 0.55, z2 + 1.65, h.at(mid, h.r(mid) * 0.4, 0.0));
+    look(m, &format!("Gallery of the {name}"), if left { u1 * 0.8 } else { u0 * 0.8 }, q2(0.0) + 0.16, z2 + 1.75, h.at(mid, h.r(mid) * 0.4, 0.0));
     look(m, &format!("Pit of the {name}"), 0.05, pit(0.0) + 1.4, 1.65, far);
     look(m, &format!("Terrace of the {name}"), wv - 0.25, h.r(wv) - 1.3, zn + 1.75, h.at(ge * 0.6, h.r(0.3) * 0.8, 0.0));
     look(m, &format!("Corner of the {name}"), we - se - 0.1, edge(we - se) + 0.3, ze + 1.7, h.at(-0.9, h.r(0.3) * 0.9, 0.0));
@@ -757,7 +765,7 @@ fn the_eye(m: &mut Model, h: &Hall, w: &Way, sort: usize, rng: &mut Rng) {
     for i in 0..n {
         let (a, b) = (i as f64 / n as f64 * TAU, (i + 1) as f64 / n as f64 * TAU);
         for (k, r0, z0, r1, z1) in [(w.rib, 1.12, z - 0.2, 0.92, z - 0.26), (w.rib, 0.92, z - 0.26, 0.92, z + 0.02), (w.glow, 0.92, z + 0.02, 0.9, z + 0.1), (w.rib, 0.9, z + 0.1, 0.9, top)] { m.quad(k, g(b, r0, z0), g(a, r0, z0), g(a, r1, z1), g(b, r1, z1)); }
-        m.tri(if w.day { Mat::Daylight } else { Mat::Dusk }, g(0.0, 0.0, top), g(b, 0.9, top), g(a, 0.9, top));
+        m.tint = if w.day { 0 } else { 70 }; m.tri(if w.day { Mat::Daylight } else { Mat::Dusk }, g(0.0, 0.0, top), g(b, 0.9, top), g(a, 0.9, top)); m.tint = 0;
     }
     for i in 0..12 { let f = i as f64 / 12.0 * TAU; m.bar(w.trim, g(f, 0.3, z), g(f, 0.92, z - 0.05), 0.06, 0.1); }
     for r in [0.3, 0.62] { for i in 0..n { m.bar(w.trim, g(i as f64 / n as f64 * TAU, r, z), g((i + 1) as f64 / n as f64 * TAU, r, z), 0.06, 0.1); } }
@@ -771,7 +779,7 @@ fn the_eye(m: &mut Model, h: &Hall, w: &Way, sort: usize, rng: &mut Rng) {
     match sort {
         1 => for (i, r) in [2.6, 1.9, 1.2].iter().enumerate() { hoop(m, *r, 7.0 + 0.9 * i as f64, rng.range(0.03, 0.14), rng.range(0.0, 6.0), w.rib); },
         2 => {}
-        _ => for i in 0..26 { let (f, r) = (i as f64 * 2.4, 0.28 * root(i as f64) + 0.15); let q = h.at(f, r, 5.4 + 0.11 * i as f64 + rng.range(-0.4, 0.4)); m.limb(Mat::DarkMetal, q, p3(q.x, q.y, h.h), 0.006, 0.006, 4); let r = rng.range(0.09, 0.17); m.lathe(w.trim, q.x, q.y, &[(0.02, q.z + 0.16), (r * 0.5, q.z + 0.1), (r, q.z - 0.06), (r * 0.94, q.z - 0.06), (r * 0.42, q.z + 0.09)], 16, 0.0, TAU, 1); orb(m, Mat::Lamp, p3(q.x, q.y, q.z - 0.02), p3(0.05, 0.05, 0.06), 10); },
+        _ => for i in 0..26 { let (f, r) = (i as f64 * 2.4, 0.28 * root(i as f64) + 0.15); let q = h.at(f, r, 5.4 + 0.11 * i as f64 + rng.range(-0.4, 0.4)); m.limb(Mat::DarkMetal, q, p3(q.x, q.y, h.h), 0.006, 0.006, 4); let r = rng.range(0.09, 0.17); m.lathe(w.trim, q.x, q.y, &[(0.02, q.z + 0.16), (r * 0.5, q.z + 0.1), (r, q.z - 0.06), (r * 0.94, q.z - 0.06), (r * 0.42, q.z + 0.09)], 16, 0.0, TAU, 1); orb(m, Mat::Lamp, p3(q.x, q.y, q.z - 0.03), p3(0.075, 0.075, 0.085), 12); },
     }
 }
 /// What carries a gallery.
@@ -813,12 +821,15 @@ fn furnish(m: &mut Model, h: &Hall, w: &Way, sort: usize, q: Plan, rng: &mut Rng
         let v = h.at(q.mid, 0.9, 0.0);
         m.el(Kind::Terrain, "island");
         orb(m, Mat::Moss, p3(v.x, v.y, 0.3), p3(1.3, 1.1, 0.42), 26);
+        let crowd = m.leaves;
+        m.leaves = 5200;
         m.tree(v.x, v.y, 0.6, 6.2, 0, rng);
-        let f0 = q.u0 + 0.12;
-        let r0 = h.r(f0) - 1.6;
-        let mut pts = vec![h.at(f0, r0, q.z2 + 0.2), h.at(f0 - 0.1, r0 - 1.4, q.z2 + 0.02)];
-        let turns = 9;
-        for i in 1..=turns { let e = i as f64 / turns as f64; pts.push(h.at(f0 - 0.1 - e * 8.4, lerp(r0 - 2.0, (q.pit)(0.0) * 0.62, e.powf(0.7)), lerp(q.z2 - 0.3, 0.62, e.powf(0.85)))); }
+        m.leaves = crowd;
+        let f0 = q.u0 + 0.16;
+        let r0 = h.r(f0) - 2.0;
+        let mut pts = vec![h.at(f0, r0 + 0.8, q.z2 + 0.1), h.at(f0, r0 + 0.1, q.z2 + 0.07), h.at(f0 - 0.02, r0 - 0.8, q.z2 - 0.05)];
+        let turns = 12;
+        for i in 1..=turns { let e = i as f64 / turns as f64; pts.push(h.at(f0 + 0.5 - e * 9.0 - 0.35 * (1.0 - e), lerp(r0 - 2.2, (q.pit)(0.0) * 0.6, e.powf(0.8)), lerp(q.z2 - 0.2, 0.42, e.powf(0.9)))); }
         let line = sf::wire(&pts, 16);
         sf::flume(m, &line, 0.62, [Mat::Lagoon, Mat::Coral, Mat::Citrus][rng.below(3)], &|s| (s / 9.0) as i64 % 3 == 1, &|x, y| { let (dx, dy) = ((x - h.c.x) / h.ex, y - h.c.y); let f = angle(dx, -dy); (q.under)(norm(f, h.wd), root(dx * dx + dy * dy)) });
     } else {
@@ -834,7 +845,6 @@ fn furnish(m: &mut Model, h: &Hall, w: &Way, sort: usize, q: Plan, rng: &mut Rng
             p::lived_in(m, 1.2, 1.2, 0.44, rng);
             let k = 2 + rng.below(3); p::candles(m, 0.1, 0.2, 0.44, k, rng);
             for s in [-1.0, 1.0] { at(m, s * r * 0.62, -r * 0.8, 0.0, PI - s * 0.7, |m| p::lounge_chair(m, Mat::Leather, s > 0.0, rng)); at(m, s * r * 0.98, -r * 0.35, 0.0, 0.0, |m| p::side_table(m, rng)); }
-            if rng.chance(0.6) { at(m, -0.4, -r * 0.95, 0.0, 0.7, |m| p::dog(m, rng)); }
         });
     }
     // Lanterns and pots at the foot and the head of the steps.
