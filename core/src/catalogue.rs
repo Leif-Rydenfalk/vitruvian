@@ -829,7 +829,7 @@ fn drawn(spec: &Spec, mend: &Mend) -> Option<Model> {
         "city-quarter" => quarter::build(m, &spec.moves, wide, fl, spec.seed, rng),
         "dark-cathedral" => dread::cathedral(m, &spec.moves, wide, fl, rng),
         "dark-citadel" => dread::citadel(m, &spec.moves, wide, fl, rng),
-        "interior-cave" => cave::build(m, &spec.moves, wide, floors as f64, rng),
+        "interior-cave" => cave::build(m, &spec.moves, wide, fl as f64, rng),
         "dream-city" => dream::build(m, &spec.moves, wide, fl, rng),
         "new-castle" => newcast::build(m, &spec.moves, wide, fl, rng),
         "merged" => crate::blend::build(m, &spec.parts, rng),

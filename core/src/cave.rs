@@ -663,7 +663,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
             let l = along(bow[i], bow[i + 1]);
             m.el(Kind::Window, "tall glass");
             m.block(Mat::Glass, &l, 0.03, l.l - 0.03, -0.012, 0.012, 0.05, c.top + 0.6);
-            m.el(Kind::Frame, "glazing bars");
+            m.el(Kind::Window, "glazing bars");
             m.block(Mat::DarkMetal, &l, -0.03, 0.03, -0.06, 0.06, 0.0, c.top + 0.8);
             for z in [0.03, c.top * 0.36, c.top * 0.72] {
                 m.block(Mat::DarkMetal, &l, 0.0, l.l, -0.04, 0.04, z - 0.03, z + 0.03);
