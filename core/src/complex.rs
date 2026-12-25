@@ -146,7 +146,8 @@ fn outline(rng: &mut Rng) -> Shape {
         let n = if fold > 1 { 1 + rng.below(3) } else { 1 + rng.below(5) };
         let mut last = p2(0.0, 0.0);
         for i in 0..n {
-            let mut s = some_part(rng, if i == 0 { 1.0 } else { rng.range(0.4, 0.9) });
+            let k = if i == 0 { 1.0 } else { rng.range(0.4, 0.9) };
+            let mut s = some_part(rng, k);
             if i > 0 {
                 let t = if fold > 1 { rng.range(0.0, PI / fold as f64) } else { rng.below(12) as f64 * TAU / 12.0 };
                 let d = rng.range(0.6, 1.15);
@@ -162,7 +163,8 @@ fn outline(rng: &mut Rng) -> Shape {
             parts.push(Part { sort: Sort::Ring, a: rng.range(0.9, 1.3), b: rng.range(0.34, 0.5), ..parts[0] });
         }
         if rng.chance(0.3) {
-            let mut c = some_part(rng, rng.range(0.22, 0.36));
+            let k = rng.range(0.22, 0.36);
+            let mut c = some_part(rng, k);
             let t = rng.range(0.0, TAU);
             let d = if fold > 1 || rng.chance(0.4) { 0.0 } else { rng.range(0.3, 1.2) };
             c.at = p2(d * cos(t), d * sin(t));
@@ -1169,7 +1171,8 @@ fn halls(pl: &mut Plan, rng: &mut Rng) {
         let mut parts = vec![some_part(rng, 1.0)];
         parts[0].a = max(parts[0].a, 0.8);
         if rng.chance(0.45) {
-            let mut s = some_part(rng, rng.range(0.4, 0.75));
+            let k = rng.range(0.4, 0.75);
+            let mut s = some_part(rng, k);
             let a = rng.range(0.0, TAU);
             s.at = p2(0.8 * cos(a), 0.8 * sin(a));
             parts.push(s);
