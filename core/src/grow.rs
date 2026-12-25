@@ -84,7 +84,7 @@ static KINS: [Kin; 12] = [
     },
     Kin {
         id: "keep", name: "Castle", look: Look::Medieval, wall: Mat::Stone, foot: Mat::Stone, trim: Mat::Limestone, sash: Mat::Oak,
-        win: (3.4, 0.24, 1.0, 2.5, Top::Pointed, 2, 3), rib: (0.95, 0.85, 1.7), crown: MERLONS,
+        win: (2.9, 0.36, 0.9, 2.6, Top::Pointed, 2, 3), rib: (0.95, 0.85, 1.7), crown: MERLONS,
         low: &["castle kitchen", "buttery", "workshop", "store"], high: &["solar", "library", "hearth room"], great: &["great hall", "chapel"], bed: ("bedchamber", "garderobe", 0.5), worth: 0.55,
     },
     Kin {
@@ -948,6 +948,7 @@ fn raise(m: &mut Model, acts: &Vec<Act>, bays: &Vec<Bay>, core: &Vec<bool>, unit
         // Corridors, bay by bay, for they may bend.
         let mut lane: Vec<(usize, usize)> = vec![(NONE, NONE); n];
         let mut middle: Vec<usize> = vec![NONE; n];
+        let mut stair: Vec<usize> = vec![NONE; n];
         for i in 0..n {
             let b = &bays[i];
             if !b.has(f) {
@@ -997,6 +998,7 @@ fn raise(m: &mut Model, acts: &Vec<Act>, bays: &Vec<Bay>, core: &Vec<bool>, unit
             if core[i] {
                 let s = m.space("exit stair", x0, -h, x0 + SHAFT, h, clear, 0.0, false);
                 m.spaces[s].exit = true;
+                stair[i] = s;
                 way(m, lane[i].0, s, x0 + SHAFT / 2.0, -h, 1.0);
                 let pass = m.space("corridor", x0 + SHAFT + LIFT + 0.1, -h, x1, h, clear, 0.0, false);
                 let xm = (x0 + SHAFT + LIFT + 0.1 + x1) / 2.0;
@@ -1356,7 +1358,7 @@ fn raise(m: &mut Model, acts: &Vec<Act>, bays: &Vec<Bay>, core: &Vec<bool>, unit
                         }
                         if b.mid > 0.0 {
                             line.push((-c, -b.mid / 2.0, lane[i].0));
-                            line.push((-b.mid / 2.0, b.mid / 2.0, if core[i] && !east { NONE } else { middle[i] }));
+                            line.push((-b.mid / 2.0, b.mid / 2.0, if core[i] && !east { stair[i] } else { middle[i] }));
                             line.push((b.mid / 2.0, c, lane[i].1));
                         } else {
                             line.push((-c, c, lane[i].0));
