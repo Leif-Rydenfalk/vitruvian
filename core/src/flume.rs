@@ -3269,3 +3269,149 @@ pub fn beside(m: &mut Model, r: &Ride, real: &Real) -> f64 {
     m.check("slide.beside", worst, 0.15, true);
     worst
 }
+
+// ====================================================================
+//  tests
+// ====================================================================
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn try_one(f: Family, high: f64, seed: u64) -> (Option<Ride>, Tally) {
+        let mut rng = Rng::new(seed);
+        let claim = Claim::new(160.0, -3.0, high + 14.0, 1.0);
+        let ask = Ask {
+            family: f,
+            from: p3(4.0, 0.0, high),
+            head: 0.0,
+            ground: 0.0,
+            room: 110.0,
+            hold: 7.0,
+            walls: None,
+            aim: None,
+            lanes: 0,
+        };
+        let (got, t) = design(&ask, &claim, 11, &mut rng, 60);
+        (got, t)
+    }
+
+    fn words(t: &Tally) -> String {
+        let mut out = String::new();
+        for i in 0..12 {
+            if t.lost[i] > 0 {
+                out.push_str(&format!("{}x {} / ", t.lost[i], why(i)));
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn a_plain_body_flume_is_found() {
+        let (got, t) = try_one(Family::Body, 9.0, 1);
+        assert!(got.is_some(), "no line in {} tries: {}", t.tried, words(&t));
+        let r = got.unwrap();
+        assert!(r.long() > 40.0, "only {} m long", r.long());
+        assert!(r.turned > 3.0, "only {} radians of turn", r.turned);
+    }
+
+    #[test]
+    fn a_body_flume_is_found_from_most_seeds() {
+        let mut found = 0;
+        let mut last = String::new();
+        for s in 1..13u64 {
+            let (got, t) = try_one(Family::Body, 7.0 + (s % 5) as f64, s);
+            if got.is_some() {
+                found += 1;
+            } else {
+                last = words(&t);
+            }
+        }
+        assert!(found >= 10, "only {} of 12 seeds found a line; last: {}", found, last);
+    }
+
+    #[test]
+    fn every_family_is_found_at_a_height_that_suits_it() {
+        let mut bad: Vec<String> = Vec::new();
+        for f in FAMILIES.iter() {
+            let k = kindly(*f);
+            let high = lerp(k.fall.0, k.fall.1, 0.45) + 1.2;
+            let mut any = false;
+            for s in 1..5u64 {
+                if try_one(*f, high, s).0.is_some() {
+                    any = true;
+                    break;
+                }
+            }
+            if !any {
+                let (_, t) = try_one(*f, high, 1);
+                bad.push(format!("{} at {:.0} m: {}", k.id, high, words(&t)));
+            }
+        }
+        assert!(bad.is_empty(), "families with no line: {}", bad.join(" ;; "));
+    }
+
+    #[test]
+    fn a_found_line_keeps_every_limit() {
+        let (got, _) = try_one(Family::Body, 9.0, 3);
+        let r = got.expect("no line");
+        let k = kindly(r.kind);
+        let lim = loosen(&k);
+        assert!(r.heavy.ok && r.light.ok, "a rider fails on a line that was kept");
+        assert!(r.heavy.top <= lim.speed + 1e-6, "{} m/s past the ceiling", r.heavy.top);
+        assert!(r.heavy.peak <= lim.force + 1e-6, "{} g past the limit", r.heavy.peak);
+        // And it does not run into itself.
+        let want = k.stack();
+        let skip = (3.4 * k.envelope() / r.step).floor() as usize + 2;
+        for i in 0..r.at.len() {
+            let mut j = i + skip;
+            while j < r.at.len() {
+                assert!(len(sub(r.at[i], r.at[j])) >= want - 0.6,
+                        "the line comes within {} m of itself", len(sub(r.at[i], r.at[j])));
+                j += 1;
+            }
+        }
+    }
+
+    #[test]
+    fn the_shapes_of_many_seeds_are_not_the_same() {
+        let mut shapes: Vec<(f64, f64, usize, usize)> = Vec::new();
+        for s in 1..17u64 {
+            if let (Some(r), _) = try_one(Family::Body, 9.0, s) {
+                shapes.push((r.turned, r.long(), r.swaps, r.drops));
+            }
+        }
+        assert!(shapes.len() >= 12, "only {} of 16 seeds gave a line", shapes.len());
+        let mut same = 0;
+        for a in 0..shapes.len() {
+            for b in a + 1..shapes.len() {
+                let d = abs(shapes[a].0 - shapes[b].0) / 6.0
+                    + abs(shapes[a].1 - shapes[b].1) / 40.0
+                    + abs(shapes[a].2 as f64 - shapes[b].2 as f64) / 3.0;
+                if d < 0.18 {
+                    same += 1;
+                }
+            }
+        }
+        let pairs = shapes.len() * (shapes.len() - 1) / 2;
+        assert!(same * 6 < pairs, "{} of {} pairs of seeds are the same shape", same, pairs);
+    }
+
+    #[test]
+    fn a_mast_and_its_pad_are_sized_by_the_sums() {
+        // A heavier load needs a fatter mast, and a longer reach a bigger pad.
+        let (small, _) = column_size(20.0, 6.0);
+        let (big, _) = column_size(220.0, 6.0);
+        assert!(big > small, "a heavier load got no fatter a mast");
+        let (tall, _) = column_size(20.0, 16.0);
+        assert!(tall > small, "a taller mast did not grow against buckling");
+        let (near, _) = footing_size(40.0, 20.0);
+        let (far, _) = footing_size(40.0, 160.0);
+        assert!(far > near, "a bigger moment got no bigger a pad");
+        // And the pad it gives really does hold the moment it was given.
+        let (b, deep) = footing_size(60.0, 150.0);
+        let weight = b * b * deep * 24.0;
+        assert!((weight + 60.0) * b * 0.5 >= 150.0 * 1.5 - 1e-6, "the pad it chose turns over");
+        assert!((weight + 60.0) / (b * b) <= 150.0 + 1e-6, "the pad it chose presses the ground too hard");
+    }
+}
