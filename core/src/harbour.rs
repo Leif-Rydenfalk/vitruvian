@@ -1074,6 +1074,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let mut tried = 0;
     for (k, fam) in [flume::Family::Tube, flume::Family::Tube, flume::Family::Body, flume::Family::Body].iter().enumerate() {
         let ask = flume::Ask {
+            land: None,
             family: *fam,
             from,
             head: rng.range(-0.7, 0.7),
