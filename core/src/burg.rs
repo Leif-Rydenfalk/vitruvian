@@ -873,9 +873,19 @@ fn divide(ring: &Vec<V2>, most: f64) -> Vec<V2> {
 
 /// The flanking distance: towers no further apart than this.
 const FLANK: f64 = 45.0;
-/// The widest a timber roof is framed over one clear span. Anything wider
-/// gets an inner support, a ring of roofs round a court, or a leaded walk.
-const SPAN: f64 = 14.0;
+/// The longest piece of oak a tree yields, after squaring. No roof can be
+/// framed over a span its rafters cannot reach in one piece.
+const OAK: f64 = 10.0;
+/// The widest clear span a couple of oak rafters covers at this pitch: two
+/// rafters, each OAK long, meeting at the ridge. A steep roof spans less,
+/// because more of the rafter is spent going up.
+fn roof_span(pitch: f64) -> f64 {
+    2.0 * OAK / root(1.0 + pitch * pitch)
+}
+/// The widest span assumed where the pitch is not yet chosen: the steepest
+/// roof we build, which is the one that spans least. Anything wider gets an
+/// inner support, a ring of roofs round a court, or a leaded walk.
+const SPAN: f64 = 10.0;
 /// The widest a floor of timber joists is laid over one clear span. A room
 /// deeper than this is divided by a spine wall, or carried on an arcade of
 /// piers down its middle, which is what an aisled hall is.
@@ -1325,7 +1335,11 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
         // mural tower climbs by a newel in the middle of its own shaft, and
         // its upper floors are rings of stone round the well.
         let out_stair = keep_t || k > 4.2;
-        let sr = if out_stair { max(1.6, k * 0.3) } else { min(1.35, k * 0.55) };
+        // A spiral stair is built of stone steps, each cantilevered off the
+        // newel, and a step cannot reach far. The usual castle newel is 2.2
+        // to 2.6 m across the outside of the steps, never more.
+        let sr = if out_stair { limit(k * 0.3, 1.15, 1.3) } else { limit(k * 0.55, 0.9, 1.3) };
+        m.check("castle.newel", 2.0 * sr, 2.6, true);
         let well = if out_stair { 0.0 } else { sr + 0.25 };
         // A floor that would span further than its joists reach is halved by
         // a cross wall, which is how every great tower of this size is built.
@@ -1745,7 +1759,10 @@ fn lay_range(
     if storeys > 1 && dist2(last_in.0, last_in.1) > 1.0 && own.1 - own.0 > hh * 0.8 {
         let seat = p2(lerp(last_in.0.x, last_in.1.x, 0.78), lerp(last_in.0.y, last_in.1.y, 0.78));
         let inward = left(way(last_in.0, last_in.1));
-        let r = 2.0;
+        // The turret is the stone shell round a newel 2.4 m across, so its
+        // own outside is that plus a wall each side.
+        let r = 1.62;
+        m.check("castle.newel", 2.0 * (r - 0.42), 2.6, true);
         flights.push(Flight {
             at: step(seat, p2(-inward.x, -inward.y), r - 0.6), r,
             from: own.0, to: own.1, sort: 0, era,
@@ -1935,19 +1952,39 @@ fn doors(cells: &Vec<Cell>, flights: &Vec<Flight>, wards: &Vec<Ward>, hh: f64) -
         // The side of the room away from the curtain is the one on the ward.
         let (a, b) = (c.c[2], c.c[3]);
         let wide = dist2(a, b);
-        if wide < 2.0 {
+        if wide < 2.4 {
             continue;
         }
         let q = mid(a, b);
-        let mut clear = true;
-        for j in 0..n {
-            if j != i && mag(cells[j].level - c.level) < 0.9 && in_quad(&cells[j].c, q) > -0.2 {
-                clear = false;
-            }
-        }
-        if clear {
+        if across(cells, i, 2, hh) == NONE {
             out.push(Link { a: i, b: OUTSIDE, at: q, w: limit(wide - 0.9, 0.9, if c.zone == Zone::Service { 2.4 } else { 1.3 }), open: false });
             got[i] = true;
+        }
+    }
+    // Every wall that divides two rooms, found by the one rule that the
+    // builder also uses, so a door the plan hangs is always an opening the
+    // builder cuts.
+    let mut pairs: Vec<(usize, usize, V2, f64)> = Vec::new();
+    for i in 0..n {
+        for sd in 0..4 {
+            let j = across(cells, i, sd, hh);
+            if j == NONE || j < i {
+                continue;
+            }
+            let mut back = false;
+            for t in 0..4 {
+                if across(cells, j, t, hh) == i {
+                    back = true;
+                }
+            }
+            if !back {
+                continue;
+            }
+            let (a, b) = (cells[i].c[sd], cells[i].c[(sd + 1) % 4]);
+            let l = dist2(a, b);
+            if l > 2.4 {
+                pairs.push((i, j, mid(a, b), l));
+            }
         }
     }
     // A stair joins every room it stands in, on every level it passes. This
@@ -1997,35 +2034,22 @@ fn doors(cells: &Vec<Cell>, flights: &Vec<Flight>, wards: &Vec<Ward>, hh: f64) -
         }
     }
     // Rooms that share a wall with one already reached open into it.
-    for _ in 0..8 {
-        for i in 0..n {
-            if got[i] {
+    for _ in 0..12 {
+        let mut spread = false;
+        for g in pairs.iter() {
+            let (i, j, at, l) = (g.0, g.1, g.2, g.3);
+            if got[i] == got[j] {
                 continue;
             }
-            let mut best = (0.0, NONE, p2(0.0, 0.0));
-            for j in 0..n {
-                if i == j || !got[j] {
-                    continue;
-                }
-                if mag(cells[i].level - cells[j].level) > hh * 0.55 {
-                    continue;
-                }
-                if let Some((q, l)) = touch(&cells[i].c, &cells[j].c) {
-                    if l < 1.6 {
-                        continue;
-                    }
-                    let z = cells[j].zone;
-                    let s = if through(z) { 5.0 } else if z == Zone::Service { 3.0 } else { 1.0 } + min(l, 3.0) * 0.1;
-                    if s > best.0 {
-                        best = (s, j, q);
-                    }
-                }
-            }
-            if best.1 != NONE {
-                got[i] = true;
-                let want = if cells[i].zone == Zone::Private || cells[i].zone == Zone::Wet { 1.0 } else { 1.3 };
-                out.push(Link { a: best.1, b: i, at: best.2, w: limit(best.0 - 0.7, 0.76, want), open: false });
-            }
+            let to = if got[i] { j } else { i };
+            let from = if got[i] { i } else { j };
+            got[to] = true;
+            spread = true;
+            let want = if cells[to].zone == Zone::Private || cells[to].zone == Zone::Wet { 1.0 } else { 1.3 };
+            out.push(Link { a: from, b: to, at: at, w: limit(l - 1.3, 0.9, want), open: false });
+        }
+        if !spread {
+            break;
         }
     }
     // Doors may have reached a stair that nothing reached before, so the
@@ -2044,49 +2068,35 @@ fn doors(cells: &Vec<Cell>, flights: &Vec<Flight>, wards: &Vec<Ward>, hh: f64) -
                 }
             }
         }
-        for i in 0..n {
-            if got[i] {
+        for g in pairs.iter() {
+            let (i, j, at, l) = (g.0, g.1, g.2, g.3);
+            if got[i] == got[j] {
                 continue;
             }
-            let mut best = (0.0, NONE, p2(0.0, 0.0));
-            for j in 0..n {
-                if i == j || !got[j] || mag(cells[i].level - cells[j].level) > hh * 0.55 {
-                    continue;
-                }
-                if let Some((q, l)) = touch(&cells[i].c, &cells[j].c) {
-                    if l > 1.6 && l > best.0 {
-                        best = (l, j, q);
-                    }
-                }
-            }
-            if best.1 != NONE {
-                got[i] = true;
-                again = true;
-                out.push(Link { a: best.1, b: i, at: best.2, w: limit(best.0 - 0.7, 0.76, 1.1), open: false });
-            }
+            let to = if got[i] { j } else { i };
+            let from = if got[i] { i } else { j };
+            got[to] = true;
+            again = true;
+            out.push(Link { a: from, b: to, at: at, w: limit(l - 1.3, 0.9, 1.2), open: false });
         }
         if !again {
             break;
         }
     }
-    // Public rooms that touch are joined all the way through.
-    for i in 0..n {
-        for j in 0..i {
-            if mag(cells[i].level - cells[j].level) > 0.25 {
-                continue;
-            }
-            if !through(cells[i].zone) || !through(cells[j].zone) {
-                continue;
-            }
-            if out.iter().any(|g| (g.a == i && g.b == j) || (g.a == j && g.b == i)) {
-                continue;
-            }
-            if let Some((q, l)) = touch(&cells[i].c, &cells[j].c) {
-                if l > 3.0 {
-                    out.push(Link { a: i, b: j, at: q, w: min(l - 0.5, 2.6), open: true });
-                }
-            }
+    // Public rooms that touch are joined all the way through, by an arch
+    // with no leaf in it.
+    for g in pairs.iter() {
+        let (i, j, at, l) = (g.0, g.1, g.2, g.3);
+        if mag(cells[i].level - cells[j].level) > 0.25 || l < 3.6 {
+            continue;
         }
+        if !through(cells[i].zone) || !through(cells[j].zone) {
+            continue;
+        }
+        if out.iter().any(|h| (h.a == i && h.b == j) || (h.a == j && h.b == i)) {
+            continue;
+        }
+        out.push(Link { a: i, b: j, at: at, w: min(l - 1.6, 2.6), open: true });
     }
     (out, got)
 }
@@ -2734,9 +2744,10 @@ fn tower_roof(m: &mut Model, t: &Tower, roofm: Mat, dress: Mat, crown: usize, se
     // No timber roof is framed over more than one clear span. A tower wider
     // than that carries a ring of roof round an open court instead, which is
     // what a shell keep is.
-    let ring_roof = 2.0 * r > SPAN;
-    let well = if ring_roof { r - SPAN * 0.5 } else { 0.0 };
-    m.check("castle.roof.span", 2.0 * (r - well), SPAN, true);
+    let most = roof_span(pitch);
+    let ring_roof = 2.0 * r > most;
+    let well = if ring_roof { r - most * 0.5 } else { 0.0 };
+    m.check("castle.roof.span", 2.0 * (r - well), most, true);
     m.check("castle.roof.pitch", pitch, 1.73, true);
     match crown {
         5 => {
@@ -2745,7 +2756,7 @@ fn tower_roof(m: &mut Model, t: &Tower, roofm: Mat, dress: Mat, crown: usize, se
             m.el(Kind::Roof, "tiered roof");
             let tiers = 2 + rng.below(3);
             let mut zz = z;
-            let mut rr = min(r, SPAN * 0.5);
+            let mut rr = min(r, most * 0.5);
             for i in 0..tiers {
                 let eave = rr * 1.22;
                 let h = eave * pitch;
@@ -3384,7 +3395,7 @@ fn range_roofs(m: &mut Model, p: &Plan, c: &Coat, hh: f64, rng: &mut Rng) {
             let era = k.era;
             let pitch = pitch_of(era, p.pick[CROWN]);
             let (_, roofm, dress) = stone_of(era, &p.pick);
-            m.check("castle.roof.span", dist2(k.c[0], k.c[3]), SPAN, true);
+            m.check("castle.roof.span", dist2(k.c[0], k.c[3]), roof_span(pitch), true);
             m.check("castle.roof.pitch", pitch, 1.73, true);
             // The ridge runs along the wall, over the middle of the depth.
             let (a, b) = (k.c[0], k.c[1]);
