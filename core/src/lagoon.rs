@@ -913,10 +913,16 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             for q in 0..14 {
                 lost[q] += t.lost[q];
             }
+            if first {
+                stuck.push(format!("FIRST {:?} from {:.0} m: {} tried, {}, {}", kinds[*i], p.z, t.tried, t.losses(), t.miss()));
+            }
             if let Some(r) = got {
                 let b = r.room();
                 let corners = [p2(b[0], b[1]), p2(b[2], b[1]), p2(b[2], b[3]), p2(b[0], b[3])];
                 if r.dock.is_none() && !corners.iter().all(|c| land(*c, 0.0)) {
+                    if first {
+                        stuck.push("FIRST lands badly".to_string());
+                    }
                     lost[2] += 1;
                     continue;
                 }
@@ -950,6 +956,9 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
                         break;
                     }
                 }
+                if first {
+                    stuck.push(format!("FIRST found, held {}", held.is_some()));
+                }
                 let Some(start) = held else {
                     lost[2] += 1;
                     unheld_lines += 1;
@@ -973,15 +982,15 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
                 unheld += q.unheld;
                 // The masts of this one are in the way of the next.
                 for k in masts.list.iter().skip(known) {
-                    claim.pole(k.at, k.dia * 0.5 + 0.02, k.top(), who);
+                    claim.pole(k.at, max(k.dia * 0.5 + 0.02, 0.36), k.top(), who);
                     if let Some(t) = k.twin {
-                        claim.pole(t, k.dia * 0.5 + 0.02, k.top(), who);
+                        claim.pole(t, max(k.dia * 0.5 + 0.02, 0.36), k.top(), who);
                     }
                 }
                 // One that grew to take another arm holds more air than before.
                 for (i, k) in masts.list.iter().take(known).enumerate() {
                     if k.top() > tall[i] + 0.05 {
-                        claim.pole(k.at, k.dia * 0.5 + 0.02, k.top(), who);
+                        claim.pole(k.at, max(k.dia * 0.5 + 0.02, 0.36), k.top(), who);
                     }
                 }
                 tall = masts.list.iter().map(|k| k.top()).collect();

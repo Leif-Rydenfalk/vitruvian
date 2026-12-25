@@ -2450,7 +2450,9 @@ impl Masts {
         }
         let mut z = z0;
         while z < z1 {
-            if !claim.free(p3(at.x, at.y, z), 0.85, who) {
+            // The mast is sized last and may come out 0.7 m thick, so the
+            // room is measured for that and not for the pole it starts as.
+            if !claim.free(p3(at.x, at.y, z), 0.97, who) {
                 return false;
             }
             z += 0.8;
