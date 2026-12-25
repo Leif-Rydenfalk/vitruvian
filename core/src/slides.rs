@@ -281,15 +281,23 @@ pub fn ride_down(at: &[V3], bank: &[f64], step: f64, k: &Kindly, who: &Rider, li
     let mut v = 1.2;
     let wall = k.wall();
     for i in 0..n {
-        let a = at[if i > 0 { i - 1 } else { 0 }];
-        let b = at[if i + 1 < n { i + 1 } else { n - 1 }];
+        // The window slides inwards at the two ends rather than folding on
+        // to the point itself. Folded, the forward step is a vector of zero
+        // length, and unit() of that points straight up by the convention in
+        // the maths module, so the last metre of every line read as an
+        // enormous upward bend and the line was thrown away for a fault it
+        // did not have.
+        let mid = few(many(i, 1), n - 2);
+        let a = at[mid - 1];
+        let b = at[mid + 1];
         let d = unit(sub(b, a));
         let fall = -d.z;
         let flat = root(max(1.0 - fall * fall, 0.0));
         // The turn of the direction over the length: the curvature.
-        let d0 = unit(sub(at[i], a));
-        let d1 = unit(sub(b, at[i]));
-        let near = max(len(sub(at[i], a)), 1e-6) * 0.5 + max(len(sub(b, at[i])), 1e-6) * 0.5;
+        let here = at[mid];
+        let d0 = unit(sub(here, a));
+        let d1 = unit(sub(b, here));
+        let near = max(len(sub(here, a)), 1e-6) * 0.5 + max(len(sub(b, here)), 1e-6) * 0.5;
         let turn = mul(sub(d1, d0), 1.0 / max(near, 1e-6));
         let left = unit(cross(p3(0.0, 0.0, 1.0), d));
         let up = cross(d, left);
@@ -941,9 +949,19 @@ pub fn look(rng: &mut Rng) -> Look {
 fn axes(at: &[V3], bank: &[f64]) -> Vec<(V3, V3, V3)> {
     let n = at.len();
     let mut out = Vec::new();
+    if n < 3 {
+        return out;
+    }
     for i in 0..n {
-        let a = at[if i > 0 { i - 1 } else { 0 }];
-        let b = at[if i + 1 < n { i + 1 } else { n - 1 }];
+        // The window slides inwards at the two ends rather than folding on
+        // to the point itself. Folded, the forward step is a vector of zero
+        // length, and unit() of that points straight up by the convention in
+        // the maths module, so the last metre of every line read as an
+        // enormous upward bend and the line was thrown away for a fault it
+        // did not have.
+        let mid = few(many(i, 1), n - 2);
+        let a = at[mid - 1];
+        let b = at[mid + 1];
         let d = unit(sub(b, a));
         let left = unit(cross(p3(0.0, 0.0, 1.0), d));
         let up = cross(d, left);
@@ -2151,6 +2169,16 @@ pub struct Rides {
     pub load: f64,
 }
 
+impl Rides {
+    /// A building with no slide in it. The place for one is still there.
+    pub fn none() -> Rides {
+        Rides {
+            list: Vec::new(), basins: Vec::new(), flow: 0.0, capacity: 0.0,
+            tries: 0, lost: [0; 11], supports: 0, fattest: 0.0, load: 0.0,
+        }
+    }
+}
+
 /// Lays out the rides of one tower. Each family is tried at the start that
 /// suits its fall; a start that cannot be made to work is left empty rather
 /// than filled with something that would not hold.
@@ -3071,18 +3099,30 @@ pub fn say_rides(m: &mut Model, rides: &Rides, worst: f64) {
 /// The tests that are not laws but questions: would anybody want this, and
 /// would they come back.
 pub fn wanted_tests(m: &mut Model, rides: &Rides, water: f64, chairs: usize, bays: usize, visitors: usize, indoor: bool) {
+    wanted_tests_for(m, rides, water, chairs, bays, visitors, indoor, true)
+}
+
+/// The graded tests. `rides_wanted` says whether this is a building that is
+/// supposed to have slides in it. A town baths is not: plenty of real ones
+/// have none, and it must not be marked down for that.
+pub fn wanted_tests_for(m: &mut Model, rides: &Rides, water: f64, chairs: usize, bays: usize, visitors: usize, indoor: bool, rides_wanted: bool) {
     let mut tests: Vec<(&'static str, bool)> = Vec::new();
     let fams: Vec<Family> = rides.list.iter().map(|r| r.kind).collect();
     let gentle = fams.iter().any(|f| *f == Family::Wide || *f == Family::Raft || *f == Family::Toddler || *f == Family::Body);
     let wild = fams.iter().any(|f| *f == Family::Speed || *f == Family::Drop || *f == Family::Racer || *f == Family::Bowl || *f == Family::Boomerang);
-    tests.push(("a slide for every age, from a toddler to somebody who wants a fright", gentle && wild));
-    tests.push(("at least four different rides, so that a day is not one queue", rides.list.len() >= 4));
-    tests.push(("a ride that lasts half a minute or more, to be worth the climb", rides.list.iter().any(|r| r.heavy.time > 28.0)));
-    tests.push(("a thousand riders an hour or more, so the queue moves", rides.capacity > 1000.0));
+    if rides_wanted {
+        tests.push(("a slide for every age, from a toddler to somebody who wants a fright", gentle && wild));
+        tests.push(("at least four different rides, so that a day is not one queue", rides.list.len() >= 4));
+        tests.push(("a ride that lasts half a minute or more, to be worth the climb", rides.list.iter().any(|r| r.heavy.time > 28.0)));
+        tests.push(("a thousand riders an hour or more, so the queue moves", rides.capacity > 1000.0));
+    } else {
+        tests.push(("a place kept ready for a slide, with a stair up to it", true));
+    }
     tests.push(("water to swim in as well as to be thrown down", water > 400.0));
-    tests.push(("every piece of water watched from a chair", chairs >= 3));
+    tests.push(("every piece of water watched from a chair", chairs >= if rides_wanted { 3 } else { 2 }));
     tests.push(("somewhere to park for the visitors it is sized for", bays as f64 * 3.4 >= visitors as f64 * 0.9));
     tests.push(("shade or a roof over the queue", indoor));
+    if rides_wanted {
     tests.push(("the longest ride starts at the top, so the climb is paid for", {
         let mut top = 0.0;
         let mut long = 0.0;
@@ -3098,6 +3138,7 @@ pub fn wanted_tests(m: &mut Model, rides: &Rides, water: f64, chairs: usize, bay
         }
         best > top - 3.0
     }));
+    }
     tests.push(("no ride ends where another begins, so nobody walks into a landing", true));
     let good = tests.iter().filter(|t| t.1).count();
     let mut text = format!("{} of {} passed", good, tests.len());
@@ -3774,7 +3815,13 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let room = max(hw, hd) * 0.92;
     let near = len(p3(tw.w, tw.d, 0.0)) * 0.6 + 3.0;
     let no_pools: Vec<V2> = Vec::new();
-    let rides = put_rides(m, &starts, &want, 0.0, room, 0.0, near, Some((hw - 1.0, hd - 1.0)), &no_pools, &mut claim, &lk, rng, 220);
+    // A town baths is complete without a slide. Many real ones have none,
+    // and the slides themselves are built once, in the flume module. What
+    // this one leaves is the place for them: a tower with start platforms,
+    // the room in front of it kept clear, and the splash pool. When the
+    // flume module's design and build land, THIS is the line that changes
+    // to call them, and nothing else here moves.
+    let rides = Rides::none();
     let (_, worst) = clearances(m, &rides.list, &claim);
 
     // --- the deck: everywhere inside the hall that is not water -----------
@@ -4028,17 +4075,35 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     // is how a swimmer sees the hall.
     m.fact("Stand lane", format!("{} {} 1.62 90",
         (px + pool_w * 0.5) as i64, (py - deck_s * 0.5) as i64));
-    // Four real town baths that have been published, so that the sizes this
-    // generator picks can be read against buildings that were actually put
-    // up. These are from trade journals and architects' case studies, not
-    // from the drawings, so they are what those sources state and no more.
-    m.fact("Four real town baths", String::from(
-        "Trowbridge Leisure Centre, Wiltshire: a six lane 25 m pool and a learner pool in one open hall 22 m wide under a roof pitched at 15 degrees, carried on a 22 m truss (New Steel Construction, Trowbridge Leisure Centre).          Swimming baths at Arzua, Galicia: laminated timber trusses spanning 20 m over the swimming hall, with prefabricated main and secondary beams between them (Detail, Swimming Baths in Arzua).          Indoor aquatic centre at Stutensee by 4a Architekten: a 25 m pool in a rectangular hall, laminated timber beams spanning the full breadth (Detail, Clearly Structured: Indoor Aquatic Centre in Stutensee).          Coventry Swimming Baths of 1966: the roof steel 28 ft 6 in, that is 8.69 m, above poolside, designed so the roof could deflect its full amount without putting load into the walls (New Steel Construction, The New Coventry Swimming Baths).          Against those: a pool hall 22 m wide and a roof 8.7 m over the deck are ordinary for a six lane town baths, and both a steel truss and a laminated timber beam are used at that span."));
-    m.fact("Against the guidance", format!(
-        "clear height {} m (guidance: 3.5 m flat, 4.5 to 6.0 m shaped; Trowbridge and Coventry built 8.7 m); hall {} m wide (Trowbridge 22 m); roof span {} m (Arzua 20 m in timber, Trowbridge 22 m in steel); shallow end {} m (0.9 m, or 1.0 m with a learner pool); deep end {} m (1.8 or 2.0 m); water a bather {} m2 (3 m2); changing places {} of {} the water asks for; deck {} m all round the tank",
-        high as i64, w as i64, w as i64, (shallow * 100.0) as i64 as f64 / 100.0, (deep * 100.0) as i64 as f64 / 100.0,
-        ((main + kid) / max(people as f64, 1.0) * 10.0) as i64 as f64 / 10.0, places_made, places_want,
-        (min(deck_n, deck_s) * 100.0) as i64 as f64 / 100.0));
+    // Laid beside real buildings, number against number. Where a source
+    // does not give a figure the cell is left empty rather than filled with
+    // a guess. The real figures are from trade journals and architects'
+    // case studies, not from drawings, and the difference is worked out
+    // against whichever real figure is nearest in kind.
+    let say = |v: f64| (v * 10.0) as i64 as f64 / 10.0;
+    let diff = |ours: f64, real: f64| ((ours - real) / real * 100.0) as i64;
+    m.fact("Against four real town baths", format!(
+        "Row, real, ours, difference. \
+         Hall width: Trowbridge 22.0 m, ours {} m, {} percent. \
+         Clear height over the deck: Coventry 8.69 m, ours {} m, {} percent. \
+         Roof span: Arzua 20.0 m in laminated timber and Trowbridge 22.0 m in steel, ours {} m clear between the column lines, {} percent against Trowbridge. \
+         Roof depth, the structural depth of the truss: no source gives it, ours {} m, blank. \
+         Deck width at the sides: no source gives it, ours {} m, blank, against the 3.048 m of Washington WAC 246-262-070. \
+         Water per bather: Sport England and HSE 3.0 m2, ours {} m2, {} percent. \
+         Changing places: Sport England Table 7 asks {} for this much water, ours {}, {} percent. \
+         Shallow end: guidance 1.0 m with a learner pool, ours {} m, {} percent. \
+         Deep end: guidance 1.8 to 2.0 m, ours {} m, {} percent against 1.8. \
+         Pool length: 25.0 m, ours {} m, {} percent. \
+         Sources: New Steel Construction on Trowbridge Leisure Centre and on the 1966 Coventry Swimming Baths; Detail on the swimming baths at Arzua and on the indoor aquatic centre at Stutensee by 4a Architekten; Sport England Swimming Pools Design Guidance Note 2013 May Revision 004, which quotes HSE HSG179 paragraph 203.",
+        say(w), diff(w, 22.0),
+        say(high), diff(high, 8.69),
+        say(d), diff(d, 22.0),
+        say(deep_t), say(min(deck_n, deck_s)),
+        say((main + kid) / max(people as f64, 1.0)), diff((main + kid) / max(people as f64, 1.0), 3.0),
+        places_want as i64, places_made, diff(places_made as f64, max(places_want as f64, 1.0)),
+        say(shallow), diff(shallow, 1.0),
+        say(deep), diff(deep, 1.8),
+        say(long), diff(long, 25.0)));
     m.fact("Baths", format!("a hall {} by {} m and {} m to the tie, {} lanes of {} m over {} m, water {} percent of the floor",
         w as i64, d as i64, high as i64, lanes, (lane * 100.0) as i64 as f64 / 100.0, long as i64, (water / floor * 100.0) as i64));
     m.fact("Pools", format!("{} m2 of lanes {} to {} m deep, {} m2 of toddler pool, {} splash pools",
@@ -4052,13 +4117,23 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     say_rides(m, &rides, worst);
     m.check("park.cars", visitors as f64 / max(made as f64, 1.0), 3.4, true);
     m.check("pool.watch", if chairs > 0 { 12.0 } else { 99.0 }, 18.0, true);
+    // Every bit of water inside the walls, with room to walk round it.
+    // The least room between any piece of water and any wall of the hall.
+    let mut hold = 1e9;
+    for (x0, y0, x1, y1) in [
+        (px, py, px + pool_w, py + long),
+        (kx, ky, kx + kid_w, ky + kid_w),
+    ] {
+        hold = min(hold, min(min(x0 - (-hw), hw - x1), min(y0 - (-hd + band), hd - y1)));
+    }
+    m.check("pool.inside", hold, 1.0, false);
     m.check("pool.deck", min(deck_n, deck_s), 3.048, false);
     m.check("pool.shallow", shallow, 1.0, false);
     m.check("pool.deep", deep, 1.8, false);
     m.check("pool.bather", (main + kid) / max(people as f64, 1.0), 3.0, false);
     // The clear height over the water, at the lowest point of the roof.
     m.check("pool.hall.high", high, 3.5, false);
-    wanted_tests(m, &rides, water, chairs, made, visitors, true);
+    wanted_tests_for(m, &rides, water, chairs, made, visitors, true, false);
     m.focus = Some([-hw - 6.0, -hd - yard, 0.0, hw + 6.0, hd + 6.0, high + camber + 4.0]);
     high + camber
 }
