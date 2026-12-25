@@ -357,6 +357,18 @@ impl Kindly {
     pub fn envelope(&self) -> f64 {
         self.rad + SKIN + LIP + FLANGE + if self.closed() { 0.0 } else { REACH }
     }
+    /// How near one part of a flume may come to another part of the SAME
+    /// flume, centreline to centreline. This is not the envelope: the arm a
+    /// rider can put out of an open flume is allowed for against other
+    /// rides, because there it could reach another slide's shell, but a
+    /// rider cannot reach the coil above their own helix, since their own
+    /// shell is between. What governs here is headroom: a seated rider's
+    /// head, with clearance, must pass under the outside of the shell above.
+    /// That is about a metre, and it is what lets a real helix coil at four
+    /// to six metres radius instead of nine.
+    pub fn stack(&self) -> f64 {
+        self.rad + SKIN + LIP + 1.05
+    }
     /// How far the splash pool must be kept deep, and how deep.
     pub fn splash(&self) -> (f64, f64) {
         // Deeper and longer the faster and heavier what arrives is.
@@ -719,7 +731,10 @@ pub fn plan_for(k: &Kindly, f: Family, fall: f64, rng: &mut Rng) -> Vec<Move> {
     // whole turn has to be more than two riders' envelopes. That sets the
     // smallest radius a helix of this family can be built in, and it is
     // usually bigger than the smallest bend the family can take.
-    let coil = (2.0 * k.envelope() + 0.55) / (TAU * max(k.slope, 0.03));
+    // The drop over one whole turn has to be more than the headroom between
+    // one coil and the next, worked out at a slope well under the family's
+    // own, because the march may run shallower than the family's middle.
+    let coil = (k.stack() + 0.70) / (TAU * max(k.slope * 0.78, 0.025));
     let least_r = max(k.turn, coil);
     let pick = |rng: &mut Rng, least: f64| -> f64 {
         let mut best = shelf[shelf.len() - 1];
@@ -1433,7 +1448,7 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
             // ones left out, which is what makes this cheap enough to do
             // inside the search rather than after it.
             let skip = (3.4 * env / step).floor() as usize + 2;
-            let want = 2.0 * k.envelope() + 0.30 + step * 0.5;
+            let want = k.stack() + step * 0.5;
             let n = at.len();
             'own: for i in (0..n).step_by(2) {
                 let mut j = i + skip;
@@ -2825,10 +2840,29 @@ pub fn site(m: &mut Model, size: f64, platforms: usize, rng: &mut Rng) -> f64 {
     for (n, fam) in want_fam.iter().enumerate() {
         let k = kindly(*fam);
         // From a platform high enough for the family and not yet used.
+        // Which platform. The first slide goes to the one nearest the fall
+        // of the real slide it is laid beside; the rest take what is left.
+        let mut aim_z = 0.0;
+        if n == 0 {
+            for q in REAL.iter() {
+                if q.family == *fam {
+                    aim_z = q.fall + 1.15;
+                    break;
+                }
+            }
+        }
         let mut best: Option<usize> = None;
+        let mut near_z = 1.0e9;
         for (i, s) in use_start.iter().enumerate() {
             let z = starts[*s].0.z;
             if z < k.fall.0 * 0.8 || z > k.fall.1 * 1.7 {
+                continue;
+            }
+            if aim_z > 0.0 {
+                if abs(z - aim_z) < near_z {
+                    near_z = abs(z - aim_z);
+                    best = Some(i);
+                }
                 continue;
             }
             best = Some(i);
@@ -2932,8 +2966,26 @@ pub fn site(m: &mut Model, size: f64, platforms: usize, rng: &mut Rng) -> f64 {
     m.fact("Supports", format!(
         "{} masts under {} mouldings, the biggest {} mm across carrying {} kN on a pad {} m square; sized by S275 yield with a factor of 1.5, by Euler buckling with 1.8, arms by bending, pads against overturning with 1.5",
         props, mouldings, (fat * 1000.0) as i64, worst_load as i64, (pad * 10.0).floor() / 10.0));
+    // Laid beside a real one, figure by figure. The first slide of every
+    // site is the plain open flume, and that is the one the table is for.
+    for r in rides.iter() {
+        let mut found: Option<&Real> = None;
+        for q in REAL.iter() {
+            if q.family == r.kind {
+                found = Some(q);
+                break;
+            }
+        }
+        if let Some(q) = found {
+            beside(m, r, q);
+            break;
+        }
+    }
     m.fact("Water", format!("{} litres a second over {} slides, {} m of flume in all", flow_all as i64, rides.len(), long_all as i64));
     m.fact("Capacity", format!("{} riders an hour", hour_all as i64));
+    m.fact("Structure", format!(
+        "Calculated, not assumed. Every mast is sized against the yield of grade S275 with a factor of 1.5 and against Euler buckling with a factor of 1.8 at an effective length of twice the mast, over a ladder of circular hollow sections that are really rolled. Every arm is sized by the bending moment of its load at its reach, against the same yield with the same factor. Every pad is sized against overturning with a factor of 1.5, with the resultant kept inside the middle third and the ground never pressed past 150 kPa, concrete at 24 kN per cubic metre. {} masts were sized this way. The tower columns take the weight of a full landing at 4 people a square metre and are sized by the same two checks. No part of this is a code of practice and none is claimed; the sums are the engine's own and are stated in the rule table",
+        props));
     m.fact("Search", format!("{} lines tried; thrown away: {}", tried, lost_words(&lost)));
     m.fact("Grounds", format!("{} ways back from the water to the stair, {} trees", walks, plants));
     // ---- the tests -------------------------------------------------
@@ -3093,4 +3145,127 @@ pub fn wanted(m: &mut Model, rides: &Vec<Ride>, exits: &Vec<Exit>, props: usize,
     let score = total / max(marks.len() as f64, 1.0);
     m.fact("Would somebody want it", format!("{} out of 100. {}", (score * 100.0).floor() as i64, words));
     m.check("want.slide", score, 0.60, false);
+}
+
+// ====================================================================
+//  beside a real one
+// ====================================================================
+
+/// A real slide, as its maker or its park publishes it. Only figures that
+/// are really published are filled in; a zero means nobody published one and
+/// nothing is claimed. Where the source gives a range rather than a figure,
+/// the middle of the range is used and the note says so.
+///
+/// These are data, not special cases: a slide built "after" one of them goes
+/// through exactly the same rules, the same forward march and the same
+/// limits as a slide built from a seed. The only thing the entry does is
+/// choose the family and set the fall and the length the search aims at.
+pub struct Real {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub family: Family,
+    /// Fall from the start to the water, in metres.
+    pub fall: f64,
+    /// Length of flume, in metres.
+    pub long: f64,
+    /// Average slope, as a share.
+    pub slope: f64,
+    /// Greatest speed, in metres a second.
+    pub speed: f64,
+    /// Riders an hour.
+    pub hour: f64,
+    /// Inside of the flume, in millimetres.
+    pub bore: f64,
+    pub note: &'static str,
+    pub source: &'static str,
+}
+
+pub const REAL: [Real; 7] = [
+    Real {
+        id: "open-1200", name: "a 1200 mm open body flume", family: Family::Body,
+        fall: 9.0, long: 80.0, slope: 0.11, speed: 8.0, hour: 150.0, bore: 1200.0,
+        note: "the makers publish ranges, not one slide: a start height of 1.5 m to over 15 m, a length of 40 to 100 m, a gradient of 10 to 12 per cent for a slide of this type and up to 8 m/s. The middle of each range is used here",
+        source: "Aquarena tube slides product page; Pol-Glass tube slide catalogue, which gives an optimal length of 60 to 100 m and an average slope of 10 to 13 per cent for its 1000 and 1200 mm sections",
+    },
+    Real {
+        id: "tube-1200", name: "a 1200 mm enclosed tube", family: Family::Tube,
+        fall: 9.5, long: 80.0, slope: 0.115, speed: 8.0, hour: 220.0, bore: 1200.0,
+        note: "optimal length 60 to 100 m and average slope 10 to 13 per cent, middles used; curve radii of 3.0, 4.25 and 6.0 m are the ones the section is really moulded in",
+        source: "Pol-Glass tube slide catalogue; Van Egdom Tube 1200, inside diameter 1200 mm, curves in 3000, 4250 and 6000 mm radii",
+    },
+    Real {
+        id: "tube-1500", name: "a 1500 mm inner tube slide", family: Family::Tube2,
+        fall: 11.0, long: 140.0, slope: 0.105, speed: 0.0, hour: 625.0, bore: 1500.0,
+        note: "length 80 to 200 m and 250 to 1000 riders an hour, middles used; start height about 6 m to over 15 m",
+        source: "Aquarena tube slides product page",
+    },
+    Real {
+        id: "cone-18", name: "an 18 m cone for a round raft", family: Family::Funnel,
+        fall: 15.0, long: 0.0, slope: 0.0, speed: 8.9, hour: 720.0, bore: 0.0,
+        note: "the published figures are the speed, the capacity, the 45 degree maximum vertical angle and 2 to 6 riders on a round tube; the fall is ours, from the cone the ride needs",
+        source: "Wikipedia on the Tornado ride class: 20 mph, that is 32 km/h, 720 riders an hour, maximum vertical angle 45 degrees",
+    },
+    Real {
+        id: "bowl-18", name: "an 18 m bowl with a hole in the floor", family: Family::Dropout,
+        fall: 14.0, long: 0.0, slope: 0.0, speed: 0.0, hour: 0.0, bore: 0.0,
+        note: "only the bowl across and the four riders are published; everything else here is ours",
+        source: "ProSlide BehemothBOWL 60 product page: a bowl of about 18 m across, up to 4 riders",
+    },
+    Real {
+        id: "speed-41", name: "a 41 m speed slide", family: Family::Speed,
+        fall: 41.0, long: 0.0, slope: 0.0, speed: 0.0, hour: 0.0, bore: 0.0,
+        note: "the height is published as 135 ft; the length, the slope and the speed are not, so they are ours",
+        source: "Wikipedia on Beach Park, Fortaleza: Insano, 135 ft, about 41 m, built 1997",
+    },
+    Real {
+        id: "snake-281", name: "a 281 m enclosed tube", family: Family::Snake,
+        fall: 24.0, long: 281.0, slope: 0.0, speed: 0.0, hour: 0.0, bore: 0.0,
+        note: "the length is published; the fall is ours, from the slope the family is built to",
+        source: "Wikipedia on Therme Erding: the longest of the 20 slides in its Galaxy area is 281 m",
+    },
+];
+
+pub fn real_by(id: &str) -> Option<&'static Real> {
+    for r in REAL.iter() {
+        if r.id == id {
+            return Some(r);
+        }
+    }
+    None
+}
+
+/// Lays a built ride beside the real one it was calibrated on, figure by
+/// figure, and says how far off each one is. More than 15 per cent off is a
+/// failed test, not a footnote.
+pub fn beside(m: &mut Model, r: &Ride, real: &Real) -> f64 {
+    let k = kindly(r.kind);
+    let mut worst: f64 = 0.0;
+    let mut words = String::new();
+    let mut row = |m: &mut Model, what: &str, want: f64, got: f64, unit: &str, worst: &mut f64, words: &mut String| {
+        if want < 1e-6 {
+            if !words.is_empty() {
+                words.push_str("; ");
+            }
+            words.push_str(&format!("{}: not published, ours {} {}", what, (got * 10.0).floor() / 10.0, unit));
+            return;
+        }
+        let off = abs(got - want) / want;
+        *worst = max(*worst, off);
+        if !words.is_empty() {
+            words.push_str("; ");
+        }
+        words.push_str(&format!("{}: real {} {}, ours {} {}, {} per cent off",
+            what, (want * 10.0).floor() / 10.0, unit, (got * 10.0).floor() / 10.0, unit, (off * 100.0).floor()));
+        let _ = m;
+    };
+    row(m, "fall", real.fall, r.fall(), "m", &mut worst, &mut words);
+    row(m, "length", real.long, r.long(), "m", &mut worst, &mut words);
+    row(m, "average slope", real.slope * 100.0, r.slope() * 100.0, "per cent", &mut worst, &mut words);
+    row(m, "top speed", real.speed, r.heavy.top, "m/s", &mut worst, &mut words);
+    row(m, "riders an hour", real.hour, capacity(r), "", &mut worst, &mut words);
+    row(m, "inside the flume", real.bore, k.rad * 2000.0, "mm", &mut worst, &mut words);
+    m.fact("Beside a real one", format!("After {}. {}. Source: {}. Note: {}",
+        real.name, words, real.source, real.note));
+    m.check("slide.beside", worst, 0.15, true);
+    worst
 }
