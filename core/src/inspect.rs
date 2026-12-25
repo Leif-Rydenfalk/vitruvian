@@ -1059,7 +1059,7 @@ struct Face {
 
 /// How much two level triangles cover of each other, by cutting the first
 /// along the three sides of the second.
-fn shared(a: &[V2; 3], b: &[V2; 3]) -> f64 {
+fn covered(a: &[V2; 3], b: &[V2; 3]) -> f64 {
     let turn = |p: V2, q: V2, r: V2| (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
     let way = if turn(b[0], b[1], b[2]) < 0.0 { -1.0 } else { 1.0 };
     let mut left: Vec<V2> = a.to_vec();
@@ -2424,7 +2424,7 @@ fn flicker(m: &Model, ls: &Vec<Lump>, p: &mut Pad) {
             // The boxes round two slanting faces may cross where the faces do
             // not, so what counts is what the triangles themselves share. Half
             // a square metre of a triangle is a whole one of the pair.
-            let over = if dx > 0.5 && dy > 0.5 && dx * dy > 1.0 { shared(&faces[i].tri, &faces[j].tri) } else { 0.0 };
+            let over = if dx > 0.5 && dy > 0.5 && dx * dy > 1.0 { covered(&faces[i].tri, &faces[j].tri) } else { 0.0 };
             if over > 0.5 {
                 let cx = (max(faces[i].lo.x, faces[j].lo.x) + min(faces[i].hi.x, faces[j].hi.x)) / 2.0;
                 let cy = (max(faces[i].lo.y, faces[j].lo.y) + min(faces[i].hi.y, faces[j].hi.y)) / 2.0;
