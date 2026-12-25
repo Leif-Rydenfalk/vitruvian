@@ -3355,6 +3355,11 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
             by_wall!(m, room, z, 0.9, 0.5, 0.5, true, Side::Corner, vanity(m, 0.9, f, rng));
         }
         "canteen" | "refectory" | "dining hall" | "mess" | "great hall" => {
+            // A hall of a lord is warmed by a hearth before its tables are laid.
+            let lord = name == "great hall" && olden(look);
+            if lord {
+                by_wall!(m, room, z, 2.6, 0.9, 1.2, true, Side::Middle, fireplace(m, f, Look::Medieval, h, rich, rng));
+            }
             let along_x = rw >= rd;
             let run = min(if along_x { rw } else { rd } - 1.8, 7.0);
             let n = max(1.0, ((if along_x { rd } else { rw } - 1.4) / 2.6).floor()) as usize;
@@ -3375,18 +3380,25 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
                 dining(m, run, 0.88, f, if olden(look) { Look::Medieval } else { look }, i == 0, rng);
                 m.frame = fr;
             }
-            by_wall!(m, room, z, 2.4, 0.7, 1.0, true, Side::Corner, {
-                m.el(Kind::Furniture, "serving counter");
-                m.cube(f.accent, 0.0, 0.1, 0.0, 2.4, 0.66, 0.88);
-                m.cube(Mat::Chrome, -0.03, 0.06, 0.88, 2.43, 0.7, 0.93);
-                m.cube(Mat::Chrome, 0.0, 0.02, 0.93, 2.4, 0.06, 1.0);
-                for i in 0..4 {
-                    let x = 2.4 * (i as f64 + 0.5) / 4.0;
-                    m.cube(Mat::Steel, x - 0.24, 0.18, 0.9, x + 0.24, 0.56, 0.94);
-                    decor::food(m, x, 0.37, 0.94, rng);
+            if lord {
+                by_wall!(m, room, z, 1.6, 0.54, 0.5, true, Side::Corner, dresser(m, 1.6, min(h - 0.3, 2.2), f, rng));
+                for _ in 0..2 {
+                    by_wall!(m, room, z, 0.74, 0.74, 0.3, false, Side::Corner, barrel(m, 0.37, 0.37, 0.32, 0.88));
                 }
-                m.cube(Mat::Lamp, 0.1, 0.1, 1.42, 2.3, 0.6, 1.46);
-            });
+            } else {
+                by_wall!(m, room, z, 2.4, 0.7, 1.0, true, Side::Corner, {
+                    m.el(Kind::Furniture, "serving counter");
+                    m.cube(f.accent, 0.0, 0.1, 0.0, 2.4, 0.66, 0.88);
+                    m.cube(Mat::Chrome, -0.03, 0.06, 0.88, 2.43, 0.7, 0.93);
+                    m.cube(Mat::Chrome, 0.0, 0.02, 0.93, 2.4, 0.06, 1.0);
+                    for i in 0..4 {
+                        let x = 2.4 * (i as f64 + 0.5) / 4.0;
+                        m.cube(Mat::Steel, x - 0.24, 0.18, 0.9, x + 0.24, 0.56, 0.94);
+                        decor::food(m, x, 0.37, 0.94, rng);
+                    }
+                    m.cube(Mat::Lamp, 0.1, 0.1, 1.42, 2.3, 0.6, 1.46);
+                });
+            }
         }
         "assembly hall" | "chapter house" | "church" | "auditorium" | "quiet room" => {
             // Rows of seats or stalls facing a platform at the far end.

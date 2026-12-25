@@ -1201,17 +1201,18 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
         wards.push(Ward { ring: divide(&ring, FLANK), level, era, high: max(6.0, high), t: t_ });
     }
     // The outermost ward is the first in the list. On ground of its own the
-    // list is turned round, so the innermost comes first there: every plan
-    // then breaks the law below. Kept, because all designs so far were drawn
-    // that way.
+    // list is turned round, so the innermost comes first there. Kept, because
+    // all designs so far were drawn that way.
     if ask.found.is_none() {
         wards.reverse();
     }
-    // Law: each ward lies inside the one outside it, with room to move.
+    // Law: each ward lies inside the one outside it, with room to move. The
+    // list runs outwards where it was turned round, and inwards where not.
     for k in 1..wards.len() {
+        let (small, large) = if ask.found.is_none() { (k - 1, k) } else { (k, k - 1) };
         let mut worst = 1.0e9;
-        for p in wards[k].ring.iter() {
-            worst = min(worst, inside(&wards[k - 1].ring, *p));
+        for p in wards[small].ring.iter() {
+            worst = min(worst, inside(&wards[large].ring, *p));
         }
         if worst < CLEAR {
             lost[0] += 1;
@@ -3624,7 +3625,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
             }
             // The side that faces the curtain, or open air.
             if side == 0 && k.mural {
-                glass[i] += mural_face(m, p, k, a, b, dress, grand, &opens);
+                glass[i] += mural_face(m, p, k, a, b, wall, dress, grand, &opens);
             } else {
                 glass[i] += inner_face(m, p, k, a, b, wall, dress, grand, &opens, full);
             }
@@ -3722,57 +3723,96 @@ fn vault(m: &mut Model, c: &[V2; 4], z: f64, rise: f64, mat: Mat) {
     m.grid(mat, &g, false, 1);
     let _ = l;
 }
-
-/// The face of a room against the curtain: a deep embrasure with a window
-/// seat, or an arrow loop.
-fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, dress: Mat, grand: bool, opens: &Vec<Open>) -> f64 {
+/// The face of a room on its outer side. In a tower it is a wall of its own,
+/// and every window stands at the end of an embrasure, a splayed recess with a
+/// stone seat, as deep as the masonry there. In a range the curtain is that
+/// wall, and the window is framed on its face, over a stone bench.
+fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress: Mat, grand: bool, opens: &Vec<Open>) -> f64 {
     let l = along(a, b);
     let fc = face_of(k.era, k.storey, 3, grand, true);
     let mut glass = 0.0;
-    m.el(Kind::Window, if fc.loop_ { "arrow loop" } else { "window" });
     m.line(0, a, b, 0.3);
-    if l.l < fc.wide + 1.4 {
-        return glass;
+    // How much masonry lies between this face and the skin of the tower.
+    let deep = if k.part < 100 && k.part < p.towers.len() {
+        let t = &p.towers[k.part];
+        let skin = if t.sides > 4 { t.r * cos(PI / t.sides as f64) } else { t.r };
+        min(skin - dist2(mid(a, b), t.at) - 0.3, 2.4)
+    } else {
+        0.0
+    };
+    let recess = deep > 0.5;
+    let wide = if recess { if fc.loop_ { 1.2 } else { fc.wide + 0.9 } } else { fc.wide + 0.3 };
+    let top = min(fc.sill + fc.head, k.clear - 0.35);
+    let mut at: Vec<f64> = Vec::new();
+    if l.l > wide + 0.6 && top > fc.sill + 0.5 {
+        let n = max(1.0, (l.l / max(fc.bay, wide + 0.6)).floor()) as usize;
+        for i in 0..n {
+            let u = (i as f64 + 0.5) * l.l / n as f64;
+            if opens.iter().any(|o| mag(o.u - u) < o.w / 2.0 + wide / 2.0 + 0.3) {
+                continue;
+            }
+            at.push(u);
+        }
     }
-    let n = max(1.0, (l.l / fc.bay).floor()) as usize;
-    for i in 0..n {
-        let u = (i as f64 + 0.5) * l.l / n as f64;
-        if opens.iter().any(|o| mag(o.u - u) < o.w / 2.0 + fc.wide / 2.0 + 0.3) {
-            continue;
+    if recess {
+        let mut all: Vec<Open> = opens.clone();
+        for u in at.iter() {
+            all.push(void(*u, wide, 0.0, top, Top::Flat));
         }
-        let deep = max(1.2, min(p.wards[0].t, 2.4));
-        // The embrasure: splayed cheeks and a seat in the sill.
-        let (w0, w1) = (fc.wide, fc.wide + 1.5);
+        all.sort_by(|x, y| x.u.partial_cmp(&y.u).unwrap_or(std::cmp::Ordering::Equal));
+        m.wall(Kind::Partition, wall, a, b, k.level, k.clear + DECK, 0.3, &all);
+    }
+    for u in at.iter() {
+        let u = *u;
+        let (z0, z1) = (k.level, k.level + top);
+        let w = fc.wide / 2.0;
+        m.el(Kind::Window, if fc.loop_ { "arrow loop" } else { "window" });
+        // Where the light comes in: at the far end of the recess, or on the
+        // face of the curtain.
+        let v = if recess { deep } else { -0.05 };
         if fc.loop_ {
-            m.block(Mat::Section, &l, u - 0.07, u + 0.07, -0.05, 0.05, k.level + fc.sill, k.level + fc.sill + 1.2);
-            for s in 0..4 {
-                let t = s as f64 / 4.0;
-                let wd = lerp(w0, w1 * 0.7, t) / 2.0;
-                m.block(Mat::Interior, &l, u - wd, u + wd, -0.08 - 0.42 * t, -0.04 - 0.42 * t, k.level + 0.55, k.level + fc.sill + 1.9);
-            }
-            continue;
-        }
-        m.block(Mat::Glass, &l, u - w0 / 2.0, u + w0 / 2.0, -0.04, 0.02, k.level + fc.sill, k.level + fc.sill + fc.head);
-        for s in 0..3 {
-            let u2 = lerp(u - w0 / 2.0, u + w0 / 2.0, (s as f64 + 1.0) / max(fc.lights as f64 + 1.0, 2.0));
-            let sash = m.sash;
-            m.block(sash, &l, u2 - 0.05, u2 + 0.05, -0.07, 0.05, k.level + fc.sill, k.level + fc.sill + fc.head);
-            if s as u8 + 1 >= fc.lights {
-                break;
+            m.block(Mat::Glass, &l, u - 0.07, u + 0.07, v - 0.03, v, z0 + fc.sill, z1);
+        } else {
+            m.block(Mat::Glass, &l, u - w, u + w, v - 0.03, v, z0 + fc.sill, z1);
+            for s in 1..fc.lights as usize + 1 {
+                if s as u8 == fc.lights {
+                    break;
+                }
+                let x = lerp(u - w, u + w, s as f64 / fc.lights as f64);
+                let sash = m.sash;
+                m.block(sash, &l, x - 0.05, x + 0.05, v - 0.09, v, z0 + fc.sill, z1);
             }
         }
-        // The reveal, splaying inward.
-        for s in 0..4 {
-            let t = (s + 1) as f64 / 4.0;
-            let wd = lerp(w0, w1, t) / 2.0;
-            let hd = lerp(fc.head, fc.head + 0.5, t);
-            m.block(Mat::Plaster, &l, u - wd, u + wd, -0.1 - (deep - 0.1) * (t - 0.25), -0.06 - (deep - 0.1) * (t - 0.25), k.level + fc.sill - 0.5, k.level + fc.sill + hd);
+        if recess {
+            let g = if fc.loop_ { 0.07 } else { w };
+            let h = wide / 2.0;
+            // The splayed cheeks, the wall under the light, and the lintel.
+            m.el(Kind::Ornament, "embrasure");
+            for side in [-1.0, 1.0] {
+                let mut cheek = vec![l.flat(u + side * h, 0.0), l.flat(u + side * g, deep), l.flat(u + side * (h + 0.05), deep)];
+                if ring_area(&cheek) < 0.0 {
+                    cheek.reverse();
+                }
+                m.prism(wall, &cheek, z0, z1);
+            }
+            m.block(wall, &l, u - g, u + g, deep - 0.12, deep, z0, z0 + fc.sill);
+            m.block(dress, &l, u - h, u + h, 0.0, deep, z1, z1 + 0.25);
+            m.el(Kind::Furniture, "window seat");
+            m.block(dress, &l, u - g, u + g, 0.12, deep - 0.12, z0, z0 + 0.46);
+        } else {
+            m.el(Kind::Ornament, "window frame");
+            for side in [-1.0, 1.0] {
+                m.block(dress, &l, u + side * (w + 0.075) - 0.075, u + side * (w + 0.075) + 0.075, -0.14, 0.0, z0 + fc.sill, z1);
+            }
+            m.block(dress, &l, u - w - 0.2, u + w + 0.2, -0.16, 0.0, z1, z1 + 0.18);
+            m.block(dress, &l, u - w - 0.2, u + w + 0.2, -0.2, 0.0, z0 + fc.sill - 0.12, z0 + fc.sill);
+            if !fc.loop_ {
+                m.el(Kind::Furniture, "window seat");
+                m.block(dress, &l, u - w, u + w, -0.42, 0.0, z0, z0 + 0.46);
+            }
         }
-        m.el(Kind::Furniture, "window seat");
-        m.block(dress, &l, u - w1 / 2.0 + 0.1, u + w1 / 2.0 - 0.1, -deep, -0.08, k.level, k.level + 0.48);
-        m.el(Kind::Window, "window");
-        m.line(1, l.flat(u - w0 / 2.0, 0.0), l.flat(u + w0 / 2.0, 0.0), 0.3);
-        glass += w0 * fc.head;
+        m.line(1, l.flat(u - w, 0.0), l.flat(u + w, 0.0), 0.3);
+        glass += if fc.loop_ { 0.14 } else { fc.wide } * (top - fc.sill);
     }
     glass
 }
@@ -4122,4 +4162,33 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, rng: &mut Rng) {
         furniture(m, k.name, &mut room, rng);
     }
     m.frame = keep;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_vault_springs_from_the_corners_and_stands_highest_over_the_middle() {
+        let mut m = Model::new();
+        m.el(Kind::Slab, "ceiling");
+        vault(&mut m, &[p2(0.0, 0.0), p2(6.0, 0.0), p2(6.0, 8.0), p2(0.0, 8.0)], 4.0, 1.5, Mat::Plaster);
+        let mut at: Vec<[f32; 3]> = Vec::new();
+        for b in m.bufs.iter() {
+            at.extend(b.pos.chunks(3).map(|q| [q[0], q[1], q[2]]));
+        }
+        let near = |x: f32, y: f32| {
+            let mut best = (f32::MAX, 0.0);
+            for q in at.iter() {
+                let d = (q[0] - x).powi(2) + (q[1] - y).powi(2);
+                if d < best.0 {
+                    best = (d, q[2]);
+                }
+            }
+            best.1
+        };
+        let (crown, spring) = (near(3.0, 4.0), near(0.0, 0.0));
+        assert!((crown - 4.0).abs() < 0.05, "the crown stands at {crown}");
+        assert!((spring - 2.5).abs() < 0.05, "it springs at {spring}");
+    }
 }
