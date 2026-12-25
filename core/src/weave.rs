@@ -142,6 +142,11 @@ fn add_one(mut v: [usize; 8], i: usize) -> [usize; 8] {
     v
 }
 
+/// How far a loop sinks in each metre of its length, and the share of it in
+/// which the bend comes on, and goes off again.
+const LOOP_SINK: f64 = 0.20;
+const LOOP_RAMP: f64 = 0.45;
+
 /// The end of a slide that stands already, wide enough for a second and a
 /// third to come in beside it.
 #[derive(Clone, Copy)]
@@ -365,41 +370,39 @@ impl<'a> Course<'a> {
     /// A loop leaned over on its side, as the trade builds them: the bend
     /// comes on slowly, so the rider is pressed down and never thrown.
     fn looping(&self, q: &mut Line, rng: &mut Rng) -> bool {
+        // The way in falls one in five, as the loop does all the way round.
         for i in 0..24 {
-            if !self.run(q, self.step, 0.0, Some(0.05), 0.0) {
+            if !self.run(q, self.step, 0.0, Some(LOOP_SINK), 0.0) {
                 return false;
             }
-            if i > 3 && q.s < 0.10 && abs(q.c) < 0.02 {
+            if i > 2 && q.s < LOOP_SINK + 0.03 && abs(q.c) < 0.02 {
                 break;
             }
         }
-        if q.s > 0.12 || abs(q.c) > 0.02 {
+        if q.s > LOOP_SINK + 0.05 || abs(q.c) > 0.02 {
             self.why.set(add_one(self.why.get(), 5));
             return false;
         }
-        // The light rider has to come over the top with speed to spare, and
-        // that sets how high it may be.
-        let tilt = rng.range(0.40, 0.66);
+        // Worked out on its own beforehand: entered at 12 m/s, leaned over
+        // 30 degrees, 3.5 m in radius at the tightest and sinking 0.2 m in
+        // every metre, it presses the heavy rider with 2.4 g at the most and
+        // takes the light one over the top at 2.9 m/s. Another speed is the
+        // same loop in another size.
+        let tilt = rng.range(0.42, 0.53);
         let vm2 = (q.vh * q.vh + q.vl * q.vl) * 0.5;
-        let high = (q.vl * q.vl / (2.0 * G) - 0.9) / 1.15 * rng.range(0.80, 1.0);
-        let tight = high / (2.1 * sin(tilt));
-        if tight < 3.4 {
+        let tight = 3.5 * q.vh * q.vh / 144.0;
+        if tight < 2.7 || tight > 5.2 || q.vl < q.vh * 0.82 {
             self.why.set(add_one(self.why.get(), 6));
             return false;
         }
-        let long = TAU * tight / 0.70;
+        let long = TAU * tight / (1.0 - LOOP_RAMP);
         let hand = q.hand;
         let from = q.at.len();
         let p = q.at[from - 1];
         let d = p3(cos(q.a), sin(q.a), 0.0);
         let side = p3(-sin(q.a) * hand, cos(q.a) * hand, 0.0);
         let up = add(mul(side, cos(tilt)), p3(0.0, 0.0, sin(tilt)));
-        let shift = self.k.stack() + self.step + 0.35;
-        let sink = min(q.s, 0.10);
-        // Square to the plane it is wound in, and downward, so that the way
-        // out passes under the way in with the room of a slide between.
-        let under = add(mul(side, sin(tilt)), p3(0.0, 0.0, -cos(tilt)));
-        if p.z - shift - self.end_z < 2.0 {
+        if p.z - LOOP_SINK * long - self.end_z < 1.5 {
             self.why.set(add_one(self.why.get(), 5));
             return false;
         }
@@ -409,14 +412,13 @@ impl<'a> Course<'a> {
         for i in 0..n {
             for j in 0..fine {
                 let t = (i as f64 + (j as f64 + 0.5) / fine as f64) / n as f64;
-                let kap = min(min(t / 0.30, (1.0 - t) / 0.30), 1.0) / tight * long / (n as f64 * self.step);
+                let kap = min(min(t / LOOP_RAMP, (1.0 - t) / LOOP_RAMP), 1.0) / tight * long / (n as f64 * self.step);
                 let e = self.step / fine as f64;
                 x += cos(psi + kap * e * 0.5) * e;
                 y += sin(psi + kap * e * 0.5) * e;
                 psi += kap * e;
             }
-            let t = (i as f64 + 1.0) / n as f64;
-            let at = add(add(p, mul(d, x)), add(mul(up, y), add(mul(under, shift * 1.12 * smooth(t)), p3(0.0, 0.0, -sink * self.step * (i as f64 + 1.0) * (1.0 - t) * 0.5))));
+            let at = add(add(p, mul(d, x)), add(mul(up, y), p3(0.0, 0.0, -LOOP_SINK * self.step * (i as f64 + 1.0))));
             q.at.push(at);
             q.mark.push(LOOP);
             q.bank.push(0.0);
@@ -448,7 +450,7 @@ impl<'a> Course<'a> {
             return false;
         }
         q.a = turned(sub(q.at[m - 1], q.at[m - 2]));
-        q.s = sink;
+        q.s = LOOP_SINK;
         q.c = 0.0;
         q.loops += 1;
         q.fun += 45.0;
@@ -498,7 +500,7 @@ impl<'a> Course<'a> {
                     (r, r, 60.0, rng.range(0.6, 0.95))
                 }
                 _ => {
-                    let r = rng.range(5.0, 7.4) * small;
+                    let r = rng.range(3.8, 5.2) * small;
                     (r, r, 60.0, rng.range(0.95, 1.22))
                 }
             };
@@ -601,7 +603,7 @@ impl<'a> Course<'a> {
                 }
             } else if swung && turns >= want {
                 big.long = x;
-                out = x > 2.5 && most > if form == Form::Pipe { 0.58 } else { 0.70 };
+                out = x > 2.5 && most > if form == Form::Pipe { 0.55 } else { 0.62 };
                 break;
             }
         }
@@ -877,7 +879,7 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
                             };
                             c.dive(&mut n, want, if form == Form::Wall { rng.range(0.42, 0.6) } else { rng.range(0.32, 0.58) }) && c.shape(&mut n, form, rng)
                         }
-                        None => c.dive(&mut n, rng.range(11.4, 13.0), rng.range(0.62, 0.80)) && c.looping(&mut n, rng),
+                        None => c.dive(&mut n, rng.range(9.8, 11.4), rng.range(0.62, 0.80)) && c.looping(&mut n, rng),
                     };
                     n.next += 1;
                     ok

@@ -566,6 +566,24 @@ impl Floor {
     }
 }
 
+/// A painted range of hills along the wall, lit on one side of each top.
+fn hills(m: &mut Model, x: f64, wy: f64, z0: f64, high: f64, mat: Mat, cap: Option<Mat>, rng: &mut Rng) {
+    let seed = rng.next() % 9000;
+    let wild = rng.range(0.10, 0.2);
+    let top = |y: f64| z0 + high * (0.25 + 0.75 * noise(y * wild, 3.0, seed)) * (0.75 + 0.25 * noise(y * wild * 5.0, 9.0, seed));
+    let n = ceil(2.0 * wy / 0.8) as usize;
+    for i in 0..n {
+        let (y0, y1) = (lerp(-wy, wy, i as f64 / n as f64), lerp(-wy, wy, (i as f64 + 1.0) / n as f64));
+        m.quad(mat, p3(x, y1, z0), p3(x, y0, z0), p3(x, y0, top(y0)), p3(x, y1, top(y1)));
+        if let Some(c) = cap {
+            let line = |y: f64| z0 + high * (0.62 + 0.08 * noise(y * 1.7, 5.0, seed));
+            if top(y0) > line(y0) && top(y1) > line(y1) {
+                m.quad(c, p3(x - 0.004, y1, line(y1)), p3(x - 0.004, y0, line(y0)), p3(x - 0.004, y0, top(y0)), p3(x - 0.004, y1, top(y1)));
+            }
+        }
+    }
+}
+
 /// A painted cloud: a heap of round puffs on the wall.
 fn cloud(m: &mut Model, x: f64, y: f64, z: f64, size: f64, top: f64, rng: &mut Rng) {
     for i in 0..7 {
@@ -593,7 +611,8 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let ribs = (PI * a / step + 0.5).floor() as usize;
     let s = Hall { l2, bays, xb: l2 + a * rng.range(0.46, 0.58), ribs, ring: a * 0.11, h };
     let mut lk = slides::look(rng);
-    lk.frame = Mat::ShellWhite;
+    // Galvanised, or painted in one light colour, as the trade delivers them.
+    lk.frame = [Mat::Titanium, Mat::ShellWhite, Mat::Aqua, Mat::Titanium, Mat::Lime][rng.below(5)];
     lk.deck = [Mat::Limestone, Mat::ClayTile, Mat::Marble, Mat::Limestone][rng.below(4)];
     m.storeys.clear();
     m.storeys.push(Storey { level: 0.0, height: f });
@@ -740,20 +759,46 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     // its largest part altogether, where the fort will stand; only their
     // masts may stand in the water.
     let keep = p2(pc.x + pr * 0.42 * cos(pt), pc.y + pr * 0.42 * sin(pt));
+    let keep2 = p2(pc.x - pr * 0.46 * cos(pt), pc.y - pr * 0.46 * sin(pt));
     if has_play {
         let mut y = -pr - 1.0;
         while y <= pr + 1.0 {
             let mut x = -pr - 1.0;
             while x <= pr + 1.0 {
                 let q = p2(pc.x + x, pc.y + y);
-                if dist2(q, keep) < min(pr * 0.52, 9.2) {
-                    claim.block(p3(q.x, q.y, -1.0), p3(q.x, q.y, 9.5), 93);
+                if dist2(q, keep) < min(pr * 0.52, 9.2) || dist2(q, keep2) < min(pr * 0.40, 7.4) {
+                    claim.block(p3(q.x, q.y, -1.0), p3(q.x, q.y, 12.0), 93);
                 } else if play.at(q.x, q.y) > -1.0 {
                     claim.block(p3(q.x, q.y, -1.0), p3(q.x, q.y, 4.6), slides::POOL);
                 }
                 x += 0.9;
             }
             y += 0.9;
+        }
+    }
+    // Two squares on the deck with no mast in them, for a stage or a wheel.
+    let mut squares: Vec<V2> = Vec::new();
+    for _ in 0..1500 {
+        let q = p2(rng.range(-l2 - a, l2), rng.range(-a, a));
+        let mut r = min(-garden(q.x, q.y) - river_w - 3.0, min(-lagoon(q.x, q.y) - rings - 2.0, s.inside(q.x, q.y) - s.h.deep - 4.0));
+        r = min(r, dist2(q, pc) - pr - 3.0);
+        for (at, _) in plan.iter() {
+            r = min(r, dist2(q, *at) - 9.0);
+        }
+        // Not across the way in from the street.
+        if squares.len() < 2 && r > 5.0 && !(abs(q.x) < 12.0 && q.y < -a * 0.55) && squares.iter().all(|o| dist2(*o, q) > 26.0) {
+            let mut y = -5.0;
+            while y <= 5.0 {
+                let mut x = -5.0;
+                while x <= 5.0 {
+                    if x * x + y * y < 25.5 {
+                        claim.block(p3(q.x + x, q.y + y, -1.0), p3(q.x + x, q.y + y, 8.0), 93);
+                    }
+                    x += 0.9;
+                }
+                y += 0.9;
+            }
+            squares.push(q);
         }
     }
     for (i, (at, out)) in plan.iter().enumerate() {
@@ -784,7 +829,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let mut lost = [0usize; 14];
     let mut unheld = 0;
     let land = |p: V2, r: f64| -> bool {
-        garden(p.x, p.y) + 1.4 + river_w < -1.2 - r && dist2(p, pc) > pr + r + 1.0 && lagoon(p.x, p.y) < -rings - 1.0 - r && s.inside(p.x, p.y) > s.h.deep + 1.5 + r
+        garden(p.x, p.y) + 1.4 + river_w < -1.2 - r && dist2(p, pc) > pr + r + 1.0 && squares.iter().all(|q| dist2(p, *q) > r + 6.5) && lagoon(p.x, p.y) < -rings - 1.0 - r && s.inside(p.x, p.y) > s.h.deep + 1.5 + r
     };
     // Twice round: the second time for the landings that found nothing.
     let mut used = vec![false; from.len()];
@@ -914,7 +959,17 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let fl = Floor { net };
     let hall = (ROOM, 0.0, true);
     let zero = |_: &Spot| 0.0;
-    fl.lay(m, Kind::Slab, "deck finish", lk.deck, &[hall, (LAGOON, -rings, false), (RIVER, -0.3, false), (GARDEN, -1.0, false), (PLAY, -0.45, false), (LAND, 0.0, false)], &zero, true);
+    fl.lay(m, Kind::Slab, "deck finish", lk.deck, &[hall, (LAGOON, -rings, false), (RIVER, -0.3, false), (GARDEN, -1.0, false), (PLAY, -2.4, false), (LAND, -1.5, false)], &zero, true);
+    // Rough, bright tiles wherever feet are wet: round the play pool and
+    // round every place a slide comes out.
+    let wet_tile = [Mat::Aqua, Mat::Mosaic, Mat::Lagoon, Mat::Citrus][rng.below(4)];
+    let dry = [hall, (LAGOON, -rings, false), (RIVER, -0.3, false), (GARDEN, -1.0, false)];
+    let mut ring = dry.to_vec();
+    ring.extend([(PLAY, -2.4, true), (PLAY, -0.45, false), (LAND, 0.0, false)]);
+    fl.lay(m, Kind::Slab, "wet deck finish", wet_tile, &ring, &zero, true);
+    let mut ring = dry.to_vec();
+    ring.extend([(PLAY, -2.4, false), (LAND, -1.5, true), (LAND, 0.0, false)]);
+    fl.lay(m, Kind::Slab, "wet deck finish", wet_tile, &ring, &zero, true);
     let bands = [Mat::Sand, Mat::Timber, Mat::Sand];
     let turnb = rng.below(3);
     for k in 0..tiers - 1 {
@@ -970,6 +1025,22 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             cloud(m, s.xb - 0.01, y, z, size, wall_h - 0.1, rng);
         }
         y += rng.range(7.0, 12.0);
+    }
+    // Far hills, near hills and an island coast, one before the other.
+    let sea = wall_h * rng.range(0.24, 0.34);
+    match rng.below(3) {
+        0 => {
+            hills(m, s.xb - 0.05, wy, sea, wall_h * 0.42, Mat::Titanium, Some(Mat::Whitewash), rng);
+            hills(m, s.xb - 0.07, wy, sea, wall_h * 0.22, Mat::Moss, None, rng);
+        }
+        1 => {
+            hills(m, s.xb - 0.05, wy, sea, wall_h * 0.30, Mat::Violet, None, rng);
+            hills(m, s.xb - 0.07, wy, sea, wall_h * 0.18, Mat::Leaf, None, rng);
+        }
+        _ => {
+            hills(m, s.xb - 0.05, wy, sea, wall_h * 0.26, Mat::Leaf, None, rng);
+            hills(m, s.xb - 0.07, wy, sea, wall_h * 0.07, Mat::Sand, None, rng);
+        }
     }
     m.el(Kind::Column, "pier");
     let n = (wy * 2.0 / 5.0).floor() as usize;
@@ -1153,10 +1224,16 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
             lo = min(lo, ground(q.x + u, q.y + v));
             hi = max(hi, ground(q.x + u, q.y + v));
         }
-        if hi - lo > 0.55 || !air_over(q, lo, th.r * 0.8, th.high, &claim) {
+        if hi - lo > if th.r > 2.2 { 1.5 } else { 0.7 } || !air_over(q, lo, th.r * 0.8, th.high, &claim) {
             continue;
         }
-        things::put(m, th, p3(q.x, q.y, lerp(lo, hi, 0.4)), rng.range(0.0, TAU), &kit, rng);
+        let z = if hi - lo > 0.4 && th.r > 1.2 { lerp(lo, hi, 0.75) } else { lerp(lo, hi, 0.4) };
+        if hi - lo > 0.4 && th.r > 1.2 {
+            m.el(Kind::Terrain, "terrace in the garden");
+            m.drum(Mat::Stone, q.x, q.y, th.r * 0.92, lo - 0.6, z, 22);
+            m.drum(Mat::Grass, q.x, q.y, th.r * 0.86, z, z + 0.02, 22);
+        }
+        things::put(m, th, p3(q.x, q.y, z), rng.range(0.0, TAU), &kit, rng);
         claim.block(p3(q.x - e, q.y - e, lo), p3(q.x + e, q.y + e, lo + th.high), 86);
         busy.push((q, th.r + 0.3));
         had[i] += 1;
@@ -1433,13 +1510,13 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         wet = set;
     }
     if has_play {
-        let mut set: Vec<(V2, f64)> = play.feet.iter().map(|p| (*p, 0.7)).collect();
+        let mut set: Vec<(V2, f64)> = play.feet.iter().map(|p| (*p, 0.3)).collect();
         set.extend(wet.iter().copied());
         for k in 0..1500 {
             let Some(i) = pick(Zone::Splash, &had, k, 1500, rng) else { break };
             let th = &THINGS[i];
             let q = p2(pc.x + rng.range(-pr, pr) * 1.1, pc.y + rng.range(-pr, pr) * 1.1);
-            if play.at(q.x, q.y) < th.r + 0.6 || set.iter().any(|b| dist2(b.0, q) < b.1 + th.r + 0.9) || !air_over(q, 0.0, th.r, th.high, &claim) {
+            if play.at(q.x, q.y) < th.r + 0.6 || set.iter().any(|b| dist2(b.0, q) < b.1 + th.r + 0.45) || !air_over(q, 0.0, th.r, th.high, &claim) {
                 continue;
             }
             things::put(m, th, p3(q.x, q.y, -0.03), rng.range(0.0, TAU), &kit, rng);
@@ -1451,6 +1528,19 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     // between them all.
     let mut set: Vec<(V2, f64)> = busy.clone();
     let (mut huts, mut green) = (0, 0);
+    let mut big = [0usize, 1, 2];
+    if rng.chance(0.5) { big.swap(0, 1) }
+    if rng.chance(0.5) { big.swap(1, 2) }
+    for (q, b) in squares.iter().zip(big.iter()) {
+        let name = ["carousel", "stage", "little wheel"][*b];
+        for i in 0..THINGS.len() {
+            if THINGS[i].name == name && landing(q.x, q.y) < -6.0 {
+                things::put(m, &THINGS[i], p3(q.x, q.y, 0.0), angle(c1.y - q.y, c1.x - q.x) + PI * 0.5, &kit, rng);
+                set.push((*q, THINGS[i].r));
+                had[i] += 1;
+            }
+        }
+    }
     for k in 0..2600 {
         let q = p2(rng.range(-l2 - a, l2 + 8.0), rng.range(-a, a));
         let r = if huts < 7 && k % 5 == 0 { 3.6 } else { rng.range(1.7, 4.6) };
