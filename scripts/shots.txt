@@ -3,14 +3,15 @@
 baths-outside|kind=water-baths&seed=2|0.80|0.30
 baths-from-street|kind=water-baths&seed=2|0.55|0.09|200
 baths-seed4|kind=water-baths&seed=4|0.80|0.30|60
-eye-pool-edge|kind=water-baths&seed=2|0|0|0|pool hall
-eye-pool-edge-2|kind=water-baths&seed=2|0|0|90|pool hall
+eye-pool-edge|kind=water-baths&seed=2|0|0|0|fact:Stand
+eye-pool-lane|kind=water-baths&seed=2|0|0|0|fact:Stand lane
 eye-pool-edge-3|kind=water-baths&seed=2|0|0|180|pool hall
 eye-reception|kind=water-baths&seed=2|0|0|0|reception
 eye-corridor|kind=water-baths&seed=2|0|0|0|corridor
 eye-changing|kind=water-baths&seed=2|0|0|0|changing room
 eye-cafe|kind=water-baths&seed=2|0|0|0|cafe
 eye-start|kind=water-baths&seed=2|0|0|0|start platform
-eye-pool-seed4|kind=water-baths&seed=4|0|0|0|pool hall
+eye-pool-seed4|kind=water-baths&seed=4|0|0|0|fact:Stand
+eye-pool-seed7|kind=water-baths&seed=7|0|0|0|fact:Stand
 hall-outside|kind=water-hall&seed=1|0.80|0.30
 hall-eye|kind=water-hall&seed=1|0|0|0|hall

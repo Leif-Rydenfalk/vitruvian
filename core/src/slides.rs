@@ -762,7 +762,7 @@ pub fn march(from: V3, head: f64, end_z: f64, k: &Kindly, lim: &Lim, w: &Wish, s
         // sideways by the difference in their speeds. Bound by the worse.
         let gap = max(abs(vh2 - vm2), abs(vl2 - vm2));
         let c_side = lim.side * G / max(flat * gap, 1e-6);
-        let c_max = min(min(min(c_force, c_bank), min(c_side, c_roll)), 1.0 / k.turn) * 0.85;
+        let c_max = min(min(min(c_force, c_bank), min(c_side, c_roll)), 1.0 / k.turn) * 0.78;
         // Where the line wants to go: its own rhythm, and the pull of the
         // ground it is allowed to use.
         let mut want = spin[which].0 * c_max * keen;
@@ -879,6 +879,12 @@ pub fn march(from: V3, head: f64, end_z: f64, k: &Kindly, lim: &Lim, w: &Wish, s
         for i in 0..bank.len() {
             let most = min(abs(need[i]), roll);
             bank[i] = limit(bank[i], -most, most);
+            // Smoothing drags the bank away from what the turn asks for, and
+            // the whole of that gap is thrown at the rider sideways. The
+            // force is at most lim.force, so holding the gap under this much
+            // holds the sideways force under its own limit.
+            let gap = 0.45;
+            bank[i] = limit(bank[i], need[i] - gap, need[i] + gap);
         }
     }
     (out, bank)
@@ -3622,8 +3628,7 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let deck_s = rng.range(3.6, 5.4);
     let kid_w = rng.range(6.0, 9.5) * size;
     let w = (pool_w + deck_n * 2.0 + kid_w + 4.0) * size;
-    let d = (long + deck_s + deck_n + 6.0) * size;
-    let (hw, hd) = (w / 2.0, d / 2.0);
+    let hw = w / 2.0;
     let high = rng.range(7.6, 11.5) + 2.5 * size;
     // The entrance band is as deep as the changing rooms have to be. Table 7
     // of the guidance turns water into changing places, and the places turn
@@ -3649,6 +3654,11 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let per_room = ceil(want_places / 2.0);
     let bays = max(3.0, ceil(per_room / max(per_three, 1.0)) * 3.0);
     let band = 9.5 + 3.4 + 5.6 + 2.6 * bays;
+    // The hall holds the water and its decks AND the entrance band in front
+    // of them. Leaving the band out of the depth put the pool through the
+    // back wall of the building.
+    let d = (long + deck_s + deck_n + 6.0) * size + band;
+    let hd = d / 2.0;
     m.storeys.clear();
     let rise = rng.range(2.55, 2.85);
     let levels = max(2.0, ((high - 3.4) / rise).floor()) as usize;
@@ -4004,6 +4014,20 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     // --- what it is, in numbers ------------------------------------------
     let water = main + kid;
     let floor = w * d;
+    // Where to stand to see what this is: at the long edge of the pool on
+    // the deck side, eye at 1.62 m, looking across the water at the tower.
+    // The generator knows where its own water is; no rule about the corner
+    // of a room can work that out.
+    let eye_x = px + pool_w + deck_n * 0.45;
+    let eye_y = py + long * 0.26;
+    let look = lean(ty - eye_y, tx - eye_x) * 180.0 / PI;
+    m.fact("Stand", format!("{} {} 1.62 {}",
+        (eye_x * 100.0) as i64 as f64 / 100.0, (eye_y * 100.0) as i64 as f64 / 100.0,
+        (look * 10.0) as i64 as f64 / 10.0));
+    // And a second place: in the shallow end looking down the lanes, which
+    // is how a swimmer sees the hall.
+    m.fact("Stand lane", format!("{} {} 1.62 90",
+        (px + pool_w * 0.5) as i64, (py - deck_s * 0.5) as i64));
     // Four real town baths that have been published, so that the sizes this
     // generator picks can be read against buildings that were actually put
     // up. These are from trade journals and architects' case studies, not

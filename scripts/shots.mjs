@@ -21,7 +21,23 @@ const one = async ([name, hash, near = '0.8', up = '0.3', turn = '0', room = '']
       s.renderer.setPixelRatio(1); s.renderer.setSize(960, 640, false); s.composer.setPixelRatio(1); s.composer.setSize(960, 640)
       s.camera.aspect = 1.5; s.camera.updateProjectionMatrix()
       const walked = []
-      if (room) {
+      if (room && room.startsWith('fact:')) {
+        // The model says where to stand: a fact holding x y z and a heading
+        // in degrees. A generator knows what it made and where it is worth
+        // looking from, which no rule about the corner of a room can guess.
+        const want = room.slice(5)
+        const line = (s.model.facts || []).find(f => f[0] === want)
+        const n = line ? String(line[1]).trim().split(/[\s,]+/).map(Number) : []
+        const t = performance.now()
+        if (n.length >= 4 && n.every(v => v === v)) {
+          s.sort()
+          s.stand(n[0], n[2], -n[1], n[3] * Math.PI / 180, -0.05, 74)
+          walked.push(['Walk', `${want}, floors and walls sorted in ${Math.round(performance.now() - t)} ms`])
+        } else {
+          s.enter()
+          walked.push(['Walk', `no fact named ${want}, stood in the street`])
+        }
+      } else if (room) {
         // From inside a room, and then a walk of 20 seconds straight ahead.
         const size = r => Math.abs((r[7] - r[3]) * (r[8] - r[4])) + Math.abs((r[5] - r[3]) * (r[6] - r[4]))
         const one = s.model.spaces.filter(r => r.includes(room)).sort((a, b) => size(b) - size(a))[0]
