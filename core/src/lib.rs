@@ -37,6 +37,7 @@ pub mod keep;
 pub mod kit;
 pub mod layout;
 pub mod living;
+pub mod lodge;
 pub mod math;
 pub mod metro;
 pub mod model;

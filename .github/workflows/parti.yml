@@ -20,6 +20,9 @@ jobs:
         run: set -o pipefail && cargo run --release -p vitruvian --example burgs 200 2>&1 | tee out/variety.txt
         shell: bash
       - if: always()
+        run: set -o pipefail && cargo run --release -p vitruvian --example keeps 4 2>&1 | tee out/keeps.txt
+        shell: bash
+      - if: always()
         uses: actions/upload-artifact@v4
         with: { name: plans, path: out }
   shots:
@@ -36,7 +39,8 @@ jobs:
       - run: |
           npm i --no-save --no-audit playwright && npx playwright install --with-deps chromium >/dev/null
           (cd viewer/dist && python3 -m http.server 4173 >/dev/null 2>&1 & sleep 1)
-          timeout 1500 node scripts/shots.mjs http://localhost:4173/ scripts/shots.txt out && cat out/log.txt
+          LIST=scripts/shots.txt; case "$GITHUB_REF_NAME" in parti-keep*) LIST=scripts/shots-keeps.txt;; esac
+          timeout 1500 node scripts/shots.mjs http://localhost:4173/ $LIST out && cat out/log.txt
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: shots, path: out }

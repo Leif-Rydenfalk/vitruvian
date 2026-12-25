@@ -1,0 +1,12 @@
+# Pictures of the castles of keep.rs, drawn on every push to a parti-keep branch.
+k1|kind=keep&seed=1|0.62|0.3
+k2|kind=castle-hill&seed=1|0.6|0.3
+k3|kind=chateau&seed=2|0.6|0.3
+r1|kind=castle-hill&seed=1|0|0|0|great hall
+r2|kind=castle-hill&seed=1|0|0|0|castle kitchen
+r3|kind=castle-moat&seed=2|0|0|0|chapel
+r4|kind=castle-hill&seed=2|0|0|0|bedchamber
+r5|kind=castle-hill&seed=2|0|0|0|dormitory
+r6|kind=chateau&seed=2|0|0|0|reception hall
+r7|kind=castle-hill&seed=3|0|0|0|newel stair
+r8|kind=castle-hill&seed=1|0|0|0|store

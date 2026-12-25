@@ -1,0 +1,446 @@
+//! What a castle building holds: a passage behind its door, a newel stair at
+//! the end of that passage, and rooms on both sides on every floor, each with
+//! a purpose, a door, and the things that purpose needs.
+//!
+//! The plan is drawn from the clear rectangle inside walls that `keep` has
+//! already raised, on a stream of random numbers of its own, so the outside
+//! of a castle does not change when its rooms do.
+//!
+//! Where the purposes come from:
+//! - hall, buttery, pantry and kitchen beside the passage behind the door:
+//!   "castle.hall" in the rule table (Wikipedia, Great hall; Great Dixter and
+//!   Penshurst Place).
+//! - stores at the foot of a great tower, the way in one floor up, cross
+//!   walls: "castle.keep.wall" in the rule table, estimated from memory.
+//! - every other list below, and the order in which ranges get their use:
+//!   ours. No survey was read.
+//!
+//! Not covered: round towers, gatehouses, and the domed, tiered and timber
+//! main buildings. They still record no rooms.
+
+use crate::furnish::{furnish, Look, Room};
+use crate::kit::*;
+use crate::math::*;
+use crate::model::*;
+use crate::planned::deck;
+
+/// What a building of the castle is for.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Use {
+    /// A great tower: stores below, the hall on the entrance floor.
+    Tower,
+    /// The hall range or the palace of the lord.
+    Hall,
+    /// A house of state of the renaissance and later.
+    State,
+    /// A range against the wall, which takes what the castle still lacks.
+    Range,
+    /// One room for worship.
+    Chapel,
+}
+
+/// One floor: the openings of its south, east, north and west walls, given
+/// along each wall from its left end as seen from outside.
+pub struct Floor {
+    pub z: f64,
+    pub h: f64,
+    pub lit: [Vec<Open>; 4],
+}
+
+pub struct Shell {
+    /// The clear floor inside the walls.
+    pub r: [f64; 4],
+    /// The corners the openings are measured from: the middle of the walls.
+    pub c: [f64; 4],
+    pub floors: Vec<Floor>,
+    pub wall: Mat,
+    pub trim: Mat,
+    /// The door from open air: its storey, where it stands along the south
+    /// wall, and its width.
+    pub door: (usize, f64, f64),
+}
+
+const TOWER: [&[&str]; 4] = [
+    &["store", "wine cellar", "armoury", "treasury", "dungeon", "buttery"],
+    &["great hall", "castle kitchen", "guard room", "medieval pantry", "buttery", "store"],
+    &["solar", "chapel", "bedchamber", "study", "library", "wardrobe"],
+    &["bedchamber", "dormitory", "armoury", "guard room", "bedchamber", "store"],
+];
+const HALL: [&[&str]; 4] = [
+    &["great hall", "castle kitchen", "buttery", "medieval pantry", "store", "guard room"],
+    &["solar", "bedchamber", "chapel", "study", "wardrobe", "bedchamber"],
+    &["bedchamber", "library", "bedchamber", "nursery", "bedchamber", "store"],
+    &["dormitory", "store", "bedchamber", "workshop", "store", "store"],
+];
+const STATE: [&[&str]; 4] = [
+    &["reception hall", "dining room", "castle kitchen", "library", "pantry", "guard room"],
+    &["drawing room", "main bedroom", "music room", "study", "chapel", "wardrobe"],
+    &["main bedroom", "library", "bedroom", "study", "bedroom", "wardrobe"],
+    &["dormitory", "bedroom", "store", "laundry", "bedroom", "store"],
+];
+/// Ranges: what stands on the ground floor, then what lies above it. The
+/// first range takes the first line, and so on, so that a castle has a
+/// kitchen before it has a second barrack.
+const RANGES: [[&[&str]; 2]; 6] = [
+    [&["castle kitchen", "medieval pantry", "buttery", "store"], &["dormitory", "chamber", "store", "chamber"]],
+    [&["byre", "store", "workshop", "store"], &["store", "dormitory", "chamber", "store"]],
+    [&["guard room", "armoury", "refectory", "store"], &["dormitory", "chamber", "armoury", "dormitory"]],
+    [&["workshop", "store", "workshop", "laundry"], &["chamber", "workshop", "chamber", "store"]],
+    [&["refectory", "infirmary", "store", "laundry"], &["bedchamber", "chamber", "scriptorium", "study"]],
+    [&["store", "wine cellar", "workshop", "treasury"], &["bedchamber", "solar", "study", "wardrobe"]],
+];
+
+const PASS: f64 = 1.4;
+const PART: f64 = 0.4;
+const CELL: f64 = 2.8;
+
+fn lived(name: &str) -> bool {
+    !matches!(name, "store" | "wine cellar" | "armoury" | "treasury" | "dungeon" | "buttery" | "medieval pantry" | "pantry" | "wardrobe" | "byre" | "guard room" | "laundry" | "workshop")
+}
+
+/// Which line of `RANGES` this range takes.
+fn turn_for(m: &Model, own: &mut Rng) -> usize {
+    for (i, r) in RANGES.iter().enumerate() {
+        let lead = r[0][0];
+        if !m.spaces.iter().any(|s| s.name == lead) {
+            return i;
+        }
+    }
+    own.below(RANGES.len())
+}
+
+/// Where a wall across the building meets the fewest windows, near `want`.
+fn between(s: &Shell, want: f64, slack: f64) -> f64 {
+    let mut best = (1.0e18, want);
+    let n = (slack / 0.1) as i32;
+    for i in -n..n + 1 {
+        let x = want + i as f64 * 0.1;
+        let mut cost = max(x - want, want - x);
+        for f in s.floors.iter() {
+            for o in f.lit[0].iter().map(|o| (s.c[0] + o.u, o.w)).chain(f.lit[2].iter().map(|o| (s.c[2] - o.u, o.w))) {
+                let into = o.1 / 2.0 + PART / 2.0 - max(x - o.0, o.0 - x);
+                if into > 0.0 {
+                    cost += 10.0 * into;
+                }
+            }
+        }
+        if cost < best.0 {
+            best = (cost, x);
+        }
+    }
+    best.1
+}
+
+struct Cell {
+    r: [f64; 4],
+    f: usize,
+    name: &'static str,
+    id: usize,
+    ways: Vec<(bool, f64, f64, f64)>,
+    /// The column counted from the passage, the side, and the row.
+    at: (usize, usize, usize),
+}
+
+/// Windows that open into a room, as `Room::glazed` takes them, and the
+/// glass they let light through.
+fn lights(s: &Shell, f: &Floor, r: &[f64; 4]) -> (Vec<(bool, f64, f64, f64, f64, f64)>, f64) {
+    let mut out = Vec::new();
+    let mut glass = 0.0;
+    for side in 0..4 {
+        let up = side == 1 || side == 3;
+        let edge = [s.r[1], s.r[2], s.r[3], s.r[0]][side];
+        let mine = [r[1], r[2], r[3], r[0]][side];
+        if max(edge - mine, mine - edge) > 0.01 {
+            continue;
+        }
+        for o in f.lit[side].iter() {
+            if o.fill == Fill::Door {
+                continue;
+            }
+            let mid = match side { 0 => s.c[0] + o.u, 1 => s.c[1] + o.u, 2 => s.c[2] - o.u, _ => s.c[3] - o.u };
+            let (a, b) = if up { (r[1], r[3]) } else { (r[0], r[2]) };
+            let w = min(b, mid + o.w / 2.0) - max(a, mid - o.w / 2.0);
+            if w < 0.05 {
+                continue;
+            }
+            glass += w * (o.head - o.sill);
+            if mid > a && mid < b {
+                out.push((up, edge, mid, w, o.sill, o.head));
+            }
+        }
+    }
+    (out, glass)
+}
+
+/// Lays out and furnishes the inside. Returns the hole that the stair needs
+/// in every floor above the first, for whoever draws the floors.
+pub fn stair_hole(r: &[f64; 4], door: f64, floors: usize) -> Vec<[f64; 4]> {
+    if floors < 2 {
+        return Vec::new();
+    }
+    let x = if wide(r, door) { door } else { r[2] - CELL / 2.0 };
+    vec![[x - 1.27, r[3] - CELL / 2.0 - 1.27, x + 1.27, r[3] - CELL / 2.0 + 1.27]]
+}
+
+/// True where there is room for a passage with rooms on both sides.
+fn wide(r: &[f64; 4], door: f64) -> bool {
+    door - r[0] > PASS + PART + 2.4 && r[2] - door > PASS + PART + 2.4 && r[3] - r[1] > CELL + PART + 1.5
+}
+
+pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
+    if m.bare || m.lod > 0 || s.floors.is_empty() {
+        return;
+    }
+    let r = s.r;
+    let (w, d) = (r[2] - r[0], r[3] - r[1]);
+    if w < 3.0 || d < 3.0 {
+        return;
+    }
+    let was = m.storey;
+    let spot = m.world(p2(r[0], r[1]));
+    let own = &mut Rng::new(((spot.x * 64.0) as i64 as u64) ^ (((spot.y * 64.0) as i64 as u64) << 20) ^ 0x10D6E);
+    let line = turn_for(m, own);
+    let n = s.floors.len();
+    if m.storeys.is_empty() && use_ != Use::Range && use_ != Use::Chapel {
+        // The main building gives the castle its storeys.
+        let up = m.base.z + m.frame.z;
+        for f in 0..n {
+            let next = if f + 1 < n { s.floors[f + 1].z - s.floors[f].z } else { s.floors[f].h };
+            m.storeys.push(Storey { level: up + s.floors[f].z, height: next });
+        }
+    }
+    let (at, dx, dw) = s.door;
+    let split = use_ != Use::Chapel && wide(&r, dx);
+    let mut cells: Vec<Cell> = Vec::new();
+    let mut stairs: Vec<usize> = Vec::new();
+    // Columns on each side of the passage and rows from front to back.
+    let rows = if split { max(1.0, ceil(d / 8.5)) as usize } else { 1 };
+    let mut cols: [Vec<(f64, f64)>; 2] = [Vec::new(), Vec::new()];
+    if split {
+        for side in 0..2 {
+            let (a, b) = if side == 0 { (r[0], dx - PASS - PART) } else { (dx + PASS + PART, r[2]) };
+            let k = max(1.0, (( b - a) / 7.0).floor()) as usize;
+            let mut cuts = vec![a - PART / 2.0];
+            for i in 1..k {
+                cuts.push(between(s, lerp(a, b, i as f64 / k as f64), 1.2));
+            }
+            cuts.push(b + PART / 2.0);
+            for i in 0..k {
+                cols[side].push((cuts[i] + PART / 2.0, cuts[i + 1] - PART / 2.0));
+            }
+            if side == 0 {
+                cols[side].reverse();
+            }
+        }
+    }
+    let row = |j: usize| -> (f64, f64) {
+        let step = (d + PART) / rows as f64;
+        (r[1] + j as f64 * step, r[1] + (j + 1) as f64 * step - PART)
+    };
+    // The hall takes the whole of the larger side of its floor, and because a
+    // stone wall needs a wall below it, so does the great chamber above.
+    let open_from = match use_ { Use::Tower => 1, Use::Hall | Use::State => 0, _ => 99 };
+    let big = if dx - r[0] > r[2] - dx { 0 } else { 1 };
+    let whole = |f: usize, side: usize| -> bool {
+        let c = &cols[side];
+        if c.is_empty() || side != big || f < open_from {
+            return false;
+        }
+        let across = max(c[0].1, c[c.len() - 1].1) - min(c[0].0, c[c.len() - 1].0);
+        across * d < 260.0
+    };
+    for f in 0..n {
+        let fl = &s.floors[f];
+        m.storey = f as i32;
+        m.stand_on(fl.z);
+        let first = cells.len();
+        if split {
+            for side in 0..2 {
+                if whole(f, side) {
+                    let c = &cols[side];
+                    let (a, b) = (min(c[0].0, c[c.len() - 1].0), max(c[0].1, c[c.len() - 1].1));
+                    cells.push(Cell { r: [a, r[1], b, r[3]], f, name: "", id: 0, ways: Vec::new(), at: (0, side, 0) });
+                    continue;
+                }
+                for (i, c) in cols[side].iter().enumerate() {
+                    for j in 0..rows {
+                        let y = row(j);
+                        cells.push(Cell { r: [c.0, y.0, c.1, y.1], f, name: "", id: 0, ways: Vec::new(), at: (i, side, j) });
+                    }
+                }
+            }
+        } else {
+            cells.push(Cell { r, f, name: "", id: 0, ways: Vec::new(), at: (0, 0, 0) });
+        }
+        // The largest room gets the first purpose of the floor.
+        let list: &[&str] = match use_ {
+            Use::Tower => TOWER[if f + 1 == n && f > 1 { 3 } else { min(f as f64, 2.0) as usize }],
+            Use::Hall => HALL[min(f as f64, 3.0) as usize],
+            Use::State => STATE[min(f as f64, 3.0) as usize],
+            Use::Range => RANGES[line][min(f as f64, 1.0) as usize],
+            Use::Chapel => &["chapel"],
+        };
+        let size = |c: &Cell| (c.r[2] - c.r[0]) * (c.r[3] - c.r[1]);
+        for k in 0..cells.len() - first {
+            let mut best = first;
+            let mut most = -1.0;
+            for i in first..cells.len() {
+                if cells[i].name.is_empty() && size(&cells[i]) > most + 1e-6 {
+                    most = size(&cells[i]);
+                    best = i;
+                }
+            }
+            cells[best].name = list[k % list.len()];
+        }
+        for c in cells[first..].iter_mut() {
+            let q = c.r;
+            c.id = m.space(c.name, q[0], q[1], q[2], q[3], fl.h, if lived(c.name) { 18.58 } else { 27.9 }, lived(c.name));
+        }
+        if !split {
+            let id = cells[first].id;
+            if f > 0 {
+                let low = cells[first - 1].id;
+                m.link(low, id, r[2] - CELL / 2.0, r[3] - CELL / 2.0, 0.9);
+            }
+            if f == at {
+                m.link(id, OUTSIDE, dx, r[1] - 0.45, dw);
+                cells[first].ways.push((false, r[1], dx, dw));
+            }
+            continue;
+        }
+        // The passage and the stair at its end.
+        let back = if n > 1 { r[3] - CELL - PART } else { r[3] };
+        let pass = m.space(if use_ == Use::Hall && f == at { "screens passage" } else if f == at { "hall" } else { "landing" }, dx - PASS, r[1], dx + PASS, back, fl.h, 0.0, false);
+        m.spaces[pass].glazing = lights(s, fl, &[dx - PASS, r[1], dx + PASS, back]).1;
+        if f == at {
+            let deep = r[1] - s.c[1];
+            m.link(pass, OUTSIDE, dx, r[1] - min(0.6, deep), dw);
+        }
+        let high = fl.h - 0.02;
+        if n > 1 {
+            let st = m.space("newel stair", dx - PASS, back + PART, dx + PASS, r[3], fl.h, 0.0, false);
+            let y = back + PART / 2.0;
+            m.wall(Kind::Partition, s.wall, p2(dx - PASS, y), p2(dx + PASS, y), fl.z, high, PART, &[door(PASS, 0.95, 2.1)]);
+            m.link(pass, st, dx, y, 0.95);
+            if let Some(low) = stairs.last() {
+                m.link(*low, st, dx, r[3] - CELL / 2.0, 0.95);
+            }
+            stairs.push(st);
+        }
+        for side in 0..2 {
+            let one = whole(f, side);
+            // The wall along the passage, with a door into every row.
+            let x = if side == 0 { dx - PASS - PART / 2.0 } else { dx + PASS + PART / 2.0 };
+            let mut o = Vec::new();
+            for j in 0..if one { 1 } else { rows } {
+                let y = if one { (r[1], r[3]) } else { row(j) };
+                let top = min(y.1, back) - 0.65;
+                if top < y.0 + 0.65 {
+                    continue;
+                }
+                let v = limit((y.0 + y.1) / 2.0, y.0 + 0.65, top);
+                let dw = if one { 1.4 } else { 1.0 };
+                o.push(door(v - r[1], dw, 2.15));
+                for c in cells[first..].iter_mut() {
+                    if c.at == (0, side, j) {
+                        m.link(pass, c.id, x, v, dw);
+                        c.ways.push((true, if side == 0 { c.r[2] } else { c.r[0] }, v, dw));
+                    }
+                }
+            }
+            m.wall(Kind::Partition, s.wall, p2(x, r[1]), p2(x, r[3]), fl.z, high, PART, &o);
+            if one {
+                continue;
+            }
+            // Walls across, with a door in every row from room to room.
+            for i in 1..cols[side].len() {
+                let (a, b) = (cols[side][i - 1], cols[side][i]);
+                let x = if side == 0 { (a.0 + b.1) / 2.0 } else { (a.1 + b.0) / 2.0 };
+                let mut o = Vec::new();
+                for j in 0..rows {
+                    let y = row(j);
+                    let v = lerp(y.0, y.1, 0.3);
+                    o.push(door(v - r[1], 0.95, 2.1));
+                    let near = cells[first..].iter().find(|c| c.at == (i - 1, side, j)).map(|c| c.id);
+                    let far = cells[first..].iter().find(|c| c.at == (i, side, j)).map(|c| c.id);
+                    if let (Some(p), Some(q)) = (near, far) {
+                        m.link(p, q, x, v, 0.95);
+                    }
+                    for c in cells[first..].iter_mut() {
+                        if c.at == (i - 1, side, j) || c.at == (i, side, j) {
+                            let edge = if max(c.r[0] - x, x - c.r[0]) < PART { c.r[0] } else { c.r[2] };
+                            c.ways.push((true, edge, v, 0.95));
+                        }
+                    }
+                }
+                m.wall(Kind::Partition, s.wall, p2(x, r[1]), p2(x, r[3]), fl.z, high, PART, &o);
+            }
+            // Spine walls between the rows.
+            for j in 1..rows {
+                let y = row(j).0 - PART / 2.0;
+                for c in cols[side].iter() {
+                    m.wall(Kind::Partition, s.wall, p2(c.0, y), p2(c.1, y), fl.z, high, PART, &[]);
+                }
+            }
+        }
+    }
+    // A floor of joists goes the short way over a room.
+    for c in cells.iter() {
+        if c.f + 1 < n {
+            m.check("castle.joist.span", min(c.r[2] - c.r[0], c.r[3] - c.r[1]), 5.0, true);
+        }
+    }
+    if n > 1 {
+        let x = if split { dx } else { r[2] - CELL / 2.0 };
+        climb(m, s, p2(x, r[3] - CELL / 2.0));
+    }
+    for c in cells.iter() {
+        let fl = &s.floors[c.f];
+        m.storey = c.f as i32;
+        m.stand_on(fl.z);
+        let e = 0.01;
+        let q = c.r;
+        let out = [q[1] < r[1] + e, q[2] > r[2] - e, q[3] > r[3] - e, q[0] < r[0] + e];
+        let (wins, glass) = lights(s, fl, &q);
+        m.spaces[c.id].glazing = glass;
+        let mut room = Room::new(q, fl.z, fl.h - 0.015, out, c.ways.clone(), look).worth(worth).glazed(wins);
+        if !split && n > 1 {
+            room.bar_off([r[2] - CELL - 0.2, r[3] - CELL - 0.7, r[2], r[3]]);
+        }
+        furnish(m, c.name, &mut room, own);
+    }
+    m.storey = was;
+}
+
+/// One newel stair from the first floor to the last. Every floor is a whole
+/// number of turns above the one below, so each landing faces the door.
+fn climb(m: &mut Model, s: &Shell, at: V2) {
+    let r = 1.25;
+    m.storey = 0;
+    m.check("castle.newel", 2.0 * r, 2.6, true);
+    m.check("castle.stair.turn", 1.0, 1.0, false);
+    m.el(Kind::Stair, "newel stair");
+    let last = s.floors.len() - 1;
+    m.drum(s.trim, at.x, at.y, 0.13, s.floors[0].z, s.floors[last].z + 1.0, 8);
+    for f in 0..last {
+        let (z0, z1) = (s.floors[f].z, s.floors[f + 1].z);
+        let (n, rise) = crate::rules::risers(z1 - z0, 0.2);
+        let turns = max(1.0, (n as f64 / 15.0 + 0.5).floor());
+        let step = turns * TAU / n as f64;
+        // The step at the level of each floor faces the door, to the south.
+        for i in 1..n + 1 {
+            let a = -PI / 2.0 - i as f64 * step;
+            let z = z0 + i as f64 * rise;
+            let (p, q) = (a - step * 0.55, a + step * 0.55);
+            let c = [p2(at.x + 0.1 * cos(p), at.y + 0.1 * sin(p)), p2(at.x + r * cos(p), at.y + r * sin(p)), p2(at.x + r * cos(q), at.y + r * sin(q)), p2(at.x + 0.1 * cos(q), at.y + 0.1 * sin(q))];
+            let lo = max(z0, z - rise - 0.03);
+            m.hexa(s.trim, [p3(c[0].x, c[0].y, lo), p3(c[1].x, c[1].y, lo), p3(c[2].x, c[2].y, lo), p3(c[3].x, c[3].y, lo),
+                p3(c[0].x, c[0].y, z), p3(c[1].x, c[1].y, z), p3(c[2].x, c[2].y, z), p3(c[3].x, c[3].y, z)]);
+        }
+    }
+}
+
+/// The floors of a building, with the hole its stair goes through.
+pub fn floor(m: &mut Model, mat: Mat, r: [f64; 4], z0: f64, z1: f64, hole: &[[f64; 4]]) {
+    deck(m, mat, r, z0, z1, hole);
+}

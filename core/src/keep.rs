@@ -6,7 +6,9 @@
 //! climbs from the plain to the gate.
 
 use crate::grammar::{Grammar, Move};
+use crate::furnish::Look as Fit;
 use crate::kit::*;
+use crate::lodge::{self, Use};
 use crate::math::*;
 use crate::model::*;
 use crate::shell::{pipe, slab, sweep, Spine};
@@ -832,12 +834,10 @@ fn arch(k: &Look) -> Top {
     }
 }
 
-/// One storey of a wall. `sort` 0 is blind, 1 has small windows, 2 large
-/// ones, 3 an open arcade, 4 arrow slits, 5 tall traceried windows.
-fn storey(m: &mut Model, k: &Look, a: V2, b: V2, z: f64, h: f64, t: f64, sort: u8, gate: bool) {
-    let l = along(a, b);
+/// The openings of one wall of a storey, along its length.
+fn openings(k: &Look, long: f64, h: f64, sort: u8, gate: bool) -> Vec<Open> {
     let bay = match sort { 1 => 3.5, 2 => 3.1, 3 => 3.4, 4 => 4.6, _ => 4.8 };
-    let n = if sort == 0 { 0 } else { ((l.l - 1.6) / bay) as usize };
+    let n = if sort == 0 { 0 } else { ((long - 1.6) / bay) as usize };
     let mut o = Vec::new();
     let top = arch(k);
     let fill = match k.period {
@@ -846,7 +846,7 @@ fn storey(m: &mut Model, k: &Look, a: V2, b: V2, z: f64, h: f64, t: f64, sort: u
     };
     let n = if gate && n % 2 == 0 && n > 0 { n - 1 } else { n };
     for i in 0..n {
-        let u = (i as f64 + 0.5) * (l.l - 1.6) / n as f64 + 0.8;
+        let u = (i as f64 + 0.5) * (long - 1.6) / n as f64 + 0.8;
         if gate && i == n / 2 {
             o.push(Open { u, w: 1.7, sill: 0.0, head: min(h - 0.5, 3.1), top, fill: Fill::Door });
             continue;
@@ -860,9 +860,44 @@ fn storey(m: &mut Model, k: &Look, a: V2, b: V2, z: f64, h: f64, t: f64, sort: u
         });
     }
     if gate && n == 0 {
-        o.push(Open { u: l.l / 2.0, w: min(1.6, l.l * 0.5), sill: 0.0, head: min(h - 0.4, 2.8), top, fill: Fill::Door });
+        o.push(Open { u: long / 2.0, w: min(1.6, long * 0.5), sill: 0.0, head: min(h - 0.4, 2.8), top, fill: Fill::Door });
     }
-    m.wall(Kind::Wall, k.stone, a, b, z, h, t, &o);
+    o
+}
+
+/// The same with a door of its own at `at`, in place of what stood there.
+fn pierced(mut o: Vec<Open>, at: f64, w: f64, head: f64, top: Top) -> Vec<Open> {
+    o.retain(|q| max(q.u - at, at - q.u) > (q.w + w) / 2.0 + 0.4);
+    let mut i = 0;
+    while i < o.len() && o[i].u < at {
+        i += 1;
+    }
+    o.insert(i, Open { u: at, w, sill: 0.0, head, top, fill: Fill::Door });
+    o
+}
+
+/// The furniture that goes with a period.
+fn fit(k: &Look) -> Fit {
+    match k.period {
+        2 => Fit::Renaissance,
+        3 => Fit::Baroque,
+        6 => Fit::Japanese,
+        7 => Fit::Roman,
+        _ => Fit::Medieval,
+    }
+}
+
+/// One storey of a wall. `sort` 0 is blind, 1 has small windows, 2 large
+/// ones, 3 an open arcade, 4 arrow slits, 5 tall traceried windows.
+fn storey(m: &mut Model, k: &Look, a: V2, b: V2, z: f64, h: f64, t: f64, sort: u8, gate: bool) {
+    let o = openings(k, along(a, b).l, h, sort, gate);
+    storey_of(m, k, a, b, z, h, t, sort, &o);
+}
+
+/// A storey's wall with openings that are given.
+fn storey_of(m: &mut Model, k: &Look, a: V2, b: V2, z: f64, h: f64, t: f64, sort: u8, o: &Vec<Open>) {
+    let l = along(a, b);
+    m.wall(Kind::Wall, k.stone, a, b, z, h, t, o);
     if !k.near || sort == 4 {
         return;
     }
@@ -1832,30 +1867,36 @@ fn stacks(m: &mut Model, k: &Look, x: f64, z: f64, rng: &mut Rng) {
 /// A rectangular building round the origin with its front to the south.
 /// `foot` is how far below its floor the walls go. `sorts` gives the kind of
 /// window for the first, the middle and the last storey.
-fn hall(m: &mut Model, k: &Look, w: f64, d: f64, foot: f64, n: usize, sh: f64, sorts: [u8; 3], rng: &mut Rng) -> f64 {
-    let h = block(m, k, w, d, foot, n, sh, sorts, rng);
+fn hall(m: &mut Model, k: &Look, use_: Use, w: f64, d: f64, foot: f64, n: usize, sh: f64, sorts: [u8; 3], rng: &mut Rng) -> f64 {
+    let h = block(m, k, use_, w, d, foot, n, sh, sorts, rng);
     roof(m, k, w, d, h, rng)
 }
 
 /// The same without its roof. Returns the top of the walls.
-fn block(m: &mut Model, k: &Look, w: f64, d: f64, foot: f64, n: usize, sh: f64, sorts: [u8; 3], rng: &mut Rng) -> f64 {
+fn block(m: &mut Model, k: &Look, use_: Use, w: f64, d: f64, foot: f64, n: usize, sh: f64, sorts: [u8; 3], rng: &mut Rng) -> f64 {
     let t = 0.9;
     let (x, y) = (w / 2.0 - t / 2.0, d / 2.0 - t / 2.0);
     let c = rect(-x, -y, x, y);
     let q = yard(-w / 2.0, -d / 2.0, w / 2.0, d / 2.0);
     let old = m.tint;
     m.tint = rng.range(-25.0, 25.0) as i8;
+    let clear = [-w / 2.0 + t, -d / 2.0 + t, w / 2.0 - t, d / 2.0 - t];
+    let hole = lodge::stair_hole(&clear, 0.0, n);
+    let mut floors = Vec::new();
     m.el(Kind::Footing, "plinth");
     q.loft(m, if k.stone == Mat::Whitewash { Mat::Stone } else { k.stone }, &[(0.35, 1.0, foot), (0.12, 1.0, 0.45), (0.0, 1.0, 0.6)]);
     for f in 0..n {
         let z = f as f64 * sh;
         let sort = if f == 0 { sorts[0] } else if f + 1 == n { sorts[2] } else { sorts[1] };
+        let mut lit = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
         for i in 0..4 {
-            storey(m, k, c[i], c[(i + 1) % 4], z, sh, t, sort, i == 0 && f == 0);
+            lit[i] = openings(k, along(c[i], c[(i + 1) % 4]).l, sh, sort, i == 0 && f == 0);
+            storey_of(m, k, c[i], c[(i + 1) % 4], z, sh, t, sort, &lit[i]);
         }
+        floors.push(lodge::Floor { z: z + 0.02, h: sh - if f + 1 == n { 0.42 } else { 0.27 }, lit });
         if k.near {
             m.el(Kind::Slab, "floor");
-            m.cube(if f == 0 { Mat::FloorStone } else { Mat::FloorWood }, -x, -y, z - 0.25, x, y, z + 0.02);
+            lodge::floor(m, if f == 0 { Mat::FloorStone } else { Mat::FloorWood }, [-x, -y, x, y], z - 0.25, z + 0.02, if f == 0 { &[][..] } else { &hole[..] });
         }
         if f > 0 {
             m.el(Kind::Ornament, "string course");
@@ -1887,6 +1928,9 @@ fn block(m: &mut Model, k: &Look, w: f64, d: f64, foot: f64, n: usize, sh: f64, 
     m.el(Kind::Ornament, "cornice");
     q.loft(m, k.trim, &[(0.0, 1.0, h - 0.4), (0.1, 1.0, h - 0.3), (0.12, 1.0, h - 0.15), (0.32, 1.0, h), (0.32, 1.0, h + 0.1), (-0.6, 1.0, h + 0.12)]);
     m.tint = old;
+    let gate = floors[0].lit[0].iter().find(|o| o.fill == Fill::Door).map(|o| o.w).unwrap_or(1.6);
+    let worth = match use_ { Use::State => 1.0, Use::Hall => 0.7, _ => 0.35 };
+    lodge::lodge(m, &lodge::Shell { r: clear, c: [-x, -y, x, y], floors, wall: k.stone, trim: k.trim, door: (0, 0.0, gate) }, use_, fit(k), worth);
     h
 }
 
@@ -1896,7 +1940,7 @@ fn wing(m: &mut Model, k: &Look, l: &Land, x: f64, y: f64, a: f64, w: f64, d: f6
     let (floor, foot) = l.stand(x, y, a, w / 2.0, d / 2.0);
     let f = m.frame;
     m.frame = turned(f, x, y, floor, cos(a), sin(a));
-    let t = hall(m, k, w, d, foot - floor, n, 4.2, sorts, rng);
+    let t = hall(m, k, Use::Range, w, d, foot - floor, n, 4.2, sorts, rng);
     m.frame = f;
     floor + t
 }
@@ -1977,15 +2021,31 @@ fn main(m: &mut Model, k: &Look, sort: usize, s: f64, n: usize, foot: f64, rng: 
             let c = rect(-s + 1.2, -d + 1.2, s - 1.2, d - 1.2);
             m.el(Kind::Footing, "plinth");
             q.loft(m, k.stone, &[(1.5, 1.0, low), (1.0, 1.0, 0.6), (0.0, 1.0, 2.2)]);
+            // The way in is one floor up, at the head of the forebuilding.
+            let steps = 26;
+            let enter = min(-s * 0.7 + steps as f64 * 0.32 + 1.3, s - 2.4 - 1.5);
+            let from = if -s * 0.7 + steps as f64 * 0.32 + 1.3 > enter { -s } else { -s * 0.7 };
+            let tread = min(0.32, max(0.05, (enter - 1.3 - from) / steps as f64));
+            let way_in = if n > 1 { 1 } else { 0 };
+            let clear = [-s + 2.4, -d + 2.4, s - 2.4, d - 2.4];
+            let hole = lodge::stair_hole(&clear, enter, n);
+            let mut floors = Vec::new();
             for f in 0..n {
                 let z = f as f64 * sh;
+                let sort = if f == 0 { 4 } else if f + 1 == n { 2 } else { 1 };
+                let mut lit = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
                 for i in 0..4 {
-                    storey(m, &keep, c[i], c[(i + 1) % 4], z, sh, 2.4, if f == 0 { 4 } else if f + 1 == n { 2 } else { 1 }, false);
+                    lit[i] = openings(&keep, along(c[i], c[(i + 1) % 4]).l, sh, sort, false);
+                    if i == 0 && f == way_in {
+                        lit[i] = pierced(lit[i].clone(), enter + s - 1.2, 1.4, 2.6, arch(&keep));
+                    }
+                    storey_of(m, &keep, c[i], c[(i + 1) % 4], z, sh, 2.4, sort, &lit[i]);
                     let l = along(c[i], c[(i + 1) % 4]);
                     grain(m, k, &l, l.l, 1.2, z + 0.4, z + sh, rng);
                 }
                 m.el(Kind::Slab, "floor");
-                m.cube(Mat::FloorWood, -s + 2.0, -d + 2.0, z - 0.3, s - 2.0, d - 2.0, z + 0.02);
+                lodge::floor(m, if f == 0 { Mat::FloorStone } else { Mat::FloorWood }, [-s + 2.0, -d + 2.0, s - 2.0, d - 2.0], z - 0.3, z + 0.02, if f == 0 { &[][..] } else { &hole[..] });
+                floors.push(lodge::Floor { z: z + 0.02, h: sh - if f + 1 == n { 0.42 } else { 0.32 }, lit });
                 if f == 1 || f + 1 == n {
                     m.el(Kind::Ornament, "string course");
                     q.loft(m, k.trim, &[(0.0, 1.0, z - 0.2), (0.14, 1.0, z - 0.1), (0.14, 1.0, z + 0.05), (0.0, 1.0, z + 0.15)]);
@@ -2005,16 +2065,18 @@ fn main(m: &mut Model, k: &Look, sort: usize, s: f64, n: usize, foot: f64, rng: 
             }
             // The forebuilding: a stair along the front to a first-floor door.
             m.el(Kind::Stair, "forebuilding stair");
-            let steps = 26;
             for i in 0..steps {
-                let x = -s * 0.7 + i as f64 * 0.32;
-                m.cube(k.trim, x, -d - 2.4, low, -s * 0.7 + steps as f64 * 0.32 + 2.6, -d, (i as f64 + 1.0) * sh / steps as f64);
+                let x = from + i as f64 * tread;
+                m.cube(k.trim, x, -d - 2.4, low, from + steps as f64 * tread + 2.6, -d, (i as f64 + 1.0) * sh / steps as f64);
             }
             m.el(Kind::Door, "keep door");
-            let x = -s * 0.7 + steps as f64 * 0.32 + 1.3;
+            let x = enter;
             let l = Line { o: p2(x, -d), dx: 1.0, dy: 0.0, l: 1.0 };
-            m.block(k.trim, &l, -1.0, 1.0, 0.0, 0.3, sh, sh + 3.1);
-            m.block(Mat::DoorWood, &l, -0.7, 0.7, 0.28, 0.34, sh, sh + 2.6);
+            for e in [-1.0, 0.75] {
+                m.block(k.trim, &l, e, e + 0.25, 0.0, 0.3, sh, sh + 3.1);
+            }
+            m.block(k.trim, &l, -1.0, 1.0, 0.0, 0.3, sh + 2.7, sh + 3.1);
+            lodge::lodge(m, &lodge::Shell { r: clear, c: [-s + 1.2, -d + 1.2, s - 1.2, d - 1.2], floors, wall: k.stone, trim: k.trim, door: (way_in, enter, 1.4) }, Use::Tower, fit(k), 0.6);
             let t = crown(m, &keep, k.crown % 2, &q, h, rng);
             let roof_ = roof_over(m, k, s * 1.3, d * 1.3, h + 0.4, rng);
             let mut best = max(t, roof_);
@@ -2039,7 +2101,7 @@ fn main(m: &mut Model, k: &Look, sort: usize, s: f64, n: usize, foot: f64, rng: 
             let sorts = if k.period == 1 || k.period == 0 { [1, 5, 5] } else { [1, 2, 2] };
             let f = m.frame;
             m.frame = turned(f, -s * 0.35, 0.0, 0.0, 1.0, 0.0);
-            let a = hall(m, k, s * 1.5, s * 0.95, low, max(2.0, n as f64 * 0.6) as usize, 5.6, sorts, rng);
+            let a = hall(m, k, Use::Hall, s * 1.5, s * 0.95, low, max(2.0, n as f64 * 0.6) as usize, 5.6, sorts, rng);
             m.frame = turned(f, s * 0.75, -s * 0.1, 0.0, 1.0, 0.0);
             let b = chapel(m, k, s * 0.62, s * 1.7, low, 9.0 + n as f64, rng);
             m.frame = f;
@@ -2050,7 +2112,7 @@ fn main(m: &mut Model, k: &Look, sort: usize, s: f64, n: usize, foot: f64, rng: 
             // Tall and narrow, with a stair tower, turrets and an oriel.
             let n = max(4.0, n as f64) as usize;
             let (w, d) = (s * 2.1, s * 0.98);
-            let t = hall(m, k, w, d, low, n, 4.3, [4, 2, 2], rng);
+            let t = hall(m, k, Use::Hall, w, d, low, n, 4.3, [4, 2, 2], rng);
             let h = n as f64 * 4.3;
             for x in [-w / 2.0, w / 2.0] {
                 for y in [-d / 2.0, d / 2.0] {
@@ -2199,7 +2261,7 @@ fn main(m: &mut Model, k: &Look, sort: usize, s: f64, n: usize, foot: f64, rng: 
             let (w, d) = (s * 2.0, s * 1.7);
             let n = limit(n as f64, 2.0, 5.0) as usize;
             let grand = Look { period: if k.period < 4 { k.period } else { 2 }, ..*k };
-            let h = block(m, &grand, w, d, low, n, 5.0, [2, 2, 2], rng);
+            let h = block(m, &grand, Use::State, w, d, low, n, 5.0, [2, 2, 2], rng);
             let cover = if k.cover == Mat::Marble || k.cover == Mat::Gold { Mat::Slate } else { k.cover };
             // A large block has steep roofs round a terrace, a small one
             // has a hipped roof.
@@ -2387,7 +2449,7 @@ fn main(m: &mut Model, k: &Look, sort: usize, s: f64, n: usize, foot: f64, rng: 
             let u = tower(m, k, if k.tower == 6 { 4 } else if k.tower == 0 { 1 } else { k.tower }, if matches!(k.crown, 0 | 1 | 3 | 8) { 6 } else { k.crown }, 0.0, s * 0.35, s * 0.19, 0.0, h * 0.6, h + s * 0.7 + 6.0, -PI / 2.0, &Vec::new(), rng);
             max(t, u)
         }
-        _ => hall(m, k, s * 1.8, min(s * 0.9, 11.0), low, 1, 6.0, [5, 5, 5], rng),
+        _ => hall(m, k, Use::Hall, s * 1.8, min(s * 0.9, 11.0), low, 1, 6.0, [5, 5, 5], rng),
     }
 }
 
@@ -2516,6 +2578,14 @@ fn chapel(m: &mut Model, k: &Look, w: f64, d: f64, foot: f64, h: f64, rng: &mut 
             }
         }
     }
+    m.el(Kind::Slab, "floor");
+    lodge::floor(m, Mat::FloorStone, [-x + 0.45, y0 + 0.45, x - 0.45, y1], -0.25, 0.02, &[]);
+    let side = openings(k, y1 - y0 - 0.45, h, 5, false);
+    lodge::lodge(m, &lodge::Shell {
+        r: [-x + 0.9, y0 + 0.9, x - 0.9, y1], c: [-x + 0.45, y0 + 0.45, x - 0.45, y1],
+        floors: vec![lodge::Floor { z: 0.02, h: h - 0.3, lit: [Vec::new(), side.clone(), Vec::new(), side] }],
+        wall: k.stone, trim: k.trim, door: (0, 0.0, min(2.6, (w - 0.9) * 0.4)),
+    }, Use::Chapel, fit(k), 0.8);
     // The apse, as half of a ten-sided ring.
     let r = x - 0.45;
     let mut last = p2(r, y1);
@@ -3259,7 +3329,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
             }
             let f = m.frame;
             m.frame = turned(f, 0.0, (y0 + y1) / 2.0, z, 0.0, -1.0);
-            hall(m, k, long, d, -0.6, 2, 4.4, [2, 2, 2], rng);
+            hall(m, k, Use::State, long, d, -0.6, 2, 4.4, [2, 2, 2], rng);
             m.frame = f;
             fill_ward(m, k, l, [-h * 0.46, h * 0.42, -h * 0.08, h * 0.58], rng);
             t
@@ -3496,7 +3566,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
             let f = m.frame;
             for x in [-1.0, 1.0] {
                 m.frame = turned(f, x * s * 1.5, 0.2 * s, z - 6.0, 0.0, 1.0);
-                hall(m, k, s * 1.7, s * 0.7, -w * 0.13, 3, 4.4, [4, 2, 5], rng);
+                hall(m, k, Use::Hall, s * 1.7, s * 0.7, -w * 0.13, 3, 4.4, [4, 2, 5], rng);
             }
             m.frame = turned(f, 0.0, 0.0, z + 4.6, 1.0, 0.0);
             let t = main(m, k, main_, s, n, 0.0, rng);
@@ -3589,7 +3659,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, seed: u64, rng
                 if k.period == 8 || k.stone == Mat::Whitewash {
                     battered(m, &tib, ww, d, foot - floor, up, rng);
                 } else {
-                    hall(m, k, ww, d, foot - floor, max(2.0, (up / 4.2).floor()) as usize, 4.2, [1, 2, 2], rng);
+                    hall(m, k, Use::Range, ww, d, foot - floor, max(2.0, (up / 4.2).floor()) as usize, 4.2, [1, 2, 2], rng);
                 }
                 m.frame = f;
             }
