@@ -834,6 +834,17 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     }
     // The highest starts choose first: they need the most room.
     from.sort_by(|a, b| b.0.z.partial_cmp(&a.0.z).unwrap());
+    // But a bowl comes before them all. It is the widest shape, twelve to
+    // sixteen metres across, and it is fed from half way up a tower.
+    let mut early = 0;
+    for _ in 0..60 {
+        let i = rng.below(from.len());
+        if early < 4 && i >= early && from[i].0.z > 12.0 && from[i].0.z < 25.0 {
+            let one = from.remove(i);
+            from.insert(0, one);
+            early += 1;
+        }
+    }
     use flume::Family::*;
     let kinds = [
         Funnel, Loop, Raft, Tube, Boomerang, Bowl, Racer, Halfpipe, Snake, Tantrum, Tube2, Body,
@@ -852,14 +863,18 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     // Twice round: the second time for the landings that found nothing.
     let mut used = vec![false; from.len()];
     let mut known = 0;
+    let mut tall: Vec<f64> = Vec::new();
     let mut searched = 0;
     let mut stuck: Vec<String> = Vec::new();
     let mut docks: Vec<crate::weave::Dock> = Vec::new();
     let mut joined = 0;
     let fine = m.lod;
     m.lod = 1;
+    let mut turnn = 0;
     for (n, (p, head, hold, _)) in from.iter().enumerate().chain(from.iter().enumerate()) {
-        if used[n] || rides.len() >= 26 || searched > 300 {
+        turnn += 1;
+        let first = turnn <= early;
+        if (first && !rides.is_empty()) || used[n] || rides.len() >= 26 || searched > 300 {
             continue;
         }
         // What suits this height, the kinds that are not here yet first.
@@ -867,11 +882,11 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         for (i, k) in kinds.iter().enumerate() {
             let q = flume::kindly(*k);
             let fall = p.z - 1.15;
-            if fall >= q.fall.0 * 0.85 && fall <= q.fall.1 * if q.slope_top > 0.25 { 1.6 } else { 3.6 } {
+            if (!first || matches!(*k, Bowl | Dropout | Saucer)) && fall >= q.fall.0 * 0.85 && fall <= q.fall.1 * if q.slope_top > 0.25 { 1.6 } else { 3.6 } {
                 // The great shapes need the most room, so they are asked first.
                 let great = matches!(*k, Funnel | Loop | Boomerang | Bowl | Halfpipe | Tantrum | Dropout);
                 // The widest shape of all goes first, while the air is empty.
-                let bowl = matches!(*k, Bowl | Dropout) && count[i] == 0 && searched < 70;
+                let bowl = matches!(*k, Bowl | Dropout) && count[i] == 0 && searched < 30;
                 can.push((count[i] as f64 * 10.0 + if bowl { -14.0 } else if great { -3.0 } else if i < 11 { 0.0 } else { 3.0 } + rng.range(0.0, 6.0), i));
             }
         }
@@ -963,6 +978,13 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
                         claim.pole(t, k.dia * 0.5 + 0.02, k.top(), who);
                     }
                 }
+                // One that grew to take another arm holds more air than before.
+                for (i, k) in masts.list.iter().take(known).enumerate() {
+                    if k.top() > tall[i] + 0.05 {
+                        claim.pole(k.at, k.dia * 0.5 + 0.02, k.top(), who);
+                    }
+                }
+                tall = masts.list.iter().map(|k| k.top()).collect();
                 known = masts.list.len();
                 exits.push(q.exit);
                 rides.push(r);

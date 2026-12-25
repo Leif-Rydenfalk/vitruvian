@@ -233,6 +233,8 @@ fn frame_mix(m: &Model) -> [f64; 3] {
             // carries the building, so they are left out.
             let k = match MATS[r.mat].0 {
                 Mat::Concrete | Mat::Steel | Mat::Titanium | Mat::DarkMetal | Mat::Bronze | Mat::Chrome => 0,
+                // Columns and beams in these colours are painted steel.
+                Mat::ShellWhite | Mat::Aqua | Mat::Lagoon | Mat::Citrus | Mat::Coral | Mat::Violet | Mat::Lime if matches!(e.kind, Kind::Column | Kind::Beam) => 0,
                 Mat::Stone | Mat::Limestone | Mat::Marble | Mat::Brick | Mat::Granite | Mat::Mudbrick | Mat::WetStone | Mat::Earth => 1,
                 Mat::Timber | Mat::DarkTimber | Mat::Oak | Mat::Thatch => 2,
                 _ => 3,
