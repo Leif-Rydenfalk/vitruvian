@@ -1,5 +1,6 @@
 //! What happens if nothing is added and only the numbers go up: the same
 //! generators, asked for more and more rooms. Prints what holds and what breaks.
+//! The last ask is far more than anybody may have: it must end soon all the same.
 use vitruvian::catalogue;
 
 fn main() {
@@ -8,7 +9,7 @@ fn main() {
         asks.push((format!("modern villa at {size} percent"), format!("kind=modern-villa;seed=5;width={size}")));
     }
     // One villa part, and then more of it, always in the same white style.
-    for (parts, bays, high) in [(1, 6, 3), (1, 24, 3), (4, 24, 3), (8, 24, 4), (12, 30, 6), (16, 30, 10), (20, 31, 16)] {
+    for (parts, bays, high) in [(1, 6, 3), (1, 24, 3), (4, 24, 3), (200, 31, 60)] {
         let mut words: Vec<String> = Vec::new();
         for i in 0..parts {
             words.push(format!("{}*{}:{}/white", if i % 2 == 0 { "villa" } else { "wave" }, bays, high));

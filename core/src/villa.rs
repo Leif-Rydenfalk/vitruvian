@@ -341,15 +341,20 @@ fn sunny(name: &str) -> bool {
 pub fn build(m: &mut Model, words: &str, beds: usize, size: f64, rng: &mut Rng) -> f64 {
     let high = rng.range(3.05, 3.5);
     let mut lock = GRAMMAR.read(words);
+    let mut beds = beds;
     let mut found = parti::solve(&lock, beds, size, high, rng);
     while found.is_none() {
-        // Moves that cannot go together give way from the last to the first.
+        // Moves that cannot go together give way one by one, and when none is
+        // left, the house asks for a bedroom less.
         let mut gone = false;
         for l in lock.iter_mut() {
             if !gone && l.is_some() {
                 *l = None;
                 gone = true;
             }
+        }
+        if !gone && beds > 1 {
+            beds -= 1;
         }
         found = parti::solve(&lock, beds, size, high, rng);
     }

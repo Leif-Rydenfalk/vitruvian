@@ -230,10 +230,16 @@ impl Bay {
     }
 }
 
+/// The most bays in one row, and the most bays times storeys.
+const MOST_BAYS: usize = 100;
+const MOST_FLOORS: usize = 600;
+
 /// Reads a sentence. A word is a form or a style, then `*bays`, `:storeys`
-/// and `/style`, as in `tower*5:34/deco`.
+/// and `/style`, as in `tower*5:34/deco`. A sentence comes from a link that
+/// anybody can write, so it ends where the time to draw it would run away.
 fn read(text: &str, rng: &mut Rng) -> Vec<Act> {
     let mut out: Vec<Act> = Vec::new();
+    let (mut long, mut area) = (0, 0);
     for word in text.split(',') {
         let mut w = word.trim();
         let (mut kin, mut bays, mut high) = (None, 0, 0);
@@ -257,7 +263,14 @@ fn read(text: &str, rng: &mut Rng) -> Vec<Act> {
         let high = if high == 0 { form.3 } else { high };
         let kin = match kin { Some(k) => k, None => usual(form.1, rng) };
         let most = if form.1 == Form::Tower { 60 } else { 24 };
-        out.push(Act { form: form.1, bays: bays.clamp(3, 31), high: high.clamp(1, most), kin });
+        let bays = bays.clamp(3, 31);
+        if long + bays > MOST_BAYS || area + bays > MOST_FLOORS {
+            break;
+        }
+        let high = high.clamp(1, most).min((MOST_FLOORS - area) / bays);
+        long += bays;
+        area += bays * high;
+        out.push(Act { form: form.1, bays, high, kin });
     }
     out
 }
