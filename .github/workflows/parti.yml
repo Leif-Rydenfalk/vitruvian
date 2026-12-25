@@ -26,6 +26,9 @@ jobs:
         run: set -o pipefail && cargo run --release -p vitruvian --example keeps 4 2>&1 | tee out/keeps.txt
         shell: bash
       - if: always()
+        run: set -o pipefail && cargo run --release -p vitruvian --example keeps 12 houses 2>&1 | tee out/houses.txt
+        shell: bash
+      - if: always()
         uses: actions/upload-artifact@v4
         with: { name: plans, path: out }
   shots:
