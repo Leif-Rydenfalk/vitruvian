@@ -1046,7 +1046,7 @@ fn life(m: &mut Model, a: &Axes, s: &Skin, far: f64, fire: Option<(usize, usize)
                     let c = p(0.0, 0.5);
                     let d = l.flat(u + 1.0, 0.0);
                     let o = l.flat(u, 0.0);
-                    let along_x = mag(d.x - o.x) > 0.5;
+                    let along_x = max(d.x - o.x, o.x - d.x) > 0.5;
                     let (hx, hy) = if along_x { (0.62, 0.27) } else { (0.27, 0.62) };
                     m.el(Kind::Furniture, "chest");
                     m.cube(Mat::DarkTimber, c.x - hx, c.y - hy, 0.03, c.x + hx, c.y + hy, 0.56);
