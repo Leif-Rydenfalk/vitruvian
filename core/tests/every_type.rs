@@ -4,11 +4,36 @@ fn build(text: &str) -> vitruvian::model::Model {
     catalogue::build(&catalogue::parse(text)).expect(text)
 }
 
+/// How many seeds of each type to try, and which share of the work to do.
+/// Four seeds hid real failures, so the sample is wider now and the number
+/// can be turned up again from the outside: `VITRUVIAN_SEEDS=40` with
+/// `VITRUVIAN_SHARD=0/4` to `3/4` in four jobs.
+fn sample() -> (u32, usize, usize) {
+    let seeds = std::env::var("VITRUVIAN_SEEDS").ok().and_then(|s| s.parse().ok()).unwrap_or(12);
+    let shard = std::env::var("VITRUVIAN_SHARD").unwrap_or_else(|_| "0/1".to_string());
+    let (a, b) = shard.split_once('/').unwrap_or(("0", "1"));
+    (seeds, a.parse().unwrap_or(0), b.parse().unwrap_or(1).max(1))
+}
+
 #[test]
 fn every_type_is_sound_and_meets_its_rules() {
     let mut bad = Vec::new();
+    let (seeds, share, of) = sample();
+    let mut job = 0;
     for e in catalogue::ENTRIES {
-        for (seed, floors, width) in [(1, 0, 0), (2, 1, 1), (3, 9999, 9999), (4, 0, 0)] {
+        // The first four keep the sizes that used to be tried; the rest run
+        // at the sizes the type is given by default.
+        let sizes = |seed: u32| match seed {
+            2 => (1, 1),
+            3 => (9999, 9999),
+            _ => (0, 0),
+        };
+        for seed in 1..seeds + 1 {
+            job += 1;
+            if (job - 1) % of != share {
+                continue;
+            }
+            let (floors, width) = sizes(seed);
             let ask = format!("kind={};seed={seed};floors={floors};width={width}", e.id);
             let m = build(&ask);
             assert!(m.triangles() > 100, "{ask} is almost empty");
