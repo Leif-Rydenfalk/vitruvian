@@ -21,7 +21,9 @@ jobs:
           cargo run --release -p vitruvian -- rules > out/rules.md 2>/dev/null
         shell: bash
       - if: always()
-        run: timeout 900 cargo run --release -p vitruvian --example villas 1 25 lagoon 2>&1 | tee out/lagoon.txt
+        run: |
+          timeout 900 cargo run --release -p vitruvian --example villas 1 25 lagoon 2>&1 | tee out/lagoon.txt
+          for k in water-park water-park-wild water-hall harbour; do timeout 400 cargo run --release -p vitruvian --example villas 1 9 $k > out/$k.txt 2>&1 || true; done
         shell: bash
       - if: always()
         uses: actions/upload-artifact@v4

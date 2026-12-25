@@ -784,9 +784,8 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
             crate::flume::site(m, wide / 100.0, n, rng)
         }
         "water-baths" => slides::baths(m, wide / 100.0, rng),
-        "water-park" => slides::park(m, wide / 100.0, rng),
-        "water-hall" => slides::hall(m, wide / 100.0, rng),
-        "water-park-wild" => slides::whole(m, wide / 100.0, rng.chance(0.5), rng),
+        "water-park" | "water-park-wild" => crate::lagoon::garden(m, wide / 100.0, rng),
+        "water-hall" => crate::lagoon::build(m, wide / 100.0, rng),
         "modern-villa" => {
             let beds = if spec.beds <= 0 { 3 + rng.below(3) } else if spec.beds > 7 { 7 } else { spec.beds as usize };
             let t = crate::villa::build(m, &spec.moves, beds, wide / 100.0, rng);

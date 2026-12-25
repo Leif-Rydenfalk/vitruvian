@@ -619,6 +619,83 @@ fn cloud(m: &mut Model, x: f64, y: f64, z: f64, size: f64, top: f64, rng: &mut R
 // --------------------------------------------------------- the whole place
 
 pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
+    whole(m, size, false, rng)
+}
+
+/// The same park under the open sky: a fence with gates where the hall has
+/// its walls, lamps on masts, and nothing that needs a roof.
+pub fn garden(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
+    whole(m, size, true, rng)
+}
+
+/// The fence of an open park. It keeps children out when nobody watches the
+/// water, so its bars stand less than ten centimetres apart and it is too
+/// high to climb. The gates are the ways out.
+fn fence(m: &mut Model, s: &Hall, floor: &dyn Fn(f64, f64) -> f64, wide: f64) -> Vec<(V2, V2, V2, f64)> {
+    let h = &s.h;
+    let r = h.a + 0.12;
+    let mut line: Vec<(V2, V2)> = Vec::new();
+    for i in 0..s.bays {
+        let x0 = -s.l2 + i as f64 * h.step;
+        line.push((p2(x0 + h.step, r), p2(x0, r)));
+    }
+    for e in [-1.0, 1.0] {
+        for i in 0..s.ribs {
+            let a = |i: usize| {
+                let t = -PI / 2.0 + PI * i as f64 / s.ribs as f64;
+                p2(e * (s.l2 + r * cos(t)), r * sin(t))
+            };
+            line.push(if e > 0.0 { (a(i), a(i + 1)) } else { (a(i + 1), a(i)) });
+        }
+        // Beside the rooms at the front.
+        let (p, q) = (p2(e * wide / 2.0, -r), p2(e * s.l2, -r));
+        if dist2(p, q) > 1.0 {
+            line.push(if e > 0.0 { (p, q) } else { (q, p) });
+        }
+    }
+    let high = 2.4;
+    let mut outs = Vec::new();
+    let mut since = 1;
+    for (i, (a, b)) in line.iter().enumerate() {
+        let (a, b) = (*a, *b);
+        let mid = p2((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
+        let g = along(a, b);
+        let low = floor(mid.x * 0.97, mid.y * 0.95) < -0.01 || mid.x > s.xb - 4.0;
+        since += 1;
+        let (u, w) = (g.l / 2.0, 2.4);
+        let gate = !low && since >= 2 && g.l > 5.0 && i < s.bays + 2 * s.ribs + 2;
+        if gate {
+            since = 0;
+            harbour::way_out(m, a, b, u, w);
+            m.line(2, g.flat(u - w / 2.0, 0.0), g.flat(u + w / 2.0, 0.0), 0.2);
+            let k = max(dist2(mid, p2(limit(mid.x, -s.l2, s.l2), 0.0)), 1e-6);
+            let dir = p2((mid.x - limit(mid.x, -s.l2, s.l2)) / k, mid.y / k);
+            outs.push((g.flat(u, 0.0), dir, mid, w));
+        }
+        m.el(Kind::Railing, "fence");
+        let spans = if gate { vec![(0.0, u - w / 2.0 - 0.05), (u + w / 2.0 + 0.05, g.l)] } else { vec![(0.0, g.l)] };
+        for (p, q) in spans {
+            let n = max(1.0, ((q - p) / 2.5 + 0.5).floor()) as usize;
+            for k in 0..=n {
+                let x = lerp(p, q, k as f64 / n as f64);
+                m.block(Mat::DarkMetal, &g, x - 0.04, x + 0.04, -0.04, 0.04, -0.6, high + 0.05);
+            }
+            for z in [0.08, high - 0.12] {
+                m.block(Mat::DarkMetal, &g, p, q, -0.02, 0.02, z, z + 0.04);
+            }
+            let bars = max(2.0, ((q - p) / 0.115).floor()) as usize;
+            for k in 0..bars {
+                let x = lerp(p, q, (k as f64 + 0.5) / bars as f64);
+                let (c, e) = (g.flat(x, 0.0), 0.009);
+                m.limb(Mat::DarkMetal, p3(c.x, c.y, 0.08), p3(c.x, c.y, high), e, e, 3);
+            }
+        }
+    }
+    m.close();
+    outs
+}
+
+fn whole(m: &mut Model, size: f64, open: bool, rng: &mut Rng) -> f64 {
     let step = rng.range(10.0, 12.0);
     let a = rng.range(60.0, 74.0) * root(size);
     let f = a * rng.range(0.74, 0.86);
@@ -723,7 +800,13 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     while x < half {
         let mut y = -a - 3.0;
         while y < a + 3.0 {
-            let roof = s.roof(x, y) - s.h.deep - 1.2;
+            let roof = if !open {
+                s.roof(x, y) - s.h.deep - 1.2
+            } else if s.inside(x, y) > s.h.deep + 1.0 {
+                f + 1.0
+            } else {
+                0.0
+            };
             claim.block(p3(x, y, max(roof, 0.2)), p3(x, y, top), 90);
             if x > s.xb - 1.5 {
                 claim.block(p3(x, y, 0.0), p3(x, y, 12.0), 90);
@@ -820,7 +903,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     }
     for (i, (at, out)) in plan.iter().enumerate() {
         let rise = rng.range(3.0, 3.35);
-        let clear = s.roof(at.x - 5.0, at.y * 1.06) - s.h.deep - 4.6;
+        let clear = if open { f * 0.94 } else { s.roof(at.x - 5.0, at.y * 1.06) - s.h.deep - 4.6 };
         let most = max(2.0, (clear / rise).floor()) as usize;
         let levels = min(most as f64, [14.0, 10.0, 9.0][i] + rng.below(3) as f64) as usize;
         let (tw, starts) = flume::tower(m, *at, out + PI, levels, rise, rng.range(1.4, 1.9), i == 0, &lk, &mut claim, 5 + i as u16, rng);
@@ -1106,7 +1189,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let floor = move |x: f64, y: f64| level(lagoon(x, y));
 
     // ---- the building ----------------------------------------------------
-    let outs = shell(m, &s, &floor, rng);
+    let outs = if open { fence(m, &s, &floor, min(2.0 * l2 - 1.0, 74.0)) } else { shell(m, &s, &floor, rng) };
     // The painted sky behind the lagoon, on a wall with piers behind it.
     let wy = root(max(pow(a * 0.93, 2.0) - pow(s.xb - l2, 2.0), 1.0));
     let wall_h = min(s.h.high(root(pow(s.xb - l2, 2.0) + wy * wy)) - 1.0, rng.range(9.0, 11.0));
@@ -1182,7 +1265,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     // The wall between the rooms and the ends of the straight part.
     for e in [-1.0, 1.0] {
         let (p, q) = (p2(e * wide / 2.0, -a - 0.12), p2(e * l2, -a - 0.12));
-        if dist2(p, q) > 1.0 {
+        if !open && dist2(p, q) > 1.0 {
             let n = max(1.0, (dist2(p, q) / 1.3).floor()) as usize;
             if e > 0.0 {
                 harbour::curtain(m, p, q, 0.45, &|_| 3.65, n, &[]);
@@ -1196,7 +1279,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     // curve and stand open to one another, with a step wherever a door is.
     let tall = min(s.h.high(a * 0.8), 20.0);
     let load = ground[0] / max(people, 1.0);
-    let id = m.space("water hall", -l2, -a + 0.2, l2, a - 0.2, tall, load, true);
+    let id = m.space(if open { "water park" } else { "water hall" }, -l2, -a + 0.2, l2, a - 0.2, tall, load, true);
     m.spaces[id].exit = true;
     m.spaces[id].glazing = ground[0] * 0.4;
     // The room each way out opens from, found as the boxes are made.
@@ -1518,7 +1601,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     }
     // What hangs under the roof, each on its own line from an arch.
     let mut hung: Vec<(V3, f64)> = Vec::new();
-    for k in 0..1200 {
+    for k in 0..if open { 0 } else { 1200 } {
         let Some(i) = pick(Zone::Air, &had, k, 1200, rng) else { break };
         let th = &THINGS[i];
         let bay = -l2 + step * rng.below(bays + 1) as f64;
@@ -1777,7 +1860,35 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
 
     // Lamps under every arch.
     m.el(Kind::Ornament, "lamp");
-    for i in 0..=bays {
+    if open {
+        // Four lamps on every mast, just inside the fence, and a row of
+        // trees outside it that keeps the wind and the street away.
+        for i in 0..=bays {
+            for y in [a - 0.9, -a + 0.9] {
+                let x = -l2 + i as f64 * step;
+                if i % 2 == 1 || x > s.xb - 2.0 || (y < 0.0 && abs(x) < wide / 2.0 + 1.0) {
+                    continue;
+                }
+                m.el(Kind::Column, "lamp mast");
+                m.limb(Mat::Titanium, p3(x, y, -0.4), p3(x, y, 14.0), 0.13, 0.07, 10);
+                m.el(Kind::Ornament, "lamp");
+                m.cube(Mat::DarkMetal, x - 1.1, y - 0.06, 13.9, x + 1.1, y + 0.06, 14.05);
+                for k in 0..4 {
+                    let u = x - 0.9 + k as f64 * 0.6;
+                    m.cube(Mat::DarkMetal, u - 0.2, y - 0.14, 14.05, u + 0.2, y + 0.14, 14.4);
+                    m.cube(Mat::Lamp, u - 0.17, y - 0.12, 14.0, u + 0.17, y + 0.12, 14.05);
+                }
+            }
+        }
+        for i in 0..90 {
+            let t = (i as f64 + rng.range(-0.3, 0.3)) / 90.0 * TAU;
+            let q = rim(t, a + rng.range(6.5, 11.0));
+            if q.y > -a * 0.9 && q.x < s.xb + 1.0 && outs.iter().all(|o| dist2(o.0, q) > 7.5) {
+                slides::oasis(m, q, rng.range(1.4, 2.2), -0.05, rng.range(5.0, 9.5), rng);
+            }
+        }
+    }
+    for i in 0..if open { 0 } else { bays + 1 } {
         for k in 1..8 {
             let t = PI * (0.18 + 0.64 * k as f64 / 8.0);
             let (p, o) = s.h.at(t);
@@ -1789,7 +1900,9 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     }
 
     // ---- the numbers ------------------------------------------------------
-    m.check("struct.roof", s.h.used, 1.0, true);
+    if !open {
+        m.check("struct.roof", s.h.used, 1.0, true);
+    }
     m.check("slide.built", rides.len() as f64, 6.0, false);
     m.check("slide.held", unheld as f64, 0.0, true);
     m.check("pool.slope", 1.0 / 13.0, 0.0833, true);
@@ -1808,9 +1921,14 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     }
     let long = rides.iter().fold(0.0, |v, r| v + r.long());
     flume::say_rides(m, &rides, &exits);
-    m.fact("Hall", format!("{:.0} m long, {:.0} m wide and {:.0} m high under {} arches and {} ribs; {:.0} m2 of floor, {:.0} m2 of it water; room for {:.0} people",
+    if open {
+        m.fact("Park", format!("{:.0} m long and {:.0} m wide under the open sky; {:.0} m2 of ground, {:.0} m2 of it water; room for {:.0} people",
+            2.0 * (l2 + a), 2.0 * a, ground[0], ground[1], people));
+    } else {
+        m.fact("Hall", format!("{:.0} m long, {:.0} m wide and {:.0} m high under {} arches and {} ribs; {:.0} m2 of floor, {:.0} m2 of it water; room for {:.0} people",
         2.0 * (l2 + a), 2.0 * a, f, bays + 1, 2 * (ribs - 1), ground[0], ground[1], people));
-    m.fact("Frame", s.h.sums.clone());
+        m.fact("Frame", s.h.sums.clone());
+    }
     m.fact("Slides", format!("{} slides of {} kinds from three towers ({}), {:.0} m of slide in all, {} masts, the largest {:.0} mm across with {:.0} kN on a pad of {:.1} m. {} lines tried, thrown away: {}",
         rides.len(), count.iter().filter(|c| **c > 0).count(), said.join("; "), long, props, fat * 1000.0, worst, pad, tried,
         (0..14).filter(|i| lost[*i] > 0).map(|i| format!("{} {}", lost[i], flume::why(i))).collect::<Vec<_>>().join(", ")));

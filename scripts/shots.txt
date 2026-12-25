@@ -8,5 +8,9 @@ l6|kind=lagoon&seed=2|lookout
 l7|kind=lagoon&seed=2|0|0|0|fact:Slide deck
 l8|kind=lagoon&seed=3|lookout
 l9|kind=lagoon&seed=1|0.6|0.4|150
+w1|kind=water-park&seed=1|lookout
+w2|kind=water-park&seed=1|0|0|0|fact:Slide deck
+w3|kind=water-park&seed=2|lookout
+w4|kind=water-park-wild&seed=1|lookout
 m1|kind=lagoon&seed=2|0|0|0|fact:Shore
 m2|kind=lagoon&seed=1|0.45|0.15|270
