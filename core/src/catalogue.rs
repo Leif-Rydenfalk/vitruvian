@@ -915,7 +915,7 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
         "harbour" => crate::harbour::build(m, wide / 100.0, rng),
         "park-book" => {
             let words = if spec.parts.is_empty() { spec.moves.clone() } else { spec.parts.clone() };
-            crate::park::build(m, &words, rng)
+            crate::lagoon::from_book(m, &words, rng)
         }
         _ if e.group == "Towers" => {
             business = true;

@@ -384,7 +384,10 @@ fn fire(m: &mut Model) {
         if lim.storeys[t] > 0.0 && storeys > 0.0 {
             m.check("fire.storeys", storeys, lim.storeys[t], true);
         }
-        if lim.sqft[t] > 0.0 && most > 0.0 {
+        if m.open_air {
+            // Read on up.codes, Illinois 2021, which takes the IBC unchanged.
+            m.fact("Floor area", "no limit: an open air amusement park is group A-5 (IBC 2021 303.6), whose area table 506.2 leaves unlimited".to_string());
+        } else if lim.sqft[t] > 0.0 && most > 0.0 {
             m.check("fire.area", most, lim.sqft[t] * SQFT, true);
         }
         let hours = if storeys >= 4.0 { 2.0 } else { 1.0 };

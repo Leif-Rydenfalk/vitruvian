@@ -3613,17 +3613,55 @@ pub fn site(m: &mut Model, size: f64, platforms: usize, rng: &mut Rng) -> f64 {
             aim: None,
             lanes: 0, docks: Vec::new(), land: None,
         };
-        let (got, t) = design(&ask, &claim, 10 + n as u16, rng, 55);
-        tried += t.tried;
-        for i in 0..14 {
-            lost[i] += t.lost[i];
-        }
-        if let Some(r) = got {
+        let who = 10 + n as u16;
+        // The first slide is the reason for the tower, so it is sought longer.
+        for _ in 0..if n == 0 { 12 } else { 4 } {
+            let (got, t) = design(&ask, &claim, who, rng, 55);
+            tried += t.tried;
+            for i in 0..14 {
+                lost[i] += t.lost[i];
+            }
+            let Some(r) = got else { continue };
+            // On paper first: every joint held, and air between all masts and
+            // all slides. What does not pass is not built.
+            let mut held = None;
+            for _ in 0..6 {
+                let start = *rng;
+                let mut paper = Model::new();
+                paper.lod = 1;
+                let (mut some, mut kept) = (masts.clone(), claim.clone());
+                let p = build(&mut paper, &r, &lk, &ground, &mut some, &mut kept, who, rng);
+                if p.unheld > 0 {
+                    continue;
+                }
+                some.size();
+                rides.push(r.clone());
+                let gap = clearances(&rides, &some);
+                rides.pop();
+                if gap >= 0.60 {
+                    held = Some(start);
+                    break;
+                }
+            }
+            let Some(start) = held else {
+                lost[2] += 1;
+                continue;
+            };
+            let mut same = start;
+            let rng = &mut same;
             let p = build(m, &r, &lk, &ground, &mut masts, &mut claim, 10 + n as u16, rng);
             mouldings += p.mouldings;
             unheld += p.unheld;
             exits.push(p.exit);
             rides.push(r);
+            masts.size();
+            for k in masts.list.iter() {
+                claim.pole(k.at, max(k.dia * 0.5 + 0.02, 0.36), k.top(), who);
+                if let Some(t) = k.twin {
+                    claim.pole(t, max(k.dia * 0.5 + 0.02, 0.36), k.top(), who);
+                }
+            }
+            break;
         }
     }
     let (props, fat, worst_load, pad) = masts.draw(m, &lk, &mut claim, 60, rng);

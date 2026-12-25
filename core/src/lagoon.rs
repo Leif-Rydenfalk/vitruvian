@@ -628,6 +628,19 @@ pub fn garden(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     whole(m, size, true, rng)
 }
 
+/// A water hall that a book of rules asks for, or a merge of several. The
+/// book that leads decides how wide it is and which building carries it: a
+/// narrow one is a glass hall by a harbour, a wide one stands on arches.
+pub fn from_book(m: &mut Model, text: &str, rng: &mut Rng) -> f64 {
+    let book = crate::canon::merge(if text.trim().is_empty() { "lagoon" } else { text }, crate::parkbook::BOOKS, rng);
+    let span = book.v(crate::canon::SPAN);
+    if span < 60.0 {
+        harbour::build(m, limit(span / 40.0, 0.6, 1.4), rng)
+    } else {
+        whole(m, limit(span / 160.0, 0.8, 1.3), false, rng)
+    }
+}
+
 /// The fence of an open park. It keeps children out when nobody watches the
 /// water, so its bars stand less than ten centimetres apart and it is too
 /// high to climb. The gates are the ways out.
@@ -712,6 +725,7 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
     m.storeys.clear();
     m.storeys.push(Storey { level: 0.0, height: f });
     m.occ = Occ::Assembly;
+    m.open_air = outdoors;
     m.storey = 0;
     m.place(0.0, 0.0, 0.0, 0.0);
     m.leaves = 0;
@@ -955,8 +969,12 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
     let fine = m.lod;
     m.lod = 1;
     let mut turnn = 0;
-    for (n, (p, head, hold, _)) in from.iter().enumerate().chain(from.iter().enumerate()) {
+    for (n, (p, head, hold, _)) in (0..5).flat_map(|_| from.iter().enumerate()) {
         turnn += 1;
+        // Two rounds of all the starts, and more only while there are few slides.
+        if turnn > from.len() * 2 && rides.len() >= 8 {
+            break;
+        }
         let first = turnn <= early;
         if (first && !rides.is_empty()) || used[n] || rides.len() >= 26 || searched > 300 {
             continue;
@@ -1311,7 +1329,11 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
             let n = m.space(name, min(x0, x1), -half, max(x0, x1), half, tall, load, !outdoors);
             m.spaces[n].exit = true;
             m.spaces[n].glazing = ground[0] * 0.03;
-            m.link(back, n, x0, 0.0, 2.0 * half);
+            // The line is open from end to end, so one crosses it wherever the
+            // way is shortest: in the middle or out by either side.
+            for y in [0.0, -0.85, 0.85] {
+                m.link(back, n, x0, y * half, 0.6 * half);
+            }
             // Nothing is built here, so the line has no thickness.
             m.line(4, p2(x0, -half), p2(x0, half), 0.0);
             for (k, (p, _, _, _)) in outs.iter().enumerate() {
