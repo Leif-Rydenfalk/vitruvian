@@ -228,7 +228,7 @@ pub const INSIDES: &[Inside] = &[
     of("green-stairwell", "Green stairwell", 6, Terrace, Plain, Pipes, [Stone, Sick, Sick, Dark], (0.15, 0.35), 1, (0.4, 0.7), 1.0, 0.0, 0, &[TurnStair, Pillar]),
     of("open-stairwell", "Stairwell you can see to the bottom of", 3, Court, Doors, Bare, [Stone, Paper, White, Dark], (0.2, 0.4), 0, (0.4, 0.6), 3.0, 0.0, 0, &[TurnStair, TurnStair, Pots]),
     of("ribbon-lobby", "Lobby with ribbons of light", 1, Hall, Rail, Lamps, [Red, White, Dark, White], (0.3, 0.5), 2, (0.15, 0.35), 3.0, 0.0, 0, &[Pillar, Escalator, Counter]),
-    of("hotel-pool", "Hotel pool after closing", 0, Pit, Doors, Tiles, [PoolTile, Paper, Grid, Yellow], (0.25, 0.45), 0, (0.0, 0.2), 0.5, 0.0, 0, &[KidSlide, Pillar, Bench]),
+    of("hotel-pool", "Hotel pool after closing", 0, Pit, Doors, Tiles, [White, White, Grid, Yellow], (0.25, 0.45), 0, (0.0, 0.2), 0.5, 0.0, 0, &[KidSlide, Pillar, Bench]),
     of("endless-frames", "Frame after frame after frame", 1, Axis, Plain, Beams, [Check, White, White, Brick], (0.4, 0.7), 4, (0.0, 0.0), 0.5, 0.0, 0, &[Pillar, Barrier]),
     of("old-landing", "Landing with the door left open", 3, Cells, Doors, Bare, [Brick, Paper, Wood, Dark], (0.1, 0.25), 0, (0.0, 0.2), 0.5, 0.0, 0, &[TurnStair, Shelf, Pots]),
     // Homes for people who had money, with nobody in them.

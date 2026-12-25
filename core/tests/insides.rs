@@ -237,3 +237,18 @@ fn no_two_slides_run_alike_and_none_is_too_steep() {
         for (i, p) in l.iter().enumerate() { let q = c[i / 2]; assert!((p[0] - q[0]).abs() <= 6.01 && (p[2] - q[1]).abs() <= 6.01, "{m:?}"); if i % 2 == 0 { assert!((p[0] - q[0]).abs() < 3.4 && (p[2] - q[1]).abs() < 3.4, "{m:?} {p:?} {q:?}") } }
     }
 }
+
+#[test]
+fn a_scene_is_one_place_in_a_room_of_any_size() {
+    use vitruvian::venue::scene;
+    let mut made = std::collections::BTreeMap::new();
+    for i in INSIDES { if scene::of(i.id).is_none() { continue } for (w, d, h) in [(10.0, 10.0, 3.4), (22.0, 10.0, 5.0), (22.0, 34.0, 8.0), (34.0, 22.0, 12.0), (46.0, 34.0, 14.0)] { for seed in 0..6 {
+        let v = solve(&site(i.id, None, w, d, h, seed));
+        assert!(v.checks.iter().filter(|c| c.rule.starts_with("inside.")).all(|c| c.ok), "{} {w}x{d}x{h} seed {seed}", i.id);
+        assert!(v.parts.len() < 6000, "{} {w}x{d}x{h} has {} parts", i.id, v.parts.len());
+        *made.entry(i.id).or_insert(0) += v.argued.iter().any(|a| a.starts_with("scene")) as usize;
+    } } }
+    println!("{made:?}");
+    // Every one of them has to happen, or it is only a name.
+    for (id, n) in &made { assert!(*n >= 4, "{id} was drawn as a scene {n} times in 30") }
+}
