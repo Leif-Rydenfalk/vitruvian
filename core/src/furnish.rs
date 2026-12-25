@@ -1879,6 +1879,18 @@ pub fn fireplace(m: &mut Model, f: &Feel, look: Look, h: f64, rich: f64, rng: &m
         let x = lerp(o0 + 0.15, o1 - 0.15, i as f64 / 4.0);
         m.lathe(Mat::AmberLight, x, 0.2, &[(0.0, hearth_z + 0.08), (0.05, hearth_z + 0.17), (0.022, hearth_z + 0.3), (0.0, hearth_z + 0.4 + 0.06 * (i % 2) as f64)], 8, 0.0, TAU, 1);
     }
+    // Fire irons and a basket of logs, on the hearth before the jambs. They
+    // stand on the stone of the fireplace and are drawn as part of it.
+    for i in 0..3 {
+        let x = w - 0.33 + i as f64 * 0.055;
+        m.bar(f.metal, p3(x, d + 0.2, 0.04), p3(x, d + 0.2, 0.72), 0.014, 0.014);
+    }
+    m.lathe(f.metal, w - 0.25, d + 0.2, &[(0.0, 0.03), (0.07, 0.04), (0.06, 0.07), (0.02, 0.1), (0.02, 0.76), (0.035, 0.8)], 8, 0.0, TAU, 1);
+    m.lathe(f.wood, 0.24, d + 0.2, &[(0.0, 0.03), (0.2, 0.04), (0.24, 0.34), (0.22, 0.34), (0.18, 0.06)], 12, 0.0, TAU, 1);
+    for i in 0..4 {
+        let a = i as f64 * 1.6;
+        m.bar(Mat::DarkTimber, p3(0.24 + 0.12 * cos(a), d + 0.1, 0.3), p3(0.24 + 0.12 * cos(a), d + 0.32, 0.36), 0.06, 0.06);
+    }
     // The breast above, and a mirror or a picture over the shelf.
     let top = shelf + 0.055;
     if old_look {
@@ -1896,19 +1908,6 @@ pub fn fireplace(m: &mut Model, f: &Feel, look: Look, h: f64, rich: f64, rng: &m
                 m.cube(Mat::Mirror, w * 0.18 + 0.05, 0.235, top + 0.19, w * 0.82 - 0.05, 0.238, top + 0.09 + mh);
             }
         }
-    }
-    // Fire irons and a basket of logs, on the hearth before the jambs.
-    m.el(Kind::Furniture, "fire irons");
-    for i in 0..3 {
-        let x = w - 0.33 + i as f64 * 0.055;
-        m.bar(f.metal, p3(x, d + 0.2, 0.04), p3(x, d + 0.2, 0.72), 0.014, 0.014);
-    }
-    m.lathe(f.metal, w - 0.25, d + 0.2, &[(0.0, 0.03), (0.07, 0.04), (0.06, 0.07), (0.02, 0.1), (0.02, 0.76), (0.035, 0.8)], 8, 0.0, TAU, 1);
-    m.el(Kind::Furniture, "log basket");
-    m.lathe(f.wood, 0.24, d + 0.2, &[(0.0, 0.03), (0.2, 0.04), (0.24, 0.34), (0.22, 0.34), (0.18, 0.06)], 12, 0.0, TAU, 1);
-    for i in 0..4 {
-        let a = i as f64 * 1.6;
-        m.bar(Mat::DarkTimber, p3(0.24 + 0.12 * cos(a), d + 0.1, 0.3), p3(0.24 + 0.12 * cos(a), d + 0.32, 0.36), 0.06, 0.06);
     }
     // On the shelf: candlesticks, a clock, a vase.
     m.el(Kind::Furniture, "mantelpiece");
@@ -2392,7 +2391,7 @@ fn lights(m: &mut Model, name: &str, room: &Room, f: &Feel, s: &decor::Scheme, p
                     let u = lerp(*a, *b, (i as f64 + 0.5) / n as f64);
                     // Not through a rack or a cupboard that stands there.
                     let p = l.flat(u, -0.14);
-                    if olden(room.look) && s.use_ == decor::SERVICE && room.solid.iter().any(|r| hits(r, &[p.x - 0.1, p.y - 0.1, p.x + 0.1, p.y + 0.1])) {
+                    if olden(room.look) && room.solid.iter().any(|r| hits(r, &[p.x - 0.1, p.y - 0.1, p.x + 0.1, p.y + 0.1])) {
                         continue;
                     }
                     if olden(room.look) && s.use_ == decor::SERVICE {

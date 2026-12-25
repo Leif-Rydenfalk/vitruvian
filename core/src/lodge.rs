@@ -241,8 +241,45 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
     };
     // The hall takes the whole of the larger side of its floor. The walls of
     // the rooms above it are timber, since no stone wall stands below them.
-    let open_from = match use_ { Use::Tower => 1, Use::Hall | Use::State => 0, _ => 99 };
     let big = if dx - r[0] > r[2] - dx { 0 } else { 1 };
+    let span = {
+        let c = &cols[big];
+        if c.is_empty() { (r[0], r[2]) } else { (min(c[0].0, c[c.len() - 1].0), max(c[0].1, c[c.len() - 1].1)) }
+    };
+    // Where the ground floor has slits only, the hall goes up to the first
+    // floor with daylight enough for it, over an undercroft of stores, as in
+    // a first-floor hall. Where no floor has enough it stays, and the rule
+    // for daylight says so.
+    let usual = match use_ { Use::Tower => 1, Use::Hall | Use::State => 0, _ => 99 };
+    let mut open_from: usize = usual;
+    for f in usual..n {
+        // The attic is no place for the hall unless it is all there is.
+        if f > usual && f + 1 == n && n > 2 {
+            break;
+        }
+        let q = if (span.1 - span.0) * d < 260.0 { [span.0, r[1], span.1, r[3]] } else {
+            // Too large a side for one room: the best of its rooms counts.
+            let mut best = [span.0, r[1], span.1, r[3]];
+            let mut most = -1.0;
+            for c in cols[big].iter() {
+                for j in 0..rows {
+                    let y = row(j);
+                    let t = [c.0, y.0, c.1, y.1];
+                    let share = lights(s, &s.floors[f], &t).1 / ((t[2] - t[0]) * (t[3] - t[1]));
+                    if share > most {
+                        most = share;
+                        best = t;
+                    }
+                }
+            }
+            best
+        };
+        if lights(s, &s.floors[f], &q).1 > (q[2] - q[0]) * (q[3] - q[1]) * 0.081 {
+            open_from = f;
+            break;
+        }
+    }
+    let up = if usual < 99 { open_from - usual } else { 0 };
     let whole = |f: usize, side: usize| -> bool {
         let c = &cols[side];
         if c.is_empty() || side != big || f != open_from {
@@ -280,9 +317,10 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
         // passed over where the wall lets in too little light: a store or a
         // pantry goes there, as in any house with thick walls.
         let list: &[&str] = match use_ {
-            Use::Tower => TOWER[if f + 1 == n && f > 1 { 3 } else { min(f as f64, 2.0) as usize }],
-            Use::Hall => HALL[min(f as f64, 3.0) as usize],
-            Use::State => STATE[min(f as f64, 3.0) as usize],
+            Use::Tower | Use::Hall | Use::State if f < open_from => TOWER[0],
+            Use::Tower => TOWER[if f + 1 == n && f - up > 1 { 3 } else { min((f - up) as f64, 2.0) as usize }],
+            Use::Hall => HALL[min((f - up) as f64, 3.0) as usize],
+            Use::State => STATE[min((f - up) as f64, 3.0) as usize],
             Use::Range => RANGES[line][min(f as f64, 1.0) as usize],
             Use::Chapel => &["chapel"],
         };
@@ -312,7 +350,7 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
         order.insert(0, i);
         let mut used = vec![0usize; list.len()];
         for (x, i) in order.iter().enumerate() {
-            let light = x == 0 || fit(&cells[*i]);
+                let light = x == 0 || fit(&cells[*i]);
             // The purpose used least so far, the earliest on the list first.
             let mut best = (usize::MAX, 0);
             for (y, name) in list.iter().enumerate() {
