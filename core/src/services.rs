@@ -109,6 +109,7 @@ pub fn stated(kind: &str, group: &str, m: &Model) -> (Occ, Stage) {
         "Towers" => (if rooms_say(m) == Occ::Flats { Occ::Flats } else { Occ::Business }, Stage::New),
         "Houses" | "Homes" | "Mixed use" => (Occ::House, Stage::New),
         "Work and public" => (Occ::Business, Stage::New),
+        "Grown" => (rooms_say(m), Stage::New),
         "Vernacular" => (Occ::House, Stage::Historic),
         "Sacred" | "Classical" => (Occ::Assembly, Stage::Historic),
         "Ancient" => (Occ::Utility, Stage::Historic),

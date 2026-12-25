@@ -599,6 +599,8 @@ fn raise(m: &mut Model, p: &Plan, hh: f64, rng: &mut Rng) -> f64 {
                 let q = line.flat(u, 0.0);
                 m.link(ids[e.a], OUTSIDE, q.x, q.y, 1.0);
                 m.spot("garden", q, out);
+                // One pane of the glass slides, and the plan shows it as a door.
+                m.line(2, line.flat(u - 0.5, 0.0), line.flat(u + 0.5, 0.0), 2.0 * HALF);
             }
             if full && skin == 5 && l > 2.2 && k.want.zone == Zone::Private {
                 let u = l * rng.range(0.0, 0.35);

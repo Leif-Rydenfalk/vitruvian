@@ -64,6 +64,9 @@ entries! {
     "house" "House" "Houses" "Any style" ("Storeys", 1, 4, 2), ("Width", 7, 24, 13), "invented";
     "luxury" "Luxury villa" "Houses" "Any style" ("Storeys", 1, 3, 2), ("Width", 16, 34, 23), "invented";
     "modern-villa" "Modern villa" "Houses" "Grown from an idea: a hall with arms that bend, curl and cross" NO, ("Size, percent", 80, 150, 108), "";
+    "grown" "Growing building" "Grown" "One building that turns from villa to bridge, tower, castle or palace" NO, ("Width", 90, 110, 100), "";
+    "grown-steps" "Staircase of storeys" "Grown" "One storey at one end and ten at the other, wider and wider" NO, ("Width", 90, 110, 100), "";
+    "grown-palace" "Great palace" "Grown" "Up to thirty bays with two storey halls" NO, ("Width", 90, 110, 100), "";
     "estate" "Villa estate" "Houses" "House, guest houses, pool, gardens and gates" ("Storeys", 1, 3, 2), ("Plot, m", 60, 140, 84), "invented";
     "farmhouse" "Farmhouse" "Houses" "Any style" ("Storeys", 1, 3, 2), ("Width", 9, 24, 14), "invented";
     "student-house" "Luxury student residence" "Houses" "Any style" ("Storeys", 2, 5, 4), ("Width", 14, 26, 19), "invented";
@@ -766,6 +769,22 @@ fn drawn(spec: &Spec, mend: &Mend) -> Option<Model> {
             }
             t
         }
+        "grown" | "grown-steps" | "grown-palace" => {
+            let words = if !spec.parts.is_empty() {
+                spec.parts.clone()
+            } else if id == "grown-steps" {
+                format!("steps*{}:{}", 11 + rng.below(6), 9 + rng.below(4))
+            } else if id == "grown-palace" {
+                format!("palace*{}:{}", 2 * (9 + rng.below(6)) + 1, 4 + rng.below(3))
+            } else {
+                spec.moves.clone()
+            };
+            let t = crate::grow::build(m, &words, rng);
+            m.look_at_rooms(t);
+            let s = site::plot(m, true, 0.4 + 0.5 * rng.unit(), [0, 0, 1, 2][rng.below(4)], rng);
+            m.lot = Some([s.west - 0.6, s.street + 5.9, s.east + 0.6, s.north + 0.6]);
+            t
+        }
         _ if e.group == "Houses" => dwelling(m, spec, &st, wide, fl, rng),
         "city-lot" => parcel::build(m, &spec.parts, rng),
         "terrace" => {
@@ -1117,7 +1136,7 @@ fn structure(m: &mut Model, e: &Entry) {
         || ["hall-house", "burgess-house", "byre-house", "domus", "siheyuan"].contains(&e.id);
     let light = !m.cast && e.group == "Houses" || e.id == "terrace" || e.id == "pavilion";
     let trade = if old { bones::Trade::Old } else if light { bones::Trade::Light } else { bones::Trade::Frame };
-    let alone = ["Houses", "Homes", "Work and public", "Towers"].contains(&e.group) && e.id != "estate" && e.id != "tower-joined" && e.id != "city-lot";
+    let alone = ["Houses", "Homes", "Work and public", "Towers", "Grown"].contains(&e.group) && e.id != "estate" && e.id != "tower-joined" && e.id != "city-lot";
     // A room without the building round it, and places off the Earth, have no
     // structure to follow.
     if e.group == "Interiors" || e.group == "Space" || e.id == "room-merge" {

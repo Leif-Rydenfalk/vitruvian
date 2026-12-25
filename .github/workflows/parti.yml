@@ -16,7 +16,7 @@ jobs:
       - run: rustup toolchain install stable --profile minimal && rustup default stable && mkdir -p out
       - run: set -o pipefail && cargo run --release -p vitruvian --example partis 400 out/partis.svg "" old 2>&1 | tee out/partis.txt
         shell: bash
-      - run: set -o pipefail && cargo run --release -p vitruvian --example villas 1 161 2>&1 | tee out/villas.txt
+      - run: set -o pipefail && cargo run --release -p vitruvian --example villas 1 33 grown 2>&1 | tee out/grown.txt && cargo run --release -p vitruvian --example villas 1 9 grown-steps 2>&1 | tee out/steps.txt && cargo run --release -p vitruvian --example villas 1 9 grown-palace 2>&1 | tee out/palace.txt && cargo run --release -p vitruvian --example villas 1 161 2>&1 | tee out/villas.txt
         shell: bash
       - if: always()
         run: sudo apt-get install -y -qq librsvg2-bin >/dev/null 2>&1; rsvg-convert -w 2400 out/partis.svg -o out/partis.png || true
