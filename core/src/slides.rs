@@ -3509,7 +3509,7 @@ pub fn lane_pool(m: &mut Model, x0: f64, y0: f64, lanes: usize, long: f64, lane:
 /// A changing room laid out as one: a wet spine from the dry door to the
 /// pool door, lockers in bays off it, a block of cubicles, a shower room and
 /// a bench, with the floor falling to a channel so it drains.
-pub fn changing(m: &mut Model, r: [f64; 4], wet_side: usize, lk: &Look, rng: &mut Rng) -> (usize, usize, usize) {
+pub fn changing(m: &mut Model, r: [f64; 4], places: usize, lk: &Look, rng: &mut Rng) -> (usize, usize, usize) {
     let (x0, y0, x1, y1) = (r[0], r[1], r[2], r[3]);
     let (w, d) = (x1 - x0, y1 - y0);
     let spine = max(2.0, min(2.6, w * 0.16));
@@ -3519,7 +3519,7 @@ pub fn changing(m: &mut Model, r: [f64; 4], wet_side: usize, lk: &Look, rng: &mu
     m.cube(Mat::Tile, x0, y0, -0.02, x1, y1, 0.012);
     m.el(Kind::Ornament, "drain channel");
     m.cube(Mat::Chrome, sx - 0.06, y0 + 0.4, 0.008, sx + 0.06, y1 - 0.4, 0.018);
-    let bays = max(1.0, ((d - 5.2) / 2.6).floor()) as usize;
+    let bays = max(1.0, ((d - 5.6) / 2.6).floor()) as usize;
     let mut lockers_n = 0;
     let mut cub = 0;
     for i in 0..bays {
@@ -3542,16 +3542,21 @@ pub fn changing(m: &mut Model, r: [f64; 4], wet_side: usize, lk: &Look, rng: &mu
             }
         }
     }
-    // The cubicles, at the dry end, opening on to the spine.
-    let cn = max(3.0, (min(w * 0.5, 7.0) / 1.1).floor()) as usize;
+    // The cubicles, at the dry end, opening on to the spine. A third of the
+    // places are cubicles, as the worked example in the guidance has it; the
+    // rest are lockers with a bench, counted above.
+    let want = max(2.0, ceil(places as f64 / 3.0)) as usize;
+    let room = sx - spine / 2.0 - 0.4 - (x0 + 0.3);
+    let cn = few(want, max(2.0, (room / 1.12).floor()) as usize);
     cub += cn;
-    cubicles(m, sx - spine / 2.0 - 0.1 - cn as f64 * 1.12, y0 + 0.5, cn, 1.5, 0.0, lk, rng);
+    cubicles(m, sx - spine / 2.0 - 0.3 - cn as f64 * 1.12, y0 + 1.4, cn, 1.5, 0.0, lk, rng);
     // The showers, at the wet end, open to the spine and tiled all round.
-    let sn = max(3.0, (min(w * 0.42, 6.0) / 1.1).floor()) as usize;
-    let (sy, _) = if wet_side == 2 { (y1 - 2.3, 0) } else { (y0 + 0.6, 0) };
-    showers(m, sx + spine / 2.0 + 0.2, sy, sn, 0.0, lk, rng);
+    let far = x1 - 0.5 - (sx + spine / 2.0 + 0.3);
+    let sn = few(max(3.0, (places as f64 / 6.0).floor()) as usize, max(3.0, (far / 1.1).floor()) as usize);
+    let sy = y1 - 2.6;
+    showers(m, sx + spine / 2.0 + 0.3, sy, sn, 0.0, lk, rng);
     m.el(Kind::Partition, "shower screen");
-    m.cube(lk.wall, sx + spine / 2.0 + 0.1, sy - 0.12, 0.0, sx + spine / 2.0 + 0.2, sy + 1.6, 2.2);
+    m.cube(lk.wall, sx + spine / 2.0 + 0.2, sy - 0.14, 0.0, sx + spine / 2.0 + 0.3, sy + 1.6, 2.2);
     (lockers_n, cub, sn)
 }
 
@@ -3598,8 +3603,10 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     // and its blocks away from the door.
     let px = -hw + deck_n + rng.range(0.0, 1.5);
     let py = -hd + band + deck_s;
-    let shallow = rng.range(1.0, 1.35);
-    let deep = shallow + rng.range(0.45, 0.95);
+    // Sport England: a community pool with a learner pool beside it has a
+    // shallow end of at least 1.0 m and a deep end of 1.8 m or 2.0 m.
+    let shallow = rng.range(1.0, 1.25);
+    let deep = if rng.chance(0.5) { 1.8 } else { 2.0 };
     let blocks = rng.chance(0.65);
     let main = lane_pool(m, px, py, lanes, long, lane, shallow, deep, blocks, &lk, &mut claim, 2, rng);
     // The toddler pool: a shallow dish with a rim one can sit on.
@@ -3714,8 +3721,19 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let _ = rim;
 
     // --- the front block: reception, changing, showers, cafe --------------
-    let people = (main / 2.7 + kid / 2.2) as usize;
-    let (front, doors_out) = baths_front(m, -hw, -hd, w, band, people, &lk, rng);
+    // HSE HSG179, through the Sport England note: 3 m2 of water a bather in
+    // an unprogrammed session. The toddler pool is shallower and holds more.
+    let people = (main / 3.0 + kid / 2.2) as usize;
+    // Table 7 of the guidance, worked through: how many changing places the
+    // water asks for, before the rooms are drawn.
+    let stay = 0.75;
+    let per_place = 4.5;
+    let step_d = people as f64 / stay / per_place;
+    let groups = 5.0;
+    let step_i = people as f64 / groups * 0.8 + step_d * 0.5;
+    let places_want = ceil(max(step_d, step_i) * 1.1) as usize;
+    let (front, doors_out, places_made) = baths_front(m, -hw, -hd, w, band, people, places_want, &lk, rng);
+    m.check("pool.changing", places_made as f64 / max(places_want as f64, 1.0), 1.0, false);
 
     // --- the walls -------------------------------------------------------
     let lines = rides.list.clone();
@@ -3888,6 +3906,11 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     // --- what it is, in numbers ------------------------------------------
     let water = main + kid;
     let floor = w * d;
+    m.fact("Against the guidance", format!(
+        "clear height {} m (guidance: 3.5 m flat, 4.5 to 6.0 m shaped); shallow end {} m (0.9 m, or 1.0 m with a learner pool); deep end {} m (1.8 or 2.0 m); water a bather {} m2 (3 m2); changing places {} of {} the water asks for; deck {} m all round the tank",
+        high as i64, (shallow * 100.0) as i64 as f64 / 100.0, (deep * 100.0) as i64 as f64 / 100.0,
+        (main / max(people as f64, 1.0) * 10.0) as i64 as f64 / 10.0, places_made, places_want,
+        (min(deck_n, deck_s) * 100.0) as i64 as f64 / 100.0));
     m.fact("Baths", format!("a hall {} by {} m and {} m to the tie, {} lanes of {} m over {} m, water {} percent of the floor",
         w as i64, d as i64, high as i64, lanes, (lane * 100.0) as i64 as f64 / 100.0, long as i64, (water / floor * 100.0) as i64));
     m.fact("Pools", format!("{} m2 of lanes {} to {} m deep, {} m2 of toddler pool, {} splash pools",
@@ -3902,6 +3925,11 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     m.check("park.cars", visitors as f64 / max(made as f64, 1.0), 3.4, true);
     m.check("pool.watch", if chairs > 0 { 12.0 } else { 99.0 }, 18.0, true);
     m.check("pool.deck", min(deck_n, deck_s), 3.048, false);
+    m.check("pool.shallow", shallow, 1.0, false);
+    m.check("pool.deep", deep, 1.8, false);
+    m.check("pool.bather", main / max(people as f64, 1.0), 3.0, false);
+    // The clear height over the water, at the lowest point of the roof.
+    m.check("pool.hall.high", high, 3.5, false);
     wanted_tests(m, &rides, water, chairs, made, visitors, true);
     m.focus = Some([-hw - 6.0, -hd - yard, 0.0, hw + 6.0, hd + 6.0, high + camber + 4.0]);
     high + camber
@@ -3912,7 +3940,7 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
 /// cafe that looks into the hall. Every room is walled, every door is an
 /// opening in a wall, and the way from the street to the water goes
 /// reception, corridor, changing, shower, hall, with nothing to climb.
-pub fn baths_front(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people: usize, lk: &Look, rng: &mut Rng) -> (String, Vec<f64>) {
+pub fn baths_front(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people: usize, places: usize, lk: &Look, rng: &mut Rng) -> (String, Vec<f64>, usize) {
     // IBC 1005.3: a level way out is 5.1 mm a person, never under 1.118 m.
     let cw = max(max(people as f64 * 0.0051, 1.118), rng.range(2.6, 3.4));
     m.check("park.escape", cw / max(people as f64, 1.0), 0.0051, false);
@@ -3978,7 +4006,11 @@ pub fn baths_front(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people: u
         room_box(m, r, 0.0, h, t, names[i], if i == 4 { 15.0 } else { 0.0 }, &doors, &skip, lk);
         match i {
             0 | 1 => {
-                let (l, c, s) = changing(m, [x + t, cor_y + t, x + ww - t, y0 + band - t], 2, lk, rng);
+                // Each of the two rooms carries half of the places the water
+                // asks for, as single and double cubicles and locker bays in
+                // the mix the guidance works through.
+                let share = ceil(places as f64 / 2.0) as usize;
+                let (l, c, s) = changing(m, [x + t, cor_y + t, x + ww - t, y0 + band - t], share, lk, rng);
                 locks += l;
                 cubs += c;
                 shows += s;
@@ -4010,6 +4042,10 @@ pub fn baths_front(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people: u
         }
         x += ww;
     }
-    said.push(format!("{} lockers, {} changing cubicles, {} showers", locks, cubs, shows));
-    (format!("a corridor {} m wide for {} bathers, {}", (cw * 100.0) as i64 as f64 / 100.0, people, said.join(", ")), out_at)
+    // A single cubicle is one place; a locker with a bench beside it is one
+    // place too, which is how village changing is counted.
+    let made = cubs + locks / 2;
+    said.push(format!("{} lockers, {} changing cubicles, {} showers, {} changing places for the {} the water asks for",
+        locks, cubs, shows, made, places));
+    (format!("a corridor {} m wide for {} bathers, {}", (cw * 100.0) as i64 as f64 / 100.0, people, said.join(", ")), out_at, made)
 }
