@@ -10,6 +10,7 @@
 use crate::kit::*;
 use crate::math::*;
 use crate::model::*;
+use crate::slides::abs;
 
 /// Draws something at a place, turned.
 pub fn at<F: FnOnce(&mut Model)>(m: &mut Model, x: f64, y: f64, z: f64, turn: f64, draw: F) {

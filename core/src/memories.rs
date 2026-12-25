@@ -10,6 +10,7 @@ use crate::math::*;
 use crate::memory::{At, Taken};
 use crate::model::*;
 use crate::pieces::{self as p, at};
+use crate::slides::abs;
 
 fn take(t: &mut Taken, x0: f64, y0: f64, x1: f64, y1: f64) {
     let s = max(min(x1 - x0, y1 - y0), 0.6);
