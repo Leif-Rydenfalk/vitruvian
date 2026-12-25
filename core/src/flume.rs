@@ -2953,7 +2953,7 @@ pub fn tower(
         // Slides leave from the full landing, which is at one end of the
         // tower, and they leave facing away from the stair that feeds it.
         let out = turn + PI + rng.range(-0.75, 0.75);
-        let p = put(-w * 0.5 - 0.1, lerp(-d * 0.4, d * 0.4, rng.one()));
+        let p = put(-w * 0.5 - 0.1, rng.range(-d * 0.4, d * 0.4));
         starts.push((p3(p.x, p.y, z1 + 0.22), out));
         if k >= 2 && levels > 3 {
             // Bracing in one side, where the stair is not.
@@ -3393,6 +3393,19 @@ pub struct Real {
     pub hour: f64,
     /// Inside of the flume, in millimetres.
     pub bore: f64,
+    /// The top of the published range, where the maker publishes a range
+    /// and not one number. A maker sells a section, not a slide: the
+    /// figures that come with it are bands, and a design that sits inside
+    /// the band is not off by anything. Comparing against the middle of a
+    /// band and calling the distance an error is a made up failure.
+    /// Zero means the figure beside it is a single published number.
+    pub fall_hi: f64,
+    pub long_hi: f64,
+    pub slope_hi: f64,
+    /// True when the speed above is a ceiling the type may not pass, not a
+    /// speed anybody measured. Coming in under a ceiling is right, not
+    /// twenty per cent wrong.
+    pub speed_is_cap: bool,
     pub note: &'static str,
     pub source: &'static str,
 }
@@ -3400,43 +3413,50 @@ pub struct Real {
 pub const REAL: [Real; 7] = [
     Real {
         id: "open-1200", name: "a 1200 mm open body flume", family: Family::Body,
-        fall: 9.0, long: 80.0, slope: 0.11, speed: 8.0, hour: 150.0, bore: 1200.0,
+        fall: 6.0, long: 60.0, slope: 0.10, speed: 8.0, hour: 150.0, bore: 1200.0,
+        fall_hi: 15.0, long_hi: 100.0, slope_hi: 0.13, speed_is_cap: true,
         note: "the makers publish ranges, not one slide: a start height of 1.5 m to over 15 m, a length of 40 to 100 m, a gradient of 10 to 12 per cent for a slide of this type and up to 8 m/s. The middle of each range is used here",
         source: "Aquarena tube slides product page; Pol-Glass tube slide catalogue, which gives an optimal length of 60 to 100 m and an average slope of 10 to 13 per cent for its 1000 and 1200 mm sections",
     },
     Real {
         id: "tube-1200", name: "a 1200 mm enclosed tube", family: Family::Tube,
-        fall: 9.5, long: 80.0, slope: 0.115, speed: 8.0, hour: 220.0, bore: 1200.0,
+        fall: 6.0, long: 60.0, slope: 0.10, speed: 8.0, hour: 220.0, bore: 1200.0,
+        fall_hi: 15.0, long_hi: 100.0, slope_hi: 0.13, speed_is_cap: true,
         note: "optimal length 60 to 100 m and average slope 10 to 13 per cent, middles used; curve radii of 3.0, 4.25 and 6.0 m are the ones the section is really moulded in",
         source: "Pol-Glass tube slide catalogue; Van Egdom Tube 1200, inside diameter 1200 mm, curves in 3000, 4250 and 6000 mm radii",
     },
     Real {
         id: "tube-1500", name: "a 1500 mm inner tube slide", family: Family::Tube2,
-        fall: 11.0, long: 140.0, slope: 0.105, speed: 0.0, hour: 625.0, bore: 1500.0,
+        fall: 6.0, long: 80.0, slope: 0.09, speed: 0.0, hour: 625.0, bore: 1500.0,
+        fall_hi: 15.0, long_hi: 200.0, slope_hi: 0.13, speed_is_cap: false,
         note: "length 80 to 200 m and 250 to 1000 riders an hour, middles used; start height about 6 m to over 15 m",
         source: "Aquarena tube slides product page",
     },
     Real {
         id: "cone-18", name: "an 18 m cone for a round raft", family: Family::Funnel,
         fall: 15.0, long: 0.0, slope: 0.0, speed: 8.9, hour: 720.0, bore: 0.0,
+        fall_hi: 0.0, long_hi: 0.0, slope_hi: 0.0, speed_is_cap: false,
         note: "the published figures are the speed, the capacity, the 45 degree maximum vertical angle and 2 to 6 riders on a round tube; the fall is ours, from the cone the ride needs",
         source: "Wikipedia on the Tornado ride class: 20 mph, that is 32 km/h, 720 riders an hour, maximum vertical angle 45 degrees",
     },
     Real {
         id: "bowl-18", name: "an 18 m bowl with a hole in the floor", family: Family::Dropout,
         fall: 14.0, long: 0.0, slope: 0.0, speed: 0.0, hour: 0.0, bore: 0.0,
+        fall_hi: 0.0, long_hi: 0.0, slope_hi: 0.0, speed_is_cap: false,
         note: "only the bowl across and the four riders are published; everything else here is ours",
         source: "ProSlide BehemothBOWL 60 product page: a bowl of about 18 m across, up to 4 riders",
     },
     Real {
         id: "speed-41", name: "a 41 m speed slide", family: Family::Speed,
         fall: 41.0, long: 0.0, slope: 0.0, speed: 0.0, hour: 0.0, bore: 0.0,
+        fall_hi: 0.0, long_hi: 0.0, slope_hi: 0.0, speed_is_cap: false,
         note: "the height is published as 135 ft; the length, the slope and the speed are not, so they are ours",
         source: "Wikipedia on Beach Park, Fortaleza: Insano, 135 ft, about 41 m, built 1997",
     },
     Real {
         id: "snake-281", name: "a 281 m enclosed tube", family: Family::Snake,
         fall: 24.0, long: 281.0, slope: 0.0, speed: 0.0, hour: 0.0, bore: 0.0,
+        fall_hi: 0.0, long_hi: 0.0, slope_hi: 0.0, speed_is_cap: false,
         note: "the length is published; the fall is ours, from the slope the family is built to",
         source: "Wikipedia on Therme Erding: the longest of the 20 slides in its Galaxy area is 281 m",
     },
@@ -3458,29 +3478,47 @@ pub fn beside(m: &mut Model, r: &Ride, real: &Real) -> f64 {
     let k = kindly(r.kind);
     let mut worst: f64 = 0.0;
     let mut words = String::new();
-    let mut row = |m: &mut Model, what: &str, want: f64, got: f64, unit: &str, worst: &mut f64, words: &mut String| {
-        if want < 1e-6 {
-            if !words.is_empty() {
-                words.push_str("; ");
-            }
-            words.push_str(&format!("{}: not published, ours {} {}", what, (got * 10.0).floor() / 10.0, unit));
-            return;
-        }
-        let off = abs(got - want) / want;
-        *worst = max(*worst, off);
+    let tidy = |x: f64| (x * 10.0).floor() / 10.0;
+    // low is the published figure, or the bottom of the published band.
+    // high is zero where one number is published, and the top of the band
+    // where a range is. cap means the figure is a ceiling, not a value.
+    let mut row = |what: &str, low: f64, high: f64, cap: bool, got: f64, unit: &str,
+                   worst: &mut f64, words: &mut String| {
         if !words.is_empty() {
             words.push_str("; ");
         }
+        if low < 1e-6 {
+            words.push_str(&format!("{}: not published, ours {} {}", what, tidy(got), unit));
+            return;
+        }
+        if cap {
+            let off = if got <= low { 0.0 } else { (got - low) / low };
+            *worst = max(*worst, off);
+            words.push_str(&format!("{}: at most {} {} is allowed, ours {} {}, {}",
+                what, tidy(low), unit, tidy(got), unit,
+                if off <= 0.0 { String::from("inside it") } else { format!("{} per cent over", (off * 100.0).floor()) }));
+            return;
+        }
+        if high > low {
+            let off = if got < low { (low - got) / low } else if got > high { (got - high) / high } else { 0.0 };
+            *worst = max(*worst, off);
+            words.push_str(&format!("{}: published {} to {} {}, ours {} {}, {}",
+                what, tidy(low), tidy(high), unit, tidy(got), unit,
+                if off <= 0.0 { String::from("inside the range") } else { format!("{} per cent outside it", (off * 100.0).floor()) }));
+            return;
+        }
+        let off = abs(got - low) / low;
+        *worst = max(*worst, off);
         words.push_str(&format!("{}: real {} {}, ours {} {}, {} per cent off",
-            what, (want * 10.0).floor() / 10.0, unit, (got * 10.0).floor() / 10.0, unit, (off * 100.0).floor()));
-        let _ = m;
+            what, tidy(low), unit, tidy(got), unit, (off * 100.0).floor()));
     };
-    row(m, "fall", real.fall, r.fall(), "m", &mut worst, &mut words);
-    row(m, "length", real.long, r.long(), "m", &mut worst, &mut words);
-    row(m, "average slope", real.slope * 100.0, r.slope() * 100.0, "per cent", &mut worst, &mut words);
-    row(m, "top speed", real.speed, r.heavy.top, "m/s", &mut worst, &mut words);
-    row(m, "riders an hour", real.hour, capacity(r), "", &mut worst, &mut words);
-    row(m, "inside the flume", real.bore, k.rad * 2000.0, "mm", &mut worst, &mut words);
+    row("fall", real.fall, real.fall_hi, false, r.fall(), "m", &mut worst, &mut words);
+    row("length", real.long, real.long_hi, false, r.long(), "m", &mut worst, &mut words);
+    row("average slope", real.slope * 100.0, real.slope_hi * 100.0, false,
+        r.slope() * 100.0, "per cent", &mut worst, &mut words);
+    row("top speed", real.speed, 0.0, real.speed_is_cap, r.heavy.top, "m/s", &mut worst, &mut words);
+    row("riders an hour", real.hour, 0.0, false, capacity(r), "", &mut worst, &mut words);
+    row("inside the flume", real.bore, 0.0, false, k.rad * 2000.0, "mm", &mut worst, &mut words);
     m.fact("Beside a real one", format!("After {}. {}. Source: {}. Note: {}",
         real.name, words, real.source, real.note));
     m.check("slide.beside", worst, 0.15, true);
