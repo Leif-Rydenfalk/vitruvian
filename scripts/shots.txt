@@ -8,4 +8,7 @@ honey|kind=dream-city&seed=16&moves=rock-gorge,bastion-tiers,axis-stair,stepped-
 free1|kind=dream-city&seed=21|0.66|0.12
 cave1|kind=interior-cave&seed=1&moves=bowl-cave,pillar-mouth,ring-seat,ledge-stair,city-view,dusk-cave,worn-flags|0.8|0.3
 cave2|kind=interior-cave&seed=2&moves=deep-cave,round-mouth,moon-seat,picture-side,red-floor,eye-roof,city-view,dusk-cave|0.8|0.3
+cave4|kind=interior-cave&seed=4|0.8|0.3
 cave3|kind=interior-cave&seed=3&moves=wide-cave,glass-mouth,two-sofas,hearth-side,dark-slate-floor,open-sea,day-cave|0.8|0.3
+free2|kind=dream-city&seed=32|0.66|0.12
+free3|kind=dream-city&seed=33|0.66|0.12

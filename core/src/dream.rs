@@ -149,7 +149,7 @@ fn cloth(p: &Vec<usize>, near: bool) -> Cloth {
         0 => (Mat::Whitewash, Mat::Limestone, Mat::Slate, Mat::Steel, Mat::Granite, 0, 10.0, Top::Pointed, [0, 4, 3]),
         1 => (Mat::Whitewash, Mat::Marble, Mat::Marble, Mat::Gold, Mat::Limestone, 0, -30.0, Top::Round, [2, 1, 2]),
         2 => (Mat::Marble, Mat::Marble, Mat::GlazedTile, Mat::Gold, Mat::Limestone, 10, -10.0, Top::Round, [2, 1, 3]),
-        3 => (Mat::Stone, Mat::Stone, Mat::Stone, Mat::Bronze, Mat::Mudbrick, -18, -30.0, Top::Pointed, [3, 3, 1]),
+        3 => (Mat::Mudbrick, Mat::Mudbrick, Mat::Mudbrick, Mat::Bronze, Mat::Mudbrick, -34, -44.0, Top::Pointed, [3, 3, 1]),
         4 => (Mat::WetStone, Mat::Granite, Mat::Slate, Mat::DarkMetal, Mat::Snow, -10, -20.0, Top::Pointed, [3, 0, 1]),
         _ => (Mat::Limestone, Mat::Limestone, Mat::GlazedTile, Mat::Gold, Mat::Granite, -8, 24.0, Top::Round, [1, 0, 2]),
     };
@@ -459,6 +459,8 @@ fn tiers(p: &Vec<usize>, r: f64, count: usize, rng: &mut Rng) -> Vec<Tier> {
                 5 => 1.0 / root(cos(b) * cos(b) / 1.18 + sin(b) * sin(b) * 1.3),
                 _ => wave,
             };
+            // The top is close to round, so that the crown has room.
+            let form = if i + 1 == count { lerp(form, 1.0, 0.75) } else { form };
             let q = size * form;
             edge.push(p2(c.x + q * long * cos(a), c.y + q * sin(a)));
         }
@@ -915,7 +917,7 @@ fn flight(m: &mut Model, c: &Cloth, path: &Vec<V2>, z0: f64, z1: f64, wide: f64,
     let each = rise / n as f64;
     // Treads and landings, by their lengths along the way.
     let mut parts: Vec<(f64, f64, f64, f64)> = Vec::new();
-    let (tread, rest) = if ramp { (each / 0.082, 1.53) } else { (0.32, 1.6) };
+    let (tread, rest) = if ramp { (each / 0.077, 1.53) } else { (0.32, 1.6) };
     let every = if ramp { 1 } else { (3.6 / each).floor() as usize };
     let (mut u, mut z) = (0.0, z0);
     for i in 0..n {
@@ -1046,7 +1048,7 @@ fn flight(m: &mut Model, c: &Cloth, path: &Vec<V2>, z0: f64, z1: f64, wide: f64,
 fn needs(rise: f64, ramp: bool) -> f64 {
     let n = ceil(rise / if ramp { 0.76 } else { 0.165 });
     let each = rise / n;
-    if ramp { n * each / 0.082 + (n - 1.0) * 1.53 } else { n * 0.32 + (n / (3.6 / each).floor()).floor() * 1.6 }
+    if ramp { n * each / 0.077 + (n - 1.0) * 1.53 } else { n * 0.32 + (n / (3.6 / each).floor()).floor() * 1.6 }
 }
 
 // ------------------------------------------------------------------ the rock
@@ -1106,8 +1108,8 @@ fn rock(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>) {
     m.tint = was;
     // The far country: mountains round the edge of the picture.
     m.el(Kind::Terrain, "far mountains");
-    let (rows, cols) = if m.lod == 0 { (52, 330) } else { (10, 60) };
-    let high = r * [0.75, 0.6, 0.8, 0.35, 1.0, 0.3][l.sort];
+    let (rows, cols) = if m.lod == 0 { (64, 480) } else { (10, 60) };
+    let high = r * [0.5, 0.6, 0.8, 0.3, 1.0, 0.3][l.sort];
     let far = |i: usize, j: usize| -> V3 {
         let t = i as f64 / rows as f64;
         let a = j as f64 / cols as f64 * TAU;
@@ -1172,7 +1174,7 @@ fn skin(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>) {
         let foot = if i == 0 { l.foot - 3.0 } else { l.tiers[i - 1].z };
         // The face: hidden behind the arches, or wild rock.
         m.el(Kind::Terrain, "terrace");
-        let rows = 7;
+        let rows = 9;
         let inner = |k: usize| if i + 1 < n { l.tiers[i + 1].edge[k] } else { t.c };
         let face = |k: usize, j: usize| -> V3 {
             let k = k % N;
@@ -1180,8 +1182,8 @@ fn skin(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>) {
             let o = way_out(&t.edge, k);
             let w = t.wild[k];
             let u = j as f64 / rows as f64;
-            let room = if i == 0 { t.z - foot } else { min(off(&l.tiers[i - 1].edge, e, true) * 0.62, (t.z - foot) * 0.75) };
-            let rough = (noise(k as f64 * 0.9, u * 4.0 + i as f64 * 7.0, l.seed + 60) - 0.5) * 3.2 * w * sin(u * PI);
+            let room = if i == 0 { (t.z - foot) * 0.4 } else { min(off(&l.tiers[i - 1].edge, e, true) * 0.62, (t.z - foot) * 0.75) };
+            let rough = ((noise(k as f64 * 0.9, u * 4.0 + i as f64 * 7.0, l.seed + 60) - 0.5) * 4.6 + (noise(k as f64 * 0.31, u * 1.5 + i as f64 * 7.0, l.seed + 61) - 0.5) * 6.0) * w * sin(u * PI) * min(1.0, room / 6.0);
             let plain = if j == 0 { -0.6 } else { -3.0 };
             let v = lerp(plain, -0.6 + room * (0.35 * u + 0.65 * u * u) + rough, w);
             let z = if j == 1 { lerp(t.z - 0.7, lerp(t.z, foot, u), w) } else { lerp(t.z, foot, u) };
@@ -1192,7 +1194,7 @@ fn skin(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>) {
                 let (a, b, d, e) = (face(k, j + 1), face(k + 1, j + 1), face(k + 1, j), face(k, j));
                 let nn = unit(cross(sub(b, a), sub(e, a)));
                 let wild = t.wild[k] > 0.5;
-                let mat = if !wild { c.stone } else if c.snow { if j == 0 || j + 1 == rows { Mat::Snow } else { Mat::Glazing } } else if j == 0 || nn.z > 0.8 { Mat::Grass } else { c.rock };
+                let mat = if !wild { c.stone } else if c.snow { if j == 0 || j + 1 == rows { Mat::Snow } else { Mat::Glazing } } else if j == 0 { Mat::Grass } else { c.rock };
                 m.tint = if wild { rock_tint(c, mat, a, l.seed) } else { c.tint };
                 m.tri(mat, a, b, d);
                 m.tri(mat, a, d, e);
@@ -1414,6 +1416,7 @@ fn crown(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>, need: f64, rng: &mu
     let r = max(7.0, off(&t.edge, t.c, true) - 5.0);
     let (x, y, z) = (t.c.x, t.c.y, t.z);
     let lift_up = limit(need - z, r * 1.5, r * [2.9, 5.0, 3.8, 2.3, 2.7, 5.0, 5.2][p[CROWN]]);
+    let need = z + lift_up;
     let was = m.tint;
     m.tint = c.tint;
     let top = match p[CROWN] {
@@ -1462,7 +1465,7 @@ fn crown(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>, need: f64, rng: &mu
                     m.bar(c.metal, f(s), f(s + 1), q * 0.014, q * 0.014);
                 }
             }
-            cap(m, c, 2, x, y, d - q * 0.06, max(q * 0.2, (need - d) * 0.2))
+            cap(m, c, 2, x, y, d - q * 0.06, q * 0.22)
         }
         1 => {
             // Spires in rings, lower and thinner the further out.
@@ -1510,7 +1513,7 @@ fn crown(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>, need: f64, rng: &mu
                 z0 += h + 0.2;
             }
             let q = r * 0.16;
-            max(best, stem(m, c, c.caps[0], x, y, z0 - 1.0, z0, max(need - z0 - q * 5.0, q * 2.0), q, rng))
+            max(best, stem(m, c, c.caps[0], x, y, z0 - 1.0, z0, limit(need - z0 - q * 5.0, q * 2.0, q * 7.0), q, rng))
         }
         3 => {
             let h = lift_up * 0.46;
@@ -1863,6 +1866,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
         4 => m.fact("Mood", "mist".to_string()),
         _ => {}
     }
+    m.fact("Haze", format!("{}", 0.085 / (wide * 0.5)));
     if p[BELOW] != 3 {
         m.fact("Open water", "yes".to_string());
     }
@@ -2188,21 +2192,46 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
                     taken.spots.push((e, rr + 0.6, land.tiers[i - 1].z));
                 }
             } else if i == 0 && p[BELOW] != 2 {
-                // On down the wild slope to the water below.
-                let mut at = p2(from.x + out.x * 5.0, from.y + out.y * 5.0);
-                let mut zz = low;
-                for _ in 0..10 {
-                    let next = p2(at.x + out.x * r * 0.05, at.y + out.y * r * 0.05);
-                    let zn = max(sea, min(zz, land.high(next.x, next.y) + 0.5));
-                    if zz - zn > 0.8 {
-                        sheet(m, at, out, w * 1.15, zz, zn, land.seed + 77 + n as u64);
+                // On down the wild slope as one stream, to the water below.
+                m.el(Kind::Terrain, "stream");
+                let mut line = vec![p3(from.x + out.x * 2.0, from.y + out.y * 2.0, low + 0.3)];
+                for s in 1..90 {
+                    let last = line[line.len() - 1];
+                    // It runs to the lowest side, but not back to the wall.
+                    let mut best = (1.0e9, last);
+                    for q in 0..9 {
+                        let b = angle(out.y, out.x) + (q as f64 - 4.0) * 0.26;
+                        let e = p2(last.x + cos(b) * 2.6, last.y + sin(b) * 2.6);
+                        let h = land.high(e.x, e.y) + 0.35 * size_of(q as f64 - 4.0) * 0.4;
+                        if h < best.0 {
+                            best = (h, p3(e.x, e.y, max(sea, min(last.z, land.high(e.x, e.y) + 0.7))));
+                        }
                     }
-                    if zn <= sea + 0.01 {
+                    line.push(best.1);
+                    if best.1.z <= sea + 0.05 && s > 3 {
                         break;
                     }
-                    zz = zn;
-                    at = next;
                 }
+                let cols = 7;
+                let row = |j: usize, u: usize| -> V3 {
+                    let (a, b) = (line[if j > 0 { j - 1 } else { 0 }], line[(j + 1).min(line.len() - 1)]);
+                    let g = along(p2(a.x, a.y), p2(b.x, b.y));
+                    let v = (u as f64 / cols as f64 - 0.5) * w * 1.1;
+                    let e = 0.5 * (noise(j as f64 * 0.8, u as f64 * 0.9, land.seed + 91) - 0.5);
+                    p3(line[j].x + g.dy * v, line[j].y - g.dx * v, line[j].z + e + 0.25 - 0.8 * (v / w) * (v / w))
+                };
+                let was = m.tint;
+                for j in 0..line.len() - 1 {
+                    for u in 0..cols {
+                        let n = noise(j as f64 * 0.35, u as f64 * 1.3, land.seed + 92);
+                        m.tint = (-50.0 + 110.0 * n) as i8;
+                        let flat = size_of(line[j].z - line[j + 1].z) < 0.25;
+                        let mat = if flat && n < 0.6 { Mat::Water } else { Mat::Snow };
+                        m.quad(mat, row(j, u), row(j + 1, u), row(j + 1, u + 1), row(j, u + 1));
+                        m.quad(mat, row(j, u + 1), row(j + 1, u + 1), row(j + 1, u), row(j, u));
+                    }
+                }
+                m.tint = was;
             }
         }
     }
@@ -2283,7 +2312,10 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
             let face = angle(b.y - a.y, b.x - a.x) + PI / 2.0;
             let f = m.frame;
             m.place(at.x, at.y, t.z, face);
-            let up = min(step * rng.range(0.9, 1.3), roof_line - t.z - size * 0.9);
+            let up = min(step * rng.range(0.9, 1.3), roof_line - t.z - size * 1.4);
+            if up < 2.0 {
+                break;
+            }
                         let q = if (i + p[QUARTER]) % 3 == 2 && c.top == Top::Round {
                 m.frame = f;
                 tholos(m, &c, at.x, at.y, t.z, size * 0.46, max(up * 0.8, 5.0), true) - t.z

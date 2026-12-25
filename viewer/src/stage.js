@@ -506,6 +506,12 @@ export class Stage {
       this.mist = null
     }
     const k = this.mood && MOODS[this.mood]
+    const haze = +(this.model?.facts.find(f => f[0] === 'Haze')?.[1] ?? 0)
+    if (!k && haze) {
+      // Air between the city and the far hills, as the model asks.
+      this.scene.fog = new THREE.FogExp2(new THREE.Color().setRGB(0.5, 0.6, 0.66), haze)
+      return
+    }
     if (!k || !this.all) {
       this.scene.fog = this.setting === 'Earth' && this.model?.focus && this.all && this.all.max.x - this.all.min.x > 2000 ? new THREE.FogExp2(new THREE.Color().setRGB(0.5, 0.6, 0.66), this.all.max.x - this.all.min.x > 3700 ? 0.8 / (this.all.max.x - this.all.min.x) : 0.00042) : null
       return
