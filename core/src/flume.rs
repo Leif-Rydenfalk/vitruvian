@@ -953,10 +953,29 @@ pub fn fit(v: &mut Vec<Move>, k: &Kindly, fall: f64, rng: &mut Rng) {
     if total < 1.0 {
         return;
     }
-    // Throw whole moves away from the middle until what is left can be
-    // scaled without stretching it out of shape.
-    while v.len() > 3 && total > want * 1.9 {
-        let cut = 1 + rng.below(v.len() - 2);
+    // Throw whole moves away until what is left can be scaled without
+    // stretching it out of shape. The straights go first, longest first: a
+    // flume that has lost twenty metres of straight has lost twenty metres,
+    // while a flume that has lost a helix has lost the reason anybody
+    // climbed the stairs for it. Only when there is no straight left to
+    // give does a turn go, and then one from the middle.
+    while v.len() > 3 && total > want * 1.45 {
+        let mut cut = v.len();
+        let mut longest = 3.0;
+        for i in 0..v.len() {
+            if let Move::Straight(l) = v[i] {
+                if l > longest {
+                    longest = l;
+                    cut = i;
+                }
+            }
+        }
+        if cut == v.len() {
+            if total <= want * 1.9 {
+                break;
+            }
+            cut = 1 + rng.below(v.len() - 2);
+        }
         total -= v[cut].long();
         v.remove(cut);
     }

@@ -201,3 +201,61 @@ The structural limits, all ours but all computed rather than assumed:
 - PWTAG guidance and DIN 19643 water treatment rates: the flow figures in the family
   table are per-flume pumping rates for the slide itself, not treatment turnover for the
   pool it lands in, which belongs to the park code, not to this file.
+
+## Laid beside a real one
+
+Every site reports a fact, "Beside a real one", that puts the slide it built next to a
+published slide of the same family, figure by figure, and a check `slide.beside` that
+fails when any published figure is more than 15 per cent out. The reference slides are
+data in `REAL` in `core/src/flume.rs`, not special cases in code: a slide built "after"
+one of them goes through the same forward march, the same rider simulation and the same
+limits as a slide built from a seed. The entry only chooses the family and the fall the
+search aims at.
+
+| Reference | Family | Fall, m | Length, m | Average slope | Top speed | Riders/h | Inside, mm | What is published, and what is ours |
+|---|---|---|---|---|---|---|---|---|
+| a 1200 mm open body flume | `body` | 9.0 | 80 | 11 % | 8 m/s | 150 | 1200 | The makers publish ranges, not one slide: start height 1.5 m to over 15 m, length 40–100 m, gradient 10–12 % for this type, up to 8 m/s, 150 riders an hour. The middle of each range is used. Pol-Glass gives 60–100 m and 10–13 % for its 1000 and 1200 mm sections. |
+| a 1200 mm enclosed tube | `tube` | 9.5 | 80 | 11.5 % | 8 m/s | 220 | 1200 | Length and slope as above. Van Egdom's Tube 1200 is 1200 mm inside with curves in 3000, 4250 and 6000 mm radii — those are the radii the generator's helix shelf starts from. |
+| a 1500 mm inner tube slide | `tube2` | 11.0 | 140 | 10.5 % | — | 625 | 1500 | Length 80–200 m and 250–1000 riders an hour, middles used; start height about 6 m to over 15 m. |
+| an 18 m cone for a round raft | `funnel` | 15.0 | — | — | 8.9 m/s | 720 | — | Published: 32 km/h, 720 riders an hour, 45° maximum vertical angle, 2–6 riders on a round tube. The fall is ours. |
+| an 18 m bowl with a hole in the floor | `dropout` | 14.0 | — | — | — | — | — | Published: a bowl about 18 m across, up to 4 riders. Everything else is ours. |
+| a 41 m speed slide | `speed` | 41.0 | — | — | — | — | — | Published: 135 ft, about 41 m, built 1997. Length, slope and speed are not published, so they are ours. |
+| a 281 m enclosed tube | `snake` | 24.0 | 281 | — | — | — | — | The length is published. The fall is ours, from the slope the family is built to. |
+
+Sources, in the order of the table:
+[Aquarena](https://www.aquarena.com/en/?p=2722) ·
+[Pol-Glass](https://pdf.archiexpo.com/pdf/pol-glass/tube/10018-172261.html) ·
+[Van Egdom Tube 1200](https://www.archiexpo.com/prod/van-egdom/product-94836-952606.html) ·
+[Tornado class figures](https://en.wikipedia.org/wiki/Tornado_(ProSlide_ride)) ·
+[BehemothBOWL 60](https://www.proslide.com/rides/behemothbowl-60) ·
+[Beach Park, Insano](https://en.wikipedia.org/wiki/Beach_Park_(water_park)) ·
+[Therme Erding](https://en.wikipedia.org/wiki/Therme_Erding)
+
+A blank in the table is a blank in the source. Where nothing is published the generator
+reports its own figure and says so, and `slide.beside` does not count it: a figure
+nobody published cannot be 15 per cent wrong.
+
+## What is calculated, and what is only drawn
+
+Nothing in this file says a slide meets a rule that was not run. What is really
+calculated, every time, from the load it carries:
+
+- **The mast.** Grade S275 yield with a factor of 1.5, and Euler buckling with a factor
+  of 1.8 at an effective length of twice the mast, over a ladder of circular hollow
+  sections that are really rolled: 88.9, 114.3, 139.7, 168.3, 193.7, 219.1, 273.1,
+  323.9, 406.4, 457 mm outside diameter at a wall of a thirty-second of the diameter.
+- **The arm.** The elastic section modulus of a circular hollow section against the
+  bending moment of its load at its reach, same yield, same factor.
+- **The pad.** Overturning with a factor of 1.5 against the moment of every arm on that
+  mast added as vectors in plan; the resultant kept inside the middle third so no corner
+  lifts; bearing pressure under 150 kPa; concrete at 24 kN/m³.
+- **The load.** The laminate over the wetted arc at 1500 kg/m³, a 50 mm sheet of water
+  over the invert, and a dispatch of 112 kg riders over the span, times 1.5, times the
+  number of lanes.
+- **The tower.** Its columns carry a full landing at 4 people a square metre on every
+  level, and are sized by the same two checks as a mast.
+
+What is **not** calculated and is only drawn: the saddle band and its two legs, the
+bolts in a flange, the base-plate stiffeners, the tie from a long arm back to its mast,
+and the bracing of a tall one. They are drawn at sizes that look right beside the
+members that were calculated. They are not sized, and nothing here claims they are.
