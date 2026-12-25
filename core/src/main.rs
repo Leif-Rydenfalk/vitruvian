@@ -32,6 +32,7 @@ mod hall;
 mod harbour;
 mod lagoon;
 mod complex;
+mod dials;
 mod memory;
 mod weave;
 mod things;

@@ -400,3 +400,13 @@ dialog::backdrop { background: var(--over); }
 #note label { display: block; margin-bottom: 8px; font-weight: 600; }
 #note textarea { display: block; width: 100%; box-sizing: border-box; margin-bottom: 12px; padding: 8px; font: inherit; color: inherit; background: #fff; border: 1px solid #0004; border-radius: 4px; }
 #note button { margin-right: 8px; padding: 6px 12px; font: inherit; cursor: pointer; }
+
+#set-rows { display: grid; gap: 4px; }
+#set-rows summary { cursor: pointer; padding: 5px 0; font-weight: 600; }
+.set-row { display: grid; grid-template-columns: 1fr 26px; align-items: end; margin: 5px 0 9px; }
+.set-row label { display: grid; grid-template-columns: 1fr 48px; gap: 2px 8px; align-items: center; }
+.set-row label span { grid-column: 1 / -1; font-size: 12px; }
+.set-row input { width: 100%; opacity: 0.55; }
+.set-row input.mine { opacity: 1; }
+.set-row output { text-align: right; font-variant-numeric: tabular-nums; }
+#set-clear { margin-top: 6px; }

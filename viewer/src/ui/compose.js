@@ -145,6 +145,63 @@ export function initCompose(app) {
     $('#sizes').append(box)
   }
 
+  // ---- every number a rule draws, as a slider of its own ------------------
+  const asked = () => new Map((spec.set || '').split(',').filter(Boolean).map(p => p.split('=')))
+  const setRows = new Map()
+  let setKind = ''
+  const setTo = (id, value) => {
+    const map = asked()
+    if (value === null) map.delete(id)
+    else map.set(id, value)
+    spec.set = [...map].map(p => p.join('=')).join(',')
+  }
+  $('#set-clear').onclick = () => {
+    spec.set = ''
+    app.soon()
+    app.remember(true)
+  }
+  const drawSet = () => {
+    const list = app.entry.dials ?? []
+    $('#set').hidden = !list.length
+    if (setKind !== spec.kind) {
+      setKind = spec.kind
+      setRows.clear()
+      const groups = new Map()
+      for (const [id, group, label, lo, hi, step] of list) {
+        const input = el('input', { type: 'range', min: lo, max: hi, step, 'aria-label': label })
+        const out = el('output')
+        const free = el('button', { type: 'button', className: 'plain', title: 'Let the rule choose' }, '×')
+        input.oninput = () => {
+          setTo(id, input.value)
+          out.textContent = input.value
+          app.soon()
+        }
+        input.onchange = () => app.remember(true)
+        free.onclick = () => {
+          setTo(id, null)
+          app.soon()
+          app.remember(true)
+        }
+        if (!groups.has(group)) groups.set(group, [])
+        groups.get(group).push(el('div', { className: 'set-row' }, el('label', {}, el('span', {}, label), input, out), free))
+        setRows.set(id, { input, out, free, step })
+      }
+      $('#set-rows').replaceChildren(...[...groups].map(([name, rows], i) => el('details', i ? {} : { open: true }, el('summary', {}, name), ...rows)))
+    }
+    const fact = app.model?.facts.find(f => f[0] === 'Set by the rules')?.[1] ?? ''
+    const drawn = new Map(fact.split(',').filter(Boolean).map(p => p.split('=')))
+    const map = asked()
+    for (const [id, row] of setRows) {
+      const mine = map.has(id)
+      const value = map.get(id) ?? drawn.get(id)
+      row.free.hidden = !mine
+      row.input.classList.toggle('mine', mine)
+      if (value !== undefined && document.activeElement !== row.input) row.input.value = value
+      row.out.textContent = value === undefined ? 'free' : String(Number(Number(value).toFixed(2)))
+    }
+    $('#set-clear').hidden = !map.size
+  }
+
   // ---- shelves of rules: of building types, and of works of art ---------
   const books = catalogue.books ?? []
   const chapters = catalogue.chapters ?? []
@@ -580,6 +637,7 @@ export function initCompose(app) {
       drawAfter()
       drawWords()
       drawBrief()
+      drawSet()
       for (const key of ['floors', 'width']) {
         const [name, lo, hi, usual] = app.entry[key]
         const d = dials[key]

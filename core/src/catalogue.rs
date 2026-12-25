@@ -233,13 +233,15 @@ pub struct Spec {
     pub parts: String,
     /// Rules to keep, as `height<120,rooms>40`.
     pub rules: String,
+    /// Numbers that take the place of what the seed draws: see `dials.rs`.
+    pub set: String,
     /// Only the outside, without a city around it, to stand among others.
     pub far: bool,
 }
 
 /// Reads `kind=house;style=georgian;seed=3;floors=2;width=11`.
 pub fn parse(text: &str) -> Spec {
-    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: String::new(), build: String::new(), rooms: String::new(), moves: String::new(), climate: String::new(), axis: String::new(), cut: 0.0, parts: String::new(), rules: String::new(), far: false };
+    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: String::new(), build: String::new(), rooms: String::new(), moves: String::new(), climate: String::new(), axis: String::new(), cut: 0.0, parts: String::new(), rules: String::new(), set: String::new(), far: false };
     for part in text.split(';') {
         let mut it = part.splitn(2, '=');
         let key = it.next().unwrap_or("").trim();
@@ -260,6 +262,7 @@ pub fn parse(text: &str) -> Spec {
             "axis" => s.axis = value.to_string(),
             "rules" => s.rules = value.to_string(),
             "parts" => s.parts = value.to_string(),
+            "set" => s.set = value.to_string(),
             "cut" => s.cut = value.parse::<f64>().unwrap_or(0.0),
             _ => {}
         }
@@ -626,7 +629,7 @@ pub fn build(spec: &Spec) -> Option<Model> {
     let make = |t: asks::Try| {
         one(&Spec {
             seed: t.seed, floors: t.floors, width: t.width, rules: String::new(), kind: spec.kind.clone(), moves: spec.moves.clone(), style: spec.style.clone(), shape: spec.shape.clone(),
-            build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), ..*spec
+            build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), set: spec.set.clone(), ..*spec
         })
     };
     asks::solve(&spec.rules, first, open(spec.floors, e.floors), open(spec.width, e.width), &make)
@@ -749,7 +752,7 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
     let e = entry(&spec.kind)?;
     // Examples become the moves that they stand for.
     let words = examples::expand(&spec.kind, &spec.moves, spec.seed);
-    let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), rules: String::new(), ..*spec };
+    let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), set: spec.set.clone(), rules: String::new(), ..*spec };
     let spec = &whole;
     let mut m = Model::new();
     m.thick = mend.thick.clone();
@@ -914,7 +917,7 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
         "real-city" => crate::real::build(m, &spec.moves, &spec.parts, wide, fl, rng),
         "lagoon" => crate::lagoon::build(m, wide / 100.0, rng),
         "harbour" => crate::harbour::build(m, wide / 100.0, rng),
-        "complex" => crate::complex::build(m, wide / 100.0, fl, rng),
+        "complex" => crate::complex::build(m, wide / 100.0, fl, &crate::dials::Dials::read(crate::dials::of("complex"), &spec.set), rng),
         "park-book" => {
             let words = if spec.parts.is_empty() { spec.moves.clone() } else { spec.parts.clone() };
             crate::lagoon::from_book(m, &words, rng)
