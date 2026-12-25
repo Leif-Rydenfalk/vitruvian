@@ -672,6 +672,7 @@ fn fence(m: &mut Model, s: &Hall, floor: &dyn Fn(f64, f64) -> f64, wide: f64) ->
             let dir = p2((mid.x - limit(mid.x, -s.l2, s.l2)) / k, mid.y / k);
             outs.push((g.flat(u, 0.0), dir, mid, w));
         }
+        m.line(1, a, b, 0.1);
         m.el(Kind::Railing, "fence");
         let spans = if gate { vec![(0.0, u - w / 2.0 - 0.05), (u + w / 2.0 + 0.05, g.l)] } else { vec![(0.0, g.l)] };
         for (p, q) in spans {
@@ -1279,7 +1280,7 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
     // curve and stand open to one another, with a step wherever a door is.
     let tall = min(s.h.high(a * 0.8), 20.0);
     let load = ground[0] / max(people, 1.0);
-    let id = m.space(if outdoors { "water park" } else { "water hall" }, -l2, -a + 0.2, l2, a - 0.2, tall, load, true);
+    let id = m.space(if outdoors { "water park" } else { "water hall" }, -l2, -a + 0.2, l2, a - 0.2, tall, load, !outdoors);
     m.spaces[id].exit = true;
     m.spaces[id].glazing = ground[0] * 0.4;
     // The room each way out opens from, found as the boxes are made.
@@ -1305,11 +1306,12 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
         for d in cuts.iter() {
             let half = root(max(a * a - d * d, 1.0)) - 0.2;
             let (x0, x1) = (side * (l2 + was), side * (l2 + d));
-            let n = m.space(name, min(x0, x1), -half, max(x0, x1), half, tall, load, true);
+            let n = m.space(name, min(x0, x1), -half, max(x0, x1), half, tall, load, !outdoors);
             m.spaces[n].exit = true;
             m.spaces[n].glazing = ground[0] * 0.03;
             m.link(back, n, x0, 0.0, 2.0 * half);
-            m.line(4, p2(x0, -half), p2(x0, half), 0.1);
+            // Nothing is built here, so the line has no thickness.
+            m.line(4, p2(x0, -half), p2(x0, half), 0.0);
             for (k, (p, _, _, _)) in outs.iter().enumerate() {
                 let o = p.x * side - l2;
                 if o > 0.5 && min(o, end) > was + 0.01 && min(o, end) <= d + 0.06 {
@@ -1508,7 +1510,7 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
             let f = m.seat(0.0, 0.0, z, 0);
             slides::guard_chair(m, q, angle(to.y - q.y, to.x - q.x) - PI / 2.0, &lk, rng);
             m.frame = f;
-            busy.push((q, 1.4));
+            busy.push((q, 2.8));
             unseen.retain(|u| dist2(*u, q) >= 17.5);
             chairs += 1;
         }
@@ -1792,7 +1794,9 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
         } else if r > 2.6 && rest * 2 < green + 2 {
             // Sun beds in a ring under one shade, heads to the middle.
             slides::shade(m, q.x, q.y, 0.0, rng);
-            let n = ((r - 0.2) * 2.3) as usize;
+            // As many as lie side by side where they are closest, at the heads.
+            let near = r - 0.1 - 2.04;
+            let n = min(((r - 0.2) * 2.3).floor(), (PI / angle(0.43, near)).floor()) as usize;
             for i in 0..n {
                 let t = (i as f64 + 0.5) / n as f64 * TAU + fg;
                 // Feet outward: the bed runs from its foot to its head.

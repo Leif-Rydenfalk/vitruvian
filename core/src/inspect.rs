@@ -1347,6 +1347,10 @@ fn wall_ends(m: &Model, p: &mut Pad) {
 }
 
 /// Doors: in a wall, between the rooms they name, and not blocked.
+fn abs1(x: f64) -> f64 {
+    max(x, -x)
+}
+
 fn doors(m: &Model, bits: &Vec<Bit>, net: &mut Net, p: &mut Pad) {
     if m.doors.is_empty() {
         return;
@@ -1439,21 +1443,27 @@ fn doors(m: &Model, bits: &Vec<Bit>, net: &mut Net, p: &mut Pad) {
             let mut what = 0;
             for side in 0..2 {
                 let k = if side == 0 { 1.0 } else { -1.0 };
-                let c = p2(d.at.x + out.x * k * 0.45, d.at.y + out.y * k * 0.45);
+                // As wide as the door and as deep, but no deeper than a
+                // metre and a half: a front ten metres wide does not need
+                // ten metres clear before it.
                 let half = max(d.width, 0.8) / 2.0;
-                net.near(p2(c.x - half, c.y - half), p2(c.x + half, c.y + half), &mut got);
+                let deep = min(half, 0.75);
+                let c = p2(d.at.x + out.x * k * deep, d.at.y + out.y * k * deep);
+                let hx = min(half, abs1(wall.x) * half + abs1(out.x) * deep);
+                let hy = min(half, abs1(wall.y) * half + abs1(out.y) * deep);
+                net.near(p2(c.x - hx, c.y - hy), p2(c.x + hx, c.y + hy), &mut got);
                 for x in 0..got.len() {
                     let b = &bits[got[x]];
                     if b.hi.z < sa.level + 0.1 || b.lo.z > sa.level + 2.1 {
                         continue;
                     }
-                    let over = min(b.hi.x, c.x + half) - max(b.lo.x, c.x - half);
-                    let deep = min(b.hi.y, c.y + half) - max(b.lo.y, c.y - half);
+                    let over = min(b.hi.x, c.x + hx) - max(b.lo.x, c.x - hx);
+                    let deep = min(b.hi.y, c.y + hy) - max(b.lo.y, c.y - hy);
                     let bite = min(over, deep);
                     if bite > worst {
                         worst = bite;
                         what = got[x];
-                        place = p3((max(b.lo.x, c.x - half) + min(b.hi.x, c.x + half)) / 2.0, (max(b.lo.y, c.y - half) + min(b.hi.y, c.y + half)) / 2.0, sa.level);
+                        place = p3((max(b.lo.x, c.x - hx) + min(b.hi.x, c.x + hx)) / 2.0, (max(b.lo.y, c.y - hy) + min(b.hi.y, c.y + hy)) / 2.0, sa.level);
                     }
                 }
             }

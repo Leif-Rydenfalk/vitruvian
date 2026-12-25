@@ -63,7 +63,7 @@ fn main() {
                         }
                     }
                 }
-                lines.lock().unwrap().insert(seed, format!("{seed}: {idea} | {} triangles, {ms} ms | {} | {} | {}", m.triangles(), said.join(", "), (fact("Would somebody want it") + " " + &fact("Structure unsolved") + " " + &fact("Shapes") + " " + &fact("Things") + " " + &fact("Stuck") + " " + &fact("Slides") + " | " + &fact("Hall")).chars().take(3600).collect::<String>(), found.join(" ;; ").chars().take(1400).collect::<String>()));
+                lines.lock().unwrap().insert(seed, format!("{seed}: {idea} | {} triangles, {ms} ms | {} | {} | {}", m.triangles(), said.join(", "), (fact("Would somebody want it") + " " + &fact("Structure unsolved") + " " + &fact("Shapes") + " " + &fact("Things") + " " + &fact("Stuck") + " " + &fact("Slides") + " " + &fact("Slide") + " | " + &fact("Hall")).chars().take(3600).collect::<String>(), found.join(" ;; ").chars().take(1400).collect::<String>()));
             });
         }
     });

@@ -2895,18 +2895,14 @@ pub fn start_tub(m: &mut Model, at: V3, head: f64, k: &Kindly, lanes: usize, dec
     m.spot("attendant", p2(ax.x, ax.y), p2(at.x, at.y));
     // A raft slide needs its rafts brought up and somewhere to stack them.
     if k.craft > 15.0 {
-        m.el(Kind::Beam, "raft conveyor");
-        let b0 = l.flat(-1.0, -(w + 2.6));
-        let b1 = l.flat(-9.0, -(w + 2.6));
-        let bl = along(b0, b1);
-        m.block(Mat::DarkMetal, &bl, 0.0, bl.l, -0.75, 0.75, deck + 0.78, deck + 0.90);
-        for hand in [-1.0, 1.0] {
-            m.block(lk.frame, &bl, 0.0, bl.l, hand * 0.78 - 0.04, hand * 0.78 + 0.04, deck + 0.60, deck + 1.02);
-        }
+        // They lie in one pile behind the attendant, on the platform, no
+        // higher than a hand reaches.
         m.el(Kind::Furniture, "rafts waiting");
+        let q = l.flat(l.l - 3.75, -(w + 0.95));
         for i in 0..3 + rng.below(4) {
-            let q = l.flat(-1.4 - i as f64 * 1.1, -(w + 1.2));
-            m.lathe(Mat::Rubber, q.x, q.y, &[(0.0, deck + 0.02), (0.78, deck + 0.05), (0.86, deck + 0.22), (0.62, deck + 0.30), (0.42, deck + 0.10), (0.0, deck + 0.10)], 14, 0.0, TAU, 1);
+            let z = deck + i as f64 * 0.30;
+            let mat = [Mat::Citrus, Mat::Coral, Mat::Lagoon, Mat::Lime][rng.below(4)];
+            m.lathe(mat, q.x, q.y, &[(0.0, z + 0.02), (0.62, z + 0.02), (0.72, z + 0.16), (0.60, z + 0.30), (0.40, z + 0.12), (0.0, z + 0.10)], 14, 0.0, TAU, 1);
         }
     }
 }
