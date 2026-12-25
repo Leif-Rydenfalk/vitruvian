@@ -125,6 +125,8 @@ pub struct Course<'a> {
     pub lim: Lim,
     pub step: f64,
     pub end_z: f64,
+    /// The deck that it lands on.
+    pub floor: f64,
     /// Half the width over all lanes.
     pub half: f64,
     pub open: &'a dyn Fn(V3) -> bool,
@@ -790,7 +792,7 @@ impl<'a> Course<'a> {
         for i in 1..5 {
             for w in [-1.0, 0.0, 1.0] {
                 let (d, o) = (2.2 * i as f64, w * (self.half + 1.3));
-                if !self.claim.free(p3(e.x + cos(q.a) * d - sin(q.a) * o, e.y + sin(q.a) * d + cos(q.a) * o, 1.0), 0.9, self.who) {
+                if !self.claim.free(p3(e.x + cos(q.a) * d - sin(q.a) * o, e.y + sin(q.a) * d + cos(q.a) * o, self.floor + 1.0), 0.9, self.who) {
                     return None;
                 }
             }
@@ -1180,7 +1182,7 @@ mod tests {
             let lim = loosen(&k);
             let open = |_: V3| true;
             let step = if k.rad > 1.0 { 1.3 } else { 1.0 };
-            let c = Course { half: k.wide() * 0.5, lim, step, end_z: 1.15, open: &open, claim: &claim, who: 3, k, why: std::cell::Cell::new([0; 8]), hits: std::cell::RefCell::new(Vec::new()), docks: &[] };
+            let c = Course { half: k.wide() * 0.5, lim, step, end_z: 1.15, floor: 0.0, open: &open, claim: &claim, who: 3, k, why: std::cell::Cell::new([0; 8]), hits: std::cell::RefCell::new(Vec::new()), docks: &[] };
             let mut rng = Rng::new(5);
             let mut lost = Vec::new();
             let got = thread(&c, f, p3(0.0, 0.0, 26.0), 0.4, &mut lost, &mut rng);

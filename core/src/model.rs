@@ -144,6 +144,8 @@ pub struct Space {
     pub level: f64,
     /// Corners in the model's coordinates.
     pub corners: [V2; 4],
+    /// The floor itself in convex pieces, where four corners cannot say it.
+    pub parts: Vec<Vec<V2>>,
     pub area: f64,
     pub height: f64,
     pub glazing: f64,
@@ -933,7 +935,7 @@ impl Model {
         let area = if self.axis.is_empty() { (x1 - x0) * (y1 - y0) } else { area };
         let level = self.floor();
         self.spaces.push(Space {
-            name: name.to_string(), storey: self.storey, level, corners: c, area,
+            name: name.to_string(), storey: self.storey, level, corners: c, parts: Vec::new(), area,
             height, glazing: 0.0, habitable, load, exit: false,
         });
         self.spaces.len() - 1

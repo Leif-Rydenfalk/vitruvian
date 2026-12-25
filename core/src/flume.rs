@@ -1672,7 +1672,7 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
     let near0 = ask.hold + k.wide();
     let open = |q: V3| len(p3(q.x - ask.from.x, q.y - ask.from.y, 0.0)) < near0 || claim.free(q, env, who);
     let list = if threads {
-        let c = weave::Course { k, lim, step, end_z, half, open: &open, claim, who, why: std::cell::Cell::new([0; 8]), hits: std::cell::RefCell::new(Vec::new()), docks: &ask.docks };
+        let c = weave::Course { k, lim, step, end_z, floor: ask.ground, half, open: &open, claim, who, why: std::cell::Cell::new([0; 8]), hits: std::cell::RefCell::new(Vec::new()), docks: &ask.docks };
         weave::thread(&c, ask.family, ask.from, ask.head, &mut t.words, rng)
     } else {
         Vec::new()
@@ -1761,7 +1761,7 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
             let (e, b) = (at[at.len() - 1], at[at.len() - 2]);
             let d = max(len(p3(e.x - b.x, e.y - b.y, 0.0)), 1e-6);
             for i in 1..4 {
-                let q = p3(e.x + (e.x - b.x) / d * 2.2 * i as f64, e.y + (e.y - b.y) / d * 2.2 * i as f64, 1.0);
+                let q = p3(e.x + (e.x - b.x) / d * 2.2 * i as f64, e.y + (e.y - b.y) / d * 2.2 * i as f64, ask.ground + 1.0);
                 if !claim.free(q, 1.6, who) {
                     clash = 2;
                 }

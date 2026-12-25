@@ -464,7 +464,7 @@ fn raise(m: &mut Model, p: &Plan, hh: f64, rng: &mut Rng) -> f64 {
             }
             let up = vaulted(i);
             m.spaces.push(Space {
-                name: k.want.name.to_string(), storey: f as i32, level: m.base.z + z, corners: c4, area: area(&k.c), height: clear, glazing: 0.0,
+                name: k.want.name.to_string(), storey: f as i32, level: m.base.z + z, corners: c4, parts: Vec::new(), area: area(&k.c), height: clear, glazing: 0.0,
                 habitable: k.want.light && k.want.zone != Zone::Pass, load: 18.58, exit: false,
             });
             ids.push(m.spaces.len() - 1);

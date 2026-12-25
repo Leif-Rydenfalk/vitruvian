@@ -418,6 +418,8 @@ struct Room {
     kind: usize,
     /// It lies open to the corridor, as a corner of it.
     niche: bool,
+    /// A corner that no corridor reaches: closed, for pipes and ducts.
+    shut: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -443,6 +445,8 @@ struct Net {
     doors: Vec<Door>,
     /// Longest walk to a stair, and where it starts.
     far: (f64, V2),
+    /// Cells of rooms and of corridors that no stair can be reached from.
+    stuck: (usize, usize),
     lost: usize,
     way_area: f64,
     hall_area: f64,
@@ -544,6 +548,44 @@ impl Net {
         let at = |v: f64| limit((v + half) / CELL, 0.0, self.n as f64 - 1.0) as usize;
         at(p.y) * self.n + at(p.x)
     }
+    /// The floor of every room in convex pieces, and last that of the
+    /// corridors: whole cells of a row are one piece.
+    fn parts(&self, pl: &Plan, of: &Vec<Vec<(i32, i32)>>) -> Vec<Vec<Vec<V2>>> {
+        let mut v: Vec<Vec<Vec<V2>>> = vec![Vec::new(); self.rooms.len() + 1];
+        let way = self.rooms.len();
+        let id = |c: usize, code: i32| -> usize {
+            if code == WAY || code == HALL {
+                return way;
+            }
+            if code < 0 {
+                return usize::MAX;
+            }
+            match of[c].iter().find(|f| f.0 == code).map(|f| f.1) {
+                Some(r) if r >= 0 => if self.rooms[r as usize].shut { usize::MAX } else if self.rooms[r as usize].niche { way } else { r as usize },
+                _ => usize::MAX,
+            }
+        };
+        let xy = |i: usize, j: usize| p2(-pl.half + i as f64 * CELL, -pl.half + j as f64 * CELL);
+        for j in 0..self.n {
+            let mut run = (0, usize::MAX);
+            for i in 0..=self.n {
+                let here = if i < self.n { id(j * self.n + i, self.whole[j * self.n + i]) } else { usize::MAX };
+                if here != run.1 {
+                    if run.1 != usize::MAX {
+                        v[run.1].push(vec![xy(run.0, j), xy(i, j), xy(i, j + 1), xy(run.0, j + 1)]);
+                    }
+                    run = (i, here);
+                }
+            }
+        }
+        for (c, p) in self.pieces.iter() {
+            let r = id(*c, p.code);
+            if r != usize::MAX {
+                v[r].push(p.ring.clone());
+            }
+        }
+        v
+    }
 }
 
 /// The room, or the corridor, that a point lies in.
@@ -573,7 +615,7 @@ fn divide(pl: &Plan, k: usize, posts: &Vec<V2>, rng: &mut Rng) -> (Net, Vec<Vec<
             f.push(pl.spot(k, xy(i, j)));
         }
     }
-    let mut net = Net { n, whole: vec![NONE; n * n], pieces: Vec::new(), rooms: Vec::new(), walls: Vec::new(), fronts: Vec::new(), skin: Vec::new(), edges: Vec::new(), doors: Vec::new(), far: (0.0, p2(0.0, 0.0)), lost: 0, way_area: 0.0, hall_area: 0.0 };
+    let mut net = Net { n, whole: vec![NONE; n * n], pieces: Vec::new(), rooms: Vec::new(), walls: Vec::new(), fronts: Vec::new(), skin: Vec::new(), edges: Vec::new(), doors: Vec::new(), far: (0.0, p2(0.0, 0.0)), stuck: (0, 0), lost: 0, way_area: 0.0, hall_area: 0.0 };
     let none = pl.levels[k].sites.is_empty();
     let mut lines: Vec<(u8, V2, V2, i32, i32)> = Vec::new();
     for j in 0..n {
@@ -716,7 +758,7 @@ fn divide(pl: &Plan, k: usize, posts: &Vec<V2>, rng: &mut Rng) -> (Net, Vec<Vec<
             }
             let code = of[c][e].0;
             let id = net.rooms.len() as i32;
-            let mut room = Room { area: 0.0, cells: Vec::new(), at: p2(0.0, 0.0), turn: 0.0, half: p2(0.0, 0.0), doors: Vec::new(), kind: 0, niche: false };
+            let mut room = Room { area: 0.0, cells: Vec::new(), at: p2(0.0, 0.0), turn: 0.0, half: p2(0.0, 0.0), doors: Vec::new(), kind: 0, niche: false, shut: false };
             of[c][e].1 = id;
             let mut stack = vec![c];
             while let Some(q) = stack.pop() {
@@ -735,6 +777,23 @@ fn divide(pl: &Plan, k: usize, posts: &Vec<V2>, rng: &mut Rng) -> (Net, Vec<Vec<
                 }
             }
             net.rooms.push(room);
+        }
+    }
+    // Slivers that were left out belong to the same room as their neighbour.
+    for _ in 0..3 {
+        for c in 0..n * n {
+            for e in 0..of[c].len() {
+                if of[c][e].1 != NONE {
+                    continue;
+                }
+                let code = of[c][e].0;
+                let near = [c + 1, c.wrapping_sub(1), c + n, c.wrapping_sub(n), c + n + 1, c + n - 1, c.wrapping_sub(n + 1), c.wrapping_sub(n - 1)];
+                if let Some(id) = near.iter().filter(|o| **o < n * n).find_map(|o| of[*o].iter().find(|f| f.0 == code && f.1 != NONE).map(|f| f.1)) {
+                    of[c][e].1 = id;
+                    net.rooms[id as usize].area += size[c][e];
+                    net.rooms[id as usize].cells.push(c);
+                }
+            }
         }
     }
     // Too small for a room, or too thin: a corner of the corridor.
@@ -816,6 +875,38 @@ fn divide(pl: &Plan, k: usize, posts: &Vec<V2>, rng: &mut Rng) -> (Net, Vec<Vec<
         long.push(Seg { a: g.flat(run.0, 0.0), b: g.flat(run.1, 0.0), l: lo, r: hi });
     }
     net.walls = long;
+    // A corner that no corridor reaches is closed and left to the pipes and
+    // the ducts, and nobody is given a door to it.
+    let centre = |c: usize| p2(-pl.half + (c % n) as f64 * CELL + CELL / 2.0, -pl.half + (c / n) as f64 * CELL + CELL / 2.0);
+    let flat: Vec<i32> = (0..n * n).map(|c| if net.whole[c] == NONE { NONE } else { place(pl, k, &net, &of, centre(c)) }).collect();
+    let mut wet = vec![false; n * n];
+    let mut stack: Vec<usize> = pl.cores.iter().map(|c| net.cell(pl.half, c.door())).collect();
+    for c in stack.iter() {
+        wet[*c] = true;
+    }
+    while let Some(c) = stack.pop() {
+        for o in [c + 1, c.wrapping_sub(1), c + n, c.wrapping_sub(n)] {
+            if o < n * n && !wet[o] && (flat[o] == WAY || flat[o] == HALL || (flat[o] >= 0 && net.rooms[flat[o] as usize].niche)) {
+                wet[o] = true;
+                stack.push(o);
+            }
+        }
+    }
+    for r in 0..net.rooms.len() {
+        net.rooms[r].shut = net.rooms[r].niche && !net.rooms[r].cells.iter().any(|c| wet[*c]);
+    }
+    for i in 0..net.fronts.len() {
+        let (a, b) = (net.fronts[i].a, net.fronts[i].b);
+        let g = along(a, b);
+        let near = [0.9, -0.9].iter().any(|v| {
+            let q = g.flat(g.l / 2.0, *v);
+            let c = net.cell(pl.half, q);
+            wet[c]
+        });
+        if !near {
+            net.fronts[i].r = SHAFT;
+        }
+    }
     // Doors. Each room opens on the corridor where the wall is longest and
     // no corner, no stair and no column is near; a large one has two.
     let ends: Vec<Vec<V2>> = (0..net.rooms.len() as i32).map(|r| net.walls.iter().filter(|w| w.l == r || w.r == r).flat_map(|w| [w.a, w.b]).collect()).collect();
@@ -826,7 +917,7 @@ fn divide(pl: &Plan, k: usize, posts: &Vec<V2>, rng: &mut Rng) -> (Net, Vec<Vec<
             d = min(d, dist2(*e, q));
         }
         for p in posts.iter() {
-            d = min(d, dist2(*p, q) * 1.2);
+            d = min(d, dist2(*p, q) - 0.85);
         }
         d = min(d, abs(pl.core(q)) + 0.2);
         min(d, pl.levels[k].out.inside(q))
@@ -837,7 +928,7 @@ fn divide(pl: &Plan, k: usize, posts: &Vec<V2>, rng: &mut Rng) -> (Net, Vec<Vec<
         }
         let mut spots: Vec<(f64, V2)> = Vec::new();
         let run: f64 = net.fronts.iter().filter(|s| s.l == r as i32).map(|s| dist2(s.a, s.b)).sum();
-        for s in net.fronts.iter().filter(|s| s.l == r as i32) {
+        for s in net.fronts.iter().filter(|s| s.l == r as i32 && s.r != SHAFT) {
             let q = mid(s.a, s.b);
             spots.push((clear(q, r), q));
         }
@@ -902,12 +993,11 @@ fn divide(pl: &Plan, k: usize, posts: &Vec<V2>, rng: &mut Rng) -> (Net, Vec<Vec<
         }
     }
     // How far everybody has to walk, measured over the floor itself.
-    let centre = |c: usize| p2(-pl.half + (c % n) as f64 * CELL + CELL / 2.0, -pl.half + (c / n) as f64 * CELL + CELL / 2.0);
     let here: Vec<i32> = (0..n * n).map(|c| {
-        if net.whole[c] == NONE {
+        let r = flat[c];
+        if r >= 0 && net.rooms[r as usize].shut {
             return NONE;
         }
-        let r = place(pl, k, &net, &of, centre(c));
         if r == HALL || (r >= 0 && net.rooms[r as usize].niche) { WAY } else { r }
     }).collect();
     let mut dist = vec![1.0e9; n * n];
@@ -965,6 +1055,7 @@ fn divide(pl: &Plan, k: usize, posts: &Vec<V2>, rng: &mut Rng) -> (Net, Vec<Vec<
                 // A cell of its own at the edge of a wall is not a place.
                 let alone = [c + 1, c.wrapping_sub(1), c + n, c.wrapping_sub(n)].iter().filter(|o| **o < n * n && here[**o] == here[c]).count() < 2;
                 if !alone {
+                    if here[c] >= 0 { net.stuck.0 += 1 } else { net.stuck.1 += 1 }
                     net.far = (max(net.far.0, 999.0), centre(c));
                 }
             } else if dist[c] > net.far.0 {
@@ -1108,6 +1199,10 @@ fn plan(size: f64, floors: usize, rng: &mut Rng) -> Plan {
             out.at = p2(drift.x * u * 0.5, drift.y * u * 0.5);
         }
         let h = if k == tall { rng.range(6.8, 9.0) } else { common * rng.range(0.9, 1.15) };
+        // One flight up and one down climbs 4.6 m at the most with the longest
+        // stair that fits its shaft; just above that, two turns of the stair
+        // would leave too little room for the head.
+        let h = if h > 4.55 && h < 4.95 { if h < 4.75 { 4.55 } else { 4.95 } } else { h };
         levels.push(Level { z, h, out, paths: Vec::new(), bridges: Vec::new(), sites: Vec::new(), turn: 0.0, long: 1.0, ways: Vec::new() });
         z += h;
     }
@@ -1754,18 +1849,19 @@ fn draw_core(m: &mut Model, pl: &Plan, c: &Core, k: usize, col: Mat) {
     m.el(Kind::Door, "stair door");
     // It stands open against the wall of the shaft: held by a magnet.
     m.cube(Mat::GreenLight, doors[0].0, -HD - 0.03, 2.28, doors[0].1, -HD, 2.5);
+    m.el(Kind::Elevator, "lift doors");
     m.cube(Mat::Chrome, doors[1].0, -HD + 0.06, 0.0, doors[1].1, -HD + 0.1, 2.15);
     m.el(Kind::Slab, "stair floor");
     if k == 0 {
         m.cap(Mat::Concrete, &[p2(-HW, -HD), p2(HW, -HD), p2(HW, HD), p2(-HW, HD)], 0.0, true);
     } else {
-        m.cap(Mat::Concrete, &[p2(-HW, -HD), p2(split, -HD), p2(split, -HD + t + 0.03), p2(-HW, -HD + t + 0.03)], 0.0, true);
+        m.cap(Mat::Concrete, &[p2(-HW, -HD), p2(split, -HD), p2(split, -HD + t + 0.02), p2(-HW, -HD + t + 0.02)], 0.0, true);
     }
     if !last {
         // As many turns as the height asks for.
-        let n = ceil(l.h / 4.1) as usize;
+        let n = ceil(l.h / 4.6) as usize;
         for i in 0..n {
-            m.exit_stair(-HW + t + 0.02, -HD + t + 0.02, l.h * i as f64 / n as f64, l.h / n as f64, 1.2, k == 0 && i == 0);
+            m.exit_stair(-HW + t + 0.02, -HD + t + 0.02, l.h * i as f64 / n as f64, l.h / n as f64, 1.2, false);
         }
     }
     m.frame = Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 };
@@ -1965,6 +2061,8 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
     let mut exits: Vec<flume::Exit> = Vec::new();
     let mut feet: Vec<(V2, f64, f64)> = Vec::new();
     let mut unheld = 0;
+    let mut misses = [0usize; 3];
+    let mut notes: Vec<String> = Vec::new();
     let mut gap: f64 = 99.0;
     let mut props = 0;
     let mut peak: (f64, V2, V2, f64) = (0.0, p2(0.0, 0.0), p2(0.0, 0.0), 0.0);
@@ -2051,11 +2149,18 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                     walls: Some((pl.half, pl.half)), aim: Some(aim), lanes: 0, docks: docks.clone(), land: Some(&dry),
                 };
                 let who = 100 + (i * 200 + n) as u16;
-                let (got, _) = flume::design(&ask, &claim, who, rng, 60);
-                let Some(r) = got else { continue };
+                let (got, lost) = flume::design(&ask, &claim, who, rng, 60);
+                let Some(r) = got else {
+                    misses[0] += 1;
+                    if notes.len() < 6 {
+                        notes.push(format!("{} {}", lost.words.join(" "), lost.losses()));
+                    }
+                    continue;
+                };
                 rides.push(r);
                 if flume::clearances(&rides, &masts) < 0.60 {
                     rides.pop();
+                    misses[1] += 1;
                     continue;
                 }
                 let r = rides.pop().unwrap();
@@ -2085,7 +2190,10 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                         break;
                     }
                 }
-                let Some(mut same) = held else { continue };
+                let Some(mut same) = held else {
+                    misses[2] += 1;
+                    continue;
+                };
                 used[n] = true;
                 claim.wade = true;
                 let w = flume::build(m, &r, &lk, &ground, &mut masts, &mut claim, who, &mut same);
@@ -2128,7 +2236,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         let (a, _, _, _) = masts.draw(m, &lk, &mut claim, 60, rng);
         props += a;
         feet.extend(masts.list.iter().map(|q| (q.at, q.foot, q.dia)));
-        said.push(format!("hall {} over {} levels, {:.0} m high: {} slides", i + 1, h.t - h.b + 1, pl.levels[h.t].z + pl.levels[h.t].h - base, rides.len()));
+        said.push(format!("hall {} over {} levels, {:.0} m high: {} slides from {} places", i + 1, h.t - h.b + 1, pl.levels[h.t].z + pl.levels[h.t].h - base, rides.len(), from.len()));
         all.extend(rides);
     }
     m.lod = fine;
@@ -2295,12 +2403,15 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
         let flat = Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 };
         let d = pl.cores.first().map(|c| c.door()).unwrap_or(p2(0.0, 0.0));
         let way = m.space("corridor and gallery", d.x - 1.0, d.y - 1.0, d.x + 1.0, d.y + 1.0, h - SLAB, load, false);
-        m.spaces[way].area = net.way_area + net.hall_area + net.rooms.iter().filter(|r| r.niche).map(|r| r.area).sum::<f64>();
+        let parts = net.parts(&pl, &of);
+        m.spaces[way].parts = parts[net.rooms.len()].clone();
+        m.spaces[way].area = net.way_area + net.hall_area + net.rooms.iter().filter(|r| r.niche && !r.shut).map(|r| r.area).sum::<f64>();
         let mut ids = vec![way; net.rooms.len()];
         for (i, r) in net.rooms.iter().enumerate().filter(|r| !r.1.niche) {
             m.frame = Frame { x: r.at.x, y: r.at.y, z: 0.0, c: cos(r.turn), s: sin(r.turn) };
             ids[i] = m.space(KINDS[r.kind].name, -r.half.x, -r.half.y, r.half.x, r.half.y, h - SLAB, load, false);
             m.spaces[ids[i]].area = r.area;
+            m.spaces[ids[i]].parts = parts[i].clone();
             m.frame = flat;
         }
         for c in pl.cores.iter() {
@@ -2315,7 +2426,26 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
             }
             m.frame = flat;
         }
-        for d in net.doors.iter() {
+        let mut opens: Vec<Vec<V2>> = vec![Vec::new(); net.doors.len()];
+        for s in net.walls.iter().chain(net.fronts.iter()) {
+            for (i, d) in net.doors.iter().enumerate() {
+                if let Some((p, q)) = within(s.a, s.b, d.at, d.w / 2.0) {
+                    opens[i].extend([p, q]);
+                }
+            }
+        }
+        for (i, d) in net.doors.iter().enumerate() {
+            // The opening from the one end to the other, as it was cut.
+            let mut wide = (0.0, d.at, d.at);
+            for p in opens[i].iter() {
+                for q in opens[i].iter() {
+                    if dist2(*p, *q) > wide.0 {
+                        wide = (dist2(*p, *q), *p, *q);
+                    }
+                }
+            }
+            m.line(2, wide.1, wide.2, 0.2);
+            let d = Door { at: p2((wide.1.x + wide.2.x) / 2.0, (wide.1.y + wide.2.y) / 2.0), a: d.a, b: d.b, w: wide.0 };
             m.link(ids[d.a], if d.b >= 0 { ids[d.b as usize] } else { way }, d.at.x, d.at.y, d.w);
         }
 
@@ -2334,11 +2464,11 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
                     std::mem::swap(&mut a, &mut b);
                 }
             }
-            let glass = if front && s.l >= 0 { KINDS[net.rooms[s.l as usize].kind].open } else { 0.0 };
+            let glass = if front && s.l >= 0 && s.r != SHAFT { KINDS[net.rooms[s.l as usize].kind].open } else { 0.0 };
             for (p, q) in all_without(s.a, s.b, &holes) {
                 m.line(1, p, q, 0.2);
                 if glass > 0.0 && noise(p.x * 0.35, p.y * 0.35, look.seed) < glass * 0.9 {
-                    m.el(Kind::CurtainWall, "glass front");
+                    m.el(Kind::Partition, "glass front");
                     let l = along(p, q);
                     let sill = if glass > 0.9 { 0.12 } else { 0.5 };
                     m.block(a.1, &l, 0.0, l.l, -0.1, 0.1, z, z + sill);
@@ -2355,7 +2485,6 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
             }
             for (q, r) in holes.iter() {
                 if let Some((p, q)) = within(s.a, s.b, *q, *r) {
-                    m.line(2, p, q, 0.2);
                     let high = if *r > 1.1 { min(3.2, top - z - 0.1) } else { 2.3 };
                     m.el(Kind::Wall, "wall over the opening");
                     wall(m, p, q, z + high, top, a, b, 0.0);
@@ -2681,6 +2810,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
 
     // ---- what it came to -----------------------------------------------------
     m.paced = true;
+    m.cast = true;
     m.check("exit.travel", longest, 76.2, true);
     m.check("slide.built", if all.len() >= pl.holes.len() { 1.0 } else { 0.0 }, 1.0, false);
     if !all.is_empty() {
@@ -2694,10 +2824,11 @@ pub fn build(m: &mut Model, size: f64, floors: usize, rng: &mut Rng) -> f64 {
     m.fact("Complex", format!("{} levels, {:.0} m high, {:.0} m2 of floor, {} rooms of {} kinds, {} halls through several levels, {} slides on {} masts, {} bridges, {} stairs, {} loose things", count, pl.top(), whole_area, rooms, kindsof, pl.holes.len(), all.len(), props, pl.levels.iter().map(|l| l.bridges.len()).sum::<usize>(), pl.cores.len(), loose));
     m.fact("Halls", said.join("; "));
     m.fact("Rooms", words.join(". "));
-    m.fact("Structure", format!("Calculated here: round columns of concrete on a net of {:.1} m, up to {:.2} m thick; trusses over the halls that have levels on top of them, by the moment in the middle of the span; bridges on two trusses. Not calculated: wind on the whole building, shaking, and the shell of the glass roofs", bay, frame.iter().fold(0.0, |v: f64, p| max(v, p.d))));
+    m.fact("Structure", format!("Calculated here: round columns of concrete on a net of {:.1} m, up to {:.2} m thick; trusses over the halls that have levels on top of them, by the moment in the middle of the span; bridges on two trusses. Not calculated: wind on the whole building, shaking, the shell of the glass roofs, and the fire cover that the steel trusses need", bay, frame.iter().fold(0.0, |v: f64, p| max(v, p.d))));
     m.fact("People", format!("{:.0} at the most, because that is what the {} stairs can bring out: 235 each for every level (1.2 m wide at 5.1 mm for a person, IBC 1005.3.1 for a sprinklered building)", people, pl.cores.len()));
     m.fact("Longest walk to a stair", format!("{:.0} m, measured over the floor and through the doors", longest));
-    m.fact("Search", format!("{} plans of a level tried, {} rounds", tried, rounds));
+    let stuck = nets.iter().fold((0, 0), |v, n| (v.0 + n.0.stuck.0, v.1 + n.0.stuck.1));
+    m.fact("Search", format!("{} plans of a level tried, {} rounds, {} cells of rooms and {} of corridors without a way; slides: {} not found, {} too near, {} not held; {}", tried, rounds, stuck.0, stuck.1, misses[0], misses[1], misses[2], notes.join(" / ")));
     m.fact("Daylight", "0.8".to_string());
     // The plan as letters, for comparing one design with another.
     for k in 0..count {

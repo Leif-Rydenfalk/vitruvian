@@ -308,6 +308,50 @@ fn in_quad(c: &[V2; 4], p: V2) -> bool {
     in_poly(&as_poly(c), p)
 }
 
+/// How far a point lies from the floor of a room.
+fn space_dist(s: &crate::model::Space, p: V2) -> f64 {
+    if s.parts.is_empty() {
+        return quad_dist(&s.corners, p);
+    }
+    s.parts.iter().fold(1.0e18, |v: f64, r| min(v, out_dist(r, p)))
+}
+
+/// The floor of a room, from its pieces or its corners.
+fn real_area(s: &crate::model::Space) -> f64 {
+    if s.parts.is_empty() {
+        return area_of(&s.corners);
+    }
+    s.parts.iter().map(|r| poly_area(r)).sum()
+}
+
+/// The floor that two rooms share, where one of them at least is in pieces.
+fn shared_parts(s: &crate::model::Space, t: &crate::model::Space) -> (f64, V2) {
+    let list = |s: &crate::model::Space| if s.parts.is_empty() { vec![as_poly(&s.corners)] } else { s.parts.clone() };
+    let (a, b) = (list(s), list(t));
+    let mut all = 0.0;
+    let mut at = p2(0.0, 0.0);
+    let ends = |r: &Vec<V2>| r.iter().fold((p2(1.0e18, 1.0e18), p2(-1.0e18, -1.0e18)), |v, q| (p2(min(v.0.x, q.x), min(v.0.y, q.y)), p2(max(v.1.x, q.x), max(v.1.y, q.y))));
+    let boxes: Vec<(V2, V2)> = b.iter().map(|r| ends(r)).collect();
+    for p in a.iter() {
+        let (lo, hi) = ends(p);
+        for (j, q) in b.iter().enumerate() {
+            if boxes[j].0.x > hi.x || boxes[j].1.x < lo.x || boxes[j].0.y > hi.y || boxes[j].1.y < lo.y {
+                continue;
+            }
+            let mut r = p.clone();
+            for i in 0..q.len() {
+                r = clip(&r, q[i], q[(i + 1) % q.len()]);
+            }
+            let g = poly_area(&r);
+            if g > 1.0e-6 {
+                all += g;
+                at = r[0];
+            }
+        }
+    }
+    (all, at)
+}
+
 fn quad_dist(c: &[V2; 4], p: V2) -> f64 {
     out_dist(&as_poly(c), p)
 }
@@ -1190,7 +1234,7 @@ fn rooms(m: &Model, p: &mut Pad) {
     // The area recorded against the area between the corners.
     for i in 0..n {
         let s = &m.spaces[i];
-        let real = area_of(&s.corners);
+        let real = real_area(s);
         p.tried(T_AREA);
         // Two parts in a hundred, or a twentieth of a square metre, covers
         // corners written as 32-bit numbers.
@@ -1237,7 +1281,11 @@ fn rooms(m: &Model, p: &mut Pad) {
             }
             // A quarter of a square metre: smaller than any room, and larger
             // than the rounding of corners.
-            let (over, c) = shared(&s.corners, &t.corners);
+            let (over, c) = if s.parts.is_empty() && t.parts.is_empty() {
+                shared(&s.corners, &t.corners)
+            } else {
+                shared_parts(s, t)
+            };
             if over > 0.25 {
                 // The place is the middle of the shared floor itself, with
                 // the two rooms behind it, so that the fault can be found.
@@ -1277,7 +1325,7 @@ fn rooms(m: &Model, p: &mut Pad) {
         let mut rooms_here = 0;
         for i in 0..n {
             if m.spaces[i].storey == *f {
-                floor_area += area_of(&m.spaces[i].corners);
+                floor_area += real_area(&m.spaces[i]);
                 rooms_here += 1;
             }
         }
@@ -1474,8 +1522,8 @@ fn doors(m: &Model, bits: &Vec<Bit>, net: &mut Net, p: &mut Pad) {
         }
         // Between the rooms it names.
         p.tried(T_DOOR_BETWEEN);
-        let da = quad_dist(&sa.corners, d.at);
-        let db = if d.b < n { quad_dist(&m.spaces[d.b].corners, d.at) } else { 0.0 };
+        let da = space_dist(sa, d.at);
+        let db = if d.b < n { space_dist(&m.spaces[d.b], d.at) } else { 0.0 };
         let far = max(da, db);
         // A door stands in the wall between the rooms, so it lies outside
         // both by about half a wall. Nine tenths of a metre covers the
