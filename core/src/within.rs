@@ -958,6 +958,18 @@ fn space(near: Way, shrink: f64, d: &Dials, rng: &mut Rng) -> Cell {
         r = max(r, k.r.0 * 0.7);
         c.h = rng.range(k.h.0, k.h.1) * d.get("place.high", 100.0) / 100.0;
         c.form = form(k.forms[rng.below(k.forms.len())], r, rng);
+        if k.way == Way::Slides {
+            // The turn of a flume has nine metres of radius and its landing
+            // needs as much again: a plan that never opens so far is drawn
+            // anew, and grown if it has to be.
+            for i in 0..12 {
+                if bounds(&c.form, r).2 >= 13.5 {
+                    break;
+                }
+                r = max(r, 22.0) * if i > 5 { 1.12 } else { 1.0 };
+                c.form = form(k.forms[rng.below(k.forms.len())], r, rng);
+            }
+        }
         c.skin = skin(k.looks[rng.below(k.looks.len())], d, rng);
         c.vault = [0, 1, 1, 2, 3, 4, 5][rng.below(7)];
         c.exits = 2 + (r / 7.0) as usize + rng.below(2);
@@ -1351,22 +1363,24 @@ fn flight(m: &mut Model, f: &Flight, mat: Mat, trim: Mat) {
     let half = n / 2;
     let top = 1.3;
     m.block(mat, &l, 0.0, top, 0.0, f.w, f.z1 - 0.24, f.z1);
+    let mut bars: Vec<(V3, V3, f64)> = Vec::new();
     let mut u = top;
     let mut z = f.z1;
     for i in 1..n {
         z -= rise;
         let go = if i == half { 1.2 } else { 0.29 };
         m.block(mat, &l, u, u + go, 0.0, f.w, max(z - 0.3, f.z0), z);
-        for v in [0.0, f.w - 0.05] {
+        for v in [0.025, f.w - 0.025] {
             if i % 3 == 0 || i == half {
-                m.block(trim, &l, u + 0.1, u + 0.14, v, v + 0.05, z, z + 0.95);
+                bars.push((l.at(u + 0.12, v, z), l.at(u + 0.12, v, z + 0.95), 0.045));
             }
-        }
-        for v in [0.0, f.w - 0.05] {
-            let (a, b) = (l.at(u, v + 0.025, z + 0.95), l.at(u + go, v + 0.025, z + 0.95 - if i == half { 0.0 } else { rise }));
-            m.bar(trim, a, b, 0.05, 0.05);
+            bars.push((l.at(u, v, z + 0.95), l.at(u + go, v, z + 0.95 - if i == half { 0.0 } else { rise }), 0.05));
         }
         u += go;
+    }
+    m.el(Kind::Railing, "stair rail");
+    for (a, b, t) in bars {
+        m.bar(trim, a, b, t, t);
     }
     // The end of the landing has a guard.
     rail(m, l.flat(0.0, 0.0), l.flat(0.0, f.w), f.z1, 2, trim);
@@ -1710,9 +1724,9 @@ fn largest(c: &Cell, p: V2) -> (f64, f64) {
         let mut a = 0.5;
         while a < 40.0 {
             let b = a * k;
-            let ok = (0..=6).all(|i| {
-                let t = i as f64 / 3.0 - 1.0;
-                [p2(p.x + a * t, p.y - b), p2(p.x + a * t, p.y + b), p2(p.x - a, p.y + b * t), p2(p.x + a, p.y + b * t)].iter().all(|q| c.inside(*q) > 0.12 && c.gates.iter().all(|g| dist2(g.at, *q) > 1.2))
+            let ok = (0..=40).all(|i| {
+                let t = i as f64 / 20.0 - 1.0;
+                [p2(p.x + a * t, p.y - b), p2(p.x + a * t, p.y + b), p2(p.x - a, p.y + b * t), p2(p.x + a, p.y + b * t)].iter().all(|q| c.inside(*q) > 0.12 && c.gates.iter().all(|g| dist2(g.at, *q) > g.w / 2.0 + 0.95))
             });
             if !ok {
                 break;
@@ -1783,12 +1797,12 @@ fn rides(m: &mut Model, paint: &mut Paints, me: usize, c: &Cell, open: &mut Vec<
     let ground = |_: f64, _: f64| 0.0;
     let mut list: Vec<flume::Ride> = Vec::new();
     let mut tall: Vec<f64> = Vec::new();
-    let most = d.get("slide.most", slides::few(3 + (deep * deep / 40.0) as usize, 14) as f64) as usize;
+    let most = d.get("slide.most", slides::few(4 + (deep * deep / 26.0) as usize, 18) as f64) as usize;
     let mut starts: Vec<(f64, V2, f64)> = Vec::new();
     paint.plain(m, me);
     let mut searched = 0;
-    for _ in 0..400 {
-        if list.len() >= most || searched > 110 {
+    for _ in 0..700 {
+        if list.len() >= most || searched > 170 {
             break;
         }
         // A place on the edge of a gallery, the higher the better.
@@ -1963,9 +1977,9 @@ fn draw(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, homes: &Vec<
                 continue;
             }
             let l = Line { o: a, dx: t.x, dy: t.y, l: long };
-            let ok = abs(c.inside(a) - RING) < 0.12 && abs(c.inside(l.flat(1.3, 0.0)) - RING) < 0.12 && (0..=12).all(|i| {
-                let u = (long + 1.4) * i as f64 / 12.0;
-                c.inside(l.flat(u, 0.0)) > RING - 0.25 && c.inside(l.flat(u, w)) > RING + 0.7
+            let ok = abs(c.inside(a) - RING) < 0.12 && abs(c.inside(l.flat(1.3, 0.0)) - RING) < 0.12 && (0..=26).all(|i| {
+                let u = (long + 1.4) * i as f64 / 26.0;
+                c.inside(l.flat(u, 0.0)) > RING - 0.05 && c.inside(l.flat(u, w)) > RING + 0.7
             }) && flights.iter().all(|f| {
                 let e = p2(f.a.x + f.t.x * f.long, f.a.y + f.t.y * f.long);
                 let q = p2(a.x + t.x * long, a.y + t.y * long);
@@ -2086,7 +2100,7 @@ fn draw(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, homes: &Vec<
                 let (zp, zq) = (c.floor(*p), c.floor(*q));
                 m.quad(tank, p3(p.x, p.y, -deep - 0.12), p3(q.x, q.y, -deep - 0.12), p3(q.x, q.y, zq), p3(p.x, p.y, zp));
             }
-            paint.el(m, Kind::Furniture, "water", me, W);
+            paint.el(m, Kind::Terrain, "water", me, W);
             lay(m, Mat::Pool, &t.tiles, &|_| -0.12, true);
         }
     }
@@ -2470,7 +2484,7 @@ fn furnish(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, homes: &V
         }
         let p = p2(rng.range(c.b[0], c.b[2]), rng.range(c.b[1], c.b[3]));
         let edge = if c.galleries.is_empty() { th.r + 0.3 } else { RING + th.r + 0.3 };
-        if c.inside(p) < edge || c.off_way(p) < th.r + 0.8 || c.pool(p) > -th.r - 0.2 || abs(c.floor(p)) > 0.05 || c.top(p) < th.high + 0.4 || taken.iter().any(|t| dist2(t.0, p) < t.1 + th.r) || c.gates.iter().any(|g| dist2(g.at, p) < g.w / 2.0 + th.r + 1.0) {
+        if c.inside(p) < edge || c.off_way(p) < th.r + 0.8 || c.pool(p) > -th.r - 0.2 || abs(c.floor(p)) > 0.05 || c.top(p) < th.high + 0.4 || taken.iter().any(|t| dist2(t.0, p) < t.1 + th.r + 0.35) || c.gates.iter().any(|g| dist2(g.at, p) < g.w / 2.0 + th.r + 1.0) {
             continue;
         }
         let w = c.world(p);
@@ -2803,13 +2817,20 @@ fn stand(m: &mut Model, name: &str, at: V3, to: V2) {
 
 /// Builds the whole of it. Returns the height of its highest ceiling.
 pub fn build(m: &mut Model, floors: usize, size: f64, d: &Dials, rng: &mut Rng) -> f64 {
-    let want = d.get("place.count", if floors > 0 { floors as f64 } else { 26.0 + rng.below(24) as f64 }) as usize;
+    let want = d.get("place.count", if floors > 0 { floors as f64 } else { 36.0 + rng.below(34) as f64 }) as usize;
     let half = 90.0 * size + want as f64;
     let g = grow(want.max(2), half, -d.get("place.deep", 60.0), d, rng);
     let mut cells = g.cells;
     m.paced = true;
     m.lod = 0;
-    m.storeys.push(Storey { level: 0.0, height: 4.0 });
+    // Every height at which a floor lies is a storey of its own.
+    let mut levels: Vec<i64> = cells.iter().map(|c| (c.z * 100.0).round() as i64).collect();
+    levels.sort();
+    levels.dedup();
+    for l in levels.iter() {
+        m.storeys.push(Storey { level: *l as f64 / 100.0, height: STEP });
+    }
+    let on = |c: &Cell| levels.iter().position(|l| *l == (c.z * 100.0).round() as i64).unwrap_or(0) as i32;
 
     // The houses of the villages: three that are built once and stand often.
     let mut homes: Vec<Nested> = Vec::new();
@@ -2829,6 +2850,7 @@ pub fn build(m: &mut Model, floors: usize, size: f64, d: &Dials, rng: &mut Rng) 
     for i in 0..cells.len() {
         let mut one = Rng::new(rng.next());
         let begun = m.triangles();
+        m.storey = on(&cells[i]);
         // Taken out while it is drawn, so that it may be changed.
         draw(m, &mut paint, i, &mut cells[i], &homes, d, &mut told, &mut one);
         if m.triangles() - begun > budget * 4 {
@@ -2841,7 +2863,7 @@ pub fn build(m: &mut Model, floors: usize, size: f64, d: &Dials, rng: &mut Rng) 
     // What the plan says: rooms, and doors between them.
     let mut names: Vec<usize> = Vec::new();
     for c in cells.iter() {
-        m.stand_on(c.z);
+        m.storey = on(c);
         let (a, b) = (c.world(p2(c.b[0], c.b[1])), c.world(p2(c.b[2], c.b[3])));
         let mid = mid_of(a, b);
         m.frame = Frame { x: mid.x, y: mid.y, z: 0.0, c: c.c, s: c.s };
@@ -2862,14 +2884,49 @@ pub fn build(m: &mut Model, floors: usize, size: f64, d: &Dials, rng: &mut Rng) 
         m.spaces[s].exit = names.is_empty();
         names.push(s);
         for (p, q) in t.edge.iter() {
-            let (p, q) = (c.world(*p), c.world(*q));
-            m.line(0, p, q, 0.2);
+            // The wall, without what the doors take out of it.
+            let l = along(*p, *q);
+            let mut left = vec![(0.0, l.l)];
+            for g in c.gates.iter() {
+                let t = p2(-g.n.y, g.n.x);
+                let (a, e) = ((p.x - g.at.x) * t.x + (p.y - g.at.y) * t.y, (q.x - g.at.x) * t.x + (q.y - g.at.y) * t.y);
+                let off = (mid_of(*p, *q).x - g.at.x) * g.n.x + (mid_of(*p, *q).y - g.at.y) * g.n.y;
+                if abs(off) > 0.8 || abs(a - e) < 1e-6 {
+                    continue;
+                }
+                let (u, v) = ((-g.w / 2.0 - a) / (e - a) * l.l, (g.w / 2.0 - a) / (e - a) * l.l);
+                let (u, v) = (min(u, v), max(u, v));
+                left = left.iter().flat_map(|k: &(f64, f64)| [(k.0, min(k.1, u)), (max(k.0, v), k.1)]).filter(|k| k.1 - k.0 > 0.02).collect();
+            }
+            for k in left {
+                m.line(0, c.world(l.flat(k.0, 0.0)), c.world(l.flat(k.1, 0.0)), 0.2);
+            }
         }
     }
     for (i, c) in cells.iter().enumerate() {
-        for g in c.gates.iter().filter(|g| g.to > i) {
-            let p = c.world(p2(g.at.x + g.n.x * g.deep, g.at.y + g.n.y * g.deep));
-            m.link(names[i], names[g.to], p.x, p.y, g.w);
+        for g in c.gates.iter() {
+            m.storey = on(c);
+            let o = |u: f64, v: f64| c.world(p2(g.at.x - g.n.y * u + g.n.x * v, g.at.y + g.n.x * u + g.n.y * v));
+            m.line(4, o(-g.w / 2.0, 0.1), o(g.w / 2.0, 0.1), 0.2);
+            if g.to < i {
+                continue;
+            }
+            let there = &cells[g.to];
+            if g.deep < 0.7 {
+                let p = o(0.0, g.deep);
+                m.link(names[i], names[g.to], p.x, p.y, g.w);
+                continue;
+            }
+            // A longer way through is a small room of its own.
+            let e = p2(o(g.w / 2.0, 0.0).x - o(-g.w / 2.0, 0.0).x, o(g.w / 2.0, 0.0).y - o(-g.w / 2.0, 0.0).y);
+            let mid = o(0.0, g.deep);
+            m.frame = Frame { x: mid.x, y: mid.y, z: 0.0, c: e.x / g.w, s: e.y / g.w };
+            let s = m.space("passage", -g.w / 2.0, -g.deep + 0.1, g.w / 2.0, g.deep - 0.1, g.h, 0.0, false);
+            m.frame = Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 };
+            let (p, q) = (o(0.0, 0.05), o(0.0, 2.0 * g.deep - 0.05));
+            m.link(names[i], s, p.x, p.y, g.w);
+            m.storey = on(there);
+            m.link(s, names[g.to], q.x, q.y, g.w);
         }
     }
     bake(m, &cells, &paint, d);

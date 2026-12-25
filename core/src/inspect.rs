@@ -1345,7 +1345,14 @@ fn rooms(m: &Model, p: &mut Pad) {
             }
             p.tried(T_INSIDE);
             let mut worst = 0.0;
-            for c in s.corners.iter() {
+            // A room in pieces is measured by its pieces: the box round a
+            // bent or slanted one reaches past its walls.
+            if s.parts.is_empty() {
+                for c in s.corners.iter() {
+                    worst = max(worst, out_dist(&edge, *c));
+                }
+            }
+            for c in s.parts.iter().flatten() {
                 worst = max(worst, out_dist(&edge, *c));
             }
             if worst > room {
@@ -1836,7 +1843,11 @@ fn holes(m: &Model, ls: &Vec<Lump>, deck: &Deck, p: &mut Pad) {
         if shaft {
             continue;
         }
-        let pts = spread(&s.corners, 1.0, 36);
+        let mut pts = spread(&s.corners, 1.0, 36);
+        if !s.parts.is_empty() {
+            // Only where the room really is.
+            pts.retain(|q| space_dist(s, *q) <= 0.01);
+        }
         if pts.is_empty() {
             continue;
         }
