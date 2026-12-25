@@ -23,6 +23,9 @@ jobs:
         run: set -o pipefail && cargo run --release -p vitruvian --example villas 1 17 play-hall 2>&1 | tee out/play-hall.txt
         shell: bash
       - if: always()
+        run: set -o pipefail && cargo run --release -p vitruvian --example villas 1 49 play-element 2>&1 | tee out/play-element.txt
+        shell: bash
+      - if: always()
         uses: actions/upload-artifact@v4
         with: { name: plans, path: out }
   shots:

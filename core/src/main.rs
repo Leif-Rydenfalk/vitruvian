@@ -56,6 +56,7 @@ mod quarter;
 mod real;
 mod play;
 mod playhall;
+mod swing;
 mod plaza;
 mod plants;
 mod region;

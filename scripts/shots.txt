@@ -1,11 +1,38 @@
 # Pictures drawn on every push to a parti branch. See shots.mjs.
+# Twenty four swings from twenty four seeds, all in one grey material
+# and all from the same camera, so only the design differs.
+# No seed knows which structure it will get: the grammar picks it.
+swing-01|kind=play-element&seed=1&moves=grey-shown|0.32|0.04|28
+swing-02|kind=play-element&seed=2&moves=grey-shown|0.32|0.04|28
+swing-03|kind=play-element&seed=3&moves=grey-shown|0.32|0.04|28
+swing-04|kind=play-element&seed=4&moves=grey-shown|0.32|0.04|28
+swing-05|kind=play-element&seed=5&moves=grey-shown|0.32|0.04|28
+swing-06|kind=play-element&seed=6&moves=grey-shown|0.32|0.04|28
+swing-07|kind=play-element&seed=7&moves=grey-shown|0.32|0.04|28
+swing-08|kind=play-element&seed=8&moves=grey-shown|0.32|0.04|28
+swing-09|kind=play-element&seed=9&moves=grey-shown|0.32|0.04|28
+swing-10|kind=play-element&seed=10&moves=grey-shown|0.32|0.04|28
+swing-11|kind=play-element&seed=11&moves=grey-shown|0.32|0.04|28
+swing-12|kind=play-element&seed=12&moves=grey-shown|0.32|0.04|28
+swing-13|kind=play-element&seed=13&moves=grey-shown|0.32|0.04|28
+swing-14|kind=play-element&seed=14&moves=grey-shown|0.32|0.04|28
+swing-15|kind=play-element&seed=15&moves=grey-shown|0.32|0.04|28
+swing-16|kind=play-element&seed=16&moves=grey-shown|0.32|0.04|28
+swing-17|kind=play-element&seed=17&moves=grey-shown|0.32|0.04|28
+swing-18|kind=play-element&seed=18&moves=grey-shown|0.32|0.04|28
+swing-19|kind=play-element&seed=19&moves=grey-shown|0.32|0.04|28
+swing-20|kind=play-element&seed=20&moves=grey-shown|0.32|0.04|28
+swing-21|kind=play-element&seed=21&moves=grey-shown|0.32|0.04|28
+swing-22|kind=play-element&seed=22&moves=grey-shown|0.32|0.04|28
+swing-23|kind=play-element&seed=23&moves=grey-shown|0.32|0.04|28
+swing-24|kind=play-element&seed=24&moves=grey-shown|0.32|0.04|28
+# The playground and the hall, to see that nothing moved.
 playground-ring-of-towers|kind=playground&seed=3|0.55|0.28
 playground-two-places|kind=playground&seed=5|0.55|0.28
-playground-in-a-wood|kind=playground&seed=12|0.55|0.28
-playground-from-the-gate|kind=playground&seed=3|0.26|0.07|2.9
 hall-front-and-car-park|kind=play-hall&seed=2|0.62|0.26
-hall-barrel-roof|kind=play-hall&seed=5|0.58|0.30
-hall-saw-tooth-roof|kind=play-hall&seed=7|0.60|0.24
 hall-inside-the-frame|kind=play-hall&seed=2|0.0|0.0|1|play hall
-hall-inside-looking-back|kind=play-hall&seed=5|0.0|0.0|3|play hall
-hall-inside-the-cafe|kind=play-hall&seed=5|0.0|0.0|0|cafe
+# Four more elements in their own materials, to see them finished.
+element-painted-1|kind=play-element&seed=31&moves=bright-shown|0.34|0.06|20
+element-painted-2|kind=play-element&seed=47&moves=bright-shown|0.34|0.06|20
+element-timber|kind=play-element&seed=58&moves=glulam-made|0.34|0.06|20
+element-close|kind=play-element&seed=12|0.18|0.02|40
