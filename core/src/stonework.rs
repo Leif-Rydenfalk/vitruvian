@@ -21,7 +21,7 @@ use crate::sizing::*;
 /// The thickness a brick wall comes in: a brick is 215 by 102.5 by 65 mm and
 /// the joint is 10 mm, so the steps are half a brick at a time.
 pub fn brick_steps() -> Vec<f64> {
-    let mut out = Vec::new();
+    let mut out: Vec<f64> = Vec::new();
     for i in 1..13 {
         out.push(0.1025 * i as f64 + 0.01 * (i as f64 - 1.0));
     }
@@ -31,9 +31,9 @@ pub fn brick_steps() -> Vec<f64> {
 /// The thickness a stone wall comes in. Rubble needs two faces and a core
 /// between them, so it never starts thin.
 pub fn stone_steps(of: Stuff) -> Vec<f64> {
-    let least = if of == Stuff::Rubble { 0.45 } else { 0.2 };
-    let mut out = Vec::new();
-    let mut t = least;
+    let least: f64 = if of == Stuff::Rubble { 0.45 } else { 0.2 };
+    let mut out: Vec<f64> = Vec::new();
+    let mut t: f64 = least;
     while t <= 6.0 {
         out.push((t * 100.0).round() / 100.0);
         t += 0.05;

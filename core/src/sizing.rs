@@ -462,8 +462,8 @@ pub const SQUARED: [(f64, f64); 14] = [
 
 /// Glulam is made up of 40 mm boards, so its depth comes in those steps.
 pub fn glulam_depths() -> Vec<f64> {
-    let mut out = Vec::new();
-    let mut d = 0.24;
+    let mut out: Vec<f64> = Vec::new();
+    let mut d: f64 = 0.24;
     while d <= 2.2 {
         out.push(d);
         d += 0.08;
@@ -499,7 +499,7 @@ pub fn longest_piece(s: Stuff) -> f64 {
 pub fn stock(s: Stuff) -> Vec<(f64, f64)> {
     match s {
         Stuff::Oak => SQUARED.to_vec(),
-        Stuff::Glulam => glulam_depths().into_iter().flat_map(|d| [0.09, 0.115, 0.14, 0.165, 0.19, 0.24].map(move |b| (b, d))).collect(),
+        Stuff::Glulam => glulam_depths().into_iter().flat_map(|d| [0.09f64, 0.115, 0.14, 0.165, 0.19, 0.24].map(move |b| (b, d))).collect(),
         _ => SAWN.to_vec(),
     }
 }
