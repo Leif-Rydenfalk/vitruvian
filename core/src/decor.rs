@@ -1403,6 +1403,15 @@ pub fn curtains(m: &mut Model, room: &Room, s: &Scheme, rng: &mut Rng) {
             if head - foot < 0.8 {
                 continue;
             }
+            if crate::furnish::olden(s.look) {
+                // Shutters closed a window then; cloth hung round the bed.
+                // Ours, from memory. The draw below is made all the same, so
+                // that everything else in the room stays as it was.
+                if heavy {
+                    rng.chance(0.5);
+                }
+                continue;
+            }
             m.el(Kind::Ornament, "curtain pole");
             let pole = if s.look == Look::Minimal || s.look == Look::HighTech { Mat::Chrome } else { s.metal };
             if heavy {

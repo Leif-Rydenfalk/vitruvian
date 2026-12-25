@@ -1907,15 +1907,17 @@ pub fn fireplace(m: &mut Model, f: &Feel, look: Look, h: f64, rich: f64, rng: &m
         }
     }
     // On the shelf: candlesticks, a clock, a vase.
+    // Under a hood they stand on the front of the shelf, clear of the stone.
     m.el(Kind::Furniture, "mantelpiece");
+    let on = if old_look { d + 0.05 } else { d * 0.5 };
     for x in [w * 0.12, w * 0.88] {
-        decor::candle(m, x, d * 0.5, top, 0.2, Mat::Linen);
+        decor::candle(m, x, on, top, 0.2, Mat::Linen);
     }
     if rng.chance(0.6) {
-        m.lathe(f.metal, w * 0.5, d * 0.5, &[(0.0, top), (0.09, top + 0.01), (0.07, top + 0.06), (0.1, top + 0.24), (0.07, top + 0.28)], 12, 0.0, TAU, 1);
-        m.lathe(Mat::Linen, w * 0.5, d * 0.5 - 0.01, &[(0.055, top + 0.14), (0.055, top + 0.142)], 12, 0.0, TAU, 2);
+        m.lathe(f.metal, w * 0.5, on, &[(0.0, top), (0.09, top + 0.01), (0.07, top + 0.06), (0.1, top + 0.24), (0.07, top + 0.28)], 12, 0.0, TAU, 1);
+        m.lathe(Mat::Linen, w * 0.5, on - 0.01, &[(0.055, top + 0.14), (0.055, top + 0.142)], 12, 0.0, TAU, 2);
     } else {
-        decor::vessel(m, w * 0.5, d * 0.5, top, 0.24, 4, Mat::Ceramic);
+        decor::vessel(m, w * 0.5, on, top, 0.24, 4, Mat::Ceramic);
     }
 }
 

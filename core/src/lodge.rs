@@ -192,11 +192,15 @@ pub fn stair_hole(r: &[f64; 4], door: f64, floors: usize) -> Vec<[f64; 4]> {
 pub fn service(s: &Shell, use_: Use) -> Option<f64> {
     let (r, dx) = (s.r, s.door.1);
     let (w, d) = (r[2] - r[0], r[3] - r[1]);
-    if use_ != Use::State || s.floors.len() < 3 || !wide(&r, dx) || w * d < 700.0 {
+    // A hall this large holds more than 49 people above the ground.
+    let least = match use_ { Use::State => 700.0, Use::Hall => 850.0, _ => return None };
+    if s.floors.len() < 3 || !wide(&r, dx) || w * d < least {
         return None;
     }
     let half = CELL / 2.0 + PART;
-    let side = if dx - r[0] > r[2] - dx { 1.0 } else { -1.0 };
+    // The tall palace has a stair tower against its back, west of the middle.
+    let east = if use_ == Use::Hall { r[2] - dx > dx - r[0] - 0.01 } else { dx - r[0] > r[2] - dx };
+    let side = if east { 1.0 } else { -1.0 };
     // A tower on the corner takes up to a third of the half width.
     let far = w * 0.32 - half;
     let near = PASS + PART + 3.0 + half;
@@ -253,7 +257,10 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
     // Columns on each side of the passage and rows from front to back.
     let rows = if split { max(1.0, ceil(d / 9.5)) as usize } else { 1 };
     let mut cols: [Vec<(f64, f64)>; 2] = [Vec::new(), Vec::new()];
-    let big = if dx - r[0] > r[2] - dx { 0 } else { 1 };
+    let big = match s.back {
+        Some(x) => if x > dx { 0 } else { 1 },
+        None => if dx - r[0] > r[2] - dx { 0 } else { 1 },
+    };
     // Between which two columns of the smaller side the second stair stands.
     let mut gap = 0;
     if split {
@@ -443,8 +450,8 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
         if n > 1 {
             // Walled in stone with a door on every floor, and its foot a few
             // steps from the front door, it is a way out of the upper floors.
-            // IBC 2021 1028.2 lets half of such stairs end in a lobby; that
-            // is from memory and not looked up.
+            // Ours: the building code lets some of the stairs end in a
+            // lobby (IBC 1028.2, from memory and not looked up).
             let st = m.space("newel stair", dx - PASS, back + PART, dx + PASS, r[3], fl.h, 0.0, false);
             m.spaces[st].exit = true;
             let y = back + PART / 2.0;

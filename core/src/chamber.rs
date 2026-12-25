@@ -154,8 +154,8 @@ pub fn special(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::
                 chair(m, f, if i == seats / 2 { 2 } else { 1 });
                 m.frame = g;
             }
-            decor::candelabra(m, hw * 0.3, 0.4, 0.808, 3, f.metal);
-            decor::candelabra(m, hw * 0.7, 0.4, 0.808, 3, f.metal);
+            decor::candelabra(m, hw * 0.3, 0.64, 0.808, 3, f.metal);
+            decor::candelabra(m, hw * 0.7, 0.64, 0.808, 3, f.metal);
             decor::food(m, hw * 0.5, 0.4, 0.808, rng);
             m.frame = fr;
             // Two long tables with benches, down the length of the hall.
@@ -355,6 +355,8 @@ pub fn special(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::
                 let a = rng.range(0.0, TAU);
                 m.bar(Mat::Crop, p3(x, y, z + 0.01), p3(x + 0.3 * cos(a), y + 0.3 * sin(a), z + 0.02), 0.09, 0.012);
             }
+            // The bucket has its corner.
+            room.bar_off([r[2] - 0.6, r[3] - 0.6, r[2], r[3]]);
             at_wall!(m, room, z, 0.5, 0.4, 0.3, false, Side::Corner, {
                 m.el(Kind::Furniture, "pallet");
                 m.cube(Mat::Timber, 0.0, 0.0, 0.0, 0.5, 0.38, 0.1);

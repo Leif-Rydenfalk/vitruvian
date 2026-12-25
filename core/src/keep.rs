@@ -3282,13 +3282,13 @@ fn raise(m: &mut Model, k: &Look, l: &Land, sort: usize, x: f64, y: f64, a: f64,
         7 => Some((p2(0.0, -s * 0.85), (0.0, -1.0))),
         _ => None,
     };
-    if sort == 7 {
+    if sort == 7 || sort == 3 {
         // The door of the second stair has its own steps down.
         if let Some(q) = m.spaces[rooms..].iter().find(|q| q.name == "service passage") {
             let c = p2((q.corners[0].x + q.corners[2].x) / 2.0, (q.corners[0].y + q.corners[2].y) / 2.0);
             let (o, u) = (m.world(p2(0.0, 0.0)), m.world(p2(1.0, 0.0)));
             let across = (c.x - o.x) * (u.x - o.x) + (c.y - o.y) * (u.y - o.y);
-            l.steps.borrow_mut().push(Steps { frame: m.frame, at: (x, y, a, floor), from: p2(across, s * 0.85), way: (0.0, 1.0), own: (from, m.plan.len()) });
+            l.steps.borrow_mut().push(Steps { frame: m.frame, at: (x, y, a, floor), from: p2(across, s * if sort == 7 { 0.85 } else { 0.49 }), way: (0.0, 1.0), own: (from, m.plan.len()) });
         }
     }
     if let Some((at, way)) = foot {
