@@ -18,7 +18,7 @@ const one = async ([name, hash, near = '0.8', up = '0.3', turn = '0', room = '']
       const s = vitruvian.stage
       s.photoOn = false
       document.head.insertAdjacentHTML('beforeend', '<style>body *{visibility:hidden}canvas{visibility:visible}</style>')
-      s.renderer.setPixelRatio(1); s.renderer.setSize(960, 640, false); s.composer.setPixelRatio(1); s.composer.setSize(960, 640)
+      s.renderer.setPixelRatio(1); s.renderer.setSize(1536, 1024, false); s.composer.setPixelRatio(1); s.composer.setSize(1536, 1024)
       s.camera.aspect = 1.5; s.camera.updateProjectionMatrix()
       const look = near === 'lookout' && s.model.facts.find(f => f[0] === 'Lookout')?.[1].split(',').map(Number)
       const walked = []
@@ -58,6 +58,8 @@ const one = async ([name, hash, near = '0.8', up = '0.3', turn = '0', room = '']
         s.camera.position.set(at.x + Math.cos(a) * far, Math.max(at.y + far * up, 2), at.z + Math.sin(a) * far)
         s.controls.update(); s.moved()
       }
+      // The eye has time to get used to the light, as a visitor's has.
+      s.sampled = 0; s.enclose(performance.now() + 1000); s.insideness = s.want ?? 0; s.ownLight()
       s.draw()
       const picture = s.renderer.domElement.toDataURL('image/jpeg', 0.86)
       if (room) {

@@ -2857,6 +2857,17 @@ fn room_box(m: &mut Model, r: [f64; 4], z: f64, h: f64, t: f64, name: &str, load
                 opens.push(door(limit(*at, wide / 2.0 + 0.2, l - wide / 2.0 - 0.2), *wide, 2.15));
             }
         }
+        // The street sees into the ticket hall through tall panes.
+        if name == "ticket hall" && i == 0 {
+            let mut u = 1.6;
+            while u < l - 1.6 {
+                if doors.iter().all(|d| d.0 != 0 || abs(u - d.1) > d.2 / 2.0 + 1.5) {
+                    opens.push(window(u, 2.2, 0.35, 2.95));
+                }
+                u += 2.7;
+            }
+            opens.sort_by(|p, q| p.u.partial_cmp(&q.u).unwrap());
+        }
         m.wall(Kind::Wall, lk.wall, a, b, z, h, t, &opens);
         for (side, at, wide, to) in doors.iter() {
             if *side == i {
@@ -2924,7 +2935,7 @@ pub fn front_of_house(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people
     for i in 0..6 {
         let ww = w * share[i];
         let r = [x, rooms_y, x + ww, y0 + band];
-        let mut doors = vec![(0usize, ww * 0.5, cw * 0.6, cor)];
+        let mut doors = vec![(0usize, ww * 0.5, min(cw * 0.6, 2.4), cor)];
         if i == 0 || i == 1 || i == 5 {
             // The door to the deck stands between two posts of the hall.
             let mut u = ww * 0.5;
@@ -3157,36 +3168,180 @@ pub fn rock(m: &mut Model, x: f64, y: f64, z: f64, r: f64, high: f64, rng: &mut 
 /// A palm: a bare trunk that leans, and a crown of fronds. Indoor parks are
 /// planted with them because they take the warmth and the wet.
 pub fn palm(m: &mut Model, x: f64, y: f64, z: f64, high: f64, rng: &mut Rng) {
-    let lean = rng.range(0.0, 0.24);
+    let lean = rng.range(0.02, 0.22);
     let face = rng.range(0.0, TAU);
-    let segs = 7;
+    let segs = 9;
     let mut stem: Vec<Vec<V3>> = Vec::new();
     for i in 0..segs + 1 {
         let t = i as f64 / segs as f64;
         let off = lean * high * t * t;
-        let r = lerp(high * 0.045, high * 0.026, t) * (1.0 + 0.16 * sin(t * 19.0));
-        let c = p3(x + off * cos(face), y + off * sin(face), z + high * t);
+        // Thick at the foot, slim above, with the scars of old leaves.
+        let r = (0.10 + high * 0.012) * (1.0 + 0.9 * (1.0 - t) * (1.0 - t) * (1.0 - t)) * if i % 2 == 0 { 1.06 } else { 0.94 };
         let mut ring = Vec::new();
         for j in 0..7 {
             let a = j as f64 / 7.0 * TAU;
-            ring.push(p3(c.x + r * cos(a), c.y + r * sin(a), c.z));
+            ring.push(p3(x + off * cos(face) + r * cos(a), y + off * sin(face) + r * sin(a), z + high * t));
         }
         stem.push(ring);
     }
     m.el(Kind::Tree, "palm");
-    m.grid(Mat::Timber, &stem, true, 1);
+    m.grid(Mat::DarkTimber, &stem, true, 1);
     let topc = p3(x + lean * high * cos(face), y + lean * high * sin(face), z + high);
-    let fronds = 8 + rng.below(6);
-    for i in 0..fronds {
-        let a = rng.range(0.0, TAU);
-        let drop = rng.range(0.22, 0.75);
-        let long = high * rng.range(0.30, 0.46);
-        let wide = long * 0.17;
-        let tip = p3(topc.x + long * cos(a), topc.y + long * sin(a), topc.z + long * 0.30 - long * drop);
-        let mid = p3((topc.x + tip.x) / 2.0, (topc.y + tip.y) / 2.0, (topc.z + tip.z) / 2.0 + long * 0.17);
-        let side = p3(-sin(a) * wide, cos(a) * wide, 0.0);
-        m.tri(Mat::Leaf, topc, add(mid, side), tip);
-        m.tri(Mat::Leaf, topc, tip, sub(mid, side));
+    // Two rings of fronds: the young ones stand up, the old ones hang.
+    let count = 13 + rng.below(6);
+    for i in 0..count {
+        let a = i as f64 * 2.39996 + rng.range(-0.15, 0.15);
+        let age = i as f64 / count as f64;
+        let long = limit(high * 0.42, 1.6, 3.6) * rng.range(0.85, 1.15);
+        frond(m, topc, a, long, lerp(1.05, -0.05, age), lerp(1.3, 2.2, age), 0.20, 6);
+    }
+    for k in 0..3 {
+        let a = k as f64 * 2.1 + face;
+        m.drum(Mat::Leather, topc.x + 0.2 * cos(a), topc.y + 0.2 * sin(a), 0.11, topc.z - 0.32, topc.z - 0.1, 6);
+    }
+}
+
+/// One leaf that rises, bends over and hangs: a rib with a row of leaflets
+/// on each side, folded like a roof along the rib.
+fn frond(m: &mut Model, from: V3, a: f64, long: f64, up: f64, bend: f64, wide: f64, n: usize) {
+    let (c, s) = (cos(a), sin(a));
+    let mut p = from;
+    let mut pitch = up;
+    let mut last: Option<(V3, V3, V3)> = None;
+    for i in 0..n + 1 {
+        let t = i as f64 / n as f64;
+        let w = long * wide * root(max(sin(PI * limit(t * 0.92 + 0.08, 0.0, 1.0)), 0.0));
+        let fall = w * 0.45;
+        let l = p3(p.x - s * w, p.y + c * w, p.z - fall);
+        let r = p3(p.x + s * w, p.y - c * w, p.z - fall);
+        if let Some((q, ql, qr)) = last {
+            // Leaflets: each side is cut into teeth that point outward.
+            let mid = |a: V3, b: V3| mul(add(a, b), 0.5);
+            m.tri(Mat::Leaf, q, mid(ql, l), p);
+            m.tri(Mat::Leaf, q, ql, mid(q, mid(ql, l)));
+            m.tri(Mat::Leaf, q, p, mid(qr, r));
+            m.tri(Mat::Leaf, q, mid(q, mid(qr, r)), qr);
+        }
+        last = Some((p, l, r));
+        let d = long / n as f64;
+        p = add(p, p3(c * cos(pitch) * d, s * cos(pitch) * d, sin(pitch) * d));
+        pitch -= bend / n as f64;
+    }
+}
+
+/// A bush of broad leaves straight from the ground, as a banana or a fern.
+pub fn fern(m: &mut Model, x: f64, y: f64, z: f64, high: f64, rng: &mut Rng) {
+    m.el(Kind::Tree, "broad leaves");
+    let n = 7 + rng.below(5);
+    let wide = rng.range(0.10, 0.24);
+    for i in 0..n {
+        let a = i as f64 * 2.39996 + rng.range(-0.2, 0.2);
+        frond(m, p3(x, y, z), a, high * rng.range(0.9, 1.25), rng.range(0.8, 1.35), rng.range(1.0, 1.9), wide, 4);
+    }
+}
+
+/// Somebody in a bathing suit: standing, walking, or lying on a bed. They
+/// give the eye the size of everything else.
+pub fn guest(m: &mut Model, x: f64, y: f64, z: f64, face: f64, lying: bool, rng: &mut Rng) {
+    m.el(Kind::Ornament, "guest");
+    let skin = [Mat::Mudbrick, Mat::Leather, Mat::Oak, Mat::Mudbrick, Mat::Limestone][rng.below(5)];
+    let suit = [Mat::Coral, Mat::Lagoon, Mat::Citrus, Mat::Aqua, Mat::Violet, Mat::DarkMetal, Mat::RedPaint][rng.below(7)];
+    let hair = [Mat::DarkTimber, Mat::Rubber, Mat::Timber, Mat::Rubber][rng.below(4)];
+    let k = rng.range(0.72, 1.06);
+    let (c, s) = (cos(face), sin(face));
+    let stride = if lying { 0.05 } else { rng.range(0.03, 0.26) };
+    let put = |u: f64, v: f64, h: f64| {
+        let (u, v, h) = (u * k, v * k, h * k);
+        if lying {
+            // On the back, head towards the raised end.
+            p3(x + c * (h - 0.85) - s * v, y + s * (h - 0.85) + c * v, z + 0.12 + u + max(h - 1.05, 0.0) * 0.45)
+        } else {
+            p3(x + c * u - s * v, y + s * u + c * v, z + h)
+        }
+    };
+    for e in [-1.0, 1.0] {
+        let knee = put(e * stride * 0.6 + 0.04, e * 0.10, 0.48);
+        m.limb(skin, put(e * stride, e * 0.10, 0.02), knee, 0.042 * k, 0.058 * k, 6);
+        m.limb(skin, knee, put(0.0, e * 0.09, 0.90), 0.062 * k, 0.085 * k, 6);
+        let elbow = put(-e * stride * 0.7, e * 0.27, 1.08);
+        m.limb(skin, put(0.0, e * 0.19, 1.40), elbow, 0.045 * k, 0.036 * k, 5);
+        m.limb(skin, elbow, put(-e * stride * 0.7 + 0.12, e * 0.26, 0.86), 0.034 * k, 0.028 * k, 5);
+    }
+    m.limb(suit, put(0.0, 0.0, 0.80), put(0.0, 0.0, 1.02), 0.155 * k, 0.135 * k, 8);
+    m.limb(if rng.chance(0.5) { suit } else { skin }, put(0.0, 0.0, 1.02), put(0.0, 0.0, 1.42), 0.13 * k, 0.17 * k, 8);
+    m.limb(skin, put(0.0, 0.0, 1.42), put(0.0, 0.0, 1.55), 0.06 * k, 0.055 * k, 6);
+    m.limb(skin, put(0.01, 0.0, 1.53), put(0.02, 0.0, 1.64), 0.075 * k, 0.10 * k, 8);
+    m.limb(hair, put(0.0, 0.0, 1.63), put(0.0, 0.0, 1.75), 0.105 * k, 0.06 * k, 8);
+}
+
+/// A round hut with a thatched roof on posts and a counter: where one buys a
+/// drink with wet feet.
+pub fn hut(m: &mut Model, at: V2, r: f64, z: f64, rng: &mut Rng) {
+    let n = 8;
+    let turn = rng.range(0.0, TAU);
+    let q = |a: f64, r: f64, h: f64| p3(at.x + r * cos(a), at.y + r * sin(a), z + h);
+    let gap = rng.below(n);
+    m.el(Kind::Column, "hut post");
+    for i in 0..n {
+        let a = turn + i as f64 / n as f64 * TAU;
+        m.limb(Mat::DarkTimber, q(a, r, 0.0), q(a, r, 2.7), 0.09, 0.08, 7);
+        let b = a + TAU / n as f64;
+        m.limb(Mat::DarkTimber, q(a, r, 2.62), q(b, r, 2.62), 0.07, 0.07, 6);
+        m.limb(Mat::DarkTimber, q(a, r, 2.7), q(a, 0.15, 2.7 + r * 0.86), 0.06, 0.05, 5);
+    }
+    m.el(Kind::Furniture, "bar");
+    for i in 0..n {
+        if i == gap {
+            continue;
+        }
+        let a = turn + i as f64 / n as f64 * TAU;
+        let b = a + TAU / n as f64;
+        let l = along(p2(q(a, r - 0.35, 0.0).x, q(a, r - 0.35, 0.0).y), p2(q(b, r - 0.35, 0.0).x, q(b, r - 0.35, 0.0).y));
+        m.block(Mat::Timber, &l, 0.0, l.l, -0.05, 0.05, z, z + 1.05);
+        m.block(Mat::Oak, &l, -0.08, l.l + 0.08, -0.3, 0.3, z + 1.05, z + 1.11);
+    }
+    m.el(Kind::Furniture, "shelf");
+    m.drum(Mat::DarkTimber, at.x, at.y, 0.4, z, z + 1.9, 10);
+    for k in 0..12 {
+        let a = k as f64 / 12.0 * TAU;
+        let mat = [Mat::Stained, Mat::Citrus, Mat::Coral, Mat::Lime][k % 4];
+        let p = q(a, 0.46, 0.0);
+        m.drum(mat, p.x, p.y, 0.04, z + 1.2, z + 1.48, 6);
+    }
+    m.el(Kind::Roof, "thatch");
+    let h = r * 0.95;
+    m.lathe(Mat::Thatch, at.x, at.y, &[(r + 0.95, z + 2.18), (r + 0.95, z + 2.42), (r * 0.62, z + 2.75 + h * 0.36), (r * 0.3, z + 2.75 + h * 0.72), (0.0, z + 2.8 + h)], 20, 0.0, TAU, 1);
+    m.lathe(Mat::Thatch, at.x, at.y, &[(r + 0.95, z + 2.18), (0.0, z + 2.65 + h * 0.85)], 20, 0.0, TAU, 1);
+    m.el(Kind::Ornament, "lantern");
+    for i in 0..n {
+        let p = q(turn + (i as f64 + 0.5) / n as f64 * TAU, r + 0.5, 0.0);
+        m.drum(Mat::Lamp, p.x, p.y, 0.09, z + 2.0, z + 2.18, 6);
+    }
+}
+
+/// A round bed of green in the deck: a kerb one can sit on, earth that rises
+/// to the middle, palms, broad leaves and a rock or two.
+pub fn oasis(m: &mut Model, at: V2, r: f64, z: f64, high: f64, rng: &mut Rng) {
+    m.el(Kind::Furniture, "kerb to sit on");
+    m.tube(Mat::Limestone, at.x, at.y, r - 0.42, r, z, z + 0.45, 28, 0.0, TAU);
+    m.el(Kind::Terrain, "earth");
+    let rise = r * 0.16;
+    m.lathe(Mat::Grass, at.x, at.y, &[(r - 0.4, z + 0.36), (r * 0.6, z + 0.4 + rise * 0.6), (0.0, z + 0.4 + rise)], 20, 0.0, TAU, 1);
+    let spot = |rng: &mut Rng, k: f64| {
+        let (t, q) = (rng.range(0.0, TAU), r * k * root(rng.range(0.0, 1.0)));
+        (at.x + q * cos(t), at.y + q * sin(t), z + 0.4 + rise * (1.0 - q / r))
+    };
+    for _ in 0..max(1.0, r * 0.75) as usize {
+        let (x, y, h) = spot(rng, 0.55);
+        palm(m, x, y, h - 0.1, high * rng.range(0.7, 1.0), rng);
+    }
+    for _ in 0..(r * 2.6) as usize {
+        let (x, y, h) = spot(rng, 0.78);
+        fern(m, x, y, h - 0.05, rng.range(0.7, 1.7), rng);
+    }
+    if r > 2.6 {
+        let (x, y, h) = spot(rng, 0.6);
+        rock(m, x, y, h - 0.2, rng.range(0.5, 1.0), rng.range(0.5, 1.2), rng);
     }
 }
 

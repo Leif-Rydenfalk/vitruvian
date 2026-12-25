@@ -203,6 +203,17 @@ export class Stage {
     this.lantern.intensity = 26 * k
     this.fill.intensity = 0.5 * k
     if (this.fillColour) this.fill.color.copy(this.fillColour)
+    this.fill.groundColor.setHex(0x2a1f18)
+    // Under a roof of glass and white skin the whole sky gives light, and
+    // the floor and the water throw it back up.
+    const day = (this.dir?.y ?? 1) > 0.2 && !(this.mood && MOODS[this.mood]) ? +(this.model?.facts.find(f => f[0] === 'Daylight')?.[1] ?? 0) : 0
+    if (day) {
+      this.renderer.toneMappingExposure = OUTSIDE * (1 + 0.75 * day * k) * lift
+      this.lantern.intensity = 0
+      this.fill.color.setHex(0xf4f8ff)
+      this.fill.groundColor.setHex(0xb9c4bd)
+      this.fill.intensity = 2.1 * day * k
+    }
   }
 
   /** The picture changed, so the photograph has to start again. */

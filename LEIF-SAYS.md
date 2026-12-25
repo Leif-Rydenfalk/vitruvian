@@ -159,3 +159,5 @@ Nobody tidies this file up. New words go at the end.
 > let me see tehj progress
 
 > Still way too simple. doesnt look clsoe to what i want. a lot more slides and detail and variety and shapes and more compelx slides and higher up and a lot biggger places.
+
+> even you should see this doesnt evne come clsoe to mtch the refrecne footage quality.wtf are you doing

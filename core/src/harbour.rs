@@ -438,6 +438,7 @@ fn skin(m: &mut Model, h: &Hall) {
 /// the panes where a door stands.
 pub fn curtain(m: &mut Model, a: V2, b: V2, z0: f64, top: &dyn Fn(V2) -> f64, n: usize, doors: &[(f64, f64)]) {
     let l = along(a, b);
+    m.line(1, a, b, 0.3);
     let w = l.l / n as f64;
     let at_door = |u: f64| doors.iter().any(|d| u > d.0 - d.1 / 2.0 - 0.01 && u < d.0 + d.1 / 2.0 + 0.01);
     m.el(Kind::Wall, "plinth");
@@ -1233,7 +1234,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     for (a, b, d, dir) in outs {
         way_out(m, a, b, d.0, d.1);
         let p = along(a, b).flat(d.0, 0.0);
-        m.link(id, OUTSIDE, p.x, p.y, d.1 - 0.2);
+        m.link(id, OUTSIDE, p.x, p.y, d.1);
         let g = along(a, b);
         m.line(2, g.flat(d.0 - d.1 / 2.0, 0.0), g.flat(d.0 + d.1 / 2.0, 0.0), 0.2);
         gates.push(p);
@@ -1466,6 +1467,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
         let head = angle(yg - y, -x) * 180.0 / PI - 90.0;
         m.fact(name, format!("{:.2} {:.2} {:.2} {:.1}", x, y, 1.65, head));
     }
+    m.fact("Daylight", "1".to_string());
     let _ = &stands;
     m.focus = Some([-hx - 4.0, y0 - band - 4.0, 0.0, hx + 4.0, y1 + 4.0, h.ridge + 1.0]);
     h.ridge + 0.5

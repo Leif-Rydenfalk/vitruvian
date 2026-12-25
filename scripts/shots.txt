@@ -1,11 +1,12 @@
 # name | hash | share of distance | slope | turn in degrees | room to stand in
 l1|kind=lagoon&seed=1|lookout
-l2|kind=lagoon&seed=1|0|0|0|fact:Slides
+l2|kind=lagoon&seed=1|0|0|0|fact:Slide deck
 l3|kind=lagoon&seed=1|0|0|0|fact:Beach
 l4|kind=lagoon&seed=1|0|0|0|fact:Shore
 l5|kind=lagoon&seed=1|0|0|0|fact:Play
 l6|kind=lagoon&seed=2|lookout
-l7|kind=lagoon&seed=2|0|0|0|fact:Slides
+l7|kind=lagoon&seed=2|0|0|0|fact:Slide deck
 l8|kind=lagoon&seed=3|lookout
 l9|kind=lagoon&seed=1|0.6|0.4|150
-h1|kind=harbour&seed=5|lookout
+m1|kind=lagoon&seed=2|0|0|0|fact:Shore
+m2|kind=lagoon&seed=1|0.45|0.15|270
