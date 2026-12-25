@@ -2960,7 +2960,17 @@ pub fn tower(
     // Every landing carries a queue: people at 4 per square metre is what a
     // crowd on a stair landing weighs, and that is what the columns take.
     let load = w * d * 4.0 * 0.75 * levels as f64;
-    let (dia, _) = column_size(load / 4.0, rise * 1.1);
+    // A tower is not only pressed down. Wind blows across its whole face
+    // and tries to tip it over, and what resists that is one pair of
+    // columns pulling while the other pushes. On an open tower eleven
+    // metres tall that couple is of the same order as the weight of the
+    // queue, so a column sized on weight alone is too thin by half.
+    let face = w * top;
+    let wind = 0.6 * face;
+    let couple = wind * top * 0.5 / max(d, 1.0) * 0.5;
+    // Each storey is held square by its landing, so a column buckles over
+    // one storey, not over the whole tower.
+    let (dia, _) = column_size(load / 4.0 + couple, rise * 1.1);
     let (c, s) = (cos(turn), sin(turn));
     let put = |u: f64, v: f64| p2(at.x + c * u - s * v, at.y + s * u + c * v);
     m.el(Kind::Column, "tower column");
@@ -3315,7 +3325,7 @@ pub fn site(m: &mut Model, size: f64, platforms: usize, rng: &mut Rng) -> f64 {
     m.fact("Water", format!("{} litres a second over {} slides, {} m of flume in all", flow_all as i64, rides.len(), long_all as i64));
     m.fact("Capacity", format!("{} riders an hour", hour_all as i64));
     m.fact("Structure", format!(
-        "Calculated, not assumed. Every mast is sized against the yield of grade S275 with a factor of 1.5 and against Euler buckling with a factor of 1.8 at an effective length of twice the mast, over a ladder of circular hollow sections that are really rolled. Every arm is sized by the bending moment of its load at its reach, against the same yield with the same factor. Every pad is sized against overturning with a factor of 1.5, with the resultant kept inside the middle third and the ground never pressed past 150 kPa, concrete at 24 kN per cubic metre. {} masts were sized this way. The tower columns take the weight of a full landing at 4 people a square metre and are sized by the same two checks. No part of this is a code of practice and none is claimed; the sums are the engine's own and are stated in the rule table",
+        "Calculated, not assumed. Every mast is sized against the yield of grade S275 with a factor of 1.5 and against Euler buckling with a factor of 1.8 at an effective length of twice the mast, over a ladder of circular hollow sections that are really rolled. A mast is sized for what pushes it sideways as well as what presses it down: wind at 0.6 kN per square metre on the face of the shell it carries, and the side load the worst bend of that ride throws out of it, both as a bending moment added to the axial stress. The tower columns take the wind on the whole face of the tower as a couple between the windward and leeward pairs. Every arm is sized by the bending moment of its load at its reach, against the same yield with the same factor. Every pad is sized against overturning with a factor of 1.5, with the resultant kept inside the middle third and the ground never pressed past 150 kPa, concrete at 24 kN per cubic metre. {} masts were sized this way. The tower columns take the weight of a full landing at 4 people a square metre and are sized by the same two checks. No part of this is a code of practice and none is claimed; the sums are the engine's own and are stated in the rule table",
         props));
     m.fact("Search", format!("{} lines tried; thrown away: {}", tried, lost_words(&lost)));
     m.fact("Grounds", format!("{} ways back from the water to the stair, {} trees", walks, plants));
