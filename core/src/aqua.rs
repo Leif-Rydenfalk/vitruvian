@@ -550,16 +550,37 @@ struct Walk {
     ends: Vec<(V2, f64)>,
 }
 
-fn walkway(site: &Site, claim: &mut Claim, zones: &dyn Fn(V2) -> f64, others: &[Walk], why: &mut [usize; 7], rng: &mut Rng) -> Option<Walk> {
-    if site.galleries.is_empty() {
+/// Places on the edge of the galleries and the way out over the hall from each.
+/// They are taken from the edge itself: in a hall of many lobes the distance
+/// to the wall is not even, so a step in from the wall can miss it.
+fn brinks(site: &Site) -> Vec<(V2, V2)> {
+    let mut out = Vec::new();
+    for ring in (site.around)(site.ring) {
+        let n = ring.len();
+        for i in 0..n {
+            let (a, b) = (ring[i], ring[(i + 1) % n]);
+            let l = dist2(a, b);
+            if l < 0.05 {
+                continue;
+            }
+            let c = mid_(a, b);
+            let u = p2((b.y - a.y) / l, (a.x - b.x) / l);
+            let on = |k: f64| (site.inside)(p2(c.x + u.x * k, c.y + u.y * k));
+            out.push((c, if on(0.6) > on(-0.6) { u } else { p2(-u.x, -u.y) }));
+        }
+    }
+    out
+}
+
+fn walkway(site: &Site, claim: &mut Claim, brinks: &[(V2, V2)], zones: &dyn Fn(V2) -> f64, others: &[Walk], why: &mut [usize; 7], rng: &mut Rng) -> Option<Walk> {
+    if site.galleries.is_empty() || brinks.is_empty() {
         return None;
     }
     let edge = |high: f64, rng: &mut Rng| -> Option<(V2, V2)> {
-        let (w, n) = (site.rim)(rng)?;
-        let e = p2(w.x - n.x * site.ring, w.y - n.y * site.ring);
-        let free = abs((site.inside)(e) - site.ring) < 0.25 && site.taken.iter().all(|t| dist2(t.0, e) > t.1 + 2.6)
+        let (e, n) = brinks[rng.below(brinks.len())];
+        let free = site.taken.iter().all(|t| dist2(t.0, e) > t.1 + 2.6)
             && others.iter().all(|o| o.ends.iter().all(|q| abs(q.1 - high) > 1.0 || dist2(q.0, e) > 6.0));
-        if free { Some((e, p2(-n.x, -n.y))) } else { None }
+        if free { Some((e, n)) } else { None }
     };
     for _ in 0..500 {
         let i = rng.below(site.galleries.len());
@@ -569,7 +590,7 @@ fn walkway(site: &Site, claim: &mut Claim, zones: &dyn Fn(V2) -> f64, others: &[
             continue;
         };
         let down = rng.chance(0.3);
-        let z1 = if down { 0.0 } else { site.galleries[i.saturating_sub(rng.below(3))] };
+        let z1 = if down { 0.0 } else { site.galleries[i.saturating_sub([0, 0, 1, 1, 2][rng.below(5)])] };
         let to = if down {
             let q = p2(rng.range(site.b[0], site.b[2]), rng.range(site.b[1], site.b[3]));
             let t = rng.range(0.0, TAU);
@@ -991,6 +1012,12 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     }
     for k in turns.iter() {
         let free = |p: V2| room(p, &lagoons, &gardens, &plays, &towers, &squares);
+        // Two fifths of the floor stay open, for people and for slides to
+        // come out on.
+        let full = spots.iter().filter(|p| free(**p) < 0.0 && inside(**p) > shut).count() as f64 / max(spots.iter().filter(|p| inside(**p) > shut).count() as f64, 1.0);
+        if full > 0.62 {
+            break;
+        }
         let led = *k == first && (match k { 0 => lagoons.len(), 1 => gardens.len(), 2 => plays.len(), _ => 1 }) == 0;
         match k {
             0 => {
@@ -1168,10 +1195,11 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
         }
     }
     let mut why_walk = [0usize; 7];
+    let brinks = brinks(site);
     let mut walks: Vec<Walk> = Vec::new();
     let many = want(wish.walks, if site.galleries.is_empty() { 0.0 } else { area / 1500.0 * rng.range(0.6, 1.5) + 0.7 });
     for _ in 0..many {
-        if let Some(w) = walkway(site, &mut claim, &zones, &walks, &mut why_walk, rng) {
+        if let Some(w) = walkway(site, &mut claim, &brinks, &zones, &walks, &mut why_walk, rng) {
             walks.push(w);
         }
     }
@@ -1247,16 +1275,15 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     let mut lips: Vec<(V2, f64)> = walks.iter().flat_map(|w| w.ends.iter().copied()).collect();
     let had_lips = lips.len();
     for _ in 0..900 {
-        if site.galleries.is_empty() || lips.len() >= had_lips + 10 + (area / 400.0) as usize {
+        if site.galleries.is_empty() || brinks.is_empty() || lips.len() >= had_lips + 10 + (area / 400.0) as usize {
             break;
         }
         let high = site.galleries[rng.below(site.galleries.len())];
-        let Some((w, n)) = (site.rim)(rng) else { continue };
-        let e = p2(w.x - n.x * site.ring, w.y - n.y * site.ring);
-        if high < 3.9 || abs(inside(e) - site.ring) > 0.25 || lips.iter().any(|s| abs(s.1 - high) < 1.0 && dist2(s.0, e) < 7.0) || site.taken.iter().any(|t| dist2(t.0, e) < t.1 + 3.0) {
+        let (e, n) = brinks[rng.below(brinks.len())];
+        if high < 3.9 || lips.iter().any(|s| abs(s.1 - high) < 1.0 && dist2(s.0, e) < 7.0) || site.taken.iter().any(|t| dist2(t.0, e) < t.1 + 3.0) {
             continue;
         }
-        let head = angle(-n.y, -n.x) + rng.range(-0.8, 0.8);
+        let head = angle(n.y, n.x) + rng.range(-0.8, 0.8);
         let p = p3(e.x + 2.7 * cos(head), e.y + 2.7 * sin(head), high + 0.22);
         if !claim.free(p3(p.x + 3.0 * cos(head), p.y + 3.0 * sin(head), high), 1.5, 1) {
             continue;
@@ -1287,6 +1314,9 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     // of cones.
     let love: Vec<f64> = kinds.iter().map(|_| 11.0 * rng.unit() * rng.unit()).collect();
     let mut count = vec![0usize; kinds.len()];
+    // A kind that found no way here is asked for less often, or the widest
+    // shapes would be tried for ever and nothing else ever.
+    let mut tired = vec![0.0; kinds.len()];
     let field = |p: V2, z: f64| {
         let v = inside(p);
         if site.galleries.iter().any(|g| z > g - 1.6 && z < g + 2.6) { v - site.ring } else { v }
@@ -1313,7 +1343,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     }
     let fine = m.lod;
     m.lod = 1;
-    let limit_of = 170 + (area / 20.0) as usize;
+    let limit_of = 220 + (area / 14.0) as usize;
     let mut turnn = 0;
     // Why slides were given up: no place to come out, no line, a landing in
     // the way, too near another, no hold for its masts.
@@ -1335,7 +1365,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
             let fall = p.z - 1.15;
             if (!first || matches!(*k, Bowl | Dropout | Saucer | Funnel | Boomerang)) && fall >= q.fall.0 * 0.85 && fall <= q.fall.1 * if q.slope_top > 0.25 { 1.6 } else { 3.6 } {
                 let great = matches!(*k, Funnel | Loop | Boomerang | Bowl | Halfpipe | Tantrum | Dropout);
-                can.push((count[i] as f64 * 5.0 - love[i] - if great { 3.0 } else { 0.0 } + rng.range(0.0, 5.0), i));
+                can.push((count[i] as f64 * 5.0 + tired[i] - love[i] - if great { 3.0 } else { 0.0 } + rng.range(0.0, 5.0), i));
             }
         }
         can.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
@@ -1361,7 +1391,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
         if pads.is_empty() {
             why[0] += 1;
         }
-        for (_, i) in can.iter().take(3) {
+        for (_, i) in can.iter().take(4) {
             searched += 1;
             let mut aim = mean;
             for _ in 0..30 {
@@ -1384,6 +1414,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
                     search.push(format!("{:?} from {:.0} m with {} ways out: {} {}", kinds[*i], p.z, pads.len(), tally.losses(), tally.words.join(" ")));
                 }
                 why[1] += 1;
+                tired[*i] += 3.0;
                 continue;
             };
             let b = r.room();

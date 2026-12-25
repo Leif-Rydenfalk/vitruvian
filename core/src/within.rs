@@ -627,8 +627,8 @@ const KINDS: &[Kindred] = &[
     Kindred { way: Way::Flood, name: "flooded hall", r: (18.0, 38.0), h: (7.0, 18.0), like: 1.0, looks: &[0, 1, 4, 5, 9, 10], forms: &[0, 1, 2, 3, 4, 6, 8, 10, 11], dial: "like.flood" },
     Kindred { way: Way::Wood, name: "wood under lamps", r: (20.0, 42.0), h: (9.0, 18.0), like: 1.0, looks: &[0, 2, 4, 7, 1], forms: &[0, 2, 3, 4, 7, 9, 10, 12], dial: "like.wood" },
     Kindred { way: Way::Columns, name: "hall of columns", r: (12.0, 30.0), h: (5.0, 14.0), like: 1.0, looks: &[0, 1, 4, 5, 6, 10, 11], forms: &[0, 1, 2, 3, 8, 9, 12, 13], dial: "like.columns" },
-    Kindred { way: Way::Slides, name: "slide hall", r: (24.0, 40.0), h: (16.0, 32.0), like: 1.6, looks: &[0, 1, 1, 4, 8, 8, 9], forms: &[0, 1, 2, 3, 4, 6, 7, 10, 12], dial: "like.slides" },
-    Kindred { way: Way::Slides, name: "water park", r: (30.0, 48.0), h: (22.0, 46.0), like: 1.2, looks: &[0, 1, 1, 4, 8, 8, 9], forms: &[0, 1, 2, 3, 4, 6, 7, 9, 10, 12], dial: "like.park" },
+    Kindred { way: Way::Slides, name: "slide hall", r: (28.0, 46.0), h: (16.0, 32.0), like: 1.6, looks: &[0, 1, 1, 4, 8, 8, 9], forms: &[0, 1, 2, 3, 4, 6, 7, 10, 12], dial: "like.slides" },
+    Kindred { way: Way::Slides, name: "water park", r: (40.0, 64.0), h: (22.0, 46.0), like: 1.2, looks: &[0, 1, 1, 4, 8, 8, 9], forms: &[0, 1, 2, 3, 4, 6, 7, 9, 10, 12], dial: "like.park" },
     Kindred { way: Way::Memory, name: "room from childhood", r: (6.0, 13.0), h: (3.4, 5.6), like: 1.7, looks: &[2, 3, 7, 8, 8, 11], forms: &[0], dial: "like.memory" },
     Kindred { way: Way::Village, name: "village indoors", r: (26.0, 42.0), h: (13.0, 20.0), like: 0.7, looks: &[0, 1, 4, 7, 11], forms: &[0, 2, 3, 4, 7, 10], dial: "like.village" },
     Kindred { way: Way::Bowls, name: "skate park", r: (14.0, 28.0), h: (6.0, 12.0), like: 0.8, looks: &[4, 4, 6, 8], forms: &[0, 1, 2, 3, 4, 7, 10, 12], dial: "like.bowls" },
@@ -1123,7 +1123,7 @@ fn space(near: Way, shrink: f64, must: Option<&str>, d: &Dials, rng: &mut Rng) -
                 let f = form(k.forms[rng.below(k.forms.len())], q, rng);
                 let turn = rng.range(0.0, TAU);
                 c.form.add.extend(f.add.into_iter().map(|b| moved(b, to, turn)));
-                c.form.add.push(Bit::Band(vec![at, to], min(q, r) * rng.range(0.35, 0.6)));
+                c.form.add.push(Bit::Band(vec![at, to], min(q, r) * rng.range(0.5, 0.8)));
                 at = to;
                 far = max(far, dist2(p2(0.0, 0.0), at) + q);
             }
@@ -1291,7 +1291,7 @@ fn grow(want: usize, half: f64, low: f64, d: &Dials, rng: &mut Rng) -> Grown {
         if !cells[i].galleries.is_empty() && rng.chance(0.7) {
             z = cells[i].galleries[rng.below(cells[i].galleries.len())];
         }
-        let shrink = 1.0 - 0.45 * (tried % 5) as f64 / 5.0;
+        let shrink = 1.0 - if cells.iter().any(|c| c.name == "water park") { 0.45 } else { 0.25 } * (tried % 5) as f64 / 5.0;
         // A few spaces in, the first park; and no more than the count of them.
         let parks = cells.iter().filter(|c| c.name == "water park").count();
         let most = d.get("park.count", 1.0 + (want / 32) as f64) as usize;
