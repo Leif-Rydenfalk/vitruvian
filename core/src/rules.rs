@@ -226,6 +226,13 @@ rules! {
     "play.ride.side" "Play" "Sideways acceleration on a ride at most 1.8 g" 1.8 "g" true Convention "Ours; ASTM F2291 and EN 13814 give the real limits and were not read";
     "play.ride.brake" "Play" "Normal braking at most 0.5 g, and an emergency stop at most 0.7 g" 0.7 "g" true Convention "DIN EN 13814:2005 is quoted as giving 0.7 g for an emergency and 0.5 g for a normal stop on rail-guided rides. That edition is superseded and was not read";
     "play.park.bay" "Play" "Car bay 2.5 by 5.0 m, with an aisle of 6.0 m between the rows" 2.5 "m" false Convention "Common practice; no authority was read. The accessible bays follow the rule below";
+    "play.slide.fast" "Play" "A long slide with brake sections stays under 12 m a second" 12.0 "m/s" true Convention "Ours; no authority was read. The bed is walked down with a friction of 0.22 and brake sections, nearly level, are lengthened until the speed holds. Twelve metres a second is about what a long dry slide reaches before a rider loses control of their posture";
+    "play.slide.brake" "Play" "A brake section pulls a rider down at no more than half a g" 0.5 "g" true Convention "Ours, taken from the same figure as a normal braking of a ride. No authority for slides was read";
+    "play.queue" "Play" "A queue lane at least 1.0 m wide between its rails" 1.0 "m" false Convention "Ours; no authority was read. A lane narrower than this cannot be left by somebody who is unwell";
+    "play.ride.clear" "Play" "At least 0.5 m clear round a moving car, and 2.0 m where a rider can reach out" 0.5 "m" false Convention "Ours, after the idea of a clearance envelope in EN 13814, which was not read. The real figures depend on whether the rider is held in and on the speed";
+    "play.aid" "Play" "First aid within 200 m of every ride" 200.0 "m" true Convention "Ours; no authority was read";
+    "play.service" "Play" "A service road at least 3.5 m wide reaches every ride" 3.5 "m" false Convention "Ours; no authority was read. A fire service road is usually asked to be wider";
+    "play.park.walk" "Play" "No more than 180 m from the furthest car bay to the entrance" 180.0 "m" true Convention "Ours; no authority was read";
     "play.park.ada" "Play" "Accessible car bays by the table: one for the first 25, and 2 percent of a car park over 500" 1.0 "ratio" false Checked "ADA 2010 standards 208.2 and its table; 502.2 gives a car space 96 in wide and a van space 132 in, 502.3 an access aisle 60 in wide, and 208.2.4 one van space in every six";
 }
 

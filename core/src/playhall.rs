@@ -126,8 +126,12 @@ pub fn hall(m: &mut Model, words: &str, fl: usize, wide: f64, rng: &mut Rng) -> 
     let d = w * rng.range(0.56, 0.72);
     // The front strip holds the rooms; the rest is the hall itself.
     let front = rng.range(7.0, 9.2);
-    let rise = levels as f64 * rng.range(2.6, 3.1) + rng.range(2.4, 3.6);
-    let eave = max(rise + 1.4, 7.5);
+    // The step from one deck to the next is the fall a child can take here,
+    // so it is drawn first, under what the floor is rated for, and the
+    // height of the building follows from it.
+    let step = min(rng.range(2.25, 2.9), min(3.0, 3.048));
+    let rise = step * levels as f64;
+    let eave = max(rise + rng.range(1.9, 3.2), 7.5);
     let ridge = eave + w * rng.range(0.06, 0.12);
     let clad = match pick[CLAD] {
         0 => Mat::Steel,
@@ -142,8 +146,8 @@ pub fn hall(m: &mut Model, words: &str, fl: usize, wide: f64, rng: &mut Rng) -> 
     m.el(Kind::Slab, "floor");
     m.cube(Mat::Concrete, -w / 2.0 - 0.4, -d / 2.0 - 0.4, -0.35, w / 2.0 + 0.4, d / 2.0 + 0.4, 0.0);
     let people = rooms(m, &k, &pick, w, d, front, eave, rng);
-    frame(m, &k, &pick, w, d, front, rise, levels, rng);
-    shell(m, &pick, clad, w, d, eave, ridge, rng);
+    frame(m, &k, &pick, w, d, front, step, levels, rng);
+    shell(m, &k, &pick, clad, w, d, eave, ridge, rng);
     outside(m, &k, w, d, people, rng);
     m.focus = Some([-w / 2.0 - 6.0, -d / 2.0 - 26.0, 0.0, w / 2.0 + 6.0, d / 2.0 + 6.0, ridge]);
     ridge
@@ -156,8 +160,8 @@ fn rooms(m: &mut Model, k: &Kin, pick: &Vec<usize>, w: f64, d: f64, front: f64, 
     let yc = y0 + front;
     let h = rng.range(3.1, 3.6);
     // The hall is one room, as tall as the building.
-    let play = m.space("play hall", -w / 2.0 + 0.2, yc, w / 2.0 - 0.2, d / 2.0 - 0.2, eave - 0.3, PLAY_LOAD, false);
-    m.spaces[play].glazing = 0.14;
+    let big = m.space("play hall", -w / 2.0 + 0.2, yc, w / 2.0 - 0.2, d / 2.0 - 0.2, eave - 0.3, PLAY_LOAD, false);
+    m.spaces[big].glazing = 0.14;
     // Where the rooms sit along the front.
     let (lo, hi) = match pick[FRONT] {
         1 => (-w / 2.0 + 0.2, -w / 2.0 + 0.2 + min(w * 0.62, w - 8.0)),
@@ -168,7 +172,7 @@ fn rooms(m: &mut Model, k: &Kin, pick: &Vec<usize>, w: f64, d: f64, front: f64, 
     let pass = yc - rng.range(2.1, 2.9);
     let corridor = m.space("corridor", lo, pass, hi, yc, h, 0.0, false);
     m.check("corridor.width", yc - pass, 1.118, false);
-    m.link(corridor, play, (lo + hi) / 2.0, yc, 2.4);
+    m.link(corridor, big, (lo + hi) / 2.0, yc, 2.4);
     // The entrance, in the middle of the front.
     let ent_w = rng.range(3.2, 4.4);
     let entry = m.space("entrance hall", -ent_w / 2.0 - 1.4, y0 + 0.2, ent_w / 2.0 + 1.4, pass, h, TABLE_LOAD, false);
@@ -203,8 +207,7 @@ fn rooms(m: &mut Model, k: &Kin, pick: &Vec<usize>, w: f64, d: f64, front: f64, 
     let mut side = 0;
     let mut made: Vec<usize> = Vec::new();
     for (i, q) in want.iter().enumerate() {
-        let run = (if side == 0 { left } else { right }) * q.1 / share * (left + right) / (if side == 0 { left } else { right });
-        let run = max(run, 2.4);
+        let run = max(q.1 / share * (left + right), 2.4);
         if side == 0 && x + run > -ent_w / 2.0 - 1.4 {
             side = 1;
             x = ent_w / 2.0 + 1.4;
@@ -217,11 +220,10 @@ fn rooms(m: &mut Model, k: &Kin, pick: &Vec<usize>, w: f64, d: f64, front: f64, 
         m.check("door.clear", if q.0 == "cafe" { 2.0 } else { 0.95 } - 0.1, 0.815, false);
         // The partition between it and the next room.
         m.wall(Kind::Partition, Mat::Partition, p2(x, y0 + 0.2), p2(x, pass), 0.0, h, 0.14, &[]);
-        m.line(0, p2(x, y0 + 0.2), p2(x, pass), 0.14);
         made.push(id);
         if q.0 == "cafe" && deep > 3.0 {
             // The cafe looks into the hall, so that a parent can sit and see.
-            m.link(id, play, x + run / 2.0, yc, 1.6);
+            m.link(id, big, x + run / 2.0, yc, 1.6);
         }
         x += run;
         let _ = i;
@@ -229,13 +231,12 @@ fn rooms(m: &mut Model, k: &Kin, pick: &Vec<usize>, w: f64, d: f64, front: f64, 
     // The wall between the front strip and the hall, with the corridor open
     // to the hall along its length.
     m.wall(Kind::Wall, Mat::Partition, p2(lo, pass), p2(hi, pass), 0.0, h, 0.14, &[]);
-    m.line(0, p2(lo, pass), p2(hi, pass), 0.14);
     m.el(Kind::Slab, "gallery floor");
     m.cube(Mat::FloorWood, lo, y0 + 0.2, h, hi, pass, h + 0.2);
     // Two more ways out of the hall itself, at the far corners.
     for s in [-1.0, 1.0] {
         let at = p2(s * (w / 2.0 - rng.range(3.0, 6.0)), d / 2.0 - 0.2);
-        m.link(play, OUTSIDE, at.x, at.y, 1.8);
+        m.link(big, OUTSIDE, at.x, at.y, 1.8);
         m.check("door.clear", 1.7, 0.815, false);
         m.el(Kind::Door, "fire exit");
         m.cube(Mat::DoorWood, at.x - 0.9, at.y - 0.06, 0.0, at.x + 0.9, at.y + 0.06, 2.1);
@@ -256,19 +257,28 @@ fn rooms(m: &mut Model, k: &Kin, pick: &Vec<usize>, w: f64, d: f64, front: f64, 
 
 /// The play frame inside the hall: decks on several levels, joined and
 /// enclosed in nets, with slides and ways up.
-fn frame(m: &mut Model, k: &Kin, pick: &Vec<usize>, w: f64, d: f64, front: f64, rise: f64, levels: usize, rng: &mut Rng) {
+fn frame(m: &mut Model, k: &Kin, pick: &Vec<usize>, w: f64, d: f64, front: f64, step: f64, levels: usize, rng: &mut Rng) {
     let y0 = -d / 2.0 + front + 1.6;
     let y1 = d / 2.0 - 1.6;
     let (x0, x1) = (-w / 2.0 + 1.6, w / 2.0 - 1.6);
     let mid = p2((x0 + x1) / 2.0, (y0 + y1) / 2.0);
-    let step = rise / levels as f64;
+    let rise = step * levels as f64;
     // A soft floor under the whole frame.
     m.el(Kind::Terrain, "soft floor");
     m.cube(k.soft, x0 - 0.8, y0 - 0.8, 0.0, x1 + 0.8, y1 + 0.8, 0.045);
+    // The floor is zoned in the colours of the place, so that a parent can
+    // say where to meet and a child can see where one thing ends.
+    let zones = 3 + rng.below(4);
+    for i in 0..zones {
+        let a = rng.range(x0, x1 - 3.0);
+        let b = rng.range(y0, y1 - 3.0);
+        let (zw, zd) = (rng.range(2.6, 7.0), rng.range(2.6, 6.0));
+        m.cube(k.bright[i % 3], a, b, 0.04, min(a + zw, x1), min(b + zd, y1), 0.052);
+    }
     m.check("play.soft.depth", k.depth, 6.0 * IN, false);
     // Where the decks stand: the shape the words asked for.
     let mut decks: Vec<(V2, f64, f64)> = Vec::new();
-    let count = 4 + rng.below(if w > 50.0 { 7 } else { 4 });
+    let count = 5 + rng.below(if w > 50.0 { 9 } else { 5 });
     match pick[FRAME] {
         // Terraces stepping up one wall.
         1 => {
@@ -278,19 +288,19 @@ fn frame(m: &mut Model, k: &Kin, pick: &Vec<usize>, w: f64, d: f64, front: f64, 
                 decks.push((
                     p2(x0 + 2.2 + (x1 - x0 - 4.4) * t, y1 - rng.range(1.8, 3.4)),
                     step * lvl,
-                    rng.range(2.4, 3.6),
+                    rng.range(2.6, 4.2),
                 ));
             }
         }
         // A ring of decks round a well.
         2 => {
-            let r = min((x1 - x0) * 0.33, (y1 - y0) * 0.38);
+            let r = min((x1 - x0) * 0.38, (y1 - y0) * 0.40);
             for i in 0..count {
                 let a = i as f64 / count as f64 * TAU + rng.range(0.0, 0.5);
                 decks.push((
                     p2(mid.x + r * cos(a), mid.y + r * sin(a)),
                     step * (1.0 + (i % levels) as f64),
-                    rng.range(2.2, 3.2),
+                    rng.range(2.6, 4.0),
                 ));
             }
         }
@@ -302,7 +312,7 @@ fn frame(m: &mut Model, k: &Kin, pick: &Vec<usize>, w: f64, d: f64, front: f64, 
                 decks.push((
                     p2(x0 + 2.4 + (x1 - x0 - 4.8) * t, mid.y + sin(t * TAU) * (y1 - y0) * 0.22),
                     step * lvl,
-                    rng.range(2.2, 3.4),
+                    rng.range(2.6, 4.2),
                 ));
             }
         }
@@ -312,9 +322,9 @@ fn frame(m: &mut Model, k: &Kin, pick: &Vec<usize>, w: f64, d: f64, front: f64, 
                 let a = i as f64 / count as f64 * TAU + rng.range(0.0, 0.8);
                 let away = rng.range(0.3, 0.9);
                 decks.push((
-                    p2(mid.x + (x1 - x0) * 0.33 * away * cos(a), mid.y + (y1 - y0) * 0.33 * away * sin(a)),
+                    p2(mid.x + (x1 - x0) * 0.42 * away * cos(a), mid.y + (y1 - y0) * 0.42 * away * sin(a)),
                     step * (1.0 + rng.below(levels) as f64),
-                    rng.range(2.2, 3.4),
+                    rng.range(2.6, 4.2),
                 ));
             }
         }
@@ -405,7 +415,7 @@ fn frame(m: &mut Model, k: &Kin, pick: &Vec<usize>, w: f64, d: f64, front: f64, 
             continue;
         }
         let a = rng.range(0.0, TAU);
-        let sort = rng.below(4);
+        let sort = rng.below(7);
         let (_, b) = play::slide(m, k,
             p3(at.x + cos(a) * size / 2.0, at.y + sin(a) * size / 2.0, z - 0.05),
             a, z, sort, 2, rng);
@@ -455,43 +465,119 @@ fn frame(m: &mut Model, k: &Kin, pick: &Vec<usize>, w: f64, d: f64, front: f64, 
     if fastest > 0.0 {
         m.fact("Fastest slide", format!("{} m a second at the exit", play::round1(fastest)));
     }
+    // Lights hung over the floor from the frame of the roof.
+    m.el(Kind::Furniture, "light");
+    let rows = max(2.0, ((x1 - x0) / 9.0).floor()) as usize;
+    let downs = max(2.0, ((y1 - y0) / 9.0).floor()) as usize;
+    for i in 0..rows {
+        for j in 0..downs {
+            let x = x0 + (x1 - x0) * (i as f64 + 0.5) / rows as f64;
+            let y = y0 + (y1 - y0) * (j as f64 + 0.5) / downs as f64;
+            let z = rise + 2.4;
+            m.limb(Mat::DarkMetal, p3(x, y, z + 1.4), p3(x, y, z), 0.016, 0.016, 5);
+            m.lathe(Mat::DarkMetal, x, y, &[(0.0, z), (0.34, z - 0.2), (0.34, z - 0.26), (0.0, z - 0.26)], 12, 0.0, TAU, 1);
+            m.lathe(Mat::Lamp, x, y, &[(0.0, z - 0.26), (0.3, z - 0.26)], 12, 0.0, TAU, 1);
+        }
+    }
     m.fact("Children in the frame", format!("{}", kids));
 }
 
 /// The shed round it all: portals, cladding, glass and a roof.
-fn shell(m: &mut Model, pick: &Vec<usize>, clad: Mat, w: f64, d: f64, eave: f64, ridge: f64, rng: &mut Rng) {
+fn shell(m: &mut Model, k: &Kin, pick: &Vec<usize>, clad: Mat, w: f64, d: f64, eave: f64, ridge: f64, rng: &mut Rng) {
     let bays = max(3.0, (w / rng.range(5.4, 7.2)).round()) as usize;
     let corners = [
         p2(-w / 2.0, -d / 2.0), p2(w / 2.0, -d / 2.0),
         p2(w / 2.0, d / 2.0), p2(-w / 2.0, d / 2.0),
     ];
-    // The walls, with a band of glass where the words asked for one.
+    // The walls. A band of glass runs under the eaves of a play hall, so
+    // that the frame inside is lit without the sun in a child's face; the
+    // words say what more light comes in on top of that.
     m.el(Kind::Wall, "wall");
-    let band = match pick[LIGHT] {
-        0 => (eave - rng.range(1.6, 2.6), eave - 0.35),
-        3 => (rng.range(1.2, 2.0), eave - rng.range(1.0, 2.0)),
-        _ => (0.0, 0.0),
-    };
+    let band = (eave - rng.range(1.5, 2.4), eave - rng.range(0.3, 0.6));
+    let inner = if pick[CLAD] == 1 { Mat::Whitewash } else { Mat::Plaster };
     for i in 0..4 {
         let (a, b) = (corners[i], corners[(i + 1) % 4]);
         let l = along(a, b);
         m.block(clad, &l, 0.0, l.l, -0.16, 0.16, 0.0, eave);
-        m.line(0, a, b, 0.32);
-        if band.1 > band.0 {
-            let sides = if pick[LIGHT] == 3 { i % 2 == 1 } else { true };
-            if sides {
-                m.block(Mat::Glass, &l, 0.35, l.l - 0.35, -0.2, -0.1, band.0, band.1);
-                m.block(clad, &l, 0.35, l.l - 0.35, -0.21, -0.17, band.0, band.1);
+        // The inside face, which is what is seen from the hall, and a band
+        // of paint at a child's height in the colours of the place.
+        m.block(inner, &l, 0.1, l.l - 0.1, 0.17, 0.2, 0.0, eave - 0.1);
+        m.block(k.bright[i % 3], &l, 0.1, l.l - 0.1, 0.2, 0.235, rng.range(0.9, 1.6), rng.range(2.2, 3.1));
+        let sides = if pick[LIGHT] == 3 { i % 2 == 1 } else { true };
+        if sides && i != 0 {
+            m.el(Kind::Window, "clerestory");
+            m.block(Mat::Glass, &l, 0.35, l.l - 0.35, -0.2, 0.19, band.0, band.1);
+            let mull = max(2.0, (l.l / 2.6).floor()) as usize;
+            for j in 0..mull + 1 {
+                let u = 0.35 + (l.l - 0.7) * j as f64 / mull as f64;
+                m.block(clad, &l, u - 0.07, u + 0.07, -0.21, 0.2, band.0, band.1);
+            }
+            m.el(Kind::Wall, "wall");
+        }
+        // A plinth, which takes the knocks, and eaves that throw the rain.
+        m.block(Mat::Concrete, &l, 0.0, l.l, -0.2, 0.2, -0.1, rng.range(0.5, 0.95));
+        m.block(Mat::DarkMetal, &l, -0.3, l.l + 0.3, -0.42, 0.2, eave - 0.12, eave + 0.1);
+    }
+    // Tall windows down one side, where the words asked for them.
+    if pick[LIGHT] == 3 {
+        m.el(Kind::Window, "window");
+        for i in [1, 3] {
+            let l = along(corners[i], corners[(i + 1) % 4]);
+            let n = max(2.0, (l.l / rng.range(4.0, 6.0)).floor()) as usize;
+            let (sill, head) = (rng.range(1.0, 1.8), eave - rng.range(2.4, 3.4));
+            for j in 0..n {
+                let u = l.l * (j as f64 + 0.5) / n as f64;
+                let half = min(1.1, l.l / n as f64 * 0.3);
+                m.block(Mat::Glass, &l, u - half, u + half, -0.2, 0.19, sill, head);
+                m.block(Mat::DarkMetal, &l, u - half - 0.08, u + half + 0.08, -0.22, -0.17, sill - 0.1, head + 0.1);
             }
         }
-        // A plinth, which takes the knocks.
-        m.block(Mat::Concrete, &l, 0.0, l.l, -0.2, 0.2, -0.1, rng.range(0.5, 0.95));
     }
-    // A glass gable at one end.
+    // A glass gable at the far end, which lights the whole frame.
     if pick[LIGHT] == 1 {
         m.el(Kind::CurtainWall, "glass gable");
-        let l = along(corners[0], corners[1]);
-        m.block(Mat::Glass, &l, 1.2, l.l - 1.2, -0.22, -0.12, rng.range(2.2, 3.4), eave - 0.3);
+        let l = along(corners[2], corners[3]);
+        let low = rng.range(1.8, 2.8);
+        m.block(Mat::Glass, &l, 1.2, l.l - 1.2, -0.22, 0.19, low, eave - 0.3);
+        let bays = max(3.0, (l.l / 3.0).floor()) as usize;
+        for j in 0..bays + 1 {
+            let u = 1.2 + (l.l - 2.4) * j as f64 / bays as f64;
+            m.block(Mat::DarkMetal, &l, u - 0.08, u + 0.08, -0.24, 0.2, low, eave - 0.3);
+        }
+    }
+    // The front: a glazed entrance under a canopy with a sign over it, and
+    // windows where the cafe and the rooms are.
+    m.el(Kind::CurtainWall, "entrance");
+    let fr = along(corners[0], corners[1]);
+    let mid = fr.l / 2.0;
+    let eh = rng.range(3.2, 4.0);
+    let ew = rng.range(5.0, 7.5);
+    m.block(Mat::Glass, &fr, mid - ew / 2.0, mid + ew / 2.0, -0.18, 0.18, 0.0, eh);
+    for j in 0..5 {
+        let u = mid - ew / 2.0 + ew * j as f64 / 4.0;
+        m.block(Mat::DarkMetal, &fr, u - 0.07, u + 0.07, -0.2, 0.2, 0.0, eh);
+    }
+    m.block(Mat::DarkMetal, &fr, mid - ew / 2.0, mid + ew / 2.0, -0.2, 0.2, eh, eh + 0.18);
+    m.el(Kind::Roof, "canopy");
+    let out = rng.range(2.2, 3.6);
+    m.block(Mat::Steel, &fr, mid - ew / 2.0 - 1.2, mid + ew / 2.0 + 1.2, -out, -0.1, eh + 0.3, eh + 0.46);
+    for s in [-1.0, 1.0] {
+        let u = mid + s * (ew / 2.0 + 0.9);
+        m.bar(Mat::Steel, fr.at(u, -out + 0.3, 0.0), fr.at(u, -out + 0.3, eh + 0.3), 0.12, 0.12);
+    }
+    m.el(Kind::Ornament, "sign");
+    m.block(k.bright[0], &fr, mid - ew / 2.0 - 1.4, mid + ew / 2.0 + 1.4, -0.26, -0.18, eh + 0.9, eh + 2.2);
+    m.el(Kind::Window, "window");
+    let (sill, head) = (rng.range(0.85, 1.1), rng.range(2.3, 2.8));
+    let runs = max(2.0, ((fr.l / 2.0 - ew / 2.0 - 2.0) / rng.range(3.4, 5.0)).floor()) as usize;
+    for s in [-1.0, 1.0] {
+        for j in 0..runs {
+            let u = mid + s * (ew / 2.0 + 1.8 + (fr.l / 2.0 - ew / 2.0 - 2.6) * (j as f64 + 0.3) / runs as f64);
+            let half = rng.range(0.9, 1.5);
+            m.block(Mat::Glass, &fr, u - half, u + half, -0.2, 0.18, sill, head);
+            m.block(Mat::DarkMetal, &fr, u - half - 0.07, u + half + 0.07, -0.22, -0.17, sill - 0.08, head + 0.08);
+            m.block(Mat::Concrete, &fr, u - half - 0.12, u + half + 0.12, -0.25, -0.17, sill - 0.14, sill - 0.08);
+        }
     }
     // The portals and the roof.
     m.el(Kind::Beam, "portal frame");

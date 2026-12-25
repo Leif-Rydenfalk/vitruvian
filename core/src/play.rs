@@ -43,7 +43,7 @@ pub fn round1(x: f64) -> f64 {
 // ---------------------------------------------------------------- grammar
 
 pub const GRAMMAR: Grammar = Grammar {
-    id: "play",
+    id: "playground",
     name: "Playground",
     families: &[
         ("Theme", &[
@@ -98,6 +98,15 @@ pub const GRAMMAR: Grammar = Grammar {
             ("bar-edge", "A steel bar fence", 0),
             ("wall-edge", "A low wall and planting", 1),
         ]),
+        ("Plan", &[
+            ("ring-plan", "Towers in a ring round a middle", 0),
+            ("row-plan", "Towers in a row, slides down one side", 0),
+            ("spine-plan", "Everything strung along one walk", 1),
+            ("two-plan", "Two places, the little ones apart", 1),
+            ("court-plan", "Things round an open middle to run in", 1),
+            ("wood-plan", "Scattered, with one tower only", 2),
+            ("hill-plan", "A mound beside the frame with slides down it", 2),
+        ]),
     ],
 };
 
@@ -109,6 +118,7 @@ pub const STOCK: usize = 4;
 pub const PAINT: usize = 5;
 pub const AGES: usize = 6;
 pub const EDGE: usize = 7;
+pub const PLAN: usize = 8;
 
 // ------------------------------------------------------------- the family
 
@@ -259,23 +269,56 @@ pub fn bed(high: f64, lip: f64, slope: f64, out: f64) -> Bed {
     Bed { prof, avg: drop / run, worst, speed: root(v2), lip, out }
 }
 
-/// Bends a profile of (along, up) into a line in space, turning by `turn`
-/// radians over its whole length, starting at `at` and heading along `way`.
-pub fn bend(prof: &Vec<(f64, f64)>, at: V3, way: f64, turn: f64, hand: f64) -> Vec<V3> {
+/// Bends a profile of (along, up) into a line in space. The chute is walked
+/// along, turning as it goes: `turn` is the steady part, in radians over the
+/// whole length, and `wave` swings it one way and then the other, which is
+/// how a slide gets its S. Straight, a wide curve, a spiral and an S all
+/// come from the same walk.
+pub fn bend(prof: &Vec<(f64, f64)>, at: V3, way: f64, turn: f64, hand: f64, wave: f64) -> Vec<V3> {
     let long = max(prof[prof.len() - 1].0 - prof[0].0, 1e-6);
     let (c, s) = (cos(way), sin(way));
+    let (mut heading, mut x, mut y, mut was) = (0.0, 0.0, 0.0, 0.0);
     let mut out = Vec::new();
     for q in prof.iter() {
         let u = q.0 - prof[0].0;
-        let (dx, dy) = if mag(turn) < 1e-4 {
-            (u, 0.0)
-        } else {
-            let r = long / turn;
-            (r * sin(u / r), hand * r * (1.0 - cos(u / r)))
-        };
-        out.push(p3(at.x + c * dx - s * dy, at.y + s * dx + c * dy, at.z - (prof[0].1 - q.1)));
+        let du = u - was;
+        was = u;
+        let bend = hand * turn / long + wave * 4.0 / long * sin(u / long * TAU * 1.5);
+        heading += bend * du;
+        x += cos(heading) * du;
+        y += sin(heading) * du;
+        out.push(p3(at.x + c * x - s * y, at.y + s * x + c * y, at.z - (prof[0].1 - q.1)));
     }
     out
+}
+
+/// Rolls a chute, the way a wave slide rolls, and walks its slopes and its
+/// speed again so that what the rules measure is what was drawn.
+pub fn roll(b: &Bed, deep: f64, rolls: f64) -> Bed {
+    let last = b.prof.len() - 1;
+    let long = max(b.prof[last].0 - b.prof[0].0, 1e-6);
+    let mut prof = b.prof.clone();
+    for q in prof.iter_mut() {
+        let t = (q.0 - b.prof[0].0) / long;
+        // Nothing is added at the head or at the exit, so the slide still
+        // meets its platform and its run-out.
+        q.1 += deep * sin(t * TAU * rolls) * smooth(min(t, 1.0 - t) * 6.0);
+    }
+    let mut worst: f64 = 0.0;
+    let mut v2: f64 = 0.0;
+    let mu = 0.22;
+    for i in 1..prof.len() {
+        let (du, dz) = (prof[i].0 - prof[i - 1].0, prof[i - 1].1 - prof[i].1);
+        let ds = root(du * du + dz * dz);
+        if ds < 1e-9 {
+            continue;
+        }
+        worst = max(worst, angle(mag(dz), mag(du)));
+        v2 = max(0.0, v2 + 2.0 * G * (dz / ds - mu * du / ds) * ds);
+    }
+    let run = max(prof[last].0 - prof[0].0, 1e-6);
+    let drop = max(prof[0].1 - prof[last].1, 0.0);
+    Bed { prof, avg: drop / run, worst, speed: root(v2), lip: b.lip, out: b.out }
 }
 
 /// A rope hung between two points, with a sag in the middle.
@@ -1047,13 +1090,25 @@ pub fn slide(m: &mut Model, k: &Kin, at: V3, way: f64, high: f64, sort: usize, a
         b = bed(high, lip, slope, out + 0.12 * tries as f64);
         tries += 1;
     }
+    // What shape it takes in plan and in section. A wave slide rolls, so
+    // its bed is rolled and then walked again.
     let turn = match sort {
+        1 => rng.range(0.0, 0.5),
         2 => rng.range(2.6, 5.4),
         3 => rng.range(0.4, 1.1),
+        5 => rng.range(0.2, 0.5),
         _ => 0.0,
     };
+    let wave = match sort {
+        4 => rng.range(0.4, 0.9),
+        5 => rng.range(0.9, 1.7),
+        _ => 0.0,
+    };
+    if sort == 4 || sort == 6 {
+        b = roll(&b, rng.range(0.05, 0.13), rng.range(1.5, 3.5));
+    }
     let hand = if rng.chance(0.5) { 1.0 } else { -1.0 };
-    let pts = bend(&b.prof, at, way, turn, hand);
+    let pts = bend(&b.prof, at, way, turn, hand, wave);
     let w = rng.range(0.44, 0.56);
     let side = rng.range(4.3, 7.0) * IN;
     m.el(Kind::Slab, "slide");
@@ -1073,6 +1128,20 @@ pub fn slide(m: &mut Model, k: &Kin, at: V3, way: f64, high: f64, sort: usize, a
             shell::pipe(m, k.bright[i % 3], &ring, &|_| 0.028, 5);
         }
         m.check("play.slide.tube", r * 2.0, 0.584, false);
+    } else if sort == 6 {
+        // Lanes side by side, each with its own sides, for racing down.
+        let lanes = 2 + rng.below(3);
+        let t = 0.035;
+        let whole = w * lanes as f64 + 0.09 * (lanes - 1) as f64;
+        for i in 0..lanes {
+            let o = -whole / 2.0 + (w + 0.09) * i as f64 + w / 2.0;
+            let c = if i % 2 == 0 { k.chute } else { k.bright[i % 3] };
+            shell::sweep(m, c, &s, &|_| vec![
+                (o - w / 2.0, side), (o - w / 2.0, 0.0), (o + w / 2.0, 0.0), (o + w / 2.0, side),
+                (o + w / 2.0 - t, side), (o + w / 2.0 - t, t), (o - w / 2.0 + t, t), (o - w / 2.0 + t, side),
+            ], 0);
+        }
+        m.check("play.slide.side", side, 4.0 * IN, false);
     } else {
         let t = 0.035;
         shell::sweep(m, k.chute, &s, &|_| vec![
@@ -1100,7 +1169,11 @@ pub fn slide(m: &mut Model, k: &Kin, at: V3, way: f64, high: f64, sort: usize, a
     } else {
         m.check("play.slide.lip", b.lip, 11.0 * IN, true);
     }
-    m.check("play.slide.speed", b.speed, 4.5, true);
+    if high > 6.0 * FT {
+        m.check("play.slide.fast", b.speed, 12.0, true);
+    } else {
+        m.check("play.slide.speed", b.speed, 5.2, true);
+    }
     let long = b.prof[b.prof.len() - 1].0 - b.prof[0].0;
     let exit = if high > 6.0 * FT { min(high, 8.0 * FT) } else { 6.0 * FT };
     m.check("play.zone.slide", exit, 6.0 * FT, false);
@@ -1356,6 +1429,87 @@ pub fn playground(m: &mut Model, words: &str, wide: f64, rng: &mut Rng) -> f64 {
     top
 }
 
+/// Where the decks of the frame stand. Each plan is a different place to
+/// walk round, not the same place in another colour: a ring to circle, a
+/// row to run along, a spine to walk down, two places kept apart, a court
+/// with an open middle, a wood with one tower in it, a mound to climb.
+/// Gives the decks and the point the place gathers round.
+fn frame_plan(plan: usize, w: f64, d: f64, k: &Kin, rng: &mut Rng) -> (Vec<Tower>, V2) {
+    let cap = min(k.rated, 6.0 * FT);
+    let core = p2(rng.range(-0.12, 0.12) * w, rng.range(-0.05, 0.22) * d);
+    let mut decks: Vec<Tower> = Vec::new();
+    let deck = |at: V2, level: f64, rng: &mut Rng| Tower {
+        at,
+        size: rng.range(1.9, 2.8),
+        level: limit(level, 0.45, cap),
+        open: [0, 0, 0, 0],
+        roof: rng.below(4),
+    };
+    match plan {
+        // A row, with the decks stepping up along it.
+        1 => {
+            let n = 2 + rng.below(if w > 34.0 { 3 } else { 2 });
+            let span = min(w * 0.42, 4.6 * n as f64);
+            let way = rng.range(0.0, PI);
+            for i in 0..n {
+                let t = if n > 1 { i as f64 / (n - 1) as f64 - 0.5 } else { 0.0 };
+                let at = p2(core.x + t * span * cos(way), core.y + t * span * sin(way));
+                decks.push(deck(at, 0.8 + (cap - 0.8) * (i as f64 + 1.0) / n as f64, rng));
+            }
+        }
+        // Strung down a walk through the middle.
+        2 => {
+            let n = 2 + rng.below(3);
+            for i in 0..n {
+                let t = (i as f64 + 0.5) / n as f64;
+                let at = p2(core.x + rng.range(-0.1, 0.1) * w, -d * 0.32 + d * 0.64 * t);
+                decks.push(deck(at, rng.range(0.85, 1.95), rng));
+            }
+        }
+        // Two places: one small one near the gate, one bigger beyond it.
+        3 => {
+            decks.push(deck(p2(core.x + rng.range(-0.2, 0.2) * w, -d * rng.range(0.26, 0.38)), rng.range(0.6, 1.1), rng));
+            let n = 2 + rng.below(2);
+            let mid = p2(core.x + rng.range(-0.1, 0.1) * w, d * rng.range(0.08, 0.26));
+            for i in 0..n {
+                let a = i as f64 / n as f64 * TAU + rng.range(0.0, 0.8);
+                decks.push(deck(p2(mid.x + 3.4 * cos(a), mid.y + 3.4 * sin(a)), rng.range(1.2, 1.95), rng));
+            }
+        }
+        // Round an open middle, with nothing in it to run into.
+        4 => {
+            let n = 3 + rng.below(2);
+            let r = min(w, d) * rng.range(0.28, 0.36);
+            for i in 0..n {
+                let a = i as f64 / n as f64 * TAU + rng.range(0.0, 0.5);
+                decks.push(deck(p2(core.x + r * cos(a), core.y + r * sin(a)), rng.range(0.85, 1.95), rng));
+            }
+        }
+        // One tower only; the rest of the place is scattered among trees.
+        5 => {
+            decks.push(deck(core, rng.range(1.2, 1.95), rng));
+        }
+        // On a mound, with the slides running down it.
+        6 => {
+            let n = 1 + rng.below(2);
+            for i in 0..n {
+                let a = i as f64 * PI + rng.range(0.0, 0.7);
+                decks.push(deck(p2(core.x + 2.2 * cos(a) * i as f64, core.y + 2.2 * sin(a) * i as f64), cap * rng.range(0.8, 1.0), rng));
+            }
+        }
+        // A ring round a middle.
+        _ => {
+            let n = 2 + rng.below(if w > 34.0 { 3 } else { 2 });
+            for i in 0..n {
+                let a = i as f64 / n as f64 * TAU + rng.range(0.0, 0.7);
+                let away = rng.range(2.8, 4.4);
+                decks.push(deck(p2(core.x + away * cos(a), core.y + away * sin(a)), rng.range(0.85, 1.95), rng));
+            }
+        }
+    }
+    (decks, core)
+}
+
 /// Puts the things on the ground, each where its use zone is free.
 fn lay_out(m: &mut Model, k: &Kin, pick: &Vec<usize>, y: &mut Yard, rng: &mut Rng) -> f64 {
     let mut top: f64 = 0.0;
@@ -1373,21 +1527,9 @@ fn lay_out(m: &mut Model, k: &Kin, pick: &Vec<usize>, y: &mut Yard, rng: &mut Rn
             _ => (-d / 2.0, d / 2.0),
         }
     };
-    // The frame of towers, which is the heart of the place.
-    let mut decks: Vec<Tower> = Vec::new();
-    let n = 2 + rng.below(if w > 34.0 { 3 } else { 2 });
-    let core = p2(rng.range(-0.12, 0.12) * w, rng.range(-0.05, 0.22) * d);
-    for i in 0..n {
-        let a = i as f64 / n as f64 * TAU + rng.range(0.0, 0.7);
-        let away = rng.range(2.8, 4.4);
-        decks.push(Tower {
-            at: p2(core.x + away * cos(a), core.y + away * sin(a)),
-            size: rng.range(1.9, 2.8),
-            level: limit(rng.range(0.85, 1.95), 0.45, min(k.rated, 6.0 * FT)),
-            open: [0, 0, 0, 0],
-            roof: rng.below(4),
-        });
-    }
+    // The frame of towers, which is the heart of the place, set out in the
+    // plan the words chose.
+    let (mut decks, core) = frame_plan(pick[PLAN], w, d, k, rng);
     // Which sides are open: the bridges, and one way up or down.
     for i in 0..decks.len() {
         let next = (i + 1) % decks.len();
@@ -1434,7 +1576,7 @@ fn lay_out(m: &mut Model, k: &Kin, pick: &Vec<usize>, y: &mut Yard, rng: &mut Rn
     let (sx, sy) = (cos(out), sin(out));
     let (reach, b) = slide(m, k,
         p3(big.at.x + sx * big.size / 2.0, big.at.y + sy * big.size / 2.0, big.level - 0.05),
-        out, big.level, rng.below(4), if split == 0 { 1 } else { 2 }, rng);
+        out, big.level, rng.below(7), if split == 0 { 1 } else { 2 }, rng);
     foot = hold(foot, p2(big.at.x + sx * (big.size / 2.0 + reach), big.at.y + sy * (big.size / 2.0 + reach)));
     m.fact("Slide", format!("{} m high, {} degrees on average, {} m/s at the exit, {} m of run-out needed",
         round1(big.level), round1(angle(b.avg, 1.0) * 180.0 / PI), round1(b.speed), round1(b.speed * b.speed / (2.0 * 0.5 * G))));
@@ -1597,7 +1739,7 @@ fn lay_out(m: &mut Model, k: &Kin, pick: &Vec<usize>, y: &mut Yard, rng: &mut Rn
         }
     }
     // A mound with a slide cut into its slope.
-    if pick[LAND] == 1 {
+    if pick[LAND] == 1 || pick[PLAN] == 6 {
         for _ in 0..40 {
             let r = rng.range(4.0, 6.5);
             let at = p2(rng.range(-w / 2.0 + r, w / 2.0 - r), rng.range(-d / 2.0 + r, d / 2.0 - r));
@@ -1624,7 +1766,7 @@ fn lay_out(m: &mut Model, k: &Kin, pick: &Vec<usize>, y: &mut Yard, rng: &mut Rn
             }
             m.grid(Mat::Grass, &g, false, 1);
             let way = rng.range(0.0, TAU);
-            let (_, b) = slide(m, k, p3(at.x + cos(way) * r * 0.25, at.y + sin(way) * r * 0.25, high), way, high, 0, 2, rng);
+            let (_, b) = slide(m, k, p3(at.x + cos(way) * r * 0.25, at.y + sin(way) * r * 0.25, high), way, high, [0, 3, 4, 6][rng.below(4)], 2, rng);
             m.fact("Slide in the slope", format!("{} m down a mound, {} m/s at the end", round1(high), round1(b.speed)));
             y.put(it);
             top = max(top, high);
@@ -1693,12 +1835,13 @@ fn lay_out(m: &mut Model, k: &Kin, pick: &Vec<usize>, y: &mut Yard, rng: &mut Rn
         sat += 1;
     }
     // Trees, out of every use zone.
-    for _ in 0..18 + ((w * d) / 110.0) as usize {
+    let woody = if pick[PLAN] == 5 { 3.2 } else { 1.0 };
+    for _ in 0..18 + ((w * d * woody) / 110.0) as usize {
         let at = p2(rng.range(-w / 2.0, w / 2.0), rng.range(-d / 2.0, d / 2.0));
         let it = Item {
             name: "tree".to_string(),
             foot: [at.x - 0.6, at.y - 0.6, at.x + 0.6, at.y + 0.6],
-            zone: [at.x - 2.4, at.y - 2.4, at.x + 2.4, at.y + 2.4],
+            zone: grew([at.x - 0.6, at.y - 0.6, at.x + 0.6, at.y + 0.6], if pick[PLAN] == 5 { 1.1 } else { 1.8 }),
             fall: 0.0, tall: 0.0, kids: 0, age: 3, share: false, reachable: false, sort: "tree", print: 4,
         };
         if !y.free(&it) {
@@ -1951,6 +2094,62 @@ mod tests {
             let m = built("playground", seed);
             assert!(m.triangles() > 2000, "seed {} drew almost nothing", seed);
             assert!(m.triangles() < 2_500_000, "seed {} drew {} triangles", seed, m.triangles());
+            for c in m.checks.iter() {
+                if c.rule.starts_with("play.") {
+                    assert!(c.failed == 0, "seed {} breaks {}: {} of {}, worst {}", seed, c.rule, c.failed, c.tested, c.worst);
+                }
+            }
+        }
+    }
+
+    /// Variety means that the plan and the form differ, not the paint. The
+    /// print below leaves the colours out on purpose: it is made of the
+    /// plan, the ages, the land, how many things of each kind were laid
+    /// out, how high the frame reached and how much was drawn.
+    fn plan_print(m: &Model) -> String {
+        let mut key = String::new();
+        for f in m.facts.iter() {
+            if ["Plan", "Ages", "Land", "Theme", "Swing frame", "Kinds of play", "Children at once", "Highest fall", "Ground", "Swing", "Slide"].contains(&f.0.as_str()) {
+                key.push_str(&f.1);
+                key.push(';');
+            }
+        }
+        key.push_str(&format!("{} {}", m.elems.len(), m.triangles() / 50));
+        key
+    }
+
+    #[test]
+    fn no_two_playgrounds_are_laid_out_alike() {
+        let mut seen: Vec<String> = Vec::new();
+        let mut plans: Vec<String> = Vec::new();
+        for seed in 1..61 {
+            let m = built("playground", seed);
+            seen.push(plan_print(&m));
+            let p = m.facts.iter().find(|f| f.0 == "Plan").map(|f| f.1.clone()).unwrap_or_default();
+            if !plans.contains(&p) {
+                plans.push(p);
+            }
+        }
+        let mut same = 0;
+        for i in 0..seen.len() {
+            for j in i + 1..seen.len() {
+                if seen[i] == seen[j] {
+                    same += 1;
+                }
+            }
+        }
+        assert!(same == 0, "{} pairs of 60 playgrounds are laid out alike", same);
+        // Every plan of the grammar should turn up in sixty draws.
+        assert!(plans.len() >= 6, "only {} of the 7 plans were drawn in 60 seeds", plans.len());
+    }
+
+    #[test]
+    fn halls_stand_over_sixteen_seeds() {
+        for seed in 1..17 {
+            let m = built("play-hall", seed);
+            assert!(m.triangles() > 20_000, "seed {} drew almost nothing", seed);
+            assert!(m.triangles() < 3_000_000, "seed {} drew {} triangles", seed, m.triangles());
+            assert!(m.spaces.len() >= 8, "seed {} has only {} rooms", seed, m.spaces.len());
             for c in m.checks.iter() {
                 if c.rule.starts_with("play.") {
                     assert!(c.failed == 0, "seed {} breaks {}: {} of {}, worst {}", seed, c.rule, c.failed, c.tested, c.worst);

@@ -1,11 +1,11 @@
 # Pictures drawn on every push to a parti branch. See shots.mjs.
-playground-ship-mound|kind=playground&seed=3|0.55|0.28
-playground-castle-split|kind=playground&seed=5|0.55|0.28
-playground-forest-wide|kind=playground&seed=12|0.55|0.28
+playground-ring-of-towers|kind=playground&seed=3|0.55|0.28
+playground-two-places|kind=playground&seed=5|0.55|0.28
+playground-in-a-wood|kind=playground&seed=12|0.55|0.28
 playground-from-the-gate|kind=playground&seed=3|0.26|0.07|2.9
-playground-swings-close|kind=playground&seed=5|0.22|0.05|1.4
-hall-outside|kind=play-hall&seed=2|0.62|0.26
-hall-roof-and-park|kind=play-hall&seed=5|0.72|0.52
-hall-saw-roof|kind=play-hall&seed=7|0.60|0.24
+hall-front-and-car-park|kind=play-hall&seed=2|0.62|0.26
+hall-barrel-roof|kind=play-hall&seed=5|0.58|0.30
+hall-saw-tooth-roof|kind=play-hall&seed=7|0.60|0.24
 hall-inside-the-frame|kind=play-hall&seed=2|0.0|0.0|1|play hall
+hall-inside-looking-back|kind=play-hall&seed=5|0.0|0.0|3|play hall
 hall-inside-the-cafe|kind=play-hall&seed=5|0.0|0.0|0|cafe
