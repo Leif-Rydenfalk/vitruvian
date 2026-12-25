@@ -2246,14 +2246,25 @@ fn measure(m: &mut Model, p: &Plan) {
         if k.name != "great hall" {
             continue;
         }
+        // The arrangement the rule asks for: a screens passage at the low
+        // end of the hall, and the buttery, the pantry or the kitchen beyond
+        // it. The door itself is answered for by room.reach.
         let mut screens = false;
-        for g in p.links.iter() {
-            let o = if g.a == i { g.b } else if g.b == i { g.a } else { continue };
-            if o < p.cells.len() && p.cells[o].name == "screens passage" {
+        let mut service = false;
+        for (j, o) in p.cells.iter().enumerate() {
+            if o.part != k.part || mag(o.level - k.level) > 1.0 {
+                continue;
+            }
+            let near = dist2(quad_mid(&o.c), quad_mid(&k.c)) < 34.0;
+            if o.name == "screens passage" && (near || touch(&o.c, &k.c).is_some()) {
                 screens = true;
             }
+            if near && (o.name == "buttery" || o.name == "medieval pantry" || o.name == "castle kitchen") {
+                service = true;
+            }
+            let _ = j;
         }
-        m.check("castle.hall", if screens { 1.0 } else { 0.0 }, 1.0, false);
+        m.check("castle.hall", if screens && service { 1.0 } else { 0.0 }, 1.0, false);
     }
     for t in p.towers.iter() {
         if t.role == 4 {
@@ -3503,7 +3514,9 @@ fn newel(m: &mut Model, p: &Plan, f: &Flight) {
     // the newel itself, so that the flight is one part from foot to head and
     // not a pile of loose steps.
     let turnper = 0.42;
-    m.lathe(dress, f.at.x, f.at.y, &[(0.0, f.from - 0.3), (0.22, f.from - 0.3), (0.22, f.to + 0.7), (0.0, f.to + 0.7)], 10, 0.0, TAU, 2);
+    // The newel stops at the head of the flight, where the landing is, so
+    // that no part of the stair stands above the floor it leads to.
+    m.lathe(dress, f.at.x, f.at.y, &[(0.0, f.from - 0.16), (0.22, f.from - 0.16), (0.22, f.to - 0.02), (0.0, f.to - 0.02)], 10, 0.0, TAU, 2);
     if m.lod == 0 {
         for i in 0..steps {
             let a = -(i as f64) * turnper;
