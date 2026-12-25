@@ -23,6 +23,12 @@ jobs:
       - if: always()
         run: |
           timeout 900 cargo run --release -p vitruvian --example villas 1 13 within 2>&1 | tee out/within.txt || true
+        shell: bash
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: within, path: out/within.txt }
+      - if: always()
+        run: |
           timeout 900 cargo run --release -p vitruvian --example villas 1 25 lagoon 2>&1 | tee out/lagoon.txt
           timeout 300 cargo run --release -p vitruvian --example narrow > out/narrow.txt 2>&1 || true
           timeout 900 cargo run --release -p vitruvian --example villas 1 25 complex > out/complex.txt 2>&1 || true

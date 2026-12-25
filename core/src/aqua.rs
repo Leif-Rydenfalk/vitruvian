@@ -765,6 +765,111 @@ fn draw_walk(m: &mut Model, w: &Walk, lk: &crate::slides::Look, kit: &[Mat; 3], 
     m.close();
 }
 
+/// Green that hangs from the edges of the galleries, and strings of lights
+/// from side to side. Both go only where the air is still free.
+fn dress(m: &mut Model, site: &Site, claim: &Claim, open: &[(V2, f64, f64)], tints: &mut Vec<(usize, C3)>, lamps: &mut Vec<(V3, f64, C3)>, rng: &mut Rng) -> (usize, usize) {
+    let (mut green, mut strings) = (0, 0);
+    if site.galleries.is_empty() {
+        return (0, 0);
+    }
+    let share = [0.0, 0.25, 0.45, 0.7][rng.below(4)];
+    let seed = rng.next() % 90000;
+    let rings = (site.around)(site.ring + 0.16);
+    let long = rng.range(0.6, 2.6);
+    let leaf = [Mat::Leaf, Mat::Leaf, Mat::Moss, Mat::Grass][rng.below(4)];
+    let flower = [Mat::Blossom, Mat::Citrus, Mat::Coral, Mat::Violet][rng.below(4)];
+    for (i, g) in site.galleries.iter().enumerate() {
+        for ring in rings.iter() {
+            let n = ring.len();
+            for k in 0..n {
+                let (a, b) = (ring[k], ring[(k + 1) % n]);
+                let c = mid_(a, b);
+                let l = dist2(a, b);
+                // In stretches, not everywhere, and never where one steps off.
+                if l < 0.2 || noise(c.x * 0.09, c.y * 0.09, seed + i as u64) > share || open.iter().any(|o| abs(o.2 - g) < 0.6 && dist2(o.0, c) < o.1 + 0.6) || !claim.free(p3(c.x, c.y, g - 1.0), 0.3, 90) {
+                    continue;
+                }
+                let d = p2((b.x - a.x) / l, (b.y - a.y) / l);
+                // The way out over the hall.
+                let u = if (site.inside)(p2(c.x - d.y * 0.5, c.y + d.x * 0.5)) > (site.inside)(c) { p2(-d.y, d.x) } else { p2(d.y, -d.x) };
+                let at = |s: f64, o: f64, z: f64| p3(a.x + d.x * s + u.x * o, a.y + d.y * s + u.y * o, z);
+                if green % 5 == 0 {
+                    m.el(Kind::Tree, "hanging garden");
+                }
+                m.bar(Mat::Timber, at(-0.02, 0.0, g - 0.1), at(l + 0.02, 0.0, g - 0.1), 0.24, 0.24);
+                let mut s = rng.range(0.0, 0.2);
+                while s < l {
+                    let down = long * rng.range(0.3, 1.0) * (0.5 + noise(c.x * 0.7, c.y * 0.7, seed + 7));
+                    let mut z = g + 0.12;
+                    let mut o = 0.13;
+                    let mut j = 0;
+                    while z > g - down {
+                        let (w, h) = (rng.range(0.07, 0.15), rng.range(0.12, 0.24));
+                        let e = s + rng.range(-0.1, 0.1);
+                        let out = o + rng.range(0.03, 0.14);
+                        let mat = if j % 7 == 5 && rng.chance(0.6) { flower } else { leaf };
+                        m.tri(mat, at(e - w, o, z), at(e, out, z - h), at(e + w, o, z));
+                        m.tri(mat, at(e - w, o, z), at(e + w, o, z), at(e, o + 0.05, z + h * 0.6));
+                        z -= h * 0.62;
+                        o = 0.15 + rng.range(-0.02, 0.05);
+                        j += 1;
+                    }
+                    s += rng.range(0.16, 0.3);
+                }
+                green += 1;
+            }
+        }
+    }
+    let many = [0, 6, 14, 26][rng.below(4)];
+    let h0 = rng.unit();
+    let spread = [0.0, 0.08, 0.33, 0.6][rng.below(4)];
+    let paper = rng.chance(0.4);
+    for _ in 0..many * 14 {
+        if strings >= many {
+            break;
+        }
+        let g = site.galleries[rng.below(site.galleries.len())];
+        let (Some((w0, n0)), Some((w1, n1))) = ((site.rim)(rng), (site.rim)(rng)) else { continue };
+        let on = |w: V2, n: V2| p3(w.x - n.x * (site.ring + 0.05), w.y - n.y * (site.ring + 0.05), g - 0.2);
+        let (a, b) = (on(w0, n0), on(w1, n1));
+        let l = len(sub(b, a));
+        if l < 9.0 || l > 46.0 {
+            continue;
+        }
+        let sag = l * rng.range(0.05, 0.1);
+        let n = (l / 0.9) as usize;
+        let at = |i: usize| {
+            let t = i as f64 / n as f64;
+            p3(lerp(a.x, b.x, t), lerp(a.y, b.y, t), a.z - sag * 4.0 * t * (1.0 - t))
+        };
+        if !(3..n - 2).all(|i| (site.inside)(p2(at(i).x, at(i).y)) > site.ring + 0.3 && claim.free(at(i), 0.7, 86)) {
+            continue;
+        }
+        m.el(Kind::Ornament, "wire of the lights");
+        for i in 0..n {
+            m.limb(Mat::DarkMetal, at(i), at(i + 1), 0.008, 0.008, 3);
+        }
+        let tone = if spread == 0.0 { [1.0, 0.82, 0.55] } else { hue(h0 + spread * strings as f64, 0.6, 1.0) };
+        tints.push((m.elems.len(), tone));
+        m.el(Kind::Ornament, "string of lights");
+        let r = if paper { 0.16 } else { 0.055 };
+        for i in 1..n {
+            if paper && i % 2 == 0 {
+                continue;
+            }
+            let p = at(i);
+            m.lathe(Mat::Lamp, p.x, p.y, &[(0.0, p.z - 0.03 - 2.0 * r), (r * 0.8, p.z - 0.03 - 1.6 * r), (r, p.z - 0.03 - r), (r * 0.8, p.z - 0.03 - 0.4 * r), (0.0, p.z - 0.03)], 8, 0.0, TAU, 1);
+            if i % 8 == 4 {
+                lamps.push((p3(p.x, p.y, p.z - 0.4), 0.22, tone));
+            }
+        }
+        tints.push((m.elems.len(), WHITE));
+        strings += 1;
+    }
+    m.close();
+    (green, strings)
+}
+
 /// Fills a hall. Nothing here knows what outline the hall has.
 pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     let mut own = Model::new();
@@ -1929,6 +2034,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
         hung.push((c, th.r));
         had[i] += 1;
     }
+    let (hanging, strings) = dress(m, site, &claim, &open, &mut tints, &mut lamps, rng);
     // Beds along the shore, and round the masts where these stand close.
     let mut beds = 0;
     for l in lagoons.iter().filter(|_| sand > 2.9) {
@@ -2163,6 +2269,9 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     }
     eyes.push(("from the floor", p3(best.1.x, best.1.y, 1.62), p3(best.2.x, best.2.y, 5.0)));
     let metres = rides.iter().fold(0.0, |v, r| v + r.long());
+    if hanging + strings > 0 {
+        parts.push(format!("{hanging} m of hanging gardens and {strings} strings of lights"));
+    }
     if !decks.is_empty() {
         parts.push(format!("{} terraces at {} heights", decks.len(), {
             let mut z: Vec<i64> = decks.iter().map(|d| d.z as i64).collect();
