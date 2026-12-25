@@ -149,7 +149,7 @@ fn cloth(p: &Vec<usize>, near: bool) -> Cloth {
         0 => (Mat::Whitewash, Mat::Limestone, Mat::Slate, Mat::Steel, Mat::Granite, 0, 10.0, Top::Pointed, [0, 4, 3]),
         1 => (Mat::Whitewash, Mat::Marble, Mat::Marble, Mat::Gold, Mat::Limestone, -6, -36.0, Top::Round, [2, 1, 2]),
         2 => (Mat::Marble, Mat::Marble, Mat::GlazedTile, Mat::Gold, Mat::Limestone, 10, -10.0, Top::Round, [2, 1, 3]),
-        3 => (Mat::Limestone, Mat::Limestone, Mat::Limestone, Mat::Bronze, Mat::Earth, -62, 10.0, Top::Pointed, [3, 3, 1]),
+        3 => (Mat::Limestone, Mat::Limestone, Mat::Limestone, Mat::Bronze, Mat::Earth, -92, 34.0, Top::Pointed, [3, 3, 1]),
         4 => (Mat::WetStone, Mat::Granite, Mat::Slate, Mat::DarkMetal, Mat::Snow, -10, -20.0, Top::Pointed, [3, 0, 1]),
         _ => (Mat::Limestone, Mat::Limestone, Mat::GlazedTile, Mat::Gold, Mat::Granite, -8, 24.0, Top::Round, [1, 0, 2]),
     };
@@ -632,6 +632,11 @@ fn battlement(m: &mut Model, c: &Cloth, a: V2, b: V2, z: f64) {
 fn pillar(m: &mut Model, c: &Cloth, x: f64, y: f64, z: f64, h: f64, d: f64) {
     let r = d / 2.0;
     m.cube(c.trim, x - r * 1.5, y - r * 1.5, z, x + r * 1.5, y + r * 1.5, z + d * 0.3);
+    if d < 0.9 && !c.fine {
+        // Too thin to show more than a shaft and a head.
+        m.lathe(c.trim, x, y, &[(r, z), (r * 0.84, z + h - d * 0.8), (r * 1.4, z + h)], 7, 0.0, TAU, 2);
+        return;
+    }
     let seg = if d > 1.0 { 16 } else { 9 };
     m.lathe(c.trim, x, y, &[(r * 1.3, z + d * 0.3), (r * 1.3, z + d * 0.45), (r, z + d * 0.6), (r * 0.98, z + h * 0.4), (r * 0.84, z + h - d * 1.1)], seg, 0.0, TAU, if d > 1.0 { 0 } else { 1 });
     m.lathe(if c.metal == Mat::Gold { Mat::Gold } else { c.trim }, x, y, &[(r * 0.86, z + h - d * 1.1), (r * 0.98, z + h - d * 0.95), (r * 0.9, z + h - d * 0.8), (r * 1.4, z + h - d * 0.2)], seg, 0.0, TAU, 1);
@@ -654,7 +659,7 @@ fn cap(m: &mut Model, c: &Cloth, sort: usize, x: f64, y: f64, z: f64, r: f64) ->
             tip(m, c, x, y, z + h - 0.2, max(0.7, r * 0.4))
         }
         1 => {
-            let t = m.dome(c.roof, x, y, z, r * 0.96, 0.75, seg + 6);
+            let t = m.dome(c.roof, x, y, z, r * 0.96, 0.75, if r < 4.0 { 14 } else { seg + 6 });
             tip(m, c, x, y, t, max(0.7, r * 0.4))
         }
         2 => {
@@ -669,7 +674,7 @@ fn cap(m: &mut Model, c: &Cloth, sort: usize, x: f64, y: f64, z: f64, r: f64) ->
                 m.lathe(Mat::Lamp, x, y, &[(r * 0.34, z), (r * 0.34, z + h * 0.8), (0.0, z + h * 0.9)], 8, 0.0, TAU, 1);
             }
             m.lathe(c.trim, x, y, &[(r * 0.6, z + h), (r * 1.18, z + h), (r * 1.18, z + h + r * 0.16), (r * 0.94, z + h + r * 0.3)], seg, 0.0, TAU, 2);
-            let t = m.dome(c.roof, x, y, z + h + r * 0.28, r * 0.9, 0.6, seg + 4);
+            let t = m.dome(c.roof, x, y, z + h + r * 0.28, r * 0.9, 0.6, if r < 4.0 { 12 } else { seg + 4 });
             tip(m, c, x, y, t, max(0.7, r * 0.4))
         }
         4 => {
@@ -850,7 +855,7 @@ fn tholos(m: &mut Model, c: &Cloth, x: f64, y: f64, z: f64, r: f64, h: f64, cell
     }
     m.el(Kind::Roof, "entablature");
     let e = h * 0.13;
-    let seg = if r > 8.0 { 48 } else { 28 };
+    let seg = if r > 8.0 { 48 } else if r > 4.0 { 28 } else { 16 };
     m.lathe(c.trim, x, y, &[(r * 0.8, z + h), (r * 1.03, z + h), (r * 1.03, z + h + e * 0.4), (r * 1.06, z + h + e * 0.45), (r * 1.06, z + h + e), (r * 1.15, z + h + e * 1.25), (r * 1.15, z + h + e * 1.5), (r * 0.98, z + h + e * 1.5), (r * 0.98, z + h + e * 2.2), (r * 0.9, z + h + e * 2.3)], seg, 0.0, TAU, 2);
     if c.metal == Mat::Gold {
         m.lathe(Mat::Gold, x, y, &[(r * 1.045, z + h + e * 0.42), (r * 1.07, z + h + e * 0.5), (r * 1.07, z + h + e * 0.6), (r * 1.045, z + h + e * 0.66)], seg, 0.0, TAU, 1);
@@ -1213,7 +1218,7 @@ fn skin(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>) {
                 let q = |k: usize, s: f64| { let e = face(k, 0); lift(mid(inner(k % N), p2(e.x, e.y), s), t.z) };
                 let (a, b, d, e) = (q(k, t0), q(k, t1), q(k + 1, t1), q(k + 1, t0));
                 let patch = noise(k as f64 * 0.075 + 40.0 * i as f64, 2.0, l.seed + 85);
-                let lawn = (j > 0 && j < wide - 1 || t.wild[k] > 0.5) && patch > green && i + 1 < n;
+                let lawn = (j > 0 && j < wide - if p[EDGE] == 1 { 2 } else { 1 } || t.wild[k] > 0.5) && patch > green && i + 1 < n;
                 let mat = if c.snow { if lawn || j % 2 == 1 { Mat::Snow } else { Mat::Granite } } else if lawn { Mat::Grass } else if c.metal == Mat::Gold { Mat::Marble } else { Mat::Paving };
                 m.tint = if mat == Mat::Grass { -40 } else if (k + j) % 2 == 0 { -6 } else { 4 };
                 if i + 1 == n && j == 0 {
@@ -1228,7 +1233,9 @@ fn skin(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>) {
 }
 
 /// The walls that hold the terraces: bays of arches, and what stands on them.
-fn walls(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>, legs: &Vec<Leg>, taken: &mut Taken, rng: &mut Rng) {
+fn walls(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>, legs: &Vec<Leg>, taken: &mut Taken, rng: &mut Rng) -> Vec<V3> {
+    // The middles of the bays of the colonnades, in their order.
+    let mut aisle: Vec<V3> = Vec::new();
     let sort = p[EDGE];
     for i in 0..l.tiers.len() {
         let t = &l.tiers[i];
@@ -1362,6 +1369,7 @@ fn walls(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>, legs: &Vec<Leg>, ta
                 if !free_of(legs, c0, z, deep / 2.0 + h * 0.13 + ln.l / 2.0 + 0.6) || !within(&t.edge, ln.flat(ln.l / 2.0, -2.0 - deep)) || within(&l.tiers[i + 1].edge, ln.flat(ln.l / 2.0, -2.0 - deep)) {
                     continue;
                 }
+                aisle.push(lift(c0, z));
                 let end = (j / 7) != ((j + 1) % n / 7) || j + 1 == n || !on[(j + 2) % n] || !clear[(j + 2) % n];
                 m.el(Kind::Column, "giant order");
                 for v in [-1.3, -1.3 - deep] {
@@ -1413,6 +1421,7 @@ fn walls(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>, legs: &Vec<Leg>, ta
             }
         }
     }
+    aisle
 }
 
 // ----------------------------------------------------------------- the crown
@@ -2119,7 +2128,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
     let clear = gate(m, &c, p[GATE], max(w0 * 0.9, gate_h * 0.36), gate_h, rng);
     m.frame = f;
     m.check("dream.gate", clear, 2.4, false);
-    walls(m, &land, &c, &p, &legs, &mut taken, rng);
+    let aisle = walls(m, &land, &c, &p, &legs, &mut taken, rng);
 
     // -------------------------------------------------------------- the water
     let mut falls: Vec<(f64, f64)> = Vec::new();
@@ -2504,11 +2513,19 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
     }
     m.check("dream.way", good / (route.len() - 1) as f64, 1.0, false);
     m.fact("Way", format!("{} m from the bridge to the crown, {} m up", walk(&route) as i64, (top_z - base) as i64));
-    // A place to stand on the terrace half way up, and where to look.
+    // A place to stand, and where to look: down the longest straight run of a
+    // colonnade, or else along the open edge of a terrace.
     let i = count / 3;
     let k = kf - hand * 14.0;
-    let (e, a) = (land.on(i, k, 0.72), land.on(i, k - hand * 9.0, 0.95));
-    m.fact("Lookout", format!("{},{},{},{},{},{}", e.x, e.y, land.tiers[i].z + 2.2, a.x, a.y, land.tiers[i].z + 2.6));
+    let (mut e, mut a) = (lift(land.on(i, k, 0.9), land.tiers[i].z), lift(land.on(i, k - hand * 8.0, 1.12), land.tiers[i].z));
+    for j in 0..aisle.len() {
+        if j + 4 < aisle.len() && aisle[j].z == aisle[j + 4].z && dist2(p2(aisle[j].x, aisle[j].y), p2(aisle[j + 4].x, aisle[j + 4].y)) > 20.0 && aisle[j].y < land.tiers[0].c.y {
+            e = aisle[j];
+            a = aisle[j + 4];
+            break;
+        }
+    }
+    m.fact("Lookout", format!("{},{},{},{},{},{}", e.x, e.y, e.z + 1.8, a.x, a.y, a.z + 2.4));
     m.fact("Tiers built", format!("{}", count));
     m.fact("Falls", format!("{}", spouts));
     m.fact("Rooms", "The city is drawn from outside; its rooms are not planned".to_string());

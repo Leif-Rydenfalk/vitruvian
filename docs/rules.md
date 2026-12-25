@@ -91,6 +91,12 @@
 | `roof.thatch` | Roofs | Grass thatch at 1:1 or steeper, better 1:0.6 | measured | FAO, Farm structures (S1250E) |
 | `roof.tile` | Roofs | Clay tile at 4:12 or steeper on one underlay | measured | IBC minimum as given by roofonline.com |
 | `roof.slate` | Roofs | Slate at 4:12 or steeper | measured | IBC minimum as given by roofonline.com |
+| `cave.roof` | Cave lounges | Where people stand, the rock is high enough to walk under | measured | 2021 International Building Code, section 1208.2: a ceiling is at least 2.29 m high |
+| `dream.inside` | Dream cities | Every tier lies wholly inside the tier below | convention | Ours, after pictures of terraced citadels |
+| `dream.shrink` | Dream cities | Every tier is smaller than the tier below | convention | Ours, after pictures of terraced citadels |
+| `dream.crown` | Dream cities | The crown stands at least a tenth higher over the lowest tier than anything else | convention | Ours: one skyline with one highest point |
+| `dream.way` | Dream cities | The way from the bridge to the door of the crown is whole and nothing stands on it | convention | Ours; its stairs and ramps are held to the stair and ramp rules |
+| `dream.gate` | Dream cities | The gate leaves room for people to pass both ways | convention | Ours |
 | `gothic.nave` | Medieval | Nave about three times as high as wide, as at Amiens | convention | Commonly said of Amiens; not checked on a survey |
 | `burgage.plot` | Medieval | Town plots narrow on the street and deep behind | convention | Shape from Wikipedia, Burgage; the ratio is ours |
 | `pyramid.slope` | Ancient | Great Pyramid slope 14 up in 11 across | convention | Commonly given as a seked of 5 1/2 palms |
