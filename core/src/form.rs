@@ -47,7 +47,7 @@ use Cover::*;
 pub const COVERS: [Cover; 13] = [Flat, Barrel, Cross, Dome, Gable, Shed, Butterfly, Saw, Stepped, Lantern, Nave, Wave, Tray];
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Outline { Square, Round, Canted, /** Round at one end only. */ Apse }
+pub enum Outline { Square, Round, Canted, /** Round at one end only. */ Apse, /** Every wall follows its own line: see `outline`. */ Lines }
 
 /// Which roofs a family of rooms may have. A roof that is named twice comes twice as often.
 fn habit(family: usize) -> &'static [Cover] {
@@ -78,6 +78,9 @@ pub struct Form {
     pub spring: f64,
     /// Corner by corner how far the wall is set in along x and z: at 0 0, at w 0, at 0 d, at w d.
     pub corner: [[f64; 2]; 4],
+    /// The four walls, where they are not straight.
+    pub walls: crate::outline::Lines,
+    pub rules: Vec<crate::outline::Rule>,
     /// Bays of the roof along x and z.
     pub bays: [usize; 2],
     w: f64,
@@ -100,7 +103,7 @@ pub fn height(r: &Inside, width: f64, depth: f64, most: f64, rng: &mut Rng) -> f
 }
 
 impl Form {
-    pub fn flat(s: &Site) -> Form { Form { cover: Flat, outline: Outline::Square, spring: s.height, corner: [[0.0; 2]; 4], bays: [1, 1], w: s.width, d: s.depth, h: s.height, phase: 0.0 } }
+    pub fn flat(s: &Site) -> Form { Form { cover: Flat, outline: Outline::Square, spring: s.height, corner: [[0.0; 2]; 4], walls: Default::default(), rules: vec![], bays: [1, 1], w: s.width, d: s.depth, h: s.height, phase: 0.0 } }
 
     /// `calm` goes from 1 to 0: how much of a shape is still tried after a room could not be walked.
     pub fn choose(s: &Site, r: &Inside, calm: f64, rng: &mut Rng) -> Form {
@@ -122,6 +125,11 @@ impl Form {
             // A low room that is very long looks wrong with one dome.
             if f.cover == Dome && hi > lo * 2.2 { f.cover = Barrel }
             f.phase = rng.unit();
+        }
+        // Two rooms in three have walls of their own. The more often a room could not be walked, the less of that.
+        if calm > 0.3 && lo > 3.6 && !matches!(r.lay, Lay::Cells | Lay::Maze | Lay::Vaults) && rng.chance(if lo < 5.0 { 0.8 } else { 0.66 }) {
+            let (l, rules) = crate::outline::lines(s.width, s.depth, &s.keep, rng);
+            if l.iter().any(|q| !q.is_empty()) { f.walls = l; f.rules = rules; f.outline = Outline::Lines; return f }
         }
         // Rooms that are cut up into cells keep their corners.
         let outline = if calm < 0.5 || lo < 5.0 || matches!(r.lay, Lay::Cells | Lay::Maze | Lay::Vaults) { Outline::Square } else { [Outline::Square, Outline::Round, Outline::Round, Outline::Canted, Outline::Apse][rng.below(5)] };
@@ -164,7 +172,10 @@ impl Form {
     }
 
     /// Is this point of the plan outside the walls?
-    pub fn outside(&self, x: f64, z: f64) -> bool { x < 0.0 || z < 0.0 || x > self.w || z > self.d || (0..4).any(|k| self.cut(k, self.outline, x, z)) }
+    pub fn outside(&self, x: f64, z: f64) -> bool { x < 0.0 || z < 0.0 || x > self.w || z > self.d || (0..4).any(|k| self.cut(k, self.outline, x, z)) || crate::outline::outside(&self.walls, self.w, self.d, x, z) }
+
+    /// Is any wall not where the box has it?
+    pub fn shaped(&self) -> bool { self.corner.iter().any(|c| c[0] > 0.1) || self.walls.iter().any(|l| !l.is_empty()) }
 
     /// How high the ceiling is over a point of the floor.
     pub fn ceiling(&self, x: f64, z: f64) -> f64 {
@@ -205,7 +216,7 @@ impl Form {
         let up = h - s;
         let long = w >= d;
         let (wall, roof) = (r.stuff[1], if r.stuff[2] == Stuff::Lamp { Stuff::White } else { r.stuff[2] });
-        let mut add = |shape: Shape, b: [f64; 6], p: [f64; 5], stuff: Stuff| if b[1] - b[0] > 0.02 && b[3] - b[2] > 0.02 && b[5] - b[4] > 0.02 { out.push(Part { shape, b, p, stuff, solid: true, loose: 0 }) };
+        let mut add = |shape: Shape, b: [f64; 6], p: [f64; 5], stuff: Stuff| if b[1] - b[0] > 0.014 && b[3] - b[2] > 0.02 && b[5] - b[4] > 0.014 { out.push(Part { shape, b, p, stuff, solid: true, loose: 0 }) };
         for k in 0..4 {
             let c = self.corner[k];
             if c[0] < 0.1 { continue }
@@ -223,6 +234,7 @@ impl Form {
                 add(Shape::Bore, b, [1.0, if right { x.0 } else { x.1 }, if far { z.0 } else { z.1 }, c[0], c[1]], wall);
             }
         }
+        for q in crate::outline::parts(&self.walls, w, d, h, wall) { add(q.shape, q.b, q.p, q.stuff) }
         let all = [0.0, w, s, h, 0.0, d];
         // Across and along: a part between two places across the room.
         let strip = |v: (f64, f64), y: (f64, f64)| { let l = if long { d } else { w }; if long { [0.0, w, y.0, y.1, v.0 * l, v.1 * l] } else { [v.0 * l, v.1 * l, y.0, y.1, 0.0, d] } };

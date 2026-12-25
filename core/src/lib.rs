@@ -50,6 +50,7 @@ pub mod bloom;
 pub mod bones;
 pub mod book;
 pub mod newcast;
+pub mod outline;
 pub mod parcel;
 pub mod parti;
 pub mod villa;

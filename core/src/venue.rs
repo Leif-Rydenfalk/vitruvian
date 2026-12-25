@@ -997,7 +997,7 @@ fn attempt(site: &Site, n: u64) -> Venue {
         let c = [(q.b[0], q.b[4]), (q.b[1], q.b[4]), (q.b[0], q.b[5]), (q.b[1], q.b[5]), ((q.b[0] + q.b[1]) * 0.5, (q.b[4] + q.b[5]) * 0.5)];
         c.into_iter().filter(|c| { let (x, z) = (c.0.clamp(0.01, site.width - 0.01), c.1.clamp(0.01, site.depth - 0.01)); form.outside(x, z) || form.ceiling(x, z) < q.b[3] - 0.12 }).count() > if q.solid { 1 } else { 0 }
     };
-    if form.cover != Cover::Flat || form.corner.iter().any(|c| c[0] > 0.1) {
+    if form.cover != Cover::Flat || form.shaped() {
         let lost: Vec<usize> = o.out.parts.iter().filter(|q| q.loose > 0 && q.solid && gone(q)).map(|q| q.loose).collect();
         // A piece goes as a whole, or half a cupboard would hang on the wall.
         o.out.parts.retain(|q| if q.loose > 0 { !lost.contains(&q.loose) && (q.solid || !gone(q)) } else { q.solid || q.shape == Shape::Ladder || !gone(q) });
