@@ -20,7 +20,12 @@ const one = async ([name, hash, near = '0.8', up = '0.3', turn = '0']) => {
       document.head.insertAdjacentHTML('beforeend', '<style>body *{visibility:hidden}canvas{visibility:visible}</style>')
       s.renderer.setPixelRatio(1); s.renderer.setSize(960, 640, false); s.composer.setPixelRatio(1); s.composer.setSize(960, 640)
       s.camera.aspect = 1.5; s.camera.updateProjectionMatrix()
-      if (!s.walk) {
+      const look = near === 'lookout' && s.model.facts.find(f => f[0] === 'Lookout')?.[1].split(',').map(Number)
+      if (look) {
+        // From where the model says that somebody could stand.
+        s.controls.target.set(look[3], look[5], -look[4]); s.camera.position.set(look[0], look[2], -look[1])
+        s.camera.fov = 70; s.camera.updateProjectionMatrix(); s.camera.lookAt(s.controls.target); s.moved()
+      } else if (!s.walk) {
         s.home()
         const at = s.controls.target, v = s.camera.position.clone().sub(at), far = v.length() * near
         const a = Math.atan2(v.z, v.x) + turn * Math.PI / 180
@@ -30,7 +35,7 @@ const one = async ([name, hash, near = '0.8', up = '0.3', turn = '0']) => {
       }
       s.draw()
       return [s.renderer.domElement.toDataURL('image/jpeg', 0.86), s.model.checks.filter(c => c.failed).map(c => c.rule), s.model.facts]
-    }, [+near, +up, +turn])
+    }, [near === 'lookout' ? near : +near, +up, +turn])
     fs.writeFileSync(`${out}/${name}.jpg`, Buffer.from(data.split(',')[1], 'base64'))
     said.push(`${name} ${Date.now() - t} ms failed: ${bad.join(',') || 'nothing'} | ${facts.filter(f => /Status|Inspector|Structure/.test(f[0])).map(f => f.join(' ')).join(' | ').slice(0, 900)}`)
   } catch (e) { said.push(`${name} FAILED ${String(e).slice(0, 300)}`) }

@@ -147,9 +147,9 @@ struct Cloth {
 fn cloth(p: &Vec<usize>, near: bool) -> Cloth {
     let (stone, trim, roof, metal, rock, tint, rock_tint, top, caps) = match p[KIT] {
         0 => (Mat::Whitewash, Mat::Limestone, Mat::Slate, Mat::Steel, Mat::Granite, 0, 10.0, Top::Pointed, [0, 4, 3]),
-        1 => (Mat::Whitewash, Mat::Marble, Mat::Titanium, Mat::Gold, Mat::Limestone, -6, -36.0, Top::Round, [2, 1, 2]),
+        1 => (Mat::Whitewash, Mat::Marble, Mat::Marble, Mat::Gold, Mat::Limestone, -6, -36.0, Top::Round, [2, 1, 2]),
         2 => (Mat::Marble, Mat::Marble, Mat::GlazedTile, Mat::Gold, Mat::Limestone, 10, -10.0, Top::Round, [2, 1, 3]),
-        3 => (Mat::Mudbrick, Mat::Mudbrick, Mat::Mudbrick, Mat::Bronze, Mat::Earth, -60, -10.0, Top::Pointed, [3, 3, 1]),
+        3 => (Mat::Limestone, Mat::Limestone, Mat::Limestone, Mat::Bronze, Mat::Earth, -62, 10.0, Top::Pointed, [3, 3, 1]),
         4 => (Mat::WetStone, Mat::Granite, Mat::Slate, Mat::DarkMetal, Mat::Snow, -10, -20.0, Top::Pointed, [3, 0, 1]),
         _ => (Mat::Limestone, Mat::Limestone, Mat::GlazedTile, Mat::Gold, Mat::Granite, -8, 24.0, Top::Round, [1, 0, 2]),
     };
@@ -974,9 +974,13 @@ fn flight(m: &mut Model, c: &Cloth, path: &Vec<V2>, z0: f64, z1: f64, wide: f64,
             let (f0, f1) = if arches { (max(z0 - 0.5, h0 - 0.9), max(z0 - 0.5, h1 - 0.9)) } else { (z0 - 0.5, z0 - 0.5) };
             m.hexa(c.trim, [corner(p, h, f0), corner(q, h, f1), corner(q, -h, f1), corner(p, -h, f0), corner(p, h, h0 + 0.02), corner(q, h, h1 + 0.02), corner(q, -h, h1 + 0.02), corner(p, -h, h0 + 0.02)]);
         }
-        let k = at((u0 + u1) / 2.0).0;
         line.push(lift(at(u0).0, *a));
-        let _ = k;
+        if ramp {
+            for i in 1..12 {
+                let t = i as f64 / 12.0;
+                line.push(lift(at(lerp(u0, u1, t)).0, lerp(*a, *b, t)));
+            }
+        }
         line.push(lift(at(u1).0, *b));
     }
     // The height of the way at a distance along it.
@@ -1118,7 +1122,7 @@ fn rock(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>) {
         let n = l.ridge(x * 0.42 + 800.0, y * 0.42 + 300.0) + 0.3 * (l.ridge(x * 1.3 + 90.0, y * 1.3) - 0.4);
         let front = 1.0 - 0.8 * smooth(limit(-sin(a) * 1.6 - 0.5, 0.0, 1.0));
         let gap = if [1, 2, 4].contains(&p[BELOW]) { max(0.0, noise(cos(a) * 1.9 + 3.0, sin(a) * 1.9 + 3.0, l.seed + 90) - 0.34) * 2.0 } else { 1.0 };
-        let z = l.sea - 4.0 + high * front * gap * smooth(limit((t - 0.1) / 0.55, 0.0, 1.0)) * (0.2 + 1.9 * n * n);
+        let z = l.sea - 4.0 + high * front * gap * smooth(limit((t - 0.1) / 0.55, 0.0, 1.0)) * (0.1 + 1.5 * n);
         p3(x, y, if i == 0 { l.sea - 6.0 } else { z })
     };
     let mut f: Vec<Vec<V3>> = Vec::new();
@@ -1194,7 +1198,7 @@ fn skin(m: &mut Model, l: &Land, c: &Cloth, p: &Vec<usize>) {
                 let (a, b, d, e) = (face(k, j + 1), face(k + 1, j + 1), face(k + 1, j), face(k, j));
                 let nn = unit(cross(sub(b, a), sub(e, a)));
                 let wild = t.wild[k] > 0.5;
-                let mat = if !wild { c.stone } else if c.snow { if j == 0 || j + 1 == rows { Mat::Snow } else { Mat::Glazing } } else if j == 0 { Mat::Grass } else { c.rock };
+                let mat = if !wild { c.stone } else if c.snow { if j == 0 || j + 1 == rows || (j as f64) < 5.0 * noise(k as f64 * 0.7, 3.0 + i as f64, l.seed + 63) - 1.0 { Mat::Snow } else { Mat::Glazing } } else if j == 0 { Mat::Grass } else { c.rock };
                 m.tint = if wild { rock_tint(c, mat, a, l.seed) } else { c.tint };
                 m.tri(mat, a, b, d);
                 m.tri(mat, a, d, e);
@@ -2485,7 +2489,7 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
         let (a, b) = (route[i - 1], route[i]);
         let d = dist2(p2(a.x, a.y), p2(b.x, b.y));
         let up = size_of(b.z - a.z);
-        let whole = d < reach + 1.0 && (up < 0.18 || up / max(d, 1e-9) < 0.0834);
+        let whole = d < reach + 1.0 && (up < 0.18 || up / max(d, 1e-9) < 0.08334);
         let mut clear = true;
         for s in taken.spots.iter() {
             if size_of(s.2 - b.z) < 1.0 && dist2(s.0, p2(b.x, b.y)) < s.1 + 0.46 {
@@ -2500,6 +2504,11 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: usize, rng: &mut Rng)
     }
     m.check("dream.way", good / (route.len() - 1) as f64, 1.0, false);
     m.fact("Way", format!("{} m from the bridge to the crown, {} m up", walk(&route) as i64, (top_z - base) as i64));
+    // A place to stand on the terrace half way up, and where to look.
+    let i = count / 3;
+    let k = kf - hand * 14.0;
+    let (e, a) = (land.on(i, k, 0.72), land.on(i, k - hand * 9.0, 0.95));
+    m.fact("Lookout", format!("{},{},{},{},{},{}", e.x, e.y, land.tiers[i].z + 2.2, a.x, a.y, land.tiers[i].z + 2.6));
     m.fact("Tiers built", format!("{}", count));
     m.fact("Falls", format!("{}", spouts));
     m.fact("Rooms", "The city is drawn from outside; its rooms are not planned".to_string());

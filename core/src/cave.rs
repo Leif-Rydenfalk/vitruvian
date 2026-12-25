@@ -389,7 +389,7 @@ fn view(m: &mut Model, c: &Cave, sort: usize, night: bool, rng: &mut Rng) {
     let low = -46.0;
     m.el(Kind::Terrain, "water");
     m.tint = if night { -70 } else { 10 };
-    m.quad(Mat::Slate, p3(-6000.0, -6000.0, low), p3(6000.0, -6000.0, low), p3(6000.0, 6000.0, low), p3(-6000.0, 6000.0, low));
+    m.quad(Mat::Slate, p3(-4600.0, -4600.0, low), p3(4600.0, -4600.0, low), p3(4600.0, 4600.0, low), p3(-4600.0, 4600.0, low));
     m.tint = 0;
     let (ox, oy) = (cos(c.at), sin(c.at));
     let at = |d: f64, s: f64| p2(ox * d - oy * s, oy * d + ox * s);
@@ -509,7 +509,24 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
     // ------------------------------------------------------------- the ways in
     let floor = [Mat::RedPaint, Mat::Slate, Mat::FloorStone, Mat::DarkTimber][p[4]];
     let was = m.tint;
-    for t in [PI * 1.5 + rng.range(-0.12, 0.12), PI * if p[3] == 0 { 0.08 } else { 1.12 }] {
+    let mut doors = vec![PI * 1.5 + rng.range(-0.12, 0.12), PI * if p[3] == 0 { 0.08 } else { 1.12 }];
+    if PI * a * b > 380.0 {
+        // More people than two ways out may serve.
+        doors.push(PI * 1.76);
+    }
+    // Whether a place on the wall is clear of every door.
+    let wall = |t: f64, half: f64| doors.iter().all(|d| {
+        let mut e = t - d;
+        while e > PI {
+            e -= TAU;
+        }
+        while e < -PI {
+            e += TAU;
+        }
+        size_of(e) * c.plan(t) > half + 0.95
+    });
+    for t in doors.iter() {
+        let t = *t;
         let l = c.face(t, 1.5, 0.35);
         let q = l.flat(0.75, 0.0);
         m.link(room, OUTSIDE, q.x, q.y, 1.0);
@@ -748,14 +765,17 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
                 lantern(m, q.x, q.y, up, 1.1);
             }
             for i in 0..3 {
-                let l = c.face(PI * (0.02 - 0.09 * i as f64), 1.9, 0.3);
-                niche(m, &l, 1.35, min(2.5, h * 0.55), 4, rng);
+                let t = PI * (-0.05 - 0.09 * i as f64);
+                if wall(t, 0.95) {
+                    let l = c.face(t, 1.9, 0.3);
+                    niche(m, &l, 1.35, min(2.5, h * 0.55), 4, rng);
+                }
             }
         }
         1 => {
             for i in 0..4 {
                 for t in [PI * (0.12 - 0.12 * i as f64), PI * (0.9 + 0.12 * i as f64)] {
-                    if size_of(t - PI * 1.12) > 0.2 {
+                    if wall(t, 1.1) {
                         let l = c.face(t, 2.0, 0.3);
                         niche(m, &l, rng.range(1.2, 1.7), min(rng.range(2.2, 2.9), h * 0.6), 4, rng);
                     }
@@ -771,14 +791,16 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
             fireplace(m, &feel(Look::Medieval), Look::Medieval, min(3.0, h * 0.6), 0.4, rng);
             m.frame = z;
             for t in [-PI * 0.13, PI * 0.18, PI * 0.93, PI * 1.24] {
-                let l = c.face(t, 2.0, 0.3);
-                niche(m, &l, 1.3, min(2.4, h * 0.56), 4, rng);
+                if wall(t, 1.0) {
+                    let l = c.face(t, 2.0, 0.3);
+                    niche(m, &l, 1.3, min(2.4, h * 0.56), 4, rng);
+                }
             }
         }
         3 => {
             for i in 0..5 {
                 for t in [PI * (0.13 - 0.1 * i as f64), PI * (0.87 + 0.1 * i as f64)] {
-                    if size_of(t - PI * 1.12) < 0.2 {
+                    if !wall(t, 1.1) {
                         continue;
                     }
                     let (w, k) = (rng.range(1.1, 1.9), rng.range(1.1, 1.7));
@@ -809,8 +831,11 @@ pub fn build(m: &mut Model, text: &str, wide: f64, floors: f64, rng: &mut Rng) -
                 }
             }
             for i in 0..3 {
-                let l = c.face(PI * (0.08 - 0.11 * i as f64), 2.0, 0.3);
-                niche(m, &l, 1.6, min(2.6, h * 0.58), 5, rng);
+                let t = PI * (0.08 - 0.11 * i as f64);
+                if wall(t, 1.1) {
+                    let l = c.face(t, 2.0, 0.3);
+                    niche(m, &l, 1.6, min(2.6, h * 0.58), 5, rng);
+                }
             }
         }
     }
