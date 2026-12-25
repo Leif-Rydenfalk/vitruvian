@@ -46,6 +46,24 @@ fn main() {
                 e.0 += 1;
                 // The same words without their numbers are one cause.
                 let text: String = f.text.chars().filter(|c| !c.is_ascii_digit() && *c != '.' && *c != '-').collect();
+                // Which wall a piece cuts, where that wall stands, and in which room.
+                if f.id == "furnish.clash" && f.text.contains("a wall") {
+                    let gap = |a: vitruvian::math::V2, b: vitruvian::math::V2| {
+                        let (dx, dy) = (b.x - a.x, b.y - a.y);
+                        let t = (((f.at.x - a.x) * dx + (f.at.y - a.y) * dy) / (dx * dx + dy * dy).max(1e-9)).clamp(0.0, 1.0);
+                        ((a.x + dx * t - f.at.x).powi(2) + (a.y + dy * t - f.at.y).powi(2)).sqrt()
+                    };
+                    let mut near: Vec<_> = m.plan.iter().filter(|l| l.storey == f.storey && l.t > 0.0).map(|l| (gap(l.a, l.b) - l.t / 2.0, l)).collect();
+                    near.sort_by(|a, b| a.0.total_cmp(&b.0));
+                    let room = m.spaces.iter().filter(|s| s.storey == f.storey && (s.level - f.at.z).abs() < 2.5).min_by(|a, b| {
+                        let d = |s: &&vitruvian::model::Space| s.corners.iter().map(|c| (c.x - f.at.x).powi(2) + (c.y - f.at.y).powi(2)).sum::<f64>();
+                        d(a).total_cmp(&d(b))
+                    });
+                    println!("  AT {} {:.2},{:.2},{:.2} in {}: {}", f.place, f.at.x, f.at.y, f.at.z, room.map_or("no room".into(), |s| format!("{} at {:.2}", s.name, s.level)), f.text);
+                    for (d, l) in near.iter().take(2) {
+                        println!("     {d:.2} from wall kind {} z {:.2} t {:.2} ({:.2},{:.2})-({:.2},{:.2})", l.kind, l.z, l.t, l.a.x, l.a.y, l.b.x, l.b.y);
+                    }
+                }
                 *causes.entry(format!("{} {}: {}", f.id, f.place.split(" from ").next().unwrap_or(""), text.split_whitespace().collect::<Vec<_>>().join(" "))).or_default() += 1;
             }
             for (r, (n, first)) in seen {

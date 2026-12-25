@@ -1755,7 +1755,8 @@ fn vanity(m: &mut Model, w: f64, f: &Feel, rng: &mut Rng) {
     for i in 0..2 + rng.below(3) {
         decor::vessel(m, 0.1 + i as f64 * 0.09, 0.14, 0.832, 0.1 + 0.04 * (i % 2) as f64, (i + 2) as u8, Mat::Glass);
     }
-    decor::cloth_over(m, Mat::Linen, p3(w - 0.06, 0.1, 0.78), p3(w - 0.06, 0.4, 0.78), 0.3, 3);
+    // The towel hangs beside the cupboard, not inside it.
+    decor::cloth_over(m, Mat::Linen, p3(w + 0.02, 0.1, 0.78), p3(w + 0.02, 0.4, 0.78), 0.3, 3);
 }
 
 pub fn tub(m: &mut Model, l: f64, f: &Feel, claw: bool) {
