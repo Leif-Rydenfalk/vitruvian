@@ -487,15 +487,15 @@ fn shell(m: &mut Model, s: &Hall, floor: &dyn Fn(f64, f64) -> f64, free: &dyn Fn
 // ------------------------------------------------------------ the floor
 
 /// One point of the floor: x, y and how far it is inside each thing.
-type Spot = [f64; 10];
-const LAGOON: usize = 2;
-const GARDEN: usize = 3;
-const PATH: usize = 4;
-const RIVER: usize = 5;
-const PLAY: usize = 6;
-const LAND: usize = 7;
-const ROOM: usize = 8;
-const WAVE: usize = 9;
+pub type Spot = [f64; 10];
+pub const LAGOON: usize = 2;
+pub const GARDEN: usize = 3;
+pub const PATH: usize = 4;
+pub const RIVER: usize = 5;
+pub const PLAY: usize = 6;
+pub const LAND: usize = 7;
+pub const ROOM: usize = 8;
+pub const WAVE: usize = 9;
 
 fn cut(ring: &Vec<Spot>, k: usize, at: f64, more: bool) -> Vec<Spot> {
     let mut out: Vec<Spot> = Vec::new();
@@ -517,8 +517,8 @@ fn cut(ring: &Vec<Spot>, k: usize, at: f64, more: bool) -> Vec<Spot> {
     out
 }
 
-struct Floor {
-    net: Vec<Vec<Spot>>,
+pub struct Floor {
+    pub net: Vec<Vec<Spot>>,
 }
 
 impl Floor {
@@ -532,7 +532,7 @@ impl Floor {
         }
     }
     /// Lays what lies between all the limits, at the height that is asked.
-    fn lay(&self, m: &mut Model, kind: Kind, name: &str, mat: Mat, keep: &[(usize, f64, bool)], z: &dyn Fn(&Spot) -> f64, smooth: bool) {
+    pub fn lay(&self, m: &mut Model, kind: Kind, name: &str, mat: Mat, keep: &[(usize, f64, bool)], z: &dyn Fn(&Spot) -> f64, smooth: bool) {
         m.el(kind, name);
         self.each(&mut |t| {
             for (k, at, more) in keep {
@@ -559,7 +559,7 @@ impl Floor {
         });
     }
     /// An upright face along the line where one of the numbers is `at`.
-    fn face(&self, m: &mut Model, kind: Kind, name: &str, mat: Mat, k: usize, at: f64, keep: &[(usize, f64, bool)], z0: f64, z1: f64) {
+    pub fn face(&self, m: &mut Model, kind: Kind, name: &str, mat: Mat, k: usize, at: f64, keep: &[(usize, f64, bool)], z0: f64, z1: f64) {
         m.el(kind, name);
         self.each(&mut |t| {
             let mut ring = t;

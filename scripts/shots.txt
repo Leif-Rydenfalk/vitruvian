@@ -1,47 +1,51 @@
 # name | hash | share of distance | slope | turn in degrees | room to stand in
 a01|kind=within&seed=1|0|0|0|fact:Place 1
-b01|kind=within&seed=1|0|0|0|fact:Place 2
-c01|kind=within&seed=1|0|0|0|fact:Place 3
 a02|kind=within&seed=2|0|0|0|fact:Place 1
-b02|kind=within&seed=2|0|0|0|fact:Place 2
-c02|kind=within&seed=2|0|0|0|fact:Place 3
 a03|kind=within&seed=3|0|0|0|fact:Place 1
-b03|kind=within&seed=3|0|0|0|fact:Place 2
-c03|kind=within&seed=3|0|0|0|fact:Place 3
 a04|kind=within&seed=4|0|0|0|fact:Place 1
-b04|kind=within&seed=4|0|0|0|fact:Place 2
-c04|kind=within&seed=4|0|0|0|fact:Place 3
 a05|kind=within&seed=5|0|0|0|fact:Place 1
-b05|kind=within&seed=5|0|0|0|fact:Place 2
-c05|kind=within&seed=5|0|0|0|fact:Place 3
 a06|kind=within&seed=6|0|0|0|fact:Place 1
-b06|kind=within&seed=6|0|0|0|fact:Place 2
-c06|kind=within&seed=6|0|0|0|fact:Place 3
 a07|kind=within&seed=7|0|0|0|fact:Place 1
-b07|kind=within&seed=7|0|0|0|fact:Place 2
-c07|kind=within&seed=7|0|0|0|fact:Place 3
 a08|kind=within&seed=8|0|0|0|fact:Place 1
-b08|kind=within&seed=8|0|0|0|fact:Place 2
-c08|kind=within&seed=8|0|0|0|fact:Place 3
 a09|kind=within&seed=9|0|0|0|fact:Place 1
-b09|kind=within&seed=9|0|0|0|fact:Place 2
-c09|kind=within&seed=9|0|0|0|fact:Place 3
 a10|kind=within&seed=10|0|0|0|fact:Place 1
-b10|kind=within&seed=10|0|0|0|fact:Place 2
-c10|kind=within&seed=10|0|0|0|fact:Place 3
 a11|kind=within&seed=11|0|0|0|fact:Place 1
-b11|kind=within&seed=11|0|0|0|fact:Place 2
-c11|kind=within&seed=11|0|0|0|fact:Place 3
 a12|kind=within&seed=12|0|0|0|fact:Place 1
-b12|kind=within&seed=12|0|0|0|fact:Place 2
-c12|kind=within&seed=12|0|0|0|fact:Place 3
 s5|kind=within&seed=5|0|0|0|fact:The first hallway
 x34|kind=within&seed=1|0|0|0|fact:In the slideway
 x36|kind=within&seed=2|0|0|0|fact:In the slideway
 x37|kind=within&seed=6|0|0|0|fact:In the slideway
 x38|kind=within&seed=1|0|0|0|fact:In the exit stair
 x39|kind=within&seed=3|0|0|0|fact:In the sunken hall
-x40|kind=within&seed=4&set=like.arena=6|0|0|0|fact:In the arena
-x41|kind=within&seed=7&set=like.arena=6|0|0|0|fact:In the arena
-x42|kind=within&seed=8&set=like.arena=6|0|0|0|fact:In the arena
-x43|kind=within&seed=9&set=like.arena=6|0|0|0|fact:In the arena
+p01|kind=within&seed=1|0|0|0|fact:Park 1 from the highest tower
+q01|kind=within&seed=1|0|0|0|fact:Park 1 from the floor
+r01|kind=within&seed=1|0|0|0|fact:Park 1 by the water
+t01|kind=within&seed=1|0|0|0|fact:Park 1 from a raised path
+p02|kind=within&seed=2|0|0|0|fact:Park 1 from the highest tower
+q02|kind=within&seed=2|0|0|0|fact:Park 1 from the floor
+r02|kind=within&seed=2|0|0|0|fact:Park 1 by the water
+t02|kind=within&seed=2|0|0|0|fact:Park 1 from a raised path
+p03|kind=within&seed=3|0|0|0|fact:Park 1 from the highest tower
+q03|kind=within&seed=3|0|0|0|fact:Park 1 from the floor
+r03|kind=within&seed=3|0|0|0|fact:Park 1 by the water
+t03|kind=within&seed=3|0|0|0|fact:Park 1 from a raised path
+p04|kind=within&seed=4|0|0|0|fact:Park 1 from the highest tower
+q04|kind=within&seed=4|0|0|0|fact:Park 1 from the floor
+r04|kind=within&seed=4|0|0|0|fact:Park 1 by the water
+t04|kind=within&seed=4|0|0|0|fact:Park 1 from a raised path
+p05|kind=within&seed=5|0|0|0|fact:Park 1 from the highest tower
+q05|kind=within&seed=5|0|0|0|fact:Park 1 from the floor
+r05|kind=within&seed=5|0|0|0|fact:Park 1 by the water
+t05|kind=within&seed=5|0|0|0|fact:Park 1 from a raised path
+p06|kind=within&seed=6|0|0|0|fact:Park 1 from the highest tower
+q06|kind=within&seed=6|0|0|0|fact:Park 1 from the floor
+r06|kind=within&seed=6|0|0|0|fact:Park 1 by the water
+t06|kind=within&seed=6|0|0|0|fact:Park 1 from a raised path
+p07|kind=within&seed=7|0|0|0|fact:Park 1 from the highest tower
+q07|kind=within&seed=7|0|0|0|fact:Park 1 from the floor
+r07|kind=within&seed=7|0|0|0|fact:Park 1 by the water
+t07|kind=within&seed=7|0|0|0|fact:Park 1 from a raised path
+p08|kind=within&seed=8|0|0|0|fact:Park 1 from the highest tower
+q08|kind=within&seed=8|0|0|0|fact:Park 1 from the floor
+r08|kind=within&seed=8|0|0|0|fact:Park 1 by the water
+t08|kind=within&seed=8|0|0|0|fact:Park 1 from a raised path

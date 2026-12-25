@@ -23,12 +23,12 @@
 
 use crate::complex::{house, nest, Nested};
 use crate::dials::Dials;
-use crate::flume;
+use crate::aqua;
 use crate::kit::*;
 use crate::math::*;
 use crate::memory;
 use crate::model::*;
-use crate::slides::{self, abs, Claim};
+use crate::slides::{self, abs};
 use crate::things::{self, THINGS};
 
 /// The wall between two spaces.
@@ -628,6 +628,7 @@ const KINDS: &[Kindred] = &[
     Kindred { way: Way::Wood, name: "wood under lamps", r: (20.0, 42.0), h: (9.0, 18.0), like: 1.0, looks: &[0, 2, 4, 7, 1], forms: &[0, 2, 3, 4, 7, 9, 10, 12], dial: "like.wood" },
     Kindred { way: Way::Columns, name: "hall of columns", r: (12.0, 30.0), h: (5.0, 14.0), like: 1.0, looks: &[0, 1, 4, 5, 6, 10, 11], forms: &[0, 1, 2, 3, 8, 9, 12, 13], dial: "like.columns" },
     Kindred { way: Way::Slides, name: "slide hall", r: (24.0, 40.0), h: (16.0, 32.0), like: 1.6, looks: &[0, 1, 1, 4, 8, 8, 9], forms: &[0, 1, 2, 3, 4, 6, 7, 10, 12], dial: "like.slides" },
+    Kindred { way: Way::Slides, name: "water park", r: (30.0, 48.0), h: (22.0, 46.0), like: 1.2, looks: &[0, 1, 1, 4, 8, 8, 9], forms: &[0, 1, 2, 3, 4, 6, 7, 9, 10, 12], dial: "like.park" },
     Kindred { way: Way::Memory, name: "room from childhood", r: (6.0, 13.0), h: (3.4, 5.6), like: 1.7, looks: &[2, 3, 7, 8, 8, 11], forms: &[0], dial: "like.memory" },
     Kindred { way: Way::Village, name: "village indoors", r: (26.0, 42.0), h: (13.0, 20.0), like: 0.7, looks: &[0, 1, 4, 7, 11], forms: &[0, 2, 3, 4, 7, 10], dial: "like.village" },
     Kindred { way: Way::Bowls, name: "skate park", r: (14.0, 28.0), h: (6.0, 12.0), like: 0.8, looks: &[4, 4, 6, 8], forms: &[0, 1, 2, 3, 4, 7, 10, 12], dial: "like.bowls" },
@@ -991,10 +992,10 @@ fn passage(d: &Dials, rng: &mut Rng) -> (Form, f64, f64) {
 }
 
 /// A new space, not yet set anywhere. `near` is the kind it opens from.
-fn space(near: Way, shrink: f64, d: &Dials, rng: &mut Rng) -> Cell {
+fn space(near: Way, shrink: f64, must: Option<&str>, d: &Dials, rng: &mut Rng) -> Cell {
     let great = matches!(near, Way::Passage | Way::Stair | Way::Chute | Way::Memory);
     // After a hall a narrow way, and after a narrow way something else.
-    let way_out = rng.chance(if great { 0.16 } else { 0.62 });
+    let way_out = rng.chance(if great { 0.16 } else { 0.62 }) && must.is_none();
     let steps = rng.chance(d.get("place.down", 30.0) / 100.0);
     let mut c = Cell {
         way: Way::Passage, name: String::new(), at: p2(0.0, 0.0), c: 1.0, s: 0.0, z: 0.0, h: 3.0, form: Form { add: Vec::new(), cut: Vec::new(), name: "way" },
@@ -1082,7 +1083,8 @@ fn space(near: Way, shrink: f64, d: &Dials, rng: &mut Rng) -> Cell {
         let mut best = (-1.0, 0);
         for (i, k) in KINDS.iter().enumerate() {
             let v = d.get(k.dial, k.like) * rng.unit();
-            if k.way != near && v > best.0 {
+            let v = if must == Some(k.name) { 1.0e3 } else { v };
+            if (k.way != near || v > 900.0) && v > best.0 {
                 best = (v, i);
             }
         }
@@ -1105,6 +1107,27 @@ fn space(near: Way, shrink: f64, d: &Dials, rng: &mut Rng) -> Cell {
                 r = max(r, 22.0) * if i > 5 { 1.12 } else { 1.0 };
                 c.form = form(k.forms[rng.below(k.forms.len())], r, rng);
             }
+        }
+        if k.name == "water park" {
+            // Halls that run into each other along a winding way, so that
+            // what lies in the last of them cannot be seen from the first.
+            let more = d.get("park.halls", [1.0, 2.0, 2.0, 3.0, 3.0, 4.0][rng.below(6)]) as usize;
+            let mut t = rng.range(0.0, TAU);
+            let mut at = p2(0.0, 0.0);
+            let mut far = r;
+            for _ in 1..more {
+                let q = r * rng.range(0.5, 0.95);
+                t += rng.range(-1.1, 1.1);
+                let go = (r + q) * rng.range(0.62, 0.86);
+                let to = p2(at.x + go * cos(t), at.y + go * sin(t));
+                let f = form(k.forms[rng.below(k.forms.len())], q, rng);
+                let turn = rng.range(0.0, TAU);
+                c.form.add.extend(f.add.into_iter().map(|b| moved(b, to, turn)));
+                c.form.add.push(Bit::Band(vec![at, to], min(q, r) * rng.range(0.35, 0.6)));
+                at = to;
+                far = max(far, dist2(p2(0.0, 0.0), at) + q);
+            }
+            r = far;
         }
         c.skin = skin(k.looks[rng.below(k.looks.len())], d, rng);
         if k.way == Way::Arena {
@@ -1153,7 +1176,7 @@ fn space(near: Way, shrink: f64, d: &Dials, rng: &mut Rng) -> Cell {
         c.h = max(c.h, 2.5 + c.rise());
     }
     let want = d.get("water.share", rng.range(25.0, 80.0)) / 100.0;
-    if matches!(c.way, Way::Slides | Way::Pools | Way::Garden | Way::Grotto | Way::Wood | Way::Bowls) && want > 0.02 {
+    if matches!(c.way, Way::Pools | Way::Garden | Way::Grotto | Way::Wood | Way::Bowls) && want > 0.02 {
         // Several pools of any outline, side by side or run together.
         let mut f = Form { add: Vec::new(), cut: Vec::new(), name: "pool" };
         for _ in 0..1 + rng.below(4) {
@@ -1226,7 +1249,7 @@ struct Grown {
 
 fn grow(want: usize, half: f64, low: f64, d: &Dials, rng: &mut Rng) -> Grown {
     // The first hallway.
-    let mut first = space(Way::Slides, 1.0, d, rng);
+    let mut first = space(Way::Slides, 1.0, None, d, rng);
     let (l, w) = (rng.range(8.0, 13.0), rng.range(1.2, 1.8));
     first.way = Way::Passage;
     first.name = "first hallway".to_string();
@@ -1269,7 +1292,14 @@ fn grow(want: usize, half: f64, low: f64, d: &Dials, rng: &mut Rng) -> Grown {
             z = cells[i].galleries[rng.below(cells[i].galleries.len())];
         }
         let shrink = 1.0 - 0.45 * (tried % 5) as f64 / 5.0;
-        let mut c = space(cells[i].way, shrink, d, rng);
+        // A few spaces in, the first park; and no more than the count of them.
+        let parks = cells.iter().filter(|c| c.name == "water park").count();
+        let most = d.get("park.count", 1.0 + (want / 32) as f64) as usize;
+        let must = if parks == 0 && most > 0 && cells.len() >= 3 { Some("water park") } else { None };
+        let mut c = space(cells[i].way, shrink, must, d, rng);
+        if c.name == "water park" && parks >= most {
+            continue;
+        }
         let small = min(c.h, cells[i].h) - 0.35;
         let wide = matches!(c.way, Way::Memory) || matches!(cells[i].way, Way::Memory);
         let w = if wide || rng.chance(0.6) { rng.range(1.1, 1.9) } else { rng.range(1.9, 3.6) };
@@ -1406,7 +1436,7 @@ fn ways_out(cells: &mut Vec<Cell>, half: f64, rng: &mut Rng) {
         can.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
         let mut done = false;
         for (_, at, n, z) in can {
-            let mut c = space(Way::Slides, 0.5, &Dials::read(&[], ""), rng);
+            let mut c = space(Way::Slides, 0.5, None, &Dials::read(crate::dials::WITHIN, ""), rng);
             c.way = Way::Out;
             c.name = "exit stair".to_string();
             c.form = Form { add: vec![slab(p2(0.0, 0.0), OUT.0, OUT.1, 0.0)], cut: Vec::new(), name: "stair" };
@@ -2034,205 +2064,79 @@ struct Told {
     high: f64,
     houses: usize,
     loose: usize,
+    eyes: Vec<(String, V3, V2)>,
+    parks: Vec<String>,
 }
 
-/// Slides from the galleries of a hall down to its floor.
-fn rides(m: &mut Model, paint: &mut Paints, me: usize, c: &Cell, open: &mut Vec<(V2, f64, f64)>, taken: &mut Vec<(V2, f64)>, d: &Dials, told: &mut Told, rng: &mut Rng) {
-    let far = max(max(-c.b[0], c.b[2]), max(-c.b[1], c.b[3])) + 1.0;
-    let mut claim = Claim::new(far, -2.0, c.h + 2.0, 1.0);
-    claim.exact = true;
-    let mut x = -far;
-    while x < far {
-        let mut y = -far;
-        while y < far {
-            let p = p2(x, y);
-            let v = c.inside(p);
-            if v < 0.75 {
-                claim.block(p3(x, y, -1.0), p3(x, y, c.h + 1.0), 90);
-            } else {
-                claim.block(p3(x, y, c.top(p) - 0.7), p3(x, y, c.h + 1.0), 90);
-                if v < RING + 0.6 {
-                    for g in c.galleries.iter() {
-                        claim.block(p3(x, y, g - 0.6), p3(x, y, g + 2.4), 90);
-                    }
-                }
-            }
-            y += 1.0;
-        }
-        x += 1.0;
+/// The edges of a tracing, put end to end.
+fn loops(edge: &Vec<(V2, V2)>) -> Vec<Vec<V2>> {
+    let key = |p: &V2| ((p.x * 200.0).round() as i64, (p.y * 200.0).round() as i64);
+    let mut from: std::collections::HashMap<(i64, i64), Vec<usize>> = std::collections::HashMap::new();
+    for (i, e) in edge.iter().enumerate() {
+        from.entry(key(&e.0)).or_default().push(i);
     }
-    for t in taken.iter() {
-        claim.block(p3(t.0.x - t.1, t.0.y - t.1, 0.0), p3(t.0.x + t.1, t.0.y + t.1, c.h), 90);
+    let mut used = vec![false; edge.len()];
+    let mut out = Vec::new();
+    for i in 0..edge.len() {
+        let mut at = i;
+        let mut line = Vec::new();
+        while !used[at] {
+            used[at] = true;
+            line.push(edge[at].0);
+            let Some(n) = from.get(&key(&edge[at].1)).and_then(|v| v.iter().find(|n| !used[**n])) else { break };
+            at = *n;
+        }
+        if line.len() > 7 {
+            out.push(line);
+        }
     }
-    use flume::Family::*;
-    let kinds = [Funnel, Loop, Raft, Tube, Boomerang, Bowl, Racer, Halfpipe, Snake, Tantrum, Tube2, Body, Coaster, Dropout, Lightline, Speed, Spiral, Zerog, Saucer, Constrictor, Wide, Capsule];
-    let mut had = vec![0usize; kinds.len()];
-    let strong = [Mat::Coral, Mat::Citrus, Mat::Aqua, Mat::Lime, Mat::Violet, Mat::Lagoon, Mat::RedPaint, Mat::Blossom];
-    let turn = rng.below(8);
-    let mut lk = slides::look(rng);
-    let field = |p: V2, z: f64| {
-        let v = c.inside(p);
-        if c.galleries.iter().any(|g| z > g - 1.6 && z < g + 2.6) { v - RING } else { v }
-    };
-    let deep = c.deep;
-    let land = |p: V2, r: f64| c.inside(p) > 1.3 + r && c.off_way(p) > 1.0;
-    let fine = m.lod;
-    m.lod = 1;
-    let mut masts = flume::Masts::new();
-    masts.reach = 6.0;
-    masts.slab = true;
-    let ground = |_: f64, _: f64| 0.0;
-    let mut list: Vec<flume::Ride> = Vec::new();
-    let mut tall: Vec<f64> = Vec::new();
-    let most = d.get("slide.most", slides::few(4 + (deep * deep / 26.0) as usize, 18) as f64) as usize;
-    let mut starts: Vec<(f64, V2, f64)> = Vec::new();
-    paint.plain(m, me);
-    let mut searched = 0;
-    for _ in 0..700 {
-        if list.len() >= most || searched > 170 {
-            break;
-        }
-        // A place on the edge of a gallery, the higher the better.
-        let high = c.galleries[slides::few((max(rng.unit(), rng.unit()) * c.galleries.len() as f64) as usize, c.galleries.len() - 1)];
-        if high < 4.0 {
-            continue;
-        }
-        let Some((w, n)) = rim(&c.form, c.b, rng) else { continue };
-        let edge = p2(w.x - n.x * RING, w.y - n.y * RING);
-        if abs(c.inside(edge) - RING) > 0.25 || starts.iter().any(|s| abs(s.0 - high) < 1.0 && dist2(s.1, edge) < 5.6) || open.iter().any(|o| abs(o.2 - high) < 1.0 && dist2(o.0, edge) < o.1 + 3.4) {
-            continue;
-        }
-        let into = angle(-n.y, -n.x);
-        let ahead = |a: f64| {
-            let mut u = 1.5;
-            while u < 16.0 {
-                if !claim.free(p3(edge.x + (2.7 + u) * cos(a), edge.y + (2.7 + u) * sin(a), high + 0.2 - u * 0.1), 1.5, 1) {
-                    break;
-                }
-                u += 1.0;
-            }
-            u
+    out
+}
+
+/// Fills a slide hall with a water park: the rules of it stand in `aqua`.
+fn rides(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, open: &mut Vec<(V2, f64, f64)>, taken: &mut Vec<(V2, f64)>, d: &Dials, told: &mut Told, rng: &mut Rng) {
+    let made = {
+        let c = &*c;
+        let site = aqua::Site {
+            inside: &|p| c.inside(p), top: &|p| c.top(p), b: c.b, h: c.h, deep: c.deep, ring: RING, galleries: c.galleries.clone(),
+            gates: c.gates.iter().filter(|g| g.z < 0.1).map(|g| (g.at, p2(-g.n.x, -g.n.y))).collect(),
+            rim: &|rng| rim(&c.form, c.b, rng),
+            around: &|k| loops(&trace(c.b, 1.0, &|p| c.inside(p) - k).edge),
+            taken: taken.clone(),
         };
-        let mut lean = (0.0, 0.0);
-        for _ in 0..9 {
-            let a = rng.range(-1.05, 1.05);
-            let u = ahead(into + a);
-            if u > lean.1 {
-                lean = (a, u);
-            }
-        }
-        if lean.1 < 7.0 {
-            continue;
-        }
-        let head = into + lean.0;
-        let p = p3(edge.x + 2.7 * cos(head), edge.y + 2.7 * sin(head), high + 0.22);
-        let mut can: Vec<(f64, usize)> = Vec::new();
-        for (q, f) in kinds.iter().enumerate() {
-            let y = flume::kindly(*f);
-            if high - 0.9 >= y.fall.0 * 0.85 && high - 0.9 <= y.fall.1 * if y.slope_top > 0.25 { 1.6 } else { 3.6 } {
-                let great = matches!(*f, Funnel | Loop | Boomerang | Bowl | Halfpipe | Tantrum | Dropout);
-                can.push((had[q] as f64 * 9.0 - if great { 2.0 } else { 0.0 } + rng.range(0.0, 7.0), q));
-            }
-        }
-        can.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
-        // Where it could come out.
-        let mut pads: Vec<(V2, f64)> = Vec::new();
-        for _ in 0..3000 {
-            if pads.len() >= 20 {
-                break;
-            }
-            let e = p2(rng.range(c.b[0], c.b[2]), rng.range(c.b[1], c.b[3]));
-            if !land(e, 2.4) {
-                continue;
-            }
-            let a = rng.range(0.0, TAU);
-            let on = |u: f64, o: f64, z: f64| p3(e.x + u * cos(a) - o * sin(a), e.y + u * sin(a) + o * cos(a), z);
-            if (0..=7).all(|i| claim.free(on(-1.9 * i as f64, 0.0, 1.3 + 0.05 * i as f64), 1.9, 1)) && (1..=5).all(|i| [-1.9, 0.0, 1.9].iter().all(|o| {
-                let q = on(1.8 * i as f64, *o, 1.0);
-                land(p2(q.x, q.y), 0.0) && claim.free(q, 0.9, 1)
-            })) {
-                pads.push((e, a));
-            }
-        }
-        for (_, q) in can.iter().take(3) {
-            searched += 1;
-            let dry = |q: V2| land(q, -0.6);
-            let who = 100 + list.len() as u16;
-            let ask = flume::Ask {
-                family: kinds[*q], from: p, head, ground: 0.0, room: 900.0, hold: 3.4, walls: Some((far, far)), aim: Some(c.mid), lanes: 0,
-                docks: Vec::new(), land: Some(&dry), pads: pads.clone(), field: Some(&field), deep, tight: true,
-            };
-            let (got, _) = flume::design(&ask, &claim, who, rng, 50);
-            let Some(r) = got else { continue };
-            list.push(r);
-            let near = flume::clearances(&list, &masts) < 0.60;
-            let r = list.pop().unwrap();
-            if near {
-                continue;
-            }
-            let k = strong[(turn + list.len()) % 8];
-            lk.shell = match rng.below(3) {
-                0 => vec![k, Mat::ShellWhite],
-                1 => vec![k, strong[(turn + list.len() + 3) % 8]],
-                _ => vec![k],
-            };
-            let mut held = None;
-            for _ in 0..4 {
-                let start = *rng;
-                let mut paper = Model::new();
-                paper.lod = 1;
-                let (mut some, mut kept) = (masts.clone(), claim.clone());
-                let w = flume::build(&mut paper, &r, &lk, &ground, &mut some, &mut kept, who, rng);
-                if w.unheld > 0 {
-                    continue;
-                }
-                some.size();
-                list.push(r.clone());
-                let g = flume::clearances(&list, &some);
-                list.pop();
-                if g >= 0.60 {
-                    held = Some(start);
-                    break;
-                }
-            }
-            let Some(mut same) = held else { continue };
-            flume::build(m, &r, &lk, &ground, &mut masts, &mut claim, who, &mut same);
-            let b = r.room();
-            claim.block(p3(b[0] - 1.0, b[1] - 1.0, 0.0), p3(b[2] + 1.0, b[3] + 1.0, 2.6), slides::LANDING);
-            masts.size();
-            for (j, q) in masts.list.iter().enumerate() {
-                if j >= tall.len() || q.top() > tall[j] + 0.05 {
-                    for t in [Some(q.at), q.twin].into_iter().flatten() {
-                        claim.pole(t, max(q.dia * 0.5 + 0.02, 0.36), q.top(), who);
-                    }
-                }
-            }
-            tall = masts.list.iter().map(|q| q.top()).collect();
-            starts.push((high, edge, r.gauge));
-            open.push((edge, (r.gauge * 0.5 + 0.9) / cos(lean.0), high));
-            told.long = max(told.long, r.long());
-            told.high = max(told.high, high);
-            for o in r.at.iter().filter(|o| o.z < 3.0) {
-                taken.push((p2(o.x, o.y), r.gauge * 0.5 + 1.6));
-            }
-            let (e, a) = (r.end(), r.out());
-            for u in 0..6 {
-                taken.push((p2(e.x + u as f64 * 1.3 * cos(a), e.y + u as f64 * 1.3 * sin(a)), r.gauge * 0.5 + 1.6));
-            }
-            had[*q] += 1;
-            list.push(r);
-            break;
-        }
+        let ask = |id: &str| if d.asked(id) { d.get(id, 0.0) } else { -1.0 };
+        let wish = aqua::Wish {
+            slides: ask("slide.most"), towers: ask("park.towers"), lagoons: ask("park.lagoons"), gardens: ask("park.gardens"), plays: ask("park.pools"), rides: ask("park.rides"),
+            rails: ask("park.rails"), walks: ask("park.walks"), hill: ask("park.hill"), thick: ask("park.thick"),
+        };
+        aqua::fill(&site, &wish, rng)
+    };
+    m.close();
+    m.frame = Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 };
+    for (e, tint) in aqua::set_down(m, &made, p3(c.at.x, c.at.y, c.z), c.c, c.s) {
+        paint.list.push((e, me, tint));
     }
-    for q in masts.list.iter() {
-        taken.push((q.at, q.dia + 0.6));
-        if let Some(t) = q.twin {
-            taken.push((t, q.dia + 0.6));
-        }
+    paint.plain(m, me);
+    m.frame = c.frame();
+    for q in made.checks.iter() {
+        m.check(q.0, q.1, q.2, q.3);
     }
-    masts.draw(m, &lk, &mut claim, 60, rng);
-    m.lod = fine;
-    told.rides += list.len();
+    for (at, power, tint) in made.lamps.iter() {
+        c.lamps.push(Lamp { at: *at, power: *power, tint: *tint, sort: 1, out: p2(0.0, 0.0) });
+    }
+    open.extend(made.open.iter().copied());
+    told.rides += made.slides;
+    told.long = max(told.long, made.long);
+    told.high = max(told.high, made.high);
+    told.loose += made.things;
+    let n = told.parks.len() + 1;
+    for (name, at, to) in made.eyes.iter() {
+        let (p, q) = (c.world(p2(at.x, at.y)), c.world(p2(to.x, to.y)));
+        told.eyes.push((format!("Park {n} {name}"), p3(p.x, p.y, c.z + at.z), q));
+    }
+    told.parks.push(format!(
+        "{}, {:.0} by {:.0} m and {:.0} m high, {} floors of galleries: {} slides of {} kinds, {:.0} m of them, {} run together, from up to {:.0} m; {} things of {} sorts; {:.0} m2 of water; {}",
+        c.name, c.b[2] - c.b[0], c.b[3] - c.b[1], c.h, c.galleries.len(), made.slides, made.kinds, made.metres, made.joined, made.high, made.things, made.sorts, made.water, made.said));
 }
 
 fn draw(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, homes: &Vec<Nested>, d: &Dials, told: &mut Told, rng: &mut Rng) {
@@ -2288,15 +2192,9 @@ fn draw(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, homes: &Vec<
     }
 
     // ---- slides, before anything else takes the floor -----------------
-    if c.way == Way::Slides && !c.galleries.is_empty() {
+    if c.way == Way::Slides {
         rides(m, paint, me, c, &mut open, &mut taken, d, told, rng);
         m.frame = was;
-        // Water stays away from where people land.
-        if let Some(f) = &mut c.basin {
-            for t in taken.iter() {
-                f.cut.push(Bit::Drop(t.0, t.1 + 0.5, 1.0, 0.0, 0.0));
-            }
-        }
     }
 
     // ---- floors -------------------------------------------------------
@@ -2308,6 +2206,8 @@ fn draw(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, homes: &Vec<
         let c = &*c;
         let land = |p: V2| if wet { min(c.inside(p), -c.pool(p)) } else { c.inside(p) };
         match c.way {
+            // The park has laid its own.
+            Way::Slides => {}
             Way::Stair => {
                 paint.el(m, Kind::Stair, "stair", me, c.skin.floor.1);
                 let w = b[3] - 0.0;
@@ -2715,7 +2615,9 @@ fn draw(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, homes: &Vec<
     }
 
     c.lamps.extend(hot);
-    furnish(m, paint, me, c, homes, green, &mut taken, d, told, rng);
+    if c.way != Way::Slides {
+        furnish(m, paint, me, c, homes, green, &mut taken, d, told, rng);
+    }
     m.frame = was;
     hang(m, paint, me, c, d, rng);
     m.close();
@@ -2955,7 +2857,7 @@ fn furnish(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, homes: &V
     }
     m.frame = was;
     // Trees where there is ground for them.
-    if green || c.way == Way::Garden || c.way == Way::Slides || c.way == Way::Grotto {
+    if green || c.way == Way::Garden || c.way == Way::Grotto {
         paint.plain(m, me);
         let sort = rng.below(3);
         let autumn = rng.chance(0.3);
@@ -3376,7 +3278,7 @@ pub fn build(m: &mut Model, floors: usize, size: f64, d: &Dials, rng: &mut Rng) 
         }
     }
     let mut paint = Paints { list: vec![(0, 0, W)] };
-    let mut told = Told { rides: 0, long: 0.0, high: 0.0, houses: 0, loose: 0 };
+    let mut told = Told { rides: 0, long: 0.0, high: 0.0, houses: 0, loose: 0, eyes: Vec::new(), parks: Vec::new() };
     let budget = 3_600_000 / cells.len().max(1);
     for i in 0..cells.len() {
         let mut one = Rng::new(rng.next());
@@ -3505,6 +3407,12 @@ pub fn build(m: &mut Model, floors: usize, size: f64, d: &Dials, rng: &mut Rng) 
     m.fact("Places", kinds.iter().map(|k| format!("{} {}", k.1, k.0)).collect::<Vec<String>>().join(", "));
     m.fact("Plans", plans.iter().map(|k| format!("{} {}", k.1, k.0)).collect::<Vec<String>>().join(", "));
     m.fact("Slides", format!("{} slides, the longest {:.0} m, from up to {:.0} m", told.rides, told.long, told.high));
+    for (i, p) in told.parks.iter().enumerate() {
+        m.fact(&format!("Park {}", i + 1), p.clone());
+    }
+    for (name, at, to) in told.eyes.iter() {
+        stand(m, name, *at, *to);
+    }
     m.fact("Ways out", format!("{outs} stairs to the street, and the door of the first hallway"));
     m.fact("In them", format!("{} houses and {} loose things", told.houses, told.loose));
     m.fact("Set by the rules", d.say());

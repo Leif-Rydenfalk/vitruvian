@@ -32,6 +32,7 @@ pub mod grammar;
 pub mod hall;
 pub mod harbour;
 pub mod lagoon;
+pub mod aqua;
 pub mod complex;
 pub mod within;
 pub mod dials;

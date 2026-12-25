@@ -183,3 +183,9 @@ Nobody tidies this file up. New words go at the end.
 > i dont care athat much about outside we need this in our internal huge begastructure genrator. huge dynamic organic structures what if your strating point is a hallway and you generate these cokmplex buildings every room you go too you have the best backrooms games in existence and you have my dreams realized. talk to the "dungeon" ai how to do this properly like this is amazing we need more control and stuff and it still lacks some variety they look like the same design. we need bigger and badder and cooler and all fetrues from your static thing but made into rules. they are all mostly circular must be abl to be any shape and size like try some crazy shit and try this from my dream
 
 > focus on interior and making interior looks so good
+
+> way too basic and you sohuld bea bvle to tell that. we need waaay more rides and slides. like the reference iamges and so miuhc more. all rules based and procedrual with billions of variations. continue workng on this and what happende to that detailed one we had before we sohuld take those ruels and just continue and extend them and add more and make it able to do this
+
+## 26 December 2026
+
+> so lets make reusable modular rules like making this into a dynamic any shape room and just adding that to the support liek its the literal same just more features to make that happen you dont and shouldnt create a compeltekyy new. just more stories and more stuf inside like pathways and a lot bigger in some directions to make it a true adventure to walk through.
