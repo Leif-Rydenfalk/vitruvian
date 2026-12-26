@@ -800,7 +800,7 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
     let xb = s.xb;
     let inside = |p: V2| min(s.inside(p.x, p.y) - 0.5, xb - 0.4 - p.x);
     let b = [-l2 - a, -a, xb, a];
-    let mut ground = [0.0; 2];
+    let mut ground: [f64; 2] = [0.0; 2];
     let mut y = b[1];
     while y < b[3] {
         let mut x = b[0];
@@ -945,7 +945,7 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
         // There are no galleries to start from, so there are towers.
         let free = -1.0;
         let wish = crate::aqua::Wish {
-            slides: free, towers: (limit(3.0 + 2.0 * size + rng.below(3) as f64, 3.0, 9.0) as f64).floor(), lagoons: free, gardens: free, plays: free, rides: free, rails: free, walks: free, decks: free, hill: free, thick: free,
+            slides: free, towers: limit(3.0 + 2.0 * size + rng.below(3) as f64, 3.0, 9.0).floor(), lagoons: free, gardens: free, plays: free, rides: free, rails: free, walks: free, decks: free, hill: free, thick: free,
         };
         crate::aqua::fill(&site, &wish, rng)
     };
