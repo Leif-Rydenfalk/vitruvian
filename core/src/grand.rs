@@ -827,7 +827,7 @@ fn grand(m: &mut Model, a: &At, t: &mut Taken, sort: usize, rng: &mut Rng) {
         if g.sort != 2 { for d in [-0.4, -1.7, -2.8] { let q = at_(d, 0.0); keep.push((p2(q.x, q.y), 1.0)); } }
         let line = sf::wire(&pts, 14);
         let deep = g.sort == 1;
-        sf::flume(m, &line, 0.62, hue, &|e| if deep { e > 1.0 } else if g.sort == 3 { true } else { e < 9.0 || (e / 8.0) as i64 % 3 == 2 }, &below, if deep { (false, true) } else { (true, false) });
+        sf::flume(m, &line, 0.62, hue, &|e| if deep { e > 1.0 } else if g.sort == 3 { true } else { e < 9.0 || (e / 8.0) as i64 % 3 == 2 }, &below, if deep { (true, false) } else { (false, true) });
         let mut t = String::new();
         for v in line.iter().step_by(4).chain(line.last()) { let q = m.world(p2(v.x, v.y)); t.push_str(&format!("{:.3},{:.3},{:.3};", q.x, q.y, v.z + m.frame.z)); }
         n_out += deep as usize;
@@ -841,7 +841,7 @@ fn grand(m: &mut Model, a: &At, t: &mut Taken, sort: usize, rng: &mut Rng) {
     let mut look = |m: &mut Model, n: &str, f: f64, r: f64, z: f64, to: V3| { let v = h.at(f, r, z); let (p, q) = (m.world(p2(v.x, v.y)), m.world(p2(to.x, to.y))); let z = v.z + m.frame.z; crate::complex::stand(m, n, p3(p.x, p.y, z), q); };
     let name = NAMES[sort];
     let far = h.at(mid, h.r(mid), 0.0);
-    for (sort, o, d) in &shown { let (b, u, z) = if *sort == 2 { (6.5, 3.0, under(norm(mid, h.wd), h.r(mid) * 0.5) + 1.7) } else { (3.6, 1.0, o.z + 1.6) }; let eye = p3(o.x - d.x * b - d.y * u, o.y - d.y * b + d.x * u, z); let (p, q) = (m.world(p2(eye.x, eye.y)), m.world(p2(o.x, o.y))); let z = eye.z + m.frame.z; crate::complex::stand(m, if *sort == 1 { "Way-down" } else { "Way-in" }, p3(p.x, p.y, z), q); }
+    for (sort, o, d) in &shown { let (b, u, z) = if *sort == 2 { (9.0, 0.6, 1.75) } else { (2.5, 0.7, o.z + 1.6) }; let eye = p3(o.x - d.x * b - d.y * u, o.y - d.y * b + d.x * u, z); let (p, q) = (m.world(p2(eye.x, eye.y)), m.world(p2(o.x, o.y))); let z = eye.z + m.frame.z; crate::complex::stand(m, if *sort == 1 { "Way-down" } else { "Way-in" }, p3(p.x, p.y, z), q); }
     look(m, &format!("Gallery of the {name}"), if left || sort == 2 { u1 * 0.8 } else { u0 * 0.8 }, q2(0.0) + 0.16, z2 + 1.75, h.at(mid, h.r(mid) * 0.4, 0.0));
     look(m, &format!("Pit of the {name}"), 0.05, pit(0.0) + 1.4, 1.65, far);
     look(m, &format!("Terrace of the {name}"), wv - 0.25, h.r(wv) - 1.3, zn + 1.75, h.at(ge * 0.6, h.r(0.3) * 0.8, 0.0));
