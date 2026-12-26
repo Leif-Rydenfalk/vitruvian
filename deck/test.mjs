@@ -1,6 +1,6 @@
 // node deck/test.mjs: every form and every trade is drawn from many seeds and measured. Nothing is compared with a stored picture
 import assert from 'node:assert/strict';
-import { ship, fabric, LINES, area, SKELETONS, FITS, BOOKS, merge, dice } from './index.js';
+import { ship, fabric, LINES, area, SKELETONS, FITS, BOOKS, merge, dice, box } from './index.js';
 const broken = []; let plans = 0, rooms = 0, faults = 0, broke = 0, lost = 0, walls = 0, lines = 0, fed = 0, cut = 0; const shapes = new Set(), t0 = Date.now(), SEEDS = Number(process.argv[2]) || 1;
 // how a plan is built: every side has a wall, every line has real points, and a need is fed exactly when a way of shared walls leads to a source
 function built(s, name) {
@@ -34,3 +34,8 @@ assert.equal(shapes.size, plans, 'no two plans are alike');
 for (const f in SKELETONS) assert(Object.values(FITS).flat().includes(f), f + ' is used by a trade');
 { const m = merge({ halo: 1, lance: 1 }, dice(5), 0); for (const k in m) { const a = BOOKS.halo[k], b = BOOKS.lance[k]; assert(m[k] >= Math.min(a, b) - 1e-9 && m[k] <= Math.max(a, b) + 1e-9, k + ' meets in between'); } }
 console.log(`${plans} plans, all different, ${rooms} parts, ${faults} faults, ${broke} broken tries, ${lost} loose parts dropped, ${walls} walls, ${lines} lines, ${fed} needs fed, ${cut} with no way to a source, ${Date.now() - t0} ms`);
+
+// the largest piece of hull need not be where the crew is: a villa with a big empty hull adrift beside it. The empty one goes, nothing else
+{ const { villa } = SKELETONS; SKELETONS.adrift = (Y, c) => { villa(Y, c); const x = Math.max(...Y.S.map(q => q.x + q.r)) + 60; Y.mass(box(x + 150, 0, 150, 26, 0, 4)); Y.nose = x + 300; Y.noProw = 1; };
+  for (const seed of [1, 2, 3]) { const s = ship({ seed, trade: 'war', form: 'adrift' }), x = s.cells.map(c => c.p[0]); assert(s.facts.adrift > 0.5, 'the hull adrift is the larger part'); assert.deepEqual(s.faults, []); assert.deepEqual(s.facts.lost.filter(k => k !== 'box'), []); assert(Math.max(...x) < 120, 'nothing is left of the empty hull'); assert(s.cells.some(c => c.kind === 'commons') && s.cells.some(c => c.kind === 'jet') && s.cells.some(c => c.kind === 'drive'), 'people, jets and engines are aboard'); }
+  delete SKELETONS.adrift; }
