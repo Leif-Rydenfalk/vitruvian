@@ -2169,6 +2169,11 @@ fn loops(edge: &Vec<(V2, V2)>) -> Vec<Vec<V2>> {
     out
 }
 
+/// The lines along which `f` is nought within a box, each a ring of points.
+pub fn rings(b: [f64; 4], f: &dyn Fn(V2) -> f64) -> Vec<Vec<V2>> {
+    loops(&trace(b, 1.0, f).edge)
+}
+
 /// Fills a slide hall with a water park: the rules of it stand in `aqua`.
 fn rides(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, open: &mut Vec<(V2, f64, f64)>, taken: &mut Vec<(V2, f64)>, d: &Dials, told: &mut Told, rng: &mut Rng) {
     let made = {

@@ -1,16 +1,21 @@
 # name | hash | share of distance | slope | turn in degrees | room to stand in
+w1|kind=water-park&seed=1|lookout
+w2|kind=water-park&seed=1|0|0|0|fact:Slide deck
+w3|kind=water-park&seed=2|lookout
+w4|kind=water-park-wild&seed=1|lookout
+h1|kind=water-hall&seed=1|0|0|0|fact:Slide deck
+i1|kind=water-hall&seed=1|0|0|0|fact:Beach
+j1|kind=water-hall&seed=1|0|0|0|fact:Shore
+h2|kind=water-hall&seed=2|0|0|0|fact:Slide deck
+i2|kind=water-hall&seed=2|0|0|0|fact:Beach
+j2|kind=water-hall&seed=2|0|0|0|fact:Shore
+h3|kind=water-hall&seed=3|0|0|0|fact:Slide deck
+i3|kind=water-hall&seed=3|0|0|0|fact:Beach
+j3|kind=water-hall&seed=3|0|0|0|fact:Shore
 a01|kind=within&seed=1|0|0|0|fact:Place 1
 a02|kind=within&seed=2|0|0|0|fact:Place 1
 a03|kind=within&seed=3|0|0|0|fact:Place 1
 a04|kind=within&seed=4|0|0|0|fact:Place 1
-a05|kind=within&seed=5|0|0|0|fact:Place 1
-a06|kind=within&seed=6|0|0|0|fact:Place 1
-a07|kind=within&seed=7|0|0|0|fact:Place 1
-a08|kind=within&seed=8|0|0|0|fact:Place 1
-a09|kind=within&seed=9|0|0|0|fact:Place 1
-a10|kind=within&seed=10|0|0|0|fact:Place 1
-a11|kind=within&seed=11|0|0|0|fact:Place 1
-a12|kind=within&seed=12|0|0|0|fact:Place 1
 s5|kind=within&seed=5|0|0|0|fact:The first hallway
 x34|kind=within&seed=1|0|0|0|fact:In the slideway
 x36|kind=within&seed=2|0|0|0|fact:In the slideway
