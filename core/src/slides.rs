@@ -393,12 +393,14 @@ pub struct Claim {
     balls: Vec<(V3, f64, u16)>,
     poles: Vec<(V2, f64, f64, u16)>,
     map: Vec<Vec<u32>>,
+    /// The balls and the poles by every square of the plan that they touch,
+    /// so that a question about one place looks at that place only.
+    near: Vec<Vec<u32>>,
+    stand: Vec<Vec<u32>>,
     /// Masts may stand in the shallow pool that slides keep out of.
     pub wade: bool,
     /// A slide that joins another may cross the floor kept for its landing.
     pub dock: std::cell::Cell<bool>,
-    /// The thickest ball in it, so that the search looks far enough.
-    fat: f64,
 }
 
 /// The owner of the air kept free over a pool.
@@ -418,7 +420,7 @@ impl Claim {
     pub fn new(half: f64, low: f64, high: f64, step: f64) -> Claim {
         let n = max(4.0, (2.0 * half / step).floor() + 2.0) as usize;
         let nz = max(3.0, ((high - low) / step).floor() + 2.0) as usize;
-        Claim { x0: -half, y0: -half, z0: low, step, nx: n, ny: n, nz, own: vec![0; n * n * nz], exact: false, balls: Vec::new(), poles: Vec::new(), map: vec![Vec::new(); 64 * 64], wade: false, dock: std::cell::Cell::new(false), fat: 0.0 }
+        Claim { x0: -half, y0: -half, z0: low, step, nx: n, ny: n, nz, own: vec![0; n * n * nz], exact: false, balls: Vec::new(), poles: Vec::new(), map: vec![Vec::new(); 64 * 64], near: vec![Vec::new(); 64 * 64], stand: vec![Vec::new(); 64 * 64], wade: false, dock: std::cell::Cell::new(false) }
     }
     /// Which of the 64 by 64 squares of the plan a point lies in.
     fn square(&self, v: f64, from: f64) -> usize {
@@ -432,8 +434,12 @@ impl Claim {
         }
         let k = self.square(p.y, self.y0) * 64 + self.square(p.x, self.x0);
         self.map[k].push(self.balls.len() as u32);
+        for j in self.square(p.y - r, self.y0)..=self.square(p.y + r, self.y0) {
+            for i in self.square(p.x - r, self.x0)..=self.square(p.x + r, self.x0) {
+                self.near[j * 64 + i].push(self.balls.len() as u32);
+            }
+        }
         self.balls.push((p, r, who));
-        self.fat = max(self.fat, r);
     }
     /// Whose pipe is right above or right below this point, if any.
     pub fn passing(&self, p: V3, who: u16) -> Option<u16> {
@@ -451,19 +457,24 @@ impl Claim {
     }
     /// Takes the room of a mast.
     pub fn pole(&mut self, at: V2, r: f64, top: f64, who: u16) {
+        for j in self.square(at.y - r, self.y0)..=self.square(at.y + r, self.y0) {
+            for i in self.square(at.x - r, self.x0)..=self.square(at.x + r, self.x0) {
+                self.stand[j * 64 + i].push(self.poles.len() as u32);
+            }
+        }
         self.poles.push((at, r, top, who));
     }
     /// True if no pipe and no mast of another owner comes within `r`.
     pub fn apart(&self, p: V3, r: f64, who: u16) -> bool {
-        for (at, thick, top, w) in self.poles.iter() {
-            if *w != who && p.z < top + 0.2 && dist2(*at, p2(p.x, p.y)) < r + thick {
-                return false;
-            }
-        }
-        let far = r + self.fat;
-        for j in self.square(p.y - far, self.y0)..=self.square(p.y + far, self.y0) {
-            for i in self.square(p.x - far, self.x0)..=self.square(p.x + far, self.x0) {
-                for n in self.map[j * 64 + i].iter() {
+        for j in self.square(p.y - r, self.y0)..=self.square(p.y + r, self.y0) {
+            for i in self.square(p.x - r, self.x0)..=self.square(p.x + r, self.x0) {
+                for n in self.stand[j * 64 + i].iter() {
+                    let (at, thick, top, w) = self.poles[*n as usize];
+                    if w != who && p.z < top + 0.2 && dist2(at, p2(p.x, p.y)) < r + thick {
+                        return false;
+                    }
+                }
+                for n in self.near[j * 64 + i].iter() {
                     let (q, thick, w) = self.balls[*n as usize];
                     if w != who && len(sub(p, q)) < r + thick {
                         return false;
