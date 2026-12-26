@@ -1115,6 +1115,10 @@ pub fn state(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
     let mut best = (1.0e9, 1usize);
     for s in 0..4 {
         let long = if s % 2 == 0 { rw } else { rd };
+        // A hall and a gallery are looked down from end to end.
+        if sort >= 4 && long > min(rw, rd) + 0.01 {
+            continue;
+        }
         let c = [p2((g.r[0] + g.r[2]) / 2.0, g.r[1]), p2(g.r[2], (g.r[1] + g.r[3]) / 2.0), p2((g.r[0] + g.r[2]) / 2.0, g.r[3]), p2(g.r[0], (g.r[1] + g.r[3]) / 2.0)][s];
         let mut score = long * 0.3 + if g.air[s] { 5.0 } else { 0.0 };
         for (p, w) in g.doors.iter().filter(|d| on(d.0, s)) {
@@ -1125,7 +1129,10 @@ pub fn state(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
             best = (score, s);
         }
     }
-    if best.0 > 19.0 {
+    // Without a quiet wall there is no hearth. A hall is furnished all the
+    // same; the other rooms are built round theirs.
+    let quiet = best.0 <= 19.0;
+    if !quiet && sort < 4 {
         return false;
     }
     let q = ((best.1 + 3) % 4) as u8;
@@ -1133,9 +1140,11 @@ pub fn state(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
     let a = axes(g, q, o);
     // Piers that stand where people would sit leave no room for a circle.
     let (lx, ly, lr) = lounge_at(&a);
-    if sort % 3 == 1 && !narrow && a.posts.iter().any(|p| dist2(*p, p2(lx, ly)) < lr + 0.6) {
+    let crowded = a.posts.iter().any(|p| dist2(*p, p2(lx, ly)) < lr + 0.6);
+    if sort == 1 && crowded {
         return false;
     }
+    let round = quiet && !narrow && !crowded;
     let was = (m.frame, m.tint);
     m.seat(o.x, o.y, g.z, q);
     m.tint = 0;
@@ -1157,15 +1166,19 @@ pub fn state(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
         }
         2 => bed_of_state(m, &a, &s),
         5 => {
-            hearth(m, &a, &s, &end, c, false, rng);
+            if quiet {
+                hearth(m, &a, &s, &end, c, false, rng);
+            }
             benches(m, &a, &s);
         }
         4 => {
-            hearth(m, &a, &s, &end, c, false, rng);
-            if !narrow {
+            if quiet {
+                hearth(m, &a, &s, &end, c, false, rng);
+            }
+            if round {
                 lounge(m, &a, &s, rng);
             }
-            long_tables(m, &a, &s, if narrow { a.l - 2.4 } else { lx - lr - 1.0 }, rng);
+            long_tables(m, &a, &s, if round { lx - lr - 1.0 } else { a.l - 2.4 }, rng);
         }
         _ => {
             hearth(m, &a, &s, &end, c, true, rng);

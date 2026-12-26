@@ -1,9 +1,10 @@
 // node scripts/shots.mjs <site url> <list> <out> : one picture for each line of a list.
+// With <part> <parts> only every so many-th line is taken, to share the work.
 // A line is: name | hash of the design | share of the usual distance | slope | turn in degrees
 import { chromium } from 'playwright'
 import fs from 'node:fs'
-const [url, list, out] = process.argv.slice(2)
-const jobs = fs.readFileSync(list, 'utf8').split('\n').filter(l => l.trim() && !l.startsWith('#')).map(l => l.split('|').map(s => s.trim()))
+const [url, list, out, part = '0', parts = '1'] = process.argv.slice(2)
+const jobs = fs.readFileSync(list, 'utf8').split('\n').filter(l => l.trim() && !l.startsWith('#')).map(l => l.split('|').map(s => s.trim())).filter((_, i) => i % +parts === +part)
 fs.mkdirSync(out, { recursive: true })
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 const said = []

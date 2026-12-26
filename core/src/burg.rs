@@ -5218,9 +5218,11 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, 
         worst = max(worst, dist2(q, c));
     }
     let tall = great(k);
-    if tall || worst < 0.08 && !k.shaft && (!k.tall && k.aisle < 0.01 || k.name == "great hall" || k.name == "long gallery") && k.era < 5 && look != Look::Modern {
+    // A hall may stand a little askew and is dressed that much further in.
+    let hall = !tall && (k.name == "great hall" || k.name == "long gallery");
+    if tall || worst < if hall { 0.16 } else { 0.08 } && !k.shaft && (!k.tall && k.aisle < 0.01 || k.name == "great hall" || k.name == "long gallery") && k.era < 5 && look != Look::Modern {
         // The piers and windows of a tall room keep to the lines of its plan.
-        let e = if tall { [REVEAL; 4] } else { faces };
+        let e = if tall { [REVEAL; 4] } else if worst > 0.08 { faces.map(|f| f + worst) } else { faces };
         let mut air = [false; 4];
         for (s, a) in air.iter_mut().enumerate() {
             *a = across(&p.cells, i, s, hh) == NONE;
