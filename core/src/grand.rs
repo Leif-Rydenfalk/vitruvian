@@ -248,18 +248,24 @@ fn portal(m: &mut Model, h: &Hall, w: &Way, s: Skin, f: f64, l: f64, v0: f64, v1
         return Gate { sort, f, o, d };
     }
     let (hw, up) = (min(l / 2.0 - 0.22, 1.2), min(t / 2.0 - 0.25, 1.5));
-    let line = opening(m, s, w.wall, w.face, c, half, &arch(hw, up, t / 2.0 - 0.04, 2.2), 1.6, if w.rock { 6 } else { 2 });
+    let line = opening(m, s, w.wall, w.face, c, half, &arch(hw, up, t / 2.0 - 0.04, 2.2), if sort == 1 { 2.6 } else { 1.6 }, if w.rock { 6 } else { 2 });
     moulding(m, w.trim, s, &line, c, 0.1, 0.06);
     for i in 0..line.len() - 1 { let q = |i: usize, g: f64, o: f64| { let v = line[i]; s(c.x + (v.x - c.x) * g, c.y + (v.y - c.y) * g, o) }; m.quad(w.glow, q(i, 0.985, -0.25), q(i + 1, 0.985, -0.25), q(i + 1, 0.955, -0.31), q(i, 0.955, -0.31)); }
     let o = s(c.x, v0 + 0.05, 0.0);
     let e = p2(-d.y, d.x);
     let at_ = |u: f64, q: f64, z: f64| p3(o.x + e.x * u + d.x * q, o.y + e.y * u + d.y * q, o.z + z);
-    m.quad(w.deck, at_(-1.5, -1.0, -0.006), at_(1.5, -1.0, -0.006), at_(1.5, 1.6, -0.006), at_(-1.5, 1.6, -0.006));
-    m.quad(w.deck, at_(1.5, -1.0, -0.006), at_(-1.5, -1.0, -0.006), at_(-1.5, 1.6, -0.006), at_(1.5, 1.6, -0.006));
+    // The floor stops where the slide sinks through it, with a kerb round the gap.
+    let back = if sort == 1 { 2.5 } else { 1.5 };
+    let mut slab = |u0: f64, u1: f64, d0: f64, d1: f64| { m.quad(w.deck, at_(u0, d0, -0.006), at_(u1, d0, -0.006), at_(u1, d1, -0.006), at_(u0, d1, -0.006)); m.quad(w.deck, at_(u1, d0, -0.006), at_(u0, d0, -0.006), at_(u0, d1, -0.006), at_(u1, d1, -0.006)); };
+    if sort == 1 {
+        slab(-1.5, 1.5, -1.0, 0.5);
+        for e in [-1.0, 1.0] { slab(min(e * 0.8, e * 1.5), max(e * 0.8, e * 1.5), 0.5, back + 0.1); }
+        for (p, q) in [((-0.8, 0.5), (0.8, 0.5)), ((0.8, 0.5), (0.8, back)), ((-0.8, 0.5), (-0.8, back))] { m.bar(w.trim, at_(p.0, p.1, 0.0), at_(q.0, q.1, 0.0), 0.05, 0.03); for (x, y) in [(p, q), (q, p)] { m.quad(w.yard.under, at_(x.0, x.1, 0.0), at_(y.0, y.1, 0.0), at_(y.0, y.1, -0.9), at_(x.0, x.1, -0.9)); } }
+        for e in [1.0, -1.0] { m.quad(w.yard.under, at_(-0.8 * e, 0.5, -0.9), at_(0.8 * e, 0.5, -0.9), at_(0.8 * e, back, -0.9), at_(-0.8 * e, back, -0.9)); }
+    } else { slab(-1.5, 1.5, -1.0, 1.6); }
     // The back of it, with the tube going through.
-    let back = 1.5;
-    let mid = if sort == 1 { 0.62 - 0.12 } else { 0.62 + 0.24 };
-    for (q, g, k) in [(0.68, 0.74, w.glow), (0.74, 3.0, w.wall)] { ringed(m, k, at_(0.0, back, mid), d, q, g); }
+    let mid = if sort == 1 { 0.62 - 0.4 } else { 0.62 + 0.24 };
+    for (q, g, k) in [(0.635, 0.74, w.glow), (0.74, 3.0, w.wall)] { ringed(m, k, at_(0.0, back, mid), d, q, g); }
     Gate { sort, f, o, d }
 }
 /// A flat ring that stands upright, seen from both sides.

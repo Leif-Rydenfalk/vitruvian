@@ -872,7 +872,7 @@ pub fn flume(m: &mut Model, line: &[V3], r: f64, hue: Mat, shut: &dyn Fn(f64) ->
     let mut along = vec![0.0; n];
     for i in 1..n { along[i] = along[i - 1] + dist3(line[i], line[i - 1]); }
     let long = along[n - 1];
-    let mut lid: Vec<f64> = along.iter().map(|s| if (*s > 4.5 || *s > 2.6 && !open.1) && *s < long - 4.0 && shut(*s) || !open.0 && *s < 2.0 || !open.1 && *s > long - 2.0 { 1.0 } else { 0.0 }).collect();
+    let mut lid: Vec<f64> = along.iter().map(|s| if (*s > 4.5 || *s > 1.9 && !open.1) && *s < long - 4.0 && shut(*s) || !open.0 && *s < 2.0 || !open.1 && *s > long - 2.0 { 1.0 } else { 0.0 }).collect();
     for i in 1..n { lid[i] = max(lid[i], lid[i - 1] - (along[i] - along[i - 1]) / 1.6); }
     for i in (0..n - 1).rev() { lid[i] = max(lid[i], lid[i + 1] - (along[i + 1] - along[i]) / 1.6); }
     let ease = |t: f64| { let t = limit(t, 0.0, 1.0); t * t * (3.0 - 2.0 * t) };
