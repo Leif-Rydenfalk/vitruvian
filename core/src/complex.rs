@@ -1608,8 +1608,12 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
     // Bridges, high up, from one side of a hall to the other.
     for i in 0..pl.holes.len() {
         let (b, t, c) = (pl.holes[i].b, pl.holes[i].t, pl.holes[i].shape.at);
+        // Parks on top of each other are all halls for slides: their bridges
+        // are fewer, and high enough for a slide to end under them.
+        let park = pl.holes[i].under.is_some() || pl.holes[i].mouth.is_some();
+        let often = if park && !d.asked("hall.bridges") { often * 0.5 } else { often };
         for k in b + 1..=t {
-            if k == t && pl.holes[i].mouth.is_some() || pl.levels[k].z - pl.levels[b].z < 7.0 || !rng.chance(if k == t { min(often * 2.0, 1.0) } else { often }) {
+            if k == t && pl.holes[i].mouth.is_some() || pl.levels[k].z - pl.levels[b].z < if park { 12.0 } else { 7.0 } || !rng.chance(if k == t { min(often * 2.0, 1.0) } else { often }) {
                 continue;
             }
             let a = rng.range(0.0, PI);
@@ -1622,7 +1626,7 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
             };
             // Across the great hall a bridge keeps to one side, so that the
             // slides have the middle.
-            let bend = if i == 0 { rng.range(1.1, 1.8) * if rng.chance(0.5) { 1.0 } else { -1.0 } } else { rng.range(-0.5, 0.5) };
+            let bend = if i == 0 || park { rng.range(1.1, 1.8) * if rng.chance(0.5) { 1.0 } else { -1.0 } } else { rng.range(-0.5, 0.5) };
             let (r0, r1) = (reach(a), reach(a + PI + bend));
             if r0 + r1 < 11.0 || r0 < 2.5 || r1 < 2.5 {
                 continue;
