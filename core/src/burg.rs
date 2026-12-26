@@ -1746,10 +1746,11 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
     // A stair of stone is a space people stand in, and the way out of an
     // upper room is measured through its door into that space, not through
     // the air. Without this the escape route stops dead at the first floor.
-    // A turret that would stand inside a room is not built where it was
+    // A turret that would stand inside a room, or whose roof would come up
+    // through the floor of one above it, is not built where it was
     // meant to be: its rooms get another one below, where there is a place.
     flights.retain(|f| f.sort != 0 || !cells.iter().any(|c| {
-        c.level < f.to + 2.0 && c.level + c.clear > f.from && inside(&c.c.to_vec(), f.at) > -(f.r - 0.15)
+        c.level + c.clear > f.from && inside(&c.c.to_vec(), f.at) > -(f.r - 0.15)
     }));
     for f in flights.iter() {
         turret_rooms(&mut cells, f, &wards, low, hh);
@@ -2789,7 +2790,7 @@ fn new_turret(cells: &Vec<Cell>, i: usize, flights: &Vec<Flight>, towers: &Vec<T
             // Its levels are the levels of the room and of the ward.
             let n = max(0.0, ceil((k.level - w.level - 0.35) / hh));
             let (from, to) = (k.level - n * hh, max(k.level, w.level + 0.35));
-            let taken = cells.iter().enumerate().any(|(j, c)| j != i && c.level < to + 2.0 && c.level + c.clear > from && inside(&c.c.to_vec(), at) > -(r - 0.1))
+            let taken = cells.iter().enumerate().any(|(j, c)| j != i && c.level + c.clear > from && inside(&c.c.to_vec(), at) > -(r - 0.1))
                 || towers.iter().enumerate().any(|(j, t)| j != k.part && t.top > w.level && dist2(t.at, at) < t.r + r)
                 || flights.iter().any(|f| f.sort == 0 && dist2(f.at, at) < f.r + r + 0.6);
             if !taken {
