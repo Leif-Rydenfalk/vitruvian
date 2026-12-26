@@ -24,7 +24,7 @@ const simple = p => p.length >= 6 && p.length % 2 === 0 && p.every(Number.isFini
 const JOINED = ['villa+whale', 'lance+carrier', 'freighter+tug', 'whale+manta', 'twins+ell', 'cluster+wheel', 'star+cluster', 'manta+lance'];     // two skeletons on one keel
 for (const [trade, form] of [...Object.entries(FITS).flatMap(([t, L]) => [...new Set(L)].map(f => [t, f])), ...JOINED.map(f => ['home', f])]) for (let seed = 1; seed <= SEEDS; seed++) {
   const s = ship({ seed, trade, form }), name = `${trade} ${form} ${seed}`;
-  assert(s.cells.length > 2, name + ': has parts'); passable(s, name);
+  assert(s.cells.length > 2, name + ': has parts'); passable(s, name); assert.deepEqual(s.facts.lost.filter(k => k !== 'box'), [], name + ': every gun, jet and engine holds on to the ship');
   for (const c of s.cells) { assert(simple(c.p), name + ': ' + c.kind + ' has a clean outline'); assert(Math.abs(area(c.p)) > 0.05, name + ': ' + c.kind + ' has a floor'); }
   assert.deepEqual(ship({ seed, trade, form }).cells, s.cells, name + ': the same seed gives the same plan');
   plans++; rooms += s.cells.length; faults += s.faults.length; if (s.faults.length) broken.push(name + ': ' + s.faults.join(', ')); broke += s.facts.broke; lost += s.facts.lost.length; if (seed === 1) built(s, name); shapes.add(JSON.stringify(s.cells.map(c => c.p.map(v => Math.round(v)))));

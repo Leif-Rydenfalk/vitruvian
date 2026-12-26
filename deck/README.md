@@ -23,5 +23,5 @@ People reach every room they live and work in without walking through a reactor 
 outlines. Two limits are known:
 
 - **Stores that fill gaps** (`hold`, `air`) may lie behind a reactor or a magazine: 26 of 7,439 rooms in 87 plans.
-- **Dropped parts.** What holds on to nothing is left out and listed by kind in `facts.lost`. A lost room is a fault. A lost gun, missile
-  or jet is not, so a ship can carry a little less than its trade asks for: 35 parts in 70 plans, most of them plates and jets.
+- **Dropped parts.** What holds on to nothing is left out and listed by kind in `facts.lost`. The test allows only a loose crate there:
+  a mount is set only where the hull carries it, and is moved if it would cut a prong off. A ship too narrow for a mount goes without.
