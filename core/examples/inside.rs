@@ -73,6 +73,34 @@ fn main() {
             }
             let mix = |p: [f64; 2], q: [f64; 2], t: f64| [p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])];
             let size = |p: [f64; 2], q: [f64; 2]| ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2)).sqrt();
+            if to == from + 1 && a.get(4).map_or(false, |n| n.split('/').any(|n| n == s.name)) && s.area > 30.0 {
+                println!("room {} of {:.0} m2, storey {}, floor {:.2}, {:.2} m high, corners {:?}", s.name, s.area, s.storey, s.level, s.height, c.iter().map(|c| format!("{:.1} {:.1}", c[0], c[1])).collect::<Vec<_>>());
+                for (u, v) in [(0.15, 0.25), (0.15, 0.75), (0.5, 0.25), (0.5, 0.75), (0.85, 0.25), (0.85, 0.75)] {
+                    let q = mix(mix(c[0], c[1], u), mix(c[3], c[2], u), v);
+                    let mut hits: Vec<(f64, String)> = Vec::new();
+                    for el in m.elems.iter().filter(|e| e.kind != Kind::Furniture) {
+                        for r in &el.ranges {
+                            let b = &m.bufs[r.mat].pos;
+                            for w in (r.start..r.start + r.count).step_by(3) {
+                                let at = |i: usize| [b[(w + i) * 3] as f64, b[(w + i) * 3 + 1] as f64, b[(w + i) * 3 + 2] as f64];
+                                let t = [at(0), at(1), at(2)];
+                                let e = |p: [f64; 3], r: [f64; 3]| (r[0] - p[0]) * (q[1] - p[1]) - (r[1] - p[1]) * (q[0] - p[0]);
+                                let (x, y, z) = (e(t[1], t[2]), e(t[2], t[0]), e(t[0], t[1]));
+                                let sum = x + y + z;
+                                if sum.abs() < 1e-9 || x * sum < 0.0 || y * sum < 0.0 || z * sum < 0.0 {
+                                    continue;
+                                }
+                                let h = (x * t[0][2] + y * t[1][2] + z * t[2][2]) / sum - s.level;
+                                if h > -1.2 && h < s.height + 1.0 {
+                                    hits.push((h, format!("{:?} {} of storey {}", el.kind, el.name, el.storey)));
+                                }
+                            }
+                        }
+                    }
+                    hits.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap());
+                    println!("  down at {u} {v}: {}", hits.iter().map(|h| format!("{:.2} {}", h.0, h.1)).collect::<Vec<_>>().join(", "));
+                }
+            }
             // Across the short way, at five places along the long one.
             let (p, q, r, t) = if size(c[0], c[1]) > size(c[1], c[2]) { (c[0], c[1], c[3], c[2]) } else { (c[1], c[2], c[0], c[3]) };
             let mut said: BTreeMap<usize, (usize, f64, f64)> = BTreeMap::new();

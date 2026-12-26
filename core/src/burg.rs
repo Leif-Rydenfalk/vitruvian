@@ -4580,7 +4580,9 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
             for i in 0..bays + 1 {
                 let u = l.l * i as f64 / bays as f64;
                 let u = limit(u, t / 2.0, l.l - t / 2.0);
-                m.block(dress, &l, u - t / 2.0, u + t / 2.0, -t / 2.0, t / 2.0, k.level, k.level + head);
+                // A little prouder than the wall over it, so that no two faces lie in one place.
+                let half = t / 2.0 + 0.03;
+                m.block(dress, &l, u - half, u + half, -half, half, k.level, k.level + head);
                 // A moulded base and a cap, so the pier reads as built stone.
                 m.block(dress, &l, u - t * 0.72, u + t * 0.72, -t * 0.72, t * 0.72, k.level, k.level + 0.3);
                 m.block(dress, &l, u - t * 0.72, u + t * 0.72, -t * 0.72, t * 0.72, k.level + head - 0.3, k.level + head);
@@ -4602,7 +4604,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
             // One wall with all its arches. Drawn once for every arch, each
             // copy closed the openings of the others.
             if let Some(o) = arches.first() {
-                m.wall(Kind::Beam, wall, a, b, k.level, o.head + 0.9, t - 0.06, &arches);
+                m.wall(Kind::Beam, wall, a, b, k.level, o.head + 0.9, t, &arches);
             }
         }
     }
