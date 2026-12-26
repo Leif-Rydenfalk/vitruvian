@@ -1478,8 +1478,9 @@ pub struct Ask<'a> {
     pub docks: Vec<weave::Dock>,
     /// Whether the landing may stand on a place, if somebody minds.
     pub land: Option<&'a dyn Fn(V2) -> bool>,
-    /// Places on the floor where it may come out, and which way.
-    pub pads: Vec<(V2, f64)>,
+    /// Places on the floor where it may come out, which way, and how many
+    /// metres it comes in straight.
+    pub pads: Vec<(V2, f64, f64)>,
     /// How far a point lies inside the hall at a height, and how far in its
     /// middle is.
     pub field: Option<&'a dyn Fn(V2, f64) -> f64>,

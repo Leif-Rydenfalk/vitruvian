@@ -2646,8 +2646,8 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
         let most = if through { set.get("slide.through", 3.0) as usize } else if set.asked("slide.most") { set.get("slide.most", 0.0) as usize } else { set.get("slide.most", slides::few(4 + (deep * deep / 34.0) as usize, 20) as f64); slides::few(4 + (deep * deep / 34.0) as usize, 20) };
         // Where a slide could come out: a straight run in, and floor before it.
         let places = |claim: &Claim, rng: &mut Rng| {
-            let mut v: Vec<(V2, f64)> = Vec::new();
-            for _ in 0..6000 {
+            let mut v: Vec<(V2, f64, f64)> = Vec::new();
+            for t in 0..6000 {
                 if v.len() >= 24 {
                     break;
                 }
@@ -2657,12 +2657,13 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
                 }
                 let a = rng.range(0.0, TAU);
                 let on = |d: f64, o: f64, z: f64| p3(e.x + d * cos(a) - o * sin(a), e.y + d * sin(a) + o * cos(a), base + z);
-                let back = (0..=7).all(|i| claim.free(on(-1.9 * i as f64, 0.0, 1.3 + 0.05 * i as f64), 1.9, 1));
+                let run_in = [13.0, 10.0, 7.5][t % 3];
+                let back = (0..=ceil(run_in / 1.9) as usize).all(|i| claim.free(on(-1.9 * i as f64, 0.0, 1.3 + 0.05 * i as f64), 1.9, 1));
                 if back && (1..=5).all(|i| [-1.9, 0.0, 1.9].iter().all(|o| {
                     let q = on(1.8 * i as f64, *o, 1.0);
                     land(p2(q.x, q.y), 0.0) && claim.free(q, 0.9, 1)
                 })) {
-                    v.push((e, a));
+                    v.push((e, a, run_in));
                 }
             }
             v

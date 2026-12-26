@@ -49,6 +49,33 @@ All dials are in `WITHIN` in `core/src/dials.rs`: how many spaces, how large
 and high, how often each kind comes, how much water, how many slides, how
 bright and how warm the light is, and more.
 
+## One park engine for every hall
+
+`core/src/aqua.rs` fills a hall of any outline with a whole water park. The
+arched hall (`water-hall`), the outdoor parks (`water-park`) and the park rooms
+of an inside (`within`) are all filled by it. A hall hands over only:
+
+- how far a point lies inside the walls, and how high the ceiling is there,
+- where the doors are,
+- how high the galleries lie and how wide they are,
+- what already stands on the floor.
+
+Then, each step in the space that the steps before it have left:
+
+1. Banks along the walls are kept free, for slides to come out on. A river
+   along the walls gives way if it would take more than half of them.
+2. One theme leads: a lagoon, a garden with a river, pools to play in, slide
+   towers, a river round the hall, a fair, a mountain or many small parts.
+3. Terraces, hanging paths, towers and rides are set down.
+4. Every tower deck, terrace edge and gallery is a place where a slide may
+   start. A line is searched from there past everything that stands, and it
+   may join another slide. It is kept only if a light and a heavy rider get
+   through it within the limits.
+5. Guards, plants, huts and furniture fill the rest.
+
+If a park still breaks a measured rule it is drawn again, up to three times,
+and the one with the fewest breaks is kept. The fact "Drawn again" says so.
+
 ## What it does not do yet
 
 - The structure is not calculated. Walls, slabs and beams are drawn, but no

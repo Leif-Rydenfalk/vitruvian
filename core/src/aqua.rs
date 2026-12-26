@@ -1,9 +1,10 @@
 //! A whole water park in a hall of any outline.
 //!
-//! The great lagoon hall next door is one plan that was drawn once: a lagoon
-//! at one end, a garden with a river in the middle, three towers. Here the same
-//! parts are rules. The hall says only three things: how far a point lies
-//! inside its walls, how high its ceiling is there, and where its doors are.
+//! The great arched hall was once one plan, drawn once: a lagoon at one end, a
+//! garden with a river in the middle, three towers. Here the same parts are
+//! rules, and that hall is now one of the rooms they fill. The hall says only
+//! three things: how far a point lies inside its walls, how high its ceiling is
+//! there, and where its doors are.
 //! What leads the plan, how many of each part there are, how large they grow
 //! and what stands beside what is drawn anew every time, and each part takes
 //! the shape of the room that is left for it.
@@ -938,11 +939,11 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     let sand = if rng.chance(0.65) { rng.range(3.0, 7.5) } else { 0.0 };
     let garden_river = rng.chance(0.7) || lead == 1;
     let beyond = if garden_river { 1.4 + river_w } else { 0.6 };
-    // Landing banks come before all else: a slide comes down over thirteen
-    // metres and runs out over nine, so each bank is a straight strip of open
+    // Landing banks come before all else: a slide comes down over eight to
+    // thirteen metres and runs out over nine, so each bank is a straight strip of open
     // floor. Everything else is laid round them.
     let mut banks: Vec<(V2, V2, f64)> = Vec::new();
-    let n_bank = if wish.slides >= 0.0 { 1 + (wish.slides / 3.0) as usize } else { 2 + (area / 480.0) as usize }.min(24);
+    let n_bank = if wish.slides >= 0.0 { 1 + (wish.slides / 3.0) as usize } else { 3 + (area / 330.0) as usize }.min(32);
     for turn in 0..2 {
         // A river along the walls takes the floor that slides come out on. If
         // it leaves too little of it, the river is left out and not the slides.
@@ -958,7 +959,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
             let mut best: Option<(f64, (V2, V2, f64))> = None;
             for _ in 0..2600 {
                 let q = p2(rng.range(site.b[0], site.b[2]), rng.range(site.b[1], site.b[3]));
-                let (t, half, w) = (rng.range(0.0, TAU), rng.range(8.6, 13.0), rng.range(3.2, if i < 3 { 9.5 } else { 6.5 }));
+                let (t, half, w) = (rng.range(0.0, TAU), rng.range(if i < 4 { 8.6 } else { 7.6 }, 13.0), rng.range(if i < 4 { 3.2 } else { 2.5 }, if i < 3 { 9.5 } else { 6.5 }));
                 let on = |u: f64| p2(q.x + u * half * cos(t), q.y + u * half * sin(t));
                 let clear = [-1.0, -0.5, 0.0, 0.5, 1.0].iter().all(|u| {
                     let p = on(*u);
@@ -1446,8 +1447,8 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
         }
         can.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
         // Places where it could come out, found before it is drawn.
-        let mut pads: Vec<(V2, f64)> = Vec::new();
-        for _ in 0..1600 {
+        let mut pads: Vec<(V2, f64, f64)> = Vec::new();
+        for t in 0..2400 {
             if pads.len() >= 22 {
                 break;
             }
@@ -1469,11 +1470,13 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
                 None => rng.range(0.0, TAU),
             };
             let on = |u: f64, o: f64, z: f64| p3(e.x + u * cos(a) - o * sin(a), e.y + u * sin(a) + o * cos(a), z);
-            if (0..=7).all(|i| claim.free(on(-1.9 * i as f64, 0.0, 1.3 + 0.05 * i as f64), 1.9, 1)) && (1..=5).all(|i| [-1.9, 0.0, 1.9].iter().all(|o| {
+            // The last bend may lie nearer where the floor is short.
+            let run_in = [13.0, 10.0, 7.5][t % 3];
+            if (0..=ceil(run_in / 1.9) as usize).all(|i| claim.free(on(-1.9 * i as f64, 0.0, 1.3 + 0.05 * i as f64), 1.9, 1)) && (1..=5).all(|i| [-1.9, 0.0, 1.9].iter().all(|o| {
                 let q = on(1.8 * i as f64, *o, 1.0);
                 land(p2(q.x, q.y), 0.0) && claim.free(q, 0.9, 1)
             })) {
-                pads.push((e, a));
+                pads.push((e, a, run_in));
             }
         }
         if pads.is_empty() {

@@ -142,7 +142,8 @@ pub struct Course<'a> {
     pub hits: std::cell::RefCell<Vec<(u16, usize, f64)>>,
     pub docks: &'a [Dock],
     /// Places on the floor where a slide can come out, and which way.
-    pub pads: &'a [(V2, f64)],
+    /// The place, the way out, and how many metres it comes in straight.
+    pub pads: &'a [(V2, f64, f64)],
     /// How far a point is inside the hall at a height, so that a line can keep
     /// to a lane along its curve; and how far in the middle of it is.
     pub field: Option<&'a dyn Fn(V2, f64) -> f64>,
@@ -804,7 +805,7 @@ impl<'a> Course<'a> {
             if off_by < -PI {
                 off_by += TAU;
             }
-            if !on_line && abs(v) < 1.8 && abs(off_by) < 0.35 && u > -run_in - 3.0 && u < -9.0 {
+            if !on_line && abs(v) < 1.8 && abs(off_by) < 0.35 && u > -run_in - 3.0 && u < -run_in * 0.68 {
                 on_line = true;
             }
             let (left, bend) = if on_line {
@@ -832,8 +833,8 @@ impl<'a> Course<'a> {
         None
     }
     /// Steers for a place to come out, for so many metres or until it is near.
-    fn toward(&self, q: &mut Line, e: V2, a: f64, r: f64, long: f64) -> bool {
-        let gate = p2(e.x - cos(a) * 13.0, e.y - sin(a) * 13.0);
+    fn toward(&self, q: &mut Line, e: V2, a: f64, run_in: f64, r: f64, long: f64) -> bool {
+        let gate = p2(e.x - cos(a) * run_in, e.y - sin(a) * run_in);
         for _ in 0..ceil(long / self.step) as usize {
             let p = q.at[q.at.len() - 1];
             let Some(w) = way(p2(p.x, p.y), q.a, gate, a, r) else { return true };
@@ -983,7 +984,7 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
             if left < 15.0 && !c.pads.is_empty() && !matches!(c.k.ending, Ending::Trough | Ending::Freefall) {
                 for _ in 0..few_docks(c.pads.len()) {
                     let p = c.pads[rng.below(c.pads.len())];
-                    if let Some(h) = c.into(q, p.0, p.1, 13.0, (c.k.turn + c.half) * rng.range(1.08, 1.5)) {
+                    if let Some(h) = c.into(q, p.0, p.1, p.2, (c.k.turn + c.half) * rng.range(1.08, 1.5)) {
                         done.push(c.eased(h));
                         break;
                     }
@@ -1033,7 +1034,7 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
                     ok
                 } else if !c.pads.is_empty() && left < 26.0 && rng.chance(0.35) {
                     let p = c.pads[rng.below(c.pads.len())];
-                    c.toward(&mut n, p.0, p.1, r, rng.range(6.0, 26.0))
+                    c.toward(&mut n, p.0, p.1, p.2, r, rng.range(6.0, 26.0))
                 } else if c.field.is_some() && rng.chance(0.62) {
                     let lanes = max((c.deep - 2.3 - c.k.turn * 1.1 - c.half) / 3.3, 0.0) as usize + 1;
                     if n.lane < 0 || rng.chance(0.3) {
