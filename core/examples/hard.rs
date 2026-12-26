@@ -2,7 +2,7 @@
 //! breaks now and why, and fails if anything does. `hard <part> <of>`.
 use vitruvian::catalogue;
 
-const ASKS: [&str; 28] = [
+const ASKS: [&str; 31] = [
     "kind=water-park-wild;seed=1;floors=0;width=0",
     "kind=within;seed=3;floors=9999;width=9999",
     "kind=complex;seed=1;floors=0;width=0",
@@ -31,6 +31,9 @@ const ASKS: [&str; 28] = [
     "kind=complex;seed=5;floors=40;width=150",
     "kind=complex;seed=6;floors=25;width=100",
     "kind=complex;seed=7;floors=16;width=100",
+    "kind=complex;seed=1;floors=1;width=1",
+    "kind=complex;seed=2;floors=1;width=1",
+    "kind=complex;seed=3;floors=1;width=1",
 ];
 
 fn main() {

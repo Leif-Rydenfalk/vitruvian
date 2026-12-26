@@ -1333,7 +1333,9 @@ fn plan(size: f64, floors: usize, d: &Dials, rng: &mut Rng) -> Plan {
     }
     let mut levels: Vec<Level> = Vec::new();
     let mut z = 0.0;
-    let tall = rng.below(count);
+    // One level is taller than the rest. In a low house it is the first, or no
+    // slide would have the six metres that the lowest of them falls.
+    let tall = if count < 4 { 0 } else { rng.below(count) };
     let common = d.get("level.height", rng.range(4.6, 6.4));
     let even = d.get("limbs.even", 12.0) / 100.0;
     // Each limb of the house has its own height, and may begin above the
