@@ -43,10 +43,14 @@ pub enum Mat {
     SkinFair,
     SkinTan,
     SkinDark,
+    /// Deep red cloth with a pile.
+    Velvet,
+    /// A knotted carpet, its field full of flowers and medallions.
+    Carpet,
 }
 
 /// Name and base colour (sRGB). A renderer may ignore the colour.
-pub const MATS: [(Mat, &str, u32); 80] = [
+pub const MATS: [(Mat, &str, u32); 82] = [
     (Mat::Stone, "stone", 0x9d968a), (Mat::Limestone, "limestone", 0xd3c7ab), (Mat::Marble, "marble", 0xe6e2d8),
     (Mat::Brick, "brick", 0x9a4f38), (Mat::Plaster, "plaster", 0xe4d8c0), (Mat::Concrete, "concrete", 0xa9a8a3),
     (Mat::Timber, "timber", 0xa9794a), (Mat::DarkTimber, "dark timber", 0x4a3526), (Mat::Thatch, "thatch", 0xa48a57),
@@ -79,6 +83,7 @@ pub const MATS: [(Mat, &str, u32); 80] = [
     (Mat::Pool, "pool water", 0x18a7c4),
     (Mat::Sand, "sand", 0xdcc08c), (Mat::SkinFair, "fair skin", 0xd9a07c),
     (Mat::SkinTan, "tan skin", 0xb0744c), (Mat::SkinDark, "dark skin", 0x6b4129),
+    (Mat::Velvet, "velvet", 0x6e1820), (Mat::Carpet, "carpet", 0x7c241d),
 ];
 
 pub fn mat_name(m: Mat) -> &'static str {

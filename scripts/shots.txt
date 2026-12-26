@@ -54,3 +54,6 @@ p08|kind=within&seed=8|0|0|0|fact:Park 1 from the highest tower
 q08|kind=within&seed=8|0|0|0|fact:Park 1 from the floor
 r08|kind=within&seed=8|0|0|0|fact:Park 1 by the water
 t08|kind=within&seed=8|0|0|0|fact:Park 1 from a raised path
+k1|kind=castle-grown&moves=like:after-hedingham&width=60&floors=4|0.6|0.22
+k2|kind=castle-grown&seed=26|0.5|0.1|120
+k3|kind=castle-grown&moves=like:after-bodiam&width=62&floors=3|0|0|0|great hall

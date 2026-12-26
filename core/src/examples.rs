@@ -5,6 +5,7 @@
 use crate::arcology;
 use crate::landmark;
 use crate::bridge;
+use crate::burg;
 use crate::chamber;
 use crate::dwell;
 use crate::estate;
@@ -222,10 +223,23 @@ pub const EXAMPLES: &[Example] = &[
     ("arkitekthogskolan", "Umea School of Architecture", "Umea", "city-quarter", 5, 78, "long-block,diagonal-cut,ravine-void,larch-fins,saw-lights,bare-roof,low-block,paved-court,quay-front,late-thaw,raw-concrete,library-anchor"),
     ("kungspassagen", "Kungspassagen", "Umea", "city-quarter", 6, 121, "forsete-block,triple-passage,paired-voids,brick-piers,attic-gables,mews-homes,low-block,paved-court,market-square,autumn-gold,warm-oak-mall,market-hall"),
     ("nordstan", "A northern galleria", "Gothenburg", "city-quarter", 8, 210, "broad-block,ring-walk,stepped-void,limestone-frames,seam-pitch,twin-slab-homes,centre-office,water-court,tram-street,late-thaw,white-gallery,cinema-anchor"),
+    // Castles read as a recipe of the same rules that make the random ones.
+    // The sizes and the number of storeys are estimated from what is widely
+    // published and were not checked against a survey, so they are studies of
+    // the idea and not models of the works themselves.
+    ("after-hedingham", "After Hedingham Castle", "Essex", "castle-grown", 4, 110, "plain-moat,square-keep,norman-gothic,well-stables,twin-gate,crenels,grey-ashlar,wall-chambers,lordly"),
+    ("after-bodiam", "After Bodiam Castle", "East Sussex", "castle-grown", 3, 46, "plain-moat,square-keep,water-castle,well-stables,twin-gate,machicolated,grey-ashlar,undercrofts,lordly"),
+    ("after-carcassonne", "After the Cite de Carcassonne", "Carcassonne", "castle-grown", 4, 230, "rock-knoll,square-keep,concentric,village-ward,barbican,cone-roofs,grey-ashlar,mural-ways,garrison"),
+    ("after-krak", "After Krak des Chevaliers", "Homs", "castle-grown", 5, 140, "hill-spur,round-keep,concentric,well-stables,bent-gate,machicolated,honey-ashlar,undercrofts,monastic"),
+    ("after-eltz", "After Burg Eltz", "Wierschem", "castle-grown", 7, 70, "river-bend,tower-house,rhine-toll,kitchen-court,gate-tower,steep-slate,rough-rubble,wall-chambers,lordly"),
+    ("after-neuschwanstein", "After Neuschwanstein", "Schwangau", "castle-grown", 6, 130, "mountain-shoulder,rock-tower,romantic,chapel-ward,gate-tower,steep-slate,white-render,library-tower,princely"),
+    ("after-himeji", "After Himeji Castle", "Himeji", "castle-grown", 6, 185, "plain-moat,square-keep,tenshu,garden-ward,bent-gate,swept-tiles,white-plaster,undercrofts,garrison"),
+    ("after-alhambra", "After the Alhambra", "Granada", "castle-grown", 3, 175, "hill-spur,square-keep,alcazar,garden-ward,bent-gate,crenels,ochre-earth,gallery-court,princely"),
+    ("after-mehrangarh", "After Mehrangarh", "Jodhpur", "castle-grown", 5, 205, "rock-knoll,rock-tower,palace-ward,tilt-yard,ramp-gate,terrace-walk,red-sandstone,gallery-court,princely"),
     ("bran", "Bran Castle", "Bran", "keep", 4, 60, "hill-ward,rock-crag,gabled-palas,round-towers,cone-roofs,twin-gate,white-claytile,romanesque,bare-ward"),
 ];
 
-pub const GRAMMARS: &[&Grammar] = &[&bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR, &estate::GRAMMAR, &fuse::GRAMMAR, &crag::GRAMMAR, &hall::GRAMMAR, &landmark::GRAMMAR, &keep::GRAMMAR, &chamber::GRAMMAR, &dread::MINSTER, &dread::CITADEL, &newcast::NEWCASTLE, &crate::dream::GRAMMAR, &crate::cave::GRAMMAR, &quarter::GRAMMAR, &crate::real::GRAMMAR, &crate::parti::GRAMMAR];
+pub const GRAMMARS: &[&Grammar] = &[&burg::GRAMMAR, &bridge::GRAMMAR, &arcology::GRAMMAR, &space::GRAMMAR, &estate::GRAMMAR, &fuse::GRAMMAR, &crag::GRAMMAR, &hall::GRAMMAR, &landmark::GRAMMAR, &keep::GRAMMAR, &chamber::GRAMMAR, &dread::MINSTER, &dread::CITADEL, &newcast::NEWCASTLE, &crate::dream::GRAMMAR, &crate::cave::GRAMMAR, &quarter::GRAMMAR, &crate::real::GRAMMAR, &crate::parti::GRAMMAR];
 
 /// The family of a word in the grammar of a type. Families of different
 /// grammars get different numbers.

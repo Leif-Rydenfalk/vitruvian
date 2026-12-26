@@ -51,6 +51,39 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: long, path: out }
+  # Every type, measured by the inspector against the list of known faults.
+  sweep:
+    runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7] } }
+    env: { CARGO_PROFILE_RELEASE_LTO: "false", CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16" }
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal && rustup default stable && mkdir -p out
+      - run: cargo run --release -p vitruvian --example sweep ${{ matrix.part }} 8
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "sweep-${{ matrix.part }}", path: out }
+  castles:
+    if: startsWith(github.ref_name, 'parti-ground') || startsWith(github.ref_name, 'parti-keep')
+    runs-on: ubuntu-latest
+    env: { CARGO_PROFILE_RELEASE_LTO: "false", CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16" }
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal && rustup default stable && mkdir -p out
+      - run: set -o pipefail && cargo run --release -p vitruvian --example villas 1 45 castle-grown 2>&1 | tee out/castles.txt
+        shell: bash
+      - if: always()
+        run: set -o pipefail && cargo run --release -p vitruvian --example burgs 200 2>&1 | tee out/variety.txt
+        shell: bash
+      - if: always()
+        run: set -o pipefail && cargo run --release -p vitruvian --example keeps 4 2>&1 | tee out/keeps.txt
+        shell: bash
+      - if: always()
+        run: set -o pipefail && cargo run --release -p vitruvian --example keeps 12 houses 2>&1 | tee out/houses.txt
+        shell: bash
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: castles, path: out }
   shots:
     runs-on: ubuntu-latest
     strategy:
@@ -71,8 +104,11 @@ jobs:
       - run: |
           npm i --no-save --no-audit playwright && npx playwright install --with-deps chromium >/dev/null
           (cd viewer/dist && python3 -m http.server 4173 >/dev/null 2>&1 & sleep 1)
-          grep -v '^#' scripts/shots.txt | grep . | awk "NR%6==${{ matrix.part }}" > part.txt
+          LIST=scripts/shots.txt; case "$GITHUB_REF_NAME" in parti-keep*) LIST=scripts/shots-keeps.txt;; parti-ground*) LIST=scripts/shots-ground.txt;; parti-castle*) LIST=scripts/shots-castles.txt;; esac
+          grep -v '^#' $LIST | grep . | awk "NR%6==${{ matrix.part }}" > part.txt
           timeout 1500 node scripts/shots.mjs http://localhost:4173/ part.txt out && cat out/log.txt
+          # different requests, different pictures: the same one twice means a setting was lost on the way
+          test -z "$(md5sum out/*.jpg | sort | uniq -w32 -d | tee /dev/stderr)"
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "shots-${{ matrix.part }}", path: out }

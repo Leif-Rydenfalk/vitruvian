@@ -186,7 +186,7 @@ fn every_example_builds_and_crosses() {
     share("examples", &all);
 }
 
-fn sound(ask: &str) -> bool {
+fn sound(ask: &str) -> Option<bool> {
     let m = build(ask);
     assert!(m.triangles() > 500, "{ask} is almost empty");
     assert!(m.triangles() < 6_000_000, "{ask} has {} triangles", m.triangles());
@@ -199,22 +199,32 @@ fn sound(ask: &str) -> bool {
 /// A free combination keeps every rule of layout and services. If its structure
 /// cannot be mended it has to say so itself: it is then a concept, and it counts
 /// against the share that must stand.
-fn stands(ask: &str, m: &vitruvian::model::Model) -> bool {
-    let mut whole = true;
+fn stands(ask: &str, m: &vitruvian::model::Model) -> Option<bool> {
+    let (mut whole, mut broken) = (true, false);
     for c in &m.checks {
         if c.failed > 0 {
-            assert!(c.rule.starts_with("struct."), "{ask} breaks {}: {}", c.rule, c.worst);
+            // Every break is named before the test fails, not only the first.
+            if !c.rule.starts_with("struct.") {
+                broken = true;
+                println!("BREAKS {ask} breaks {}: {} {:?}", c.rule, c.worst, m.facts.iter().find(|f| f.0 == "Longest way out").map(|f| &f.1));
+                continue;
+            }
             whole = false;
             println!("CONCEPT {ask} breaks {}: {} {:?}", c.rule, c.worst, m.facts.iter().find(|f| f.0 == "Structure unsolved").map(|f| f.1.chars().take(260).collect::<String>()));
         }
     }
+    if broken {
+        return None;
+    }
     let status = m.facts.iter().find(|f| f.0 == "Status").map_or("", |f| f.1.as_str());
     assert!(whole != status.starts_with("Concept only"), "{ask} does not say what it is: {status}");
-    whole
+    Some(whole)
 }
 
-fn share(name: &str, list: &[bool]) {
-    let good = list.iter().filter(|x| **x).count();
+fn share(name: &str, list: &[Option<bool>]) {
+    let broken = list.iter().filter(|x| x.is_none()).count();
+    assert_eq!(broken, 0, "{name}: {broken} of {} break a rule of layout", list.len());
+    let good = list.iter().filter(|x| **x == Some(true)).count();
     println!("SHARE {name}: {good} of {} stand", list.len());
     assert!(good * 20 >= list.len() * 19, "{name}: only {good} of {} stand", list.len());
 }
@@ -294,7 +304,8 @@ fn random_fusions_hold() {
 fn free_interiors_are_sound() {
     let kinds = ["", "-atrium", "-library", "-museum", "-concert", "-station", "-chapel", "-garden", "-metro", "-living"];
     for i in 0..300usize {
-        sound(&format!("kind=interior{};seed={};width={};floors={}", kinds[i % 10], 100 + i, 8 + i * 7 % 73, 1 + i * 11 % 20));
+        let ask = format!("kind=interior{};seed={};width={};floors={}", kinds[i % 10], 100 + i, 8 + i * 7 % 73, 1 + i * 11 % 20);
+        assert!(sound(&ask).is_some(), "{ask} breaks a rule of layout");
     }
 }
 

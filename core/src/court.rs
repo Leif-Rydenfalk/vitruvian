@@ -272,7 +272,7 @@ fn hammerbeams(m: &mut Model, x0: f64, x1: f64, y0: f64, y1: f64, n: usize, z: f
 }
 
 /// A ring of candles on a chain.
-fn chandelier(m: &mut Model, x: f64, y: f64, z: f64, top: f64, r: f64) {
+pub fn chandelier(m: &mut Model, x: f64, y: f64, z: f64, top: f64, r: f64) {
     m.el(Kind::Furniture, "chandelier");
     m.tube(Mat::DarkMetal, x, y, r - 0.06, r, z, z + 0.1, 20, 0.0, TAU);
     m.drum(Mat::DarkMetal, x, y, 0.02, z + 1.4, top, 5);

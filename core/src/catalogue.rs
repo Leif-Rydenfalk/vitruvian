@@ -202,6 +202,7 @@ entries! {
     "fusion" "Fusion" "Composed" "Any traditions in one building" ("Storeys", 16, 110, 46), ("Width", 34, 70, 46), "";
     "composed" "Composed quarter" "Composed" "Any parts together, each on a lot of its own" NO, ("Lots", 2, 30, 12), "";
     "metropolis" "Metropolis" "Settlements" "A whole city by a river" ("Tallest, m", 160, 800, 420), ("Across, m", 2000, 8000, 4000), "";
+    "castle-grown" "Grown castle" "Castles and palaces" "Grown in building periods from a first tower, on the ground it stands on" ("Storeys of the great tower", 2, 8, 4), ("Ward, m", 60, 240, 130), "";
     "real-city" "Real city" "Settlements" "Stockholm, Umea, Paris, Barcelona, Amsterdam, New York, each from its own planning rules" ("Storeys at most", 3, 40, 24), ("Across, m", 240, 900, 470), "";
     "lagoon" "Great lagoon hall" "Water" "A hall two hundred metres long on calculated steel arches: a lagoon with a beach in rings, a garden with a river round it, and slides from three towers" NO, ("Size, percent", 80, 130, 100), "";
     "complex" "Complex of childhood rooms" "Water" "One huge inside of many levels: halls with slides cut through them, bridges and corridors above and below, a skate park, and rooms that each are a memory from childhood. Outline, levels, halls and rooms are all grown by rules" ("Levels, 0 lets it choose", 0, 60, 0), ("Size, percent", 50, 200, 100), "";
@@ -238,11 +239,14 @@ pub struct Spec {
     pub set: String,
     /// Only the outside, without a city around it, to stand among others.
     pub far: bool,
+    /// Ground that is already there, for a castle that is fitted to it: see
+    /// `burg::Found`.
+    pub land: String,
 }
 
 /// Reads `kind=house;style=georgian;seed=3;floors=2;width=11`.
 pub fn parse(text: &str) -> Spec {
-    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: String::new(), build: String::new(), rooms: String::new(), moves: String::new(), climate: String::new(), axis: String::new(), cut: 0.0, parts: String::new(), rules: String::new(), set: String::new(), far: false };
+    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: String::new(), build: String::new(), rooms: String::new(), moves: String::new(), climate: String::new(), axis: String::new(), cut: 0.0, parts: String::new(), rules: String::new(), set: String::new(), far: false, land: String::new() };
     for part in text.split(';') {
         let mut it = part.splitn(2, '=');
         let key = it.next().unwrap_or("").trim();
@@ -264,6 +268,7 @@ pub fn parse(text: &str) -> Spec {
             "rules" => s.rules = value.to_string(),
             "parts" => s.parts = value.to_string(),
             "set" => s.set = value.to_string(),
+            "land" => s.land = value.to_string(),
             "cut" => s.cut = value.parse::<f64>().unwrap_or(0.0),
             _ => {}
         }
@@ -630,7 +635,7 @@ pub fn build(spec: &Spec) -> Option<Model> {
     let make = |t: asks::Try| {
         one(&Spec {
             seed: t.seed, floors: t.floors, width: t.width, rules: String::new(), kind: spec.kind.clone(), moves: spec.moves.clone(), style: spec.style.clone(), shape: spec.shape.clone(),
-            build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), set: spec.set.clone(), ..*spec
+            build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), set: spec.set.clone(), land: spec.land.clone(), ..*spec
         })
     };
     asks::solve(&spec.rules, first, open(spec.floors, e.floors), open(spec.width, e.width), &make)
@@ -659,7 +664,7 @@ fn one(spec: &Spec) -> Option<Model> {
         }
         let next = tried(&Spec {
             seed: spec.seed.wrapping_add(k * 1_000_003), rules: String::new(), kind: spec.kind.clone(), moves: spec.moves.clone(), style: spec.style.clone(), shape: spec.shape.clone(),
-            build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), set: spec.set.clone(), ..*spec
+            build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), set: spec.set.clone(), land: spec.land.clone(), ..*spec
         });
         if let Some(m) = next {
             if broken(&m) < broken(&best) {
@@ -779,7 +784,7 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
     let e = entry(&spec.kind)?;
     // Examples become the moves that they stand for.
     let words = examples::expand(&spec.kind, &spec.moves, spec.seed);
-    let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), set: spec.set.clone(), rules: String::new(), ..*spec };
+    let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), set: spec.set.clone(), land: spec.land.clone(), rules: String::new(), ..*spec };
     let spec = &whole;
     let mut m = Model::new();
     m.thick = mend.thick.clone();
@@ -926,6 +931,7 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
         "interior-cave" => cave::build(m, &spec.moves, wide, fl as f64, rng),
         "dream-city" => dream::build(m, &spec.moves, wide, fl, rng),
         "new-castle" => newcast::build(m, &spec.moves, wide, fl, rng),
+        "castle-grown" => crate::burg::build(m, &spec.moves, &spec.land, wide, fl, rng),
         "merged" => crate::blend::build(m, &spec.parts, rng),
         "crag" => crag::build(m, &spec.moves, wide, fl, rng),
         "art-tower" => crate::bloom::tower(m, &spec.parts, &spec.moves, wide, fl, rng),

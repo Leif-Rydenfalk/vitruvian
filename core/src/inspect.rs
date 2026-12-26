@@ -262,6 +262,36 @@ fn seg_box(lo: V2, hi: V2, a: V2, b: V2) -> f64 {
     d
 }
 
+/// How far a piece of furniture is from the middle of a wall, from a box
+/// round its own triangles that lies along the wall.
+fn beside(m: &Model, it: &Bit, a: V2, u: V2, len: f64) -> f64 {
+    let (mut lo, mut hi) = (p2(1.0e18, 1.0e18), p2(-1.0e18, -1.0e18));
+    let e = 1e-6;
+    for r in m.elems[it.elem].ranges.iter() {
+        let q = &m.bufs[r.mat].pos;
+        for k in 0..r.count / 3 {
+            let mut c = [p2(0.0, 0.0); 3];
+            let mut own = true;
+            for (j, c) in c.iter_mut().enumerate() {
+                let w = (r.start + k * 3 + j) * 3;
+                let (x, y, z) = (q[w] as f64, q[w + 1] as f64, q[w + 2] as f64);
+                own = own && x >= it.lo.x - e && x <= it.hi.x + e && y >= it.lo.y - e && y <= it.hi.y + e && z >= it.lo.z - e && z <= it.hi.z + e;
+                *c = p2((x - a.x) * u.x + (y - a.y) * u.y, (y - a.y) * u.x - (x - a.x) * u.y);
+            }
+            if own {
+                for c in c {
+                    lo = p2(min(lo.x, c.x), min(lo.y, c.y));
+                    hi = p2(max(hi.x, c.x), max(hi.y, c.y));
+                }
+            }
+        }
+    }
+    if lo.x > hi.x {
+        return 0.0;
+    }
+    seg_box(lo, hi, p2(0.0, 0.0), p2(len, 0.0))
+}
+
 /// Inside a convex shape, by the sign of the turn at every edge.
 fn in_poly(poly: &Vec<V2>, p: V2) -> bool {
     let n = poly.len();
@@ -2398,8 +2428,25 @@ fn furniture(m: &Model, ls: &Vec<Lump>, bits: &Vec<Bit>, runs: &Vec<(usize, usiz
                 if line.storey != storey {
                     continue;
                 }
+                // Storeys of different buildings share a number. A wall whose
+                // floor is above the piece, or a tall building below it, is
+                // not the wall beside it.
+                if line.z > it.hi.z || line.z < it.lo.z - 25.0 {
+                    continue;
+                }
                 let half = line.t / 2.0;
-                let away = seg_box(p2(it.lo.x, it.lo.y), p2(it.hi.x, it.hi.y), line.a, line.b);
+                let mut away = seg_box(p2(it.lo.x, it.lo.y), p2(it.hi.x, it.hi.y), line.a, line.b);
+                if away >= half {
+                    continue;
+                }
+                // The box lies along the axes of the model. Beside a wall that
+                // does not, it is wider than the piece, so the piece is
+                // measured again in a box that lies along the wall.
+                let (dx, dy) = (line.b.x - line.a.x, line.b.y - line.a.y);
+                let len = root(dx * dx + dy * dy);
+                if half - away > 0.1 && len > 1e-6 && min(max(dx, -dx), max(dy, -dy)) > 0.01 * len {
+                    away = max(away, beside(m, it, line.a, p2(dx / len, dy / len), len));
+                }
                 if away >= half {
                     continue;
                 }

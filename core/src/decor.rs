@@ -1369,6 +1369,9 @@ pub fn tapestry(m: &mut Model, l: &Line, s: &Scheme, u0: f64, u1: f64, z0: f64, 
 /// Drapes at a window, or at the ends of a glazed wall. The pole runs the
 /// width of the opening and the cloth falls to just above the floor.
 pub fn curtains(m: &mut Model, room: &Room, s: &Scheme, rng: &mut Rng) {
+    if !room.drapes {
+        return;
+    }
     let top = room.z + room.h;
     let heavy = s.rich > 0.4 && s.use_ != WET && s.use_ != SERVICE;
     for q in 0..4 {
@@ -1391,8 +1394,22 @@ pub fn curtains(m: &mut Model, room: &Room, s: &Scheme, rng: &mut Rng) {
             }
         }
         for (a, b, foot) in runs.iter() {
+            // The cloth ends before the walls that meet this one.
+            let (a, b) = (&max(*a, 0.2), &min(*b, l.l - 0.2));
+            if b - a < 0.5 {
+                continue;
+            }
             let head = min(top - 0.12, room.z + 2.9);
             if head - foot < 0.8 {
+                continue;
+            }
+            if crate::furnish::olden(s.look) {
+                // Shutters closed a window then; cloth hung round the bed.
+                // Ours, from memory. The draw below is made all the same, so
+                // that everything else in the room stays as it was.
+                if heavy {
+                    rng.chance(0.5);
+                }
                 continue;
             }
             m.el(Kind::Ornament, "curtain pole");

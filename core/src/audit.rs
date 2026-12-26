@@ -65,6 +65,7 @@ pub fn audit(m: &mut Model, business: bool, se: bool) {
         }
     }
     let mut dark: Vec<String> = Vec::new();
+    let mut shut: Vec<String> = Vec::new();
     // The longest way out of the building, and the room it is measured from,
     // so that a travel rule that breaks says where to look.
     let mut worst = 0.0;
@@ -91,6 +92,9 @@ pub fn audit(m: &mut Model, business: bool, se: bool) {
             best = max(best, near);
         }
         m.check("exit.connected", if best < far / 2.0 { 1.0 } else { 0.0 }, 1.0, false);
+        if best >= far / 2.0 {
+            shut.push(format!("{} on storey {}", m.spaces[s].name, m.spaces[s].storey));
+        }
         if best < far / 2.0 && se {
             // Sweden: a shop or assembly room is class 2B, the rest class 1
             // or 3. The bounds already hold the third that a sprinklered
@@ -131,6 +135,9 @@ pub fn audit(m: &mut Model, business: bool, se: bool) {
     }
     if !dark.is_empty() {
         m.fact("Rooms short of daylight", dark.join(", "));
+    }
+    if !shut.is_empty() {
+        m.fact("Rooms with no way out", shut.join(", "));
     }
     if !worst_room.is_empty() {
         m.fact("Longest way out", format!("{} m from {}", (worst * 10.0).round() / 10.0, worst_room));
