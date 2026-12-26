@@ -188,7 +188,7 @@ fn stands(ask: &str, m: &vitruvian::model::Model) -> Option<bool> {
             // Every break is named before the test fails, not only the first.
             if !c.rule.starts_with("struct.") {
                 broken = true;
-                println!("BREAKS {ask} breaks {}: {}", c.rule, c.worst);
+                println!("BREAKS {ask} breaks {}: {} {:?}", c.rule, c.worst, m.facts.iter().find(|f| f.0 == "Longest way out").map(|f| &f.1));
                 continue;
             }
             whole = false;

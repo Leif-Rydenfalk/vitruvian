@@ -2600,6 +2600,20 @@ fn settle(p: &mut Plan) {
     }
 }
 
+/// A store is no way through, so a room that has become one can shut off the
+/// room behind it. What nobody can reach is not built, and it is counted.
+fn open_up(p: &mut Plan) {
+    for _ in 0..4 {
+        let (links, got) = doors(&p.cells, &p.flights, &p.wards, p.hh);
+        p.links = links;
+        if got.iter().all(|g| *g) {
+            return;
+        }
+        p.left += p.cells.iter().zip(got.iter()).filter(|(c, g)| !**g && c.name != TURRET).count();
+        p.cells = p.cells.iter().zip(got.iter()).filter(|(_, g)| **g).map(|(c, _)| c.clone()).collect();
+    }
+}
+
 /// Makes a store of a room.
 fn store(c: &mut Cell) {
     let (zone, light, _) = room_of("store");
@@ -2983,6 +2997,30 @@ fn doors(cells: &Vec<Cell>, flights: &Vec<Flight>, wards: &Vec<Ward>, hh: f64) -
         }
         out.push(Link { a: i, b: j, at: at, w: min(l - 1.6, 2.6), open: true, up: false });
     }
+    // One door each is enough to reach every room, but it can send somebody
+    // the whole way round. Where the way out is long, the two neighbours that
+    // lie furthest apart on foot get a door between them.
+    for _ in 0..16 {
+        let far = travel(cells, &out);
+        if !far.iter().any(|d| *d > 66.0 && *d < 1.0e8) {
+            break;
+        }
+        let mut best = (8.0, NONE);
+        for (x, g) in pairs.iter().enumerate() {
+            let (p, q) = (far[g.0], far[g.1]);
+            if max(p, q) > 1.0e8 || max(p, q) < 34.0 || out.iter().any(|h| (h.a == g.0 && h.b == g.1) || (h.a == g.1 && h.b == g.0)) {
+                continue;
+            }
+            if mag(p - q) > best.0 {
+                best = (mag(p - q), x);
+            }
+        }
+        if best.1 == NONE {
+            break;
+        }
+        let g = &pairs[best.1];
+        out.push(Link { a: g.0, b: g.1, at: g.2, w: limit(g.3 - 1.3, 0.96, 1.2), open: false, up: false });
+    }
     (out, got)
 }
 
@@ -3069,6 +3107,7 @@ pub fn build(m: &mut Model, words: &str, ground: &str, wide: f64, floors: usize,
     p.tried = tried;
     p.lost = lost;
     settle(&mut p);
+    open_up(&mut p);
     GRAMMAR.describe(m, &p.pick);
     let names: Vec<String> = p.eras.iter().map(|e| era_name(*e).to_string()).collect();
     m.fact("Building periods", format!("{}: {}", p.eras.len(), names.join(", then ")));
