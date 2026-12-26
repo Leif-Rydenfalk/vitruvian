@@ -235,6 +235,105 @@ Each comes in 10 frame materials and 5 metals.
 75. Piers (`piers`)
 76. Corner stones (`quoins`)
 
+## Castle grown in periods: 70 moves, 77,414,400 designs
+
+**Site**
+
+1. A spur of hill above the valley (`hill-spur`)
+2. An island in a lake (`lake-isle`)
+3. Inside a river bend (`river-bend`)
+4. A cliff above the sea (`sea-cliff`)
+5. Level ground inside a moat (`plain-moat`)
+6. A knoll of bare rock (`rock-knoll`)
+7. Dry ground in a marsh (`marsh-island`)
+8. A shoulder above a pass (`mountain-shoulder`)
+
+**First tower**
+
+1. A motte with a timber tower (`motte`)
+2. A shell keep on the motte (`shell-keep`)
+3. A square keep (`square-keep`)
+4. A round keep (`round-keep`)
+5. A Rhine tower house (`tower-house`)
+6. A stone hall block (`stone-hall`)
+7. A tower cut into the rock (`rock-tower`)
+
+**How it grew**
+
+1. Norman, then Gothic (`norman-gothic`)
+2. Grown concentric (`concentric`)
+3. Grown into a Loire chateau (`loire`)
+4. Grown into a Moorish alcazar (`alcazar`)
+5. Grown into a brick order house (`teutonic`)
+6. Grown into a keep on stone bases (`tenshu`)
+7. Grown into a water castle (`water-castle`)
+8. Girdled with bastions (`star-fort`)
+9. Rebuilt in the romantic century (`romantic`)
+10. A ruin taken up again (`ruin-raised`)
+11. A Rhine toll castle (`rhine-toll`)
+12. Turned into a palace round its ward (`palace-ward`)
+
+**Ward**
+
+1. Well, stables and smithy (`well-stables`)
+2. Kitchen court and bakehouse (`kitchen-court`)
+3. A walled garden in the ward (`garden-ward`)
+4. A chapel of its own (`chapel-ward`)
+5. Houses in the outer ward (`village-ward`)
+6. A tilt yard and a mews (`tilt-yard`)
+
+**Gate**
+
+1. Twin-tower gatehouse (`twin-gate`)
+2. Gatehouse with a barbican (`barbican`)
+3. A bent entrance (`bent-gate`)
+4. One gate tower (`gate-tower`)
+5. Drawbridge over the ditch (`drawbridge`)
+6. A long ramp to the gate (`ramp-gate`)
+
+**Crown**
+
+1. Battlements and arrow loops (`crenels`)
+2. Machicolations on corbels (`machicolated`)
+3. Timber hoardings (`hoardings`)
+4. Tall cone roofs (`cone-roofs`)
+5. Steep slate and dormers (`steep-slate`)
+6. Swept tile roofs (`swept-tiles`)
+7. Stepped brick gables (`stepped-gables`)
+8. Balustraded terraces (`terrace-walk`)
+
+**Stone**
+
+1. Grey stone and slate (`grey-ashlar`)
+2. Honey limestone and clay tile (`honey-ashlar`)
+3. White walls and slate (`white-render`)
+4. Red brick (`red-brick`)
+5. Granite and slate (`dark-granite`)
+6. Ochre walls and clay tile (`ochre-earth`)
+7. White plaster and grey tile (`white-plaster`)
+8. Pale tufa and slate (`pale-tufa`)
+9. Rough rubble and thatchless slate (`rough-rubble`)
+10. Red sandstone (`red-sandstone`)
+
+**Inside**
+
+1. Rooms in the thickness of the wall (`wall-chambers`)
+2. Passages through the walls (`mural-ways`)
+3. A hidden stair (`secret-stair`)
+4. A tower of books (`library-tower`)
+5. Deep vaulted undercrofts (`undercrofts`)
+6. A gallery round the ward (`gallery-court`)
+7. A throne room in state (`throne-range`)
+8. Dungeons under the tower (`dungeon-pit`)
+
+**Held by**
+
+1. Held by its lord (`lordly`)
+2. A prince's seat (`princely`)
+3. Part castle, part monastery (`monastic`)
+4. Lived in today (`lived-in`)
+5. A garrison fortress (`garrison`)
+
 ## Bridge: 54 moves, 430,080 designs
 
 **Line**
@@ -1607,6 +1706,190 @@ Each comes in 10 frame materials and 5 metals.
 5. A branch library over the mall (`library-anchor`)
 6. A food hall round the upper void (`food-hall`)
 
+## Real cities: 26 moves, 5,376 designs
+
+**City**
+
+1. Stockholm, Gamla stan (`stockholm-gamla-stan`)
+2. Stockholm, the inner city (`stockholm-inner`)
+3. Umea after the fire (`umea`)
+4. Paris, Haussmann (`paris-haussmann`)
+5. Barcelona, the Eixample (`barcelona-eixample`)
+6. Amsterdam, the canal belt (`amsterdam-canals`)
+7. New York, the Manhattan grid (`new-york-grid`)
+
+**Part**
+
+1. A quarter of ordinary blocks (`plain-quarter`)
+2. Where the city meets its water (`by-the-water`)
+3. Round a square with a landmark on it (`round-a-square`)
+4. Along the widest street (`along-a-main-street`)
+
+**Seen**
+
+1. From the air, over the roofs (`from-the-air`)
+2. From the pavement, looking along a street (`from-the-street`)
+
+**Age**
+
+1. As first built, to the rule of its day (`as-first-built`)
+2. Raised by a storey, with a new roof (`raised-a-storey`)
+3. Patched: older and lower houses left between (`patched`)
+4. New buildings put in on a few plots (`new-infill`)
+
+**Ground**
+
+1. Level ground (`level-ground`)
+2. Falling to the water (`falls-to-the-water`)
+3. Rising over a ridge (`on-a-ridge`)
+
+**Trade**
+
+1. Homes only, a door to each house (`homes-only`)
+2. Shops below, homes above (`shops-below`)
+3. Workshops with yards behind (`workshops-and-yards`)
+4. Offices and banks, a tall base (`offices-and-banks`)
+
+**Grain**
+
+1. One builder, one height, one colour (`one-builder`)
+2. Plot by plot, each its own (`plot-by-plot`)
+
+## Villa from an idea: 106 moves, 1,254,113,280 designs
+
+**Idea**
+
+1. Long bar (`bar`)
+2. Two bars that slip past each other (`slipped`)
+3. Two wings at a right angle (`ell`)
+4. Three wings (`tee`)
+5. Four wings (`cross`)
+6. Pinwheel (`pinwheel`)
+7. Wings that turn opposite ways (`zee`)
+8. Wings round a garden (`yoo`)
+9. Ring round a court (`ring`)
+10. Hook (`hook`)
+11. Crescent (`crescent`)
+12. S-curve (`ess`)
+13. Boomerang (`boomerang`)
+14. Zigzag (`zigzag`)
+15. Coil (`coil`)
+16. Three wings at open angles (`wye`)
+17. Fan (`fan`)
+18. Splinters (`splinter`)
+19. Comb (`comb`)
+20. Serpent (`serpent`)
+21. Switchback (`switchback`)
+22. Arrow (`arrow`)
+23. Whirl of curved wings (`whirl`)
+24. One long finger (`finger`)
+
+**Second idea**
+
+1. crossed with a bar (`with-bar`)
+2. crossed with slipped bars (`with-slip`)
+3. crossed with a right angle (`with-ell`)
+4. crossed with three wings (`with-tee`)
+5. crossed with four wings (`with-cross`)
+6. crossed with a pinwheel (`with-pinwheel`)
+7. crossed with opposite turns (`with-zee`)
+8. crossed with a garden court (`with-yoo`)
+9. crossed with a ring (`with-ring`)
+10. crossed with a hook (`with-hook`)
+11. crossed with a crescent (`with-crescent`)
+12. crossed with an S-curve (`with-ess`)
+13. crossed with a boomerang (`with-boomerang`)
+14. crossed with a zigzag (`with-zigzag`)
+15. crossed with a coil (`with-coil`)
+16. crossed with open angles (`with-wye`)
+17. crossed with a fan (`with-fan`)
+18. crossed with splinters (`with-splinter`)
+19. crossed with a comb (`with-comb`)
+20. crossed with a serpent (`with-serpent`)
+21. crossed with a switchback (`with-switchback`)
+22. crossed with an arrow (`with-arrow`)
+23. crossed with a whirl (`with-whirl`)
+24. crossed with a finger (`with-finger`)
+
+**Mix**
+
+1. The first idea alone (`pure`)
+2. A touch of the second (`touch`)
+3. Half of each (`half`)
+4. Mostly the second (`mostly`)
+5. One idea on each storey (`apart`)
+
+**Storeys**
+
+1. All on the ground (`one-storey`)
+2. Storey on storey (`stacked`)
+3. Upper wings across the lower (`crossed`)
+4. Upper storey turned (`turned`)
+5. Upper storey slid along (`slid`)
+6. Lifted on columns (`raised`)
+7. Living room at the top (`upside`)
+8. A room above the roofs (`lookout`)
+9. Three storeys, each its own way (`three`)
+
+**Edge**
+
+1. Flush sides (`flush`)
+2. Rooms that step in and out (`staggered`)
+3. Bedrooms in a sawtooth (`sawtooth`)
+4. Pavilions joined by glass (`pavilions`)
+5. Wings that narrow (`telescope`)
+6. One room deep (`slender`)
+7. Rooms on both sides (`deep`)
+8. Broad wings (`broad`)
+
+**Inside**
+
+1. Living room at the end, in the garden (`garden-end`)
+2. Living room by the hall (`hearth-first`)
+3. Kitchen in the middle (`kitchen-heart`)
+4. One great room (`one-space`)
+5. Two living rooms apart (`split-living`)
+6. Through a library (`library-way`)
+7. Dining room in the bend (`long-table`)
+8. A studio of its own (`studio-wing`)
+
+**Roof**
+
+1. Floating plane (`plane`)
+2. Flat behind a parapet (`parapet`)
+3. Meadow roof (`meadow`)
+4. Roof that rises to the garden (`shed`)
+5. Row of north lights (`teeth`)
+6. Butterfly (`butterfly`)
+7. Long ridge (`ridge`)
+8. Wave (`wave`)
+9. Barrel vaults (`barrel`)
+10. Deep canopy (`canopy`)
+11. A peak over each room (`tents`)
+12. Creased plane (`crease`)
+
+**Openings**
+
+1. Open to the garden, shut to the street (`glass-side`)
+2. Glass all round (`all-glass`)
+3. Ribbon windows (`ribbon`)
+4. Tall slots (`slots`)
+5. Few and large windows (`frames`)
+6. Screened glass (`screens`)
+7. Heavy walls, deep openings (`solid`)
+
+**Walls**
+
+1. White render (`white`)
+2. Bare concrete (`board-concrete`)
+3. Timber boards (`larch`)
+4. Brick (`brickwork`)
+5. Stone (`rubble`)
+6. Dark metal (`black`)
+7. Limestone (`travertine`)
+8. Rammed earth (`earth`)
+9. Bronze sheet (`rust`)
+
 ## Examples
 
 Each is a recipe of the moves above. They study the idea of a work and are not models of it. Write `moves=like:ID`, or cross two with `moves=like:ID,like:ID`.
@@ -1804,4 +2087,13 @@ Each is a recipe of the moves above. They study the idea of a work and are not m
 | Umea School of Architecture | Umea | city-quarter | `arkitekthogskolan` |
 | Kungspassagen | Umea | city-quarter | `kungspassagen` |
 | A northern galleria | Gothenburg | city-quarter | `nordstan` |
+| After Hedingham Castle | Essex | castle-grown | `after-hedingham` |
+| After Bodiam Castle | East Sussex | castle-grown | `after-bodiam` |
+| After the Cite de Carcassonne | Carcassonne | castle-grown | `after-carcassonne` |
+| After Krak des Chevaliers | Homs | castle-grown | `after-krak` |
+| After Burg Eltz | Wierschem | castle-grown | `after-eltz` |
+| After Neuschwanstein | Schwangau | castle-grown | `after-neuschwanstein` |
+| After Himeji Castle | Himeji | castle-grown | `after-himeji` |
+| After the Alhambra | Granada | castle-grown | `after-alhambra` |
+| After Mehrangarh | Jodhpur | castle-grown | `after-mehrangarh` |
 | Bran Castle | Bran | keep | `bran` |

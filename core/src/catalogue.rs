@@ -63,6 +63,10 @@ macro_rules! entries {
 entries! {
     "house" "House" "Houses" "Any style" ("Storeys", 1, 4, 2), ("Width", 7, 24, 13), "invented";
     "luxury" "Luxury villa" "Houses" "Any style" ("Storeys", 1, 3, 2), ("Width", 16, 34, 23), "invented";
+    "modern-villa" "Modern villa" "Houses" "Grown from an idea: a hall with arms that bend, curl and cross" NO, ("Size, percent", 80, 150, 108), "";
+    "grown" "Growing building" "Grown" "One building that turns from villa to bridge, tower, castle or palace" NO, ("Width", 90, 110, 100), "";
+    "grown-steps" "Staircase of storeys" "Grown" "One storey at one end and ten at the other, wider and wider" NO, ("Width", 90, 110, 100), "";
+    "grown-palace" "Great palace" "Grown" "Up to thirty bays with two storey halls" NO, ("Width", 90, 110, 100), "";
     "estate" "Villa estate" "Houses" "House, guest houses, pool, gardens and gates" ("Storeys", 1, 3, 2), ("Plot, m", 60, 140, 84), "invented";
     "farmhouse" "Farmhouse" "Houses" "Any style" ("Storeys", 1, 3, 2), ("Width", 9, 24, 14), "invented";
     "student-house" "Luxury student residence" "Houses" "Any style" ("Storeys", 2, 5, 4), ("Width", 14, 26, 19), "invented";
@@ -188,6 +192,8 @@ entries! {
     "fusion" "Fusion" "Composed" "Any traditions in one building" ("Storeys", 16, 110, 46), ("Width", 34, 70, 46), "";
     "composed" "Composed quarter" "Composed" "Any parts together, each on a lot of its own" NO, ("Lots", 2, 30, 12), "";
     "metropolis" "Metropolis" "Settlements" "A whole city by a river" ("Tallest, m", 160, 800, 420), ("Across, m", 2000, 8000, 4000), "";
+    "castle-grown" "Grown castle" "Castles and palaces" "Grown in building periods from a first tower, on the ground it stands on" ("Storeys of the great tower", 2, 8, 4), ("Ward, m", 60, 240, 130), "";
+    "real-city" "Real city" "Settlements" "Stockholm, Umea, Paris, Barcelona, Amsterdam, New York, each from its own planning rules" ("Storeys at most", 3, 40, 24), ("Across, m", 240, 900, 470), "";
 }
 
 pub struct Spec {
@@ -216,11 +222,14 @@ pub struct Spec {
     pub rules: String,
     /// Only the outside, without a city around it, to stand among others.
     pub far: bool,
+    /// Ground that is already there, for a castle that is fitted to it: see
+    /// `burg::Found`.
+    pub land: String,
 }
 
 /// Reads `kind=house;style=georgian;seed=3;floors=2;width=11`.
 pub fn parse(text: &str) -> Spec {
-    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: String::new(), build: String::new(), rooms: String::new(), moves: String::new(), climate: String::new(), axis: String::new(), cut: 0.0, parts: String::new(), rules: String::new(), far: false };
+    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: String::new(), build: String::new(), rooms: String::new(), moves: String::new(), climate: String::new(), axis: String::new(), cut: 0.0, parts: String::new(), rules: String::new(), far: false, land: String::new() };
     for part in text.split(';') {
         let mut it = part.splitn(2, '=');
         let key = it.next().unwrap_or("").trim();
@@ -241,6 +250,7 @@ pub fn parse(text: &str) -> Spec {
             "axis" => s.axis = value.to_string(),
             "rules" => s.rules = value.to_string(),
             "parts" => s.parts = value.to_string(),
+            "land" => s.land = value.to_string(),
             "cut" => s.cut = value.parse::<f64>().unwrap_or(0.0),
             _ => {}
         }
@@ -473,9 +483,14 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
     }
     let s = site::plot(m, st.ratio > 0.5, rich, sort, rng);
     m.lot = Some([s.west - 0.6, s.street + 5.9, s.east + 0.6, s.north + 0.6]);
-    if m.lod > 0 {
-        return t;
+    if m.lod == 0 {
+        neighbours(m, &s, fab, snow, sort, rng);
     }
+    t
+}
+
+/// The street of a villa.
+fn neighbours(m: &mut Model, s: &site::Site, fab: home::Fabric, snow: f64, sort: u8, rng: &mut Rng) {
     // Neighbours, each designed in its turn, seen from outside. The lot
     // itself is taken, so that nothing is built over the house.
     let mut taken: Vec<[f64; 4]> = Vec::new();
@@ -523,8 +538,7 @@ fn dwelling(m: &mut Model, spec: &Spec, st: &Style, wide: f64, fl: usize, rng: &
         m.place(0.0, 0.0, 0.0, 0.0);
         taken.push([x - q.w / 2.0, y - q.d / 2.0, x + q.w / 2.0, y + q.d / 2.0]);
     }
-    site::country(m, &s, &taken, sort, rng);
-    t
+    site::country(m, s, &taken, sort, rng);
 }
 
 /// A house seen from outside only, which leaves the rooms and checks alone.
@@ -603,7 +617,7 @@ pub fn build(spec: &Spec) -> Option<Model> {
     let make = |t: asks::Try| {
         one(&Spec {
             seed: t.seed, floors: t.floors, width: t.width, rules: String::new(), kind: spec.kind.clone(), moves: spec.moves.clone(), style: spec.style.clone(), shape: spec.shape.clone(),
-            build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), ..*spec
+            build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), land: spec.land.clone(), ..*spec
         })
     };
     asks::solve(&spec.rules, first, open(spec.floors, e.floors), open(spec.width, e.width), &make)
@@ -621,7 +635,16 @@ struct Mend {
 fn one(spec: &Spec) -> Option<Model> {
     let mut mend = Mend { thick: Vec::new(), stout: Vec::new(), props: Vec::new() };
     for round in 0..12 {
-        let mut m = drawn(spec, &mend)?;
+        // Large buildings are first drawn without furniture, until every
+        // column is strong enough, and then once more with it.
+        let draft = spec.kind.starts_with("grown") && !(spec.cut > 0.0 || spec.far || round == 11);
+        let mut m = drawn(spec, &mend, draft)?;
+        if draft && m.thicker.is_empty() && m.stouter.is_empty() && m.propped.is_empty() {
+            m = drawn(spec, &mend, false)?;
+            m.thicker.clear();
+            m.stouter.clear();
+            m.propped.clear();
+        }
         if m.thicker.is_empty() && m.stouter.is_empty() && m.propped.is_empty() || spec.cut > 0.0 || spec.far || round == 11 {
             if round > 0 {
                 m.fact("Mended", format!("{} columns and {} walls made thicker and {} columns added after {} calculations", mend.thick.len(), mend.stout.len(), mend.props.len(), round));
@@ -703,7 +726,7 @@ pub fn inspected(m: &mut Model) -> usize {
 
 /// One drawing without mending, to measure how long each part takes.
 pub fn once(spec: &Spec) -> Option<Model> {
-    drawn(spec, &Mend { thick: Vec::new(), stout: Vec::new(), props: Vec::new() })
+    drawn(spec, &Mend { thick: Vec::new(), stout: Vec::new(), props: Vec::new() }, false)
 }
 
 /// Calculates the structure once more, to measure how long that takes.
@@ -713,16 +736,17 @@ pub fn again(m: &mut Model, spec: &Spec) {
     }
 }
 
-fn drawn(spec: &Spec, mend: &Mend) -> Option<Model> {
+fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
     let e = entry(&spec.kind)?;
     // Examples become the moves that they stand for.
     let words = examples::expand(&spec.kind, &spec.moves, spec.seed);
-    let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), rules: String::new(), ..*spec };
+    let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), rules: String::new(), land: spec.land.clone(), ..*spec };
     let spec = &whole;
     let mut m = Model::new();
     m.thick = mend.thick.clone();
     m.stout = mend.stout.clone();
     m.props = mend.props.clone();
+    m.bare = draft;
     let m = &mut m;
     if spec.cut > 0.0 {
         m.cut = spec.cut;
@@ -747,6 +771,35 @@ fn drawn(spec: &Spec, mend: &Mend) -> Option<Model> {
     let marble = Mat::Marble;
     let half = PI / 2.0;
     let height = match id {
+        "modern-villa" => {
+            let beds = if spec.beds <= 0 { 3 + rng.below(3) } else if spec.beds > 7 { 7 } else { spec.beds as usize };
+            let t = crate::villa::build(m, &spec.moves, beds, wide / 100.0, rng);
+            m.look_at_rooms(t);
+            let sort = [0, 0, 1, 2][rng.below(4)];
+            let rich = 0.55 + 0.45 * rng.unit();
+            let s = site::plot(m, true, rich, sort, rng);
+            m.lot = Some([s.west - 0.6, s.street + 5.9, s.east + 0.6, s.north + 0.6]);
+            if m.lod == 0 {
+                neighbours(m, &s, home::fabric(""), rng.range(0.0, 0.85), sort, rng);
+            }
+            t
+        }
+        "grown" | "grown-steps" | "grown-palace" => {
+            let words = if !spec.parts.is_empty() {
+                spec.parts.clone()
+            } else if id == "grown-steps" {
+                format!("steps*{}:{}", 11 + rng.below(6), 9 + rng.below(4))
+            } else if id == "grown-palace" {
+                format!("palace*{}:{}", 2 * (9 + rng.below(6)) + 1, 4 + rng.below(3))
+            } else {
+                spec.moves.clone()
+            };
+            let t = crate::grow::build(m, &words, rng);
+            m.look_at_rooms(t);
+            let s = site::plot(m, true, 0.4 + 0.5 * rng.unit(), [0, 0, 1, 2][rng.below(4)], rng);
+            m.lot = Some([s.west - 0.6, s.street + 5.9, s.east + 0.6, s.north + 0.6]);
+            t
+        }
         _ if e.group == "Houses" => dwelling(m, spec, &st, wide, fl, rng),
         "city-lot" => parcel::build(m, &spec.parts, rng),
         "terrace" => {
@@ -825,6 +878,7 @@ fn drawn(spec: &Spec, mend: &Mend) -> Option<Model> {
         "dark-cathedral" => dread::cathedral(m, &spec.moves, wide, fl, rng),
         "dark-citadel" => dread::citadel(m, &spec.moves, wide, fl, rng),
         "new-castle" => newcast::build(m, &spec.moves, wide, fl, rng),
+        "castle-grown" => crate::burg::build(m, &spec.moves, &spec.land, wide, fl, rng),
         "merged" => crate::blend::build(m, &spec.parts, rng),
         "crag" => crag::build(m, &spec.moves, wide, fl, rng),
         "art-tower" => crate::bloom::tower(m, &spec.parts, &spec.moves, wide, fl, rng),
@@ -840,6 +894,7 @@ fn drawn(spec: &Spec, mend: &Mend) -> Option<Model> {
             let (t, _) = city::build(m, &city::Asks { x: wide, y: wide * 0.8, high: fl, old: 0.42, flyover: true, keep: 0.0 }, rng);
             t
         }
+        "real-city" => crate::real::build(m, &spec.moves, &spec.parts, wide, fl, rng),
         _ if e.group == "Towers" => {
             business = true;
             let form = match id {
@@ -1097,7 +1152,7 @@ fn structure(m: &mut Model, e: &Entry) {
         || ["hall-house", "burgess-house", "byre-house", "domus", "siheyuan"].contains(&e.id);
     let light = !m.cast && e.group == "Houses" || e.id == "terrace" || e.id == "pavilion";
     let trade = if old { bones::Trade::Old } else if light { bones::Trade::Light } else { bones::Trade::Frame };
-    let alone = ["Houses", "Homes", "Work and public", "Towers"].contains(&e.group) && e.id != "estate" && e.id != "tower-joined" && e.id != "city-lot";
+    let alone = ["Houses", "Homes", "Work and public", "Towers", "Grown"].contains(&e.group) && e.id != "estate" && e.id != "tower-joined" && e.id != "city-lot";
     // A room without the building round it, and places off the Earth, have no
     // structure to follow.
     if e.group == "Interiors" || e.group == "Space" || e.id == "room-merge" {

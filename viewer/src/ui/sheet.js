@@ -26,7 +26,7 @@ const KEYS = [
   ['H', 'Hide everything but the building'],
   ['D', 'Light or dark sheet'],
   ['← →', 'Back and forward through your designs'],
-  ['W A S D', 'Walk, while inside. Shift to run'],
+  ['W A S D', 'Walk, while inside. Shift to run, Space to jump, hold F to fly'],
   ['Esc', 'Close what is open'],
 ]
 
@@ -230,6 +230,8 @@ export function initSheet(app) {
       return shut()
     }
     if (field || $('#browse').open || $('#help').open) return
+    // Inside, the keys belong to the one who walks.
+    if (app.stage.walk && e.key !== '?') return
     const k = e.key.toLowerCase()
     const act = go => {
       e.preventDefault()

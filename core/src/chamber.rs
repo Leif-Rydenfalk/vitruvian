@@ -154,8 +154,8 @@ pub fn special(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::
                 chair(m, f, if i == seats / 2 { 2 } else { 1 });
                 m.frame = g;
             }
-            decor::candelabra(m, hw * 0.3, 0.4, 0.808, 3, f.metal);
-            decor::candelabra(m, hw * 0.7, 0.4, 0.808, 3, f.metal);
+            decor::candelabra(m, hw * 0.3, 0.64, 0.808, 3, f.metal);
+            decor::candelabra(m, hw * 0.7, 0.64, 0.808, 3, f.metal);
             decor::food(m, hw * 0.5, 0.4, 0.808, rng);
             m.frame = fr;
             // Two long tables with benches, down the length of the hall.
@@ -163,15 +163,36 @@ pub fn special(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::
             if run > 2.0 {
                 for sx in [-1.0, 1.0] {
                     let off = min(wide * 0.26, 1.9);
-                    let (tx, ty, tq) = if along_x { (r[0] + 1.3, cy + sx * off - 0.44, 0u8) } else { (cx + sx * off + 0.44, r[1] + 1.3, 1) };
+                    // The longest stretch free of doors and piers.
+                    let cell = |from: f64, long: f64| if along_x {
+                        [r[0] + from, cy + sx * off - 0.95, r[0] + from + long, cy + sx * off + 0.95]
+                    } else {
+                        [cx + sx * off - 0.95, r[1] + from, cx + sx * off + 0.95, r[1] + from + long]
+                    };
+                    let mut best = (0.0, 0.0);
+                    for i in 0..(run / 0.2) as usize {
+                        let from = 1.3 + i as f64 * 0.2;
+                        let mut long = 1.3 + run - from;
+                        while long > 1.9 && !room.open(cell(from, long)) {
+                            long -= 0.2;
+                        }
+                        if long > 1.9 && long > best.1 + 1e-6 {
+                            best = (from, long);
+                        }
+                    }
+                    let (from, run) = best;
+                    if run < 1.9 {
+                        continue;
+                    }
+                    let (tx, ty, tq) = if along_x { (r[0] + from, cy + sx * off - 0.44, 0u8) } else { (cx + sx * off + 0.44, r[1] + from, 1) };
                     let fr = m.seat(tx, ty, z, tq);
                     m.el(Kind::Furniture, "long table");
                     dining(m, run, 0.88, f, Look::Medieval, true, rng);
                     m.frame = fr;
                     if along_x {
-                        room.bar_off([r[0] + 1.0, cy + sx * off - 1.3, r[0] + 1.0 + run, cy + sx * off + 1.3]);
+                        room.bar_off([r[0] + from - 0.3, cy + sx * off - 1.3, r[0] + from + run, cy + sx * off + 1.3]);
                     } else {
-                        room.bar_off([cx + sx * off - 1.3, r[1] + 1.0, cx + sx * off + 1.3, r[1] + 1.0 + run]);
+                        room.bar_off([cx + sx * off - 1.3, r[1] + from - 0.3, cx + sx * off + 1.3, r[1] + from + run]);
                     }
                 }
             }
@@ -270,7 +291,7 @@ pub fn special(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::
                 at_wall!(m, room, z, min(2.2, max(rw, rd) - 0.6), 0.2, 0.55, true, Side::Corner, weapon_rack(m, min(2.2, max(rw, rd) - 0.6), f, rng));
             }
             for _ in 0..3 {
-                at_wall!(m, room, z, 0.55, 0.5, 0.5, false, Side::Corner, armour(m, 0.28, 0.25, 0.0, f.metal));
+                at_wall!(m, room, z, 0.78, 0.5, 0.5, false, Side::Corner, armour(m, 0.39, 0.25, 0.0, f.metal));
             }
             at_wall!(m, room, z, 1.8, 0.8, 0.7, false, Side::Middle, {
                 m.el(Kind::Furniture, "armourer's bench");
@@ -287,9 +308,13 @@ pub fn special(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::
                 }
             });
             if name == "guard room" {
-                at_wall!(m, room, z, 1.9, 0.9, 0.5, false, Side::Corner, {
+                // The table has a bench on both long sides, so it stands off the
+                // wall by one of them.
+                at_wall!(m, room, z, 1.9, 1.9, 0.4, false, Side::Corner, {
+                    let at = m.seat(0.0, 0.5, 0.0, 0);
                     m.el(Kind::Furniture, "trestle table");
-                    dining(m, 1.9, 0.88, f, Look::Medieval, false, rng)
+                    dining(m, 1.9, 0.88, f, Look::Medieval, false, rng);
+                    m.frame = at;
                 });
                 at_wall!(m, room, z, 1.9, 0.75, 0.4, false, Side::Corner, {
                     m.el(Kind::Furniture, "cot");
@@ -334,6 +359,8 @@ pub fn special(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::
                 let a = rng.range(0.0, TAU);
                 m.bar(Mat::Crop, p3(x, y, z + 0.01), p3(x + 0.3 * cos(a), y + 0.3 * sin(a), z + 0.02), 0.09, 0.012);
             }
+            // The bucket has its corner.
+            room.bar_off([r[2] - 0.6, r[3] - 0.6, r[2], r[3]]);
             at_wall!(m, room, z, 0.5, 0.4, 0.3, false, Side::Corner, {
                 m.el(Kind::Furniture, "pallet");
                 m.cube(Mat::Timber, 0.0, 0.0, 0.0, 0.5, 0.38, 0.1);

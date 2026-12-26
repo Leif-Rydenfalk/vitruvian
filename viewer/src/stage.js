@@ -1,3 +1,4 @@
+import { Ground } from './ground.js'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
@@ -12,7 +13,7 @@ const TERRAIN = new Set(['terrain', 'road'])
 const OUTSIDE = 0.62
 // Under a roof the eye opens up, and the lamps, candles and lit windows that
 // the model carries become the light there is.
-const INSIDE = 1.5
+const INSIDE = 1.05
 const rest = 260
 
 /** Draws scenes from the core. Nothing here decides how a building looks. */
@@ -106,6 +107,13 @@ export class Stage {
     this.camera.add(this.lantern)
     this.fill = new THREE.HemisphereLight(0xffddb0, 0x2a1f18, 0)
     this.scene.add(this.fill)
+    // The lamps and windows nearest the eye give real light in a room.
+    this.glow = Array.from({ length: 10 }, () => {
+      const l = new THREE.PointLight(0xffa04a, 0, 26, 1.6)
+      l.visible = false
+      this.scene.add(l)
+      return l
+    })
     this.insideness = 0
     this.sampled = 0
     this.look = makeMaterials(materials)
@@ -130,7 +138,7 @@ export class Stage {
     this.painted = Promise.resolve()
     this.controls.addEventListener('change', () => this.moved())
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement)
-    addEventListener('keydown', e => this.walk && !e.target.matches?.('input,select') && (this.keys.add(e.code), this.moved(), e.code.startsWith('Arrow') && e.preventDefault()))
+    addEventListener('keydown', e => this.walk && !e.target.matches?.('input,select,textarea') && (this.keys.add(e.code), this.moved(), (e.code.startsWith('Arrow') || e.code === 'Space') && e.preventDefault()))
     addEventListener('keyup', e => this.keys.delete(e.code))
     addEventListener('blur', () => this.keys.clear())
     this.turns()
@@ -176,6 +184,7 @@ export class Stage {
         this.ray.far = 160
         if (this.ray.intersectObjects(this.meshes, false).some(h => !leafy.has(h.object.material.name))) over++
       }
+      if (over > 2) this.kindle(p)
       // An interior type already lights itself, so it needs less help.
       this.want = (over / 5) * (this.indoors ? 0.45 : 1)
     }
@@ -194,13 +203,59 @@ export class Stage {
     this.dirty = true
   }
 
+  /** Where the flames and the coloured windows are, in heaps a stride apart. */
+  sources() {
+    if (this.lit === this.meshes[0]) return this.heaps
+    this.lit = this.meshes[0]
+    const heaps = new Map(), v = new THREE.Vector3()
+    for (const m of this.meshes) {
+      const warm = m.material.name === 'lamp' || m.material.name === 'amber light'
+      if (!warm && m.material.name !== 'stained glass') continue
+      m.updateWorldMatrix(true, false)
+      const at = m.geometry.attributes.position, size = warm ? 2.6 : 3.4
+      for (let i = 0; i < at.count; i += 6) {
+        v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld)
+        const key = `${warm}|${Math.round(v.x / size)}|${Math.round(v.y / size)}|${Math.round(v.z / size)}`
+        const h = heaps.get(key) ?? heaps.set(key, { warm, n: 0, p: new THREE.Vector3() }).get(key)
+        h.n++
+        h.p.add(v)
+      }
+    }
+    this.heaps = [...heaps.values()].map(h => ({ ...h, p: h.p.divideScalar(h.n) }))
+    return this.heaps
+  }
+
+  /** Gives the lights to the sources that matter most from here. */
+  kindle(eye) {
+    const ahead = this.camera.getWorldDirection(new THREE.Vector3())
+    const near = this.sources().map(h => {
+      const to = h.p.clone().sub(eye), d = to.length()
+      return { h, d: d - 0.45 * to.dot(ahead) + (d > 34 ? 99 : 0) }
+    }).filter(x => x.d < 60).sort((a, b) => a.d - b.d)
+    const pick = [...near.filter(x => x.h.warm).slice(0, 6), ...near.filter(x => !x.h.warm).slice(0, 4)]
+    this.glow.forEach((l, i) => {
+      const x = pick[i]
+      l.userData.power = x ? (x.h.warm ? 8 : 10) : 0
+      if (!x) return
+      // A window lights the room from a little way in, on the side of the eye.
+      l.position.copy(x.h.p)
+      if (!x.h.warm) l.position.lerp(eye, Math.min(0.35, 1.2 / Math.max(1, x.h.p.distanceTo(eye))))
+      l.color.set(x.h.warm ? 0xffa04a : 0xc4d4ff)
+    })
+    this.ownLight()
+    this.dirty = true
+  }
+
   /** Sets the exposure and the indoor lights from how enclosed the view is. */
   ownLight() {
     const k = Math.max(0, Math.min(1, this.insideness))
     const lift = this.air?.userData?.lift ?? 1
     this.renderer.toneMappingExposure = (OUTSIDE + (INSIDE - OUTSIDE) * k) * lift
-    this.lantern.intensity = 26 * k
-    this.fill.intensity = 0.5 * k
+    this.lantern.intensity = 1.6 * k
+    this.fill.intensity = 0.24 * k
+    // Stone walls keep the light of the whole sky out.
+    if (!this.indoors) this.scene.environmentIntensity = 1 - 0.8 * k
+    for (const l of this.glow) (l.visible = k > 0.02 && l.userData.power > 0), (l.intensity = (l.userData.power ?? 0) * k)
     if (this.fillColour) this.fill.color.copy(this.fillColour)
   }
 
@@ -623,8 +678,20 @@ export class Stage {
     this.camera.near = 0.05
     this.camera.updateProjectionMatrix()
     this.camera.position.set(x, y, z)
+    this.fall = 0
+    this.sort()
     this.camera.rotation.set(pitch, yaw, 0, 'YXZ')
     this.moved()
+  }
+
+  /** Sorts the floors and walls, once for each design. */
+  sort() {
+    // Plants give way, and a door opens for whoever comes.
+    if (this.solidOf !== this.meshes[0]) {
+      this.solidOf = this.meshes[0]
+      for (const m of this.meshes) m.updateWorldMatrix(true, false)
+      this.solid = new Ground(this.meshes, n => ['leaf', 'grass', 'blossom', 'water', 'door', 'curtain', 'crop'].includes(n))
+    }
   }
 
   /** Walks in from the street. */
@@ -636,6 +703,7 @@ export class Stage {
 
   /** Stands in a corner of a room and looks across it. */
   enterRoom([, storey, , ...c], turn = 0) {
+    this.sort()
     const at = [0, 1, 2, 3].map(i => new THREE.Vector2(c[i * 2], c[i * 2 + 1]))
     const mid = at.reduce((a, b) => a.add(b), new THREE.Vector2()).multiplyScalar(0.25)
     const z = c[8] ?? this.model.storeys[storey]?.[0] ?? 0
@@ -649,7 +717,7 @@ export class Stage {
       for (const side of [-0.6, -0.35, -0.12, 0.12, 0.35, 0.6]) {
         for (const drop of [-0.05, -0.35]) {
           const way = new THREE.Vector3(dir.x * Math.cos(side) - dir.y * Math.sin(side), drop, -(dir.x * Math.sin(side) + dir.y * Math.cos(side))).normalize()
-          const d = new THREE.Raycaster(new THREE.Vector3(from.x, z + 1.45, -from.y), way, 0, 12).intersectObjects(this.meshes, false)[0]?.distance ?? 12
+          const d = this.solid.sight(new THREE.Vector3(from.x, z + 1.45, -from.y), way, 12)
           far += Math.min(d, 6) - (d < 1.1 ? 8 : 0)
         }
       }
@@ -661,6 +729,7 @@ export class Stage {
 
   leave() {
     if (!this.walk) return
+    document.exitPointerLock?.()
     this.walk = null
     this.keys.clear()
     const [p, t, fov] = this.back
@@ -681,7 +750,18 @@ export class Stage {
 
   turns() {
     let held = null
-    this.canvas.addEventListener('pointerdown', e => (held = [e.clientX, e.clientY]))
+    this.canvas.addEventListener('pointerdown', e => {
+      held = [e.clientX, e.clientY]
+      // While walking the mouse turns the head, until Escape.
+      if (this.walk && e.pointerType === 'mouse') this.canvas.requestPointerLock?.()
+    })
+    this.canvas.addEventListener('pointermove', e => {
+      if (!this.walk || document.pointerLockElement !== this.canvas) return
+      held = null
+      this.walk.yaw -= e.movementX * 0.0022
+      this.walk.pitch = Math.max(-1.4, Math.min(1.4, this.walk.pitch - e.movementY * 0.0022))
+      this.moved()
+    })
     addEventListener('pointerup', () => (held = null))
     addEventListener('pointermove', e => {
       if (!held || !this.walk) return
@@ -699,14 +779,39 @@ export class Stage {
     if (k.has('KeyE') || k.has('ArrowRight')) walk.yaw -= dt * 1.6
     const ahead = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0)
     const side = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0)
-    if (ahead || side) {
-      const v = (k.has('ShiftLeft') ? 9 : 3.2) * dt
-      const f = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw))
-      const r = new THREE.Vector3(-f.z, 0, f.x)
-      const next = camera.position.clone().addScaledVector(f, ahead * v).addScaledVector(r, side * v)
-      const y = this.floor(next.x, camera.position.y - 0.9, next.z)
-      next.y += (y + 1.65 - next.y) * Math.min(1, dt * 12)
-      camera.position.copy(next)
+    const EYE = 1.65
+    const p = camera.position
+    const v = (k.has('ShiftLeft') || k.has('ShiftRight') ? 8 : 3) * dt
+    const f = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw))
+    const r = new THREE.Vector3(-f.z, 0, f.x)
+    const way = f.multiplyScalar(ahead).addScaledVector(r, side)
+    if (way.lengthSq() > 0) way.normalize()
+    if (k.has('KeyF')) {
+      // Fly: through everything, to look from anywhere.
+      const up = (k.has('Space') ? 1 : 0) - (k.has('KeyC') ? 1 : 0)
+      p.addScaledVector(way, v * 2.5)
+      p.y += up * v * 2.5
+      this.fall = 0
+    } else {
+      const feet = p.y - EYE
+      // Short steps, so that nobody runs through a wall.
+      const n = Math.max(1, Math.ceil(v / 0.15))
+      for (let i = 0; i < n; i++) {
+        p.addScaledVector(way, v / n)
+        this.solid.push(p, p.y - EYE, 0.24)
+      }
+      const y = this.solid.below(p.x, p.z, feet + 0.5)
+      const gap = y - feet
+      const stands = gap > -0.35 && this.fall <= 0
+      if (y === -Infinity) this.fall = 0
+      else if (stands && k.has('Space')) (this.fall = 3.6), (p.y += this.fall * dt)
+      else if (stands) (this.fall = 0), (p.y += gap * Math.min(1, dt * 14))
+      else {
+        this.fall -= 9.81 * dt
+        p.y = Math.max(y + EYE, p.y + this.fall * dt)
+        if (p.y <= y + EYE) this.fall = 0
+        this.moved()
+      }
     }
     camera.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ')
   }

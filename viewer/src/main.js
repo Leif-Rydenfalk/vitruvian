@@ -1,3 +1,4 @@
+import { notes } from './ui/notes.js'
 import './style.css'
 import { Stage } from './stage.js'
 import { $, el, count, sentence, pressed } from './ui/dom.js'
@@ -54,7 +55,7 @@ const kindFor = id =>
   : entries.find(e => e.id === id)?.group === 'Towers' ? 'tower'
   : 'house'
 
-const BLANK = { style: '', seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: '', build: '', climate: '', axis: '', rooms: '', moves: '', parts: '', rules: '', mood: '' }
+const BLANK = { style: '', seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: '', build: '', climate: '', axis: '', rooms: '', moves: '', parts: '', rules: '', mood: '', land: '' }
 const fromLink = link => ({
   kind: entries.some(e => e.id === link.kind) ? link.kind : HERO.kind,
   style: styles.includes(link.style) ? link.style : '',
@@ -70,6 +71,7 @@ const fromLink = link => ({
   rooms: link.rooms ?? '',
   moves: link.moves ?? '',
   parts: link.parts ?? '',
+  land: link.land ?? '',
   rules: link.rules ?? '',
   // red-moon, moonlight, mist, storm, dusk or day: how it is shown, not what is built
   mood: link.mood ?? '',
@@ -92,7 +94,7 @@ const like = id => catalogue.examples.find(e => e[0] === id)
 const request = () => Object.fromEntries(Object.entries(spec).filter(([k, v]) => {
   if (!v || k === 'mood') return false
   if (k === 'style') return styled(entry)
-  if (k === 'parts') return entry.group === 'Composed'
+  if (k === 'parts') return ['Composed', 'Grown'].includes(entry.group)
   if (k === 'floors' || k === 'width') return entry[k][0]
   if (k === 'beds' || k === 'baths') return planned(entry)
   if (['shape', 'build', 'climate', 'axis', 'rooms'].includes(k)) return isHouse(entry)
@@ -268,6 +270,7 @@ $('#view').addEventListener('pointerup', e => {
   say(hit ? `${sentence(hit.name)}: ${hit.kind}, ${hit.material}${model.storeys.length ? `, floor ${hit.storey}` : ''}.` : '')
 })
 
+notes(app)
 make(false)
 // For tests and screenshots.
 window.vitruvian = { ask, stage, choose, spec, make, app }

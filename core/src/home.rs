@@ -466,7 +466,7 @@ fn runs(l: &Layout, court: bool) -> Vec<Run> {
     out
 }
 
-fn floor_of(name: &str, z: Zone, look: Look) -> Mat {
+pub fn floor_of(name: &str, z: Zone, look: Look) -> Mat {
     match (look, z) {
         (_, Zone::Wet) => Mat::Tile,
         (Look::Japanese, Zone::Public) | (Look::Japanese, Zone::Private) => if name == "kitchen" { Mat::FloorWood } else { Mat::Tatami },
@@ -1024,7 +1024,7 @@ fn accent(r: &Run, f: usize, salt: f64) -> bool {
 }
 
 /// A wall with a door for cars, in level panels.
-fn garage_door(m: &mut Model, st: &Style, a: V2, b: V2, z: f64, h: f64) {
+pub fn garage_door(m: &mut Model, st: &Style, a: V2, b: V2, z: f64, h: f64) {
     let l = along(a, b);
     let w = if l.l > 5.7 { 5.0 } else { min(2.7, l.l - 0.5) };
     let head = 2.3;
@@ -1148,7 +1148,7 @@ fn level(m: &mut Model, st: &Style, h: &Home, p: &Plans, f: usize, z: f64, slab:
 }
 
 /// Seats, a table or planters on a terrace, as it has room for.
-fn terrace_set(m: &mut Model, t: R, z: f64, rng: &mut Rng) {
+pub fn terrace_set(m: &mut Model, t: R, z: f64, rng: &mut Rng) {
     let (w, d) = (t[2] - t[0], t[3] - t[1]);
     m.el(Kind::Furniture, "planter");
     let n = 1 + rng.below(3);
