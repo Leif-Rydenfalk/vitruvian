@@ -4111,7 +4111,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
             *q = m.world(*q);
         }
         m.spaces.push(Space {
-            name: k.name.to_string(), storey: k.storey as i32, level: m.base.z + k.level, corners: c4,
+            name: k.name.to_string(), storey: k.storey as i32, level: m.base.z + k.level, corners: c4, parts: Vec::new(),
             area: quad_area(&k.c), height: k.clear, glazing: 0.0,
             habitable: k.light && k.zone != Zone::Pass, load: 18.58,
             exit: k.way_out
