@@ -1540,6 +1540,21 @@ impl Ride {
         let n = self.at.len();
         angle(self.at[n - 1].y - self.at[n - 3].y, self.at[n - 1].x - self.at[n - 3].x)
     }
+    /// Takes the air over its landing, along the way it runs out and not in a
+    /// box square to the compass, which would take twice as much.
+    pub fn take_landing(&self, claim: &mut Claim, base: f64) {
+        let k = kindly(self.kind);
+        let (e, a) = (self.end(), self.out());
+        let long = if matches!(k.ending, Ending::Trough) { 4.0 } else { k.splash().1 + 3.0 } + 1.0;
+        let w = max(self.gauge * 0.5, k.wide() * 0.8) + 1.9;
+        for i in 0..=((long + 1.0) / 0.6) as usize {
+            for j in 0..=(2.0 * w / 0.6) as usize {
+                let (u, o) = (i as f64 * 0.6 - 1.0, j as f64 * 0.6 - w);
+                let q = p2(e.x + u * cos(a) - o * sin(a), e.y + u * sin(a) + o * cos(a));
+                claim.block(p3(q.x, q.y, base), p3(q.x, q.y, base + 2.6), crate::slides::LANDING);
+            }
+        }
+    }
     /// The rectangle in plan the landing needs kept clear.
     pub fn room(&self) -> [f64; 4] {
         room_for(self.kind, self.end(), self.out())

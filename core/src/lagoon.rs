@@ -722,9 +722,13 @@ fn fence(m: &mut Model, s: &Hall, floor: &dyn Fn(f64, f64) -> f64, free: &dyn Fn
 fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
     let step = rng.range(10.0, 12.0);
     let a = rng.range(60.0, 74.0) * root(size);
+    // Nobody may be further than 76.2 m from a door, and the doors are in the
+    // outer wall. So a great hall grows longer and not wider than this.
+    let whole = a;
+    let a = min(a, 82.0);
     let f = a * rng.range(0.74, 0.86);
     let h = arch(a, f, rng.range(2.1, 2.7), step);
-    let bays = (rng.range(12.0, 15.0) * size + 0.5).floor() as usize;
+    let bays = (rng.range(12.0, 15.0) * size * whole / a + 0.5).floor() as usize;
     let l2 = bays as f64 * step / 2.0;
     let ribs = (PI * a / step + 0.5).floor() as usize;
     let s = Hall { l2, bays, xb: l2 + a * rng.range(0.46, 0.58), ribs, ring: a * 0.11, h };

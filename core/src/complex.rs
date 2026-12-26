@@ -2389,7 +2389,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
     // Each level is divided until everybody is near enough to a stair. Where
     // no plan will do it, there is one stair more and all is done again.
     let mut nets: Vec<(Net, Vec<Vec<(i32, i32)>>)> = Vec::new();
-    let mut rounds = 0;
+    let (mut rounds, mut again) = (0, 0);
     let mut tried = 0;
     let reach = 66.0;
     let mut frame;
@@ -2432,7 +2432,14 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
         }
         let Some((q, low)) = need else { break };
         if rounds >= 16 {
-            break;
+            // No stair more would help: another building is drawn.
+            again += 1;
+            if again > 5 {
+                break;
+            }
+            pl = plan(size, floors, set, rng);
+            rounds = 0;
+            continue;
         }
         // The new stair stands as near as it can to whoever has furthest to go.
         let mut best: Option<(f64, Core)> = None;
@@ -2661,8 +2668,9 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
             v
         };
         let mut pads = places(&claim, rng);
-        for (n, (k, rim, head)) in (0..3).flat_map(|_| from.iter().enumerate()) {
-            if used[n] || rides.len() >= most || searched > if through { 90 } else { slides::many(260 / (1 + pl.holes.iter().filter(|h| h.under.is_some()).count()), 90) } {
+        // A hall without one slide is looked through for longer.
+        for (n, (k, rim, head)) in (0..9).flat_map(|_| from.iter().enumerate()) {
+            if used[n] || rides.len() >= most || searched > if rides.is_empty() { 500 } else if through { 90 } else { slides::many(260 / (1 + pl.holes.iter().filter(|h| h.under.is_some()).count()), 90) } {
                 continue;
             }
             let z = pl.levels[*k].z;
@@ -2789,11 +2797,10 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
                 let w = flume::build(m, &r, &lk, &ground, &mut masts, &mut claim, who, &mut same);
                 claim.wade = false;
                 unheld += w.unheld;
-                let b = r.room();
                 if let Some((d, side)) = r.dock {
                     if side > 0.0 { docks[d].left = false } else { docks[d].right = false }
                 } else {
-                    claim.block(p3(b[0] - 1.0, b[1] - 1.0, base), p3(b[2] + 1.0, b[3] + 1.0, base + 2.6), slides::LANDING);
+                    r.take_landing(&mut claim, base);
                     let y = flume::kindly(r.kind);
                     if r.lanes == 1 && !matches!(y.ending, flume::Ending::Trough | flume::Ending::Freefall) {
                         docks.push(crate::weave::Dock { e: r.end(), a: r.out(), half: y.envelope(), water: y.wide() * 1.6 + 2.3, left: true, right: true });

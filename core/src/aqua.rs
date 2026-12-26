@@ -1382,7 +1382,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     }
     let fine = m.lod;
     m.lod = 1;
-    let limit_of = 240 + (area / 20.0) as usize;
+    let limit_of = slides::few(240 + (area / 20.0) as usize, 620);
     let mut turnn = 0;
     // Why slides were given up: no place to come out, no line, a landing in
     // the way, too near another, no hold for its masts.
@@ -1566,13 +1566,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
                 joined += 1;
                 if side > 0.0 { docks[i].left = false } else { docks[i].right = false }
             } else {
-                let (w, l) = (side + 0.6, long + 1.0);
-                for i in 0..=((l + 1.0) / 0.6) as usize {
-                    for j in 0..=(2.0 * w / 0.6) as usize {
-                        let q = by(i as f64 * 0.6 - 1.0, j as f64 * 0.6 - w);
-                        claim.block(p3(q.x, q.y, 0.0), p3(q.x, q.y, 2.6), slides::LANDING);
-                    }
-                }
+                r.take_landing(&mut claim, 0.0);
                 let k = flume::kindly(r.kind);
                 if r.lanes == 1 && !matches!(k.ending, flume::Ending::Trough | flume::Ending::Freefall) {
                     docks.push(crate::weave::Dock { e: r.end(), a: r.out(), half: k.envelope(), water: k.wide() * 1.6 + 2.3, left: true, right: true });

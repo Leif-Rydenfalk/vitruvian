@@ -1480,7 +1480,7 @@ fn crowded(cells: &Vec<Cell>, tired: &Vec<usize>) -> Option<usize> {
 fn ways_out(cells: &mut Vec<Cell>, half: f64, rng: &mut Rng) -> usize {
     let mut tired: Vec<usize> = Vec::new();
     let mut spots: Vec<Vec<V2>> = Vec::new();
-    for _ in 0..140 {
+    for _ in 0..140 + 3 * cells.len() {
         let far = escape(cells, &mut spots);
         let mut worst = (0.0, 0);
         for i in 0..cells.len() {
