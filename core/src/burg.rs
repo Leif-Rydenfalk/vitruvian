@@ -3617,6 +3617,22 @@ fn clear_runs(p: &Plan, l: &Line, v: f64, z0: f64, z1: f64) -> Vec<(f64, f64)> {
     out
 }
 
+/// Records a wall of the enceinte for the plan and the calculation: only the
+/// stretches that no room took away on the storey it stands on.
+fn bearing(m: &mut Model, p: &Plan, l: &Line, u0: f64, u1: f64, v: f64, t: f64, floor: f64) {
+    if m.lod > 0 {
+        m.line(0, l.flat(u0, v), l.flat(u1, v), t);
+        return;
+    }
+    // The line may lie on the face of the wall; its rooms lie in the middle.
+    for (a, b) in clear_runs(p, l, -t / 2.0, floor + 0.2, floor + 3.0) {
+        let (a, b) = (max(a, u0), min(b, u1));
+        if b - a > 0.05 {
+            m.line(0, l.flat(a, v), l.flat(b, v), t);
+        }
+    }
+}
+
 /// A block of masonry with the rooms that lie in it left open. A wall that
 /// runs on through a tower or a gatehouse would else stand in its rooms.
 fn masonry(m: &mut Model, p: &Plan, mat: Mat, l: &Line, u: (f64, f64), v: (f64, f64), z: (f64, f64)) {
@@ -3703,7 +3719,7 @@ fn curtain(m: &mut Model, p: &Plan, c: &Coat, s: &Seg, gate: bool, rng: &mut Rng
         };
         masonry(m, p, wall, &l, (0.0, l.l), (-k, 0.0), (z0, z1));
     }
-    m.line(0, s.a, s.b, s.t);
+    bearing(m, p, &l, 0.0, l.l, 0.0, s.t, p.wards[s.ward].level);
     // The gate passage is cut through the wall by the gatehouse.
     if gate {
         return;
@@ -4097,9 +4113,10 @@ fn gatehouse(m: &mut Model, p: &Plan, c: &Coat, g: usize, rng: &mut Rng) {
     masonry(m, p, wall, &l, (u - wide / 2.0, u + wide / 2.0), (-s.t - 2.4, 0.0), (foot + pass, s.top + 3.4));
     m.block(Mat::Interior, &l, u - wide / 2.0, u + wide / 2.0, -s.t - 2.4, 0.0, foot + pass - 0.35, foot + pass);
     m.block(Mat::Paving, &l, u - wide / 2.0, u + wide / 2.0, -s.t - 2.4, 0.08, foot, p.wards[s.ward].level - 0.02);
-    m.line(0, l.flat(0.0, -s.t / 2.0), l.flat(u - wide / 2.0, -s.t / 2.0), s.t);
+    let floor = p.wards[s.ward].level;
+    bearing(m, p, &l, 0.0, u - wide / 2.0, -s.t / 2.0, s.t, floor);
     m.line(4, l.flat(u - wide / 2.0, -s.t / 2.0), l.flat(u + wide / 2.0, -s.t / 2.0), s.t);
-    m.line(0, l.flat(u + wide / 2.0, -s.t / 2.0), l.flat(l.l, -s.t / 2.0), s.t);
+    bearing(m, p, &l, u + wide / 2.0, l.l, -s.t / 2.0, s.t, floor);
     // The arch, the portcullis groove and the murder holes.
     m.el(Kind::Ornament, "gate arch");
     let o = Open { u, w: wide, sill: 0.0, head: pass, top: if s.era >= 4 { Top::Segment } else if s.era == 1 || s.era == 3 { Top::Pointed } else { Top::Round }, fill: Fill::Void };
