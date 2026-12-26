@@ -646,7 +646,7 @@ struct Mend {
 /// Draws a design, calculates it, and draws it again with thicker columns and
 /// walls, and with more columns, where the loads ask for them.
 fn one(spec: &Spec) -> Option<Model> {
-    let mut best = once(spec)?;
+    let mut best = tried(spec)?;
     // A park or a stack of halls that breaks a rule is thrown away and drawn
     // again from another number, as a designer would; the best one is kept.
     if !["complex", "water-park", "water-park-wild", "water-hall"].contains(&spec.kind.as_str()) {
@@ -657,7 +657,7 @@ fn one(spec: &Spec) -> Option<Model> {
         if broken(&best) == 0 {
             break;
         }
-        let next = once(&Spec {
+        let next = tried(&Spec {
             seed: spec.seed.wrapping_add(k * 1_000_003), rules: String::new(), kind: spec.kind.clone(), moves: spec.moves.clone(), style: spec.style.clone(), shape: spec.shape.clone(),
             build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), set: spec.set.clone(), ..*spec
         });
@@ -671,7 +671,7 @@ fn one(spec: &Spec) -> Option<Model> {
     Some(best)
 }
 
-fn once(spec: &Spec) -> Option<Model> {
+fn tried(spec: &Spec) -> Option<Model> {
     let mut mend = Mend { thick: Vec::new(), stout: Vec::new(), props: Vec::new() };
     for round in 0..12 {
         // Large buildings are first drawn without furniture, until every
