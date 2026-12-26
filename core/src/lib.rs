@@ -34,7 +34,7 @@ pub mod harbour;
 pub mod lagoon;
 pub mod memories;
 pub mod pieces;
-pub mod grand;
+pub mod rotunda;
 pub mod scifi;
 pub mod showroom;
 pub mod complex;
