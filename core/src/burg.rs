@@ -1756,7 +1756,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
     }
     // Every group of rooms that no stair serves gets a turret of its own on
     // the side of the ward, for as long as there is a place for one.
-    for _ in 0..24 {
+    for _ in 0..40 {
         let (links, got) = doors(&cells, &flights, &wards, hh);
         let mut shut: Vec<usize> = (0..cells.len()).filter(|i| !got[*i] && cells[*i].name != TURRET).collect();
         shut.sort_by(|a, b| quad_area(&cells[*b].c).partial_cmp(&quad_area(&cells[*a].c)).unwrap_or(std::cmp::Ordering::Equal));
@@ -1764,7 +1764,11 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
             // Everything can be reached. What lies too far from a way out
             // gets a stair of its own.
             let far = travel(&cells, &links);
-            shut = (0..cells.len()).filter(|i| far[*i] > 68.0 && far[*i] < 1.0e8 && cells[*i].name != TURRET).collect();
+            // Where the farthest room has no place for one, a room on the way
+            // to it may have.
+            if far.iter().any(|d| *d > 66.0 && *d < 1.0e8) {
+                shut = (0..cells.len()).filter(|i| far[*i] > 34.0 && far[*i] < 1.0e8 && cells[*i].name != TURRET).collect();
+            }
             shut.sort_by(|a, b| far[*b].partial_cmp(&far[*a]).unwrap_or(std::cmp::Ordering::Equal));
         }
         match shut.iter().find_map(|i| new_turret(&cells, *i, &flights, &towers, &wards, hh)) {
@@ -2263,21 +2267,23 @@ fn outlook(cells: &Vec<Cell>, i: usize, hh: f64) -> bool {
 /// What a room is called that can be given up for the low end of a hall.
 const SPARE: [&str; 11] = ["store", "chamber", "wall chamber", "study", "garderobe", "guard room", "gallery", "cross passage", "armoury", "workshop", "wine cellar"];
 
+/// Whether a room lies on the floor of a hall and no further off than `most`.
+fn beside_hall(h: &Cell, c: &Cell, most: f64) -> bool {
+    c.part == h.part && mag(c.level - h.level) <= 1.0 && dist2(quad_mid(&c.c), quad_mid(&h.c)) < most
+}
+
+/// How many of the two rooms of its low end a hall still lacks.
+fn lacking(cells: &Vec<Cell>, i: usize) -> usize {
+    let has = |names: &[&str], most: f64| cells.iter().enumerate().any(|(j, c)| j != i && beside_hall(&cells[i], c, most) && names.contains(&c.name));
+    2 - has(&["screens passage"], 34.0) as usize - has(&["buttery", "medieval pantry", "castle kitchen"], 1.0e9) as usize
+}
+
 /// Whether a hall here can have its screens passage and its buttery: in rooms
 /// beside it, or behind a screen across its own end.
 fn low_end(cells: &Vec<Cell>, i: usize) -> bool {
     let h = &cells[i];
-    let at = quad_mid(&h.c);
-    let near = |c: &Cell, most: f64| c.part == h.part && mag(c.level - h.level) <= 1.0 && dist2(quad_mid(&c.c), at) < most;
-    let others = || cells.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, c)| c);
-    let mut lacks = 2;
-    if others().any(|c| near(c, 34.0) && c.name == "screens passage") {
-        lacks -= 1;
-    }
-    if others().any(|c| near(c, 1.0e9) && ["buttery", "medieval pantry", "castle kitchen"].contains(&c.name)) {
-        lacks -= 1;
-    }
-    let spare = others().filter(|c| near(c, 34.0) && SPARE.contains(&c.name)).count();
+    let lacks = lacking(cells, i);
+    let spare = cells.iter().enumerate().filter(|(j, c)| *j != i && beside_hall(h, c, 34.0) && SPARE.contains(&c.name)).count();
     let long = max(dist2(h.c[0], h.c[1]), dist2(h.c[1], h.c[2]));
     lacks <= spare || !h.shaft && long > if lacks - spare == 1 { 6.7 } else { 9.4 }
 }
@@ -2329,6 +2335,27 @@ fn travel(cells: &Vec<Cell>, links: &Vec<Link>) -> Vec<f64> {
 /// where no other stood. Returns how many rooms had to change.
 fn household(cells: &mut Vec<Cell>, lived: bool, hh: f64) -> usize {
     let mut given = 0;
+    let mut no_hall: Vec<usize> = Vec::new();
+    for _ in 0..5 {
+        given += purposes(cells, lived, hh, &no_hall);
+        // A hall that got no low end after all is a great chamber, and the
+        // hall is looked for elsewhere.
+        let poor: Vec<usize> = (0..cells.len()).filter(|i| cells[*i].name == "great hall" && lacking(cells, *i) > 0).collect();
+        if poor.is_empty() {
+            break;
+        }
+        for i in poor {
+            cells[i].name = "great chamber";
+            cells[i].zone = Zone::Private;
+            no_hall.push(i);
+        }
+    }
+    given
+}
+
+/// One round of it. The rooms in `no_hall` cannot be the hall.
+fn purposes(cells: &mut Vec<Cell>, lived: bool, hh: f64, no_hall: &Vec<usize>) -> usize {
+    let mut given = 0;
     // A room with no wall to the open air, or too narrow to live in, is a
     // store, whatever was planned.
     let poor: Vec<bool> = (0..cells.len()).map(|i| {
@@ -2371,7 +2398,7 @@ fn household(cells: &mut Vec<Cell>, lived: bool, hh: f64) -> usize {
             if room_of(name).1 && poor[i] {
                 continue;
             }
-            if *name == "great hall" && !low_end(cells, i) {
+            if *name == "great hall" && (no_hall.contains(&i) || !low_end(cells, i)) {
                 continue;
             }
             let mut score = min(area, room_of(name).2);
@@ -4218,6 +4245,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
             }
             let feet: Vec<V2> = (0..bays + 1).map(|i| l.flat(limit(l.l * i as f64 / bays as f64, t / 2.0, l.l - t / 2.0), 0.0)).collect();
             underpin(m, p, ki, &feet, t / 2.0, hh, &mut posts);
+            posts.extend(feet.iter().map(|f| (ki, *f)));
             // The arches between them, and the wall they carry.
             m.el(Kind::Vault, "arcade");
             for i in 0..bays {
@@ -4845,7 +4873,7 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, 
         worst = max(worst, dist2(q, c));
     }
     let tall = great(k);
-    if tall || worst < 0.08 && !k.shaft && !k.tall && k.aisle < 0.01 && k.era < 5 && look != Look::Modern {
+    if tall || worst < 0.08 && !k.shaft && (!k.tall && k.aisle < 0.01 || k.name == "great hall") && k.era < 5 && look != Look::Modern {
         let e = REVEAL;
         let mut air = [false; 4];
         for (s, a) in air.iter_mut().enumerate() {

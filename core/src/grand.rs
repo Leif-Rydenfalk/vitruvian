@@ -864,6 +864,33 @@ fn tables(m: &mut Model, a: &Axes, s: &Skin, deep: f64, far: f64, rng: &mut Rng)
     }
 }
 
+/// Tables down the length of a smaller hall, from the door to `far`.
+fn long_tables(m: &mut Model, a: &Axes, s: &Skin, far: f64, rng: &mut Rng) {
+    let f = feel(Look::Medieval);
+    let rows: Vec<f64> = if a.w > 7.6 { vec![a.w * 0.3, a.w * 0.7] } else { vec![a.w / 2.0] };
+    let n = max(0.0, ((far - 1.3) / 4.2).ceil()) as usize;
+    if far < 3.6 {
+        return;
+    }
+    let long = min((far - 1.3) / n as f64 - 0.7, 4.0);
+    for i in 0..n {
+        let x = 1.3 + (far - 1.3) * i as f64 / n as f64;
+        for y in rows.iter() {
+            let taken = |p: &V2| p.x > x - 0.5 && p.x < x + long + 0.5 && max(p.y - y, y - p.y) < 1.4;
+            if a.posts.iter().any(taken) || a.doors.iter().any(|d| taken(&a.side(d.0).flat(d.1, 0.0))) {
+                continue;
+            }
+            let fr = m.seat(x, y - 0.4, 0.014, 0);
+            m.el(Kind::Furniture, "long table");
+            dining(m, long, 0.8, &f, Look::Medieval, true, rng);
+            decor::candelabra(m, long * 0.3, 0.4, 0.78, 3, s.metal);
+            decor::food(m, long * 0.62, 0.4, 0.78, rng);
+            decor::vessel(m, long * 0.48, 0.36, 0.78, 0.27, 2, Mat::Bronze);
+            m.frame = fr;
+        }
+    }
+}
+
 /// A hearth as tall as a man, with a hood that runs up the wall.
 fn great_fire(m: &mut Model, a: &Axes, s: &Skin, l: &Line, u: f64, rng: &mut Rng) {
     m.el(Kind::Furniture, "great hearth");
@@ -964,6 +991,7 @@ pub fn state(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
         "solar" | "great chamber" => 1,
         "bedchamber" => 2,
         "castle kitchen" => 3,
+        "great hall" => 4,
         _ => return false,
     };
     if min(rw, rd) < 4.3 || g.h < 2.7 {
@@ -995,6 +1023,11 @@ pub fn state(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
     let q = ((best.1 + 3) % 4) as u8;
     let o = [p2(g.r[0], g.r[1]), p2(g.r[2], g.r[1]), p2(g.r[2], g.r[3]), p2(g.r[0], g.r[3])][q as usize];
     let a = axes(g, q, o);
+    // Piers that stand where people would sit leave no room for a circle.
+    let (lx, ly, lr) = lounge_at(&a);
+    if sort % 3 == 1 && a.posts.iter().any(|p| dist2(*p, p2(lx, ly)) < lr + 0.6) {
+        return false;
+    }
     let was = (m.frame, m.tint);
     m.seat(o.x, o.y, g.z, q);
     m.tint = 0;
@@ -1014,6 +1047,11 @@ pub fn state(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
             lounge(m, &a, &s, rng);
         }
         2 => bed_of_state(m, &a, &s),
+        4 => {
+            hearth(m, &a, &s, &end, c, false, rng);
+            lounge(m, &a, &s, rng);
+            long_tables(m, &a, &s, lx - lr - 1.0, rng);
+        }
         _ => {
             hearth(m, &a, &s, &end, c, true, rng);
             kitchen(m, &a, rng);
@@ -1024,7 +1062,7 @@ pub fn state(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
     let mut n = 0;
     for (u, v) in [(a.l - 0.5, 0.5), (a.l - 0.5, a.w - 0.5), (0.5, 0.5), (0.5, a.w - 0.5)] {
         // The corners beside a bed or a wall of books are taken.
-        if sort == 2 && u > 1.0 || (sort == 0 || sort == 1) && u > 1.0 || a.doors.iter().any(|d| dist2(a.side(d.0).flat(d.1, 0.0), p2(u, v)) < 1.3) {
+        if sort == 2 && u > 1.0 || (sort == 0 || sort % 3 == 1) && u > 1.0 || a.doors.iter().any(|d| dist2(a.side(d.0).flat(d.1, 0.0), p2(u, v)) < 1.3) {
             continue;
         }
         n += 1;
@@ -1036,10 +1074,13 @@ pub fn state(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
             decor::candle(m, u + if u < 1.0 { 0.34 } else { -0.34 }, v, 0.014, 0.3, s.metal);
         }
     }
-    // One ring of candles over the middle, above everybody's head.
+    // Rings of candles down the middle, above everybody's head.
     if a.h > 2.95 {
         let r = limit(min(a.l, a.w) * 0.1, 0.4, 0.62);
-        ring_light(m, a.l * 0.5, c, max(2.25, a.h - 0.95), a.h, r);
+        let n = max(1.0, (a.l / max(a.w, 5.0) + 0.3).floor()) as usize;
+        for i in 0..n {
+            ring_light(m, a.l * (i as f64 + 0.5) / n as f64, c, limit(a.h - 0.95, 2.25, 3.6), a.h, r);
+        }
     }
     m.frame = was.0;
     m.tint = was.1;
@@ -1247,7 +1288,7 @@ fn cosy_floor(m: &mut Model, a: &Axes, s: &Skin, sort: usize) {
     m.el(Kind::Furniture, "rug");
     let was = m.tint;
     let z = 0.016;
-    if sort == 1 {
+    if sort % 3 == 1 {
         // A round one, ring in ring, for a room that sits in a circle.
         let (x, y, r) = lounge_at(a);
         round_rug(m, s, x, y, r, z);
@@ -1258,25 +1299,8 @@ fn cosy_floor(m: &mut Model, a: &Axes, s: &Skin, sort: usize) {
             m.tint = tint;
             m.cube(mat, x0 + d, y0 + d, z + up, x1 - d, y1 - d, z + up + if d < 0.01 { 0.012 } else { 0.002 });
         }
-        m.tint = 0;
-        let n = max(2.0, ((x1 - x0 - 0.9) / 0.62).floor()) as usize;
-        for i in 0..n {
-            for j in 0..3 {
-                let x = lerp(x0 + 0.6, x1 - 0.6, i as f64 / (n - 1) as f64);
-                let y = lerp(y0 + 0.7, y1 - 0.7, j as f64 / 2.0);
-                for k in 0..4 {
-                    petal(m, if (i + j) % 2 == 0 { Mat::Gold } else { Mat::Linen }, x, y, z + 0.0205, 0.17, k as f64 * PI / 2.0);
-                }
-            }
-        }
     }
     m.tint = was;
-}
-
-/// One leaf of a woven flower, lying flat.
-fn petal(m: &mut Model, mat: Mat, x: f64, y: f64, z: f64, r: f64, t: f64) {
-    let p = |d: f64, e: f64| p3(x + d * cos(t) - e * sin(t), y + d * sin(t) + e * cos(t), z);
-    m.quad(mat, p(0.0, 0.0), p(r * 0.55, -r * 0.24), p(r, 0.0), p(r * 0.55, r * 0.24));
 }
 
 /// Deep moulded beams both ways, with a gilded boss where they cross.
