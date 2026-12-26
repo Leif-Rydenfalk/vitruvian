@@ -82,7 +82,12 @@ fn main() {
                 let (x, y) = (mix(p, q, u), mix(r, t, u));
                 let l = size(x, y);
                 wide = wide.max(l);
-                for (v, e) in met(&m, &tris, x, y, z) {
+                let hits = met(&m, &tris, x, y, z);
+                if to == from + 1 && s.area > 100.0 && s.name == "great hall" {
+                    let say: Vec<String> = hits.iter().map(|h| format!("{:.2} {}", h.0, m.elems[h.1].name)).collect();
+                    println!("across {} at {:.2} of {:.1} m: {}", s.name, u, l, say.join(", "));
+                }
+                for (v, e) in hits {
                     if v > 0.75 && v < l - 0.75 {
                         let g = said.entry(e).or_insert((0, 1e9, -1e9));
                         *g = (g.0 + 1, g.1.min(v), g.2.max(v));
@@ -93,6 +98,43 @@ fn main() {
                 let el = &m.elems[*e];
                 *all.entry(format!("{} by {:?} {}", s.name, el.kind, el.name)).or_default() += 1;
                 println!("{seed}: {} of {:.0} m2 on {} at {:.1}, {:.1} m wide: {:?} \"{}\" of storey {} stands {:.2} to {:.2} m in, met {} times", s.name, s.area, s.storey, s.level, wide, el.kind, el.name, el.storey, g.1, g.2, g.0);
+            }
+        }
+    }
+    for seed in from..to {
+        let ask = format!("kind=castle-grown;seed={seed};width=140;floors=6;moves={more}");
+        let Some(m) = catalogue::build(&catalogue::parse(&ask)) else { continue };
+        // Two rooms in one place, counted on a grid of half metres.
+        for (i, a) in m.spaces.iter().enumerate() {
+            for b in m.spaces.iter().skip(i + 1) {
+                let high = (a.level + a.height).min(b.level + b.height) - a.level.max(b.level);
+                if high < 0.6 || a.name == "stair turret" || b.name == "stair turret" {
+                    continue;
+                }
+                let inside = |s: &vitruvian::model::Space, x: f64, y: f64| (0..4).all(|k| {
+                    let (p, q) = (s.corners[k], s.corners[(k + 1) % 4]);
+                    let l = ((q.x - p.x).powi(2) + (q.y - p.y).powi(2)).sqrt().max(1e-9);
+                    ((q.x - p.x) * (y - p.y) - (q.y - p.y) * (x - p.x)) / l > 0.3
+                });
+                let lo = |f: fn(&vitruvian::model::Space, usize) -> f64, s: &vitruvian::model::Space| (0..4).map(|k| f(s, k)).fold(1e9, f64::min);
+                let hi = |f: fn(&vitruvian::model::Space, usize) -> f64, s: &vitruvian::model::Space| (0..4).map(|k| f(s, k)).fold(-1e9, f64::max);
+                let (x0, x1, y0, y1) = (lo(|s, k| s.corners[k].x, a), hi(|s, k| s.corners[k].x, a), lo(|s, k| s.corners[k].y, a), hi(|s, k| s.corners[k].y, a));
+                let mut n = 0;
+                let mut x = x0;
+                while x < x1 {
+                    let mut y = y0;
+                    while y < y1 {
+                        if inside(a, x, y) && inside(b, x, y) {
+                            n += 1;
+                        }
+                        y += 0.5;
+                    }
+                    x += 0.5;
+                }
+                if n >= 8 {
+                    *all.entry("two rooms in one place".to_string()).or_default() += 1;
+                    println!("{seed}: {} (storey {}, {:.1} to {:.1}) and {} (storey {}, {:.1} to {:.1}) share {:.0} m2", a.name, a.storey, a.level, a.level + a.height, b.name, b.storey, b.level, b.level + b.height, n as f64 / 4.0);
+                }
             }
         }
     }

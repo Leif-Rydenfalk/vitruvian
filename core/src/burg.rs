@@ -4540,7 +4540,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
             // One wall with all its arches. Drawn once for every arch, each
             // copy closed the openings of the others.
             if let Some(o) = arches.first() {
-                m.wall(Kind::Beam, wall, a, b, k.level, o.head + 0.9, t, &arches);
+                m.wall(Kind::Beam, wall, a, b, k.level, o.head + 0.9, t - 0.06, &arches);
             }
         }
     }
@@ -4735,6 +4735,20 @@ fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress:
         m.veil = true;
         m.wall(Kind::Partition, wall, a, b, k.level, k.clear + DECK, 0.3, &all);
         m.veil = veil;
+    } else {
+        // The masonry this room leans on may end lower than its ceiling, and
+        // the wall goes on up by itself from there.
+        let mut all: Vec<Open> = opens.clone();
+        for u in at.iter() {
+            all.push(void(*u, if fc.loop_ { 0.14 } else { fc.wide }, fc.sill, top, Top::Flat));
+        }
+        all.sort_by(|x, y| x.u.partial_cmp(&y.u).unwrap_or(std::cmp::Ordering::Equal));
+        let d = way(a, b);
+        let out = p2(d.y, -d.x);
+        let veil = m.veil;
+        m.veil = true;
+        m.wall(Kind::Partition, wall, step(a, out, 0.15), step(b, out, 0.15), k.level, k.clear + DECK, 0.3, &all);
+        m.veil = veil;
     }
     for u in at.iter() {
         let u = *u;
@@ -4915,7 +4929,7 @@ fn range_roofs(m: &mut Model, p: &Plan, c: &Coat, hh: f64, rng: &mut Rng) {
                     let _ = x;
                     masonry(m, p, wallm, &gl, (u0, u1), (-0.28, 0.28), (lerp(z, top, t0), zz));
                 }
-                if steps == 1 {
+                if steps == 1 && !hollowed(p, gl.flat(gl.l / 2.0, 0.0), z, top) {
                     // A plain triangle gable.
                     let mid_ = gl.flat(gl.l / 2.0, 0.0);
                     m.tri(wallm, p3(q0.x, q0.y, z), p3(q1.x, q1.y, z), p3(mid_.x, mid_.y, top));
@@ -5283,7 +5297,7 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, 
     // them thicker: what hangs on a wall must not end up inside it.
     let mut faces = [REVEAL; 4];
     for (s, f) in faces.iter_mut().enumerate() {
-        *f = max(REVEAL, m.stouten(k.c[s], k.c[(s + 1) % 4], 0.95) / 2.0 + 0.01);
+        *f = max(REVEAL, m.stoutest(k.c[s], k.c[(s + 1) % 4], 0.95) / 2.0 + 0.01);
     }
     let a = k.c[0];
     let l = max(dist2(k.c[0], k.c[1]), 1e-9);

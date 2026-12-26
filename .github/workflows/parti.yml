@@ -40,7 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal && rustup default stable && mkdir -p out
-      - run: cargo run --release -p vitruvian --example inside 3 4 spires,honey-ashlar | tee out/inside.txt
+      - run: cargo run --release -p vitruvian --example inside 3 4 spires,honey-ashlar | tee out/inside.txt && cargo run --release -p vitruvian --example inside 4 5 spires,library-tower | tee out/library.txt
         shell: bash
       - run: cargo run --release -p vitruvian --example inside 1 25 | tee out/all.txt
         shell: bash
