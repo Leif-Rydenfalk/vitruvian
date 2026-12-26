@@ -1355,9 +1355,34 @@ fn paces(a: V2, b: V2) -> f64 {
     abs(a.x - b.x) + abs(a.y - b.y)
 }
 
+/// Places along the walls of a space, where its floor is farthest from doors.
+fn edges(c: &Cell) -> Vec<V2> {
+    let mut out = Vec::new();
+    let step = limit(max(c.b[2] - c.b[0], c.b[3] - c.b[1]) / 60.0, 0.5, 2.0);
+    let mut y = c.b[1];
+    while y <= c.b[3] {
+        let mut x = c.b[0];
+        while x <= c.b[2] {
+            let v = c.inside(p2(x, y));
+            if v > 0.0 && v < step * 1.5 {
+                out.push(c.world(p2(x, y)));
+            }
+            x += step;
+        }
+        y += step;
+    }
+    if out.is_empty() {
+        out.push(c.at);
+    }
+    out
+}
+
 /// How far each space is from a way out, from its worst corner, and where
 /// that corner is.
-fn escape(cells: &Vec<Cell>) -> Vec<(f64, V2)> {
+fn escape(cells: &Vec<Cell>, spots: &mut Vec<Vec<V2>>) -> Vec<(f64, V2)> {
+    for c in cells.iter().skip(spots.len()) {
+        spots.push(edges(c));
+    }
     let mut best: Vec<Vec<f64>> = cells.iter().map(|c| c.gates.iter().map(|g| if cells[g.to].way == Way::Out { 0.0 } else { 1.0e9 }).collect()).collect();
     let at: Vec<Vec<V2>> = cells.iter().map(|c| c.gates.iter().map(|g| c.world(g.at)).collect()).collect();
     for _ in 0..cells.len() {
@@ -1387,8 +1412,8 @@ fn escape(cells: &Vec<Cell>) -> Vec<(f64, V2)> {
     }
     cells.iter().enumerate().map(|(i, c)| {
         let mut worst = (0.0, c.at);
-        for q in [p2(c.b[0], c.b[1]), p2(c.b[2], c.b[1]), p2(c.b[2], c.b[3]), p2(c.b[0], c.b[3])] {
-            let w = c.world(q);
+        for w in spots[i].iter() {
+            let w = *w;
             let mut v = c.street.map(|q| paces(w, c.world(q.0))).unwrap_or(1.0e9);
             for x in 0..c.gates.len() {
                 v = min(v, best[i][x] + paces(w, at[i][x]));
@@ -1450,8 +1475,9 @@ fn crowded(cells: &Vec<Cell>, tired: &Vec<usize>) -> Option<usize> {
 /// way up.
 fn ways_out(cells: &mut Vec<Cell>, half: f64, rng: &mut Rng) {
     let mut tired: Vec<usize> = Vec::new();
+    let mut spots: Vec<Vec<V2>> = Vec::new();
     for _ in 0..140 {
-        let far = escape(cells);
+        let far = escape(cells, &mut spots);
         let mut worst = (0.0, 0);
         for i in 0..cells.len() {
             if far[i].0 > worst.0 && tired.iter().filter(|t| **t == i).count() < 3 && cells[i].way != Way::Out {
@@ -1460,8 +1486,8 @@ fn ways_out(cells: &mut Vec<Cell>, half: f64, rng: &mut Rng) {
         }
         // 76.2 m, less the thickness of a few walls. When nobody is too far
         // away there may still be too few ways out for all who are on a floor.
-        let short = if worst.0 < 73.0 { crowded(cells, &tired) } else { None };
-        if worst.0 < 73.0 && short.is_none() {
+        let short = if worst.0 < 71.5 { crowded(cells, &tired) } else { None };
+        if worst.0 < 71.5 && short.is_none() {
             break;
         }
         let i = short.unwrap_or(worst.1);

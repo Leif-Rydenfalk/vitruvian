@@ -3117,7 +3117,7 @@ pub fn exit(m: &mut Model, r: &Ride, lk: &Look, ground: f64, claim: &mut Claim, 
                 deep - limit(past / max(long - hold, 1.0), 0.0, 1.0) * (deep - 0.45)
             };
             let rim = crate::slides::graded(m, lk.tank, &f, &|p| top - depth(p));
-            site::fill(m, Mat::Water, &f, top - 0.04);
+            site::fill(m, Mat::Pool, &f, top - 0.04);
             tank_wall(m, &rim, &depth, top, lk.tank, lk.deck);
             // The water stands above the deck, so the tank has an outside too:
             // a wall down into the ground with a band of tiles round it, and

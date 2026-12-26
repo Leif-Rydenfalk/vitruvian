@@ -73,13 +73,20 @@ pub fn audit(m: &mut Model, business: bool, se: bool) {
         if m.spaces[s].exit {
             continue;
         }
-        // The worst corner, each by its own best door.
+        // The worst place in it, each by its own best door. A room that is no
+        // box has its floor written down in parts: nobody can stand in the
+        // corner of the box round it, so its own edges are used.
         let mut best = 0.0;
-        for c in 0..4 {
+        let own: Vec<V2> = if m.spaces[s].parts.is_empty() {
+            m.spaces[s].corners.to_vec()
+        } else {
+            m.spaces[s].parts.iter().flatten().copied().collect()
+        };
+        for c in own.iter() {
             let mut near = far;
             for x in 0..touch[s].len() {
                 let i = touch[s][x];
-                near = min(near, door[i] + walk(m.spaces[s].corners[c], m.doors[i].at));
+                near = min(near, door[i] + walk(*c, m.doors[i].at));
             }
             best = max(best, near);
         }

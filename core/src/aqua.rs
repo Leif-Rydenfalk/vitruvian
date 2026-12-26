@@ -767,9 +767,12 @@ fn draw_walk(m: &mut Model, w: &Walk, lk: &crate::slides::Look, kit: &[Mat; 3], 
         for i in (from..slides::few(from + long as usize, n - 5)).step_by(1 + rng.below(2)) {
             tints.push((m.elems.len(), hue(h0 + i as f64 * turn, 0.75, 1.0)));
             m.el(Kind::Ornament, "hoop over the path");
-            let on = |t: f64| at(i, 1.0 * cos(t), 0.0 + 2.45 * root(max(sin(t), 0.0)));
-            for j in 0..12 {
-                m.limb(Mat::ShellWhite, on(PI * j as f64 / 12.0), on(PI * (j as f64 + 1.0) / 12.0), 0.045, 0.045, 6);
+            // Two straight legs and half a round between them.
+            let mut line = vec![at(i, 1.0, 0.0), at(i, 1.0, 0.7), at(i, 1.0, 1.4)];
+            line.extend((1..12).map(|j| at(i, cos(PI * j as f64 / 12.0), 1.4 + 1.1 * sin(PI * j as f64 / 12.0))));
+            line.extend([at(i, -1.0, 1.4), at(i, -1.0, 0.7), at(i, -1.0, 0.0)]);
+            for w in line.windows(2) {
+                m.limb(Mat::ShellWhite, w[0], w[1], 0.045, 0.045, 6);
             }
         }
         tints.push((m.elems.len(), WHITE));
@@ -1385,7 +1388,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     // the way, too near another, no hold for its masts.
     let mut why = [0usize; 6];
     let mut search: Vec<String> = Vec::new();
-    let rounds = 4;
+    let rounds = 10;
     for (n, (p, head, hold, lip)) in (0..rounds).flat_map(|_| from.iter().enumerate()) {
         turnn += 1;
         if rides.len() >= most || searched > limit_of || (turnn > from.len() * 2 && rides.len() * 5 >= most * 4) {
