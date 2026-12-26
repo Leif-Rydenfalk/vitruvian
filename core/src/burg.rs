@@ -3594,6 +3594,89 @@ fn machicolate(m: &mut Model, mat: Mat, a: V2, b: V2, z: f64, out: f64, t: f64) 
     let _ = t;
 }
 
+/// Whether a room is open at a point of the plan, somewhere between two
+/// heights. A room counts from a hand inside its own faces.
+fn hollowed(p: &Plan, at: V2, z0: f64, z1: f64) -> bool {
+    p.cells.iter().any(|c| c.level < z1 - 0.02 && c.level + c.clear > z0 + 0.02 && in_quad(&c.c, at) > 0.05)
+}
+
+/// The stretches of a line that no room lies across, at one height.
+fn clear_runs(p: &Plan, l: &Line, v: f64, z0: f64, z1: f64) -> Vec<(f64, f64)> {
+    let n = max(1.0, ceil(l.l / 0.25)) as usize;
+    let mut out: Vec<(f64, f64)> = Vec::new();
+    for i in 0..n {
+        let (u0, u1) = (l.l * i as f64 / n as f64, l.l * (i + 1) as f64 / n as f64);
+        if hollowed(p, l.flat((u0 + u1) / 2.0, v), z0, z1) {
+            continue;
+        }
+        match out.last_mut() {
+            Some(r) if r.1 > u0 - 1e-6 => r.1 = u1,
+            _ => out.push((u0, u1)),
+        }
+    }
+    out
+}
+
+/// A block of masonry with the rooms that lie in it left open. A wall that
+/// runs on through a tower or a gatehouse would else stand in its rooms.
+fn masonry(m: &mut Model, p: &Plan, mat: Mat, l: &Line, u: (f64, f64), v: (f64, f64), z: (f64, f64)) {
+    let (u0, u1) = u;
+    let (v0, v1) = v;
+    let (z0, z1) = z;
+    if m.lod > 0 || u1 - u0 < 1e-5 || v1 - v0 < 1e-5 || z1 - z0 < 1e-5 {
+        m.block(mat, l, u0, u1, v0, v1, z0, z1);
+        return;
+    }
+    let (nu, nv) = (max(1.0, ceil((u1 - u0) / 0.25)) as usize, max(1.0, ceil((v1 - v0) / 0.1)) as usize);
+    let at = |i: usize, j: usize| l.flat(lerp(u0, u1, (i as f64 + 0.5) / nu as f64), lerp(v0, v1, (j as f64 + 0.5) / nv as f64));
+    let c = l.flat((u0 + u1) / 2.0, (v0 + v1) / 2.0);
+    let far = root((u1 - u0) * (u1 - u0) + (v1 - v0) * (v1 - v0)) / 2.0;
+    let near: Vec<&Cell> = p.cells.iter().filter(|k| k.level < z1 - 0.02 && k.level + k.clear > z0 + 0.02 && in_quad(&k.c, c) > -far
+        && (0..nu).any(|i| (0..nv).any(|j| in_quad(&k.c, at(i, j)) > 0.05))).collect();
+    if near.is_empty() {
+        m.block(mat, l, u0, u1, v0, v1, z0, z1);
+        return;
+    }
+    // Bands of height in which the same rooms are open.
+    let mut cuts = vec![z0, z1];
+    for k in near.iter() {
+        cuts.extend([k.level, k.level + k.clear].iter().filter(|h| **h > z0 + 0.02 && **h < z1 - 0.02));
+    }
+    cuts.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    for w in cuts.windows(2) {
+        let h = (w[0] + w[1]) / 2.0;
+        if w[1] - w[0] < 1e-5 {
+            continue;
+        }
+        let open: Vec<&&Cell> = near.iter().filter(|k| k.level < h && k.level + k.clear > h).collect();
+        // What is left at each slice: how much outside and how much inside.
+        let left = |i: usize| -> (f64, f64) {
+            let taken: Vec<usize> = (0..nv).filter(|j| open.iter().any(|k| in_quad(&k.c, at(i, *j)) > 0.05)).collect();
+            match (taken.first(), taken.last()) {
+                (Some(a), Some(b)) => {
+                    let (a, b) = (lerp(v0, v1, *a as f64 / nv as f64), lerp(v0, v1, (*b + 1) as f64 / nv as f64));
+                    // A skin too thin to stand is not left.
+                    (if a - v0 < 0.12 { v0 } else { a }, if v1 - b < 0.12 { v1 } else { b })
+                }
+                _ => (v1, v1),
+            }
+        };
+        let mut from = 0;
+        let mut now = left(0);
+        for i in 1..nu + 1 {
+            let next = if i < nu { left(i) } else { (1.0e9, 1.0e9) };
+            if mag(next.0 - now.0) < 1e-6 && mag(next.1 - now.1) < 1e-6 {
+                continue;
+            }
+            let (a, b) = (lerp(u0, u1, from as f64 / nu as f64), lerp(u0, u1, i as f64 / nu as f64));
+            m.block(mat, l, a, b, v0, now.0, w[0], w[1]);
+            m.block(mat, l, a, b, now.1, v1, w[0], w[1]);
+            from = i;
+            now = next;
+        }
+    }
+}
+
 /// One stretch of the enceinte: the wall, the walk behind it and the parapet.
 fn curtain(m: &mut Model, p: &Plan, c: &Coat, s: &Seg, gate: bool, rng: &mut Rng) {
     let l = along(s.a, s.b);
@@ -3618,7 +3701,7 @@ fn curtain(m: &mut Model, p: &Plan, c: &Coat, s: &Seg, gate: bool, rng: &mut Rng
         } else {
             k
         };
-        m.block(wall, &l, 0.0, l.l, -k, 0.0, z0, z1);
+        masonry(m, p, wall, &l, (0.0, l.l), (-k, 0.0), (z0, z1));
     }
     m.line(0, s.a, s.b, s.t);
     // The gate passage is cut through the wall by the gatehouse.
@@ -3637,7 +3720,7 @@ fn curtain(m: &mut Model, p: &Plan, c: &Coat, s: &Seg, gate: bool, rng: &mut Rng
             let n = max(1.0, (l.l / 3.3).floor()) as usize;
             for i in 0..n {
                 let u = (i as f64 + 0.5) * l.l / n as f64 + if r % 2 == 1 { 1.1 } else { 0.0 };
-                if u > l.l - 0.6 {
+                if u > l.l - 0.6 || hollowed(p, l.flat(u, -s.t), z, z + 1.15) {
                     continue;
                 }
                 m.block(Mat::Section, &l, u - 0.055, u + 0.055, -s.t - 0.02, -s.t + 0.06, z, z + 1.15);
@@ -3647,13 +3730,16 @@ fn curtain(m: &mut Model, p: &Plan, c: &Coat, s: &Seg, gate: bool, rng: &mut Rng
     }
     // The wall walk.
     m.el(Kind::Slab, "wall walk");
-    m.block(dress, &l, 0.0, l.l, -s.t - WALK, -s.t + 0.02, s.top - 0.42, s.top);
+    masonry(m, p, dress, &l, (0.0, l.l), (-s.t - WALK, -s.t + 0.02), (s.top - 0.42, s.top));
     // Corbels under the walk where it oversails the inner face.
     if m.lod == 0 {
         m.el(Kind::Beam, "corbel");
         let n = max(1.0, (l.l / 1.9).floor()) as usize;
         for i in 0..n {
             let u = (i as f64 + 0.5) * l.l / n as f64;
+            if hollowed(p, l.flat(u, -s.t - WALK / 2.0), s.top - 0.95, s.top - 0.42) {
+                continue;
+            }
             m.block(dress, &l, u - 0.17, u + 0.17, -s.t - WALK, -s.t, s.top - 0.95, s.top - 0.42);
         }
     }
@@ -3662,9 +3748,17 @@ fn curtain(m: &mut Model, p: &Plan, c: &Coat, s: &Seg, gate: bool, rng: &mut Rng
     if crown == 1 && rng.chance(0.4) {
         machicolate(m, dress, s.a, s.b, s.top - 0.3, 0.1, s.t);
     }
-    crenels(m, wall, s.a, s.b, s.top, 0.04, 0.42, crown);
+    if m.lod > 0 {
+        crenels(m, wall, s.a, s.b, s.top, 0.04, 0.42, crown);
+    } else {
+        for (u0, u1) in clear_runs(p, &l, -0.2, s.top, s.top + 1.8) {
+            if u1 - u0 > 0.6 {
+                crenels(m, wall, l.flat(u0, 0.0), l.flat(u1, 0.0), s.top, 0.04, 0.42, crown);
+            }
+        }
+    }
     m.el(Kind::Railing, "inner parapet");
-    m.block(wall, &l, 0.0, l.l, -s.t - WALK - 0.34, -s.t - WALK, s.top, s.top + 1.1);
+    masonry(m, p, wall, &l, (0.0, l.l), (-s.t - WALK - 0.34, -s.t - WALK), (s.top, s.top + 1.1));
     m.check("guard.height", 1.1, 1.067, false);
     // Garderobes on the outer face, over the ditch.
     if m.lod == 0 && s.built && rng.chance(0.5) && s.era < 6 {
@@ -3995,12 +4089,12 @@ fn gatehouse(m: &mut Model, p: &Plan, c: &Coat, g: usize, rng: &mut Rng) {
         if b - a < 0.2 {
             continue;
         }
-        m.block(wall, &l, a, b, -s.t - 2.4, 0.0, foot, s.top + 3.4);
+        masonry(m, p, wall, &l, (a, b), (-s.t - 2.4, 0.0), (foot, s.top + 3.4));
     }
     // Over the passage.
     m.el(Kind::Vault, "gate passage");
     let pass = 4.6;
-    m.block(wall, &l, u - wide / 2.0, u + wide / 2.0, -s.t - 2.4, 0.0, foot + pass, s.top + 3.4);
+    masonry(m, p, wall, &l, (u - wide / 2.0, u + wide / 2.0), (-s.t - 2.4, 0.0), (foot + pass, s.top + 3.4));
     m.block(Mat::Interior, &l, u - wide / 2.0, u + wide / 2.0, -s.t - 2.4, 0.0, foot + pass - 0.35, foot + pass);
     m.block(Mat::Paving, &l, u - wide / 2.0, u + wide / 2.0, -s.t - 2.4, 0.08, foot, p.wards[s.ward].level - 0.02);
     m.line(0, l.flat(0.0, -s.t / 2.0), l.flat(u - wide / 2.0, -s.t / 2.0), s.t);
@@ -4434,14 +4528,19 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
             posts.extend(feet.iter().map(|f| (ki, *f)));
             // The arches between them, and the wall they carry.
             m.el(Kind::Vault, "arcade");
+            let mut arches: Vec<Open> = Vec::new();
             for i in 0..bays {
                 let (u0, u1) = (l.l * i as f64 / bays as f64 + t / 2.0, l.l * (i + 1) as f64 / bays as f64 - t / 2.0);
                 if u1 - u0 < 0.6 {
                     continue;
                 }
-                let o = Open { u: (u0 + u1) / 2.0, w: u1 - u0, sill: 0.0, head: head + (u1 - u0) * 0.5,
-                    top: if k.era == 1 || k.era == 3 { Top::Pointed } else { Top::Round }, fill: Fill::Void };
-                m.wall(Kind::Beam, wall, a, b, k.level, head + (u1 - u0) * 0.5 + 0.9, t, &[o]);
+                arches.push(Open { u: (u0 + u1) / 2.0, w: u1 - u0, sill: 0.0, head: head + (u1 - u0) * 0.5,
+                    top: if k.era == 1 || k.era == 3 { Top::Pointed } else { Top::Round }, fill: Fill::Void });
+            }
+            // One wall with all its arches. Drawn once for every arch, each
+            // copy closed the openings of the others.
+            if let Some(o) = arches.first() {
+                m.wall(Kind::Beam, wall, a, b, k.level, o.head + 0.9, t, &arches);
             }
         }
     }
@@ -4814,7 +4913,7 @@ fn range_roofs(m: &mut Model, p: &Plan, c: &Coat, hh: f64, rng: &mut Rng) {
                     let zz = lerp(z, top, t1);
                     let (u0, u1) = (gl.l * t0 * 0.5, gl.l * (1.0 - t0 * 0.5));
                     let _ = x;
-                    m.block(wallm, &gl, u0, u1, -0.28, 0.28, lerp(z, top, t0), zz);
+                    masonry(m, p, wallm, &gl, (u0, u1), (-0.28, 0.28), (lerp(z, top, t0), zz));
                 }
                 if steps == 1 {
                     // A plain triangle gable.
