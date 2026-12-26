@@ -1459,12 +1459,18 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
         if pads.is_empty() {
             why[0] += 1;
         }
+        // With no floor to come out on and no slide to run into, there is
+        // nothing to look for.
+        let ways_down = pads.len() + if p.z < 34.0 { docks.len() } else { 0 };
+        if ways_down == 0 {
+            continue;
+        }
         // Two of the wide shapes and two plain lines, so that a start in tight
         // air gets one as well.
         let wide = |i: usize| matches!(kinds[i], Funnel | Loop | Boomerang | Bowl | Halfpipe | Tantrum | Dropout | Saucer | Zerog | Constrictor);
         let mut pick: Vec<(f64, usize)> = can.iter().filter(|c| wide(c.1)).take(2).copied().collect();
         pick.extend(can.iter().filter(|c| !wide(c.1)).take(2).copied());
-        for (_, i) in pick.iter() {
+        for (_, i) in pick.iter().take(if pads.is_empty() { 1 } else { 4 }) {
             searched += 1;
             let mut aim = mean;
             for _ in 0..30 {
@@ -1661,7 +1667,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     let fl = Floor { net };
     let hall = (ROOM, 0.0, true);
     let zero = |_: &Spot| 0.0;
-    let stones = [Mat::Limestone, Mat::FloorStone, Mat::Paving, Mat::Timber, Mat::Tile, Mat::Sand, Mat::WetDeck, Mat::Mosaic, Mat::GlazedTile, Mat::Whitewash];
+    let stones = [Mat::Limestone, Mat::FloorStone, Mat::Paving, Mat::Timber, Mat::Tile, Mat::Sand, Mat::WetDeck, Mat::Mosaic, Mat::Aqua, Mat::Whitewash];
     let mut other = |not: &[Mat], rng: &mut Rng| loop {
         let q = stones[rng.below(stones.len())];
         if !not.contains(&q) {
@@ -1691,7 +1697,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
         fl.lay(m, Kind::Slab, name, mat, &keep, &zero, true);
     }
     tints.push((m.elems.len(), WHITE));
-    let wet_tile = [Mat::PoolTile, Mat::Mosaic, Mat::WetDeck, Mat::GlazedTile][rng.below(4)];
+    let wet_tile = [Mat::PoolTile, Mat::Mosaic, Mat::WetDeck, Mat::PoolTile][rng.below(4)];
     let dry = [hall, (LAGOON, -rings, false), (RIVER, -0.3, false), (GARDEN, -0.3, false)];
     let mut ring = dry.to_vec();
     ring.extend([(PLAY, -1.9, true), (PLAY, -0.45, false), (LAND, 0.0, false)]);
@@ -2390,6 +2396,22 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
             best = (u, q, p2(q.x + 20.0 * cos(t), q.y + 20.0 * sin(t)));
         }
     }
+    // A hall without a tower is seen from its highest gallery, and one
+    // without a path or a lagoon from other places that show the same.
+    let has = |eyes: &Vec<(&'static str, V3, V3)>, n: &str| eyes.iter().any(|e| e.0 == n);
+    if !has(&eyes, "from the highest tower") && !brinks.is_empty() {
+        let g = site.galleries.iter().fold(0.0, |v: f64, g| max(v, *g));
+        let far = brinks.iter().fold((0.0, brinks[0]), |b: (f64, (V2, V2)), q| if dist2(q.0, mean) > b.0 { (dist2(q.0, mean), *q) } else { b }).1;
+        eyes.push(("from the highest tower", p3(far.0.x - far.1.x * 0.3, far.0.y - far.1.y * 0.3, g + 1.75), p3(mean.x, mean.y, 2.0)));
+    }
+    if !has(&eyes, "from a raised path") && !brinks.is_empty() && !site.galleries.is_empty() {
+        let g = site.galleries[site.galleries.len() / 2];
+        let q = brinks[rng.below(brinks.len())];
+        eyes.push(("from a raised path", p3(q.0.x - q.1.x * 0.3, q.0.y - q.1.y * 0.3, g + 1.75), p3(mean.x, mean.y, 2.0)));
+    }
+    if !has(&eyes, "by the water") {
+        eyes.push(("by the water", p3(best.2.x * 0.5 + best.1.x * 0.5, best.2.y * 0.5 + best.1.y * 0.5, 1.62), p3(best.1.x, best.1.y, 5.0)));
+    }
     eyes.push(("from the floor", p3(best.1.x, best.1.y, 1.62), p3(best.2.x, best.2.y, 5.0)));
     let metres = rides.iter().fold(0.0, |v, r| v + r.long());
     if hanging + strings > 0 {
@@ -2409,7 +2431,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     for r in rails.iter() {
         parts.push(if r.coaster { format!("a coaster {} m round, up to {:.0} km/h", r.line.len(), r.fast * 3.6) } else { format!("a train on a beam {} m round", r.line.len()) });
     }
-    search.insert(0, format!("slides were looked for {searched} times from {} places and given up for want of air {}, a way out {}, a line {}, a landing {}, distance {}, hold {}; paths for want of an edge {}, length {}, fall {}, bend {}, air {}, feet {}", from.len(), why[5], why[0], why[1], why[2], why[3], why[4], why_walk[0], why_walk[1], why_walk[2], why_walk[3], why_walk[4], why_walk[6]));
+    search.insert(0, format!("slides were looked for {searched} times from {} places over {} landing banks and given up for want of air {}, a way out {}, a line {}, a landing {}, distance {}, hold {}; paths for want of an edge {}, length {}, fall {}, bend {}, air {}, feet {}", from.len(), banks.len(), why[5], why[0], why[1], why[2], why[3], why[4], why_walk[0], why_walk[1], why_walk[2], why_walk[3], why_walk[4], why_walk[6]));
     let search = search.join("; ");
     let said = format!(
         "led by {said_first}: {} lagoons with {} islands, {} gardens up to {:.0} m high{}, {} pools to play in, {} towers, {} great rides, {} plants, {} huts, {} green beds, {} rings of sun beds, {} lifeguards who see {:.0} percent of the water{}{}",

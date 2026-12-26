@@ -1779,8 +1779,18 @@ pub fn design(ask: &Ask, claim: &Claim, who: u16, rng: &mut Rng, tries: usize) -
         if let (Some(dry), 0) = (ask.land, clash) {
             // The pool at its end has to lie on open deck, all four corners.
             if !(threads && list[go].dock.is_some()) {
-                let b = room_for(ask.family, at[at.len() - 1], angle(at[at.len() - 1].y - at[at.len() - 3].y, at[at.len() - 1].x - at[at.len() - 3].x));
-                if ![p2(b[0], b[1]), p2(b[2], b[1]), p2(b[2], b[3]), p2(b[0], b[3])].iter().all(|c| dry(*c)) {
+                let e = at[at.len() - 1];
+                let a = angle(e.y - at[at.len() - 3].y, e.x - at[at.len() - 3].x);
+                let corners = if threads {
+                    // Square to the way it comes out.
+                    let long = if matches!(k.ending, Ending::Trough) { 4.0 } else { k.splash().1 + 3.0 };
+                    let side = max(half, k.wide() * 0.8) + 1.3;
+                    [(0.0, -side), (long, -side), (long, side), (0.0, side)].map(|(u, o)| p2(e.x + u * cos(a) - o * sin(a), e.y + u * sin(a) + o * cos(a)))
+                } else {
+                    let b = room_for(ask.family, e, a);
+                    [p2(b[0], b[1]), p2(b[2], b[1]), p2(b[2], b[3]), p2(b[0], b[3])]
+                };
+                if !corners.iter().all(|c| dry(*c)) {
                     clash = 2;
                 }
             }
