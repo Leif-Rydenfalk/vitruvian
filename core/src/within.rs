@@ -3328,7 +3328,9 @@ fn bake(m: &mut Model, cells: &Vec<Cell>, paint: &Paints, d: &Dials) {
         for q in 0..g.v.len() {
             for s in 0..6 {
                 for h in 0..3 {
-                    g.v[q][s][h] += first[q][s][h] + 1.5 * second[q][s][h] + 0.006;
+                    // The second stands for all that follow it: more of them
+                    // where the walls are pale.
+                    g.v[q][s][h] += first[q][s][h] + if c.way == Way::Slides { 2.4 } else { 1.5 } * second[q][s][h] + 0.006;
                 }
             }
         }

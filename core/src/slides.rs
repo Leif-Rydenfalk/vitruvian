@@ -3088,7 +3088,9 @@ pub fn front_of_house(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people
         let ww = w * share[i];
         let r = [x, rooms_y, x + ww, y0 + band];
         let mut doors = vec![(0usize, ww * 0.5, min(cw * 0.6, 2.4), cor)];
-        if i == 0 || i == 1 || i == 5 {
+        // In a large park the toilets and the first aid room open on to the
+        // deck too, which halves the way out of them.
+        if i == 0 || i == 1 || i == 5 || ends {
             // The door to the deck stands between two posts of the hall.
             let mut u = ww * 0.5;
             for q in posts.iter() {
@@ -3121,7 +3123,8 @@ pub fn front_of_house(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people
                 said.push(format!("{} cubicles and {} showers", n, sn));
             }
             2 | 3 => {
-                let n = max(3.0, (ww / 1.0 - 1.0).floor()) as usize;
+                // Past the end of the row one walks on to the door behind it.
+                let n = max(3.0, if ends { (ww - 2.1) / 1.05 } else { ww - 1.0 }.floor()) as usize;
                 toilets(m, x + 0.5, rooms_y + 3.0, few(n, 10), 0.0, lk, rng);
                 said.push(format!("{} cubicles of toilets", few(n, 10)));
             }

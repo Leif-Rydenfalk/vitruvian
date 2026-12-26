@@ -658,7 +658,8 @@ fn one(spec: &Spec) -> Option<Model> {
         return Some(best);
     }
     let broken = |m: &Model| m.checks.iter().map(|c| c.failed).sum::<usize>();
-    for k in 1..4u64 {
+    // A stack of halls is quick to draw, and has the most to get right.
+    for k in 1..if spec.kind == "complex" { 10u64 } else { 4 } {
         if broken(&best) == 0 {
             break;
         }
