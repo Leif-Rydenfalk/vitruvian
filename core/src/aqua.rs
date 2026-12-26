@@ -923,12 +923,11 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     // 0 a lagoon, 1 a garden with a river, 2 pools to play in, 3 towers, 4 a
     // river round all of it, 5 a fair, 6 many small things, 7 a mountain.
     let lead = rng.below(8);
-    let said_first = ["a lagoon", "a garden with a river round it", "pools to play in", "slide towers", "a river round the hall", "a fair", "many small parts", "a mountain"][lead];
     let edge = site.ring + 1.4;
     let river_w = rng.range(3.0, 4.8);
-    let by_wall = lead == 4 || (site.deep > 26.0 && rng.chance(0.25));
+    let mut by_wall = lead == 4 || (site.deep > 26.0 && rng.chance(0.25));
     let wall_k = edge + 0.8 + rng.range(0.0, 2.5) + river_w / 2.0;
-    let shut = if by_wall { wall_k + river_w / 2.0 + 1.6 } else { edge };
+    let mut shut = if by_wall { wall_k + river_w / 2.0 + 1.6 } else { edge };
 
     // ---- the great parts, each where most room is left ---------------------
     let mut lagoons: Vec<Blob> = Vec::new();
@@ -944,29 +943,43 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     // floor. Everything else is laid round them.
     let mut banks: Vec<(V2, V2, f64)> = Vec::new();
     let n_bank = if wish.slides >= 0.0 { 1 + (wish.slides / 3.0) as usize } else { 2 + (area / 480.0) as usize }.min(24);
-    for i in 0..n_bank {
-        let mut best: Option<(f64, (V2, V2, f64))> = None;
-        for _ in 0..2600 {
-            let q = p2(rng.range(site.b[0], site.b[2]), rng.range(site.b[1], site.b[3]));
-            let (t, half, w) = (rng.range(0.0, TAU), rng.range(8.6, 13.0), rng.range(3.2, if i < 3 { 9.5 } else { 6.5 }));
-            let on = |u: f64| p2(q.x + u * half * cos(t), q.y + u * half * sin(t));
-            let clear = [-1.0, -0.5, 0.0, 0.5, 1.0].iter().all(|u| {
-                let p = on(*u);
-                inside(p) > shut + w && site.gates.iter().all(|g| dist2(g.0, p) > w + 3.0) && site.taken.iter().all(|k| dist2(k.0, p) > w + k.1 - 0.4)
-                    && banks.iter().all(|b| off(p, b.0, b.1) > w + b.2 + 0.3)
-            });
-            if clear {
-                // Along the walls rather than across the middle, and wide.
-                let worth = half * 0.5 + 3.0 * w - 0.5 * max(inside(q) - shut - w, 0.0) + rng.range(0.0, 9.0);
-                if best.as_ref().map_or(true, |b| worth > b.0) {
-                    best = Some((worth, (on(-1.0), on(1.0), w)));
+    for turn in 0..2 {
+        // A river along the walls takes the floor that slides come out on. If
+        // it leaves too little of it, the river is left out and not the slides.
+        if turn == 1 {
+            if !by_wall || banks.len() * 2 >= n_bank {
+                break;
+            }
+            by_wall = false;
+            shut = edge;
+            banks.clear();
+        }
+        for i in 0..n_bank {
+            let mut best: Option<(f64, (V2, V2, f64))> = None;
+            for _ in 0..2600 {
+                let q = p2(rng.range(site.b[0], site.b[2]), rng.range(site.b[1], site.b[3]));
+                let (t, half, w) = (rng.range(0.0, TAU), rng.range(8.6, 13.0), rng.range(3.2, if i < 3 { 9.5 } else { 6.5 }));
+                let on = |u: f64| p2(q.x + u * half * cos(t), q.y + u * half * sin(t));
+                let clear = [-1.0, -0.5, 0.0, 0.5, 1.0].iter().all(|u| {
+                    let p = on(*u);
+                    inside(p) > shut + w && site.gates.iter().all(|g| dist2(g.0, p) > w + 3.0) && site.taken.iter().all(|k| dist2(k.0, p) > w + k.1 - 0.4)
+                        && banks.iter().all(|b| off(p, b.0, b.1) > w + b.2 + 0.3)
+                });
+                if clear {
+                    // Along the walls rather than across the middle, and wide.
+                    let worth = half * 0.5 + 3.0 * w - 0.5 * max(inside(q) - shut - w, 0.0) + rng.range(0.0, 9.0);
+                    if best.as_ref().map_or(true, |b| worth > b.0) {
+                        best = Some((worth, (on(-1.0), on(1.0), w)));
+                    }
                 }
             }
-        }
-        if let Some(b) = best {
-            banks.push(b.1);
+            if let Some(b) = best {
+                banks.push(b.1);
+            }
         }
     }
+    let (by_wall, shut) = (by_wall, shut);
+    let said_first = ["a lagoon", "a garden with a river round it", "pools to play in", "slide towers", if by_wall { "a river round the hall" } else { "slides" }, "a fair", "many small parts", "a mountain"][lead];
     // What is left round a point, away from walls, doors and other parts.
     let room = |p: V2, l: &[Blob], g: &[Blob], q: &[Blob], t: &[V2], s: &[V2]| -> f64 {
         let mut r = inside(p) - shut;
