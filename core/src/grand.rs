@@ -231,7 +231,7 @@ struct Way { rock: bool, wall: Mat, rib: Mat, trim: Mat, step: Mat, face: Mat, p
 fn way(sort: usize, rng: &mut Rng) -> Way {
     let y = |shell, under, trim, mark, glow| Yard { shell, under, trim, mark, glow };
     match sort {
-        0 => Way { rock: true, wall: [Mat::RoughStone, Mat::Slate, Mat::Stone][rng.below(3)], rib: Mat::DarkTimber, trim: Mat::Bronze, step: Mat::Slate, face: Mat::RoughStone, pit: [Mat::RedClay, Mat::WoolRed, Mat::Walnut][rng.below(3)], ring: Mat::Slate, deck: [Mat::Walnut, Mat::Slate, Mat::DarkTimber][rng.below(3)], glow: Mat::AmberLight, yard: y(Mat::DarkTimber, Mat::DarkMetal, Mat::Bronze, Mat::RedPaint, Mat::AmberLight), bays: vec![1, 5, 4, 5, 1, 2], day: false },
+        0 => Way { rock: true, wall: [Mat::RoughStone, Mat::WetStone, Mat::RoughStone][rng.below(3)], rib: Mat::DarkTimber, trim: Mat::Bronze, step: Mat::Slate, face: Mat::RoughStone, pit: [Mat::RedClay, Mat::WoolRed, Mat::Walnut][rng.below(3)], ring: Mat::Slate, deck: [Mat::Walnut, Mat::Slate, Mat::DarkTimber][rng.below(3)], glow: Mat::AmberLight, yard: y(Mat::DarkTimber, Mat::DarkMetal, Mat::Bronze, Mat::RedPaint, Mat::AmberLight), bays: vec![1, 5, 4, 5, 1, 2], day: false },
         1 => { let glow = [Mat::BlueLight, Mat::VioletLight, Mat::AmberLight][rng.below(3)]; let shell = [Mat::ShellWhite, Mat::Steel, Mat::SandPaint][rng.below(3)]; Way { rock: false, wall: shell, rib: shell, trim: Mat::DarkMetal, step: Mat::DarkMetal, face: Mat::Steel, pit: [Mat::Carpet, Mat::WoolNavy, Mat::Olive][rng.below(3)], ring: Mat::DarkMetal, deck: [Mat::Oak, Mat::DarkMetal, Mat::Walnut][rng.below(3)], glow, yard: y(shell, Mat::DarkMetal, Mat::Steel, [Mat::Coral, Mat::Citrus][rng.below(2)], glow), bays: vec![0, 6, 0, 1, 4], day: false } }
         2 => Way { rock: false, wall: [Mat::Plaster, Mat::Limestone, Mat::Concrete][rng.below(3)], rib: Mat::ShellWhite, trim: Mat::Oak, step: Mat::Limestone, face: Mat::Limestone, pit: Mat::Mosaic, ring: Mat::Limestone, deck: Mat::Oak, glow: Mat::Lamp, yard: y(Mat::ShellWhite, Mat::Concrete, Mat::Oak, Mat::Lagoon, Mat::Lamp), bays: vec![4, 3, 1, 6, 3], day: true },
         _ => Way { rock: false, wall: [Mat::WinePaint, Mat::BottlePaint, Mat::DarkTimber][rng.below(3)], rib: Mat::Bronze, trim: Mat::Gold, step: Mat::Walnut, face: Mat::DarkTimber, pit: Mat::WoolRed, ring: Mat::BlackMarble, deck: Mat::Walnut, glow: Mat::AmberLight, yard: y(Mat::DarkTimber, Mat::DarkMetal, Mat::Bronze, Mat::Gold, Mat::Bronze), bays: vec![1, 2, 3, 1, 6, 2], day: false },
@@ -597,6 +597,17 @@ fn grand(m: &mut Model, a: &At, t: &mut Taken, sort: usize, rng: &mut Rng) {
         m.quad(w.ring, p3(-1.45, y0, 0.016), p3(1.45, y0, 0.016), p3(1.45, y1 + 0.6, 0.016), p3(-1.45, y1 + 0.6, 0.016));
         for i in 0..=n { let v = lerp(y0 + 0.06, y1, i as f64 / n as f64); for (k, q, d) in [(w.rib, 0.09, 0.07), (w.glow, 0.1, 0.012)] { let c = prof(q); for j in 0..c.len() - 1 { m.bar(k, p3(c[j].x, v, c[j].y), p3(c[j + 1].x, v, c[j + 1].y), d, if q > 0.095 { 0.012 } else { 0.1 }); } } }
     }
+    // Two leaves close it.
+    m.el(Kind::Door, "door of the great room");
+    {
+        let y = -a.y + 0.1;
+        for s in [-1.0, 1.0] {
+            let (x0, x1) = if s < 0.0 { (-1.42, -0.006) } else { (0.006, 1.42) };
+            m.cube(if w.rock || sort == 3 { Mat::DarkTimber } else { w.rib }, x0, y - 0.07, 0.0, x1, y, 3.0);
+            for (z0, z1) in [(0.25, 1.0), (1.15, 1.9), (2.05, 2.7)] { pad(m, w.trim, p3(x0 + 0.16, y - 0.01, z0), p3(x1 - 0.16, y + 0.035, z1), 0.02, 0.0); pad(m, if w.rock || sort == 3 { Mat::Walnut } else { w.yard.under }, p3(x0 + 0.21, y - 0.01, z0 + 0.05), p3(x1 - 0.21, y + 0.045, z1 - 0.05), 0.02, 0.0); }
+            pipe(m, Mat::Gold, &[p3(s * 0.1, y, 0.85), p3(s * 0.1, y + 0.09, 0.88), p3(s * 0.1, y + 0.09, 1.42), p3(s * 0.1, y, 1.45)], 0.016, 10);
+        }
+    }
     // The great opening.
     {
         let l = h.pace(mid, h.r(mid)) * (wv - we);
@@ -687,6 +698,23 @@ fn grand(m: &mut Model, a: &At, t: &mut Taken, sort: usize, rng: &mut Rng) {
             m.bar(w.trim, b, q, 0.06, 0.06);
             m.lathe(w.trim, q.x, q.y, &[(0.06, z - 0.2), (0.085, z - 0.2), (0.085, z + 0.2), (0.06, z + 0.2)], 18, 0.0, TAU, 2);
             for (a, s) in [(z - 0.17, 0.08), (z + 0.17, 0.08)] { m.lathe(Mat::Lamp, q.x, q.y, &[(0.0, a), (s, a)], 14, 0.0, TAU, 0); }
+        }
+    }
+    // By night light lies along the foot of the wall and climbs it.
+    if !w.day {
+        m.el(Kind::Ornament, "light at the foot of the wall");
+        let n = 160;
+        for i in 0..n {
+            let (f0, f1) = (i as f64 / n as f64 * TAU, (i + 1) as f64 / n as f64 * TAU);
+            let g = norm(f0, h.wd);
+            if g < h.wd + 0.03 || g > we - se - 0.03 && g < wv + sw + 0.03 { continue; }
+            for z in [zt[side(g)], z1] {
+                if z == z1 && !(norm2(g) > gw && norm2(g) < ge) || z == z1 && norm2(g) > c0 && norm2(g) < c0 + s2 { continue; }
+                let o = if w.rock { 0.5 } else { 0.2 };
+                let k = if sort == 1 { w.glow } else { Mat::AmberLight };
+                m.quad(k, h.shell(f0, z + 0.05, o + 0.03), h.shell(f1, z + 0.05, o + 0.03), h.shell(f1, z + 0.05, o), h.shell(f0, z + 0.05, o));
+                m.quad(w.trim, h.shell(f1, z, o + 0.045), h.shell(f0, z, o + 0.045), h.shell(f0, z + 0.075, o + 0.045), h.shell(f1, z + 0.075, o + 0.045));
+            }
         }
     }
     the_eye(m, &h, &w, sort, rng);
@@ -784,7 +812,7 @@ fn the_eye(m: &mut Model, h: &Hall, w: &Way, sort: usize, rng: &mut Rng) {
     match sort {
         1 => for (i, r) in [2.6, 1.9, 1.2].iter().enumerate() { hoop(m, *r, 7.0 + 0.9 * i as f64, rng.range(0.03, 0.14), rng.range(0.0, 6.0), w.rib); },
         2 => {}
-        _ => for i in 0..26 { let (f, r) = (i as f64 * 2.4, 0.28 * root(i as f64) + 0.15); let q = h.at(f, r, 5.4 + 0.11 * i as f64 + rng.range(-0.4, 0.4)); m.limb(Mat::DarkMetal, q, p3(q.x, q.y, h.h), 0.006, 0.006, 4); let r = rng.range(0.09, 0.17); m.lathe(w.trim, q.x, q.y, &[(0.02, q.z + 0.16), (r * 0.5, q.z + 0.1), (r, q.z - 0.06), (r * 0.94, q.z - 0.06), (r * 0.42, q.z + 0.09)], 16, 0.0, TAU, 1); orb(m, Mat::Lamp, p3(q.x, q.y, q.z - 0.03), p3(0.075, 0.075, 0.085), 12); },
+        _ => for i in 0..26 { let (f, r) = (i as f64 * 2.4, 0.28 * root(i as f64) + 0.15); let q = h.at(f, r, 5.4 + 0.11 * i as f64 + rng.range(-0.4, 0.4)); m.limb(Mat::DarkMetal, q, p3(q.x, q.y, h.h), 0.006, 0.006, 4); let r = rng.range(0.09, 0.17); m.lathe(w.trim, q.x, q.y, &[(0.02, q.z + 0.16), (r * 0.5, q.z + 0.1), (r, q.z - 0.06), (r * 0.94, q.z - 0.06), (r * 0.42, q.z + 0.09)], 16, 0.0, TAU, 1); orb(m, Mat::Lamp, p3(q.x, q.y, q.z - 0.03), p3(0.12, 0.12, 0.13), 14); },
     }
 }
 /// What carries a gallery.
@@ -813,6 +841,8 @@ struct Plan<'a> { pit: &'a dyn Fn(f64) -> f64, edge: &'a dyn Fn(f64) -> f64, zt:
 
 fn furnish(m: &mut Model, h: &Hall, w: &Way, sort: usize, q: Plan, rng: &mut Rng) {
     let mut t: Taken = Vec::new();
+    // Nothing stands where one stops to look.
+    for (f, r) in [(q.wv - 0.25, h.r(q.wv) - 1.3), (q.we - q.se - 0.1, (q.edge)(q.we - q.se) + 0.3), (0.05, (q.pit)(0.0) + 1.4)] { let v = h.at(f, r, 0.0); t.push((p2(v.x, v.y), 1.5)); }
     let free = |t: &Taken, v: V3, r: f64| !t.iter().any(|q| dist2(q.0, p2(v.x, v.y)) < q.1 + r);
     let cloth = p::cloth(rng);
     // ---- the pit
@@ -852,7 +882,7 @@ fn furnish(m: &mut Model, h: &Hall, w: &Way, sort: usize, q: Plan, rng: &mut Rng
             m.lathe(top, 0.0, 0.0, &[(0.0, 0.36), (0.86, 0.36), (0.9, 0.38), (0.9, 0.42), (0.88, 0.44), (0.0, 0.44)], 56, 0.0, TAU, 2);
             for i in 0..5 { let a = i as f64 / 5.0 * TAU; pipe(m, w.trim, &[p3(0.72 * cos(a), 0.72 * sin(a), 0.0), p3(0.5 * cos(a), 0.5 * sin(a), 0.36)], 0.02, 7); }
             p::lived_in(m, 1.2, 1.2, 0.44, rng);
-            for _ in 0..3 { let (a, k) = (rng.range(PI * 1.1, PI * 1.9), p::cloth(rng)); let (x, y) = (r * 0.6 * cos(a), r * 0.6 * sin(a)); m.el(Kind::Furniture, "floor cushion"); orb(m, k, p3(x, y, 0.19), p3(0.33, 0.33, 0.19), 20); }
+            for i in 0..3 { let (a, k) = (PI * (1.2 + 0.3 * i as f64) + rng.range(-0.12, 0.12), p::cloth(rng)); let (x, y) = (r * 0.6 * cos(a), r * 0.6 * sin(a)); m.el(Kind::Furniture, "floor cushion"); orb(m, k, p3(x, y, 0.19), p3(0.33, 0.33, 0.19), 20); }
             let k = 2 + rng.below(3); p::candles(m, 0.1, 0.2, 0.44, k, rng);
             for s in [-1.0, 1.0] { at(m, s * r * 0.62, -r * 0.8, 0.0, PI - s * 0.7, |m| p::lounge_chair(m, Mat::Leather, s > 0.0, rng)); at(m, s * r * 0.98, -r * 0.35, 0.0, 0.0, |m| p::side_table(m, rng)); }
         });
@@ -868,6 +898,7 @@ fn furnish(m: &mut Model, h: &Hall, w: &Way, sort: usize, q: Plan, rng: &mut Rng
         let step = 1.0 / h.pace(f, r);
         if wide < 1.7 || q.fl.iter().any(|a| f > a.0 - step * 1.1 && f < a.1 + step * 1.1) { f += step * 0.4; continue; }
         let v = h.at(f, r, q.ring + 0.004);
+        if !free(&t, v, 0.9) { f += step * 0.4; continue; }
         let turn = h.out(f) + rng.range(-0.2, 0.2);
         let c = p::cloth(rng);
         let kind = n % 6;
