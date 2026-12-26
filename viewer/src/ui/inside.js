@@ -97,6 +97,10 @@ export function initInside(app) {
       leaveWalk()
       return app.say('')
     }
+    // A place without an outside is entered where it is best seen.
+    const inside = stage.indoors && places()
+    const best = inside && (inside.find(p => p.name.includes('from the floor')) ?? inside[0])
+    if (best) return standAt(best.at)
     closePlan()
     stage.enter()
     press($('#walk'), true)
@@ -129,6 +133,13 @@ export function initInside(app) {
   function drawRooms() {
     const s = $('#room')
     s.replaceChildren(new Option('Choose a room…', ''))
+    // Places the design itself says are worth standing in.
+    const good = places()
+    if (good.length) {
+      const g = el('optgroup', { label: 'Good places' })
+      good.forEach((p, i) => g.append(new Option(p.name, `place${i}`)))
+      s.append(g)
+    }
     const byFloor = new Map()
     app.model.spaces.forEach((r, i) => byFloor.set(r[1], [...(byFloor.get(r[1]) ?? []), [r, i]]))
     for (const [f, list] of [...byFloor].slice(0, 14)) {
@@ -137,6 +148,22 @@ export function initInside(app) {
       s.append(g)
     }
     $('#room-box').hidden = !app.model.spaces.length
+  }
+  /** Facts that hold x y z and a heading, as `Park 1 from the floor` does. */
+  function places() {
+    return app.model.facts.flatMap(([name, text]) => {
+      const n = String(text).trim().split(/\s+/).map(Number)
+      return / (from|by) /.test(name) && n.length === 4 && n.every(Number.isFinite) ? [{ name, at: n }] : []
+    })
+  }
+  function standAt([x, y, z, turn]) {
+    closePlan()
+    stage.stand(x, z, -y, (turn * Math.PI) / 180, -0.05, 74)
+    press($('#walk'), true)
+    press($('#orbit'), false)
+    $('#corner').hidden = true
+    $('#view').focus()
+    app.say('W A S D to walk, click to look round with the mouse, Shift to run, Space to jump, hold F to fly.')
   }
   function visit(i, next) {
     corner = next ? corner + 1 : 0
@@ -147,7 +174,11 @@ export function initInside(app) {
     $('#corner').hidden = false
     app.say('Drag to look, W A S D to walk.')
   }
-  $('#room').onchange = e => e.target.value && visit(Number(e.target.value))
+  $('#room').onchange = e => {
+    const v = e.target.value
+    if (v.startsWith('place')) standAt(places()[Number(v.slice(5))].at)
+    else if (v) visit(Number(v))
+  }
   $('#corner').onclick = () => visit(Number($('#room').value), true)
 
   // ---- the sun ----------------------------------------------------------
