@@ -4320,6 +4320,10 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
     let mut glass: Vec<f64> = vec![0.0; n];
     // The windows of each room: middle, width and sill over the floor.
     let mut panes: Vec<(usize, V2, f64, f64)> = Vec::new();
+    // Every wall that stands, with its foot and its top, and the sides that
+    // were left to the room beyond.
+    let mut stand: Vec<(V2, V2, f64, f64)> = Vec::new();
+    let mut lent: Vec<(usize, usize)> = Vec::new();
     for i in 0..n {
         let k = &p.cells[i];
         m.storey = k.storey as i32;
@@ -4353,9 +4357,11 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                     }
                 }
                 if back {
+                    lent.push((i, side));
                     continue;
                 }
             }
+            stand.push((a, b, k.level, k.level + k.clear));
             let hung = hung(p, i, side);
             for (o, g) in hung.iter() {
                 let g = &p.links[*g];
@@ -4409,6 +4415,62 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                 glass[i] += inner_face(m, p, k, a, b, wall, dress, grand, &opens, full, &mut seen);
             }
             panes.extend(seen.into_iter().map(|q: (V2, f64, f64)| (i, q.0, q.1, q.2)));
+        }
+    }
+    // The room beyond draws a shared wall as long as its own side, from its
+    // own floor. What that leaves open of a longer side, or below a higher
+    // floor, is closed here, all but the doors.
+    if full {
+        for (i, side) in lent {
+            let k = &p.cells[i];
+            if k.name == TURRET {
+                continue;
+            }
+            let (a, b) = (k.c[side], k.c[(side + 1) % 4]);
+            let l = along(a, b);
+            let d = way(a, b);
+            let out = p2(d.y, -d.x);
+            let shut = |u: f64| {
+                let q = l.flat(u, 0.0);
+                stand.iter().any(|s| {
+                    let e = way(s.0, s.1);
+                    let (x, y) = ((q.x - s.0.x) * e.x + (q.y - s.0.y) * e.y, (q.y - s.0.y) * e.x - (q.x - s.0.x) * e.y);
+                    mag(e.x * d.y - e.y * d.x) < 0.2 && x > -0.15 && x < dist2(s.0, s.1) + 0.15 && mag(y) < CROSS + 0.3
+                        && s.2 < k.level + 0.3 && s.3 > k.level + min(k.clear - 0.3, 2.2)
+                })
+            };
+            let count = max(1.0, ceil(l.l / 0.2)) as usize;
+            let mut runs: Vec<(f64, f64)> = Vec::new();
+            for j in 0..count {
+                let (u0, u1) = (l.l * j as f64 / count as f64, l.l * (j + 1) as f64 / count as f64);
+                if shut((u0 + u1) / 2.0) {
+                    continue;
+                }
+                match runs.last_mut() {
+                    Some(r) if r.1 > u0 - 1e-6 => r.1 = u1,
+                    _ => runs.push((u0, u1)),
+                }
+            }
+            m.storey = k.storey as i32;
+            m.stand_on(k.level);
+            let (wall, _, _) = stone_of(k.era, &p.pick);
+            for (u0, u1) in runs {
+                if u1 - u0 < 0.35 {
+                    continue;
+                }
+                let mut opens: Vec<Open> = Vec::new();
+                for (o, _) in hung(p, i, side) {
+                    let (x0, x1) = (max(o.u - o.w / 2.0, u0), min(o.u + o.w / 2.0, u1));
+                    if x1 - x0 > 0.05 {
+                        opens.push(void((x0 + x1) / 2.0 - u0, x1 - x0, 0.0, o.head, Top::Flat));
+                    }
+                }
+                opens.sort_by(|x, y| x.u.partial_cmp(&y.u).unwrap_or(std::cmp::Ordering::Equal));
+                let veil = m.veil;
+                m.veil = true;
+                m.wall(Kind::Partition, wall, step(l.flat(u0, 0.0), out, 0.15), step(l.flat(u1, 0.0), out, 0.15), k.level, k.clear, 0.3, &opens);
+                m.veil = veil;
+            }
         }
     }
     for i in 0..n {
