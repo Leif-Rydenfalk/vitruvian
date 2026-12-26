@@ -43,7 +43,7 @@ fn main() {
         let bad: Vec<String> = m.checks.iter().filter(|c| c.failed > 0).map(|c| format!("{} at {:.2}", c.rule, c.worst)).collect();
         broken += bad.len();
         println!("{ask}: {} s, {}", t.elapsed().as_secs(), if bad.is_empty() { "nothing broken".to_string() } else { format!("BREAKS {}", bad.join(", ")) });
-        for f in m.facts.iter().filter(|f| ["Drawn again", "Longest way out", "Slides for halls", "Too far from a way out", "Ways out", "Slides", "In the park"].contains(&f.0.as_str())) {
+        for f in m.facts.iter().filter(|f| ["Drawn again", "Longest way out", "Slides for halls", "Search", "Longest walk to a stair", "Too far from a way out", "Ways out", "Slides", "In the park"].contains(&f.0.as_str())) {
             println!("    {}: {}", f.0, f.1);
         }
     }

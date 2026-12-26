@@ -1317,9 +1317,12 @@ fn plan(size: f64, floors: usize, d: &Dials, rng: &mut Rng) -> Plan {
     // ones would have no floor left.
     let less = if count > 12 && !d.asked("level.less") { 0.3 / count as f64 } else { less };
     let way = if count > 12 || d.asked("level.less") { 1 } else { way };
-    let twist = if rng.chance(0.4) { rng.range(-0.13, 0.13) } else { 0.0 };
+    // The same holds for how it turns and leans: small steps add up over sixty
+    // levels until no hall could pass through them, and no column either.
+    let calm = min(1.0, 10.0 / count as f64);
+    let twist = if rng.chance(0.4) { rng.range(-0.13, 0.13) * calm } else { 0.0 };
     let twist = d.get("level.twist", twist * 180.0 / PI) * PI / 180.0;
-    let drift = p2(rng.range(-2.0, 2.0), rng.range(-2.0, 2.0));
+    let drift = p2(rng.range(-2.0, 2.0) * calm, rng.range(-2.0, 2.0) * calm);
     // The levels are pushed out over each other, now to one side and now to
     // the other, so that each has a roof for the next and shade from it.
     let sway = set_sway(d, rng);
@@ -1413,7 +1416,10 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
     // The great hall is as wide as its slides ask for: the longest turn of a
     // flume has nine metres of radius, and there are the flume itself, the
     // masts and a second line beside it. In a small house it is half of it.
-    let most = grid.iter().fold(0.0, |v: f64, p| max(v, pl.levels[0].out.inside(*p)));
+    // In a tower it stands where all levels are wide, not only the lowest, as
+    // no truss carries dozens of floors over it.
+    let tower = count > 12;
+    let most = grid.iter().fold(0.0, |v: f64, p| max(v, if tower { pl.levels.iter().fold(1.0e9, |u: f64, l| min(u, l.out.inside(*p))) } else { pl.levels[0].out.inside(*p) }));
     // The further down, the wider: each gallery steps out over the one below
     // it, no further than a raking column can hold it.
     let step_in = d.get("hall.step", 0.8);
@@ -1433,10 +1439,10 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
             continue;
         }
         // The great hall reaches the sky more often than not.
-        let mut t = if first && rng.chance(0.55) { count - 1 } else { b + least + rng.below(count - b - least) };
+        let mut t = if first && (tower || rng.chance(0.55)) { count - 1 } else { b + least + rng.below(count - b - least) };
         // Where the levels are shifted against each other a tall hall finds no
         // room. The longer the search, the lower it may be, and then smaller.
-        if first && go > 50 {
+        if first && go > 50 && !tower {
             t = min(t as f64, (b + max(least as f64, (count as f64 * (1.4 - go as f64 / 100.0)).floor()) as usize) as f64) as usize;
         }
         let yields = if go < 90 { 1.0 - 0.3 * go as f64 / 90.0 } else { 0.7 - 0.35 * (go as f64 - 90.0) / 70.0 };
@@ -1522,10 +1528,10 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
     if let Some(first) = pl.holes.first() {
         let (b, t) = (first.b, first.t);
         let r = grid.iter().fold(0.0, |v: f64, p| max(v, first.at(b, *p)));
-        let every = d.get("park.every", (2 + rng.below(4)) as f64) as usize;
+        let every = d.get("park.every", (if tower { 5 + rng.below(6) } else { 2 + rng.below(4) }) as f64) as usize;
         let open = d.get("park.mouth", rng.range(7.5, 11.0));
         let less = d.get("park.less", rng.range(0.0, 7.0)) / 100.0;
-        if t - b >= every + 2 && r > 13.0 && (rng.chance(0.75) || t - b > 5 || d.asked("park.every")) {
+        if t - b >= every + 2 && r > 13.0 && (tower || rng.chance(0.75) || t - b > 5 || d.asked("park.every")) {
             let size = min(open, r - 5.5);
             let mut a = some_part(rng, 1.0);
             a.sort = [Sort::Disc, Sort::Disc, Sort::Pill, Sort::Poly, Sort::Star][rng.below(5)];
@@ -3874,7 +3880,8 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
     m.paced = true;
     m.cast = true;
     m.check("exit.travel", longest, 76.2, true);
-    m.check("slide.built", if all.len() >= pl.holes.len() { 1.0 } else { 0.0 }, 1.0, false);
+    // A house without a hall has none, and does not pass by that.
+    m.check("slide.built", if all.len() >= slides::many(pl.holes.len(), 1) { 1.0 } else { 0.0 }, 1.0, false);
     m.fact("Slides for halls", format!("{} slides for {} halls, by hall {:?}", all.len(), pl.holes.len(), ended));
     if !all.is_empty() {
         m.check("slide.clear", gap, 0.6, false);
