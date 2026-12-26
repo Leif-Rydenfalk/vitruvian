@@ -104,6 +104,8 @@ const KNOWN: &[(&str, &str)] = &[
     ("village-chinese", "part.stands"),
     ("village-japanese", "part.stands"),
     ("walled-city", "stair.ends"),
+    ("water-baths", "room.reach"),
+    ("within", "room.inside"),
     ("ziggurat", "stair.ends"),
 ];
 

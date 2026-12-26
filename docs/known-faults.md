@@ -29,9 +29,13 @@ size of the fault, so it can be found in the model.
 Eight rules have severity FAULT. These are the types that fail them, with the
 number of findings. Counts are from CI run 51880946397 on this branch.
 
-### `room.reach`, a room with no way in from open air (1 type, 9 findings)
+### `room.reach`, a room with no way in from open air (2 types, 11 findings)
 
-`tower-organic` 9.
+`tower-organic` 9, `water-baths` 2.
+
+In `water-baths` it is the two upper start platforms of one bath in six (CI
+run 51886936156). They are open decks on an open stair. Why the inspector does
+not join them to that stair is not known yet.
 
 The big one here was `city-quarter`, at 2 541 findings: the homes and offices
 above the mall were reached by stairs standing on the mall roof, with nothing
@@ -136,11 +140,13 @@ the middle of it, so it lies in the room below as well; and the spare depth
 of a block goes to its corridor instead of a strip of store rooms between the
 corridor and the rooms that open off it.
 
-### `room.inside`, a room outside the walls of its storey (13 types, 67 findings)
+### `room.inside`, a room outside the walls of its storey (14 types, 68 findings)
 
 `fusion` 22, `art-town` 8, `new-castle` 6, `dark-cathedral` 6,
 `interior-garden` 5, `interior-concert` 5, `interior-museum` 4,
-`interior-atrium` 4, and five types with 2 or fewer. `city-quarter` left this
+`interior-atrium` 4, and six types with 2 or fewer, `within` with 1
+among them: one slide hall in six insides reaches 17 m past the outline that
+is read from its wall lines, cause not known yet. `city-quarter` left this
 list: the goods lobby behind a mall core is measured from the edge of the
 mall, as the shops beside it are, and no longer runs out through the back
 wall of the block.

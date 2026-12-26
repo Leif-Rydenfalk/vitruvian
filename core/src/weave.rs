@@ -975,7 +975,7 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
     let mut done: Vec<Line> = Vec::new();
     let steep = c.k.slope_top > 0.2 || matches!(f, Family::Zerog | Family::Coaster);
     let gap = c.k.stack() + c.step * 0.5;
-    for round in 0..64 {
+    for round in 0..44 {
         if beam.is_empty() || done.len() >= 9 {
             break;
         }

@@ -1396,7 +1396,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     }
     let fine = m.lod;
     m.lod = 1;
-    let limit_of = slides::few(240 + (area / 20.0) as usize, 620);
+    let limit_of = slides::few(240 + (area / 25.0) as usize, 440);
     let mut turnn = 0;
     // Why slides were given up: no place to come out, no line, a landing in
     // the way, too near another, no hold for its masts.
@@ -2384,8 +2384,17 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
             let u = l.r + rng.range(1.5, 9.0);
             let q = p2(l.at.x + u * cos(t), l.at.y + u * sin(t));
             let clear = set.iter().fold(bare(q), |v, b| min(v, dist2(b.0, q) - b.1));
-            if clear > 0.6 && best.map_or(true, |b| clear > b.0) {
-                best = Some((clear, q));
+            if clear < 0.6 {
+                continue;
+            }
+            // With open air before the eyes, and not a mast or a wall.
+            let mut open = 0.0;
+            while open < 24.0 && claim.free(p3(q.x - open * cos(t), q.y - open * sin(t), 1.9 + open * 0.1), 0.5, 85) {
+                open += 1.0;
+            }
+            let worth = min(clear, 2.5) + 0.35 * open;
+            if best.map_or(true, |b| worth > b.0) {
+                best = Some((worth, q));
             }
         }
         if let Some((_, q)) = best {

@@ -4107,9 +4107,10 @@ pub fn baths(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let corners = [p2(-hw, -hd), p2(hw, -hd), p2(hw, hd), p2(-hw, hd)];
     let hall_doors: Vec<Vec<(f64, f64)>> = vec![
         vec![],
-        vec![(d * 0.42, 1.8)],
+        // Beside the pool and not in the band of changing rooms before it.
+        vec![(band + (d - band) * 0.42, 1.8)],
         vec![(w * 0.3, 1.8), (w * 0.7, 1.8)],
-        vec![(d * 0.5, 1.8)],
+        vec![((d - band) * 0.5, 1.8)],
     ];
     let mut ways: Vec<V2> = Vec::new();
     for i in 0..4 {

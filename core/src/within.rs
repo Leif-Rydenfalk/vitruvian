@@ -3255,6 +3255,19 @@ impl Glow {
     }
 }
 
+/// How much of the light that falls on it a place gives back, from 0 to 1.
+fn pale(s: &Skin) -> f64 {
+    let of = |q: (Mat, C3)| {
+        let c = MATS[q.0 as usize].2;
+        let part = |k: u32| {
+            let v = (c >> k & 255) as f64 / 255.0;
+            v * v
+        };
+        (part(16) * q.1[0] + part(8) * q.1[1] + part(0) * q.1[2]) / 3.0
+    };
+    max((of(s.floor) + of(s.wall) + of(s.top)) / 3.0, 0.02)
+}
+
 /// Lights every space, and writes to each corner of every triangle what
 /// falls on it times its paint.
 fn bake(m: &mut Model, cells: &Vec<Cell>, paint: &Paints, d: &Dials) {
@@ -3265,7 +3278,14 @@ fn bake(m: &mut Model, cells: &Vec<Cell>, paint: &Paints, d: &Dials) {
         g.average();
         // Its lamps are as strong as the place wants to be bright.
         let is = (g.mean[0] + g.mean[1] + g.mean[2]) / 3.0;
-        let want = c.skin.bright * d.get("light.bright", 100.0) / 100.0 * if c.dark { 0.26 } else { 1.0 };
+        // Rock and concrete give back less light than tiles do, so they are
+        // lit more: nearly all of the difference in a hall of slides, which
+        // has to be bright, and a part of it where the dark is the mood.
+        let park = c.way == Way::Slides;
+        let lift = root(root(limit(0.70 / pale(&c.skin), 1.0, 5.0)));
+        let lift = if park { lift * lift * lift } else { lift };
+        let bright = if park { max(c.skin.bright, 0.75) } else { c.skin.bright };
+        let want = bright * lift * d.get("light.bright", 100.0) / 100.0 * if c.dark { 0.26 } else { 1.0 };
         let k = if is > 1e-9 { want * 0.42 / is } else { 0.0 };
         for v in g.v.iter_mut() {
             for s in v.iter_mut() {
@@ -3528,7 +3548,12 @@ pub fn build(m: &mut Model, floors: usize, size: f64, d: &Dials, rng: &mut Rng) 
         seen.push(c.name.clone());
         // In the door one comes in by, looking at the middle of it.
         let g = &c.gates[0];
-        let into = p2(g.at.x - g.n.x * 1.1, g.at.y - g.n.y * 1.1);
+        // Where a wall bends away from its door, on until one is inside.
+        let mut on = 1.1;
+        while on < 14.0 && c.inside(p2(g.at.x - g.n.x * on, g.at.y - g.n.y * on)) < 0.6 {
+            on += 0.4;
+        }
+        let into = p2(g.at.x - g.n.x * on, g.at.y - g.n.y * on);
         let far = match c.way {
             Way::Stair => p2(-g.at.x, 0.0),
             Way::Chute => c.path[if dist2(g.at, c.path[0]) < 1.0 { 9 } else { c.path.len() - 10 }],
