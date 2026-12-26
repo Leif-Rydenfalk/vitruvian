@@ -180,7 +180,9 @@ not what is missing under it, so nobody has proven it.
 
 The walls of the enceinte ran on through the rooms of towers and gatehouses.
 They are now cut out where a room lies, and only the stretches that still
-stand on storey 0 are taken to carry. The example `inside` names the
+stand on storey 0 are taken to carry. That looks from 0.2 to 3.0 m over the
+ground of the ward, so under a room that starts higher the wall still counts
+whole. The example `inside` names the
 masonry that stands inside rooms:
 `cargo run --release -p vitruvian --example inside 1 25`. What it still finds
 is mostly piers, and in some guard rooms and armouries a wall of the great
