@@ -3,7 +3,7 @@
 The inspector in `core/src/inspect.rs` measures a finished model and reports
 what it finds there, whatever the generator said about itself. This file
 lists what it still finds, by rule and by type. It is written from the sweep
-in CI run 51662315872 on branch `work-inspect`, and it is a ratchet: the same
+in CI run 51880946397 on branch `parti-ground-grand`, and it is a ratchet: the same
 list stands in `core/examples/sweep.rs` as `KNOWN`, and a type that fails a
 rule of severity FAULT without being listed there makes the sweep fail.
 Entries leave this file when the fault is mended. Nothing is added to it to
@@ -27,7 +27,7 @@ size of the fault, so it can be found in the model.
 ## The faults
 
 Eight rules have severity FAULT. These are the types that fail them, with the
-number of findings. Counts are from CI run 51662315872 on this branch.
+number of findings. Counts are from CI run 51880946397 on this branch.
 
 ### `room.reach`, a room with no way in from open air (1 type, 9 findings)
 
@@ -85,19 +85,21 @@ stairs that come down into the cellar, every floor of a tower is a storey of
 its own instead of all of them sharing the last one, and a run of rooms
 begins clear of the lift lobby beside a stair and not only of the stair.
 
-### `part.stands`, a part that floats (11 types, 459 findings)
+### `part.stands`, a part that floats (12 types, 470 findings)
 
 `dark-citadel` 212, `composed` 122, `village-japanese` 48,
-`village-chinese` 48, `metropolis` 9, `farmhouse` 9, `house` 4,
-`city-quarter` 3, `student-house` 2, `interior-library` 1, `interior` 1. A
+`village-chinese` 48, `modern-villa` 11, `metropolis` 9, `farmhouse` 9,
+`house` 4, `city-quarter` 3, `luxury` 2, `interior-library` 1, `interior` 1.
+In `house`, `luxury` and `modern-villa` it is the upper roof of a guest house
+in the garden; all three use the same house builder. A
 roof, a fascia or a landing deck whose box touches nothing below it. The
 counts are a floor, not a ceiling: parts are compared by their boxes, so this
 rule misses more than it invents.
 
-### `stair.ends`, a flight that reaches no floor (19 types, 218 findings)
+### `stair.ends`, a flight that reaches no floor (19 types, 223 findings)
 
-`abbey-mount` 46, `palace-hill` 30, `step-pyramid` 24, `castle-hill` 23,
-`castle-japan` 18, `castle-ridge` 13, `walled-city` 9, `dark-cathedral` 8,
+`abbey-mount` 46, `palace-hill` 30, `step-pyramid` 24, `castle-hill` 22,
+`castle-japan` 18, `castle-ridge` 15, `walled-city` 9, `dark-cathedral` 8,
 `castle-moat` 7, and 10 types with 6 or fewer.
 
 Castles and hill towns held most of it. A wall stair now beds its first step
@@ -113,16 +115,17 @@ the head of the flight. Eighteen types left this list with that one change:
 `school`, `hotel`, `hospital`, `apartments`, `office`, `city`, `shenzhen`,
 `fusion`, `tower` and every grown tower.
 
-### `floor.guard`, an open floor with no guard at its edge (2 types, 309)
+### `floor.guard`, an open floor with no guard at its edge (2 types, 309 findings)
 
 `dark-citadel` 305, `tower-organic` 4. Galleries and voids with a floor
 beside them and no railing. Shafts, which are not holes to fall into, were
 taken out of this rule in this branch, and `fusion` left the list.
 
-### `door.between`, a door that does not touch the rooms it names (9 types, 320)
+### `door.between`, a door that does not touch the rooms it names (10 types, 321 findings)
 
 `dark-citadel` 68, `art-town` 66, `school` 62, `dark-cathedral` 48,
-`fusion` 24, `crag` 22, `apartments` 17, `hospital` 10, `city-quarter` 3.
+`fusion` 24, `crag` 22, `apartments` 17, `hospital` 10, `city-quarter` 3,
+`castle-grown` 1.
 One door in `city-quarter` names the same room on both sides. `hotel`,
 `office` and `riad` left this list with the corridor and arcade work. The
 quarter went from 853 to 3: the door of a bedroom in a flat is recorded
@@ -133,7 +136,7 @@ the middle of it, so it lies in the room below as well; and the spare depth
 of a block goes to its corridor instead of a strip of store rooms between the
 corridor and the rooms that open off it.
 
-### `room.inside`, a room outside the walls of its storey (13 types, 67)
+### `room.inside`, a room outside the walls of its storey (13 types, 67 findings)
 
 `fusion` 22, `art-town` 8, `new-castle` 6, `dark-cathedral` 6,
 `interior-garden` 5, `interior-concert` 5, `interior-museum` 4,
@@ -154,6 +157,29 @@ it started. Two faults of the generators were mended as well: a podium storey
 is now as wide in the plan as it is built, and the cellar of a city block has
 the retaining wall it always needed, so the rooms in it lie inside something.
 
+## Forty-four grown castles
+
+The sweep builds six castles of `castle-grown`. The job `plans` of the same CI
+run builds 44, seeds 1 to 44, and they still fail these rules:
+
+| Rule | Severity | Castles of 44 | What is wrong |
+| --- | --- | --- | --- |
+| `door.between` | FAULT | 16 | A door between two rooms stands 0.95 m from one of them |
+| `part.stands` | FAULT | 3 | Seeds 5, 32 and 42 have a part that touches nothing below it |
+| `room.reach`, `exit.connected` | FAULT | 1 | Seed 43 has a garderobe that no door leads to |
+| `struct.beam` | rule | 4 | Seeds 11, 13 and 17: one wall each hangs over an opening too wide for its load, by 3 to 41 percent. Seed 18, see below |
+| `struct.floor`, `struct.roof` | rule | 1 | Seed 18: the floors over a stack of armouries rest on one side only and cannot be built as drawn |
+
+Three of the four structural failures came with the rebuilt stair turrets.
+Their round shells are not counted as walls that carry a load, and before
+that change only seed 13 failed.
+
+Of 6 051 rooms planned in these castles 5 614 are built. The other 437, one
+in fourteen, are left out because no stair can reach them. Each castle says
+how many in its fact "Castle rooms". The great tower is not the tallest
+thing on the rock in 20 castles, and 4 lack one of the rooms a household
+needs.
+
 ## Warnings and notes
 
 These do not fail the sweep. They are real all the same, and the counts are
@@ -161,19 +187,19 @@ in the sweep output, `out/sweep-N.txt`, under the per-rule tally.
 
 | Rule | Severity | Types | Findings | Where it mostly is |
 | --- | --- | --- | --- | --- |
-| `face.flicker` | note | 74 | 86 293 | Two level faces of different parts at one height: a floor laid on a deck, a roof on a wall top. Counted at up to 400 a building |
-| `furnish.clash` | warn | 63 | 21 569 | Furniture cutting a wall or another piece, mostly by 0.1 to 0.4 m |
-| `door.clear` | warn | 45 | 20 345 | A column, a pew or a fitting standing in the floor kept clear at a door |
-| `stair.head` | warn | 49 | 1 305 | Headroom under a slab edge or a terrace over a flight |
-| `wall.closed` | warn | 30 | 1 250 | A wall end on the outline of a storey with no other wall at it |
-| `furnish.floor` | warn | 28 | 665 | A piece standing on neither floor nor furniture |
-| `furnish.room` | warn | 17 | 421 | A piece inside the building but outside every room |
-| `slab.bears` | note | 27 | 657 | A slab with nothing under its edges or middle. Reported only |
-| `window.wall` | warn | 8 | 346 | A window with a room on both sides. `city-quarter` left this list: the wall of a wing that faces the court is cut where a bridge crosses it |
-| `say.door` | warn | 8 | 262 | A door width recorded that is not the opening drawn. `dark-cathedral` 238 of it: two arches side by side read as one opening |
-| `window.air` | warn | 11 | 273 | A window with a wall within 1.5 m in front of it |
+| `face.flicker` | note | 79 | 99 147 | Two level faces of different parts at one height: a floor laid on a deck, a roof on a wall top. Counted at up to 400 a building |
+| `furnish.clash` | warn | 76 | 25 504 | Furniture cutting a wall or another piece, mostly by 0.1 to 0.4 m |
+| `door.clear` | warn | 53 | 22 075 | A column, a pew or a fitting standing in the floor kept clear at a door |
+| `stair.head` | warn | 52 | 1 355 | Headroom under a slab edge or a terrace over a flight |
+| `wall.closed` | warn | 31 | 3 959 | A wall end on the outline of a storey with no other wall at it |
+| `furnish.floor` | warn | 44 | 1 568 | A piece standing on neither floor nor furniture |
+| `furnish.room` | warn | 24 | 1 076 | A piece inside the building but outside every room |
+| `slab.bears` | note | 29 | 653 | A slab with nothing under its edges or middle. Reported only |
+| `window.wall` | warn | 14 | 463 | A window with a room on both sides. `city-quarter` left this list: the wall of a wing that faces the court is cut where a bridge crosses it |
+| `say.door` | warn | 10 | 454 | A door width recorded that is not the opening drawn. `dark-cathedral` 238 of it: two arches side by side read as one opening |
+| `window.air` | warn | 23 | 1 030 | A window with a wall within 1.5 m in front of it |
 | `room.area` | warn | 9 | 185 | An area recorded that is not the area of the corners. The interiors and `crag` write a measured area over a rectangle |
-| `say.stair` | warn | 11 | 47 | A riser recorded that is a centimetre from the treads |
+| `say.stair` | warn | 17 | 62 | A riser recorded that is a centimetre from the treads |
 | `roof.over` | warn | 2 | 11 | `dark-citadel` 9, `dark-cathedral` 2: a room with open sky over most of it |
 | `say.corridor` | warn | 5 | 7 | A corridor width recorded that is not the width between the corners |
 | `say.height` | warn | 2 | 6 | `tower` and `tower-joined`: a storey height that is not the step to the storey above |
