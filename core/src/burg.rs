@@ -2346,6 +2346,9 @@ fn travel(cells: &Vec<Cell>, links: &Vec<Link>) -> Vec<f64> {
     }).collect()
 }
 
+/// A great hall is at least this wide, in metres.
+const SLIM: f64 = 4.6;
+
 /// Gives every purpose the household needs a room. Where the ground left no
 /// place for the range that would have held it, the best room that can be
 /// spared takes it over, as the first floor of a great tower held the hall
@@ -2353,6 +2356,13 @@ fn travel(cells: &Vec<Cell>, links: &Vec<Link>) -> Vec<f64> {
 fn household(cells: &mut Vec<Cell>, lived: bool, hh: f64) -> usize {
     let mut given = 0;
     let mut no_hall: Vec<usize> = Vec::new();
+    // A hall too narrow for its tables is a long gallery, where a household
+    // walked on wet days between its portraits. Ours: the 4.6 m.
+    let slim = |c: &Cell| min(dist2(c.c[0], c.c[1]), dist2(c.c[1], c.c[2])) < SLIM;
+    for c in cells.iter_mut().filter(|c| c.name == "great hall" && slim(c)) {
+        c.name = "long gallery";
+        c.zone = Zone::Pass;
+    }
     for _ in 0..5 {
         given += purposes(cells, lived, hh, &no_hall);
         // A hall that got no low end after all is a great chamber, and the
@@ -2365,6 +2375,20 @@ fn household(cells: &mut Vec<Cell>, lived: bool, hh: f64) -> usize {
             cells[i].name = "great chamber";
             cells[i].zone = Zone::Private;
             no_hall.push(i);
+        }
+    }
+    if !served(cells, HOUSEHOLD[0].1) {
+        // Nowhere else to eat: a narrow hall is better than none.
+        let mut best = (0.0, NONE);
+        for (i, c) in cells.iter().enumerate() {
+            if c.name == "long gallery" && quad_area(&c.c) > best.0 && low_end(cells, i) {
+                best = (quad_area(&c.c), i);
+            }
+        }
+        if best.1 != NONE {
+            cells[best.1].name = "great hall";
+            cells[best.1].zone = Zone::Public;
+            given += purposes(cells, lived, hh, &no_hall);
         }
     }
     given
@@ -2422,6 +2446,9 @@ fn purposes(cells: &mut Vec<Cell>, lived: bool, hh: f64, no_hall: &Vec<usize>) -
             // A hall or a chapel wants height as much as floor.
             if (*name == "great hall" || *name == "chapel") && over(cells, i) > hh * 2.0 && c.part >= 100 {
                 score += 30.0;
+            }
+            if *name == "great hall" && min(dist2(c.c[0], c.c[1]), dist2(c.c[1], c.c[2])) < SLIM {
+                score -= 60.0;
             }
             // The hall and the lord's rooms stand above the ground floor,
             // the kitchen and the pantry near the hall.
@@ -5191,7 +5218,7 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, 
         worst = max(worst, dist2(q, c));
     }
     let tall = great(k);
-    if tall || worst < 0.08 && !k.shaft && (!k.tall && k.aisle < 0.01 || k.name == "great hall") && k.era < 5 && look != Look::Modern {
+    if tall || worst < 0.08 && !k.shaft && (!k.tall && k.aisle < 0.01 || k.name == "great hall" || k.name == "long gallery") && k.era < 5 && look != Look::Modern {
         // The piers and windows of a tall room keep to the lines of its plan.
         let e = if tall { [REVEAL; 4] } else { faces };
         let mut air = [false; 4];

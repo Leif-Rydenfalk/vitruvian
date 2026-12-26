@@ -1096,12 +1096,13 @@ pub fn state(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
         "bedchamber" => 2,
         "castle kitchen" => 3,
         "great hall" => 4,
+        "long gallery" => 5,
         _ => return false,
     };
     // A long hall may be too narrow for a circle of seats, and is dressed all
     // the same.
     let narrow = min(rw, rd) < 4.3;
-    if min(rw, rd) < if sort == 4 { 3.3 } else { 4.3 } || g.h < 2.7 {
+    if min(rw, rd) < if sort >= 4 { 2.7 } else { 4.3 } || g.h < 2.7 {
         return false;
     }
     // The quiet wall: no doors in it, no windows, and rather a short one.
@@ -1155,6 +1156,10 @@ pub fn state(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
             lounge(m, &a, &s, rng);
         }
         2 => bed_of_state(m, &a, &s),
+        5 => {
+            hearth(m, &a, &s, &end, c, false, rng);
+            benches(m, &a, &s);
+        }
         4 => {
             hearth(m, &a, &s, &end, c, false, rng);
             if !narrow {
@@ -1561,40 +1566,54 @@ fn dado(m: &mut Model, l: &Line, u0: f64, u1: f64, high: f64) {
 fn wainscot(m: &mut Model, a: &Axes, s: &Skin, l: &Line, u0: f64, u1: f64, rng: &mut Rng) {
     let high = 1.25;
     dado(m, l, u0, u1, high);
-    let long = u1 - u0;
-    let (z0, z1) = (high + 0.22, min(a.h - 0.5, 4.4));
-    if long > 1.6 && z1 - z0 > 0.7 {
-        let half = min(long * 0.36, 1.5);
-        let c = (u0 + u1) / 2.0;
-        m.el(Kind::Ornament, "tapestry");
-        m.bar(s.metal, l.at(c - half - 0.12, -0.07, z1 + 0.04), l.at(c + half + 0.12, -0.07, z1 + 0.04), 0.03, 0.03);
-        m.tint = -20;
-        m.block(s.cloth, l, c - half, c + half, -0.05, -0.03, z0, z1);
-        m.tint = 0;
-        for (d, t) in [(0.07, 0.025), (0.14, 0.012)] {
-            for (x0, x1, y0, y1) in [(c - half + d, c + half - d, z0 + d, z0 + d + t), (c - half + d, c + half - d, z1 - d - t, z1 - d), (c - half + d, c - half + d + t, z0 + d, z1 - d), (c + half - d - t, c + half - d, z0 + d, z1 - d)] {
-                m.block(Mat::Gold, l, x0, x1, -0.055, -0.05, y0, y1);
+    // A hanging in every bay of a long wall, and a painting between two.
+    let count = max(1.0, ((u1 - u0) / 3.6 + 0.3).floor()) as usize;
+    for bay in 0..count {
+        let p0 = lerp(u0, u1, bay as f64 / count as f64);
+        let p1 = lerp(u0, u1, (bay + 1) as f64 / count as f64);
+        decor::torch(m, l, p0 + 0.22, 1.55);
+        let long = p1 - p0;
+        if bay % 2 == 1 {
+            let top = min(a.h - 0.5, 3.4);
+            if top - high > 1.0 {
+                let inner = along(l.flat(l.l, 0.0), l.flat(0.0, 0.0));
+                painting(m, s, &inner, l.l - (p0 + p1) / 2.0, min(long * 0.6, 2.4), high + 0.3, top, rng.below(40));
             }
+            continue;
         }
-        // A tree with gold leaves, which no two rooms grow alike.
-        let foot = z0 + 0.24;
-        let tall = z1 - z0 - 0.5;
-        let p = |x: f64, z: f64| l.at(c + x, -0.058, foot + z);
-        m.bar(Mat::Gold, p(0.0, 0.0), p(0.0, tall * 0.85), 0.035, 0.012);
-        for k in 0..7 {
-            let z = tall * (0.25 + 0.1 * k as f64);
-            let t = if k % 2 == 0 { 1.0 } else { -1.0 };
-            let reach = t * rng.range(0.35, 0.8) * (half - 0.25);
-            let up = rng.range(0.08, 0.2) * tall;
-            m.bar(Mat::Gold, p(0.0, z), p(reach, min(z + up, tall)), 0.022, 0.01);
-            for j in 1..4 {
-                let f = j as f64 / 3.0;
-                let (x, y) = (reach * f, min(z + up * f, tall));
-                m.bar(if (j + k) % 2 == 0 { Mat::Gold } else { Mat::Leaf }, p(x - 0.05, y + 0.03), p(x + 0.05, y + 0.09), 0.07, 0.01);
+        let (z0, z1) = (high + 0.22, min(a.h - 0.5, 4.4));
+        if long > 1.6 && z1 - z0 > 0.7 {
+            let half = min(long * 0.36, 1.5);
+            let c = (p0 + p1) / 2.0;
+            m.el(Kind::Ornament, "tapestry");
+            m.bar(s.metal, l.at(c - half - 0.12, -0.07, z1 + 0.04), l.at(c + half + 0.12, -0.07, z1 + 0.04), 0.03, 0.03);
+            m.tint = -20;
+            m.block(s.cloth, l, c - half, c + half, -0.05, -0.03, z0, z1);
+            m.tint = 0;
+            for (d, t) in [(0.07, 0.025), (0.14, 0.012)] {
+                for (x0, x1, y0, y1) in [(c - half + d, c + half - d, z0 + d, z0 + d + t), (c - half + d, c + half - d, z1 - d - t, z1 - d), (c - half + d, c - half + d + t, z0 + d, z1 - d), (c + half - d - t, c + half - d, z0 + d, z1 - d)] {
+                    m.block(Mat::Gold, l, x0, x1, -0.055, -0.05, y0, y1);
+                }
+            }
+            // A tree with gold leaves, which no two rooms grow alike.
+            let foot = z0 + 0.24;
+            let tall = z1 - z0 - 0.5;
+            let p = |x: f64, z: f64| l.at(c + x, -0.058, foot + z);
+            m.bar(Mat::Gold, p(0.0, 0.0), p(0.0, tall * 0.85), 0.035, 0.012);
+            for k in 0..7 {
+                let z = tall * (0.25 + 0.1 * k as f64);
+                let t = if k % 2 == 0 { 1.0 } else { -1.0 };
+                let reach = t * rng.range(0.35, 0.8) * (half - 0.25);
+                let up = rng.range(0.08, 0.2) * tall;
+                m.bar(Mat::Gold, p(0.0, z), p(reach, min(z + up, tall)), 0.022, 0.01);
+                for j in 1..4 {
+                    let f = j as f64 / 3.0;
+                    let (x, y) = (reach * f, min(z + up * f, tall));
+                    m.bar(if (j + k) % 2 == 0 { Mat::Gold } else { Mat::Leaf }, p(x - 0.05, y + 0.03), p(x + 0.05, y + 0.09), 0.07, 0.01);
+                }
             }
         }
     }
-    decor::torch(m, l, u0 + 0.22, 1.55);
 }
 
 /// The walls of a small room that is tall: a moulded band over the hangings,
@@ -1807,6 +1826,38 @@ fn big_chair(m: &mut Model, x: f64, y: f64, z: f64) {
 fn lounge_at(a: &Axes) -> (f64, f64, f64) {
     let r = limit(min(a.w * 0.42, (a.l - 1.6) * 0.48), 1.3, 2.7);
     (a.l - 1.25 - r, a.w / 2.0, r)
+}
+
+/// Benches with cushions down a long gallery, on one side and then the other,
+/// and something green between them.
+fn benches(m: &mut Model, a: &Axes, s: &Skin) {
+    let n = (a.l / 4.2) as usize;
+    for i in 0..n {
+        let x = (i as f64 + 0.5) * a.l / n as f64;
+        let side = if i % 2 == 0 { 0 } else { 2 };
+        let l = a.side(side);
+        let u = if side == 0 { x } else { a.l - x };
+        let foot = l.flat(u, -0.4);
+        if a.blocked(side, u, 1.3) || x > a.l - 2.4 || a.posts.iter().any(|q| dist2(*q, foot) < 1.4) {
+            continue;
+        }
+        m.el(Kind::Furniture, "bench");
+        m.block(Mat::DarkTimber, &l, u - 0.85, u + 0.85, -0.62, -0.16, 0.38, 0.43);
+        for t in [-0.78, 0.7] {
+            m.block(Mat::DarkTimber, &l, u + t, u + t + 0.08, -0.6, -0.18, 0.012, 0.38);
+        }
+        m.block(s.cloth, &l, u - 0.82, u + 0.82, -0.6, -0.18, 0.43, 0.5);
+        m.block(s.metal, &l, u - 0.85, u + 0.85, -0.63, -0.62, 0.39, 0.42);
+        for t in [-1.3, 1.3] {
+            let p = l.flat(u + t, -0.4);
+            if t > 0.0 {
+                m.el(Kind::Furniture, "plant");
+                crate::furnish::plant(m, &feel(Look::Medieval), p.x, p.y, 0.014, 1.3, (i % 4) as u8);
+            } else {
+                gothic::candles(m, &kit_of(s), p.x, p.y, 0.014, 5, 0.18);
+            }
+        }
+    }
 }
 
 /// One long curved seat round a low table, open towards the fire.
