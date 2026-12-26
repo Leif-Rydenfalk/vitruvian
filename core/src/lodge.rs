@@ -714,7 +714,6 @@ fn climb(m: &mut Model, s: &Shell, at: V2, face: f64) {
     let r = 1.25;
     m.storey = 0;
     m.check("castle.newel", 2.0 * r, 2.6, true);
-    m.check("castle.stair.turn", 1.0, 1.0, false);
     m.el(Kind::Stair, "newel stair of the house");
     let last = s.floors.len() - 1;
     m.drum(s.trim, at.x, at.y, 0.13, s.floors[0].z, s.floors[last].z, 8);

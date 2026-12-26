@@ -263,7 +263,7 @@ impl Found {
         for h in high.iter_mut() {
             *h -= low;
         }
-        let wet = if wet == "-" { -400.0 } else { max(-400.0, wet.parse::<f64>().ok()? - low) };
+        let wet = if wet == "-" { -400.0 } else { max(-400.0, wet.parse::<f64>().ok().filter(|w| w.is_finite())? - low) };
         Some(Found { n, step, wet, high })
     }
 
@@ -2605,18 +2605,44 @@ fn settle(p: &mut Plan) {
     }
 }
 
+/// The rooms somebody can walk to from the ward, through doors that really
+/// hang in a wall and up the stairs.
+fn entered(p: &mut Plan) -> Vec<bool> {
+    let n = p.cells.len();
+    let hangs = |i: usize, x: usize| i < n && (0..4).any(|s| hung(p, i, s).iter().any(|h| h.1 == x));
+    let keep: Vec<bool> = p.links.iter().enumerate().map(|(x, g)| g.up || hangs(g.a, x) || hangs(g.b, x)).collect();
+    let mut at = keep.iter();
+    p.links.retain(|_| at.next().map_or(false, |k| *k));
+    let mut got: Vec<bool> = p.cells.iter().map(|c| c.way_out && c.name == TURRET).collect();
+    loop {
+        let mut more = false;
+        for g in p.links.iter() {
+            let (a, b) = (g.a >= n || got[g.a], g.b >= n || got[g.b]);
+            if a != b {
+                got[if a { g.b } else { g.a }] = true;
+                more = true;
+            }
+        }
+        if !more {
+            return got;
+        }
+    }
+}
+
 /// A store is no way through, so a room that has become one can shut off the
 /// room behind it. What nobody can reach is not built, and it is counted.
 fn open_up(p: &mut Plan) {
-    for _ in 0..4 {
-        let (links, got) = doors(&p.cells, &p.flights, &p.wards, p.hh);
-        p.links = links;
+    for _ in 0..6 {
+        p.links = doors(&p.cells, &p.flights, &p.wards, p.hh).0;
+        let got = entered(p);
         if got.iter().all(|g| *g) {
             return;
         }
         p.left += p.cells.iter().zip(got.iter()).filter(|(c, g)| !**g && c.name != TURRET).count();
         p.cells = p.cells.iter().zip(got.iter()).filter(|(_, g)| **g).map(|(c, _)| c.clone()).collect();
     }
+    p.links = doors(&p.cells, &p.flights, &p.wards, p.hh).0;
+    entered(p);
 }
 
 /// Makes a store of a room.
@@ -3324,12 +3350,6 @@ fn measure(m: &mut Model, p: &Plan) {
                 m.check("castle.bastion", t.r / side, 0.2857, false);
             }
         }
-        if t.era == 5 {
-            m.check("castle.batter", 1.0, 1.0, false);
-        }
-    }
-    if p.eras.contains(&5) {
-        m.check("castle.batter", 1.0, 1.0, false);
     }
 }
 
@@ -3589,7 +3609,6 @@ fn curtain(m: &mut Model, p: &Plan, c: &Coat, s: &Seg, gate: bool, rng: &mut Rng
     // The wall walk.
     m.el(Kind::Slab, "wall walk");
     m.block(dress, &l, 0.0, l.l, -s.t - WALK, -s.t + 0.02, s.top - 0.42, s.top);
-    m.check("castle.walk", WALK, 0.7, false);
     // Corbels under the walk where it oversails the inner face.
     if m.lod == 0 {
         m.el(Kind::Beam, "corbel");
@@ -3962,7 +3981,6 @@ fn gatehouse(m: &mut Model, p: &Plan, c: &Coat, g: usize, rng: &mut Rng) {
         let z = pz + 0.2 + k as f64 * 0.6;
         m.block(Mat::DarkMetal, &l, u - wide / 2.0, u + wide / 2.0, -0.46, -0.34, z, z + 0.09);
     }
-    m.check("castle.portcullis", 1.0, 1.0, false);
     m.el(Kind::Ornament, "murder holes");
     for k in 0..3 {
         let x = u - wide / 4.0 + k as f64 * wide / 4.0;
@@ -4092,6 +4110,11 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
     // Floors and ceilings.
     for i in 0..n {
         let k = &p.cells[i];
+        // A stair turret has landings and no floors: a floor would stop the
+        // stair that climbs through it.
+        if k.name == TURRET {
+            continue;
+        }
         m.storey = k.storey as i32;
         m.stand_on(k.level);
         m.el(Kind::Slab, "floor");
@@ -4104,8 +4127,16 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
             m.tube(under, mid_.x, mid_.y, k.hole, wide, k.level - 0.14, k.level, 20, 0.0, TAU);
             m.el(Kind::Railing, "stair guard");
             let n = 14;
+            // It leaves the place open where the treads reach this floor.
+            let gate = p.flights.iter().find(|f| f.sort != 0 && dist2(f.at, mid_) < 0.3).map(|f| {
+                let (_, rise) = rules::risers(f.to - f.from, 0.215);
+                -(k.level - f.from) / rise * NEWEL
+            });
             for j in 0..n {
                 let (a, b) = (TAU * j as f64 / n as f64, TAU * (j + 1) as f64 / n as f64);
+                if gate.map_or(false, |g| cos((a + b) / 2.0 - g) > 0.85) {
+                    continue;
+                }
                 m.rail(dress, p2(mid_.x + k.hole * cos(a), mid_.y + k.hole * sin(a)), p2(mid_.x + k.hole * cos(b), mid_.y + k.hole * sin(b)), k.level, 1.12, 0.9);
             }
         } else {
@@ -4190,6 +4221,10 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                     m.link(ids[i], OUTSIDE, on.x, on.y, g.w);
                     m.spot("gate", on, out);
                 } else if g.a < n && g.b < n && (!stair || k.name == TURRET || mate == g.a) {
+                    // Between two rooms with a thick wall it hangs in the
+                    // middle of that wall, where the wall is drawn.
+                    let gap = if mate != NONE { max(0.0, -in_quad(&p.cells[mate].c, mid(a, b))) } else { 0.0 };
+                    let at = if gap > 0.3 { step(at, out, gap / 2.0) } else { at };
                     m.link(ids[g.a], ids[g.b], at.x, at.y, g.w);
                 }
             }
@@ -4227,6 +4262,38 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
     }
     for i in 0..n {
         m.spaces[ids[i]].glazing = glass[i];
+    }
+    // The shells of the turrets, and the doors they have to the ward.
+    for f in p.flights.iter().filter(|f| f.sort == 0) {
+        let on: Vec<usize> = (0..n).filter(|i| p.cells[*i].name == TURRET && dist2(quad_mid(&p.cells[*i].c), f.at) < 0.3).collect();
+        let out = turret_stops(f, &p.wards, hh).into_iter().find_map(|s| s.door.map(|d| (s.z, d)));
+        let first = out.and_then(|o| on.iter().cloned().min_by(|a, b| {
+            mag(p.cells[*a].level - o.0).partial_cmp(&mag(p.cells[*b].level - o.0)).unwrap_or(std::cmp::Ordering::Equal)
+        }));
+        let back = angle(-f.face.y, -f.face.x);
+        let r = f.r + SHELL;
+        let at = |t: f64| p2(f.at.x + r * cos(back - t), f.at.y + r * sin(back - t));
+        for i in on {
+            m.storey = p.cells[i].storey as i32;
+            m.stand_on(p.cells[i].level);
+            let veil = m.veil;
+            m.veil = true;
+            let mut runs = vec![(SLOT, TAU - SLOT)];
+            if let (Some((_, d)), true) = (out, first == Some(i)) {
+                let half = 0.5 / r;
+                runs = vec![(SLOT, d - half), (d + half, TAU - SLOT)];
+                m.line(2, at(d - half), at(d + half), 0.4);
+                let q = step(f.at, way(f.at, at(d)), f.r + 0.3);
+                m.link(ids[i], OUTSIDE, q.x, q.y, 1.0);
+            }
+            for (t0, t1) in runs {
+                let k = max(1.0, ceil((t1 - t0) / 0.5)) as usize;
+                for j in 0..k {
+                    m.line(0, at(lerp(t0, t1, j as f64 / k as f64)), at(lerp(t0, t1, (j + 1) as f64 / k as f64)), 0.4);
+                }
+            }
+            m.veil = veil;
+        }
     }
     for g in p.links.iter().filter(|g| g.up) {
         m.link(ids[g.a], ids[g.b], g.at.x, g.at.y, g.w);
@@ -4315,7 +4382,11 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
 
     // Stairs.
     for f in p.flights.iter() {
-        newel(m, p, f);
+        if f.sort == 0 {
+            turret(m, p, f, hh);
+        } else {
+            newel(m, p, f);
+        }
     }
 
     // What the rooms hold.
@@ -4323,7 +4394,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
         for under in [true, false] {
             for i in 0..n {
                 let k = &p.cells[i];
-                if under && !great(k) {
+                if under && !great(k) || k.name == TURRET {
                     continue;
                 }
                 m.storey = k.storey as i32;
@@ -4711,75 +4782,186 @@ fn range_roofs(m: &mut Model, p: &Plan, c: &Coat, hh: f64, rng: &mut Rng) {
     }
 }
 
-/// A newel stair. It climbs clockwise, so that a right-handed defender
-/// coming down keeps the open side and the man climbing meets the newel.
-fn newel(m: &mut Model, p: &Plan, f: &Flight) {
+/// How far a stair in the shaft of a tower turns with every step.
+const NEWEL: f64 = 0.42;
+/// From the ends of the treads of a turret to the middle of its shell.
+const SHELL: f64 = 0.45;
+/// Half the opening of a turret towards the wall it stands against.
+const SLOT: f64 = 0.68;
+
+/// A place where a turret stair pauses: how high, and from where to where it
+/// reaches, in turns of the stair counted clockwise from the wall that the
+/// turret stands against. Some have a door to the ward.
+struct Stop {
+    z: f64,
+    from: f64,
+    to: f64,
+    door: Option<f64>,
+}
+
+/// The landings of a turret, from its foot up. It turns once round from one
+/// storey to the next, so that each landing lies at the door of the room it
+/// serves, and a whole storey is left over every tread.
+fn turret_stops(f: &Flight, wards: &Vec<Ward>, hh: f64) -> Vec<Stop> {
+    let half = 0.45;
+    let mut out: Vec<Stop> = Vec::new();
+    let mut k = 0;
+    while f.from + k as f64 * hh <= f.to + 0.4 {
+        let turn = TAU * k as f64;
+        out.push(Stop { z: f.from + k as f64 * hh, from: turn - half, to: turn + half, door: None });
+        k += 1;
+    }
+    let Some(z) = turret_door(wards, f) else { return out };
+    if let Some(s) = out.iter_mut().find(|s| mag(s.z - z) < 0.6) {
+        // The ward lies at a landing: it reaches on, to a door beside it.
+        let door = s.from + half + 1.6;
+        s.to = door + 0.35;
+        s.door = Some(door);
+    } else if z < f.from {
+        out.insert(0, Stop { z, from: -2.25, to: -1.55, door: Some(-1.9) });
+    } else {
+        // It lies between two: the door is where the stair passes it.
+        let i = out.iter().filter(|s| s.z < z).count();
+        let t = (z - out[i - 1].z) / hh;
+        let door = TAU * (i - 1) as f64 + limit(half + t * (TAU - 2.0 * half), 1.3, TAU - 1.3);
+        out.insert(i, Stop { z, from: door - 0.35, to: door + 0.35, door: Some(door) });
+    }
+    out
+}
+
+/// A stair turret: a round shell with a roof of its own, open to the wall it
+/// stands against, and in it a stair that climbs clockwise round a newel from
+/// landing to landing.
+fn turret(m: &mut Model, p: &Plan, f: &Flight, hh: f64) {
     if f.to - f.from < 1.2 {
         return;
     }
     let (wall, roof_m, dress) = stone_of(f.era, &p.pick);
     m.storey = 0;
     let r = f.r;
-    let head = f.to + 2.2;
-    if f.sort == 0 {
-        m.el(Kind::Wall, "stair turret");
-        let seg = if m.lod == 0 { 18 } else { 8 };
-        let back = angle(-f.face.y, -f.face.x);
-        let gap = 0.68;
-        m.lathe(wall, f.at.x, f.at.y, &[(r + 0.52, f.from - 2.2), (r + 0.45, head), (r + 0.55, head + 0.6), (0.0, head + 0.6)], seg, back + gap, back - gap + TAU, 2);
-        if let Some(z) = turret_door(&p.wards, f) {
-            m.el(Kind::Door, "turret door");
-            let q = step(f.at, f.face, r + 0.45);
-            let e = left(f.face);
-            let line = along(step(q, e, -0.7), step(q, e, 0.7));
-            m.block(dress, &line, 0.0, 1.4, -0.2, 0.2, z, z + 2.45);
-            m.block(Mat::DarkTimber, &line, 0.2, 1.2, -0.24, 0.24, z + 0.02, z + 2.2);
+    let stops = turret_stops(f, &p.wards, hh);
+    let (foot, top) = (stops[0].z, stops[stops.len() - 1].z);
+    let head = max(f.to, top) + 2.2;
+    let seg = if m.lod == 0 { 18 } else { 8 };
+    let back = angle(-f.face.y, -f.face.x);
+    let low = min(f.from, foot) - 2.2;
+    let out = stops.iter().find_map(|s| s.door.map(|d| (s.z, d)));
+    m.el(Kind::Wall, "stair turret");
+    let shell = |z: f64| r + 0.52 - 0.07 * limit((z - low) / (head - low), 0.0, 1.0);
+    // Clockwise from `t0` to `t1`, between two heights.
+    let part = |m: &mut Model, t0: f64, t1: f64, z0: f64, z1: f64| {
+        let n = max(2.0, ceil((t1 - t0) / TAU * seg as f64)) as usize;
+        let mut line = vec![(shell(z0), z0), (shell(z1), z1)];
+        if z1 > head - 0.01 {
+            line.push((r + 0.55, head + 0.6));
+            line.push((0.0, head + 0.6));
         }
-        m.el(Kind::Roof, "turret roof");
-        m.lathe(roof_m, f.at.x, f.at.y, &[(r + 0.7, head + 0.6), (0.0, head + 0.6 + r * 2.0)], seg, 0.0, TAU, 2);
-        // A loop lights each turn of the stair.
-        if m.lod == 0 {
-            m.el(Kind::Window, "stair loop");
-            let mut z = f.from + 1.4;
-            let mut a = 0.0;
-            while z < f.to {
-                let q = p2(f.at.x + (r + 0.45) * cos(a), f.at.y + (r + 0.45) * sin(a));
+        m.lathe(wall, f.at.x, f.at.y, &line, n, back - t1, back - t0, 2);
+    };
+    match out {
+        Some((z, t)) => {
+            let t = t.rem_euclid(TAU);
+            let half = 0.7 / (r + SHELL);
+            part(m, SLOT, t - half, low, head);
+            part(m, t + half, TAU - SLOT, low, head);
+            part(m, t - half, t + half, low, z);
+            part(m, t - half, t + half, z + 2.45, head);
+            m.el(Kind::Door, "turret door");
+            let q = p2(f.at.x + (r + SHELL) * cos(back - t), f.at.y + (r + SHELL) * sin(back - t));
+            let e = left(way(f.at, q));
+            let line = along(step(q, e, -0.72), step(q, e, 0.72));
+            m.block(dress, &line, 0.0, 0.22, -0.2, 0.2, z, z + 2.45);
+            m.block(dress, &line, 1.22, 1.44, -0.2, 0.2, z, z + 2.45);
+            m.block(dress, &line, 0.22, 1.22, -0.2, 0.2, z + 2.2, z + 2.45);
+            m.block(Mat::DarkTimber, &line, 0.22, 1.22, -0.05, 0.03, z + 0.02, z + 2.2);
+        }
+        None => part(m, SLOT, TAU - SLOT, low, head),
+    }
+    m.el(Kind::Roof, "turret roof");
+    m.lathe(roof_m, f.at.x, f.at.y, &[(r + 0.7, head + 0.6), (0.0, head + 0.6 + r * 2.0)], seg, 0.0, TAU, 2);
+    // A loop lights each turn of the stair, where there is no door.
+    if m.lod == 0 {
+        m.el(Kind::Window, "stair loop");
+        let mut z = f.from + 1.4;
+        let mut t: f64 = 2.2;
+        while z < f.to {
+            let clash = out.map_or(false, |o| z < o.0 + 2.6 && z + 0.9 > o.0 && cos(t - o.1) > 0.7);
+            if !clash {
+                let q = p2(f.at.x + (r + SHELL) * cos(back - t), f.at.y + (r + SHELL) * sin(back - t));
                 let e = left(way(f.at, q));
                 let line = along(step(q, e, -0.25), step(q, e, 0.25));
                 m.block(Mat::Section, &line, 0.17, 0.33, -0.1, 0.12, z, z + 0.9);
-                z += 2.2;
-                a += 1.9;
             }
+            z += 2.2;
+            t = if t > 3.0 { 2.2 } else { 4.1 };
         }
     }
     m.line(3, f.at, p2(f.at.x + r, f.at.y), 0.0);
-    // The landings the flight starts from and ends on. Without them the
-    // first and the last tread stand in the air.
+    m.el(Kind::Slab, "stair landing");
+    for (i, s) in stops.iter().enumerate() {
+        // The foot is a whole floor, and every other one leaves the well open.
+        let (a, b, n) = if i == 0 { (0.0, TAU, 18) } else { (back - s.to, back - s.from, max(3.0, ceil((s.to - s.from) * 3.0)) as usize) };
+        m.tube(dress, f.at.x, f.at.y, 0.19, r + 0.42, s.z - 0.16, s.z, n, a, b);
+    }
+    // The treads and the newel are one part from foot to head.
+    m.el(Kind::Stair, "newel stair");
+    m.lathe(dress, f.at.x, f.at.y, &[(0.0, foot - 0.16), (0.22, foot - 0.16), (0.22, top - 0.02), (0.0, top - 0.02)], 10, 0.0, TAU, 2);
+    if m.lod > 0 {
+        m.lathe(dress, f.at.x, f.at.y, &[(r, foot), (r, top)], 8, 0.0, TAU, 2);
+        return;
+    }
+    for w in stops.windows(2) {
+        let (lo, up) = (&w[0], &w[1]);
+        let (steps, rise) = rules::risers(up.z - lo.z, 0.215);
+        let each = (up.from - lo.to) / steps as f64;
+        for i in 0..steps {
+            let a = back - (lo.to + i as f64 * each);
+            let z = lo.z + (i + 1) as f64 * rise;
+            // Each tread runs a little under the next one, as real ones do.
+            let wide = if i + 1 < steps { each + 0.1 } else { each };
+            let mut ring: Vec<V2> = (0..5).map(|k| a - wide * k as f64 / 4.0).map(|b| p2(f.at.x + r * cos(b), f.at.y + r * sin(b))).collect();
+            ring.push(p2(f.at.x + 0.16 * cos(a - wide), f.at.y + 0.16 * sin(a - wide)));
+            ring.push(p2(f.at.x + 0.16 * cos(a), f.at.y + 0.16 * sin(a)));
+            ring.reverse();
+            m.prism(dress, &ring, z - rise * 1.45, z);
+        }
+    }
+}
+
+/// A newel stair in the shaft of a tower. It climbs clockwise.
+fn newel(m: &mut Model, p: &Plan, f: &Flight) {
+    if f.to - f.from < 1.2 {
+        return;
+    }
+    let (_, _, dress) = stone_of(f.era, &p.pick);
+    m.storey = 0;
+    let r = f.r;
+    let (steps, rise) = rules::risers(f.to - f.from, 0.215);
+    m.line(3, f.at, p2(f.at.x + r, f.at.y), 0.0);
+    // The landings the flight starts from and ends on. The upper one is only
+    // as long as leaves a man's height over the treads under it.
     m.el(Kind::Slab, "stair landing");
     m.tube(dress, f.at.x, f.at.y, 0.19, r + 0.42, f.from - 0.16, f.from, 18, 0.0, TAU);
-    m.tube(dress, f.at.x, f.at.y, 0.19, r + 0.42, f.to - 0.16, f.to, 18, 0.0, TAU);
-    let (steps, rise) = rules::risers(f.to - f.from, 0.215);
+    let last = -(steps as f64) * NEWEL;
+    m.tube(dress, f.at.x, f.at.y, 0.19, r + 0.42, f.to - 0.16, f.to, 5, last - 1.1, last);
     m.el(Kind::Stair, "newel stair");
-    m.check("castle.stair.turn", 1.0, 1.0, false);
     // The treads are cut into the newel and overlap one another, as the
     // stones of a real newel stair do. They are drawn in one element with
     // the newel itself, so that the flight is one part from foot to head and
-    // not a pile of loose steps.
-    let turnper = 0.42;
-    // The newel stops at the head of the flight, where the landing is, so
-    // that no part of the stair stands above the floor it leads to.
+    // not a pile of loose steps. The newel stops at the head of the flight.
     m.lathe(dress, f.at.x, f.at.y, &[(0.0, f.from - 0.16), (0.22, f.from - 0.16), (0.22, f.to - 0.02), (0.0, f.to - 0.02)], 10, 0.0, TAU, 2);
     if m.lod == 0 {
         for i in 0..steps {
-            let a = -(i as f64) * turnper;
+            let a = -(i as f64) * NEWEL;
             let z = f.from + (i + 1) as f64 * rise;
             let mut ring: Vec<V2> = Vec::new();
             for k in 0..5 {
-                let b = a - (turnper + 0.1) * k as f64 / 4.0;
+                let b = a - (NEWEL + 0.1) * k as f64 / 4.0;
                 ring.push(p2(f.at.x + r * cos(b), f.at.y + r * sin(b)));
             }
-            ring.push(p2(f.at.x + 0.16 * cos(a - turnper - 0.1), f.at.y + 0.16 * sin(a - turnper - 0.1)));
+            ring.push(p2(f.at.x + 0.16 * cos(a - NEWEL - 0.1), f.at.y + 0.16 * sin(a - NEWEL - 0.1)));
             ring.push(p2(f.at.x + 0.16 * cos(a), f.at.y + 0.16 * sin(a)));
+            ring.reverse();
             m.prism(dress, &ring, z - rise * 1.45, z);
         }
     } else {
@@ -4985,7 +5167,9 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, 
     let out = [k.mural, false, true, false];
     let look = if k.name == "kitchen" || k.name == "bathroom" || k.name == "living room" || k.name == "bedroom" || k.name == "plant room" { Look::Modern } else { look };
     let mut room = Room::new(r, k.level, k.clear - 0.05, out, ways, look);
-    if k.tall {
+    // Nothing hangs over a room that is open to its roof, nor across the
+    // well of a stair.
+    if k.tall || k.shaft {
         room = room.open_above();
     }
     room = room.worth(match k.name {
