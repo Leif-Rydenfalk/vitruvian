@@ -270,6 +270,12 @@ fn clear_of(m: &Model, s: &Shell) -> Shell {
     Shell { r, c: s.c, floors, wall: s.wall, trim: s.trim, door: s.door, back: s.back }
 }
 
+/// How far in from the face of the room the front door hangs, in a wall so
+/// deep: towards the outside, but never too far from the room it opens.
+fn doorway(deep: f64) -> f64 {
+    limit(max(deep / 2.0, deep - 0.45), 0.1, 0.88)
+}
+
 pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
     if m.bare || m.lod > 0 || s.floors.is_empty() {
         return;
@@ -486,7 +492,7 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
                 m.link(low, id, r[2] - CELL / 2.0, r[3] - CELL / 2.0, 0.9);
             }
             if f == at {
-                m.link(id, OUTSIDE, dx, r[1] - limit((r[1] - s.c[1]) / 2.0, 0.1, 0.88), dw);
+                m.link(id, OUTSIDE, dx, r[1] - doorway(r[1] - s.c[1]), dw);
                 cells[first].ways.push((false, r[1], dx, dw));
             }
             continue;
@@ -497,7 +503,7 @@ pub fn lodge(m: &mut Model, s: &Shell, use_: Use, look: Look, worth: f64) {
         m.spaces[pass].glazing = lights(s, fl, &[dx - PASS, r[1], dx + PASS, back]).1;
         if f == at {
             let deep = r[1] - s.c[1];
-            m.link(pass, OUTSIDE, dx, r[1] - limit(deep / 2.0, 0.1, 0.88), dw);
+            m.link(pass, OUTSIDE, dx, r[1] - doorway(deep), dw);
         }
         let high = fl.h - 0.02;
         if n > 1 {

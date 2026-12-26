@@ -1926,7 +1926,7 @@ fn block(m: &mut Model, k: &Look, use_: Use, w: f64, d: f64, foot: f64, n: usize
         for i in 0..4 {
             storey_of(m, k, c[i], c[(i + 1) % 4], z, sh, t, sort, &inner.floors[f].lit[i]);
         }
-        if k.near {
+        if k.near || m.lod == 0 {
             m.el(Kind::Slab, "floor");
             lodge::floor(m, if f == 0 { Mat::FloorStone } else { Mat::FloorWood }, [-x, -y, x, y], z - 0.25, z + 0.02, if f == 0 { &[][..] } else { &hole[..] });
         }

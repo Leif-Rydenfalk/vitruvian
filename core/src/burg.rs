@@ -2638,7 +2638,7 @@ fn entered(p: &mut Plan) -> Vec<bool> {
 /// A store is no way through, so a room that has become one can shut off the
 /// room behind it. What nobody can reach is not built, and it is counted.
 fn open_up(p: &mut Plan) {
-    for _ in 0..6 {
+    for _ in 0..p.cells.len() {
         p.links = doors(&p.cells, &p.flights, &p.wards, p.hh).0;
         let got = entered(p);
         if got.iter().all(|g| *g) {
@@ -4133,37 +4133,9 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
         let (wall, _, dress) = stone_of(k.era, &p.pick);
         let under = if k.level < p.wards[0].level + 0.9 { Mat::Paving } else { dress };
         if k.hole > 0.1 {
-            // Stone from the walls to the round well of the newel stair.
-            let mid_ = quad_mid(&k.c);
-            let mut turns: Vec<f64> = (0..20).map(|j| TAU * j as f64 / 20.0).collect();
-            turns.extend(k.c.iter().map(|q| angle(q.y - mid_.y, q.x - mid_.x).rem_euclid(TAU)));
-            turns.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-            let inner = |t: f64, z: f64| p3(mid_.x + k.hole * cos(t), mid_.y + k.hole * sin(t), z);
-            let outer = |t: f64, z: f64| {
-                let mut far = 1.0e9;
-                for s in 0..4 {
-                    let (a, d) = (k.c[s], way(k.c[s], k.c[(s + 1) % 4]));
-                    let off = (mid_.y - a.y) * d.x - (mid_.x - a.x) * d.y;
-                    let toward = cos(t) * d.y - sin(t) * d.x;
-                    if toward > 1e-6 {
-                        far = min(far, off / toward);
-                    }
-                }
-                let far = max(far, k.hole);
-                p3(mid_.x + far * cos(t), mid_.y + far * sin(t), z)
-            };
-            let (z0, z1) = (k.level - 0.14, k.level);
-            for j in 0..turns.len() {
-                let (a, b) = (turns[j], if j + 1 < turns.len() { turns[j + 1] } else { turns[0] + TAU });
-                if b - a < 1e-4 {
-                    continue;
-                }
-                m.quad(under, inner(a, z1), outer(a, z1), outer(b, z1), inner(b, z1));
-                m.quad(under, inner(b, z0), outer(b, z0), outer(a, z0), inner(a, z0));
-                m.quad(under, inner(b, z0), inner(a, z0), inner(a, z1), inner(b, z1));
-                m.quad(under, outer(a, z0), outer(b, z0), outer(b, z1), outer(a, z1));
-            }
+            ringed(m, under, &k.c, k.hole, k.level - 0.14, k.level);
             m.el(Kind::Railing, "stair guard");
+            let mid_ = quad_mid(&k.c);
             let n = 14;
             // It leaves the place open where the treads reach this floor.
             let gate = p.flights.iter().find(|f| f.sort != 0 && dist2(f.at, mid_) < 0.3).map(|f| {
@@ -4200,6 +4172,22 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                 vault(m, &k.c, k.level + k.clear - 0.1, min(2.6, k.clear * 0.45), wall);
             } else {
                 m.prism(Mat::Ceiling, &vec![k.c[0], k.c[1], k.c[2], k.c[3]], k.level + k.clear - 0.04, k.level + k.clear);
+            }
+        }
+        // The room round a stair has the floor above it for a ceiling. Where
+        // no floor lies there it gets one of its own, open only where the
+        // stair climbs on.
+        if k.shaft && !k.tall {
+            let (mid_, top) = (quad_mid(&k.c), k.level + k.clear);
+            let above = p.cells.iter().any(|c| c.shaft && c.level > k.level + 1.0 && c.level < top + 0.9 && dist2(quad_mid(&c.c), mid_) < 0.3);
+            if !above {
+                let on = p.flights.iter().filter(|f| f.sort != 0 && dist2(f.at, mid_) < 0.3 && f.to > top + 0.3).map(|f| f.r + 0.25).fold(0.0, max);
+                m.el(Kind::Slab, "ceiling");
+                if on > 0.1 {
+                    ringed(m, Mat::Ceiling, &k.c, on, top - 0.04, top);
+                } else {
+                    m.prism(Mat::Ceiling, &vec![k.c[0], k.c[1], k.c[2], k.c[3]], top - 0.04, top);
+                }
             }
         }
         let _ = wall;
@@ -4470,6 +4458,38 @@ fn vault(m: &mut Model, c: &[V2; 4], z: f64, rise: f64, mat: Mat) {
 }
 /// How far the faces of the walls stand inside the lines of a great room.
 const REVEAL: f64 = 0.48;
+
+/// A slab from the walls of a room to a round opening in its middle.
+fn ringed(m: &mut Model, mat: Mat, c: &[V2; 4], hole: f64, z0: f64, z1: f64) {
+    let mid_ = quad_mid(c);
+    let mut turns: Vec<f64> = (0..20).map(|j| TAU * j as f64 / 20.0).collect();
+    turns.extend(c.iter().map(|q| angle(q.y - mid_.y, q.x - mid_.x).rem_euclid(TAU)));
+    turns.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let inner = |t: f64, z: f64| p3(mid_.x + hole * cos(t), mid_.y + hole * sin(t), z);
+    let outer = |t: f64, z: f64| {
+        let mut far = 1.0e9;
+        for s in 0..4 {
+            let (a, d) = (c[s], way(c[s], c[(s + 1) % 4]));
+            let off = (mid_.y - a.y) * d.x - (mid_.x - a.x) * d.y;
+            let toward = cos(t) * d.y - sin(t) * d.x;
+            if toward > 1e-6 {
+                far = min(far, off / toward);
+            }
+        }
+        let far = max(far, hole);
+        p3(mid_.x + far * cos(t), mid_.y + far * sin(t), z)
+    };
+    for j in 0..turns.len() {
+        let (a, b) = (turns[j], if j + 1 < turns.len() { turns[j + 1] } else { turns[0] + TAU });
+        if b - a < 1e-4 {
+            continue;
+        }
+        m.quad(mat, inner(a, z1), outer(a, z1), outer(b, z1), inner(b, z1));
+        m.quad(mat, inner(b, z0), outer(b, z0), outer(a, z0), inner(a, z0));
+        m.quad(mat, inner(b, z0), inner(a, z0), inner(a, z1), inner(b, z1));
+        m.quad(mat, outer(a, z0), outer(b, z0), outer(b, z1), outer(a, z1));
+    }
+}
 
 /// Whether a room is dressed as one of the great rooms: tall, square and
 /// large enough for piers, a vault and a long view.
