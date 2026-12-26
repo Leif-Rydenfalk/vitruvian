@@ -865,16 +865,39 @@ pub fn flume(m: &mut Model, line: &[V3], r: f64, hue: Mat, shut: &dyn Fn(f64) ->
         let up = unit(cross(side, d));
         at_.push((b, add(mul(side, cos(lean)), mul(up, sin(lean))), sub(mul(up, cos(lean)), mul(side, sin(lean)))));
     }
-    let ring = |i: usize, q: f64, full: bool| -> Vec<V3> { let (o, s, u) = at_[i]; let w = if full { PI } else { 1.95 }; (0..=22).map(|k| { let e = -PI / 2.0 - w + 2.0 * w * k as f64 / 22.0; add(o, add(mul(s, q * cos(e)), mul(u, q * sin(e) + r))) }).collect() };
-    let mut i = 0;
-    let mut run = 0.0;
-    while i + 1 < n {
-        let full = shut(run);
-        let from = i;
-        while i + 1 < n && shut(run) == full && i - from < 60 { run += dist3(line[i], line[i + 1]); i += 1; }
-        for (q, mat) in [(r, Mat::ShellWhite), (r + 0.04, hue)] { let g: Vec<Vec<V3>> = (from..=i).map(|j| ring(j, q, full)).collect(); m.grid(mat, &g, full, 1); }
-        if !full { for (a, b) in [(0usize, 0usize), (22, 22)] { for j in from..i { m.limb(Mat::ShellWhite, ring(j, r + 0.015, full)[a], ring(j + 1, r + 0.015, full)[b], 0.03, 0.03, 7); } } }
-        for j in [from, i] { let g = vec![ring(j, r + 0.03, full), ring(j, r + 0.075, full)]; m.grid(Mat::ShellWhite, &g, false, 0); }
+    // How far along each point is, and how closed the trough is there: it closes
+    // over a metre and a half, and is open where one sits down and where one lands.
+    let mut along = vec![0.0; n];
+    for i in 1..n { along[i] = along[i - 1] + dist3(line[i], line[i - 1]); }
+    let long = along[n - 1];
+    let mut lid: Vec<f64> = along.iter().map(|s| if *s > 4.5 && *s < long - 4.0 && shut(*s) { 1.0 } else { 0.0 }).collect();
+    for i in 1..n { lid[i] = max(lid[i], lid[i - 1] - (along[i] - along[i - 1]) / 1.6); }
+    for i in (0..n - 1).rev() { lid[i] = max(lid[i], lid[i + 1] - (along[i + 1] - along[i]) / 1.6); }
+    let ease = |t: f64| { let t = limit(t, 0.0, 1.0); t * t * (3.0 - 2.0 * t) };
+    // The mouth is a funnel with low sides, wide enough to walk into.
+    let ring = |i: usize, q: f64| -> Vec<V3> {
+        let (o, s, u) = at_[i];
+        let mouth = 1.0 - ease(along[i] / 1.7);
+        let foot = 1.0 - ease((long - along[i]) / 1.8);
+        let w = lerp(lerp(lerp(1.95, PI, ease(lid[i])), 1.1, mouth), 1.45, foot);
+        let r = r * (1.0 + 0.5 * mouth + 0.12 * foot);
+        (0..=24).map(|k| { let e = -PI / 2.0 - w + 2.0 * w * k as f64 / 24.0; add(o, add(mul(s, (r + q) * cos(e)), mul(u, (r + q) * sin(e) + r))) }).collect()
+    };
+    for (q, mat) in [(0.0, Mat::Slick), (0.04, hue)] { let g: Vec<Vec<V3>> = (0..n).map(|j| ring(j, q)).collect(); m.grid(mat, &g, false, 1); }
+    for i in 0..n - 1 { if min(lid[i], lid[i + 1]) < 0.97 { let (a, b) = (ring(i, 0.02), ring(i + 1, 0.02)); for k in [0usize, 24] { m.limb(Mat::ShellWhite, a[k], b[k], 0.034, 0.034, 8); } } }
+    // A bolted joint every few metres, and a rounded lip at both ends.
+    let mut next = 0.0;
+    for i in 0..n {
+        let end = i == 0 || i == n - 1;
+        if !end && along[i] < next { continue; }
+        next = along[i] + 4.2;
+        if end { let g = ring(i, 0.02); for k in 0..24 { m.limb(Mat::ShellWhite, g[k], g[k + 1], 0.034, 0.034, 8); } continue; }
+        let d = unit(sub(line[(i + 1).min(n - 1)], line[i - 1]));
+        let (a, b) = (ring(i, 0.03), ring(i, 0.085));
+        let by = |g: &Vec<V3>, e: f64| -> Vec<V3> { g.iter().map(|v| add(*v, mul(d, e))).collect() };
+        let g = vec![by(&a, -0.035), by(&b, -0.035), by(&b, 0.035), by(&a, 0.035)];
+        m.grid(hue, &g, false, 0);
+        for k in (1..24).step_by(3) { m.limb(Mat::Chrome, by(&b, -0.05)[k], by(&b, 0.05)[k], 0.014, 0.014, 6); }
     }
     let mut since = 3.0;
     for i in 1..n {

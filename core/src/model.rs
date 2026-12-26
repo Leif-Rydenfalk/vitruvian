@@ -47,10 +47,12 @@ pub enum Mat {
     Velvet, Boucle, BlackLeather, Olive, WoolRed, WoolNavy, WoolCream, Jute, Walnut, BlackMarble, RedClay, Baize, VioletLight, BlueLight, RoughStone, PlantLeaf, BottleGreen, Amber, TintedGlass, Headlight, Taillight, BottlePaint, SandPaint, WinePaint, Carpet,
     /// What is seen through windows: the sky after sunset, its last light, and day.
     Dusk, Horizon, Daylight,
+    /// The wet inside of a slide: the one surface nobody can stand on.
+    Slick,
 }
 
 /// Name and base colour (sRGB). A renderer may ignore the colour.
-pub const MATS: [(Mat, &str, u32); 108] = [
+pub const MATS: [(Mat, &str, u32); 109] = [
     (Mat::Stone, "stone", 0x9d968a), (Mat::Limestone, "limestone", 0xd3c7ab), (Mat::Marble, "marble", 0xe6e2d8),
     (Mat::Brick, "brick", 0x9a4f38), (Mat::Plaster, "plaster", 0xe4d8c0), (Mat::Concrete, "concrete", 0xa9a8a3),
     (Mat::Timber, "timber", 0xa9794a), (Mat::DarkTimber, "dark timber", 0x4a3526), (Mat::Thatch, "thatch", 0xa48a57),
@@ -111,6 +113,7 @@ pub const MATS: [(Mat, &str, u32); 108] = [
     (Mat::Dusk, "dusk light", 0x8d86a4),
     (Mat::Horizon, "horizon light", 0xe0824a),
     (Mat::Daylight, "day light", 0xcfe2f7),
+    (Mat::Slick, "wet fibreglass", 0xf1f4f4),
 ];
 
 pub fn mat_name(m: Mat) -> &'static str {

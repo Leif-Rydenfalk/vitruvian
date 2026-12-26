@@ -749,7 +749,7 @@ fn grand(m: &mut Model, a: &At, t: &mut Taken, sort: usize, rng: &mut Rng) {
         let pts: Vec<V3> = (0..=22).map(|i| { let e = i as f64 / 22.0; let f = lerp(a, b, e); h.at(f, h.r(f) - q + 0.05, lerp(za, zb, e) + 0.08) }).collect();
         rail(m, &pts, if sort == 1 || sort == 2 { 1 } else { 0 }, &w);
     }
-    furnish(m, &h, &w, sort, Plan { pit: &pit, edge: &edge, zt, ring, z1, z2, mid, we, wv, se, sw, gw, ge, u0, u1, c0, s2, q1: &q1, fl: &fl, under: &under }, rng);
+    furnish(m, &h, &w, sort, Plan { pit: &pit, edge: &edge, zt, ring, z1, z2, mid, we, wv, se, sw, gw, ge, u0, u1, c0, s2, q1: &q1, q2: &q2, fl: &fl, under: &under }, rng);
     t.push((p2(0.0, 0.0), root(a.x * a.x + a.y * a.y)));
     // Where one should stand to see it.
     let mut look = |m: &mut Model, n: &str, f: f64, r: f64, z: f64, to: V3| { let v = h.at(f, r, z); let (p, q) = (m.world(p2(v.x, v.y)), m.world(p2(to.x, to.y))); let z = v.z + m.frame.z; crate::complex::stand(m, n, p3(p.x, p.y, z), q); };
@@ -837,7 +837,7 @@ fn crag(m: &mut Model, h: &Hall, f: f64, r: f64, z0: f64, z1: f64, k: Mat, rng: 
     m.grid(k, &g, true, 0);
 }
 
-struct Plan<'a> { pit: &'a dyn Fn(f64) -> f64, edge: &'a dyn Fn(f64) -> f64, zt: [f64; 3], ring: f64, z1: f64, z2: f64, mid: f64, we: f64, wv: f64, se: f64, sw: f64, gw: f64, ge: f64, u0: f64, u1: f64, c0: f64, s2: f64, q1: &'a dyn Fn(f64) -> f64, fl: &'a [(f64, f64)], under: &'a dyn Fn(f64, f64) -> f64 }
+struct Plan<'a> { pit: &'a dyn Fn(f64) -> f64, edge: &'a dyn Fn(f64) -> f64, zt: [f64; 3], ring: f64, z1: f64, z2: f64, mid: f64, we: f64, wv: f64, se: f64, sw: f64, gw: f64, ge: f64, u0: f64, u1: f64, c0: f64, s2: f64, q1: &'a dyn Fn(f64) -> f64, q2: &'a dyn Fn(f64) -> f64, fl: &'a [(f64, f64)], under: &'a dyn Fn(f64, f64) -> f64 }
 
 fn furnish(m: &mut Model, h: &Hall, w: &Way, sort: usize, q: Plan, rng: &mut Rng) {
     let mut t: Taken = Vec::new();
@@ -861,8 +861,8 @@ fn furnish(m: &mut Model, h: &Hall, w: &Way, sort: usize, q: Plan, rng: &mut Rng
         m.tree(v.x, v.y, 0.6, 6.2, 0, rng);
         m.leaves = crowd;
         let f0 = q.u0 + 0.16;
-        let r0 = h.r(f0) - 2.0;
-        let mut pts = vec![h.at(f0, r0 + 0.8, q.z2 + 0.1), h.at(f0, r0 + 0.1, q.z2 + 0.07)];
+        let r0 = (q.q2)(f0);
+        let mut pts = vec![h.at(f0, r0 + 0.45, q.z2 + 0.05), h.at(f0, r0 - 0.1, q.z2 + 0.02)];
         // Straight out over the edge, then a quarter turn, then round the tree.
         let (bend, mut f1) = (2.5, f0);
         for i in 0..=5 { let e = i as f64 / 5.0 * PI / 2.0; let r = r0 - 0.7 - bend * sin(e); f1 = f0 - bend * (1.0 - cos(e)) / h.pace(f0, r); pts.push(h.at(f1, r, q.z2 - 0.06 - 0.16 * i as f64)); }
@@ -952,6 +952,8 @@ fn furnish(m: &mut Model, h: &Hall, w: &Way, sort: usize, q: Plan, rng: &mut Rng
             if f + room > b { break; }
             let g = f + room / 2.0;
             f += room + 0.35 / h.pace(f, h.r(f));
+            // Where a slide begins the floor is clear.
+            if sort == 2 && over == 2.0 && abs(g - q.u0 - 0.16) * h.pace(g, h.r(g)) < l / 2.0 + 1.3 { continue; }
             // The stair on the first gallery is not furniture's.
             if over == 1.0 && g + room > q.c0 && g - room < q.c0 + q.s2 { continue; }
             let sag = l * l / (8.0 * h.r(g)) * 0.8 + if w.rock { 0.75 } else { 0.24 };
