@@ -165,16 +165,26 @@ run builds 44, seeds 1 to 44, and they still fail these rules:
 | Rule | Severity | Castles of 44 | What is wrong |
 | --- | --- | --- | --- |
 | `door.between` | FAULT | 16 | A door between two rooms stands 0.9 to 1.2 m from one of them, mostly between the screens passage and the buttery |
-| `part.stands` | FAULT | 3 | Seeds 5, 32 and 42 have a part that touches nothing below it |
+| `part.stands` | FAULT | 2 | Seeds 5 and 32 have an added column that floats 0.04 to 0.07 m over its floor |
 | `room.reach`, `exit.connected` | FAULT | 1 | Seed 43 has a garderobe that no door leads to |
-| `struct.beam` | rule | 4 | Seeds 11, 13 and 17: one wall each hangs over an opening too wide for its load, by 3 to 41 percent. Seed 18, see below |
+| `struct.beam` | rule | 5 | Seeds 11, 13, 17 and 32: one beam or wall over an opening in each carries 1.4 to 2.3 times what it may. Seed 18, see below |
 | `struct.floor`, `struct.roof` | rule | 1 | Seed 18: the floors over a stack of armouries rest on one side only and cannot be built as drawn |
 
 Before the stair turrets were rebuilt only seed 13 failed a structural rule.
-We believe the other three come from their round shells, which are not
-counted as walls that carry a load, but nobody has proven it.
+We believe seeds 11, 17 and 18 come from their round shells, which are not
+counted as walls that carry a load, but nobody has proven it. Seed 32 is new,
+and seed 13 went from 3 percent too much to 2.3 times too much, since the rows
+of arches in wide rooms are open. Before that each arch was drawn as a whole
+wall that closed the other arches, and the calculation took it for solid.
 
-Of 6 051 rooms planned in these castles 5 614 are built. The other 437, one
+The walls of the enceinte ran on through the rooms of towers and gatehouses.
+They are now cut out where a room lies. The example `inside` names the
+masonry that stands inside rooms:
+`cargo run --release -p vitruvian --example inside 1 25`. What it still finds
+is mostly piers, and in some guard rooms and armouries a wall of the great
+tower or a window.
+
+Of 6 030 rooms planned in these castles 5 596 are built. The other 434, one
 in fourteen, are left out because no stair can reach them. Each castle says
 how many in its fact "Castle rooms". The great tower is not the tallest
 thing on the rock in 20 castles, and 4 lack one of the rooms a household
