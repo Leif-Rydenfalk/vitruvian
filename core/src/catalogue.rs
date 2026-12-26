@@ -654,7 +654,7 @@ fn one(spec: &Spec) -> Option<Model> {
     let mut best = tried(spec)?;
     // A park or a stack of halls that breaks a rule is thrown away and drawn
     // again from another number, as a designer would; the best one is kept.
-    if !["complex", "water-park", "water-park-wild", "water-hall", "lagoon"].contains(&spec.kind.as_str()) {
+    if !["complex", "water-park", "water-park-wild", "water-hall", "lagoon", "harbour"].contains(&spec.kind.as_str()) {
         return Some(best);
     }
     let broken = |m: &Model| m.checks.iter().map(|c| c.failed).sum::<usize>();

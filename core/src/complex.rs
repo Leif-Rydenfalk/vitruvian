@@ -1418,7 +1418,10 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
     // it, no further than a raking column can hold it.
     let step_in = d.get("hall.step", 0.8);
     let set_steps = if d.asked("hall.step") { [step_in; 5] } else { [0.0, 0.0, 0.5, 0.8, 1.2] };
-    let great = min(d.get("hall.wide", min(25.0, 0.74 * most)), 0.8 * most);
+    // Or it leaves the middle and half of the width, so that a second hall
+    // beside it is wide enough for slides as well.
+    let twin = want > 1 && most > 26.0 && rng.chance(0.45);
+    let great = min(d.get("hall.wide", min(25.0, if twin { 0.5 } else { 0.74 } * most)), 0.8 * most);
     for go in 0..160 {
         if pl.holes.len() >= want {
             break;
@@ -1449,7 +1452,9 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
                 }
             }
             if !first {
-                r *= rng.range(0.6, 1.0);
+                r *= rng.range(if twin { 0.85 } else { 0.6 }, 1.0);
+            } else if twin {
+                r = min(r, great) + rng.range(0.0, 0.2);
             }
             if r > best.0 {
                 best = (r, q);
@@ -2669,9 +2674,11 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
             v
         };
         let mut pads = places(&claim, rng);
-        // A hall without one slide is looked through for longer.
+        // A hall without one slide is looked through for longer, and the
+        // first as long as there are fewer slides than halls.
+        let few = if i == 0 && !through { slides::many(pl.holes.len(), all.len() + 1) - all.len() } else { 1 };
         for (n, (k, rim, head)) in (0..9).flat_map(|_| from.iter().enumerate()) {
-            if used[n] || rides.len() >= most || searched > if rides.is_empty() { 500 } else if through { 90 } else { slides::many(260 / (1 + pl.holes.iter().filter(|h| h.under.is_some()).count()), 90) } {
+            if used[n] || rides.len() >= most || searched > if rides.len() < few { 500 } else if through { 90 } else { slides::many(260 / (1 + pl.holes.iter().filter(|h| h.under.is_some()).count()), 90) } {
                 continue;
             }
             let z = pl.levels[*k].z;
@@ -3861,10 +3868,8 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
     m.paced = true;
     m.cast = true;
     m.check("exit.travel", longest, 76.2, true);
-    // A hall given over to homes has no slides, and none is asked of it.
-    let meant = (0..pl.holes.len()).filter(|i| *i == 0 || i + home_halls < pl.holes.len()).count();
-    m.check("slide.built", if all.len() >= meant { 1.0 } else { 0.0 }, 1.0, false);
-    m.fact("Slides for halls", format!("{} slides, {} halls meant for them, by hall {:?}", all.len(), meant, ended));
+    m.check("slide.built", if all.len() >= pl.holes.len() { 1.0 } else { 0.0 }, 1.0, false);
+    m.fact("Slides for halls", format!("{} slides for {} halls, by hall {:?}", all.len(), pl.holes.len(), ended));
     if !all.is_empty() {
         m.check("slide.clear", gap, 0.6, false);
         m.check("slide.held", unheld as f64, 0.0, true);
