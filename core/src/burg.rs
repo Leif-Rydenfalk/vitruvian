@@ -1881,6 +1881,11 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
     // A plan that was drawn with its hall and kitchen is better than one where
     // another room had to take their place.
     score -= 4.0 * given as f64;
+    // Nor does anybody choose a plan with a room too far from a way out.
+    let far = travel(&cells, &links).into_iter().filter(|d| *d < 1.0e8).fold(0.0, max);
+    if far > 66.0 {
+        score -= 8.0 + (far - 66.0);
+    }
     // Wishes.
     let mut open_ward = 0.0;
     for w in wards.iter() {
