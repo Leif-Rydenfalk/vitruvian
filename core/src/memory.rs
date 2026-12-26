@@ -475,7 +475,8 @@ fn bowling(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
     m.cube(a.col[1], a.x - 0.9, y0, 0.0, a.x - 0.75, a.y - 0.4, 1.75);
     m.el(Kind::Furniture, "ball stand and seats");
     for i in 0..n.div_ceil(2) {
-        let v = y0 + i as f64 * 2.0 * lane + lane;
+        // The last one of an odd number would stand in the wall.
+        let v = min(y0 + i as f64 * 2.0 * lane + lane, a.y - 1.2);
         m.cube(Mat::DarkMetal, start - 1.5, v - 0.7, 0.0, start - 1.0, v + 0.7, 0.55);
         for b in 0..5 {
             ball(m, paint(a, rng), p3(start - 1.25, v - 0.52 + b as f64 * 0.26, 0.66), 0.108, 10);

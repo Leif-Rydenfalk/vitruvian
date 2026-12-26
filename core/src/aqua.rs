@@ -1398,6 +1398,10 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
         if used[n] {
             continue;
         }
+        // Two platforms at one height need room beside each other.
+        if lip.is_some() && rides.iter().any(|r| abs(r.at[0].z - p.z) < 1.2 && dist2(p2(r.at[0].x, r.at[0].y), p2(p.x, p.y)) < 5.4) {
+            continue;
+        }
         // The way out into the most open air, as it is now.
         let who = 100 + n as u16;
         let mut far_most = (0.0, *p, *head);
@@ -2071,7 +2075,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
             let u = unseen[rng.below(unseen.len())];
             let q = p2(u.x + rng.range(-16.0, 16.0), u.y + rng.range(-16.0, 16.0));
             let shore = (lagoon(q) < -0.9 && lagoon(q) > -2.6) || (played(q) < -1.0 && played(q) > -2.4);
-            if !shore || inside(q) < 1.4 || river(q) > -1.2 || landing(q) > -1.0 || garden(q) > -1.2 || busy.iter().any(|b| dist2(b.0, q) < b.1 + 0.9) || !claim.free(p3(q.x, q.y, 1.6), 0.9, 91) {
+            if !shore || inside(q) < 2.8 || river(q) > -1.2 || landing(q) > -1.0 || garden(q) > -1.2 || busy.iter().any(|b| dist2(b.0, q) < b.1 + 0.9) || !claim.free(p3(q.x, q.y, 1.6), 0.9, 91) {
                 continue;
             }
             let n = unseen.iter().filter(|u| dist2(**u, q) < 17.5).count();
