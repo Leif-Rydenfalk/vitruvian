@@ -4133,10 +4133,36 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
         let (wall, _, dress) = stone_of(k.era, &p.pick);
         let under = if k.level < p.wards[0].level + 0.9 { Mat::Paving } else { dress };
         if k.hole > 0.1 {
-            // A ring of stone round the well of the newel stair.
+            // Stone from the walls to the round well of the newel stair.
             let mid_ = quad_mid(&k.c);
-            let wide = max(dist2(k.c[0], k.c[1]), dist2(k.c[1], k.c[2])) * 0.76;
-            m.tube(under, mid_.x, mid_.y, k.hole, wide, k.level - 0.14, k.level, 20, 0.0, TAU);
+            let mut turns: Vec<f64> = (0..20).map(|j| TAU * j as f64 / 20.0).collect();
+            turns.extend(k.c.iter().map(|q| angle(q.y - mid_.y, q.x - mid_.x).rem_euclid(TAU)));
+            turns.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+            let inner = |t: f64, z: f64| p3(mid_.x + k.hole * cos(t), mid_.y + k.hole * sin(t), z);
+            let outer = |t: f64, z: f64| {
+                let mut far = 1.0e9;
+                for s in 0..4 {
+                    let (a, d) = (k.c[s], way(k.c[s], k.c[(s + 1) % 4]));
+                    let off = (mid_.y - a.y) * d.x - (mid_.x - a.x) * d.y;
+                    let toward = cos(t) * d.y - sin(t) * d.x;
+                    if toward > 1e-6 {
+                        far = min(far, off / toward);
+                    }
+                }
+                let far = max(far, k.hole);
+                p3(mid_.x + far * cos(t), mid_.y + far * sin(t), z)
+            };
+            let (z0, z1) = (k.level - 0.14, k.level);
+            for j in 0..turns.len() {
+                let (a, b) = (turns[j], if j + 1 < turns.len() { turns[j + 1] } else { turns[0] + TAU });
+                if b - a < 1e-4 {
+                    continue;
+                }
+                m.quad(under, inner(a, z1), outer(a, z1), outer(b, z1), inner(b, z1));
+                m.quad(under, inner(b, z0), outer(b, z0), outer(a, z0), inner(a, z0));
+                m.quad(under, inner(b, z0), inner(a, z0), inner(a, z1), inner(b, z1));
+                m.quad(under, outer(a, z0), outer(b, z0), outer(b, z1), outer(a, z1));
+            }
             m.el(Kind::Railing, "stair guard");
             let n = 14;
             // It leaves the place open where the treads reach this floor.
