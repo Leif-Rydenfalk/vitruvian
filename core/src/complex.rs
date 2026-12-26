@@ -1315,17 +1315,22 @@ fn plan(size: f64, floors: usize, d: &Dials, rng: &mut Rng) -> Plan {
     let less = d.get("level.less", 100.0 * match way { 1 | 2 => slope, 3 => -0.028, _ => 0.0 }) / 100.0;
     // Many levels are each a little narrower than the one below, or the top
     // ones would have no floor left.
-    let less = if count > 12 && !d.asked("level.less") { 0.3 / count as f64 } else { less };
+    let less = if count > 12 && !d.asked("level.less") { 0.15 / count as f64 } else { less };
     let way = if count > 12 || d.asked("level.less") { 1 } else { way };
     // The same holds for how it turns and leans: small steps add up over sixty
     // levels until no hall could pass through them, and no column either.
     let calm = min(1.0, 10.0 / count as f64);
     let twist = if rng.chance(0.4) { rng.range(-0.13, 0.13) * calm } else { 0.0 };
     let twist = d.get("level.twist", twist * 180.0 / PI) * PI / 180.0;
-    let drift = p2(rng.range(-2.0, 2.0) * calm, rng.range(-2.0, 2.0) * calm);
+    // What a tower leans by is lost from the width of its shaft on both sides.
+    let lean = if count > 12 { calm * 0.3 } else { calm };
+    let drift = p2(rng.range(-2.0, 2.0) * lean, rng.range(-2.0, 2.0) * lean);
     // The levels are pushed out over each other, now to one side and now to
     // the other, so that each has a roof for the next and shade from it.
-    let sway = set_sway(d, rng);
+    let mut sway = set_sway(d, rng);
+    if count > 12 && !d.asked("level.sway") {
+        sway.0 *= 0.3;
+    }
     let mut levels: Vec<Level> = Vec::new();
     let mut z = 0.0;
     let tall = rng.below(count);
@@ -1532,7 +1537,8 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
         let open = d.get("park.mouth", rng.range(7.5, 11.0));
         let less = d.get("park.less", rng.range(0.0, 7.0)) / 100.0;
         if t - b >= every + 2 && r > 13.0 && (tower || rng.chance(0.75) || t - b > 5 || d.asked("park.every")) {
-            let size = min(open, r - 5.5);
+            // Round the opening there has to be floor for slides to end on.
+            let size = min(open, if tower { 0.4 * r } else { r - 5.5 });
             let mut a = some_part(rng, 1.0);
             a.sort = [Sort::Disc, Sort::Disc, Sort::Pill, Sort::Poly, Sort::Star][rng.below(5)];
             (a.a, a.b) = match a.sort {
@@ -2648,7 +2654,10 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
                 from.push((k, p, head));
             }
         }
-        from.sort_by(|a, b| b.0.cmp(&a.0));
+        // From the top down at first. When a hall is gone through again it is
+        // from the lowest start up, as a short slide needs less room to turn
+        // in than one that falls the whole height of a narrow hall.
+        from.sort_by(|a, b| if turn_of >= once { a.0.cmp(&b.0) } else { b.0.cmp(&a.0) });
         let mut masts = flume::Masts::new();
         masts.reach = 6.0;
         masts.slab = pl.holes[i].b > 0;
