@@ -1780,6 +1780,12 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
             None => break,
         }
     }
+    // A turret can go deeper than any room did before it, so the storeys are
+    // counted from its foot.
+    let low = cells.iter().map(|c| c.level).fold(1.0e9, min);
+    for c in cells.iter_mut() {
+        c.storey = max(0.0, ((c.level - low) / hh + 0.35).floor()) as usize;
+    }
 
     // ---- doors, and whether everything can be reached
     // Everything has to be reachable. Rooms that no door and no stair can
@@ -3508,6 +3514,12 @@ fn crenels(m: &mut Model, mat: Mat, a: V2, b: V2, z: f64, out: f64, t: f64, crow
                 let u = (i as f64 + 0.5) * l.l / n as f64;
                 m.block(Mat::DarkTimber, &l, u - 0.09, u + 0.09, out - t, out + 1.1, z + 0.4, z + 0.6);
             }
+            // Uprights on the wall carry the gallery and its roof.
+            m.el(Kind::Beam, "hoarding post");
+            for i in 0..n + 1 {
+                let u = limit(i as f64 * l.l / n as f64, 0.1, l.l - 0.1);
+                m.block(Mat::DarkTimber, &l, u - 0.09, u + 0.09, out - t, out - t + 0.18, z, z + 2.0);
+            }
             m.el(Kind::Roof, "hoarding roof");
             m.block(Mat::DarkTimber, &l, 0.0, l.l, out - t - 0.5, out + 1.3, z + 1.95, z + 2.22);
         }
@@ -4223,7 +4235,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                 } else if g.a < n && g.b < n && (!stair || k.name == TURRET || mate == g.a) {
                     // Between two rooms with a thick wall it hangs in the
                     // middle of that wall, where the wall is drawn.
-                    let gap = if mate != NONE { max(0.0, -in_quad(&p.cells[mate].c, mid(a, b))) } else { 0.0 };
+                    let gap = if mate != NONE { max(0.0, -in_quad(&p.cells[mate].c, at)) } else { 0.0 };
                     let at = if gap > 0.3 { step(at, out, gap / 2.0) } else { at };
                     m.link(ids[g.a], ids[g.b], at.x, at.y, g.w);
                 }
@@ -4833,9 +4845,6 @@ fn turret_stops(f: &Flight, wards: &Vec<Ward>, hh: f64) -> Vec<Stop> {
 /// stands against, and in it a stair that climbs clockwise round a newel from
 /// landing to landing.
 fn turret(m: &mut Model, p: &Plan, f: &Flight, hh: f64) {
-    if f.to - f.from < 1.2 {
-        return;
-    }
     let (wall, roof_m, dress) = stone_of(f.era, &p.pick);
     m.storey = 0;
     let r = f.r;
@@ -4904,6 +4913,9 @@ fn turret(m: &mut Model, p: &Plan, f: &Flight, hh: f64) {
         m.tube(dress, f.at.x, f.at.y, 0.19, r + 0.42, s.z - 0.16, s.z, n, a, b);
     }
     // The treads and the newel are one part from foot to head.
+    if stops.len() < 2 {
+        return;
+    }
     m.el(Kind::Stair, "newel stair");
     m.lathe(dress, f.at.x, f.at.y, &[(0.0, foot - 0.16), (0.22, foot - 0.16), (0.22, top - 0.02), (0.0, top - 0.02)], 10, 0.0, TAU, 2);
     if m.lod > 0 {
