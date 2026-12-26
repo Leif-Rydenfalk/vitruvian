@@ -1445,7 +1445,7 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
     // The further down, the wider: each gallery steps out over the one below
     // it, no further than a raking column can hold it.
     let step_in = d.get("hall.step", 0.8);
-    let set_steps = if d.asked("hall.step") { [step_in; 5] } else { [0.0, 0.0, 0.5, 0.8, 1.2] };
+    let set_steps = if d.asked("hall.step") { [step_in; 5] } else if count > 12 { [0.0; 5] } else { [0.0, 0.0, 0.5, 0.8, 1.2] };
     // Or it leaves the middle and half of the width, so that a second hall
     // beside it is wide enough for slides as well.
     let twin = !tower && want > 1 && most > 26.0 && rng.chance(0.45);
@@ -1468,10 +1468,14 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
             t = min(t as f64, (b + max(least as f64, (count as f64 * (1.4 - go as f64 / 100.0)).floor()) as usize) as f64) as usize;
         }
         let yields = if go < 90 { 1.0 - 0.3 * go as f64 / 90.0 } else { 0.7 - 0.35 * (go as f64 - 90.0) / 70.0 };
+        // Where no outline fits a tower without getting too narrow for slides
+        // its hall is round, in the very middle of the room there is.
+        let round = first && tower && go >= 24;
+        let yields = if first && tower { max(yields, 0.8) } else { yields };
         // The most room there is for it on all its levels.
         let mut best = (0.0, p2(0.0, 0.0));
-        for _ in 0..70 {
-            let q = grid[rng.below(grid.len())];
+        for i in 0..if round { grid.len() } else { 70 } {
+            let q = if round { grid[i] } else { grid[rng.below(grid.len())] };
             let mut r = 1.0e9;
             for k in b..=t {
                 r = min(r, pl.levels[k].out.inside(q) - pl.gal - 0.6);
@@ -1501,6 +1505,13 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
             parts.push(s);
         }
         let shape = Shape { parts, fold: [1, 1, 1, 2, 3][rng.below(5)], soft: [0.0, 0.3][rng.below(2)], size: best.0 * rng.range(1.3, 2.2), at: best.1, turn: rng.range(0.0, TAU), lot: None };
+        let shape = if round {
+            let mut a = shape.parts[0];
+            (a.sort, a.a, a.b, a.at, a.wave) = (Sort::Disc, 1.0, 1.0, p2(0.0, 0.0), 0.0);
+            Shape { parts: vec![a], fold: 1, soft: 0.0, size: best.0, at: best.1, turn: 0.0, lot: None }
+        } else {
+            shape
+        };
         let mut h = Hole { shape, b, t, grow: -set_steps[rng.below(5)], truss: 0.0, mouth: None, under: None };
         let fits = |h: &Hole| {
             grid.iter().all(|p| {
@@ -1552,7 +1563,7 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
         let r = grid.iter().fold(0.0, |v: f64, p| max(v, first.at(b, *p)));
         let every = d.get("park.every", (if tower { 5 + rng.below(6) } else { 2 + rng.below(4) }) as f64) as usize;
         let open = d.get("park.mouth", rng.range(7.5, 11.0));
-        let less = d.get("park.less", rng.range(0.0, 7.0)) / 100.0;
+        let less = d.get("park.less", rng.range(0.0, if tower { 2.0 } else { 7.0 })) / 100.0;
         if t - b >= every + 2 && r > 13.0 && (tower || rng.chance(0.75) || t - b > 5 || d.asked("park.every")) {
             // Round the opening there has to be floor for slides to end on.
             let size = min(open, if tower { 0.4 * r } else { r - 5.5 });
