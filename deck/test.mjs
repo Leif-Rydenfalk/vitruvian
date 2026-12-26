@@ -27,7 +27,7 @@ for (const [trade, form] of [...Object.entries(FITS).flatMap(([t, L]) => [...new
   assert(s.cells.length > 2, name + ': has parts'); passable(s, name);
   for (const c of s.cells) { assert(simple(c.p), name + ': ' + c.kind + ' has a clean outline'); assert(Math.abs(area(c.p)) > 0.05, name + ': ' + c.kind + ' has a floor'); }
   assert.deepEqual(ship({ seed, trade, form }).cells, s.cells, name + ': the same seed gives the same plan');
-  plans++; rooms += s.cells.length; faults += s.faults.length; if (s.faults.length) broken.push(name + ': ' + s.faults.join(', ')); broke += s.facts.broke; lost += s.facts.lost; if (seed === 1) built(s, name); shapes.add(JSON.stringify(s.cells.map(c => c.p.map(v => Math.round(v)))));
+  plans++; rooms += s.cells.length; faults += s.faults.length; if (s.faults.length) broken.push(name + ': ' + s.faults.join(', ')); broke += s.facts.broke; lost += s.facts.lost.length; if (seed === 1) built(s, name); shapes.add(JSON.stringify(s.cells.map(c => c.p.map(v => Math.round(v)))));
 }
 assert.deepEqual(broken, [], 'every plan keeps its rules'); assert.deepEqual(behind, [], 'nobody has to walk through a reactor or a magazine'); assert.equal(broke, 0, 'no try stops with an error'); assert(lines > 0 && fed > 0, 'lines were laid');
 assert.equal(shapes.size, plans, 'no two plans are alike');
