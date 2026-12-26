@@ -820,7 +820,7 @@ fn whole(m: &mut Model, size: f64, outdoors: bool, rng: &mut Rng) -> f64 {
     let band = 7.2 + max(people * 0.0066, 2.8) + 9.6;
     let wide = min(2.0 * l2 - 1.0, 74.0);
     let feet: Vec<f64> = (0..=bays).map(|i| -l2 + i as f64 * step).collect();
-    let front = slides::front_of_house(m, -wide / 2.0, -a - 0.35 - band, wide, band, people as usize, &feet, &lk, rng);
+    let front = slides::front_of_house(m, -wide / 2.0, -a - 0.35 - band, wide, band, people as usize, &feet, true, &lk, rng);
     m.fact("Rooms", front);
     m.el(Kind::Roof, "roof of the rooms");
     m.cube(Mat::Felt, -wide / 2.0 - 0.3, -a - 0.65 - band, 3.42, wide / 2.0 + 0.3, -a - 0.2, 3.7);

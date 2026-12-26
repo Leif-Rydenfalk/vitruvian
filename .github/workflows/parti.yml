@@ -8,7 +8,18 @@ concurrency:
   group: ${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # The designs that broke a rule in the long test, alone: an answer in minutes.
+  hard:
+    if: startsWith(github.ref_name, 'parti-hard')
+    runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3] } }
+    env: { CARGO_PROFILE_RELEASE_LTO: "false", CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16" }
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo run --release -p vitruvian --example hard ${{ matrix.part }} 4
   plans:
+    if: ${{ !startsWith(github.ref_name, 'parti-hard') }}
     runs-on: ubuntu-latest
     env: { CARGO_PROFILE_RELEASE_LTO: "false", CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16" }
     steps:
@@ -40,6 +51,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: plans, path: out }
   long:
+    if: ${{ !startsWith(github.ref_name, 'parti-hard') }}
     runs-on: ubuntu-latest
     env: { CARGO_PROFILE_RELEASE_LTO: "false", CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16" }
     steps:
@@ -53,6 +65,7 @@ jobs:
         with: { name: long, path: out }
   # Every type, measured by the inspector against the list of known faults.
   sweep:
+    if: ${{ !startsWith(github.ref_name, 'parti-hard') }}
     runs-on: ubuntu-latest
     strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7] } }
     env: { CARGO_PROFILE_RELEASE_LTO: "false", CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16" }
@@ -85,6 +98,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: castles, path: out }
   shots:
+    if: ${{ !startsWith(github.ref_name, 'parti-hard') }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

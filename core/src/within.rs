@@ -3374,7 +3374,7 @@ pub fn build(m: &mut Model, floors: usize, size: f64, d: &Dials, rng: &mut Rng) 
     // A plan that people cannot leave soon enough is thrown away and drawn
     // again, which costs little before anything is built.
     let mut g = grow(want.max(2), half, -d.get("place.deep", 60.0), d, rng);
-    for _ in 0..7 {
+    for _ in 0..24 {
         if g.trapped == 0 {
             break;
         }
@@ -3544,6 +3544,9 @@ pub fn build(m: &mut Model, floors: usize, size: f64, d: &Dials, rng: &mut Rng) 
     }
     for (name, at, to) in told.eyes.iter() {
         stand(m, name, *at, *to);
+    }
+    if g.trapped > 0 {
+        m.fact("Too far from a way out", format!("{} spaces, after 25 plans", g.trapped));
     }
     m.fact("Ways out", format!("{outs} stairs to the street, and the door of the first hallway"));
     m.fact("In them", format!("{} houses and {} loose things", told.houses, told.loose));

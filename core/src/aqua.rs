@@ -2102,6 +2102,44 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
         unseen.retain(|u| dist2(*u, q) >= 17.5);
         chairs += 1;
     }
+    // Water that nobody sees yet is taken place by place, and every spot
+    // round it is looked at: any dry floor first, then an island of its own
+    // in the lagoon, as wide water has.
+    let mut blind: Vec<V2> = Vec::new();
+    while let Some(u) = unseen.first().copied() {
+        let mut best: Option<(f64, V2, bool)> = None;
+        for i in -24..25 {
+            for j in -24..25 {
+                let q = p2(u.x + 0.7 * i as f64, u.y + 0.7 * j as f64);
+                if dist2(q, u) > 17.0 || inside(q) < 1.8 || played(q) > -0.8 || river(q) > -0.8 || landing(q) > -0.8 || garden(q) > -0.8 {
+                    continue;
+                }
+                let afloat = wet(q) > 1.7;
+                if !afloat && wet(q) > -0.8 || busy.iter().any(|b| dist2(b.0, q) < b.1 + 0.8) || !claim.free(p3(q.x, q.y, 1.6), 0.8, 91) {
+                    continue;
+                }
+                let n = unseen.iter().filter(|u| dist2(**u, q) < 17.5).count() as f64 - if afloat { 1.0e4 } else { 0.0 };
+                if best.map_or(true, |b| n > b.0) {
+                    best = Some((n, q, afloat));
+                }
+            }
+        }
+        let Some((_, q, afloat)) = best else {
+            blind.push(unseen.remove(0));
+            continue;
+        };
+        if afloat {
+            m.el(Kind::Slab, "lifeguard island");
+            m.drum(lk.deck, q.x, q.y, 1.25, -1.6, 0.0, 24);
+        }
+        let f = m.seat(0.0, 0.0, 0.0, 0);
+        slides::guard_chair(m, q, angle(u.y - q.y, u.x - q.x) - PI / 2.0, &lk, rng);
+        m.frame = f;
+        busy.push((q, 1.6));
+        unseen.retain(|u| dist2(*u, q) >= 17.5);
+        chairs += 1;
+    }
+    let unseen = blind;
     // On the sand and afloat.
     if !lagoons.is_empty() {
         let near = |out: f64, rng: &mut Rng| {

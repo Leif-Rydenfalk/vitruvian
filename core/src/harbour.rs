@@ -1231,7 +1231,7 @@ pub fn build(m: &mut Model, size: f64, rng: &mut Rng) -> f64 {
     let dry = h.long() * h.wide() - wet;
     let people = min(wet / 2.2 + dry / 6.0, wet / 1.4).floor();
     let band = 7.2 + max(people * 0.0051, 2.8) + 9.6;
-    let front = slides::front_of_house(m, -hx + 0.4, y0 - 0.1 - band, h.long() - 0.8, band, people as usize, &feet.iter().map(|p| p.x).collect::<Vec<f64>>(), &lk, rng);
+    let front = slides::front_of_house(m, -hx + 0.4, y0 - 0.1 - band, h.long() - 0.8, band, people as usize, &feet.iter().map(|p| p.x).collect::<Vec<f64>>(), false, &lk, rng);
     m.fact("Rooms", front);
     m.el(Kind::Roof, "roof of the rooms");
     let (a, b) = (y0 - 0.3 - band, y0 - 0.12);

@@ -2717,7 +2717,7 @@ pub fn whole(m: &mut Model, size: f64, roofed: bool, rng: &mut Rng) -> f64 {
     let band = 19.0 + 4.0 * size;
     let people = ((wave_area + act_area) / 2.2 + (river_area + kid_area) / 2.8) as usize;
     let visitors = (people as f64 * 1.9) as usize;
-    let front = front_of_house(m, -hw + 1.0, -hd + 0.6, w - 2.0, band, people, &[], &lk, rng);
+    let front = front_of_house(m, -hw + 1.0, -hd + 0.6, w - 2.0, band, people, &[], false, &lk, rng);
     // The plant room, in the corner behind the wave chamber.
     let flow = rides.flow + (wave_area * deep_wave * 1.3 + river_area * river_d + act_area * 1.4 + kid_area * 0.4) / 6.0 / 3.6;
     plant_room(m, hw + 2.5, hd - 16.0, 18.0 * size, 11.0, flow, &lk, rng);
@@ -3030,7 +3030,7 @@ fn room_box(m: &mut Model, r: [f64; 4], z: f64, h: f64, t: f64, name: &str, load
 /// wide as the people it serves, the changing rooms with their cubicles and
 /// lockers, the toilets, the showers that stand between the changing rooms
 /// and the deck, and somewhere to eat.
-pub fn front_of_house(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people: usize, posts: &[f64], lk: &Look, rng: &mut Rng) -> String {
+pub fn front_of_house(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people: usize, posts: &[f64], ends: bool, lk: &Look, rng: &mut Rng) -> String {
     // IBC 1005.3: a level way out is 5.1 mm a person, never under 1.118 m.
     let cw = max(max(people as f64 * 0.0051, 1.118), 2.8);
     m.check("park.escape", cw / max(people as f64, 1.0), 0.0051, false);
@@ -3045,10 +3045,17 @@ pub fn front_of_house(m: &mut Model, x0: f64, y0: f64, w: f64, band: f64, people
     let cor = m.space("corridor", x0 + t, y0 + hall_d, x0 + w - t, rooms_y, h, 0.0, false);
     m.el(Kind::Slab, "corridor floor");
     m.cube(lk.deck, x0, y0 + hall_d, -0.03, x0 + w, rooms_y, 0.01);
-    // Its two ends are walled; its long sides are the walls of the rooms.
+    // Its two ends are walled, with a way out in each where they stand in the
+    // open: a long corridor with its only door in the middle keeps the rooms
+    // at its ends too far from the street. Its long sides are the walls of
+    // the rooms.
     for e in 0..2 {
         let x = if e == 0 { x0 } else { x0 + w };
-        m.wall(Kind::Wall, lk.wall, p2(x, y0 + hall_d), p2(x, rooms_y), 0.0, h, t, &[]);
+        let way: Vec<Open> = if ends { vec![door(cw / 2.0, 1.8, 2.15)] } else { Vec::new() };
+        m.wall(Kind::Wall, lk.wall, p2(x, y0 + hall_d), p2(x, rooms_y), 0.0, h, t, &way);
+        if ends {
+            m.link(cor, OUTSIDE, x, y0 + hall_d + cw / 2.0, 1.8);
+        }
     }
     // The ticket hall, the whole width of the band, open to the forecourt by
     // a row of doors and to the corridor by the gates.

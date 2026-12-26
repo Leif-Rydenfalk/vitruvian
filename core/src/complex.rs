@@ -3861,7 +3861,10 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
     m.paced = true;
     m.cast = true;
     m.check("exit.travel", longest, 76.2, true);
-    m.check("slide.built", if all.len() >= pl.holes.len() { 1.0 } else { 0.0 }, 1.0, false);
+    // A hall given over to homes has no slides, and none is asked of it.
+    let meant = (0..pl.holes.len()).filter(|i| *i == 0 || i + home_halls < pl.holes.len()).count();
+    m.check("slide.built", if all.len() >= meant { 1.0 } else { 0.0 }, 1.0, false);
+    m.fact("Slides for halls", format!("{} slides, {} halls meant for them, by hall {:?}", all.len(), meant, ended));
     if !all.is_empty() {
         m.check("slide.clear", gap, 0.6, false);
         m.check("slide.held", unheld as f64, 0.0, true);
