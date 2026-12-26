@@ -3872,12 +3872,19 @@ pub fn clearances(rides: &Vec<Ride>, masts: &Masts) -> f64 {
         for b in a + 1..rides.len() {
             let kb = kindly(rides[b].kind);
             let want = ka.envelope() + kb.envelope();
+            // Two points on a line are no farther apart than the line between
+            // them is long, so where it is far away the next points cannot be
+            // the nearest and are passed over. Nothing nearer is missed.
+            let line = &rides[b].at;
+            let hop = max(line.windows(2).fold(0.0, |v: f64, w| max(v, len(sub(w[0], w[1])))), 0.1) * 2.0;
             for p in rides[a].at.iter().step_by(2) {
-                for q in rides[b].at.iter().step_by(2) {
-                    let d = len(sub(*p, *q)) - want;
+                let mut i = 0;
+                while i < line.len() {
+                    let d = len(sub(*p, line[i])) - want;
                     if d < worst {
                         worst = d;
                     }
+                    i += 2 + 2 * ((d - worst) / hop) as usize;
                 }
             }
         }

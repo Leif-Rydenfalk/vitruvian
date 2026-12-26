@@ -320,10 +320,8 @@ impl<'a> Course<'a> {
         let gap = max(self.k.stack(), if self.half > self.k.rad + 0.2 { self.half * 2.0 } else { 0.0 }) + self.step * 0.5 + 0.05;
         let skip = self.behind(gap);
         if n > skip + 1 {
-            for i in 0..n - 1 - skip {
-                if len(sub(q.at[i], p)) < gap {
-                    return false;
-                }
+            if self.meets(&q.at[..n - 1 - skip], p, gap) {
+                return false;
             }
         }
         for b in q.big.iter() {
@@ -336,6 +334,20 @@ impl<'a> Course<'a> {
             }
         }
         true
+    }
+    /// Whether a line comes nearer to a point than a gap. Its points lie a
+    /// step apart, so where one is far away the next ones are passed over.
+    fn meets(&self, at: &[V3], p: V3, gap: f64) -> bool {
+        let mut i = 0;
+        while i < at.len() {
+            let d = sub(at[i], p);
+            let d = dot(d, d);
+            if d < gap * gap {
+                return true;
+            }
+            i += 1 + if d > 4.0 * gap * gap { ((root(d) - gap) / (1.6 * self.step)) as usize } else { 0 };
+        }
+        false
     }
     /// How many points right behind it a line may be near to. A bundle of many
     /// lanes is wide, so it stays near its own last metres for longer.
@@ -375,7 +387,7 @@ impl<'a> Course<'a> {
                 if !(self.open)(o) {
                     return i;
                 }
-                if i % 4 == 0 && n > skip && q.at[..n - skip].iter().any(|e| len(sub(*e, o)) < gap) {
+                if i % 4 == 0 && n > skip && self.meets(&q.at[..n - skip], o, gap) {
                     return i;
                 }
             }
@@ -999,7 +1011,8 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
                 }
             }
             if left < 7.0 {
-                for _ in 0..5 {
+                // Where the ways out are known a blind try is seldom better.
+                for _ in 0..if c.pads.is_empty() { 5 } else { 2 } {
                     if let Some(h) = c.home(q, rng) {
                         done.push(h);
                         break;

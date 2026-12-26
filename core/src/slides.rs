@@ -403,6 +403,11 @@ pub struct Claim {
     pub dock: std::cell::Cell<bool>,
 }
 
+/// A place in a row of so many, or the nearest end of the row.
+fn few_i(v: i64, most: usize) -> usize {
+    if v < 0 { 0 } else if v as usize > most { most } else { v as usize }
+}
+
 /// The owner of the air kept free over a pool.
 pub const POOL: u16 = 92;
 /// The owner of the floor kept free where slides come out.
@@ -536,23 +541,22 @@ impl Claim {
         0
     }
     pub fn free(&self, p: V3, r: f64, who: u16) -> bool {
-        if self.exact && !self.apart(p, r, who) {
-            return false;
-        }
+        // The coarse squares first, for they are the quicker of the two.
         let n = max(0.0, (r / self.step).floor()) as i64;
         let (ci, cj, ck) = self.cell(p);
-        for k in ck - n..ck + n + 1 {
-            for j in cj - n..cj + n + 1 {
-                for i in ci - n..ci + n + 1 {
-                    if let Some(x) = self.index(i, j, k) {
-                        if self.own[x] != 0 && self.own[x] != who + 1 && !(self.wade && self.own[x] == POOL + 1) && !(self.dock.get() && self.own[x] == LANDING + 1) {
-                            return false;
-                        }
+        let span = |c: i64, most: usize| (few_i(c - n, most), few_i(c + n + 1, most));
+        let ((i0, i1), (j0, j1), (k0, k1)) = (span(ci, self.nx), span(cj, self.ny), span(ck, self.nz));
+        for k in k0..k1 {
+            for j in j0..j1 {
+                let row = (k * self.ny + j) * self.nx;
+                for o in self.own[row + i0..row + i1].iter() {
+                    if *o != 0 && *o != who + 1 && !(self.wade && *o == POOL + 1) && !(self.dock.get() && *o == LANDING + 1) {
+                        return false;
                     }
                 }
             }
         }
-        true
+        !self.exact || self.apart(p, r, who)
     }
     /// Takes a box of space, as a building or a stair does.
     pub fn block(&mut self, a: V3, b: V3, who: u16) {
