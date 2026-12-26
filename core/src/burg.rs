@@ -4575,7 +4575,13 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
             }
             let bays = max(2.0, (l.l / 3.6).floor()) as usize;
             let t = if k.tall { 0.62 } else { 0.5 };
-            let head = min(k.clear - 0.5, if k.tall { 4.2 } else { 2.6 });
+            // The arches end under the ceiling: flat ones where a round or a
+            // pointed one would rise through the floor above.
+            let wide = l.l / bays as f64 - t;
+            let crown = min(k.clear - 0.25, if k.tall { 4.2 } else { 2.6 } + wide * 0.5);
+            let shape = if k.era == 1 || k.era == 3 { Top::Pointed } else { Top::Round };
+            let shape = if crown - arch_rise(shape, wide) < 1.7 { Top::Segment } else { shape };
+            let head = max(crown - arch_rise(shape, wide), 1.2);
             m.el(Kind::Column, "arcade pier");
             for i in 0..bays + 1 {
                 let u = l.l * i as f64 / bays as f64;
@@ -4598,13 +4604,12 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                 if u1 - u0 < 0.6 {
                     continue;
                 }
-                arches.push(Open { u: (u0 + u1) / 2.0, w: u1 - u0, sill: 0.0, head: head + (u1 - u0) * 0.5,
-                    top: if k.era == 1 || k.era == 3 { Top::Pointed } else { Top::Round }, fill: Fill::Void });
+                arches.push(Open { u: (u0 + u1) / 2.0, w: u1 - u0, sill: 0.0, head: head + arch_rise(shape, u1 - u0), top: shape, fill: Fill::Void });
             }
             // One wall with all its arches. Drawn once for every arch, each
             // copy closed the openings of the others.
             if let Some(o) = arches.first() {
-                m.wall(Kind::Beam, wall, a, b, k.level, o.head + 0.9, t, &arches);
+                m.wall(Kind::Beam, wall, a, b, k.level, min(o.head + 0.9, k.clear + DECK - 0.16), t, &arches);
             }
         }
     }
