@@ -97,10 +97,9 @@ export function initInside(app) {
       leaveWalk()
       return app.say('')
     }
-    // A place without an outside is entered where it is best seen.
-    const inside = stage.indoors && places()
-    const best = inside && (inside.find(p => p.name.includes('from the floor')) ?? inside[0])
-    if (best) return standAt(best.at)
+    // A place without an outside is entered where it begins: in its hallway.
+    const view = stage.indoors && app.model.facts.find(f => f[0] === 'View')?.[1].split(',').map(Number)
+    if (view) return standAt([view[0], view[1], view[2], (Math.atan2(view[4] - view[1], view[3] - view[0]) * 180) / Math.PI - 90])
     closePlan()
     stage.enter()
     press($('#walk'), true)
