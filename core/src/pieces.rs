@@ -129,12 +129,12 @@ fn legs(m: &mut Model, mat: Mat, x: f64, y: f64, h: f64, t: f64, lean: f64) {
 
 // ------------------------------------------------------------- upholstery
 
-const CLOTHS: [Mat; 7] = [Mat::Velvet, Mat::Boucle, Mat::Leather, Mat::BlackLeather, Mat::Linen, Mat::Fabric, Mat::Olive];
+const CLOTHS: [Mat; 7] = [Mat::Charcoal, Mat::Boucle, Mat::Leather, Mat::BlackLeather, Mat::Linen, Mat::Fabric, Mat::Olive];
 pub fn cloth(rng: &mut Rng) -> Mat {
     CLOTHS[rng.below(CLOTHS.len())]
 }
 fn soft_cloth(rng: &mut Rng) -> Mat {
-    [Mat::Velvet, Mat::Boucle, Mat::Linen, Mat::Fabric, Mat::Olive][rng.below(5)]
+    [Mat::Charcoal, Mat::Boucle, Mat::Linen, Mat::Fabric, Mat::Olive][rng.below(5)]
 }
 
 /// A loose pillow leaning on a back.
@@ -177,7 +177,7 @@ fn run(m: &mut Model, mat: Mat, l: f64, d: f64, ends: (bool, bool), bend: Bend, 
         });
     }
     // Loose pillows, in twos at the ends and here and there between.
-    let other = [Mat::Boucle, Mat::Velvet, Mat::WoolRed, Mat::Linen, Mat::Olive, Mat::WoolCream];
+    let other = [Mat::Boucle, Mat::Charcoal, Mat::WoolRed, Mat::Linen, Mat::Olive, Mat::WoolCream];
     for i in 0..n {
         for side in [0.26, 0.74] {
             if rng.chance(if i == 0 || i == n - 1 { 0.62 } else { 0.24 }) {
@@ -1099,7 +1099,7 @@ pub fn clothes_rail(m: &mut Model, w: f64, rng: &mut Rng) {
     let n = ((w - 0.2) / 0.11) as usize;
     for i in 0..n {
         let x = -w / 2.0 + 0.15 + i as f64 * 0.11;
-        let k = [Mat::BlackLeather, Mat::Leather, Mat::Olive, Mat::WoolNavy, Mat::Velvet, Mat::Boucle][rng.below(6)];
+        let k = [Mat::BlackLeather, Mat::Leather, Mat::Olive, Mat::WoolNavy, Mat::Charcoal, Mat::Boucle][rng.below(6)];
         let l = rng.range(0.62, 0.95);
         pipe(m, Mat::Chrome, &[p3(x, 0.0, 1.71), p3(x, 0.02, 1.64), p3(x, 0.0, 1.6)], 0.004, 5);
         cushion(m, k, p3(x - 0.04, -0.23, 1.6 - l), p3(x + 0.04, 0.23, 1.6), 0.035, 0.012, &|p| {
@@ -1152,7 +1152,7 @@ pub fn bar(m: &mut Model, w: f64, h: f64, rng: &mut Rng) {
     pad(m, slab, p3(-w / 2.0, y - 0.38, 1.04), p3(w / 2.0, y + 0.3, 1.1), 0.008, 0.0);
     for s in [-1.0, 1.0] { pad(m, slab, p3(s * (w / 2.0 - 0.03) - 0.03, y - 0.38, 0.0), p3(s * (w / 2.0 - 0.03) + 0.03, y + 0.3, 1.04), 0.008, 0.0); }
     pipe(m, Mat::Bronze, &[p3(-w / 2.0 + 0.08, y - 0.34, 0.2), p3(w / 2.0 - 0.08, y - 0.34, 0.2)], 0.02, 12);
-    let seat = [Mat::Leather, Mat::BlackLeather, Mat::Velvet][rng.below(3)];
+    let seat = [Mat::Leather, Mat::BlackLeather, Mat::Charcoal][rng.below(3)];
     let k = max((w / 0.72).floor(), 1.0) as usize;
     for i in 0..k {
         let t = PI + rng.range(-0.5, 0.5);
@@ -1336,7 +1336,7 @@ pub fn play_desk(m: &mut Model, w: f64, rng: &mut Rng) {
         });
     }
     m.el(Kind::Ornament, "keys and mouse");
-    pad(m, Mat::Velvet, p3(-0.45, y - 0.36, 0.74), p3(0.45, y - 0.02, 0.744), 0.0018, 0.0);
+    pad(m, Mat::Charcoal, p3(-0.45, y - 0.36, 0.74), p3(0.45, y - 0.02, 0.744), 0.0018, 0.0);
     pad(m, Mat::DarkMetal, p3(-0.32, y - 0.27, 0.744), p3(0.12, y - 0.12, 0.76), 0.006, 0.0);
     m.cube(glow, -0.315, y - 0.265, 0.76, 0.115, y - 0.125, 0.7615);
     for r in 0..5 { for k in 0..15 {

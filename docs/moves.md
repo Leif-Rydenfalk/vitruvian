@@ -235,6 +235,105 @@ Each comes in 10 frame materials and 5 metals.
 75. Piers (`piers`)
 76. Corner stones (`quoins`)
 
+## Castle grown in periods: 70 moves, 77,414,400 designs
+
+**Site**
+
+1. A spur of hill above the valley (`hill-spur`)
+2. An island in a lake (`lake-isle`)
+3. Inside a river bend (`river-bend`)
+4. A cliff above the sea (`sea-cliff`)
+5. Level ground inside a moat (`plain-moat`)
+6. A knoll of bare rock (`rock-knoll`)
+7. Dry ground in a marsh (`marsh-island`)
+8. A shoulder above a pass (`mountain-shoulder`)
+
+**First tower**
+
+1. A motte with a timber tower (`motte`)
+2. A shell keep on the motte (`shell-keep`)
+3. A square keep (`square-keep`)
+4. A round keep (`round-keep`)
+5. A Rhine tower house (`tower-house`)
+6. A stone hall block (`stone-hall`)
+7. A tower cut into the rock (`rock-tower`)
+
+**How it grew**
+
+1. Norman, then Gothic (`norman-gothic`)
+2. Grown concentric (`concentric`)
+3. Grown into a Loire chateau (`loire`)
+4. Grown into a Moorish alcazar (`alcazar`)
+5. Grown into a brick order house (`teutonic`)
+6. Grown into a keep on stone bases (`tenshu`)
+7. Grown into a water castle (`water-castle`)
+8. Girdled with bastions (`star-fort`)
+9. Rebuilt in the romantic century (`romantic`)
+10. A ruin taken up again (`ruin-raised`)
+11. A Rhine toll castle (`rhine-toll`)
+12. Turned into a palace round its ward (`palace-ward`)
+
+**Ward**
+
+1. Well, stables and smithy (`well-stables`)
+2. Kitchen court and bakehouse (`kitchen-court`)
+3. A walled garden in the ward (`garden-ward`)
+4. A chapel of its own (`chapel-ward`)
+5. Houses in the outer ward (`village-ward`)
+6. A tilt yard and a mews (`tilt-yard`)
+
+**Gate**
+
+1. Twin-tower gatehouse (`twin-gate`)
+2. Gatehouse with a barbican (`barbican`)
+3. A bent entrance (`bent-gate`)
+4. One gate tower (`gate-tower`)
+5. Drawbridge over the ditch (`drawbridge`)
+6. A long ramp to the gate (`ramp-gate`)
+
+**Crown**
+
+1. Battlements and arrow loops (`crenels`)
+2. Machicolations on corbels (`machicolated`)
+3. Timber hoardings (`hoardings`)
+4. Tall cone roofs (`cone-roofs`)
+5. Steep slate and dormers (`steep-slate`)
+6. Swept tile roofs (`swept-tiles`)
+7. Stepped brick gables (`stepped-gables`)
+8. Balustraded terraces (`terrace-walk`)
+
+**Stone**
+
+1. Grey stone and slate (`grey-ashlar`)
+2. Honey limestone and clay tile (`honey-ashlar`)
+3. White walls and slate (`white-render`)
+4. Red brick (`red-brick`)
+5. Granite and slate (`dark-granite`)
+6. Ochre walls and clay tile (`ochre-earth`)
+7. White plaster and grey tile (`white-plaster`)
+8. Pale tufa and slate (`pale-tufa`)
+9. Rough rubble and thatchless slate (`rough-rubble`)
+10. Red sandstone (`red-sandstone`)
+
+**Inside**
+
+1. Rooms in the thickness of the wall (`wall-chambers`)
+2. Passages through the walls (`mural-ways`)
+3. A hidden stair (`secret-stair`)
+4. A tower of books (`library-tower`)
+5. Deep vaulted undercrofts (`undercrofts`)
+6. A gallery round the ward (`gallery-court`)
+7. A throne room in state (`throne-range`)
+8. Dungeons under the tower (`dungeon-pit`)
+
+**Held by**
+
+1. Held by its lord (`lordly`)
+2. A prince's seat (`princely`)
+3. Part castle, part monastery (`monastic`)
+4. Lived in today (`lived-in`)
+5. A garrison fortress (`garrison`)
+
 ## Bridge: 54 moves, 430,080 designs
 
 **Line**
@@ -2153,4 +2252,13 @@ Each is a recipe of the moves above. They study the idea of a work and are not m
 | Umea School of Architecture | Umea | city-quarter | `arkitekthogskolan` |
 | Kungspassagen | Umea | city-quarter | `kungspassagen` |
 | A northern galleria | Gothenburg | city-quarter | `nordstan` |
+| After Hedingham Castle | Essex | castle-grown | `after-hedingham` |
+| After Bodiam Castle | East Sussex | castle-grown | `after-bodiam` |
+| After the Cite de Carcassonne | Carcassonne | castle-grown | `after-carcassonne` |
+| After Krak des Chevaliers | Homs | castle-grown | `after-krak` |
+| After Burg Eltz | Wierschem | castle-grown | `after-eltz` |
+| After Neuschwanstein | Schwangau | castle-grown | `after-neuschwanstein` |
+| After Himeji Castle | Himeji | castle-grown | `after-himeji` |
+| After the Alhambra | Granada | castle-grown | `after-alhambra` |
+| After Mehrangarh | Jodhpur | castle-grown | `after-mehrangarh` |
 | Bran Castle | Bran | keep | `bran` |

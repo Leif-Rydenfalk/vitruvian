@@ -79,7 +79,7 @@ fn shell(m: &mut Model, a: &At, t: &Taken, sort: usize, rng: &mut Rng) {
     // Each wall with its middle at the origin of its own frame, facing in.
     let sides = [(0.0, a.y, 0.0, a.x), (a.x, 0.0, -PI / 2.0, a.y), (-a.x, 0.0, PI / 2.0, a.y)];
     let wood = [Mat::Walnut, Mat::DarkTimber, Mat::Oak][rng.below(3)];
-    let drape = [Mat::Velvet, Mat::WoolRed, Mat::WoolNavy, Mat::Olive, Mat::Linen][rng.below(5)];
+    let drape = [Mat::Charcoal, Mat::WoolRed, Mat::WoolNavy, Mat::Olive, Mat::Linen][rng.below(5)];
     let bay = rng.range(2.2, 3.1);
     for (w, (x, y, turn, half)) in sides.into_iter().enumerate() {
         at(m, x, y, 0.0, turn, |m| {
@@ -623,13 +623,13 @@ pub fn terraces(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
         let h = get(i, j);
         if h == 0 { continue; }
         let (x, y, z) = (-a.x + i as f64 * k, -a.y + j as f64 * k, h as f64 * step);
-        m.quad(Mat::Carpet, p3(x, y, z), p3(x + k, y, z), p3(x + k, y + k, z), p3(x, y + k, z));
+        m.quad(Mat::Pile, p3(x, y, z), p3(x + k, y, z), p3(x + k, y + k, z), p3(x, y + k, z));
         for (u, v, p, q) in [(0, -1, p2(x, y), p2(x + k, y)), (1, 0, p2(x + k, y), p2(x + k, y + k)), (0, 1, p2(x + k, y + k), p2(x, y + k)), (-1, 0, p2(x, y + k), p2(x, y))] {
             let o = get(i + u, j + v);
             if o < h {
                 let (n, zo) = (0.018, o as f64 * step);
-                m.quad(Mat::Carpet, p3(p.x, p.y, zo), p3(q.x, q.y, zo), p3(q.x, q.y, z - 0.03), p3(p.x, p.y, z - 0.03));
-                m.limb(Mat::Carpet, p3(p.x + n * u as f64 * 0.4, p.y + n * v as f64 * 0.4, z - 0.016), p3(q.x + n * u as f64 * 0.4, q.y + n * v as f64 * 0.4, z - 0.016), 0.016, 0.016, 8);
+                m.quad(Mat::Pile, p3(p.x, p.y, zo), p3(q.x, q.y, zo), p3(q.x, q.y, z - 0.03), p3(p.x, p.y, z - 0.03));
+                m.limb(Mat::Pile, p3(p.x + n * u as f64 * 0.4, p.y + n * v as f64 * 0.4, z - 0.016), p3(q.x + n * u as f64 * 0.4, q.y + n * v as f64 * 0.4, z - 0.016), 0.016, 0.016, 8);
             }
         }
     } }
@@ -638,7 +638,7 @@ pub fn terraces(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
         let (x, y) = (-a.x + (i as f64 + 1.0) * k, -a.y + (j as f64 + 1.0) * k);
         if busy(t, x, y, 0.8) || [(0, 0), (1, 0), (0, 1), (1, 1)].iter().any(|q| get(i + q.0, j + q.1) != get(i, j)) { continue; }
         let z = get(i, j) as f64 * step;
-        if rng.chance(0.5) { at(m, x, y, z, 0.0, |m| p::planter(m, 0.9, 0.9, 0.5, Mat::Carpet, rng)); } else { at(m, x, y, z, 0.0, |m| p::green(m, rng.range(1.0, 1.7), rng.below(3), rng)); }
+        if rng.chance(0.5) { at(m, x, y, z, 0.0, |m| p::planter(m, 0.9, 0.9, 0.5, Mat::Pile, rng)); } else { at(m, x, y, z, 0.0, |m| p::green(m, rng.range(1.0, 1.7), rng.below(3), rng)); }
         t.push((p2(x, y), 0.8));
     }
     take(t, -a.x, -a.y + 2.0, a.x, a.y);

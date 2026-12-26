@@ -125,6 +125,7 @@ pub struct Room {
     /// Outside walls: south, east, north, west.
     pub out: [bool; 4],
     solid: Vec<[f64; 4]>,
+    piers: Vec<[f64; 4]>,
     clear: Vec<[f64; 4]>,
     /// Doors: along y, position, middle, width.
     pub ways: Vec<(bool, f64, f64, f64)>,
@@ -141,6 +142,8 @@ pub struct Room {
     /// the first keeps the shell and the second the furniture.
     pub mates: Vec<(Look, f64)>,
     pub fill: bool,
+    /// False where the windows are left bare, as in a kitchen or a store.
+    pub drapes: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -164,11 +167,17 @@ impl Room {
         }
         let i = |o: bool| if o { 0.2 } else { 0.08 };
         let r = [r[0] + i(out[3]), r[1] + i(out[0]), r[2] - i(out[1]), r[3] - i(out[2])];
-        Room { r, z, h, out, solid: Vec::new(), clear, ways, wins: Vec::new(), look, wealth: wealth_of(look), ceiled: true, least: 9.0, mates: Vec::new(), fill: false }
+        Room { r, z, h, out, solid: Vec::new(), piers: Vec::new(), clear, ways, wins: Vec::new(), look, wealth: wealth_of(look), ceiled: true, least: 9.0, mates: Vec::new(), fill: false, drapes: true }
     }
 
     pub fn bar_off(&mut self, r: [f64; 4]) {
         self.solid.push(r);
+    }
+
+    /// A pier or column that stands in the room.
+    pub fn pier(&mut self, r: [f64; 4]) {
+        self.solid.push(r);
+        self.piers.push(r);
     }
 
     /// True if a piece with this footprint would stand inside the room and
@@ -663,7 +672,6 @@ pub fn bed(m: &mut Model, w: f64, f: &Feel, look: Look, rich: f64, head: f64, rn
                 m.cube(wood, x - 0.05, y - 0.05, 0.0, x + 0.05, y + 0.05, top);
             }
         }
-        m.el(Kind::Furniture, "tester");
         m.cube(wood, -0.02, -0.02, top, w + 0.02, l + 0.02, top + 0.09);
         m.cube(f.cloth, 0.0, 0.0, top - 0.02, w, l, top);
         // The valance, pleated.
@@ -673,12 +681,10 @@ pub fn bed(m: &mut Model, w: f64, f: &Feel, look: Look, rich: f64, head: f64, rn
         for (a, b) in [(p3(-0.01, l, top - 0.24), p3(-0.01, 0.0, top - 0.24)), (p3(w + 0.01, 0.0, top - 0.24), p3(w + 0.01, l, top - 0.24))] {
             drape(m, f.cloth, a, b, 0.24, 5, 0.022);
         }
-        m.el(Kind::Furniture, "bed curtains");
         for x in [0.02, w - 0.02] {
             drape(m, f.cloth, p3(x, 0.05, base * 0.2), p3(x, 0.62, base * 0.2), top - 0.3, 4, 0.04);
             drape(m, f.cloth, p3(x, l - 0.6, base * 0.2), p3(x, l - 0.06, base * 0.2), top - 0.3, 4, 0.04);
         }
-        m.el(Kind::Furniture, "bed");
     }
     // Mattress, bedding and pillows.
     let mat_top = base + 0.24;
@@ -1749,7 +1755,8 @@ fn vanity(m: &mut Model, w: f64, f: &Feel, rng: &mut Rng) {
     for i in 0..2 + rng.below(3) {
         decor::vessel(m, 0.1 + i as f64 * 0.09, 0.14, 0.832, 0.1 + 0.04 * (i % 2) as f64, (i + 2) as u8, Mat::Glass);
     }
-    decor::cloth_over(m, Mat::Linen, p3(w - 0.06, 0.1, 0.78), p3(w - 0.06, 0.4, 0.78), 0.3, 3);
+    // The towel hangs beside the cupboard, not inside it.
+    decor::cloth_over(m, Mat::Linen, p3(w + 0.02, 0.1, 0.78), p3(w + 0.02, 0.4, 0.78), 0.3, 3);
 }
 
 pub fn tub(m: &mut Model, l: f64, f: &Feel, claw: bool) {
@@ -1852,6 +1859,36 @@ pub fn fireplace(m: &mut Model, f: &Feel, look: Look, h: f64, rich: f64, rng: &m
     if rich > 0.45 {
         m.cube(if old_look { f.wood } else { stone }, -0.07, 0.0, shelf - 0.04, w + 0.07, d + 0.08, shelf);
     }
+    // What burns in the grate is part of the fireplace it lies in.
+    let hearth_z = 0.035;
+    if old_look {
+        for i in 0..4 {
+            let x = lerp(o0 + 0.14, o1 - 0.34, i as f64 / 3.0);
+            m.bar(Mat::DarkTimber, p3(x, 0.14, hearth_z + 0.05 * (i % 2) as f64), p3(x + 0.24, 0.34, hearth_z + 0.04), 0.075, 0.075);
+        }
+    } else {
+        m.cube(Mat::DarkMetal, o0 + 0.06, 0.06, hearth_z, o1 - 0.06, 0.3, hearth_z + 0.06);
+        for i in 0..5 {
+            let x = lerp(o0 + 0.1, o1 - 0.1, i as f64 / 4.0);
+            m.bar(Mat::DarkTimber, p3(x, 0.1, hearth_z + 0.06), p3(x + 0.1, 0.3, hearth_z + 0.14), 0.06, 0.06);
+        }
+    }
+    for i in 0..5 {
+        let x = lerp(o0 + 0.15, o1 - 0.15, i as f64 / 4.0);
+        m.lathe(Mat::AmberLight, x, 0.2, &[(0.0, hearth_z + 0.08), (0.05, hearth_z + 0.17), (0.022, hearth_z + 0.3), (0.0, hearth_z + 0.4 + 0.06 * (i % 2) as f64)], 8, 0.0, TAU, 1);
+    }
+    // Fire irons and a basket of logs, on the hearth before the jambs. They
+    // stand on the stone of the fireplace and are drawn as part of it.
+    for i in 0..3 {
+        let x = w - 0.33 + i as f64 * 0.055;
+        m.bar(f.metal, p3(x, d + 0.2, 0.04), p3(x, d + 0.2, 0.72), 0.014, 0.014);
+    }
+    m.lathe(f.metal, w - 0.25, d + 0.2, &[(0.0, 0.03), (0.07, 0.04), (0.06, 0.07), (0.02, 0.1), (0.02, 0.76), (0.035, 0.8)], 8, 0.0, TAU, 1);
+    m.lathe(f.wood, 0.24, d + 0.2, &[(0.0, 0.03), (0.2, 0.04), (0.24, 0.34), (0.22, 0.34), (0.18, 0.06)], 12, 0.0, TAU, 1);
+    for i in 0..4 {
+        let a = i as f64 * 1.6;
+        m.bar(Mat::DarkTimber, p3(0.24 + 0.12 * cos(a), d + 0.1, 0.3), p3(0.24 + 0.12 * cos(a), d + 0.32, 0.36), 0.06, 0.06);
+    }
     // The breast above, and a mirror or a picture over the shelf.
     let top = shelf + 0.055;
     if old_look {
@@ -1870,48 +1907,20 @@ pub fn fireplace(m: &mut Model, f: &Feel, look: Look, h: f64, rich: f64, rng: &m
             }
         }
     }
-    // What is in the grate, and the irons beside it.
-    m.el(Kind::Furniture, "fire");
-    let hearth_z = 0.035;
-    if old_look {
-        for i in 0..4 {
-            let x = lerp(o0 + 0.14, o1 - 0.34, i as f64 / 3.0);
-            m.bar(Mat::DarkTimber, p3(x, 0.14, hearth_z + 0.05 * (i % 2) as f64), p3(x + 0.24, 0.34, hearth_z + 0.04), 0.075, 0.075);
-        }
-    } else {
-        m.cube(Mat::DarkMetal, o0 + 0.06, 0.06, hearth_z, o1 - 0.06, 0.3, hearth_z + 0.06);
-        for i in 0..5 {
-            let x = lerp(o0 + 0.1, o1 - 0.1, i as f64 / 4.0);
-            m.bar(Mat::DarkTimber, p3(x, 0.1, hearth_z + 0.06), p3(x + 0.1, 0.3, hearth_z + 0.14), 0.06, 0.06);
-        }
-    }
-    for i in 0..5 {
-        let x = lerp(o0 + 0.15, o1 - 0.15, i as f64 / 4.0);
-        m.lathe(Mat::AmberLight, x, 0.2, &[(0.0, hearth_z + 0.08), (0.05, hearth_z + 0.17), (0.022, hearth_z + 0.3), (0.0, hearth_z + 0.4 + 0.06 * (i % 2) as f64)], 8, 0.0, TAU, 1);
-    }
-    // Fire irons and a basket of logs.
-    m.el(Kind::Furniture, "fire irons");
-    for i in 0..3 {
-        let x = w + 0.2 + i as f64 * 0.055;
-        m.bar(f.metal, p3(x, d + 0.2, 0.04), p3(x, d + 0.2, 0.72), 0.014, 0.014);
-    }
-    m.lathe(f.metal, w + 0.28, d + 0.2, &[(0.0, 0.03), (0.07, 0.04), (0.06, 0.07), (0.02, 0.1), (0.02, 0.76), (0.035, 0.8)], 8, 0.0, TAU, 1);
-    m.el(Kind::Furniture, "log basket");
-    m.lathe(f.wood, -0.3, d + 0.2, &[(0.0, 0.03), (0.2, 0.04), (0.24, 0.34), (0.22, 0.34), (0.18, 0.06)], 12, 0.0, TAU, 1);
-    for i in 0..4 {
-        let a = i as f64 * 1.6;
-        m.bar(Mat::DarkTimber, p3(-0.3 + 0.12 * cos(a), d + 0.1, 0.3), p3(-0.3 + 0.12 * cos(a), d + 0.32, 0.36), 0.06, 0.06);
-    }
     // On the shelf: candlesticks, a clock, a vase.
-    m.el(Kind::Furniture, "mantelpiece");
+    // They stand on the front of the shelf, clear of the hood or the breast,
+    // which is 0.2 m deep. They are drawn as part of the fireplace: the test
+    // for furniture that cuts furniture sees a fireplace as one box, and what
+    // stands on its shelf is always inside that box.
+    let on = if old_look { d + 0.05 } else { 0.32 };
     for x in [w * 0.12, w * 0.88] {
-        decor::candle(m, x, d * 0.5, top, 0.2, Mat::Linen);
+        decor::candle(m, x, on, top, 0.2, Mat::Linen);
     }
     if rng.chance(0.6) {
-        m.lathe(f.metal, w * 0.5, d * 0.5, &[(0.0, top), (0.09, top + 0.01), (0.07, top + 0.06), (0.1, top + 0.24), (0.07, top + 0.28)], 12, 0.0, TAU, 1);
-        m.lathe(Mat::Linen, w * 0.5, d * 0.5 - 0.01, &[(0.055, top + 0.14), (0.055, top + 0.142)], 12, 0.0, TAU, 2);
+        m.lathe(f.metal, w * 0.5, on, &[(0.0, top), (0.09, top + 0.01), (0.07, top + 0.06), (0.1, top + 0.24), (0.07, top + 0.28)], 12, 0.0, TAU, 1);
+        m.lathe(Mat::Linen, w * 0.5, on - 0.01, &[(0.055, top + 0.14), (0.055, top + 0.142)], 12, 0.0, TAU, 2);
     } else {
-        decor::vessel(m, w * 0.5, d * 0.5, top, 0.24, 4, Mat::Ceramic);
+        decor::vessel(m, w * 0.5, on, top, 0.24, 4, Mat::Ceramic);
     }
 }
 
@@ -2353,12 +2362,52 @@ fn lights(m: &mut Model, name: &str, room: &Room, f: &Feel, s: &decor::Scheme, p
     } else {
         (2, 2)
     };
-    for i in 0..nx {
+    // A kitchen or a stable of an older time is lit by torches on its walls and
+    // has no crown of candles, unless it has no wall to put a torch on.
+    let torches = olden(room.look) && s.use_ == decor::SERVICE && room.h > 2.4 && p.can(m, 2)
+        && (0..4).any(|q| !room.out[q] && decor::spans(room, q, 0.3).iter().any(|(a, b)| b - a >= 2.6));
+    let mut hung: Vec<V2> = Vec::new();
+    for i in 0..if torches { 0 } else { nx } {
         for j in 0..ny {
             let x = lerp(r[0] + rw / (nx as f64 * 2.0), r[2] - rw / (nx as f64 * 2.0), if nx == 1 { 0.5 } else { i as f64 / (nx - 1) as f64 });
             let y = lerp(r[1] + rd / (ny as f64 * 2.0), r[3] - rd / (ny as f64 * 2.0), if ny == 1 { 0.5 } else { j as f64 / (ny - 1) as f64 });
+            // A crown of candles hangs low. In an old room it moves to the
+            // nearest place clear of the bed, the hearth and the racks, which
+            // stand against the walls, and of the crown before it. The
+            // first stays where it was if there is none. Over a table it is welcome.
+            let ring = limit(room.h * 0.22, 0.4, 0.8);
+            let tall = |q: &[f64; 4]| q[0] < r[0] + 0.15 || q[1] < r[1] + 0.15 || q[2] > r[2] - 0.15 || q[3] > r[3] - 0.15;
+            let over = |x: f64, y: f64| {
+                // A hearth stone and its logs reach 0.35 m before the fireplace.
+                let g = ring + 0.4;
+                hung.iter().any(|q| dist2(*q, p2(x, y)) < ring * 2.0 + 0.2) || room.solid.iter().any(|q| tall(q) && hits(q, &[x - g, y - g, x + g, y + g]))
+            };
+            let (mut x, mut y) = (x, y);
+            if olden(room.look) && over(x, y) {
+                let e = ring + 0.15;
+                let mut found = false;
+                'seek: for k in 1..11 {
+                    for a in 0..12 {
+                        let a = a as f64 / 12.0 * TAU;
+                        let (u, v) = (x + 0.25 * k as f64 * cos(a), y + 0.25 * k as f64 * sin(a));
+                        if u > r[0] + e && u < r[2] - e && v > r[1] + e && v < r[3] - e && !over(u, v) {
+                            (x, y) = (u, v);
+                            found = true;
+                            break 'seek;
+                        }
+                    }
+                }
+                if !found && !hung.is_empty() {
+                    // No room for another crown: the first one lights it.
+                    continue;
+                }
+            }
+            hung.push(p2(x, y));
             if s.rich > 0.45 && classical(room.look) && room.ceiled && room.h < 3.95 {
                 decor::rose(m, x, y, room.z + room.h, limit(min(rw, rd) * 0.1, 0.2, 0.46), s.trim);
+            }
+            if room.piers.iter().any(|p| hits(p, &[x - 0.6, y - 0.6, x + 0.6, y + 0.6])) {
+                continue;
             }
             pendant(m, x, y, room.z, room.h, f, room.look, s.rich);
         }
@@ -2375,6 +2424,12 @@ fn lights(m: &mut Model, name: &str, room: &Room, f: &Feel, s: &decor::Scheme, p
                 let n = ((b - a) / 2.6).floor() as usize;
                 for i in 0..n {
                     let u = lerp(*a, *b, (i as f64 + 0.5) / n as f64);
+                    // Not through a rack or a cupboard that stands there.
+                    let p = l.flat(u, -0.14);
+                    let racks = olden(room.look) || matches!(name, "armoury" | "guard room" | "castle kitchen" | "buttery" | "medieval pantry" | "refectory");
+                    if racks && room.solid.iter().any(|r| hits(r, &[p.x - 0.22, p.y - 0.22, p.x + 0.22, p.y + 0.22])) {
+                        continue;
+                    }
                     if olden(room.look) && s.use_ == decor::SERVICE {
                         decor::torch(m, &l, u, z - 0.2);
                     } else {
@@ -3231,7 +3286,7 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
                         continue;
                     }
                     room.bar_off(cell);
-                    let fr = m.seat(u, v, z, if along_x { 0 } else { 1 });
+                    let fr = m.seat(if along_x { u } else { u + a }, v, z, if along_x { 0 } else { 1 });
                     m.el(Kind::Furniture, "desk");
                     slab_top(m, f.wood, f, 0.0, 0.0, pw, pd, 0.74, 0.03);
                     stand(m, f, if modernish(look) { f.metal } else { f.wood }, pw, pd, 0.71, 0.04, 0.025);
@@ -3248,6 +3303,24 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
             m.check("furnish.route", 1.02, 0.3, false);
             by_wall!(m, room, z, 1.5, 0.35, 0.55, true, Side::Corner, shelves(m, 1.5, min(h - 0.4, 2.1), f, look, rng));
         }
+        "dormitory" | "infirmary" if olden(look) => {
+            // Beds with their heads to the walls, wherever a wall is free, a
+            // chest at the side of each, and a table to sit at if there is room.
+            for _ in 0..max(1.0, (area / 5.5).floor()) as usize {
+                let at = by_wall!(m, room, z, 1.7, 2.2, 0.5, false, Side::Corner, {
+                    let fr = m.seat(0.04, 0.0, 0.0, 0);
+                    bed(m, 1.0, f, look, 0.1, h, rng);
+                    m.frame = fr;
+                    m.el(Kind::Furniture, "locker");
+                    m.cube(f.wood, 1.14, 0.06, 0.0, 1.64, 0.5, 0.46);
+                    m.cube(f.metal, 1.36, 0.5, 0.26, 1.42, 0.514, 0.38);
+                });
+                if at.is_none() {
+                    break;
+                }
+            }
+            by_wall!(m, room, z, 0.9, 0.5, 0.5, true, Side::Corner, vanity(m, 0.9, f, rng));
+        }
         "ward" | "dormitory" | "treatment room" | "infirmary" => {
             // Beds along the wall, a locker beside each and a curtain between.
             let along_x = rw >= rd;
@@ -3257,30 +3330,36 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
                 let u = r[0] + if along_x { side * i as f64 + 0.2 } else { 0.4 };
                 let v = r[1] + if along_x { 0.4 } else { side * i as f64 + 0.2 };
                 let (a, b) = if along_x { (1.1, 2.2) } else { (2.2, 1.1) };
-                let cell = [u, v, u + a + 0.6, v + b];
+                // The locker stands beside the bed, along the wall.
+                let cell = if along_x { [u, v, u + a + 0.6, v + b] } else { [u, v, u + a, v + b + 0.6] };
                 if !room.open(cell) {
                     continue;
                 }
                 room.bar_off(cell);
-                let fr = m.seat(u, v, z, if along_x { 0 } else { 1 });
+                let fr = m.seat(if along_x { u } else { u + a }, v, z, if along_x { 0 } else { 1 });
                 bed(m, 1.0, f, look, 0.1, h, rng);
-                let g = m.seat(1.12, 0.1, 0.0, 0);
+                m.seat(1.12, 0.1, 0.0, 0);
                 m.el(Kind::Furniture, "locker");
-                m.cube(Mat::Whitewash, 0.0, 0.0, 0.0, 0.44, 0.44, 0.74);
+                m.cube(if modernish(look) { Mat::Whitewash } else { f.wood }, 0.0, 0.0, 0.0, 0.44, 0.44, 0.74);
                 m.cube(f.metal, 0.08, 0.44, 0.5, 0.36, 0.456, 0.54);
                 decor::vessel(m, 0.22, 0.22, 0.74, 0.14, 2, Mat::Glass);
-                m.frame = g;
-                if h > 2.4 {
+                // The track is measured from the room and not from the bed.
+                m.frame = fr;
+                if h > 2.4 && modernish(look) {
                     m.el(Kind::Furniture, "curtain track");
                     let z1 = z + min(h - 0.3, 2.1);
                     m.cube(Mat::Chrome, u + a + 0.55, v, z1, u + a + 0.6, v + b, z1 + 0.04);
                     drape(m, Mat::Curtain, p3(u + a + 0.575, v + b, z1 - 1.75), p3(u + a + 0.575, v + b * 0.35, z1 - 1.75), 1.75, 5, 0.04);
                 }
-                m.frame = fr;
             }
             by_wall!(m, room, z, 0.9, 0.5, 0.5, true, Side::Corner, vanity(m, 0.9, f, rng));
         }
         "canteen" | "refectory" | "dining hall" | "mess" | "great hall" => {
+            // A hall of a lord is warmed by a hearth before its tables are laid.
+            let lord = name == "great hall" && olden(look);
+            if lord {
+                by_wall!(m, room, z, 2.6, 0.9, 1.2, true, Side::Middle, fireplace(m, f, Look::Medieval, h, rich, rng));
+            }
             let along_x = rw >= rd;
             let run = min(if along_x { rw } else { rd } - 1.8, 7.0);
             let n = max(1.0, ((if along_x { rd } else { rw } - 1.4) / 2.6).floor()) as usize;
@@ -3297,22 +3376,29 @@ fn place(m: &mut Model, name: &str, room: &mut Room, f: &Feel, s: &decor::Scheme
                     continue;
                 }
                 room.bar_off(cell);
-                let fr = m.seat(u, v, z, if along_x { 0 } else { 1 });
+                let fr = m.seat(if along_x { u } else { u + a }, v, z, if along_x { 0 } else { 1 });
                 dining(m, run, 0.88, f, if olden(look) { Look::Medieval } else { look }, i == 0, rng);
                 m.frame = fr;
             }
-            by_wall!(m, room, z, 2.4, 0.7, 1.0, true, Side::Corner, {
-                m.el(Kind::Furniture, "serving counter");
-                m.cube(f.accent, 0.0, 0.1, 0.0, 2.4, 0.66, 0.88);
-                m.cube(Mat::Chrome, -0.03, 0.06, 0.88, 2.43, 0.7, 0.93);
-                m.cube(Mat::Chrome, 0.0, 0.02, 0.93, 2.4, 0.06, 1.0);
-                for i in 0..4 {
-                    let x = 2.4 * (i as f64 + 0.5) / 4.0;
-                    m.cube(Mat::Steel, x - 0.24, 0.18, 0.9, x + 0.24, 0.56, 0.94);
-                    decor::food(m, x, 0.37, 0.94, rng);
+            if lord {
+                by_wall!(m, room, z, 1.6, 0.54, 0.5, true, Side::Corner, dresser(m, 1.6, min(h - 0.3, 2.2), f, rng));
+                for _ in 0..2 {
+                    by_wall!(m, room, z, 0.74, 0.74, 0.3, false, Side::Corner, barrel(m, 0.37, 0.37, 0.32, 0.88));
                 }
-                m.cube(Mat::Lamp, 0.1, 0.1, 1.42, 2.3, 0.6, 1.46);
-            });
+            } else {
+                by_wall!(m, room, z, 2.4, 0.7, 1.0, true, Side::Corner, {
+                    m.el(Kind::Furniture, "serving counter");
+                    m.cube(f.accent, 0.0, 0.1, 0.0, 2.4, 0.66, 0.88);
+                    m.cube(Mat::Chrome, -0.03, 0.06, 0.88, 2.43, 0.7, 0.93);
+                    m.cube(Mat::Chrome, 0.0, 0.02, 0.93, 2.4, 0.06, 1.0);
+                    for i in 0..4 {
+                        let x = 2.4 * (i as f64 + 0.5) / 4.0;
+                        m.cube(Mat::Steel, x - 0.24, 0.18, 0.9, x + 0.24, 0.56, 0.94);
+                        decor::food(m, x, 0.37, 0.94, rng);
+                    }
+                    m.cube(Mat::Lamp, 0.1, 0.1, 1.42, 2.3, 0.6, 1.46);
+                });
+            }
         }
         "assembly hall" | "chapter house" | "church" | "auditorium" | "quiet room" => {
             // Rows of seats or stalls facing a platform at the far end.

@@ -121,11 +121,11 @@ kinds! {
     "leather lounge" 34.0 240.0 5.0 2.9 0.7, BlackMarble BlackMarble Plain, Slate RoughStone Stars, [] 0.0 leather;
     "garage loft" 90.0 700.0 7.5 3.6 0.6, Concrete Concrete Plain, Concrete DarkMetal Strips, [] 0.0 loft;
     "bar and billiards" 34.0 240.0 4.8 2.8 0.5, FloorWood FloorWood Plain, Olive Walnut Stars, [] 0.0 taproom;
-    "playing den" 26.0 200.0 4.6 2.7 0.3, Carpet Carpet Plain, WoolNavy Walnut Stars, [] 0.0 den;
+    "playing den" 26.0 200.0 4.6 2.7 0.3, Pile Pile Plain, WoolNavy Walnut Stars, [] 0.0 den;
     "fireside" 34.0 260.0 5.0 2.9 0.5, FloorWood FloorWood Plain, Plaster Walnut Stars, [] 0.0 fireside;
-    "office after the party" 50.0 600.0 6.0 2.6 0.4, Carpet Fabric Plain, Whitewash Fabric Strips, [] 0.0 office;
+    "office after the party" 50.0 600.0 6.0 2.6 0.4, Pile Fabric Plain, Whitewash Fabric Strips, [] 0.0 office;
     "wave slides" 60.0 420.0 7.4 3.4 0.7, Rubber Lagoon Plain, Lime Citrus Strips, [] 0.0 waves;
-    "carpet terraces" 50.0 520.0 6.0 3.2 0.6, Carpet Carpet Plain, Plaster Oak Lamps, [] 0.0 terraces;
+    "carpet terraces" 50.0 520.0 6.0 3.2 0.6, Pile Pile Plain, Plaster Oak Lamps, [] 0.0 terraces;
     "mall court" 90.0 800.0 8.0 3.0 0.9, Tile RedClay Check, Whitewash Tile Lamps, [] 0.0 court;
     "filling station" 90.0 600.0 7.5 3.8 0.8, Asphalt Asphalt Plain, Slate Concrete Stars, [] 0.0 station;
     "flooded vaults" 40.0 600.0 5.5 2.9 0.3, PoolTile PoolTile Plain, Tile PoolTile Stars, [] 0.0 vaults;

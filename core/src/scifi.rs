@@ -173,7 +173,7 @@ pub fn clad(m: &mut Model, y: &Yard, s: Skin, u0: f64, u1: f64, v0: f64, v1: f64
         11 | 12 => {
             // Cushioned lining, buttoned down.
             let (nu, nv) = (max((w / 0.26 + 0.3).floor(), 1.0) as usize, max((h / 0.26 + 0.3).floor(), 1.0) as usize);
-            let k = [Mat::Boucle, Mat::Leather, Mat::Velvet, Mat::Linen][(m.tint as i32 + 60) as usize % 4];
+            let k = [Mat::Boucle, Mat::Leather, Mat::Charcoal, Mat::Linen][(m.tint as i32 + 60) as usize % 4];
             for i in 0..nu { for j in 0..nv {
                 let (x0, x1) = (lerp(a, b, i as f64 / nu as f64), lerp(a, b, (i + 1) as f64 / nu as f64));
                 let (z0, z1) = (lerp(c, d, j as f64 / nv as f64), lerp(c, d, (j + 1) as f64 / nv as f64));
@@ -509,7 +509,7 @@ pub fn capsules(m: &mut Model, n: usize, high: usize, y: &Yard, rng: &mut Rng) {
         // Bedding, as it was left.
         let b = z + 0.17;
         pad(m, Mat::Linen, p3(x - hw + 0.2, -d / 2.0 + 0.04, b), p3(x + hw - 0.2, d / 2.0 - 0.14, b + 0.14), 0.05, 0.012);
-        let c = [Mat::WoolNavy, Mat::Olive, Mat::WoolCream, Mat::WoolRed, Mat::Velvet][rng.below(5)];
+        let c = [Mat::WoolNavy, Mat::Olive, Mat::WoolCream, Mat::WoolRed, Mat::Charcoal][rng.below(5)];
         let (e, wave) = (rng.next(), rng.range(0.0, 6.0));
         let from = rng.range(0.25, 0.45);
         let g: Vec<Vec<V3>> = (0..=22).map(|q| { let u = lerp(x + hw * from, x - hw + 0.24, q as f64 / 22.0); (0..=12).map(|r| { let v = r as f64 / 12.0; let s = abs(v - 0.5) * 2.0; p3(u, lerp(-d / 2.0 + 0.0, d / 2.0 - 0.16, v), b + 0.15 + 0.05 * noise(u * 4.0, v * 4.0, e) + 0.018 * sin(v * 17.0 + u * 5.0 + wave) - 0.12 * pow(s, 9.0)) }).collect() }).collect();
