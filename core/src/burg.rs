@@ -1767,7 +1767,7 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
             let far = travel(&cells, &links);
             // Where the farthest room has no place for one, a room on the way
             // to it may have.
-            if far.iter().any(|d| *d > 66.0 && *d < 1.0e8) {
+            if far.iter().any(|d| *d > 74.0 && *d < 1.0e8) {
                 shut = (0..cells.len()).filter(|i| far[*i] > 34.0 && far[*i] < 1.0e8 && cells[*i].name != TURRET).collect();
             }
             shut.sort_by(|a, b| far[*b].partial_cmp(&far[*a]).unwrap_or(std::cmp::Ordering::Equal));
@@ -1883,8 +1883,8 @@ fn plan(pick: &Vec<usize>, ask: &Ask, rng: &mut Rng, lost: &mut [usize; 8], stri
     score -= 4.0 * given as f64;
     // Nor does anybody choose a plan with a room too far from a way out.
     let far = travel(&cells, &links).into_iter().filter(|d| *d < 1.0e8).fold(0.0, max);
-    if far > 66.0 {
-        score -= 8.0 + (far - 66.0);
+    if far > 74.0 {
+        score -= 8.0 + (far - 74.0);
     }
     // Wishes.
     let mut open_ward = 0.0;
@@ -2294,6 +2294,11 @@ fn low_end(cells: &Vec<Cell>, i: usize) -> bool {
     lacks <= spare || !h.shaft && long > if lacks - spare == 1 { 6.7 } else { 9.4 }
 }
 
+/// A walk with right-angled turns, as the rule for escape measures it.
+fn paces(a: V2, b: V2) -> f64 {
+    mag(a.x - b.x) + mag(a.y - b.y)
+}
+
 /// How far it is from the back of every room to the open air or to a stair
 /// that leads there, through the doors.
 fn travel(cells: &Vec<Cell>, links: &Vec<Link>) -> Vec<f64> {
@@ -2314,7 +2319,7 @@ fn travel(cells: &Vec<Cell>, links: &Vec<Link>) -> Vec<f64> {
         for on in at.iter() {
             for x in on {
                 for y in on {
-                    let d = way[*y] + dist2(links[*x].at, links[*y].at) + if links[*x].up { 6.0 } else { 0.0 };
+                    let d = way[*y] + paces(links[*x].at, links[*y].at) + if links[*x].up { 6.0 } else { 0.0 };
                     if d < way[*x] - 1e-6 {
                         way[*x] = d;
                         done = false;
@@ -2330,7 +2335,7 @@ fn travel(cells: &Vec<Cell>, links: &Vec<Link>) -> Vec<f64> {
         if cells[i].way_out {
             return 0.0;
         }
-        let back = |x: &usize| cells[i].c.iter().map(|c| dist2(*c, links[*x].at)).fold(0.0, max);
+        let back = |x: &usize| cells[i].c.iter().map(|c| paces(*c, links[*x].at)).fold(0.0, max);
         at[i].iter().map(|x| way[*x] + back(x)).fold(1.0e9, min)
     }).collect()
 }
@@ -3002,7 +3007,7 @@ fn doors(cells: &Vec<Cell>, flights: &Vec<Flight>, wards: &Vec<Ward>, hh: f64) -
     // lie furthest apart on foot get a door between them.
     for _ in 0..16 {
         let far = travel(cells, &out);
-        if !far.iter().any(|d| *d > 66.0 && *d < 1.0e8) {
+        if !far.iter().any(|d| *d > 74.0 && *d < 1.0e8) {
             break;
         }
         let mut best = (8.0, NONE);
@@ -4886,6 +4891,12 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, 
         return;
     }
     let keep = m.frame;
+    // Where the faces of the walls are, after the calculation made some of
+    // them thicker: what hangs on a wall must not end up inside it.
+    let mut faces = [REVEAL; 4];
+    for (s, f) in faces.iter_mut().enumerate() {
+        *f = max(REVEAL, m.stouten(k.c[s], k.c[(s + 1) % 4], 0.95) / 2.0 + 0.01);
+    }
     let a = k.c[0];
     let l = max(dist2(k.c[0], k.c[1]), 1e-9);
     let dir = p2((k.c[1].x - a.x) / l, (k.c[1].y - a.y) / l);
@@ -4919,7 +4930,8 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, 
     }
     let tall = great(k);
     if tall || worst < 0.08 && !k.shaft && (!k.tall && k.aisle < 0.01 || k.name == "great hall") && k.era < 5 && look != Look::Modern {
-        let e = REVEAL;
+        // The piers and windows of a tall room keep to the lines of its plan.
+        let e = if tall { [REVEAL; 4] } else { faces };
         let mut air = [false; 4];
         for (s, a) in air.iter_mut().enumerate() {
             *a = across(&p.cells, i, s, hh) == NONE;
@@ -4935,7 +4947,7 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, 
         }
         // The room fills the middle of its lines, whatever stands in it.
         let g = grand::Great {
-            name: k.name, r: [r[0] + e, r[1] + if k.mural { 0.02 } else { e }, r[2] - e, r[3] - e],
+            name: k.name, r: [r[0] + e[3], r[1] + if k.mural { 0.02 } else { e[0] }, r[2] - e[1], r[3] - e[2]],
             z: k.level, h: k.clear - 0.05, doors, air, skin: grand::skin(mood(&p.pick)),
             posts: posts.iter().filter(|q| q.0 == i).map(|q| to(q.1)).collect(),
         };

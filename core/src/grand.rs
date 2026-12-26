@@ -1035,6 +1035,7 @@ pub fn state(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
     cosy_floor(m, &a, &s, sort);
     ceiling(m, &a, &s);
     panels(m, &a, &s, sort, rng);
+    high_walls(m, &a, &s);
     let end = a.side(1);
     let c = a.w / 2.0;
     match sort {
@@ -1439,7 +1440,7 @@ fn wainscot(m: &mut Model, a: &Axes, s: &Skin, l: &Line, u0: f64, u1: f64, rng: 
         }
     }
     let long = u1 - u0;
-    let (z0, z1) = (high + 0.22, a.h - 0.5);
+    let (z0, z1) = (high + 0.22, min(a.h - 0.5, 4.4));
     if long > 1.6 && z1 - z0 > 0.7 {
         let half = min(long * 0.36, 1.5);
         let c = (u0 + u1) / 2.0;
@@ -1472,6 +1473,69 @@ fn wainscot(m: &mut Model, a: &Axes, s: &Skin, l: &Line, u0: f64, u1: f64, rng: 
         }
     }
     decor::torch(m, l, u0 + 0.22, 1.55);
+}
+
+/// The walls of a small room that is tall: a moulded band over the hangings,
+/// and above it an arcade of blind arches with a banner in every second one.
+fn high_walls(m: &mut Model, a: &Axes, s: &Skin) {
+    let z = 4.75;
+    if a.h < z + 2.2 {
+        return;
+    }
+    let top = a.h - 0.55;
+    for side in 0..4 {
+        // Windows have the walls that look at open air, the hood has its own.
+        if a.air[side] || side == 1 {
+            continue;
+        }
+        let l = a.side(side);
+        let inner = along(l.flat(l.l, 0.0), l.flat(0.0, 0.0));
+        m.el(Kind::Ornament, "string course");
+        m.block(s.trim, &inner, 0.0, l.l, 0.0, 0.14, z, z + 0.16);
+        m.block(s.trim, &inner, 0.0, l.l, 0.0, 0.09, z - 0.08, z);
+        m.block(s.metal, &inner, 0.0, l.l, 0.0, 0.15, z + 0.05, z + 0.08);
+        let n = max(1.0, (l.l / 2.4 + 0.4).floor()) as usize;
+        let b = l.l / n as f64;
+        let w = b - 0.42;
+        let r = if s.round { w / 2.0 } else { w * 0.9 };
+        let spring = top - lancet_rise(w, r) - 0.1;
+        if spring < z + 0.7 {
+            continue;
+        }
+        for i in 0..n + 1 {
+            let u = limit(i as f64 * b, 0.13, l.l - 0.13);
+            m.el(Kind::Ornament, "wall shaft");
+            m.block(s.trim, &inner, u - 0.13, u + 0.13, 0.0, 0.12, z + 0.16, spring);
+            m.block(s.metal, &inner, u - 0.17, u + 0.17, 0.0, 0.17, spring, spring + 0.05);
+            m.block(s.trim, &inner, u - 0.2, u + 0.2, 0.0, 0.2, spring + 0.05, spring + 0.2);
+            // A bracket carries it, over the heads of the people.
+            m.block(s.trim, &inner, u - 0.13, u + 0.13, 0.0, 0.2, z - 0.3, z - 0.08);
+            m.block(s.trim, &inner, u - 0.09, u + 0.09, 0.0, 0.12, z - 0.5, z - 0.3);
+        }
+        for i in 0..n {
+            let c = (i as f64 + 0.5) * b;
+            m.el(Kind::Ornament, "blind arch");
+            gothic::rib(m, s.trim, &inner, c - w / 2.0, c + w / 2.0, spring + 0.1, r, 0.14, 0.16, 12);
+            if i % 2 == 1 {
+                continue;
+            }
+            m.el(Kind::Ornament, "banner");
+            let (h, up) = (w * 0.34, spring - 0.05);
+            let foot = max(z + 0.5, up - 3.0);
+            m.bar(s.metal, inner.at(c - h - 0.1, 0.12, up), inner.at(c + h + 0.1, 0.12, up), 0.04, 0.04);
+            m.tint = -14;
+            m.block(s.cloth, &inner, c - h, c + h, 0.06, 0.08, foot, up);
+            m.tint = 0;
+            for t in [-1.0, 1.0] {
+                m.block(Mat::Gold, &inner, c + t * h * 0.86 - 0.015, c + t * h * 0.86 + 0.015, 0.08, 0.085, foot, up);
+            }
+            let (q, mid) = (h * 0.55, (foot + up) / 2.0);
+            for k in 0..4 {
+                let (d, e) = (k as f64 * PI / 2.0, (k + 1) as f64 * PI / 2.0);
+                m.bar(Mat::Gold, inner.at(c + q * cos(d), 0.09, mid + q * 1.3 * sin(d)), inner.at(c + q * cos(e), 0.09, mid + q * 1.3 * sin(e)), 0.035, 0.012);
+            }
+        }
+    }
 }
 
 /// Shelves of crocks over a stone bench with barrels under it.
