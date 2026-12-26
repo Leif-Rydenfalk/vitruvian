@@ -34,6 +34,19 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: plans, path: out }
+  inside:
+    runs-on: ubuntu-latest
+    env: { CARGO_PROFILE_RELEASE_LTO: "false", CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16" }
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal && rustup default stable && mkdir -p out
+      - run: cargo run --release -p vitruvian --example inside 3 4 spires,honey-ashlar | tee out/inside.txt && cargo run --release -p vitruvian --example inside 4 5 spires,library-tower library/study | tee out/library.txt && cargo run --release -p vitruvian --example inside 2 3 spires bedchamber | tee out/bed.txt
+        shell: bash
+      - run: cargo run --release -p vitruvian --example inside 1 25 | tee out/all.txt
+        shell: bash
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: inside, path: out }
   sweep:
     runs-on: ubuntu-latest
     strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7] } }
@@ -47,6 +60,7 @@ jobs:
         with: { name: "sweep-${{ matrix.part }}", path: out }
   shots:
     runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2] } }
     env: { CARGO_PROFILE_RELEASE_LTO: "false", CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16" }
     steps:
       - uses: actions/checkout@v5
@@ -61,12 +75,12 @@ jobs:
           npm i --no-save --no-audit playwright
           (cd viewer/dist && python3 -m http.server 4173 >/dev/null 2>&1 & sleep 1)
           LIST=scripts/shots.txt; case "$GITHUB_REF_NAME" in parti-keep*) LIST=scripts/shots-keeps.txt;; parti-ground*) LIST=scripts/shots-ground.txt;; esac
-          timeout 1500 node scripts/shots.mjs http://localhost:4173/ $LIST out && cat out/log.txt
+          timeout 1500 node scripts/shots.mjs http://localhost:4173/ $LIST out ${{ matrix.part }} 3 && cat out/log.txt
           # different requests, different pictures: the same one twice means a setting was lost on the way
           test -z "$(md5sum out/*.jpg | sort | uniq -w32 -d | tee /dev/stderr)"
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: shots, path: out }
+        with: { name: 'shots-${{ matrix.part }}', path: out }
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: site, path: viewer/dist }
+        with: { name: 'site-${{ matrix.part }}', path: viewer/dist }

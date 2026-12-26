@@ -19,3 +19,4 @@ kitchen|kind=castle-grown&seed=3&width=140&floors=6&moves=spires,honey-ashlar|0|
 solar|kind=castle-grown&seed=2&width=140&floors=6&moves=spires,honey-ashlar|0|0|a|solar/great chamber
 bedchamber|kind=castle-grown&seed=2&width=140&floors=6&moves=spires|0|0|a|bedchamber
 library|kind=castle-grown&seed=4&width=140&floors=6&moves=spires,library-tower|0|0|a|library/study
+gallery|kind=castle-grown&seed=3&width=140&floors=6&moves=spires,honey-ashlar|0|0|a|long gallery

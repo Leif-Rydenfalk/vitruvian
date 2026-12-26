@@ -2346,6 +2346,9 @@ fn travel(cells: &Vec<Cell>, links: &Vec<Link>) -> Vec<f64> {
     }).collect()
 }
 
+/// A great hall is at least this wide, in metres.
+const SLIM: f64 = 4.6;
+
 /// Gives every purpose the household needs a room. Where the ground left no
 /// place for the range that would have held it, the best room that can be
 /// spared takes it over, as the first floor of a great tower held the hall
@@ -2353,6 +2356,13 @@ fn travel(cells: &Vec<Cell>, links: &Vec<Link>) -> Vec<f64> {
 fn household(cells: &mut Vec<Cell>, lived: bool, hh: f64) -> usize {
     let mut given = 0;
     let mut no_hall: Vec<usize> = Vec::new();
+    // A hall too narrow for its tables is a long gallery, where a household
+    // walked on wet days between its portraits. Ours: the 4.6 m.
+    let slim = |c: &Cell| min(dist2(c.c[0], c.c[1]), dist2(c.c[1], c.c[2])) < SLIM;
+    for c in cells.iter_mut().filter(|c| c.name == "great hall" && slim(c)) {
+        c.name = "long gallery";
+        c.zone = Zone::Pass;
+    }
     for _ in 0..5 {
         given += purposes(cells, lived, hh, &no_hall);
         // A hall that got no low end after all is a great chamber, and the
@@ -2365,6 +2375,20 @@ fn household(cells: &mut Vec<Cell>, lived: bool, hh: f64) -> usize {
             cells[i].name = "great chamber";
             cells[i].zone = Zone::Private;
             no_hall.push(i);
+        }
+    }
+    if !served(cells, HOUSEHOLD[0].1) {
+        // Nowhere else to eat: a narrow hall is better than none.
+        let mut best = (0.0, NONE);
+        for (i, c) in cells.iter().enumerate() {
+            if c.name == "long gallery" && quad_area(&c.c) > best.0 && low_end(cells, i) {
+                best = (quad_area(&c.c), i);
+            }
+        }
+        if best.1 != NONE {
+            cells[best.1].name = "great hall";
+            cells[best.1].zone = Zone::Public;
+            given += purposes(cells, lived, hh, &no_hall);
         }
     }
     given
@@ -2422,6 +2446,9 @@ fn purposes(cells: &mut Vec<Cell>, lived: bool, hh: f64, no_hall: &Vec<usize>) -
             // A hall or a chapel wants height as much as floor.
             if (*name == "great hall" || *name == "chapel") && over(cells, i) > hh * 2.0 && c.part >= 100 {
                 score += 30.0;
+            }
+            if *name == "great hall" && min(dist2(c.c[0], c.c[1]), dist2(c.c[1], c.c[2])) < SLIM {
+                score -= 60.0;
             }
             // The hall and the lord's rooms stand above the ground floor,
             // the kitchen and the pantry near the hall.
@@ -2577,9 +2604,9 @@ fn daylight(p: &Plan) -> Vec<f64> {
             }
             let opens: Vec<Open> = hung(p, i, side).into_iter().map(|h| h.0).collect();
             glass += if side == 0 && k.mural {
-                mural_face(&mut m, p, k, a, b, wall, dress, rich(k), &opens)
+                mural_face(&mut m, p, k, a, b, wall, dress, rich(k), &opens, &mut Vec::new())
             } else {
-                inner_face(&mut m, p, k, a, b, wall, dress, rich(k), &opens, false)
+                inner_face(&mut m, p, k, a, b, wall, dress, rich(k), &opens, false, &mut Vec::new())
             };
         }
         glass
@@ -3567,6 +3594,105 @@ fn machicolate(m: &mut Model, mat: Mat, a: V2, b: V2, z: f64, out: f64, t: f64) 
     let _ = t;
 }
 
+/// Whether a room is open at a point of the plan, somewhere between two
+/// heights. A room counts from a hand inside its own faces.
+fn hollowed(p: &Plan, at: V2, z0: f64, z1: f64) -> bool {
+    p.cells.iter().any(|c| c.level < z1 - 0.02 && c.level + c.clear > z0 + 0.02 && in_quad(&c.c, at) > 0.05)
+}
+
+/// The stretches of a line that no room lies across, at one height.
+fn clear_runs(p: &Plan, l: &Line, v: f64, z0: f64, z1: f64) -> Vec<(f64, f64)> {
+    let n = max(1.0, ceil(l.l / 0.25)) as usize;
+    let mut out: Vec<(f64, f64)> = Vec::new();
+    for i in 0..n {
+        let (u0, u1) = (l.l * i as f64 / n as f64, l.l * (i + 1) as f64 / n as f64);
+        if hollowed(p, l.flat((u0 + u1) / 2.0, v), z0, z1) {
+            continue;
+        }
+        match out.last_mut() {
+            Some(r) if r.1 > u0 - 1e-6 => r.1 = u1,
+            _ => out.push((u0, u1)),
+        }
+    }
+    out
+}
+
+/// Records a wall of the enceinte for the plan and the calculation: only the
+/// stretches that no room took away on the storey it stands on.
+fn bearing(m: &mut Model, p: &Plan, l: &Line, u0: f64, u1: f64, v: f64, t: f64, floor: f64) {
+    if m.lod > 0 {
+        m.line(0, l.flat(u0, v), l.flat(u1, v), t);
+        return;
+    }
+    // The line may lie on the face of the wall; its rooms lie in the middle.
+    for (a, b) in clear_runs(p, l, -t / 2.0, floor + 0.2, floor + 3.0) {
+        let (a, b) = (max(a, u0), min(b, u1));
+        if b - a > 0.05 {
+            m.line(0, l.flat(a, v), l.flat(b, v), t);
+        }
+    }
+}
+
+/// A block of masonry with the rooms that lie in it left open. A wall that
+/// runs on through a tower or a gatehouse would else stand in its rooms.
+fn masonry(m: &mut Model, p: &Plan, mat: Mat, l: &Line, u: (f64, f64), v: (f64, f64), z: (f64, f64)) {
+    let (u0, u1) = u;
+    let (v0, v1) = v;
+    let (z0, z1) = z;
+    if m.lod > 0 || u1 - u0 < 1e-5 || v1 - v0 < 1e-5 || z1 - z0 < 1e-5 {
+        m.block(mat, l, u0, u1, v0, v1, z0, z1);
+        return;
+    }
+    let (nu, nv) = (max(1.0, ceil((u1 - u0) / 0.25)) as usize, max(1.0, ceil((v1 - v0) / 0.1)) as usize);
+    let at = |i: usize, j: usize| l.flat(lerp(u0, u1, (i as f64 + 0.5) / nu as f64), lerp(v0, v1, (j as f64 + 0.5) / nv as f64));
+    let c = l.flat((u0 + u1) / 2.0, (v0 + v1) / 2.0);
+    let far = root((u1 - u0) * (u1 - u0) + (v1 - v0) * (v1 - v0)) / 2.0;
+    let near: Vec<&Cell> = p.cells.iter().filter(|k| k.level < z1 - 0.02 && k.level + k.clear > z0 + 0.02 && in_quad(&k.c, c) > -far
+        && (0..nu).any(|i| (0..nv).any(|j| in_quad(&k.c, at(i, j)) > 0.05))).collect();
+    if near.is_empty() {
+        m.block(mat, l, u0, u1, v0, v1, z0, z1);
+        return;
+    }
+    // Bands of height in which the same rooms are open.
+    let mut cuts = vec![z0, z1];
+    for k in near.iter() {
+        cuts.extend([k.level, k.level + k.clear].iter().filter(|h| **h > z0 + 0.02 && **h < z1 - 0.02));
+    }
+    cuts.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    for w in cuts.windows(2) {
+        let h = (w[0] + w[1]) / 2.0;
+        if w[1] - w[0] < 1e-5 {
+            continue;
+        }
+        let open: Vec<&&Cell> = near.iter().filter(|k| k.level < h && k.level + k.clear > h).collect();
+        // What is left at each slice: how much outside and how much inside.
+        let left = |i: usize| -> (f64, f64) {
+            let taken: Vec<usize> = (0..nv).filter(|j| open.iter().any(|k| in_quad(&k.c, at(i, *j)) > 0.05)).collect();
+            match (taken.first(), taken.last()) {
+                (Some(a), Some(b)) => {
+                    let (a, b) = (lerp(v0, v1, *a as f64 / nv as f64), lerp(v0, v1, (*b + 1) as f64 / nv as f64));
+                    // A skin too thin to stand is not left.
+                    (if a - v0 < 0.12 { v0 } else { a }, if v1 - b < 0.12 { v1 } else { b })
+                }
+                _ => (v1, v1),
+            }
+        };
+        let mut from = 0;
+        let mut now = left(0);
+        for i in 1..nu + 1 {
+            let next = if i < nu { left(i) } else { (1.0e9, 1.0e9) };
+            if mag(next.0 - now.0) < 1e-6 && mag(next.1 - now.1) < 1e-6 {
+                continue;
+            }
+            let (a, b) = (lerp(u0, u1, from as f64 / nu as f64), lerp(u0, u1, i as f64 / nu as f64));
+            m.block(mat, l, a, b, v0, now.0, w[0], w[1]);
+            m.block(mat, l, a, b, now.1, v1, w[0], w[1]);
+            from = i;
+            now = next;
+        }
+    }
+}
+
 /// One stretch of the enceinte: the wall, the walk behind it and the parapet.
 fn curtain(m: &mut Model, p: &Plan, c: &Coat, s: &Seg, gate: bool, rng: &mut Rng) {
     let l = along(s.a, s.b);
@@ -3591,9 +3717,9 @@ fn curtain(m: &mut Model, p: &Plan, c: &Coat, s: &Seg, gate: bool, rng: &mut Rng
         } else {
             k
         };
-        m.block(wall, &l, 0.0, l.l, -k, 0.0, z0, z1);
+        masonry(m, p, wall, &l, (0.0, l.l), (-k, 0.0), (z0, z1));
     }
-    m.line(0, s.a, s.b, s.t);
+    bearing(m, p, &l, 0.0, l.l, 0.0, s.t, p.wards[s.ward].level);
     // The gate passage is cut through the wall by the gatehouse.
     if gate {
         return;
@@ -3610,7 +3736,7 @@ fn curtain(m: &mut Model, p: &Plan, c: &Coat, s: &Seg, gate: bool, rng: &mut Rng
             let n = max(1.0, (l.l / 3.3).floor()) as usize;
             for i in 0..n {
                 let u = (i as f64 + 0.5) * l.l / n as f64 + if r % 2 == 1 { 1.1 } else { 0.0 };
-                if u > l.l - 0.6 {
+                if u > l.l - 0.6 || hollowed(p, l.flat(u, -s.t), z, z + 1.15) {
                     continue;
                 }
                 m.block(Mat::Section, &l, u - 0.055, u + 0.055, -s.t - 0.02, -s.t + 0.06, z, z + 1.15);
@@ -3620,13 +3746,16 @@ fn curtain(m: &mut Model, p: &Plan, c: &Coat, s: &Seg, gate: bool, rng: &mut Rng
     }
     // The wall walk.
     m.el(Kind::Slab, "wall walk");
-    m.block(dress, &l, 0.0, l.l, -s.t - WALK, -s.t + 0.02, s.top - 0.42, s.top);
+    masonry(m, p, dress, &l, (0.0, l.l), (-s.t - WALK, -s.t + 0.02), (s.top - 0.42, s.top));
     // Corbels under the walk where it oversails the inner face.
     if m.lod == 0 {
         m.el(Kind::Beam, "corbel");
         let n = max(1.0, (l.l / 1.9).floor()) as usize;
         for i in 0..n {
             let u = (i as f64 + 0.5) * l.l / n as f64;
+            if hollowed(p, l.flat(u, -s.t - WALK / 2.0), s.top - 0.95, s.top - 0.42) {
+                continue;
+            }
             m.block(dress, &l, u - 0.17, u + 0.17, -s.t - WALK, -s.t, s.top - 0.95, s.top - 0.42);
         }
     }
@@ -3635,9 +3764,17 @@ fn curtain(m: &mut Model, p: &Plan, c: &Coat, s: &Seg, gate: bool, rng: &mut Rng
     if crown == 1 && rng.chance(0.4) {
         machicolate(m, dress, s.a, s.b, s.top - 0.3, 0.1, s.t);
     }
-    crenels(m, wall, s.a, s.b, s.top, 0.04, 0.42, crown);
+    if m.lod > 0 {
+        crenels(m, wall, s.a, s.b, s.top, 0.04, 0.42, crown);
+    } else {
+        for (u0, u1) in clear_runs(p, &l, -0.2, s.top, s.top + 1.8) {
+            if u1 - u0 > 0.6 {
+                crenels(m, wall, l.flat(u0, 0.0), l.flat(u1, 0.0), s.top, 0.04, 0.42, crown);
+            }
+        }
+    }
     m.el(Kind::Railing, "inner parapet");
-    m.block(wall, &l, 0.0, l.l, -s.t - WALK - 0.34, -s.t - WALK, s.top, s.top + 1.1);
+    masonry(m, p, wall, &l, (0.0, l.l), (-s.t - WALK - 0.34, -s.t - WALK), (s.top, s.top + 1.1));
     m.check("guard.height", 1.1, 1.067, false);
     // Garderobes on the outer face, over the ditch.
     if m.lod == 0 && s.built && rng.chance(0.5) && s.era < 6 {
@@ -3968,17 +4105,18 @@ fn gatehouse(m: &mut Model, p: &Plan, c: &Coat, g: usize, rng: &mut Rng) {
         if b - a < 0.2 {
             continue;
         }
-        m.block(wall, &l, a, b, -s.t - 2.4, 0.0, foot, s.top + 3.4);
+        masonry(m, p, wall, &l, (a, b), (-s.t - 2.4, 0.0), (foot, s.top + 3.4));
     }
     // Over the passage.
     m.el(Kind::Vault, "gate passage");
     let pass = 4.6;
-    m.block(wall, &l, u - wide / 2.0, u + wide / 2.0, -s.t - 2.4, 0.0, foot + pass, s.top + 3.4);
+    masonry(m, p, wall, &l, (u - wide / 2.0, u + wide / 2.0), (-s.t - 2.4, 0.0), (foot + pass, s.top + 3.4));
     m.block(Mat::Interior, &l, u - wide / 2.0, u + wide / 2.0, -s.t - 2.4, 0.0, foot + pass - 0.35, foot + pass);
     m.block(Mat::Paving, &l, u - wide / 2.0, u + wide / 2.0, -s.t - 2.4, 0.08, foot, p.wards[s.ward].level - 0.02);
-    m.line(0, l.flat(0.0, -s.t / 2.0), l.flat(u - wide / 2.0, -s.t / 2.0), s.t);
+    let floor = p.wards[s.ward].level;
+    bearing(m, p, &l, 0.0, u - wide / 2.0, -s.t / 2.0, s.t, floor);
     m.line(4, l.flat(u - wide / 2.0, -s.t / 2.0), l.flat(u + wide / 2.0, -s.t / 2.0), s.t);
-    m.line(0, l.flat(u + wide / 2.0, -s.t / 2.0), l.flat(l.l, -s.t / 2.0), s.t);
+    bearing(m, p, &l, u + wide / 2.0, l.l, -s.t / 2.0, s.t, floor);
     // The arch, the portcullis groove and the murder holes.
     m.el(Kind::Ornament, "gate arch");
     let o = Open { u, w: wide, sill: 0.0, head: pass, top: if s.era >= 4 { Top::Segment } else if s.era == 1 || s.era == 3 { Top::Pointed } else { Top::Round }, fill: Fill::Void };
@@ -4197,6 +4335,12 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
     // pass hangs the doors in it, so that every door recorded really is an
     // opening in the plan.
     let mut glass: Vec<f64> = vec![0.0; n];
+    // The windows of each room: middle, width and sill over the floor.
+    let mut panes: Vec<(usize, V2, f64, f64)> = Vec::new();
+    // Every wall that stands, with its foot and its top, and the sides that
+    // were left to the room beyond.
+    let mut stand: Vec<(V2, V2, f64, f64)> = Vec::new();
+    let mut lent: Vec<(usize, usize)> = Vec::new();
     for i in 0..n {
         let k = &p.cells[i];
         m.storey = k.storey as i32;
@@ -4230,9 +4374,11 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                     }
                 }
                 if back {
+                    lent.push((i, side));
                     continue;
                 }
             }
+            stand.push((a, b, k.level, k.level + k.clear));
             let hung = hung(p, i, side);
             for (o, g) in hung.iter() {
                 let g = &p.links[*g];
@@ -4279,10 +4425,69 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                 continue;
             }
             // The side that faces the curtain, or open air.
+            let mut seen = Vec::new();
             if side == 0 && k.mural {
-                glass[i] += mural_face(m, p, k, a, b, wall, dress, grand, &opens);
+                glass[i] += mural_face(m, p, k, a, b, wall, dress, grand, &opens, &mut seen);
             } else {
-                glass[i] += inner_face(m, p, k, a, b, wall, dress, grand, &opens, full);
+                glass[i] += inner_face(m, p, k, a, b, wall, dress, grand, &opens, full, &mut seen);
+            }
+            panes.extend(seen.into_iter().map(|q: (V2, f64, f64)| (i, q.0, q.1, q.2)));
+        }
+    }
+    // The room beyond draws a shared wall as long as its own side, from its
+    // own floor. What that leaves open of a longer side, or below a higher
+    // floor, is closed here, all but the doors.
+    if full {
+        for (i, side) in lent {
+            let k = &p.cells[i];
+            if k.name == TURRET {
+                continue;
+            }
+            let (a, b) = (k.c[side], k.c[(side + 1) % 4]);
+            let l = along(a, b);
+            let d = way(a, b);
+            let out = p2(d.y, -d.x);
+            let shut = |u: f64| {
+                let q = l.flat(u, 0.0);
+                stand.iter().any(|s| {
+                    let e = way(s.0, s.1);
+                    let (x, y) = ((q.x - s.0.x) * e.x + (q.y - s.0.y) * e.y, (q.y - s.0.y) * e.x - (q.x - s.0.x) * e.y);
+                    mag(e.x * d.y - e.y * d.x) < 0.2 && x > -0.15 && x < dist2(s.0, s.1) + 0.15 && mag(y) < CROSS + 0.3
+                        && s.2 < k.level + 0.3 && s.3 > k.level + min(k.clear - 0.3, 2.2)
+                })
+            };
+            let count = max(1.0, ceil(l.l / 0.2)) as usize;
+            let mut runs: Vec<(f64, f64)> = Vec::new();
+            for j in 0..count {
+                let (u0, u1) = (l.l * j as f64 / count as f64, l.l * (j + 1) as f64 / count as f64);
+                if shut((u0 + u1) / 2.0) {
+                    continue;
+                }
+                match runs.last_mut() {
+                    Some(r) if r.1 > u0 - 1e-6 => r.1 = u1,
+                    _ => runs.push((u0, u1)),
+                }
+            }
+            m.storey = k.storey as i32;
+            m.stand_on(k.level);
+            let (wall, _, _) = stone_of(k.era, &p.pick);
+            for (u0, u1) in runs {
+                if u1 - u0 < 0.35 {
+                    continue;
+                }
+                let mut opens: Vec<Open> = Vec::new();
+                for (o, _) in hung(p, i, side) {
+                    let (x0, x1) = (max(o.u - o.w / 2.0, u0), min(o.u + o.w / 2.0, u1));
+                    if x1 - x0 > 0.05 {
+                        opens.push(void((x0 + x1) / 2.0 - u0, x1 - x0, 0.0, o.head, Top::Flat));
+                    }
+                }
+                opens.sort_by(|x, y| x.u.partial_cmp(&y.u).unwrap_or(std::cmp::Ordering::Equal));
+                let from = m.plan.len();
+                m.wall(Kind::Partition, wall, step(l.flat(u0, 0.0), out, 0.15), step(l.flat(u1, 0.0), out, 0.15), k.level, k.clear, 0.3, &opens);
+                // It closes the room and carries nothing.
+                let new: Vec<PlanLine> = m.plan.drain(from..).filter(|q| q.kind == 0).map(|q| PlanLine { veil: true, ..q }).collect();
+                m.plan.extend(new);
             }
         }
     }
@@ -4328,6 +4533,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
     // Where piers come down through a room from the rooms above it.
     let mut posts: Vec<(usize, V2)> = Vec::new();
     // Columns that the last calculation asked for stand in the rooms too.
+    let mut dressed: Vec<(usize, V2, f64)> = Vec::new();
     let (o, u, v) = (m.world(p2(0.0, 0.0)), m.world(p2(1.0, 0.0)), m.world(p2(0.0, 1.0)));
     for q in m.props.iter() {
         let (x, y) = (q.1.x - o.x, q.1.y - o.y);
@@ -4335,8 +4541,19 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
         for (j, c) in p.cells.iter().enumerate() {
             if c.storey as i32 == q.0 && in_quad(&c.c, at) > 0.0 {
                 posts.push((j, at));
+                // It is dressed like the rest of the room.
+                if full && c.name != TURRET && c.era < 5 {
+                    let side = m.thick.iter().filter(|t| t.0 == q.0 && dist2(t.1, q.1) < 0.4).map(|t| t.2).fold(0.6, max);
+                    dressed.push((j, at, side));
+                }
             }
         }
+    }
+    for (j, at, side) in dressed {
+        let c = &p.cells[j];
+        m.storey = c.storey as i32;
+        m.stand_on(c.level);
+        grand::casing(m, &grand::skin(mood(&p.pick)), at, side, c.level, c.level + c.clear);
     }
     // The arcades that halve the span of the wide rooms, and the span every
     // other room answers for.
@@ -4359,12 +4576,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
         // One row of piers down the middle, or as many as the depth needs.
         // The floor spans the shorter way: along the row or between rows.
         let (long, depth) = (dist2(k.c[0], k.c[1]), dist2(k.c[0], k.c[3]));
-        let rows: Vec<f64> = if depth * max(k.aisle, 1.0 - k.aisle) > JOIST && long > JOIST {
-            let n = ceil(depth / JOIST);
-            (1..n as usize).map(|i| i as f64 / n).collect()
-        } else {
-            vec![k.aisle]
-        };
+        let rows = arcade_rows(k);
         let span = if rows.len() > 1 { depth / (rows.len() + 1) as f64 } else { depth * max(k.aisle, 1.0 - k.aisle) };
         m.check("castle.joist.span", min(long, span), JOIST, true);
         for at in rows {
@@ -4376,12 +4588,20 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
             }
             let bays = max(2.0, (l.l / 3.6).floor()) as usize;
             let t = if k.tall { 0.62 } else { 0.5 };
-            let head = min(k.clear - 0.5, if k.tall { 4.2 } else { 2.6 });
+            // The arches end under the ceiling: flat ones where a round or a
+            // pointed one would rise through the floor above.
+            let wide = l.l / bays as f64 - t;
+            let crown = min(k.clear - 0.25, if k.tall { 4.2 } else { 2.6 } + wide * 0.5);
+            let shape = if k.era == 1 || k.era == 3 { Top::Pointed } else { Top::Round };
+            let shape = if crown - arch_rise(shape, wide) < 1.7 { Top::Segment } else { shape };
+            let head = max(crown - arch_rise(shape, wide), 1.2);
             m.el(Kind::Column, "arcade pier");
             for i in 0..bays + 1 {
                 let u = l.l * i as f64 / bays as f64;
                 let u = limit(u, t / 2.0, l.l - t / 2.0);
-                m.block(dress, &l, u - t / 2.0, u + t / 2.0, -t / 2.0, t / 2.0, k.level, k.level + head);
+                // A little prouder than the wall over it, so that no two faces lie in one place.
+                let half = t / 2.0 + 0.03;
+                m.block(dress, &l, u - half, u + half, -half, half, k.level, k.level + head);
                 // A moulded base and a cap, so the pier reads as built stone.
                 m.block(dress, &l, u - t * 0.72, u + t * 0.72, -t * 0.72, t * 0.72, k.level, k.level + 0.3);
                 m.block(dress, &l, u - t * 0.72, u + t * 0.72, -t * 0.72, t * 0.72, k.level + head - 0.3, k.level + head);
@@ -4391,14 +4611,18 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
             posts.extend(feet.iter().map(|f| (ki, *f)));
             // The arches between them, and the wall they carry.
             m.el(Kind::Vault, "arcade");
+            let mut arches: Vec<Open> = Vec::new();
             for i in 0..bays {
                 let (u0, u1) = (l.l * i as f64 / bays as f64 + t / 2.0, l.l * (i + 1) as f64 / bays as f64 - t / 2.0);
                 if u1 - u0 < 0.6 {
                     continue;
                 }
-                let o = Open { u: (u0 + u1) / 2.0, w: u1 - u0, sill: 0.0, head: head + (u1 - u0) * 0.5,
-                    top: if k.era == 1 || k.era == 3 { Top::Pointed } else { Top::Round }, fill: Fill::Void };
-                m.wall(Kind::Beam, wall, a, b, k.level, head + (u1 - u0) * 0.5 + 0.9, t, &[o]);
+                arches.push(Open { u: (u0 + u1) / 2.0, w: u1 - u0, sill: 0.0, head: head + arch_rise(shape, u1 - u0), top: shape, fill: Fill::Void });
+            }
+            // One wall with all its arches. Drawn once for every arch, each
+            // copy closed the openings of the others.
+            if let Some(o) = arches.first() {
+                m.wall(Kind::Beam, wall, a, b, k.level, min(o.head + 0.9, k.clear + DECK - 0.16), t, &arches);
             }
         }
     }
@@ -4425,7 +4649,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                 }
                 m.storey = k.storey as i32;
                 m.stand_on(k.level);
-                fit_out(m, p, i, look, hh, under, &mut posts, rng);
+                fit_out(m, p, i, look, hh, under, &mut posts, &panes, rng);
             }
         }
     }
@@ -4524,7 +4748,7 @@ fn great_windows(k: &Cell, l: f64, opens: &Vec<Open>) -> Vec<(f64, f64, f64, f64
 /// and every window stands at the end of an embrasure, a splayed recess with a
 /// stone seat, as deep as the masonry there. In a range the curtain is that
 /// wall, and the window is framed on its face, over a stone bench.
-fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress: Mat, grand: bool, opens: &Vec<Open>) -> f64 {
+fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress: Mat, grand: bool, opens: &Vec<Open>, panes: &mut Vec<(V2, f64, f64)>) -> f64 {
     let l = along(a, b);
     // Loops light the stores. Where people live in a range, the wall has
     // real windows, high over the ditch.
@@ -4581,6 +4805,8 @@ fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress:
             }
         }
     }
+    // A recess goes down to the floor.
+    panes.extend(at.iter().map(|u| (l.flat(*u, 0.0), wide, if recess { 0.0 } else { fc.sill })));
     if recess {
         let mut all: Vec<Open> = opens.clone();
         for u in at.iter() {
@@ -4591,6 +4817,20 @@ fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress:
         m.veil = true;
         m.wall(Kind::Partition, wall, a, b, k.level, k.clear + DECK, 0.3, &all);
         m.veil = veil;
+    } else {
+        // The masonry this room leans on may end lower than its ceiling, and
+        // the wall goes on up by itself from there.
+        let mut all: Vec<Open> = opens.clone();
+        for u in at.iter() {
+            all.push(void(*u, if fc.loop_ { 0.14 } else { fc.wide }, fc.sill, top, Top::Flat));
+        }
+        all.sort_by(|x, y| x.u.partial_cmp(&y.u).unwrap_or(std::cmp::Ordering::Equal));
+        let d = way(a, b);
+        let out = p2(d.y, -d.x);
+        let from = m.plan.len();
+        m.wall(Kind::Partition, wall, step(a, out, 0.15), step(b, out, 0.15), k.level, k.clear + DECK, 0.3, &all);
+        // The plan has this wall already, with the masonry that bears.
+        m.plan.truncate(from);
     }
     for u in at.iter() {
         let u = *u;
@@ -4648,7 +4888,7 @@ fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress:
 }
 
 /// The face of a room towards the ward: a built wall with windows and doors.
-fn inner_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress: Mat, grand: bool, opens: &Vec<Open>, full: bool) -> f64 {
+fn inner_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress: Mat, grand: bool, opens: &Vec<Open>, full: bool, panes: &mut Vec<(V2, f64, f64)>) -> f64 {
     let l = along(a, b);
     let fc = daylit(face_of(k.era, k.storey, 3, grand, false), k, dist2(a, b), 0.1);
     let mut all: Vec<Open> = opens.clone();
@@ -4675,6 +4915,7 @@ fn inner_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress:
         }
     }
     all.sort_by(|x, y| x.u.partial_cmp(&y.u).unwrap_or(std::cmp::Ordering::Equal));
+    panes.extend(all.iter().filter(|o| o.fill != Fill::Door && o.fill != Fill::Void).map(|o| (l.flat(o.u, 0.0), o.w, o.sill)));
     let t = if k.tall { 0.95 } else { 0.72 };
     if full {
         m.wall(Kind::Wall, wall, a, b, k.level, k.clear + 0.4, t, &all);
@@ -4768,9 +5009,9 @@ fn range_roofs(m: &mut Model, p: &Plan, c: &Coat, hh: f64, rng: &mut Rng) {
                     let zz = lerp(z, top, t1);
                     let (u0, u1) = (gl.l * t0 * 0.5, gl.l * (1.0 - t0 * 0.5));
                     let _ = x;
-                    m.block(wallm, &gl, u0, u1, -0.28, 0.28, lerp(z, top, t0), zz);
+                    masonry(m, p, wallm, &gl, (u0, u1), (-0.28, 0.28), (lerp(z, top, t0), zz));
                 }
-                if steps == 1 {
+                if steps == 1 && !hollowed(p, gl.flat(gl.l / 2.0, 0.0), z, top) {
                     // A plain triangle gable.
                     let mid_ = gl.flat(gl.l / 2.0, 0.0);
                     m.tri(wallm, p3(q0.x, q0.y, z), p3(q1.x, q1.y, z), p3(mid_.x, mid_.y, top));
@@ -4880,6 +5121,9 @@ fn turret_stops(f: &Flight, wards: &Vec<Ward>, hh: f64) -> Vec<Stop> {
     } else {
         // It lies between two: the door is where the stair passes it.
         let i = out.iter().filter(|s| s.z < z).count();
+        if i == 0 {
+            return out;
+        }
         let t = (z - out[i - 1].z) / hh;
         let door = TAU * (i - 1) as f64 + limit(half + t * (TAU - 2.0 * half), 1.3, TAU - 1.3);
         out.insert(i, Stop { z, from: door - 0.35, to: door + 0.35, door: Some(door) });
@@ -5027,6 +5271,20 @@ fn newel(m: &mut Model, p: &Plan, f: &Flight) {
     }
 }
 
+/// Where the rows of arches of a wide room stand, as shares of its depth.
+fn arcade_rows(k: &Cell) -> Vec<f64> {
+    if k.aisle < 0.01 || great(k) {
+        return Vec::new();
+    }
+    let (long, depth) = (dist2(k.c[0], k.c[1]), dist2(k.c[0], k.c[3]));
+    if depth * max(k.aisle, 1.0 - k.aisle) > JOIST && long > JOIST {
+        let n = ceil(depth / JOIST);
+        (1..n as usize).map(|i| i as f64 / n).collect()
+    } else {
+        vec![k.aisle]
+    }
+}
+
 /// The largest upright rectangle, in the axes of its first side, that fits
 /// a room.
 fn square(c: &[V2; 4]) -> Option<[f64; 4]> {
@@ -5121,7 +5379,7 @@ fn underpin(m: &mut Model, p: &Plan, i: usize, feet: &[V2], half: f64, hh: f64, 
 /// Furnishes one room. With `under` it only takes the piers of a great room
 /// down through the rooms below, which has to be done before those are
 /// furnished, and notes in `posts` where they stand.
-fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, posts: &mut Vec<(usize, V2)>, rng: &mut Rng) {
+fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, posts: &mut Vec<(usize, V2)>, panes: &Vec<(usize, V2, f64, f64)>, rng: &mut Rng) {
     let k = &p.cells[i];
     let r = match square(&k.c) {
         Some(r) => r,
@@ -5135,7 +5393,7 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, 
     // them thicker: what hangs on a wall must not end up inside it.
     let mut faces = [REVEAL; 4];
     for (s, f) in faces.iter_mut().enumerate() {
-        *f = max(REVEAL, m.stouten(k.c[s], k.c[(s + 1) % 4], 0.95) / 2.0 + 0.01);
+        *f = max(REVEAL, m.stoutest(k.c[s], k.c[(s + 1) % 4], 0.95) / 2.0 + 0.01);
     }
     let a = k.c[0];
     let l = max(dist2(k.c[0], k.c[1]), 1e-9);
@@ -5169,9 +5427,11 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, 
         worst = max(worst, dist2(q, c));
     }
     let tall = great(k);
-    if tall || worst < 0.08 && !k.shaft && (!k.tall && k.aisle < 0.01 || k.name == "great hall") && k.era < 5 && look != Look::Modern {
+    // A hall may stand a little askew and is dressed that much further in.
+    let hall = !tall && (k.name == "great hall" || k.name == "long gallery");
+    if tall || worst < if hall { 0.16 } else { 0.08 } && !k.shaft && (!k.tall || k.name == "great hall" || k.name == "long gallery") && k.era < 5 && look != Look::Modern {
         // The piers and windows of a tall room keep to the lines of its plan.
-        let e = if tall { [REVEAL; 4] } else { faces };
+        let e = if tall { [REVEAL; 4] } else if worst > 0.08 { faces.map(|f| f + worst) } else { faces };
         let mut air = [false; 4];
         for (s, a) in air.iter_mut().enumerate() {
             *a = across(&p.cells, i, s, hh) == NONE;
@@ -5190,6 +5450,7 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, 
             name: k.name, r: [r[0] + e[3], r[1] + if k.mural { 0.02 } else { e[0] }, r[2] - e[1], r[3] - e[2]],
             z: k.level, h: k.clear - 0.05, doors, air, skin: grand::skin(mood(&p.pick)),
             posts: posts.iter().filter(|q| q.0 == i).map(|q| to(q.1)).collect(),
+            panes: panes.iter().filter(|q| q.0 == i).map(|q| (to(q.1), q.2, q.3)).collect(),
         };
         if under {
             if tall {
@@ -5202,7 +5463,52 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, 
             m.frame = keep;
             return;
         }
-        let done = if tall { grand::dress(m, &g, rng) } else { grand::state(m, &g, rng) };
+        let rows = arcade_rows(k);
+        let done = if tall {
+            grand::dress(m, &g, rng)
+        } else if rows.is_empty() {
+            grand::state(m, &g, rng)
+        } else {
+            // Rows of arches part the room into aisles. The widest is the
+            // room that was asked for, and the others are walks beside it. An
+            // open side counts as one long door: nothing stands against it.
+            let depth = dist2(k.c[0], k.c[3]);
+            let mut lines = vec![g.r[1] - 0.3];
+            lines.extend(rows.iter().map(|t| t * depth));
+            lines.push(g.r[3] + 0.3);
+            let aisles: Vec<(f64, f64)> = lines.windows(2).map(|w| (w[0] + 0.3, w[1] - 0.3)).collect();
+            let mut main = 0;
+            for (j, q) in aisles.iter().enumerate() {
+                if q.1 - q.0 > aisles[main].1 - aisles[main].0 + 0.05 {
+                    main = j;
+                }
+            }
+            let mut dressed = false;
+            for (j, (y0, y1)) in aisles.iter().cloned().enumerate() {
+                let near = |y: f64| y > y0 - 1.0 && y < y1 + 1.0;
+                let mut doors: Vec<(V2, f64)> = g.doors.iter().filter(|d| near(d.0.y)).cloned().collect();
+                let mut air = g.air;
+                let (first, last) = (j == 0, j + 1 == aisles.len());
+                for (open, side, y) in [(!first, 0, y0), (!last, 2, y1)] {
+                    if open {
+                        air[side] = false;
+                        doors.push((p2((g.r[0] + g.r[2]) / 2.0, y), g.r[2] - g.r[0]));
+                    }
+                }
+                let mut part = grand::Great {
+                    name: if j == main || k.name == "great hall" { k.name } else { "long gallery" },
+                    r: [g.r[0], y0, g.r[2], y1], z: g.z, h: g.h, doors, air, skin: grand::skin(mood(&p.pick)),
+                    posts: g.posts.clone(), panes: g.panes.iter().filter(|q| near(q.0.y)).cloned().collect(),
+                };
+                let mut done = grand::state(m, &part, rng);
+                if !done && part.name != "long gallery" {
+                    part.name = "long gallery";
+                    done = grand::state(m, &part, rng);
+                }
+                dressed |= done;
+            }
+            dressed
+        };
         if done {
             m.frame = keep;
             return;

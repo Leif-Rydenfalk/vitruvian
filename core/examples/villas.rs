@@ -47,6 +47,10 @@ fn main() {
                 if kind.starts_with("castle") {
                     said.push(format!("rooms: {}; {}", fact_of(&m, "Castle rooms"), halls.join("; ")));
                 }
+                let weak = fact_of(&m, "Structure unsolved");
+                if !weak.is_empty() {
+                    said.push(format!("unsolved: {}", weak.chars().take(500).collect::<String>()));
+                }
                 let shut = fact_of(&m, "Rooms with no way out");
                 if !shut.is_empty() {
                     said.push(format!("shut: {}", shut.chars().take(260).collect::<String>()));

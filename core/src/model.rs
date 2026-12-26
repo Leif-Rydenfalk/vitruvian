@@ -425,6 +425,26 @@ impl Model {
         t
     }
 
+    /// The thickest that any stretch of wall along a line has become, for
+    /// what hangs on that wall and must not end up inside it.
+    pub fn stoutest(&self, a: V2, b: V2, t: f64) -> f64 {
+        let mut t = self.stouten(a, b, t);
+        let (a, b) = (self.world(a), self.world(b));
+        let l = dist2(a, b);
+        if l < 1e-6 {
+            return t;
+        }
+        let (dx, dy) = ((b.x - a.x) / l, (b.y - a.y) / l);
+        let to = |p: V2| ((p.x - a.x) * dx + (p.y - a.y) * dy, (p.y - a.y) * dx - (p.x - a.x) * dy);
+        for s in self.stout.iter().filter(|s| s.0 == self.storey) {
+            let (p, q) = (to(s.1), to(s.2));
+            if max(p.1, -p.1) < 0.3 && max(q.1, -q.1) < 0.3 && min(max(p.0, q.0), l) - max(min(p.0, q.0), 0.0) > 0.2 {
+                t = max(t, s.3);
+            }
+        }
+        t
+    }
+
     /// Gives the element being built another name.
     pub fn rename(&mut self, name: &str) {
         if let Some(e) = self.elems.last_mut() {
