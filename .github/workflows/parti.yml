@@ -34,6 +34,19 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: plans, path: out }
+  inside:
+    runs-on: ubuntu-latest
+    env: { CARGO_PROFILE_RELEASE_LTO: "false", CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16" }
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal && rustup default stable && mkdir -p out
+      - run: cargo run --release -p vitruvian --example inside 3 4 spires,honey-ashlar | tee out/inside.txt
+        shell: bash
+      - run: cargo run --release -p vitruvian --example inside 1 25 | tee out/all.txt
+        shell: bash
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: inside, path: out }
   sweep:
     runs-on: ubuntu-latest
     strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7] } }
