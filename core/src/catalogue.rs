@@ -646,6 +646,32 @@ struct Mend {
 /// Draws a design, calculates it, and draws it again with thicker columns and
 /// walls, and with more columns, where the loads ask for them.
 fn one(spec: &Spec) -> Option<Model> {
+    let mut best = once(spec)?;
+    // A park or a stack of halls that breaks a rule is thrown away and drawn
+    // again from another number, as a designer would; the best one is kept.
+    if !["complex", "water-park", "water-park-wild", "water-hall"].contains(&spec.kind.as_str()) {
+        return Some(best);
+    }
+    let broken = |m: &Model| m.checks.iter().map(|c| c.failed).sum::<usize>();
+    for k in 1..4u64 {
+        if broken(&best) == 0 {
+            break;
+        }
+        let next = once(&Spec {
+            seed: spec.seed.wrapping_add(k * 1_000_003), rules: String::new(), kind: spec.kind.clone(), moves: spec.moves.clone(), style: spec.style.clone(), shape: spec.shape.clone(),
+            build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), set: spec.set.clone(), ..*spec
+        });
+        if let Some(m) = next {
+            if broken(&m) < broken(&best) {
+                best = m;
+                best.fact("Drawn again", format!("{k} times, until fewer rules were broken"));
+            }
+        }
+    }
+    Some(best)
+}
+
+fn once(spec: &Spec) -> Option<Model> {
     let mut mend = Mend { thick: Vec::new(), stout: Vec::new(), props: Vec::new() };
     for round in 0..12 {
         // Large buildings are first drawn without furniture, until every

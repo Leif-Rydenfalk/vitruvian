@@ -1245,6 +1245,8 @@ struct Grown {
     cells: Vec<Cell>,
     tried: usize,
     loops: usize,
+    /// Spaces that nobody gets out of soon enough.
+    trapped: usize,
 }
 
 fn grow(want: usize, half: f64, low: f64, d: &Dials, rng: &mut Rng) -> Grown {
@@ -1346,8 +1348,8 @@ fn grow(want: usize, half: f64, low: f64, d: &Dials, rng: &mut Rng) -> Grown {
         cells.push(c);
     }
     let loops = meet_again(&mut cells, d, rng);
-    ways_out(&mut cells, half, rng);
-    Grown { cells, tried, loops }
+    let trapped = ways_out(&mut cells, half, rng);
+    Grown { cells, tried, loops, trapped }
 }
 
 /// Walking distance along the axes, as the audit measures it.
@@ -1473,7 +1475,9 @@ fn crowded(cells: &Vec<Cell>, tired: &Vec<usize>) -> Option<usize> {
 /// Stairs to the street, set where the way out is longest, until nobody is
 /// farther from one than the code allows. Each has its shaft free all the
 /// way up.
-fn ways_out(cells: &mut Vec<Cell>, half: f64, rng: &mut Rng) {
+/// Says how many spaces are still too far from one, or on a floor with too
+/// few.
+fn ways_out(cells: &mut Vec<Cell>, half: f64, rng: &mut Rng) -> usize {
     let mut tired: Vec<usize> = Vec::new();
     let mut spots: Vec<Vec<V2>> = Vec::new();
     for _ in 0..140 {
@@ -1551,6 +1555,8 @@ fn ways_out(cells: &mut Vec<Cell>, half: f64, rng: &mut Rng) {
             tired.push(i);
         }
     }
+    let far = escape(cells, &mut spots).iter().zip(cells.iter()).filter(|(f, c)| f.0 > 74.0 && c.way != Way::Out).count();
+    far + crowded(cells, &Vec::new()).is_some() as usize
 }
 
 /// Doors between spaces that came to lie beside each other.
@@ -3322,7 +3328,18 @@ fn stand(m: &mut Model, name: &str, at: V3, to: V2) {
 pub fn build(m: &mut Model, floors: usize, size: f64, d: &Dials, rng: &mut Rng) -> f64 {
     let want = d.get("place.count", if floors > 0 { floors as f64 } else { 36.0 + rng.below(34) as f64 }) as usize;
     let half = 120.0 * size + want as f64;
-    let g = grow(want.max(2), half, -d.get("place.deep", 60.0), d, rng);
+    // A plan that people cannot leave soon enough is thrown away and drawn
+    // again, which costs little before anything is built.
+    let mut g = grow(want.max(2), half, -d.get("place.deep", 60.0), d, rng);
+    for _ in 0..7 {
+        if g.trapped == 0 {
+            break;
+        }
+        let other = grow(want.max(2), half, -d.get("place.deep", 60.0), d, rng);
+        if other.trapped < g.trapped {
+            g = other;
+        }
+    }
     let mut cells = g.cells;
     m.lod = 0;
     // Every height at which a floor lies is a storey of its own.
