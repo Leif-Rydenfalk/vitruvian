@@ -253,11 +253,11 @@ impl Hole {
             _ => v,
         }
     }
-    /// Where the columns stand round its opening, each with the length of the
-    /// beam that runs from it to the edge of the hall.
+    /// The trusses that reach in from the edge of the hall to its opening and
+    /// carry the floor of the park above: the tip of each and its root.
     fn ring(&self) -> Vec<(V2, V2)> {
         let Some(s) = &self.mouth else { return Vec::new() };
-        let n = max(5.0, ceil(TAU * (s.size + 1.0) / 8.5)) as usize;
+        let n = max(8.0, ceil(TAU * max(self.shape.inside(s.at), s.size + 1.0) / 6.0)) as usize;
         (0..n).map(|i| {
             let t = s.turn + i as f64 / n as f64 * TAU;
             let mut r = 0.5;
@@ -1458,7 +1458,7 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
         }
         let first = pl.holes.is_empty();
         let b = if first { rng.below(slides::few(2, count - 2)) } else { rng.below(count - 1) };
-        let least = if first { 2 } else { 1 };
+        let least = if first && count > 2 { 2 } else { 1 };
         if b + least > count - 1 {
             continue;
         }
@@ -2012,21 +2012,19 @@ fn posts(pl: &Plan, bay: f64, lean: f64) -> Vec<Post> {
             }
         }
     }
-    // The park floors in a tall hall stand on a ring of columns round their
-    // opening, one ring over the other down to the ground.
+    // The park floors in a tall hall hang on trusses that reach in from its
+    // edge, so that no column stands in the way of a slide. The columns
+    // beside the hall take the floor and what holds the trusses level.
     for h in pl.holes.iter().filter(|h| h.mouth.is_some()) {
         let ring = h.ring();
-        let n = ring.len();
         for (i, (p, e)) in ring.iter().enumerate() {
-            let wide = (dist2(*p, ring[(i + 1) % n].0) + dist2(*p, ring[(i + n - 1) % n].0)) / 2.0;
-            let load = q * (dist2(*p, *e) / 2.0 + 1.2) * wide;
-            for k in (0..h.t).rev() {
-                if let Some(o) = list.iter_mut().find(|o| o.k == k && dist2(o.at, *p) < 0.6) {
-                    o.load += load;
-                    continue;
+            let (wide, out) = (dist2(*e, ring[(i + 1) % ring.len()].1), dist2(*p, *e) + 1.0);
+            let pull = q * wide * out * (1.0 + out / 2.0 / bay);
+            for k in 0..h.t {
+                let near = list.iter().enumerate().filter(|p| p.1.k == k && !p.1.open).fold((1.0e9, usize::MAX), |b, p| if dist2(p.1.at, *e) < b.0 { (dist2(p.1.at, *e), p.0) } else { b });
+                if near.1 != usize::MAX {
+                    list[near.1].load += pull;
                 }
-                let tall = if k >= h.b { pl.levels[h.t].z - pl.levels[h.b].z } else { pl.levels[k].h };
-                list.push(Post { at: *p, k, load, d: 0.0, open: false, tall, head: if k >= h.b { h.t - 1 } else { k }, arms: Vec::new() });
             }
         }
     }
@@ -2535,7 +2533,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
                         }
                         if k == h.b && h.under.is_some() {
                             // The floor of a park with another one below.
-                            claim.block(p3(x, y, l.z - 1.6), p3(x, y, l.z - 1.05), 90);
+                            claim.block(p3(x, y, l.z - 2.9), p3(x, y, l.z - 1.05), 90);
                         }
                         if k == h.t {
                             if h.mouth.is_some() {
@@ -3679,18 +3677,22 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
         }
         for h in pl.holes.iter().filter(|h| h.t == k) {
             if h.mouth.is_some() {
-                // The floor of the park above: beams from the ring of columns
-                // out to the edge, and one all round the opening.
+                // The floor of the park above: trusses that reach in from the
+                // edge, held level by a shorter one back under the gallery,
+                // and a beam all round the opening that ties their tips.
                 let ring = h.ring();
                 let n = ring.len();
                 for (i, (p, e)) in ring.iter().enumerate() {
                     let l = along(*p, *e);
-                    let wide = dist2(*p, ring[(i + 1) % n].0);
-                    let deep = limit(l.l / 13.0, 0.45, 1.1);
-                    let need = (1.35 * DEAD + 1.5 * LIVE) * wide * l.l * l.l / 8.0 / (0.92 * deep * 355.0e3);
-                    let t = max(root(need / 0.24), 0.1);
+                    let wide = dist2(*e, ring[(i + 1) % n].1);
+                    let out = l.l + 1.0;
+                    let deep = limit(out / 4.5, 1.2, 2.6);
+                    let need = (1.35 * DEAD + 1.5 * LIVE) * wide * out * out / 2.0 / (0.92 * deep * 355.0e3);
+                    let t = limit(root(need / 0.24), 0.12, 0.5);
                     m.check("struct.beam", need / (0.24 * t * t), 1.0, true);
                     truss_line(m, &l, 0.0, z - SLAB, deep, t, lk.frame);
+                    let back = along(*e, p2(e.x + (e.x - p.x) / l.l * 2.6, e.y + (e.y - p.y) / l.l * 2.6));
+                    truss_line(m, &back, 0.0, z - SLAB, min(deep, 1.3), t, lk.frame);
                     let l = along(*p, ring[(i + 1) % n].0);
                     m.el(Kind::Beam, "beam round the opening");
                     m.block(Mat::Concrete, &l, 0.0, l.l, -0.25, 0.25, z - SLAB - 0.7, z - SLAB);
@@ -3950,7 +3952,7 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
     m.fact("Complex", format!("{} levels, {:.0} m high, {:.0} m2 of floor, {} rooms of {} kinds, {} halls through several levels, {} slides on {} masts, {} bridges, {} stairs, {} loose things", count, pl.top(), whole_area, rooms, kindsof, pl.holes.len(), all.len(), props, pl.levels.iter().map(|l| l.bridges.len()).sum::<usize>(), pl.cores.len(), loose));
     m.fact("Halls", said.join("; "));
     m.fact("Rooms", format!("{}", words.join(". ").chars().take(700).collect::<String>()));
-    m.fact("Structure", format!("Calculated here: round columns of concrete on a net of {:.1} m, up to {:.2} m thick; trusses over the halls that have levels on top of them, by the moment in the middle of the span; bridges on two trusses. Not calculated: wind on the whole building, shaking, the shell of the glass roofs, and the fire cover that the steel trusses need", bay, frame.iter().fold(0.0, |v: f64, p| max(v, p.d))));
+    m.fact("Structure", format!("Calculated here: round columns of concrete on a net of {:.1} m, up to {:.2} m thick; trusses over the halls that have levels on top of them, by the moment in the middle of the span; trusses that reach in under the floor of a park on top of another, by the moment at the edge; bridges on two trusses. Not calculated: how far those trusses bend and sway under people, wind on the whole building, shaking, the shell of the glass roofs, and the fire cover that the steel trusses need", bay, frame.iter().fold(0.0, |v: f64, p| max(v, p.d))));
     m.fact("People", format!("{:.0} at the most, because that is what the {} stairs can bring out: 235 each for every level (1.2 m wide at 5.1 mm for a person, IBC 1005.3.1 for a sprinklered building)", people, pl.cores.len()));
     m.fact("Longest walk to a stair", format!("{:.0} m, measured over the floor and through the doors", longest));
     let stuck = nets.iter().fold((0, 0), |v, n| (v.0 + n.0.stuck.0, v.1 + n.0.stuck.1));
