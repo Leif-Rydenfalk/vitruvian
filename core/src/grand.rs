@@ -226,6 +226,48 @@ fn moulding(m: &mut Model, k: Mat, s: Skin, line: &[V2], c: V2, w: f64, d: f64) 
     }
 }
 
+/// Where a slide goes through the wall: its bearing, the point on the wall at
+/// the floor (or in the middle of the hole), and the way out of the room.
+struct Gate { sort: u8, f: f64, o: V3, d: V2 }
+/// An alcove with a slide in it, or a round hole high in the wall.
+fn portal(m: &mut Model, h: &Hall, w: &Way, s: Skin, f: f64, l: f64, v0: f64, v1: f64, sort: u8) -> Gate {
+    let t = v1 - v0;
+    let c = p2(l / 2.0, v0 + t / 2.0);
+    let half = p2(l / 2.0, t / 2.0);
+    let (a, b) = (h.at(f, 1.0, 0.0), h.at(f, 2.0, 0.0));
+    let k = dist2(p2(a.x, a.y), p2(b.x, b.y));
+    let d = p2((b.x - a.x) / k, (b.y - a.y) / k);
+    m.el(Kind::Wall, "way through the wall");
+    if sort == 2 {
+        let r = min(min(l / 2.0 - 0.2, t / 2.0 - 0.15), 1.05);
+        let line = opening(m, s, w.wall, w.face, c, half, &|_, _| r, 0.9, if w.rock { 6 } else { 2 });
+        moulding(m, w.trim, s, &line, c, 0.14, 0.1);
+        let o = s(c.x, c.y, 0.0);
+        // A collar fills what is left between the hole and the tube.
+        for (q, e, k) in [(0.68, 0.72, w.glow), (0.72, 1.6, w.yard.under)] { ringed(m, k, p3(o.x + d.x * 0.35, o.y + d.y * 0.35, o.z), d, q, e); }
+        return Gate { sort, f, o, d };
+    }
+    let (hw, up) = (min(l / 2.0 - 0.22, 1.2), min(t / 2.0 - 0.25, 1.5));
+    let line = opening(m, s, w.wall, w.face, c, half, &arch(hw, up, t / 2.0 - 0.04, 2.2), 1.6, if w.rock { 6 } else { 2 });
+    moulding(m, w.trim, s, &line, c, 0.1, 0.06);
+    for i in 0..line.len() - 1 { let q = |i: usize, g: f64, o: f64| { let v = line[i]; s(c.x + (v.x - c.x) * g, c.y + (v.y - c.y) * g, o) }; m.quad(w.glow, q(i, 0.985, -0.25), q(i + 1, 0.985, -0.25), q(i + 1, 0.955, -0.31), q(i, 0.955, -0.31)); }
+    let o = s(c.x, v0 + 0.05, 0.0);
+    let e = p2(-d.y, d.x);
+    let at_ = |u: f64, q: f64, z: f64| p3(o.x + e.x * u + d.x * q, o.y + e.y * u + d.y * q, o.z + z);
+    m.quad(w.deck, at_(-1.5, -1.0, -0.006), at_(1.5, -1.0, -0.006), at_(1.5, 1.6, -0.006), at_(-1.5, 1.6, -0.006));
+    m.quad(w.deck, at_(1.5, -1.0, -0.006), at_(-1.5, -1.0, -0.006), at_(-1.5, 1.6, -0.006), at_(1.5, 1.6, -0.006));
+    // The back of it, with the tube going through.
+    let back = 1.5;
+    let mid = if sort == 1 { 0.62 - 0.12 } else { 0.62 + 0.24 };
+    for (q, g, k) in [(0.68, 0.74, w.glow), (0.74, 3.0, w.wall)] { ringed(m, k, at_(0.0, back, mid), d, q, g); }
+    Gate { sort, f, o, d }
+}
+/// A flat ring that stands upright, seen from both sides.
+fn ringed(m: &mut Model, k: Mat, o: V3, d: V2, r0: f64, r1: f64) {
+    let q = |a: f64, r: f64| p3(o.x - d.y * r * cos(a), o.y + d.x * r * cos(a), o.z + r * sin(a));
+    for i in 0..48 { let (a, b) = (i as f64 / 48.0 * TAU, (i + 1) as f64 / 48.0 * TAU); m.quad(k, q(a, r0), q(a, r1), q(b, r1), q(b, r0)); m.quad(k, q(b, r0), q(b, r1), q(a, r1), q(a, r0)); }
+}
+
 /// How one of these rooms is built and what it is for.
 struct Way { rock: bool, wall: Mat, rib: Mat, trim: Mat, step: Mat, face: Mat, pit: Mat, ring: Mat, deck: Mat, glow: Mat, yard: Yard, bays: Vec<usize>, day: bool }
 fn way(sort: usize, rng: &mut Rng) -> Way {
@@ -552,8 +594,13 @@ fn grand(m: &mut Model, a: &At, t: &mut Taken, sort: usize, rng: &mut Rng) {
     let mut parts = vec![(h.wd, we - se), (we - se, we), (wv, wv + sw), (wv + sw, TAU - h.wd)];
     parts.retain(|q| q.1 - q.0 > 0.03);
     let mut turn = rng.below(w.bays.len());
+    // The ways on: a slide that leaves through the wall on each side of the
+    // door, and one that comes in high over a stair, or in the garden, where
+    // the air belongs to its own slide, at the foot of the wall.
+    let mut ways: Vec<Gate> = Vec::new();
     for (q, (a, b)) in parts.iter().enumerate() {
         let n = bays(*a, *b);
+        let gate = |i: usize| -> u8 { if q == 1 { if i == n / 2 && sort != 2 { 2 } else { 0 } } else if q == 2 { 0 } else if sort == 2 && q == 0 && n > 2 && i == n - 1 { 3 } else if i == n / 2 { 1 } else { 0 } };
         for i in 0..n {
             let (f0, f1) = (lerp(*a, *b, i as f64 / n as f64), lerp(*a, *b, (i + 1) as f64 / n as f64));
             let mf = (f0 + f1) / 2.0;
@@ -566,11 +613,12 @@ fn grand(m: &mut Model, a: &At, t: &mut Taken, sort: usize, rng: &mut Rng) {
             turn += 1;
             let kind = w.bays[turn % w.bays.len()];
             let climbing = q == 1 || q == 2;
-            bay(m, &w, &s, l, zf, z1 - 0.36, if climbing { if w.rock { 5 } else { 0 } } else { kind }, rng);
+            let way = gate(i);
+            if way == 1 || way == 3 { ways.push(portal(m, &h, &w, &s, mf, l, zf, z1 - 0.36, way)); } else { bay(m, &w, &s, l, zf, z1 - 0.36, if climbing { if w.rock { 5 } else { 0 } } else { kind }, rng); }
             sheet(m, w.wall, &s, 0.0, l, z1 - 0.36, z1, 0.0, 0.5, 0);
             let k2 = w.bays[(turn * 2 + 1) % w.bays.len()];
             let k2 = if climbing { [2, 6, 4][turn % 3] } else if g > c0 && g < c0 + s2 { 2 } else { k2 };
-            bay(m, &w, &s, l, z1, z2 - 0.36, k2, rng);
+            if way == 2 { ways.push(portal(m, &h, &w, &s, mf, l, z1, z2 - 0.36, 2)); } else { bay(m, &w, &s, l, z1, z2 - 0.36, k2, rng); }
             let _ = (has1, has2);
             bay(m, &w, &s, l, z2 - 0.36, h.zs, 5, rng);
             all.push((f0, f1, l));
@@ -749,12 +797,51 @@ fn grand(m: &mut Model, a: &At, t: &mut Taken, sort: usize, rng: &mut Rng) {
         let pts: Vec<V3> = (0..=22).map(|i| { let e = i as f64 / 22.0; let f = lerp(a, b, e); h.at(f, h.r(f) - q + 0.05, lerp(za, zb, e) + 0.08) }).collect();
         rail(m, &pts, if sort == 1 || sort == 2 { 1 } else { 0 }, &w);
     }
-    furnish(m, &h, &w, sort, Plan { pit: &pit, edge: &edge, zt, ring, z1, z2, mid, we, wv, se, sw, gw, ge, u0, u1, c0, s2, q1: &q1, q2: &q2, fl: &fl, under: &under }, rng);
+    let hue = [Mat::Lagoon, Mat::Coral, Mat::Citrus, Mat::Violet, Mat::Lime][rng.below(5)];
+    let below = |x: f64, y: f64| { let (dx, dy) = ((x - h.c.x) / h.ex, y - h.c.y); let f = angle(dx, -dy); under(norm(f, h.wd), root(dx * dx + dy * dy)) };
+    let mut keep: Vec<(V2, f64)> = Vec::new();
+    let mut n_out = 0;
+    for g in &ways {
+        let at_ = |d: f64, z: f64| p3(g.o.x + g.d.x * d, g.o.y + g.d.y * d, z);
+        let z = g.o.z;
+        let pts: Vec<V3> = match g.sort {
+            // Down and away: a funnel in the alcove, then a tube into the dark.
+            1 => vec![at_(0.45, z + 0.05), at_(1.0, z + 0.02), at_(2.0, z - 0.22), at_(3.2, z - 0.68), at_(4.6, z - 1.3), at_(6.0, z - 1.92), at_(7.4, z - 2.54)],
+            3 => vec![at_(7.0, z + 2.5), at_(5.6, z + 1.85), at_(4.2, z + 1.2), at_(2.8, z + 0.6), at_(1.4, z + 0.22), at_(0.0, z + 0.08), at_(-1.6, z + 0.05)],
+            _ => {
+                let zc = z - 0.62;
+                let mut v = vec![at_(7.0, zc + 1.9), at_(5.2, zc + 1.4), at_(3.4, zc + 0.9), at_(1.6, zc + 0.42), at_(0.0, zc + 0.04)];
+                let bend = 2.4;
+                let ra = h.r(g.f) * 0.6 + bend;
+                let mut f1 = g.f;
+                for i in 0..=5 { let e = i as f64 / 5.0 * PI / 2.0; let r = ra - bend * sin(e); f1 = g.f + bend * (1.0 - cos(e)) / h.pace(g.f, r); v.push(h.at(f1, r, zc - 0.22 - 0.16 * i as f64)); }
+                let end = max(fl[2].0 - 0.3, f1 + 1.0);
+                let n = max(((end - f1) / 0.3).floor(), 4.0) as usize;
+                for i in 1..=n { let e = i as f64 / n as f64; let f = lerp(f1, end, e); v.push(h.at(f, h.r(f) * 0.6, lerp(zc - 1.02, ring + 0.06, 0.45 * e + 0.55 * e * (2.0 - e)))); }
+                let l = v[v.len() - 1];
+                for e in [0.0, 0.1, 0.22] { let q = h.at(end + e, h.r(end + e) * 0.6, 0.0); keep.push((p2(q.x, q.y), 1.0)); }
+                let _ = l;
+                v
+            }
+        };
+        if g.sort != 2 { for d in [-0.4, -1.7, -2.8] { let q = at_(d, 0.0); keep.push((p2(q.x, q.y), 1.0)); } }
+        let line = sf::wire(&pts, 14);
+        let deep = g.sort == 1;
+        sf::flume(m, &line, 0.62, hue, &|e| if deep { e > 1.0 } else if g.sort == 3 { true } else { e < 9.0 || (e / 8.0) as i64 % 3 == 2 }, &below, if deep { (false, true) } else { (true, false) });
+        let mut t = String::new();
+        for v in line.iter().step_by(4).chain(line.last()) { let q = m.world(p2(v.x, v.y)); t.push_str(&format!("{:.3},{:.3},{:.3};", q.x, q.y, v.z + m.frame.z)); }
+        n_out += deep as usize;
+        m.fact(&if deep { format!("slide down {n_out}") } else { "slide in".to_string() }, t);
+    }
+    let shown: Vec<(u8, V3, V2)> = ways.iter().map(|g| (g.sort, g.o, g.d)).collect();
+    let gates: Vec<f64> = ways.iter().filter(|g| g.sort != 2).map(|g| g.f).collect();
+    furnish(m, &h, &w, sort, Plan { keep: &keep, gates: &gates, pit: &pit, edge: &edge, zt, ring, z1, z2, mid, we, wv, se, sw, gw, ge, u0, u1, c0, s2, q1: &q1, q2: &q2, fl: &fl, under: &under }, rng);
     t.push((p2(0.0, 0.0), root(a.x * a.x + a.y * a.y)));
     // Where one should stand to see it.
     let mut look = |m: &mut Model, n: &str, f: f64, r: f64, z: f64, to: V3| { let v = h.at(f, r, z); let (p, q) = (m.world(p2(v.x, v.y)), m.world(p2(to.x, to.y))); let z = v.z + m.frame.z; crate::complex::stand(m, n, p3(p.x, p.y, z), q); };
     let name = NAMES[sort];
     let far = h.at(mid, h.r(mid), 0.0);
+    for (sort, o, d) in &shown { let (b, u, z) = if *sort == 2 { (6.5, 3.0, under(norm(mid, h.wd), h.r(mid) * 0.5) + 1.7) } else { (3.6, 1.0, o.z + 1.6) }; let eye = p3(o.x - d.x * b - d.y * u, o.y - d.y * b + d.x * u, z); let (p, q) = (m.world(p2(eye.x, eye.y)), m.world(p2(o.x, o.y))); let z = eye.z + m.frame.z; crate::complex::stand(m, if *sort == 1 { "Way-down" } else { "Way-in" }, p3(p.x, p.y, z), q); }
     look(m, &format!("Gallery of the {name}"), if left || sort == 2 { u1 * 0.8 } else { u0 * 0.8 }, q2(0.0) + 0.16, z2 + 1.75, h.at(mid, h.r(mid) * 0.4, 0.0));
     look(m, &format!("Pit of the {name}"), 0.05, pit(0.0) + 1.4, 1.65, far);
     look(m, &format!("Terrace of the {name}"), wv - 0.25, h.r(wv) - 1.3, zn + 1.75, h.at(ge * 0.6, h.r(0.3) * 0.8, 0.0));
@@ -837,10 +924,10 @@ fn crag(m: &mut Model, h: &Hall, f: f64, r: f64, z0: f64, z1: f64, k: Mat, rng: 
     m.grid(k, &g, true, 0);
 }
 
-struct Plan<'a> { pit: &'a dyn Fn(f64) -> f64, edge: &'a dyn Fn(f64) -> f64, zt: [f64; 3], ring: f64, z1: f64, z2: f64, mid: f64, we: f64, wv: f64, se: f64, sw: f64, gw: f64, ge: f64, u0: f64, u1: f64, c0: f64, s2: f64, q1: &'a dyn Fn(f64) -> f64, q2: &'a dyn Fn(f64) -> f64, fl: &'a [(f64, f64)], under: &'a dyn Fn(f64, f64) -> f64 }
+struct Plan<'a> { keep: &'a [(V2, f64)], gates: &'a [f64], pit: &'a dyn Fn(f64) -> f64, edge: &'a dyn Fn(f64) -> f64, zt: [f64; 3], ring: f64, z1: f64, z2: f64, mid: f64, we: f64, wv: f64, se: f64, sw: f64, gw: f64, ge: f64, u0: f64, u1: f64, c0: f64, s2: f64, q1: &'a dyn Fn(f64) -> f64, q2: &'a dyn Fn(f64) -> f64, fl: &'a [(f64, f64)], under: &'a dyn Fn(f64, f64) -> f64 }
 
 fn furnish(m: &mut Model, h: &Hall, w: &Way, sort: usize, q: Plan, rng: &mut Rng) {
-    let mut t: Taken = Vec::new();
+    let mut t: Taken = q.keep.to_vec();
     // Nothing stands where one stops to look.
     for (f, r) in [(q.wv - 0.25, h.r(q.wv) - 1.3), (q.we - q.se - 0.1, (q.edge)(q.we - q.se) + 0.3), (0.05, (q.pit)(0.0) + 1.4)] { let v = h.at(f, r, 0.0); t.push((p2(v.x, v.y), 1.5)); }
     let free = |t: &Taken, v: V3, r: f64| !t.iter().any(|q| dist2(q.0, p2(v.x, v.y)) < q.1 + r);
@@ -870,7 +957,10 @@ fn furnish(m: &mut Model, h: &Hall, w: &Way, sort: usize, q: Plan, rng: &mut Rng
         let turns = 12;
         for i in 1..=turns { let e = i as f64 / turns as f64; pts.push(h.at(f1 - e * 8.4, lerp(r1, (q.pit)(0.0) * 0.6, smooth(e)), lerp(q.z2 - 0.86, 0.42, e))); }
         let line = sf::wire(&pts, 16);
-        sf::flume(m, &line, 0.62, [Mat::Lagoon, Mat::Coral, Mat::Citrus][rng.below(3)], &|s| (s / 9.0) as i64 % 3 == 1, &|x, y| { let (dx, dy) = ((x - h.c.x) / h.ex, y - h.c.y); let f = angle(dx, -dy); (q.under)(norm(f, h.wd), root(dx * dx + dy * dy)) });
+        sf::flume(m, &line, 0.62, [Mat::Lagoon, Mat::Coral, Mat::Citrus][rng.below(3)], &|s| (s / 9.0) as i64 % 3 == 1, &|x, y| { let (dx, dy) = ((x - h.c.x) / h.ex, y - h.c.y); let f = angle(dx, -dy); (q.under)(norm(f, h.wd), root(dx * dx + dy * dy)) }, (true, true));
+        let mut s = String::new();
+        for v in line.iter().step_by(4).chain(line.last()) { let q = m.world(p2(v.x, v.y)); s.push_str(&format!("{:.3},{:.3},{:.3};", q.x, q.y, v.z + m.frame.z)); }
+        m.fact("slide here", s);
     } else {
         let r = limit((q.pit)(q.mid) - 0.85, 1.9, 3.3);
         let turn = h.out(q.mid);
@@ -954,6 +1044,7 @@ fn furnish(m: &mut Model, h: &Hall, w: &Way, sort: usize, q: Plan, rng: &mut Rng
             f += room + 0.35 / h.pace(f, h.r(f));
             // Where a slide begins the floor is clear.
             if sort == 2 && over == 2.0 && abs(g - q.u0 - 0.16) * h.pace(g, h.r(g)) < l / 2.0 + 1.3 { continue; }
+            if over == 0.0 && q.gates.iter().any(|e| abs(norm(g, h.wd) - norm(*e, h.wd)) * h.pace(g, h.r(g)) < l / 2.0 + 1.25) { continue; }
             // The stair on the first gallery is not furniture's.
             if over == 1.0 && g + room > q.c0 && g - room < q.c0 + q.s2 { continue; }
             let sag = l * l / (8.0 * h.r(g)) * 0.8 + if w.rock { 0.75 } else { 0.24 };

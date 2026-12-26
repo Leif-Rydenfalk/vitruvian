@@ -850,8 +850,9 @@ pub fn wire(p: &[V3], n: usize) -> Vec<V3> {
     v
 }
 /// A slide along a line: a deep trough that leans into its bends, closed to a
-/// tube where `shut` says so, with collars at its joints and water in it.
-pub fn flume(m: &mut Model, line: &[V3], r: f64, hue: Mat, shut: &dyn Fn(f64) -> bool, ground: &dyn Fn(f64, f64) -> f64) {
+/// tube where `shut` says so, with collars at its joints. `open` tells which
+/// ends one can get in and out at; the others go on as a tube.
+pub fn flume(m: &mut Model, line: &[V3], r: f64, hue: Mat, shut: &dyn Fn(f64) -> bool, ground: &dyn Fn(f64, f64) -> f64, open: (bool, bool)) {
     m.el(Kind::Furniture, "slide");
     let n = line.len();
     let mut at_: Vec<(V3, V3, V3)> = Vec::new();
@@ -861,7 +862,8 @@ pub fn flume(m: &mut Model, line: &[V3], r: f64, hue: Mat, shut: &dyn Fn(f64) ->
         let side = unit(cross(d, p3(0.0, 0.0, 1.0)));
         // How sharp the bend is, and to which side.
         let turn = dot(sub(add(a, c), mul(b, 2.0)), side) / max(dot(sub(c, a), sub(c, a)), 0.01) * 8.0;
-        let lean = limit(turn * 2.2, -0.75, 0.75);
+        // The trough tips towards the middle of the bend, so that its outer wall is high.
+        let lean = limit(-turn * 2.2, -0.75, 0.75);
         let up = unit(cross(side, d));
         at_.push((b, add(mul(side, cos(lean)), mul(up, sin(lean))), sub(mul(up, cos(lean)), mul(side, sin(lean)))));
     }
@@ -870,15 +872,16 @@ pub fn flume(m: &mut Model, line: &[V3], r: f64, hue: Mat, shut: &dyn Fn(f64) ->
     let mut along = vec![0.0; n];
     for i in 1..n { along[i] = along[i - 1] + dist3(line[i], line[i - 1]); }
     let long = along[n - 1];
-    let mut lid: Vec<f64> = along.iter().map(|s| if *s > 4.5 && *s < long - 4.0 && shut(*s) { 1.0 } else { 0.0 }).collect();
+    let mut lid: Vec<f64> = along.iter().map(|s| if (*s > 4.5 || *s > 2.6 && !open.1) && *s < long - 4.0 && shut(*s) || !open.0 && *s < 2.0 || !open.1 && *s > long - 2.0 { 1.0 } else { 0.0 }).collect();
     for i in 1..n { lid[i] = max(lid[i], lid[i - 1] - (along[i] - along[i - 1]) / 1.6); }
     for i in (0..n - 1).rev() { lid[i] = max(lid[i], lid[i + 1] - (along[i + 1] - along[i]) / 1.6); }
     let ease = |t: f64| { let t = limit(t, 0.0, 1.0); t * t * (3.0 - 2.0 * t) };
     // The mouth is a funnel with low sides, wide enough to walk into.
+    let ends = open;
     let ring = |i: usize, q: f64| -> Vec<V3> {
         let (o, s, u) = at_[i];
-        let mouth = 1.0 - ease(along[i] / 1.7);
-        let foot = 1.0 - ease((long - along[i]) / 1.8);
+        let mouth = if ends.0 { 1.0 - ease(along[i] / 1.7) } else { 0.0 };
+        let foot = if ends.1 { 1.0 - ease((long - along[i]) / 1.8) } else { 0.0 };
         let w = lerp(lerp(lerp(1.95, PI, ease(lid[i])), 1.1, mouth), 1.45, foot);
         let r = r * (1.0 + 0.5 * mouth + 0.12 * foot);
         (0..=24).map(|k| { let e = -PI / 2.0 - w + 2.0 * w * k as f64 / 24.0; add(o, add(mul(s, (r + q) * cos(e)), mul(u, (r + q) * sin(e) + r))) }).collect()
@@ -1044,6 +1047,6 @@ pub fn expanse(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
         v.push(p3(l.x - side * 3.0, bank(l.x) + 3.0, 0.45)); v.push(p3(l.x - side * 6.0, bank(l.x - side * 6.0), 0.16));
         let line = wire(&v, 22);
         let p0 = rng.range(0.0, 40.0);
-        flume(m, &line, [0.62, 0.75, 0.9][q], hues[(first + q) % 5], &|s: f64| ((s + p0) / 26.0) as i64 % 3 == 1, &|x, d| land(limit(x, -a.x, a.x), limit(d, -a.y, a.y)));
+        flume(m, &line, [0.62, 0.75, 0.9][q], hues[(first + q) % 5], &|s: f64| ((s + p0) / 26.0) as i64 % 3 == 1, &|x, d| land(limit(x, -a.x, a.x), limit(d, -a.y, a.y)), (true, true));
     }
 }
