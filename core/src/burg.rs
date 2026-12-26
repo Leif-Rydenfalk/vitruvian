@@ -2577,9 +2577,9 @@ fn daylight(p: &Plan) -> Vec<f64> {
             }
             let opens: Vec<Open> = hung(p, i, side).into_iter().map(|h| h.0).collect();
             glass += if side == 0 && k.mural {
-                mural_face(&mut m, p, k, a, b, wall, dress, rich(k), &opens)
+                mural_face(&mut m, p, k, a, b, wall, dress, rich(k), &opens, &mut Vec::new())
             } else {
-                inner_face(&mut m, p, k, a, b, wall, dress, rich(k), &opens, false)
+                inner_face(&mut m, p, k, a, b, wall, dress, rich(k), &opens, false, &mut Vec::new())
             };
         }
         glass
@@ -4197,6 +4197,8 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
     // pass hangs the doors in it, so that every door recorded really is an
     // opening in the plan.
     let mut glass: Vec<f64> = vec![0.0; n];
+    // The windows of each room: middle, width and sill over the floor.
+    let mut panes: Vec<(usize, V2, f64, f64)> = Vec::new();
     for i in 0..n {
         let k = &p.cells[i];
         m.storey = k.storey as i32;
@@ -4279,11 +4281,13 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                 continue;
             }
             // The side that faces the curtain, or open air.
+            let mut seen = Vec::new();
             if side == 0 && k.mural {
-                glass[i] += mural_face(m, p, k, a, b, wall, dress, grand, &opens);
+                glass[i] += mural_face(m, p, k, a, b, wall, dress, grand, &opens, &mut seen);
             } else {
-                glass[i] += inner_face(m, p, k, a, b, wall, dress, grand, &opens, full);
+                glass[i] += inner_face(m, p, k, a, b, wall, dress, grand, &opens, full, &mut seen);
             }
+            panes.extend(seen.into_iter().map(|q: (V2, f64, f64)| (i, q.0, q.1, q.2)));
         }
     }
     for i in 0..n {
@@ -4328,6 +4332,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
     // Where piers come down through a room from the rooms above it.
     let mut posts: Vec<(usize, V2)> = Vec::new();
     // Columns that the last calculation asked for stand in the rooms too.
+    let mut dressed: Vec<(usize, V2, f64)> = Vec::new();
     let (o, u, v) = (m.world(p2(0.0, 0.0)), m.world(p2(1.0, 0.0)), m.world(p2(0.0, 1.0)));
     for q in m.props.iter() {
         let (x, y) = (q.1.x - o.x, q.1.y - o.y);
@@ -4335,8 +4340,19 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
         for (j, c) in p.cells.iter().enumerate() {
             if c.storey as i32 == q.0 && in_quad(&c.c, at) > 0.0 {
                 posts.push((j, at));
+                // It is dressed like the rest of the room.
+                if full && c.name != TURRET && c.era < 5 {
+                    let side = m.thick.iter().filter(|t| t.0 == q.0 && dist2(t.1, q.1) < 0.4).map(|t| t.2).fold(0.6, max);
+                    dressed.push((j, at, side));
+                }
             }
         }
+    }
+    for (j, at, side) in dressed {
+        let c = &p.cells[j];
+        m.storey = c.storey as i32;
+        m.stand_on(c.level);
+        grand::casing(m, &grand::skin(mood(&p.pick)), at, side, c.level, c.level + c.clear);
     }
     // The arcades that halve the span of the wide rooms, and the span every
     // other room answers for.
@@ -4425,7 +4441,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                 }
                 m.storey = k.storey as i32;
                 m.stand_on(k.level);
-                fit_out(m, p, i, look, hh, under, &mut posts, rng);
+                fit_out(m, p, i, look, hh, under, &mut posts, &panes, rng);
             }
         }
     }
@@ -4524,7 +4540,7 @@ fn great_windows(k: &Cell, l: f64, opens: &Vec<Open>) -> Vec<(f64, f64, f64, f64
 /// and every window stands at the end of an embrasure, a splayed recess with a
 /// stone seat, as deep as the masonry there. In a range the curtain is that
 /// wall, and the window is framed on its face, over a stone bench.
-fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress: Mat, grand: bool, opens: &Vec<Open>) -> f64 {
+fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress: Mat, grand: bool, opens: &Vec<Open>, panes: &mut Vec<(V2, f64, f64)>) -> f64 {
     let l = along(a, b);
     // Loops light the stores. Where people live in a range, the wall has
     // real windows, high over the ditch.
@@ -4581,6 +4597,8 @@ fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress:
             }
         }
     }
+    // A recess goes down to the floor.
+    panes.extend(at.iter().map(|u| (l.flat(*u, 0.0), wide, if recess { 0.0 } else { fc.sill })));
     if recess {
         let mut all: Vec<Open> = opens.clone();
         for u in at.iter() {
@@ -4648,7 +4666,7 @@ fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress:
 }
 
 /// The face of a room towards the ward: a built wall with windows and doors.
-fn inner_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress: Mat, grand: bool, opens: &Vec<Open>, full: bool) -> f64 {
+fn inner_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress: Mat, grand: bool, opens: &Vec<Open>, full: bool, panes: &mut Vec<(V2, f64, f64)>) -> f64 {
     let l = along(a, b);
     let fc = daylit(face_of(k.era, k.storey, 3, grand, false), k, dist2(a, b), 0.1);
     let mut all: Vec<Open> = opens.clone();
@@ -4675,6 +4693,7 @@ fn inner_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress:
         }
     }
     all.sort_by(|x, y| x.u.partial_cmp(&y.u).unwrap_or(std::cmp::Ordering::Equal));
+    panes.extend(all.iter().filter(|o| o.fill != Fill::Door && o.fill != Fill::Void).map(|o| (l.flat(o.u, 0.0), o.w, o.sill)));
     let t = if k.tall { 0.95 } else { 0.72 };
     if full {
         m.wall(Kind::Wall, wall, a, b, k.level, k.clear + 0.4, t, &all);
@@ -4880,6 +4899,9 @@ fn turret_stops(f: &Flight, wards: &Vec<Ward>, hh: f64) -> Vec<Stop> {
     } else {
         // It lies between two: the door is where the stair passes it.
         let i = out.iter().filter(|s| s.z < z).count();
+        if i == 0 {
+            return out;
+        }
         let t = (z - out[i - 1].z) / hh;
         let door = TAU * (i - 1) as f64 + limit(half + t * (TAU - 2.0 * half), 1.3, TAU - 1.3);
         out.insert(i, Stop { z, from: door - 0.35, to: door + 0.35, door: Some(door) });
@@ -5121,7 +5143,7 @@ fn underpin(m: &mut Model, p: &Plan, i: usize, feet: &[V2], half: f64, hh: f64, 
 /// Furnishes one room. With `under` it only takes the piers of a great room
 /// down through the rooms below, which has to be done before those are
 /// furnished, and notes in `posts` where they stand.
-fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, posts: &mut Vec<(usize, V2)>, rng: &mut Rng) {
+fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, posts: &mut Vec<(usize, V2)>, panes: &Vec<(usize, V2, f64, f64)>, rng: &mut Rng) {
     let k = &p.cells[i];
     let r = match square(&k.c) {
         Some(r) => r,
@@ -5190,6 +5212,7 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, 
             name: k.name, r: [r[0] + e[3], r[1] + if k.mural { 0.02 } else { e[0] }, r[2] - e[1], r[3] - e[2]],
             z: k.level, h: k.clear - 0.05, doors, air, skin: grand::skin(mood(&p.pick)),
             posts: posts.iter().filter(|q| q.0 == i).map(|q| to(q.1)).collect(),
+            panes: panes.iter().filter(|q| q.0 == i).map(|q| (to(q.1), q.2, q.3)).collect(),
         };
         if under {
             if tall {

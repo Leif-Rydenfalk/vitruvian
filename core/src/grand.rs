@@ -112,6 +112,8 @@ pub struct Great<'a> {
     pub skin: Skin,
     /// Piers that come down through this room from the rooms above it.
     pub posts: Vec<V2>,
+    /// Windows: middle, width and sill above the floor.
+    pub panes: Vec<(V2, f64, f64)>,
 }
 
 struct Axes {
@@ -125,6 +127,8 @@ struct Axes {
     doors: Vec<(usize, f64, f64)>,
     air: [bool; 4],
     posts: Vec<V2>,
+    /// Side, middle, width and sill of every window.
+    panes: Vec<(usize, f64, f64, f64)>,
 }
 
 impl Axes {
@@ -153,9 +157,9 @@ fn axes(g: &Great, q: u8, o: V2) -> Axes {
             _ => p2(-y, x),
         }
     };
-    let mut doors = Vec::new();
-    for (p, dw) in g.doors.iter() {
-        let p = to(*p);
+    // The side a place in the wall belongs to, and how far along it lies.
+    let on = |p: V2| -> (usize, f64) {
+        let p = to(p);
         let far = [p.y, l - p.x, w - p.y, p.x];
         let mut s = 0;
         for j in 1..4 {
@@ -163,8 +167,9 @@ fn axes(g: &Great, q: u8, o: V2) -> Axes {
                 s = j;
             }
         }
-        doors.push((s, [p.x, p.y, l - p.x, w - p.y][s], *dw + 0.1));
-    }
+        (s, [p.x, p.y, l - p.x, w - p.y][s])
+    };
+    let doors = g.doors.iter().map(|(p, dw)| (on(*p).0, on(*p).1, *dw + 0.1)).collect();
     let k = q as usize;
     Axes {
         l, w, h: g.h, bays: bays(l),
@@ -172,6 +177,7 @@ fn axes(g: &Great, q: u8, o: V2) -> Axes {
         spring: g.h * 0.54,
         doors,
         posts: g.posts.iter().map(|p| to(*p)).collect(),
+        panes: g.panes.iter().map(|q| (on(q.0).0, on(q.0).1, q.1, q.2)).collect(),
         air: [g.air[k % 4], g.air[(k + 1) % 4], g.air[(k + 2) % 4], g.air[(k + 3) % 4]],
     }
 }
@@ -250,6 +256,7 @@ pub fn dress(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
     let deep = dais(m, &a, &s);
     let far = a.l - deep;
     end(m, &a, &s);
+    gallery(m, &a, &s);
     match g.name {
         "throne room" => throne(m, &a, &s, deep, rng),
         "chapel" => altar(m, &a, &s, deep, far),
@@ -738,6 +745,103 @@ fn end(m: &mut Model, a: &Axes, s: &Skin) {
     }
 }
 
+/// Over the way in, where no window lights that wall: a gallery for the
+/// musicians on carved brackets, with an arcade of banners behind it.
+fn gallery(m: &mut Model, a: &Axes, s: &Skin) {
+    if a.air[3] && !a.blocked(3, a.w / 2.0, 1.0) || a.h < 6.4 || a.l < 8.0 {
+        return;
+    }
+    let l = a.side(3);
+    let inner = along(l.flat(l.l, 0.0), l.flat(0.0, 0.0));
+    let (z, deep) = (3.38, 1.15);
+    let (y0, y1) = (0.12, a.w - 0.12);
+    m.el(Kind::Ornament, "gallery");
+    m.cube(Mat::DarkTimber, 0.06, y0, z - 0.16, deep, y1, z);
+    m.cube(Mat::DarkTimber, deep - 0.12, y0, z - 0.34, deep + 0.05, y1, z - 0.02);
+    m.cube(s.metal, deep + 0.05, y0, z - 0.2, deep + 0.065, y1, z - 0.14);
+    // Brackets, but none over a door.
+    let n = max(2.0, ((y1 - y0) / 1.5).floor()) as usize;
+    for i in 0..n + 1 {
+        let y = lerp(y0 + 0.1, y1 - 0.1, i as f64 / n as f64);
+        if a.blocked(3, l.l - y, 0.12) {
+            continue;
+        }
+        m.bar(Mat::DarkTimber, p3(0.14, y, z - 0.86), p3(deep - 0.12, y, z - 0.2), 0.14, 0.14);
+        m.cube(Mat::DarkTimber, 0.06, y - 0.08, z - 1.05, 0.2, y + 0.08, z - 0.16);
+    }
+    // Turned balusters, a rail, and a candle on every post.
+    m.cube(Mat::DarkTimber, deep - 0.1, y0, z + 0.94, deep + 0.04, y1, z + 1.02);
+    m.cube(s.metal, deep - 0.11, y0, z + 0.915, deep + 0.05, y1, z + 0.94);
+    let k = max(4.0, ((y1 - y0) / 0.24).floor()) as usize;
+    for i in 0..k + 1 {
+        let y = lerp(y0 + 0.06, y1 - 0.06, i as f64 / k as f64);
+        if i % 8 == 0 {
+            m.cube(Mat::DarkTimber, deep - 0.1, y - 0.07, z, deep + 0.04, y + 0.07, z + 1.1);
+            decor::candle(m, deep - 0.03, y, z + 1.1, 0.24, s.metal);
+            m.el(Kind::Ornament, "gallery");
+        } else {
+            m.lathe(Mat::DarkTimber, deep - 0.03, y, &[(0.04, z), (0.022, z + 0.16), (0.045, z + 0.42), (0.02, z + 0.7), (0.035, z + 0.92)], 6, 0.0, TAU, 1);
+        }
+    }
+    // The wall behind: blind arches, with cloth in every second one.
+    let top = a.spring + a.h * 0.06;
+    let count = 2 * max(1.0, (a.w / 4.4).floor()) as usize + 1;
+    let bay = (y1 - y0) / count as f64;
+    let w = bay - 0.36;
+    let r = if s.round { w / 2.0 } else { w * 0.95 };
+    let spring = top - lancet_rise(w, r);
+    for i in 0..count + 1 {
+        let u = limit(y0 + bay * i as f64, 0.2, l.l - 0.2);
+        m.el(Kind::Ornament, "wall shaft");
+        m.block(s.trim, &inner, u - 0.11, u + 0.11, 0.06, 0.2, z, max(spring, z + 0.4));
+        m.block(s.metal, &inner, u - 0.15, u + 0.15, 0.06, 0.25, max(spring, z + 0.4), max(spring, z + 0.4) + 0.06);
+    }
+    if spring < z + 1.0 {
+        return;
+    }
+    for i in 0..count {
+        let c = y0 + bay * (i as f64 + 0.5);
+        m.el(Kind::Ornament, "blind arch");
+        gothic::rib(m, s.trim, &inner, c - w / 2.0, c + w / 2.0, spring, r, 0.18, 0.16, 12);
+        let half = w * 0.36;
+        let (foot, up) = (z + 0.35, spring + 0.05);
+        if i % 2 == 0 {
+            m.el(Kind::Ornament, "tapestry");
+            m.bar(s.metal, inner.at(c - half - 0.1, 0.14, up), inner.at(c + half + 0.1, 0.14, up), 0.05, 0.05);
+            m.tint = -16;
+            m.block(s.cloth, &inner, c - half, c + half, 0.08, 0.1, foot, up);
+            m.tint = 0;
+            for t in [-1.0, 1.0] {
+                m.block(Mat::Gold, &inner, c + t * half * 0.86 - 0.02, c + t * half * 0.86 + 0.02, 0.1, 0.105, foot, up);
+            }
+            // A lozenge, the arms of the house.
+            let (mid, d) = ((foot + up) / 2.0, half * 0.55);
+            let at = |x: f64, y: f64| inner.at(c + x, 0.112, mid + y);
+            for (p, q) in [((0.0, d * 1.5), (d, 0.0)), ((d, 0.0), (0.0, -d * 1.5)), ((0.0, -d * 1.5), (-d, 0.0)), ((-d, 0.0), (0.0, d * 1.5))] {
+                m.bar(Mat::Gold, at(p.0, p.1), at(q.0, q.1), 0.05, 0.015);
+            }
+        } else {
+            gothic::statue(m, &kit_of(s), &inner, c, 0.34, z + 0.02, min(up - z - 0.3, 2.3));
+        }
+    }
+}
+
+/// A dressed shaft round a plain column that carries: eight sides on a
+/// moulded base, two bands of metal and a cap that spreads under the floor.
+pub fn casing(m: &mut Model, s: &Skin, at: V2, side: f64, z0: f64, z1: f64) {
+    let r = side * 0.78;
+    let h = z1 - z0;
+    if h < 1.6 {
+        return;
+    }
+    let cap = min(0.7, h * 0.18);
+    m.el(Kind::Ornament, "dressed shaft");
+    m.lathe(s.trim, at.x, at.y, &[(r * 1.4, z0), (r * 1.4, z0 + 0.24), (r * 1.2, z0 + 0.32), (r * 1.25, z0 + 0.4), (r, z0 + 0.5), (r, z1 - cap), (r * 1.12, z1 - cap * 0.85), (r * 1.2, z1 - cap * 0.5), (r * 1.5, z1 - cap * 0.2), (r * 1.5, z1)], 8, 0.0, TAU, 0);
+    for z in [z0 + 0.54, z1 - cap - 0.1] {
+        m.lathe(s.metal, at.x, at.y, &[(r, z), (r * 1.06, z + 0.01), (r * 1.06, z + 0.07), (r, z + 0.08)], 8, 0.0, TAU, 0);
+    }
+}
+
 /// A throne of steps, posts and a tall crowned back, under a canopy.
 fn throne(m: &mut Model, a: &Axes, s: &Skin, deep: f64, rng: &mut Rng) {
     let c = a.w / 2.0;
@@ -994,7 +1098,10 @@ pub fn state(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
         "great hall" => 4,
         _ => return false,
     };
-    if min(rw, rd) < 4.3 || g.h < 2.7 {
+    // A long hall may be too narrow for a circle of seats, and is dressed all
+    // the same.
+    let narrow = min(rw, rd) < 4.3;
+    if min(rw, rd) < if sort == 4 { 3.3 } else { 4.3 } || g.h < 2.7 {
         return false;
     }
     // The quiet wall: no doors in it, no windows, and rather a short one.
@@ -1025,14 +1132,14 @@ pub fn state(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
     let a = axes(g, q, o);
     // Piers that stand where people would sit leave no room for a circle.
     let (lx, ly, lr) = lounge_at(&a);
-    if sort % 3 == 1 && a.posts.iter().any(|p| dist2(*p, p2(lx, ly)) < lr + 0.6) {
+    if sort % 3 == 1 && !narrow && a.posts.iter().any(|p| dist2(*p, p2(lx, ly)) < lr + 0.6) {
         return false;
     }
     let was = (m.frame, m.tint);
     m.seat(o.x, o.y, g.z, q);
     m.tint = 0;
     let s = g.skin;
-    cosy_floor(m, &a, &s, sort);
+    cosy_floor(m, &a, &s, if narrow { 0 } else { sort });
     ceiling(m, &a, &s);
     panels(m, &a, &s, sort, rng);
     high_walls(m, &a, &s);
@@ -1050,8 +1157,10 @@ pub fn state(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
         2 => bed_of_state(m, &a, &s),
         4 => {
             hearth(m, &a, &s, &end, c, false, rng);
-            lounge(m, &a, &s, rng);
-            long_tables(m, &a, &s, lx - lr - 1.0, rng);
+            if !narrow {
+                lounge(m, &a, &s, rng);
+            }
+            long_tables(m, &a, &s, if narrow { a.l - 2.4 } else { lx - lr - 1.0 }, rng);
         }
         _ => {
             hearth(m, &a, &s, &end, c, true, rng);
@@ -1326,19 +1435,24 @@ fn ceiling(m: &mut Model, a: &Axes, s: &Skin) {
     }
 }
 
-/// Every wall that is not glass: books to the ceiling in a library and beside
-/// the fire of a solar, panels and hangings elsewhere.
+/// Every wall, between its doors and windows: books to the ceiling in a
+/// library and beside the fire of a solar, panels and hangings elsewhere.
 fn panels(m: &mut Model, a: &Axes, s: &Skin, sort: usize, rng: &mut Rng) {
     for side in 0..4 {
-        if a.air[side] {
-            continue;
-        }
         let l = a.side(side);
         // Free lengths between the doors, the corners and the hearth.
         let mut cuts: Vec<(f64, f64)> = a.doors.iter().filter(|d| d.0 == side).map(|d| (d.1 - d.2 / 2.0 - 0.25, d.1 + d.2 / 2.0 + 0.25)).collect();
         if side == 1 {
             let half = if sort == 2 { 1.6 } else { 1.75 };
             cuts.push((l.l / 2.0 - half, l.l / 2.0 + half));
+        }
+        for q in a.panes.iter().filter(|q| q.0 == side) {
+            let (u0, u1) = (q.1 - q.2 / 2.0, q.1 + q.2 / 2.0);
+            cuts.push((u0 - 0.12, u1 + 0.12));
+            // Panels under the sill, where there is wall enough for them.
+            if q.3 > 0.6 && sort != 3 && !a.blocked(side, q.1, q.2 / 2.0) {
+                dado(m, &l, max(u0 - 0.12, 0.05), min(u1 + 0.12, l.l - 0.05), min(q.3 - 0.08, 1.25));
+            }
         }
         cuts.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap_or(std::cmp::Ordering::Equal));
         let margin = if side % 2 == 1 { 0.05 } else { 0.5 };
@@ -1425,20 +1539,28 @@ fn bookcase(m: &mut Model, a: &Axes, s: &Skin, l: &Line, u0: f64, u1: f64, rng: 
     }
 }
 
-/// Oak panels to shoulder height, and a woven hanging over them.
-fn wainscot(m: &mut Model, a: &Axes, s: &Skin, l: &Line, u0: f64, u1: f64, rng: &mut Rng) {
+/// Oak panels along the foot of a wall.
+fn dado(m: &mut Model, l: &Line, u0: f64, u1: f64, high: f64) {
     m.el(Kind::Ornament, "wainscot");
-    let high = 1.25;
     m.block(Mat::DarkTimber, l, u0, u1, -0.04, -0.005, 0.012, high);
     m.block(Mat::DarkTimber, l, u0, u1, -0.1, -0.005, high, high + 0.05);
     let n = max(1.0, ((u1 - u0) / 0.55).floor()) as usize;
     let w = (u1 - u0) / n as f64;
     for i in 0..n {
         let (p, q) = (u0 + w * i as f64, u0 + w * (i + 1) as f64);
-        for (x0, x1, z0, z1) in [(p, p + 0.05, 0.012, high), (q - 0.05, q, 0.012, high), (p, q, 0.012, 0.18), (p, q, high - 0.1, high), (p, q, 0.72, 0.79)] {
+        for (x0, x1, z0, z1) in [(p, p + 0.05, 0.012, high), (q - 0.05, q, 0.012, high), (p, q, 0.012, 0.18), (p, q, high - 0.1, high)] {
             m.block(Mat::DarkTimber, l, x0, x1, -0.07, -0.04, z0, z1);
         }
+        if high > 1.0 {
+            m.block(Mat::DarkTimber, l, p, q, -0.07, -0.04, 0.72, 0.79);
+        }
     }
+}
+
+/// Oak panels to shoulder height, and a woven hanging over them.
+fn wainscot(m: &mut Model, a: &Axes, s: &Skin, l: &Line, u0: f64, u1: f64, rng: &mut Rng) {
+    let high = 1.25;
+    dado(m, l, u0, u1, high);
     let long = u1 - u0;
     let (z0, z1) = (high + 0.22, min(a.h - 0.5, 4.4));
     if long > 1.6 && z1 - z0 > 0.7 {

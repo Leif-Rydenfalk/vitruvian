@@ -164,15 +164,15 @@ run builds 44, seeds 1 to 44, and they still fail these rules:
 
 | Rule | Severity | Castles of 44 | What is wrong |
 | --- | --- | --- | --- |
-| `door.between` | FAULT | 16 | A door between two rooms stands 0.95 m from one of them |
+| `door.between` | FAULT | 16 | A door between two rooms stands 0.9 to 1.2 m from one of them, mostly between the screens passage and the buttery |
 | `part.stands` | FAULT | 3 | Seeds 5, 32 and 42 have a part that touches nothing below it |
 | `room.reach`, `exit.connected` | FAULT | 1 | Seed 43 has a garderobe that no door leads to |
 | `struct.beam` | rule | 4 | Seeds 11, 13 and 17: one wall each hangs over an opening too wide for its load, by 3 to 41 percent. Seed 18, see below |
 | `struct.floor`, `struct.roof` | rule | 1 | Seed 18: the floors over a stack of armouries rest on one side only and cannot be built as drawn |
 
-Three of the four structural failures came with the rebuilt stair turrets.
-Their round shells are not counted as walls that carry a load, and before
-that change only seed 13 failed.
+Before the stair turrets were rebuilt only seed 13 failed a structural rule.
+We believe the other three come from their round shells, which are not
+counted as walls that carry a load, but nobody has proven it.
 
 Of 6 051 rooms planned in these castles 5 614 are built. The other 437, one
 in fourteen, are left out because no stair can reach them. Each castle says
