@@ -2730,8 +2730,9 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
         };
         let mut pads = places(&claim, rng);
         // A hall without one slide is looked through for longer, and the
-        // first as long as there are fewer slides than halls.
-        let few = if i == 0 && !through { slides::many(pl.holes.len(), all.len() + 1) - all.len() } else { 1 };
+        // first as long as there are fewer slides than halls. So is every
+        // hall that is gone through again: one with room takes more of them.
+        let few = if (i == 0 || turn_of >= once) && !through { slides::many(pl.holes.len(), all.len() + 1) - all.len() } else { 1 };
         for (n, (k, rim, head)) in (0..9).flat_map(|_| from.iter().enumerate()) {
             if used[n] || rides.len() >= most || searched > if rides.len() < few { 500 } else if through { 90 } else { slides::many(260 / (1 + pl.holes.iter().filter(|h| h.under.is_some()).count()), 90) } {
                 continue;

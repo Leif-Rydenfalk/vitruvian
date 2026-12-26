@@ -2,7 +2,7 @@
 //! breaks now and why, and fails if anything does. `hard <part> <of>`.
 use vitruvian::catalogue;
 
-const ASKS: [&str; 24] = [
+const ASKS: [&str; 28] = [
     "kind=water-park-wild;seed=1;floors=0;width=0",
     "kind=within;seed=3;floors=9999;width=9999",
     "kind=complex;seed=1;floors=0;width=0",
@@ -27,6 +27,10 @@ const ASKS: [&str; 24] = [
     "kind=complex;seed=31",
     "kind=complex;seed=32",
     "kind=complex;seed=33",
+    "kind=complex;seed=4;floors=60;width=200",
+    "kind=complex;seed=5;floors=40;width=150",
+    "kind=complex;seed=6;floors=25;width=100",
+    "kind=complex;seed=7;floors=16;width=100",
 ];
 
 fn main() {
@@ -43,7 +47,7 @@ fn main() {
         let bad: Vec<String> = m.checks.iter().filter(|c| c.failed > 0).map(|c| format!("{} at {:.2}", c.rule, c.worst)).collect();
         broken += bad.len();
         println!("{ask}: {} s, {}", t.elapsed().as_secs(), if bad.is_empty() { "nothing broken".to_string() } else { format!("BREAKS {}", bad.join(", ")) });
-        for f in m.facts.iter().filter(|f| ["Drawn again", "Longest way out", "Slides for halls", "Search", "Longest walk to a stair", "Too far from a way out", "Ways out", "Slides", "In the park"].contains(&f.0.as_str())) {
+        for f in m.facts.iter().filter(|f| ["Drawn again", "Longest way out", "Slides for halls", "Halls", "Longest walk to a stair", "Too far from a way out", "Ways out", "Slides", "In the park"].contains(&f.0.as_str())) {
             println!("    {}: {}", f.0, f.1);
         }
     }
