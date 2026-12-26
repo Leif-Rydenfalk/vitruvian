@@ -2108,9 +2108,10 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     let mut blind: Vec<V2> = Vec::new();
     while let Some(u) = unseen.first().copied() {
         let mut best: Option<(f64, V2, bool)> = None;
-        for i in -24..25 {
-            for j in -24..25 {
-                let q = p2(u.x + 0.7 * i as f64, u.y + 0.7 * j as f64);
+        let near: Vec<V2> = unseen.iter().filter(|o| dist2(**o, u) < 34.5).copied().collect();
+        for i in -17..18 {
+            for j in -17..18 {
+                let q = p2(u.x + i as f64, u.y + j as f64);
                 if dist2(q, u) > 17.0 || inside(q) < 1.8 || played(q) > -0.8 || river(q) > -0.8 || landing(q) > -0.8 || garden(q) > -0.8 {
                     continue;
                 }
@@ -2118,7 +2119,7 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
                 if !afloat && wet(q) > -0.8 || busy.iter().any(|b| dist2(b.0, q) < b.1 + 0.8) || !claim.free(p3(q.x, q.y, 1.6), 0.8, 91) {
                     continue;
                 }
-                let n = unseen.iter().filter(|u| dist2(**u, q) < 17.5).count() as f64 - if afloat { 1.0e4 } else { 0.0 };
+                let n = near.iter().filter(|u| dist2(**u, q) < 17.5).count() as f64 - if afloat { 1.0e4 } else { 0.0 };
                 if best.map_or(true, |b| n > b.0) {
                     best = Some((n, q, afloat));
                 }
