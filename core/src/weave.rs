@@ -318,7 +318,7 @@ impl<'a> Course<'a> {
             return false;
         }
         let gap = max(self.k.stack(), if self.half > self.k.rad + 0.2 { self.half * 2.0 } else { 0.0 }) + self.step * 0.5 + 0.05;
-        let skip = (3.4 * (self.k.envelope() + self.lim.clear) / self.step) as usize + 2;
+        let skip = self.behind(gap);
         if n > skip + 1 {
             for i in 0..n - 1 - skip {
                 if len(sub(q.at[i], p)) < gap {
@@ -336,6 +336,11 @@ impl<'a> Course<'a> {
             }
         }
         true
+    }
+    /// How many points right behind it a line may be near to. A bundle of many
+    /// lanes is wide, so it stays near its own last metres for longer.
+    fn behind(&self, gap: f64) -> usize {
+        (max(3.4 * (self.k.envelope() + self.lim.clear), 1.6 * gap) / self.step) as usize + 2
     }
     /// Notes what the line passes over or under, which is half the fun of it.
     fn notice(&self, q: &mut Line) {
@@ -355,7 +360,7 @@ impl<'a> Course<'a> {
         let n = q.at.len();
         let p = q.at[n - 1];
         let gap = max(self.k.stack(), if self.half > self.k.rad + 0.2 { self.half * 2.0 } else { 0.0 }) + self.step * 0.5 + 0.3;
-        let skip = (3.4 * (self.k.envelope() + self.lim.clear) / self.step) as usize + 2;
+        let skip = self.behind(gap);
         let look = |bend: f64| {
             let (mut x, mut y, mut a, mut c) = (p.x, p.y, q.a, q.c);
             for i in 1..=8 {
@@ -982,8 +987,11 @@ pub fn thread(c: &Course, f: Family, from: V3, head: f64, lost: &mut Vec<String>
                 c.claim.dock.set(false);
             }
             if left < 15.0 && !c.pads.is_empty() && !matches!(c.k.ending, Ending::Trough | Ending::Freefall) {
-                for _ in 0..few_docks(c.pads.len()) {
-                    let p = c.pads[rng.below(c.pads.len())];
+                // Every place it could come out is tried: most are ruled out by
+                // the first step, for they lie too near or too far for the fall.
+                let i = rng.below(c.pads.len());
+                for j in 0..c.pads.len() {
+                    let p = c.pads[(i + j) % c.pads.len()];
                     if let Some(h) = c.into(q, p.0, p.1, p.2, (c.k.turn + c.half) * rng.range(1.08, 1.5)) {
                         done.push(c.eased(h));
                         break;
