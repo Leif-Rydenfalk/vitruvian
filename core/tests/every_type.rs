@@ -6,23 +6,41 @@ fn build(text: &str) -> vitruvian::model::Model {
 
 #[test]
 fn every_type_is_sound_and_meets_its_rules() {
-    let mut bad = Vec::new();
-    for e in catalogue::ENTRIES {
-        for (seed, floors, width) in [(1, 0, 0), (2, 1, 1), (3, 9999, 9999), (4, 0, 0)] {
-            let ask = format!("kind={};seed={seed};floors={floors};width={width}", e.id);
-            let m = build(&ask);
-            assert!(m.triangles() > 100, "{ask} is almost empty");
-            for (i, b) in m.bufs.iter().enumerate() {
-                assert_eq!(b.pos.len() / 3 * 4, b.nrm.len(), "{ask}, material {i}");
-                assert!(b.pos.iter().all(|v| v.is_finite() && v.abs() < 5000.0), "{ask}, material {i}");
-                // Every triangle belongs to exactly one element.
-                let owned: usize = m.elems.iter().flat_map(|e| &e.ranges).filter(|r| r.mat == i).map(|r| r.count).sum();
-                assert_eq!(owned, b.pos.len() / 3, "{ask}, material {i}");
-            }
-            for c in m.checks.iter().filter(|c| c.failed > 0) {
-                bad.push(format!("{ask} breaks {} at {}: {:?}", c.rule, c.worst, m.facts.iter().find(|f| f.0 == "Structure unsolved").map(|f| &f.1)));
-            }
+    // Every type in four sizes, on as many cores as there are. A panic in one
+    // of them fails the test when the threads are joined.
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let all: std::sync::Mutex<(Vec<String>, Vec<(u128, String)>)> = std::sync::Mutex::new((Vec::new(), Vec::new()));
+    let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
+    std::thread::scope(|s| {
+        for _ in 0..cores {
+            s.spawn(|| loop {
+                let Some(e) = catalogue::ENTRIES.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) else { break };
+                let mut bad = Vec::new();
+                for (seed, floors, width) in [(1, 0, 0), (2, 1, 1), (3, 9999, 9999), (4, 0, 0)] {
+                    let ask = format!("kind={};seed={seed};floors={floors};width={width}", e.id);
+                    let t = std::time::Instant::now();
+                    let m = build(&ask);
+                    all.lock().unwrap().1.push((t.elapsed().as_millis(), ask.clone()));
+                    assert!(m.triangles() > 100, "{ask} is almost empty");
+                    for (i, b) in m.bufs.iter().enumerate() {
+                        assert_eq!(b.pos.len() / 3 * 4, b.nrm.len(), "{ask}, material {i}");
+                        assert!(b.pos.iter().all(|v| v.is_finite() && v.abs() < 5000.0), "{ask}, material {i}");
+                        // Every triangle belongs to exactly one element.
+                        let owned: usize = m.elems.iter().flat_map(|e| &e.ranges).filter(|r| r.mat == i).map(|r| r.count).sum();
+                        assert_eq!(owned, b.pos.len() / 3, "{ask}, material {i}");
+                    }
+                    for c in m.checks.iter().filter(|c| c.failed > 0) {
+                        bad.push(format!("{ask} breaks {} at {}: {:?}", c.rule, c.worst, m.facts.iter().find(|f| f.0 == "Structure unsolved").map(|f| &f.1)));
+                    }
+                }
+                all.lock().unwrap().0.extend(bad);
+            });
         }
+    });
+    let (bad, mut slow) = all.into_inner().unwrap();
+    slow.sort_by(|a, b| b.cmp(a));
+    for t in slow.iter().take(24) {
+        println!("slow: {} s, {}", t.0 / 1000, t.1);
     }
     assert!(bad.is_empty(), "{} breaks:\n{}", bad.len(), bad.join("\n"));
 }
