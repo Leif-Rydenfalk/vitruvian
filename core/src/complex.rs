@@ -2557,11 +2557,17 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
         }
     }
     runs.extend((0..pl.holes.len()).map(|i| (i, i)));
+    // While there are fewer slides than halls every hall is gone through
+    // twice more, with other starts and other lines.
+    let once = runs.len();
+    for _ in 0..2 {
+        runs.extend((0..pl.holes.len()).map(|i| (i, i)));
+    }
     let mut out_on: Vec<usize> = Vec::new();
     let mut ended = vec![0usize; pl.holes.len()];
     let home_halls = set.get("hall.homes", if pl.holes.len() > 2 { rng.below(2) as f64 } else { 0.0 }) as usize;
     for (turn_of, (from_hall, i)) in runs.iter().map(|r| (r.0, r.1)).enumerate() {
-        if i > 0 && i + home_halls >= pl.holes.len() {
+        if i > 0 && i + home_halls >= pl.holes.len() || turn_of >= once && all.len() >= pl.holes.len() {
             continue;
         }
         let h = &pl.holes[from_hall];

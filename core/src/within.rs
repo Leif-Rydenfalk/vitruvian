@@ -1138,6 +1138,9 @@ fn space(near: Way, shrink: f64, must: Option<&str>, d: &Dials, rng: &mut Rng) -
             c.skin.wall.1 = washed(c.skin.wall, 0.5);
             c.skin.low.1 = washed(c.skin.low, 0.3);
             c.skin.floor.1 = washed(c.skin.floor, 0.2);
+            // Beams and columns are seen against the ceiling, and are washed
+            // like the walls.
+            c.skin.post.1 = washed(c.skin.post, 0.5);
         }
         if k.way == Way::Arena {
             c.skin.bright *= 0.7;
@@ -1831,6 +1834,25 @@ fn hang(m: &mut Model, paint: &mut Paints, me: usize, c: &mut Cell, d: &Dials, r
             }
             let z = c.top(p);
             let mut o = Lamp { at: p3(p.x, p.y, z - 0.1), power: a * b * 4.0, tint: s.lamp, sort: 0, out: p2(0.0, 0.0) };
+            // EN 12464-1 asks for light on the ceiling too. In a hall of
+            // slides flat lamps hang on wires and shine up as well as down.
+            let hang = 1.1;
+            if c.way == Way::Slides && sort < 3 && z - hang > max(c.floor(p), 0.0) + 4.5 {
+                let y = z - hang;
+                let (a, b) = if sort == 2 { (0.22, 0.22) } else { (a, b) };
+                for u in [-0.8, 0.8] {
+                    m.bar(Mat::DarkMetal, p3(p.x + u * a, p.y, y + 0.05), p3(p.x + u * a, p.y, c.top(p2(p.x + u * a, p.y))), 0.012, 0.012);
+                }
+                if sort == 2 {
+                    m.lathe(Mat::Lamp, p.x, p.y, &[(0.0, y - 0.05), (0.2, y - 0.04), (0.22, y), (0.2, y + 0.04), (0.0, y + 0.05)], 14, 0.0, TAU, 1);
+                } else {
+                    m.cube(Mat::Lamp, p.x - a, p.y - b, y - 0.04, p.x + a, p.y + b, y + 0.05);
+                }
+                o.at.z = y;
+                o.sort = 1;
+                lamps.push(o);
+                continue;
+            }
             match sort {
                 0 | 1 => {
                     let e = |x: f64, y: f64| {
