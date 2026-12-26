@@ -12,7 +12,6 @@
 //! rest. The tube, the depth of the truss and the tie under the floor follow
 //! from that, and where no tube will do, the arch grows deeper.
 
-use crate::flume;
 use crate::harbour::{self, beam_for, Pool};
 use crate::kit::*;
 use crate::math::*;
