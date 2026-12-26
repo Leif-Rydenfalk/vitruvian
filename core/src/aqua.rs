@@ -940,21 +940,21 @@ pub fn fill(site: &Site, wish: &Wish, rng: &mut Rng) -> Made {
     // metres and runs out over nine, so each bank is a straight strip of open
     // floor. Everything else is laid round them.
     let mut banks: Vec<(V2, V2, f64)> = Vec::new();
-    let n_bank = if wish.slides >= 0.0 { 1 + (wish.slides / 3.0) as usize } else { 2 + (area / 760.0) as usize }.min(14);
-    for _ in 0..n_bank {
+    let n_bank = if wish.slides >= 0.0 { 1 + (wish.slides / 3.0) as usize } else { 2 + (area / 480.0) as usize }.min(24);
+    for i in 0..n_bank {
         let mut best: Option<(f64, (V2, V2, f64))> = None;
-        for _ in 0..500 {
+        for _ in 0..2600 {
             let q = p2(rng.range(site.b[0], site.b[2]), rng.range(site.b[1], site.b[3]));
-            let (t, half, w) = (rng.range(0.0, TAU), rng.range(8.6, 14.0), rng.range(4.2, 6.6));
+            let (t, half, w) = (rng.range(0.0, TAU), rng.range(8.6, 13.0), rng.range(3.2, if i < 3 { 9.5 } else { 6.5 }));
             let on = |u: f64| p2(q.x + u * half * cos(t), q.y + u * half * sin(t));
             let clear = [-1.0, -0.5, 0.0, 0.5, 1.0].iter().all(|u| {
                 let p = on(*u);
-                inside(p) > shut + w && site.gates.iter().all(|g| dist2(g.0, p) > w + 3.0) && site.taken.iter().all(|k| dist2(k.0, p) > w + k.1)
-                    && banks.iter().all(|b| off(p, b.0, b.1) > w + b.2 + 1.0)
+                inside(p) > shut + w && site.gates.iter().all(|g| dist2(g.0, p) > w + 3.0) && site.taken.iter().all(|k| dist2(k.0, p) > w + k.1 - 0.4)
+                    && banks.iter().all(|b| off(p, b.0, b.1) > w + b.2 + 0.3)
             });
             if clear {
                 // Along the walls rather than across the middle, and wide.
-                let worth = half + 2.0 * w - 0.5 * max(inside(q) - shut - w, 0.0) + rng.range(0.0, 9.0);
+                let worth = half * 0.5 + 3.0 * w - 0.5 * max(inside(q) - shut - w, 0.0) + rng.range(0.0, 9.0);
                 if best.as_ref().map_or(true, |b| worth > b.0) {
                     best = Some((worth, (on(-1.0), on(1.0), w)));
                 }
