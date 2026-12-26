@@ -1149,7 +1149,7 @@ pub fn state(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
     m.seat(o.x, o.y, g.z, q);
     m.tint = 0;
     let s = g.skin;
-    cosy_floor(m, &a, &s, if narrow { 0 } else { sort });
+    cosy_floor(m, &a, &s, if narrow || sort == 4 && !round { 0 } else { sort });
     ceiling(m, &a, &s);
     panels(m, &a, &s, sort, rng);
     high_walls(m, &a, &s);

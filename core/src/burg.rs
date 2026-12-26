@@ -4466,10 +4466,11 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
                     }
                 }
                 opens.sort_by(|x, y| x.u.partial_cmp(&y.u).unwrap_or(std::cmp::Ordering::Equal));
-                let veil = m.veil;
-                m.veil = true;
+                let from = m.plan.len();
                 m.wall(Kind::Partition, wall, step(l.flat(u0, 0.0), out, 0.15), step(l.flat(u1, 0.0), out, 0.15), k.level, k.clear, 0.3, &opens);
-                m.veil = veil;
+                // It closes the room and carries nothing.
+                let new: Vec<PlanLine> = m.plan.drain(from..).filter(|q| q.kind == 0).map(|q| PlanLine { veil: true, ..q }).collect();
+                m.plan.extend(new);
             }
         }
     }
@@ -4558,12 +4559,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
         // One row of piers down the middle, or as many as the depth needs.
         // The floor spans the shorter way: along the row or between rows.
         let (long, depth) = (dist2(k.c[0], k.c[1]), dist2(k.c[0], k.c[3]));
-        let rows: Vec<f64> = if depth * max(k.aisle, 1.0 - k.aisle) > JOIST && long > JOIST {
-            let n = ceil(depth / JOIST);
-            (1..n as usize).map(|i| i as f64 / n).collect()
-        } else {
-            vec![k.aisle]
-        };
+        let rows = arcade_rows(k);
         let span = if rows.len() > 1 { depth / (rows.len() + 1) as f64 } else { depth * max(k.aisle, 1.0 - k.aisle) };
         m.check("castle.joist.span", min(long, span), JOIST, true);
         for at in rows {
@@ -4814,10 +4810,10 @@ fn mural_face(m: &mut Model, p: &Plan, k: &Cell, a: V2, b: V2, wall: Mat, dress:
         all.sort_by(|x, y| x.u.partial_cmp(&y.u).unwrap_or(std::cmp::Ordering::Equal));
         let d = way(a, b);
         let out = p2(d.y, -d.x);
-        let veil = m.veil;
-        m.veil = true;
+        let from = m.plan.len();
         m.wall(Kind::Partition, wall, step(a, out, 0.15), step(b, out, 0.15), k.level, k.clear + DECK, 0.3, &all);
-        m.veil = veil;
+        // The plan has this wall already, with the masonry that bears.
+        m.plan.truncate(from);
     }
     for u in at.iter() {
         let u = *u;
@@ -5258,6 +5254,20 @@ fn newel(m: &mut Model, p: &Plan, f: &Flight) {
     }
 }
 
+/// Where the rows of arches of a wide room stand, as shares of its depth.
+fn arcade_rows(k: &Cell) -> Vec<f64> {
+    if k.aisle < 0.01 || great(k) {
+        return Vec::new();
+    }
+    let (long, depth) = (dist2(k.c[0], k.c[1]), dist2(k.c[0], k.c[3]));
+    if depth * max(k.aisle, 1.0 - k.aisle) > JOIST && long > JOIST {
+        let n = ceil(depth / JOIST);
+        (1..n as usize).map(|i| i as f64 / n).collect()
+    } else {
+        vec![k.aisle]
+    }
+}
+
 /// The largest upright rectangle, in the axes of its first side, that fits
 /// a room.
 fn square(c: &[V2; 4]) -> Option<[f64; 4]> {
@@ -5402,7 +5412,7 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, 
     let tall = great(k);
     // A hall may stand a little askew and is dressed that much further in.
     let hall = !tall && (k.name == "great hall" || k.name == "long gallery");
-    if tall || worst < if hall { 0.16 } else { 0.08 } && !k.shaft && (!k.tall && k.aisle < 0.01 || k.name == "great hall" || k.name == "long gallery") && k.era < 5 && look != Look::Modern {
+    if tall || worst < if hall { 0.16 } else { 0.08 } && !k.shaft && (!k.tall || k.name == "great hall" || k.name == "long gallery") && k.era < 5 && look != Look::Modern {
         // The piers and windows of a tall room keep to the lines of its plan.
         let e = if tall { [REVEAL; 4] } else if worst > 0.08 { faces.map(|f| f + worst) } else { faces };
         let mut air = [false; 4];
@@ -5436,7 +5446,52 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, 
             m.frame = keep;
             return;
         }
-        let done = if tall { grand::dress(m, &g, rng) } else { grand::state(m, &g, rng) };
+        let rows = arcade_rows(k);
+        let done = if tall {
+            grand::dress(m, &g, rng)
+        } else if rows.is_empty() {
+            grand::state(m, &g, rng)
+        } else {
+            // Rows of arches part the room into aisles. The widest is the
+            // room that was asked for, and the others are walks beside it. An
+            // open side counts as one long door: nothing stands against it.
+            let depth = dist2(k.c[0], k.c[3]);
+            let mut lines = vec![g.r[1] - 0.3];
+            lines.extend(rows.iter().map(|t| t * depth));
+            lines.push(g.r[3] + 0.3);
+            let aisles: Vec<(f64, f64)> = lines.windows(2).map(|w| (w[0] + 0.3, w[1] - 0.3)).collect();
+            let mut main = 0;
+            for (j, q) in aisles.iter().enumerate() {
+                if q.1 - q.0 > aisles[main].1 - aisles[main].0 + 0.05 {
+                    main = j;
+                }
+            }
+            let mut dressed = false;
+            for (j, (y0, y1)) in aisles.iter().cloned().enumerate() {
+                let near = |y: f64| y > y0 - 1.0 && y < y1 + 1.0;
+                let mut doors: Vec<(V2, f64)> = g.doors.iter().filter(|d| near(d.0.y)).cloned().collect();
+                let mut air = g.air;
+                let (first, last) = (j == 0, j + 1 == aisles.len());
+                for (open, side, y) in [(!first, 0, y0), (!last, 2, y1)] {
+                    if open {
+                        air[side] = false;
+                        doors.push((p2((g.r[0] + g.r[2]) / 2.0, y), g.r[2] - g.r[0]));
+                    }
+                }
+                let mut part = grand::Great {
+                    name: if j == main || k.name == "great hall" { k.name } else { "long gallery" },
+                    r: [g.r[0], y0, g.r[2], y1], z: g.z, h: g.h, doors, air, skin: grand::skin(mood(&p.pick)),
+                    posts: g.posts.clone(), panes: g.panes.iter().filter(|q| near(q.0.y)).cloned().collect(),
+                };
+                let mut done = grand::state(m, &part, rng);
+                if !done && part.name != "long gallery" {
+                    part.name = "long gallery";
+                    done = grand::state(m, &part, rng);
+                }
+                dressed |= done;
+            }
+            dressed
+        };
         if done {
             m.frame = keep;
             return;
