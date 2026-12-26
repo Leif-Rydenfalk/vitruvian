@@ -248,7 +248,10 @@ fn portal(m: &mut Model, h: &Hall, w: &Way, s: Skin, f: f64, l: f64, v0: f64, v1
         return Gate { sort, f, o, d };
     }
     let (hw, up) = (min(l / 2.0 - 0.22, 1.2), min(t / 2.0 - 0.25, 1.5));
-    let line = opening(m, s, w.wall, w.face, c, half, &arch(hw, up, t / 2.0 - 0.04, 2.2), if sort == 1 { 2.6 } else { 1.6 }, if w.rock { 6 } else { 2 });
+    let line = opening(m, s, w.wall, w.face, c, half, &arch(hw, up, t / 2.0 - 0.04, 2.2), 0.0, if w.rock { 6 } else { 2 });
+    // Its sides and its vault go back behind the wall at the end; it has a floor of its own.
+    let deep = if sort == 1 { 3.6 } else { 2.4 };
+    for i in 0..line.len() - 1 { let (a, b) = (line[i], line[i + 1]); if max(a.y, b.y) < v0 + 0.06 { continue; } let k = 5; for j in 0..k { let (p, q) = (-deep * j as f64 / k as f64, -deep * (j + 1) as f64 / k as f64); m.quad(w.face, s(a.x, a.y, p), s(b.x, b.y, p), s(b.x, b.y, q), s(a.x, a.y, q)); } }
     moulding(m, w.trim, s, &line, c, 0.1, 0.06);
     for i in 0..line.len() - 1 { let q = |i: usize, g: f64, o: f64| { let v = line[i]; s(c.x + (v.x - c.x) * g, c.y + (v.y - c.y) * g, o) }; m.quad(w.glow, q(i, 0.985, -0.25), q(i + 1, 0.985, -0.25), q(i + 1, 0.955, -0.31), q(i, 0.955, -0.31)); }
     let o = s(c.x, v0 + 0.05, 0.0);
