@@ -109,6 +109,8 @@ jobs:
           timeout 1500 node scripts/shots.mjs http://localhost:4173/ part.txt out && cat out/log.txt
           # different requests, different pictures: the same one twice means a setting was lost on the way
           test -z "$(md5sum out/*.jpg | sort | uniq -w32 -d | tee /dev/stderr)"
+          # a picture of a room that is not there is taken from the street, and shows nothing
+          ! grep "no fact named" out/log.txt
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "shots-${{ matrix.part }}", path: out }

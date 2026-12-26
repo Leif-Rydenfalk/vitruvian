@@ -21,7 +21,7 @@ x34|kind=within&seed=1|0|0|0|fact:In the slideway
 x36|kind=within&seed=2|0|0|0|fact:In the slideway
 x37|kind=within&seed=6|0|0|0|fact:In the slideway
 x38|kind=within&seed=1|0|0|0|fact:In the exit stair
-x39|kind=within&seed=3|0|0|0|fact:In the sunken hall
+x39|kind=within&seed=3|0|0|0|fact:Place 5
 p01|kind=within&seed=1|0|0|0|fact:Park 1 from the highest tower
 q01|kind=within&seed=1|0|0|0|fact:Park 1 from the floor
 r01|kind=within&seed=1|0|0|0|fact:Park 1 by the water

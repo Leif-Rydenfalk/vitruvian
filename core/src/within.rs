@@ -1130,6 +1130,15 @@ fn space(near: Way, shrink: f64, must: Option<&str>, d: &Dials, rng: &mut Rng) -
             r = far;
         }
         c.skin = skin(k.looks[rng.below(k.looks.len())], d, rng);
+        if k.way == Way::Slides {
+            // EN 12464-1:2021 recommends that a ceiling gives back 0.7 to 0.9
+            // of its light, a wall 0.5 to 0.8 and a floor 0.2 to 0.6. Stone
+            // and concrete are washed with lime until they do, or nearly.
+            c.skin.top.1 = washed(c.skin.top, 0.7);
+            c.skin.wall.1 = washed(c.skin.wall, 0.5);
+            c.skin.low.1 = washed(c.skin.low, 0.3);
+            c.skin.floor.1 = washed(c.skin.floor, 0.2);
+        }
         if k.way == Way::Arena {
             c.skin.bright *= 0.7;
             c.dark = false;
@@ -3257,15 +3266,24 @@ impl Glow {
 
 /// How much of the light that falls on it a place gives back, from 0 to 1.
 fn pale(s: &Skin) -> f64 {
-    let of = |q: (Mat, C3)| {
-        let c = MATS[q.0 as usize].2;
-        let part = |k: u32| {
-            let v = (c >> k & 255) as f64 / 255.0;
-            v * v
-        };
-        (part(16) * q.1[0] + part(8) * q.1[1] + part(0) * q.1[2]) / 3.0
+    max((gives(s.floor) + gives(s.wall) + gives(s.top)) / 3.0, 0.02)
+}
+
+/// The same for one surface: its material under its paint.
+fn gives(q: (Mat, C3)) -> f64 {
+    let c = MATS.iter().find(|m| m.0 == q.0).map(|m| m.2).unwrap_or(0xcccccc);
+    let part = |k: u32| {
+        let v = (c >> k & 255) as f64 / 255.0;
+        v * v
     };
-    max((of(s.floor) + of(s.wall) + of(s.top)) / 3.0, 0.02)
+    (part(16) * q.1[0] + part(8) * q.1[1] + part(0) * q.1[2]) / 3.0
+}
+
+/// Its paint, made paler until the surface gives back so much. Never more
+/// than four times: past that a stone would no longer look like stone.
+fn washed(q: (Mat, C3), least: f64) -> C3 {
+    let k = limit(least / max(gives(q), 0.01), 1.0, 4.0);
+    [q.1[0] * k, q.1[1] * k, q.1[2] * k]
 }
 
 /// Lights every space, and writes to each corner of every triangle what
