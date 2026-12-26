@@ -16,3 +16,12 @@ const plan = ship({ seed: 7, trade: 'home' });   // { cells: [{ kind, grp, p, di
 - `fabric(parts)` works out how it is built: the thickness of every wall, the posts, and the way of every duct, pipe and cable.
 
 Test: `node deck/test.mjs` (add a number for more seeds of each form)
+
+## Ways, and what is not solved yet
+
+People reach every room they live and work in without walking through a reactor or a magazine; `test.mjs` measures this from the
+outlines. Two limits are known:
+
+- **Stores that fill gaps** (`hold`, `air`) may lie behind a reactor or a magazine: 26 of 7,439 rooms in 87 plans.
+- **Dropped parts.** What holds on to nothing is left out and listed by kind in `facts.lost`. The test allows only a loose crate there:
+  a mount is set only where the hull carries it, and is moved if it would cut a prong off. A ship too narrow for a mount goes without.
