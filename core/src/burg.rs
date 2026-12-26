@@ -5496,7 +5496,7 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, 
                     }
                 }
                 let mut part = grand::Great {
-                    name: if j == main || k.name == "great hall" { k.name } else { "long gallery" },
+                    name: if j == main || ["great hall", "library", "study"].contains(&k.name) { k.name } else { "long gallery" },
                     r: [g.r[0], y0, g.r[2], y1], z: g.z, h: g.h, doors, air, skin: grand::skin(mood(&p.pick)),
                     posts: g.posts.clone(), panes: g.panes.iter().filter(|q| near(q.0.y)).cloned().collect(),
                 };

@@ -1102,7 +1102,7 @@ pub fn state(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
     // A long hall may be too narrow for a circle of seats, and is dressed all
     // the same.
     let narrow = min(rw, rd) < 4.3;
-    if min(rw, rd) < if sort >= 4 { 2.7 } else { 4.3 } || g.h < 2.7 {
+    if min(rw, rd) < [3.5, 3.3, 3.3, 4.3, 2.7, 2.7][sort] || g.h < 2.7 {
         return false;
     }
     // The quiet wall: no doors in it, no windows, and rather a short one.
@@ -1132,7 +1132,7 @@ pub fn state(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
     // Without a quiet wall there is no hearth. A hall is furnished all the
     // same; the other rooms are built round theirs.
     let quiet = best.0 <= 19.0;
-    if !quiet && sort < 4 {
+    if !quiet && sort > 0 && sort < 4 {
         return false;
     }
     let q = ((best.1 + 3) % 4) as u8;
@@ -1157,8 +1157,10 @@ pub fn state(m: &mut Model, g: &Great, rng: &mut Rng) -> bool {
     let c = a.w / 2.0;
     match sort {
         0 => {
-            hearth(m, &a, &s, &end, c, false, rng);
-            reading(m, &a, rng);
+            if quiet {
+                hearth(m, &a, &s, &end, c, false, rng);
+            }
+            reading(m, &a, quiet, rng);
         }
         1 => {
             hearth(m, &a, &s, &end, c, false, rng);
@@ -1783,16 +1785,28 @@ fn hearth(m: &mut Model, a: &Axes, s: &Skin, l: &Line, u: f64, cook: bool, rng: 
     }
 }
 
-fn reading(m: &mut Model, a: &Axes, rng: &mut Rng) {
+fn reading(m: &mut Model, a: &Axes, fire: bool, rng: &mut Rng) {
     let f = feel(Look::Medieval);
     let c = a.w / 2.0;
     // Two chairs by the fire, and the long table behind them.
-    for t in [-1.0, 1.0] {
-        big_chair(m, a.l - 2.1, c + t * 1.0, 0.03);
+    if fire {
+        for t in [-1.0, 1.0] {
+            big_chair(m, a.l - 2.1, c + t * 1.0, 0.03);
+        }
     }
     let long = min(a.l * 0.42, 3.2);
-    if a.l > 5.4 {
-        let x = max(1.1, a.l * 0.4 - long / 2.0);
+    // One table in a small room, and a row of them down a long one.
+    let far = a.l - if fire { 3.0 } else { 1.1 };
+    let count = max(1.0, ((far - 1.1 + 1.6) / (long + 1.6)).floor()) as usize;
+    for i in 0..count {
+        if a.l <= 5.4 {
+            break;
+        }
+        let x = if count == 1 { max(1.1, a.l * 0.4 - long / 2.0) } else { 1.1 + (far - 1.1 - long) * i as f64 / (count - 1) as f64 };
+        let taken = |p: &V2| p.x > x - 0.5 && p.x < x + long + 0.5 && max(p.y - c, c - p.y) < 1.5;
+        if a.posts.iter().any(taken) {
+            continue;
+        }
         m.el(Kind::Furniture, "reading table");
         m.cube(Mat::DarkTimber, x, c - 0.5, 0.72, x + long, c + 0.5, 0.8);
         m.cube(Mat::Leather, x + 0.1, c - 0.4, 0.8, x + long - 0.1, c + 0.4, 0.806);
