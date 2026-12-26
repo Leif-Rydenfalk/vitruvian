@@ -1379,6 +1379,23 @@ fn plan(size: f64, floors: usize, d: &Dials, rng: &mut Rng) -> Plan {
         levels.push(Level { z, h, out, paths: Vec::new(), bridges: Vec::new(), sites: Vec::new(), turn: 0.0, long: 1.0, ways: Vec::new() });
         z += h;
     }
+    // The shaft that goes through all levels of a tower is as wide as slides
+    // need to turn in: where it is not, every level is made wider.
+    if count > 12 && !d.asked("level.area") && !d.asked("site.wide") && !d.asked("site.deep") {
+        let mut shaft: f64 = 1.0;
+        let far = ceil(base.size * 1.7) as i32;
+        for i in -far..=far {
+            for j in -far..=far {
+                let p = p2(i as f64 * 2.0, j as f64 * 2.0);
+                shaft = max(shaft, levels.iter().fold(1.0e9, |v: f64, l| min(v, l.out.inside(p))));
+            }
+        }
+        let k = limit(24.0 / shaft, 1.0, 1.35);
+        for l in levels.iter_mut() {
+            l.out.size *= k;
+        }
+        base.size *= k;
+    }
     let mut half = 10.0;
     for i in 0..160 {
         let p = p2((i % 2) as f64, 0.0);
@@ -1431,8 +1448,8 @@ fn halls(pl: &mut Plan, d: &Dials, rng: &mut Rng) {
     let set_steps = if d.asked("hall.step") { [step_in; 5] } else { [0.0, 0.0, 0.5, 0.8, 1.2] };
     // Or it leaves the middle and half of the width, so that a second hall
     // beside it is wide enough for slides as well.
-    let twin = want > 1 && most > 26.0 && rng.chance(0.45);
-    let great = min(d.get("hall.wide", min(25.0, if twin { 0.5 } else { 0.74 } * most)), 0.8 * most);
+    let twin = !tower && want > 1 && most > 26.0 && rng.chance(0.45);
+    let great = min(d.get("hall.wide", min(25.0, if tower { 0.8 } else if twin { 0.5 } else { 0.74 } * most)), 0.8 * most);
     for go in 0..160 {
         if pl.holes.len() >= want {
             break;
@@ -2658,6 +2675,12 @@ pub fn build(m: &mut Model, size: f64, floors: usize, set: &Dials, rng: &mut Rng
         // from the lowest start up, as a short slide needs less room to turn
         // in than one that falls the whole height of a narrow hall.
         from.sort_by(|a, b| if turn_of >= once { a.0.cmp(&b.0) } else { b.0.cmp(&a.0) });
+        // In a tower the first are those that fall about as far as the hall
+        // is wide, and the great drops come after them.
+        if turn_of < once && pl.levels.len() > 12 {
+            let off = |q: &(usize, V2, f64)| abs(pl.levels[q.0].z - base - 1.8 * deep);
+            from.sort_by(|a, b| off(a).partial_cmp(&off(b)).unwrap());
+        }
         let mut masts = flume::Masts::new();
         masts.reach = 6.0;
         masts.slab = pl.holes[i].b > 0;
