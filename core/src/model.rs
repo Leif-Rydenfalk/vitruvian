@@ -29,10 +29,30 @@ pub enum Mat {
     Velvet,
     /// A knotted carpet, its field full of flowers and medallions.
     Carpet,
+    /// Gel-coated glass fibre, in the colours that water slides are made in.
+    Aqua,
+    Lagoon,
+    Citrus,
+    Coral,
+    Violet,
+    Lime,
+    ShellWhite,
+    /// Non-slip deck tiling round water, and the blue tiling of a pool tank.
+    WetDeck,
+    PoolTile,
+    /// Water in a pool or a slide: one sees the tiles through it.
+    Pool,
+    /// Dry beach sand, and the skin of the people who lie on it.
+    Sand,
+    SkinFair,
+    SkinTan,
+    SkinDark,
+    // Keep existing material indices stable for the viewer.
+    CharcoalVelvet, Boucle, BlackLeather, Olive, WoolRed, WoolNavy, WoolCream, Jute, Walnut, BlackMarble, RedClay, Baize, VioletLight, BlueLight, RoughStone, PlantLeaf, BottleGreen, Amber, TintedGlass, Headlight, Taillight, BottlePaint, SandPaint, WinePaint, WovenCarpet, Dusk, Horizon, Daylight, Slick,
 }
 
 /// Name and base colour (sRGB). A renderer may ignore the colour.
-pub const MATS: [(Mat, &str, u32); 68] = [
+pub const MATS: [(Mat, &str, u32); 111] = [
     (Mat::Stone, "stone", 0x9d968a), (Mat::Limestone, "limestone", 0xd3c7ab), (Mat::Marble, "marble", 0xe6e2d8),
     (Mat::Brick, "brick", 0x9a4f38), (Mat::Plaster, "plaster", 0xe4d8c0), (Mat::Concrete, "concrete", 0xa9a8a3),
     (Mat::Timber, "timber", 0xa9794a), (Mat::DarkTimber, "dark timber", 0x4a3526), (Mat::Thatch, "thatch", 0xa48a57),
@@ -56,7 +76,45 @@ pub const MATS: [(Mat, &str, u32); 68] = [
     (Mat::Mosaic, "mosaic", 0xc9bca2), (Mat::SignBlue, "sign", 0x1c4f9c), (Mat::Glazing, "coated glass", 0x9db9c6),
     (Mat::Titanium, "titanium", 0xc3c5c4),
     (Mat::Lava, "lava", 0xff4a12), (Mat::WetStone, "wet stone", 0x3d4044), (Mat::Moss, "moss", 0x4c5c33),
-    (Mat::Stained, "stained glass", 0x3a4e9c), (Mat::Velvet, "velvet", 0x6e1820), (Mat::Carpet, "carpet", 0x7c241d),
+    (Mat::Stained, "stained glass", 0x3a4e9c),
+    (Mat::Velvet, "velvet", 0x6e1820), (Mat::Carpet, "carpet", 0x7c241d),
+    (Mat::Aqua, "aqua fibreglass", 0x1aa6c4), (Mat::Lagoon, "lagoon fibreglass", 0x1c62b4),
+    (Mat::Citrus, "citrus fibreglass", 0xf0bb1c), (Mat::Coral, "coral fibreglass", 0xe6512c),
+    (Mat::Violet, "violet fibreglass", 0x7a4bab), (Mat::Lime, "lime fibreglass", 0x6cbd40),
+    (Mat::ShellWhite, "white fibreglass", 0xedf1f2),
+    (Mat::WetDeck, "wet deck", 0xc3b8a6), (Mat::PoolTile, "pool tile", 0x2f90b5),
+    (Mat::Pool, "pool water", 0x18a7c4),
+    (Mat::Sand, "sand", 0xdcc08c), (Mat::SkinFair, "fair skin", 0xd9a07c),
+    (Mat::SkinTan, "tan skin", 0xb0744c), (Mat::SkinDark, "dark skin", 0x6b4129),
+    (Mat::CharcoalVelvet, "charcoal velvet", 0x353130),
+    (Mat::Boucle, "cream boucle", 0xd8cdb9),
+    (Mat::BlackLeather, "black leather", 0x211d1b),
+    (Mat::Olive, "olive cloth", 0x565240),
+    (Mat::WoolRed, "red wool", 0x7d2a20),
+    (Mat::WoolNavy, "navy wool", 0x222c44),
+    (Mat::WoolCream, "cream wool", 0xcab48f),
+    (Mat::Jute, "jute", 0xa98a5c),
+    (Mat::Walnut, "walnut", 0x64432c),
+    (Mat::BlackMarble, "black marble", 0x1a1b1d),
+    (Mat::RedClay, "red clay", 0xa04f38),
+    (Mat::Baize, "baize", 0x1f5a3c),
+    (Mat::VioletLight, "violet light", 0x7a45ff),
+    (Mat::BlueLight, "blue light", 0x4aa6ff),
+    (Mat::RoughStone, "rough stone", 0x77736b),
+    (Mat::PlantLeaf, "plant leaf", 0x3c5a2c),
+    (Mat::BottleGreen, "green bottle", 0x1f3a26),
+    (Mat::Amber, "amber glass", 0x9a5418),
+    (Mat::TintedGlass, "tinted window", 0x14181b),
+    (Mat::Headlight, "headlight", 0xf2f4f2),
+    (Mat::Taillight, "tail light", 0x8f1410),
+    (Mat::BottlePaint, "green car paint", 0x1f3a31),
+    (Mat::SandPaint, "sand car paint", 0x9a9a7c),
+    (Mat::WinePaint, "wine car paint", 0x4a1018),
+    (Mat::WovenCarpet, "woven carpet", 0xb39a78),
+    (Mat::Dusk, "dusk light", 0x8d86a4),
+    (Mat::Horizon, "horizon light", 0xe0824a),
+    (Mat::Daylight, "day light", 0xcfe2f7),
+    (Mat::Slick, "wet fibreglass", 0xf1f4f4),
 ];
 
 pub fn mat_name(m: Mat) -> &'static str {
@@ -66,7 +124,7 @@ pub fn mat_name(m: Mat) -> &'static str {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Kind {
     Wall, Slab, Column, Beam, Roof, Stair, Elevator, Door, Window, Railing, Vault, Ornament,
-    Terrain, Road, Tree, Furniture, Footing, Partition, CurtainWall, Bridge,
+    Terrain, Road, Tree, Furniture, Footing, Partition, CurtainWall, Bridge, Duct,
 }
 
 /// Name and IFC 4 class.
@@ -92,6 +150,7 @@ pub fn kind_info(k: Kind) -> (&'static str, &'static str) {
         Kind::Partition => ("partition", "IFCWALL"),
         Kind::CurtainWall => ("curtain wall", "IFCCURTAINWALL"),
         Kind::Bridge => ("bridge", "IFCBUILDINGELEMENTPROXY"),
+        Kind::Duct => ("air duct", "IFCDUCTSEGMENT"),
     }
 }
 
@@ -122,6 +181,8 @@ pub struct Space {
     pub level: f64,
     /// Corners in the model's coordinates.
     pub corners: [V2; 4],
+    /// The floor itself in convex pieces, where four corners cannot say it.
+    pub parts: Vec<Vec<V2>>,
     pub area: f64,
     pub height: f64,
     pub glazing: f64,
@@ -248,12 +309,19 @@ pub struct Model {
     pub title: String,
     /// What the building is used for.
     pub occ: Occ,
+    /// A place under the open sky with a fence round it and no roof over it.
+    pub open_air: bool,
+    /// The way to a stair was measured over the floor itself.
+    pub paced: bool,
     /// How far it is measured against the codes of a new building.
     pub stage: Stage,
     /// Heat let through the shell, in W/m2K: wall, glass, roof, floor.
     /// Zero where the services module has not worked it out.
     pub shell_u: [f64; 4],
     pub bufs: Vec<Buf>,
+    /// The light on each corner of each triangle, by material, where the
+    /// model works out its own light: the root of a quarter of it.
+    pub lit: Vec<Vec<u8>>,
     pub elems: Vec<Elem>,
     pub spaces: Vec<Space>,
     pub doors: Vec<DoorLink>,
@@ -329,7 +397,7 @@ impl Model {
             marks.push(0);
         }
         Model {
-            stout: Vec::new(), stouter: Vec::new(), props: Vec::new(), propped: Vec::new(), bare: false, cast: false, firm: Vec::new(), voids: Vec::new(), thick: Vec::new(), thicker: Vec::new(), plain: false, title: String::new(), occ: Occ::None, stage: Stage::New, shell_u: [0.0; 4], bufs, elems: Vec::new(), spaces: Vec::new(), doors: Vec::new(),
+            stout: Vec::new(), stouter: Vec::new(), props: Vec::new(), propped: Vec::new(), bare: false, cast: false, firm: Vec::new(), voids: Vec::new(), thick: Vec::new(), thicker: Vec::new(), plain: false, title: String::new(), occ: Occ::None, open_air: false, paced: false, stage: Stage::New, shell_u: [0.0; 4], bufs, lit: Vec::new(), elems: Vec::new(), spaces: Vec::new(), doors: Vec::new(),
             storeys: Vec::new(), checks: Vec::new(), asked: Vec::new(), merged: Vec::new(), top: 0.0, plan: Vec::new(), bones: Vec::new(), veil: false, facts: Vec::new(),
             frame: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 },
             storey: 0, tint: 0, lod: 0, leaves: 0, sash: Mat::Timber, lining: None, cut: 1.0e9, axis: Vec::new(), base: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 }, deck: None, spots: Vec::new(), focus: None, walks: Vec::new(), lot: None, marks,
@@ -470,6 +538,19 @@ impl Model {
         }
     }
 
+    /// Every corner that was drawn, but for one material.
+    pub fn corners(&self, but: Mat) -> Vec<V3> {
+        let mut v = Vec::new();
+        for (i, b) in self.bufs.iter().enumerate() {
+            if i == but as usize {
+                continue;
+            }
+            for p in b.pos.chunks(3) {
+                v.push(p3(p[0] as f64, p[1] as f64, p[2] as f64));
+            }
+        }
+        v
+    }
     pub fn triangles(&self) -> usize {
         let mut n = 0;
         for b in self.bufs.iter() {
@@ -723,6 +804,17 @@ impl Model {
         if rows < 2 {
             return;
         }
+        // A closed ring ends where it began. One that was given without its
+        // last point is closed here, or a slit would be left open in it.
+        if closed && g[0].len() > 2 && g.iter().any(|w| len(sub(w[0], w[w.len() - 1])) > 1e-6) {
+            let mut whole = g.clone();
+            for w in whole.iter_mut() {
+                let first = w[0];
+                w.push(first);
+            }
+            self.grid(m, &whole, true, mode);
+            return;
+        }
         let cols = g[0].len();
         let zero = p3(0.0, 0.0, 0.0);
         let mut whole: Vec<Vec<V3>> = Vec::new();
@@ -903,7 +995,7 @@ impl Model {
         let area = if self.axis.is_empty() { (x1 - x0) * (y1 - y0) } else { area };
         let level = self.floor();
         self.spaces.push(Space {
-            name: name.to_string(), storey: self.storey, level, corners: c, area,
+            name: name.to_string(), storey: self.storey, level, corners: c, parts: Vec::new(), area,
             height, glazing: 0.0, habitable, load, exit: false,
         });
         self.spaces.len() - 1

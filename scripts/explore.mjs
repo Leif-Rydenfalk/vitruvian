@@ -9,10 +9,11 @@ const KIND = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 const home = [`127.0.0.1:${port}`, `localhost:${port}`]
 http.createServer((q, a) => {
   if (!home.includes(q.headers.host)) return a.writeHead(403).end()
-  const at = decodeURIComponent(new URL(q.url, 'http://x').pathname)
+  let at
+  try { at = decodeURIComponent(new URL(q.url, 'http://x').pathname) } catch { return a.writeHead(400).end() }
   if (q.method === 'POST' && at === '/notes') {
     // Only the page itself may write.
-    if (q.headers.origin && !home.includes(q.headers.origin.replace('http://', ''))) return a.writeHead(403).end()
+    if (!home.includes((q.headers.origin ?? '').replace('http://', ''))) return a.writeHead(403).end()
     let text = ''
     q.on('data', d => (text += d).length > 20000 && q.destroy())
     q.on('end', () => {

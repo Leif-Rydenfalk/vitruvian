@@ -55,7 +55,7 @@ const kindFor = id =>
   : entries.find(e => e.id === id)?.group === 'Towers' ? 'tower'
   : 'house'
 
-const BLANK = { style: '', seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: '', build: '', climate: '', axis: '', rooms: '', moves: '', parts: '', rules: '', mood: '', land: '' }
+const BLANK = { style: '', seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: '', build: '', climate: '', axis: '', rooms: '', moves: '', parts: '', rules: '', set: '', mood: '', land: '' }
 const fromLink = link => ({
   kind: entries.some(e => e.id === link.kind) ? link.kind : HERO.kind,
   style: styles.includes(link.style) ? link.style : '',
@@ -73,6 +73,7 @@ const fromLink = link => ({
   parts: link.parts ?? '',
   land: link.land ?? '',
   rules: link.rules ?? '',
+  set: link.set ?? '',
   // red-moon, moonlight, mist, storm, dusk or day: how it is shown, not what is built
   mood: link.mood ?? '',
 })
@@ -94,6 +95,7 @@ const like = id => catalogue.examples.find(e => e[0] === id)
 const request = () => Object.fromEntries(Object.entries(spec).filter(([k, v]) => {
   if (!v || k === 'mood') return false
   if (k === 'style') return styled(entry)
+  if (k === 'set') return Boolean(entry.dials)
   if (k === 'parts') return ['Composed', 'Grown'].includes(entry.group)
   if (k === 'floors' || k === 'width') return entry[k][0]
   if (k === 'beds' || k === 'baths') return planned(entry)

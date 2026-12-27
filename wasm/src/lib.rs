@@ -70,6 +70,12 @@ pub extern "C" fn positions(mat: usize) -> *const f32 {
 pub extern "C" fn normals(mat: usize) -> *const i8 {
     MODEL.with(|m| m.borrow().bufs[mat].nrm.as_ptr())
 }
+/// The light on each vertex, three bytes each, or nothing where the model
+/// leaves the light to the viewer.
+#[no_mangle]
+pub extern "C" fn lights(mat: usize) -> *const u8 {
+    MODEL.with(|m| m.borrow().lit.get(mat).map(|l| l.as_ptr()).unwrap_or(std::ptr::null()))
+}
 /// 0 OBJ, 1 IFC, 2 the plan of a storey, 3 MTL, 4 DXF, 5 STL, 6 USD, 7 gbXML,
 /// 8 CityJSON, 9 rooms, 10 quantities, 11 the report, 12 a day of living.
 #[no_mangle]

@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { N8AOPass } from 'n8ao'
 import { makeMaterials } from './materials.js'
 import { heavens, night, sky, MOODS, SUN } from './sky.js'
@@ -10,6 +11,18 @@ import { lawn } from './lawn.js'
 import { People } from './people.js'
 
 const TERRAIN = new Set(['terrain', 'road'])
+const GRADE = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+    void main() {
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = clamp(mix(vec3(l), c, 1.32), 0.0, 1.0);
+      c = mix(c, c * c * (3.0 - 2.0 * c), 0.35);
+      gl_FragColor = vec4(c, 1.0);
+    }`,
+}
 const OUTSIDE = 0.62
 // Under a roof the eye opens up, and the lamps, candles and lit windows that
 // the model carries become the light there is.
@@ -124,6 +137,9 @@ export class Stage {
     this.shade.setQualityMode('Medium')
     this.composer.addPass(this.shade)
     this.composer.addPass(new OutputPass())
+    this.grade = new ShaderPass(GRADE)
+    this.grade.enabled = false
+    this.composer.addPass(this.grade)
     this.cut = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e6)
     this.edge = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xd8412f, depthTest: false, transparent: true, opacity: 0.42, side: THREE.DoubleSide }))
     this.edge.rotation.x = -Math.PI / 2
@@ -248,6 +264,20 @@ export class Stage {
 
   /** Sets the exposure and the indoor lights from how enclosed the view is. */
   ownLight() {
+    // A place that lights itself needs neither sun nor sky: only a little of
+    // what stands around, so that wet floors and metal have something to show.
+    this.sun.visible = !this.within
+    this.scene.environmentIntensity = this.within ? 0.16 : 1
+    if (this.within) {
+      for (const l of this.glow) l.visible = false
+      this.renderer.toneMappingExposure = 1.05
+      this.lantern.intensity = 0
+      this.fill.intensity = 0
+      this.grade.enabled = true
+      this.scene.background = new THREE.Color(0x05070a)
+      return
+    }
+    if (this.air) this.scene.background = this.air
     const k = Math.max(0, Math.min(1, this.insideness))
     const lift = this.air?.userData?.lift ?? 1
     this.renderer.toneMappingExposure = (OUTSIDE + (INSIDE - OUTSIDE) * k) * lift
@@ -257,6 +287,22 @@ export class Stage {
     if (!this.indoors) this.scene.environmentIntensity = 1 - 0.8 * k
     for (const l of this.glow) (l.visible = k > 0.02 && l.userData.power > 0), (l.intensity = (l.userData.power ?? 0) * k)
     if (this.fillColour) this.fill.color.copy(this.fillColour)
+    this.fill.groundColor.setHex(0x2a1f18)
+    // Under a roof of glass and white skin the whole sky gives light, and
+    // the floor and the water throw it back up.
+    const day = (this.dir?.y ?? 1) > 0.2 && !(this.mood && MOODS[this.mood]) ? +(this.model?.facts.find(f => f[0] === 'Daylight')?.[1] ?? 0) : 0
+    // A bright hall is also a colourful one: the film curve takes colour out
+    // of what is bright, and this puts it back.
+    this.grade.enabled = day > 0
+    if (day) {
+      this.scene.environmentIntensity = 1
+      for (const l of this.glow) l.visible = false
+      this.renderer.toneMappingExposure = OUTSIDE * (1 + 0.12 * day * k) * lift
+      this.lantern.intensity = 0
+      this.fill.color.setHex(0xf4f8ff)
+      this.fill.groundColor.setHex(0x9a9484)
+      this.fill.intensity = 1.15 * day * k
+    }
   }
 
   /** The picture changed, so the photograph has to start again. */
@@ -273,7 +319,7 @@ export class Stage {
   /** Once the view rests, the path tracer takes the picture. */
   async photograph(now) {
     if (this.shooting) return this.photo?.step()
-    if (!this.photoOn || this.dirty || !this.model || this.people || this.ghost || this.cutting || !this.settled || now - this.still < rest) return
+    if (!this.photoOn || this.within || this.dirty || !this.model || this.people || this.ghost || this.cutting || !this.settled || now - this.still < rest) return
     if (this.photo === null) return
     this.shooting = true
     const at = this.still
@@ -333,6 +379,7 @@ export class Stage {
     }
     this.meshes = []
     this.model = model
+    this.within = model.meshes.some(m => m?.lit)
     this.kindOf = model.elements.map(e => model.names[e[0]][0])
     // Ranges by material, to find the element under the pointer.
     this.ranges = model.meshes.map(() => [])
@@ -350,9 +397,10 @@ export class Stage {
       g.setAttribute('uv', new THREE.BufferAttribute(data.uv, 2))
       g.setAttribute('tangent', new THREE.BufferAttribute(data.tangent, 4))
       g.setAttribute('color', new THREE.BufferAttribute(data.color, 3))
+      if (data.lit) g.setAttribute('lit', new THREE.BufferAttribute(data.lit, 3, true))
       const mesh = new THREE.Mesh(g, this.materials[i])
       const name = this.materials[i].name
-      mesh.castShadow = name !== 'glass' && name !== 'water'
+      mesh.castShadow = name !== 'glass' && name !== 'water' && name !== 'pool water'
       mesh.receiveShadow = name !== 'glass'
       mesh.renderOrder = name === 'glass' ? 2 : 0
       mesh.userData.material = i
@@ -374,7 +422,7 @@ export class Stage {
     this.mid = box.getCenter(new THREE.Vector3())
     const fact = name => model.facts.find(f => f[0] === name)?.[1]
     this.setting = fact('Setting') ?? 'Earth'
-    this.sea = fact('Foot') === 'On the open sea' || /^(Island|Rock split)/.test(fact('Rock') ?? '')
+    this.sea = fact('Foot') === 'On the open sea' || fact('Open water') === 'yes' || /^(Island|Rock split)/.test(fact('Rock') ?? '')
     this.indoors = !!fact('View')
     // One designed object, however wide, is framed whole.
     this.designed = !!fact('Design number')
@@ -382,6 +430,8 @@ export class Stage {
     // The model may ask to be seen in a mood; a link overrules it.
     const want = this.asked ?? fact('Mood')
     this.mood = MOODS[want] ? want : null
+    // A model may also ask for an hour of the day, until somebody sets one.
+    if (this.time === (this.hour ?? 10)) this.time = this.hour = +(fact('Hour') ?? 10)
     this.beyond()
     // Air between here and the horizon, and the mist of a dark night.
     this.weather()
@@ -559,6 +609,16 @@ export class Stage {
       this.mist = null
     }
     const k = this.mood && MOODS[this.mood]
+    const haze = +(this.model?.facts.find(f => f[0] === 'Haze')?.[1] ?? 0)
+    if (this.within) {
+      this.scene.fog = new THREE.FogExp2(0x9fb0b4, 0.0035)
+      return
+    }
+    if (!k && haze) {
+      // Air between the city and the far hills, as the model asks.
+      this.scene.fog = new THREE.FogExp2(new THREE.Color().setRGB(0.5, 0.6, 0.66), haze)
+      return
+    }
     if (!k || !this.all) {
       this.scene.fog = this.setting === 'Earth' && this.model?.focus && this.all && this.all.max.x - this.all.min.x > 2000 ? new THREE.FogExp2(new THREE.Color().setRGB(0.5, 0.6, 0.66), this.all.max.x - this.all.min.x > 3700 ? 0.8 / (this.all.max.x - this.all.min.x) : 0.00042) : null
       return
@@ -690,7 +750,7 @@ export class Stage {
     if (this.solidOf !== this.meshes[0]) {
       this.solidOf = this.meshes[0]
       for (const m of this.meshes) m.updateWorldMatrix(true, false)
-      this.solid = new Ground(this.meshes, n => ['leaf', 'grass', 'blossom', 'water', 'door', 'curtain', 'crop'].includes(n))
+      this.solid = new Ground(this.meshes, n => ['leaf', 'grass', 'blossom', 'water', 'pool water', 'door', 'curtain', 'crop'].includes(n))
     }
   }
 

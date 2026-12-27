@@ -13,6 +13,8 @@ use crate::asks;
 use crate::crag;
 use crate::quarter;
 use crate::dread;
+use crate::cave;
+use crate::dream;
 use crate::newcast;
 use crate::fuse;
 use crate::hall;
@@ -35,6 +37,7 @@ use crate::estate;
 use crate::keep;
 use crate::living;
 use crate::site;
+use crate::slides;
 use crate::space;
 use crate::moves;
 use crate::tower;
@@ -67,6 +70,11 @@ entries! {
     "grown" "Growing building" "Grown" "One building that turns from villa to bridge, tower, castle or palace" NO, ("Width", 90, 110, 100), "";
     "grown-steps" "Staircase of storeys" "Grown" "One storey at one end and ten at the other, wider and wider" NO, ("Width", 90, 110, 100), "";
     "grown-palace" "Great palace" "Grown" "Up to thirty bays with two storey halls" NO, ("Width", 90, 110, 100), "";
+    "water-baths" "Town baths" "Water" "An indoor pool for a town: lanes, a toddler pool, two flumes, changing rooms, a cafe" NO, ("Size, percent", 80, 150, 100), "";
+    "water-slide" "Water slide tower" "Water" "One tower, its flumes, their pools and the way back to the stair" ("Platforms", 3, 9, 5), ("Size, percent", 60, 160, 100), "";
+    "water-park" "Water park" "Water" "Towers, flumes, wave pool, river, pools, changing rooms, car park" NO, ("Size, percent", 70, 170, 100), "";
+    "water-hall" "Indoor water park" "Water" "The whole park under one long-span roof, walked from the door to the deck" NO, ("Size, percent", 70, 170, 100), "";
+    "water-park-wild" "Water park, scaled up" "Water" "The same rules at ten times the size: a tall tower, many flumes, a park for ten thousand" NO, ("Size, percent", 110, 240, 170), "";
     "estate" "Villa estate" "Houses" "House, guest houses, pool, gardens and gates" ("Storeys", 1, 3, 2), ("Plot, m", 60, 140, 84), "invented";
     "farmhouse" "Farmhouse" "Houses" "Any style" ("Storeys", 1, 3, 2), ("Width", 9, 24, 14), "invented";
     "student-house" "Luxury student residence" "Houses" "Any style" ("Storeys", 2, 5, 4), ("Width", 14, 26, 19), "invented";
@@ -167,6 +175,7 @@ entries! {
     "interior-chapel" "Chapel" "Interiors" "Light and structure" ("Storeys high", 1, 20, 3), ("Width, m", 8, 80, 18), "";
     "interior-garden" "Winter garden" "Interiors" "Planting under glass" ("Storeys high", 1, 20, 4), ("Width, m", 8, 80, 50), "";
     "interior-metro" "Metro station" "Interiors" "Platforms under ground" ("Storeys high", 1, 20, 2), ("Width, m", 8, 80, 20), "";
+    "interior-cave" "Cave lounge" "Interiors" "Rock, one great mouth and a view" ("Height, steps", 1, 6, 2), ("Width, m", 10, 30, 16), "";
     "interior-living" "Living space" "Interiors" "Lofts and lounges" ("Storeys high", 1, 20, 2), ("Width, m", 8, 80, 11), "";
     "room" "Furnished room" "Interiors" "One room, furnished by rule" NO, ("Width, m", 3, 20, 7), "";
     "village" "English village" "Settlements" "England" ("Dwellings", 8, 70, 38), NO, "";
@@ -184,6 +193,7 @@ entries! {
     "dark-cathedral" "Dark cathedral" "Castles and palaces" "Designed by the engine, after the Gothic north" ("Nave bays", 4, 14, 8), ("Width, m", 26, 70, 40), "";
     "dark-citadel" "Dark citadel" "Castles and palaces" "A city-castle of spires on a cliff" ("Palace storeys", 3, 7, 5), ("Rock, m", 180, 560, 340), "";
     "new-castle" "Modern castle" "Castles and palaces" "Concrete, glass and black steel" ("Storeys", 1, 8, 3), ("Ward, m", 60, 200, 110), "";
+    "dream-city" "Dream city on the heights" "Castles and palaces" "Terraces, water and one crown, designed by the engine" ("Tiers", 3, 9, 6), ("Width, m", 140, 520, 300), "";
     "merged" "Merged rules" "Composed" "The rules of several building types merged into one building" NO, NO, "";
     "crag" "Castle and cliff villa" "Composed" "Castle, mountain villa and cliff house on one rock" ("Castle storeys", 4, 12, 7), ("Great tower, m", 50, 160, 92), "";
     "art-tower" "Tower from works of art" "Composed" "Rules of art and of real towers, merged in seven ways" ("Storeys", 12, 80, 38), ("Width", 34, 60, 46), "";
@@ -194,6 +204,12 @@ entries! {
     "metropolis" "Metropolis" "Settlements" "A whole city by a river" ("Tallest, m", 160, 800, 420), ("Across, m", 2000, 8000, 4000), "";
     "castle-grown" "Grown castle" "Castles and palaces" "Grown in building periods from a first tower, on the ground it stands on" ("Storeys of the great tower", 2, 8, 4), ("Ward, m", 60, 240, 130), "";
     "real-city" "Real city" "Settlements" "Stockholm, Umea, Paris, Barcelona, Amsterdam, New York, each from its own planning rules" ("Storeys at most", 3, 40, 24), ("Across, m", 240, 900, 470), "";
+    "lagoon" "Great lagoon hall" "Water" "A hall two hundred metres long on calculated steel arches: a lagoon with a beach in rings, a garden with a river round it, and slides from three towers" NO, ("Size, percent", 80, 130, 100), "";
+    "showroom" "Rooms side by side" "Water" "Rooms of the complex on their own, to look at: name them in moves, or see all that are after pictures" NO, ("Floor of each, 0 lets it choose", 0, 9000, 0), "";
+    "complex" "Complex of childhood rooms" "Water" "One huge inside of many levels: halls with slides cut through them, bridges and corridors above and below, a skate park, and rooms that each are a memory from childhood. Outline, levels, halls and rooms are all grown by rules" ("Levels, 0 lets it choose", 0, 60, 0), ("Size, percent", 50, 200, 100), "";
+    "within" "Inside without an outside" "Water" "Starts in a hallway, and every door leads on: pool rooms, flooded halls, woods under lamps, slide halls with galleries, villages, stairs that go down. Any plan, any height, lit by its own lamps, all grown by rules" ("Spaces, 0 lets it choose", 0, 120, 0), ("Size, percent", 60, 300, 100), "";
+    "harbour" "Harbour under glass" "Water" "A calculated steel hall with a sloping glass roof, a play ship in shallow water and one closed slide" NO, ("Size, percent", 90, 125, 100), "";
+    "park-book" "Water hall from a book of rules" "Composed" "One engine, any book of docs/design-rules.md, or any merge of them" NO, NO, "";
 }
 
 pub struct Spec {
@@ -220,6 +236,8 @@ pub struct Spec {
     pub parts: String,
     /// Rules to keep, as `height<120,rooms>40`.
     pub rules: String,
+    /// Numbers that take the place of what the seed draws: see `dials.rs`.
+    pub set: String,
     /// Only the outside, without a city around it, to stand among others.
     pub far: bool,
     /// Ground that is already there, for a castle that is fitted to it: see
@@ -229,7 +247,7 @@ pub struct Spec {
 
 /// Reads `kind=house;style=georgian;seed=3;floors=2;width=11`.
 pub fn parse(text: &str) -> Spec {
-    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: String::new(), build: String::new(), rooms: String::new(), moves: String::new(), climate: String::new(), axis: String::new(), cut: 0.0, parts: String::new(), rules: String::new(), far: false, land: String::new() };
+    let mut s = Spec { kind: "house".to_string(), style: String::new(), seed: 1, floors: 0, width: 0, beds: 0, baths: 0, shape: String::new(), build: String::new(), rooms: String::new(), moves: String::new(), climate: String::new(), axis: String::new(), cut: 0.0, parts: String::new(), rules: String::new(), set: String::new(), far: false, land: String::new() };
     for part in text.split(';') {
         let mut it = part.splitn(2, '=');
         let key = it.next().unwrap_or("").trim();
@@ -250,6 +268,7 @@ pub fn parse(text: &str) -> Spec {
             "axis" => s.axis = value.to_string(),
             "rules" => s.rules = value.to_string(),
             "parts" => s.parts = value.to_string(),
+            "set" => s.set = value.to_string(),
             "land" => s.land = value.to_string(),
             "cut" => s.cut = value.parse::<f64>().unwrap_or(0.0),
             _ => {}
@@ -617,7 +636,7 @@ pub fn build(spec: &Spec) -> Option<Model> {
     let make = |t: asks::Try| {
         one(&Spec {
             seed: t.seed, floors: t.floors, width: t.width, rules: String::new(), kind: spec.kind.clone(), moves: spec.moves.clone(), style: spec.style.clone(), shape: spec.shape.clone(),
-            build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), land: spec.land.clone(), ..*spec
+            build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), set: spec.set.clone(), land: spec.land.clone(), ..*spec
         })
     };
     asks::solve(&spec.rules, first, open(spec.floors, e.floors), open(spec.width, e.width), &make)
@@ -633,6 +652,34 @@ struct Mend {
 /// Draws a design, calculates it, and draws it again with thicker columns and
 /// walls, and with more columns, where the loads ask for them.
 fn one(spec: &Spec) -> Option<Model> {
+    let mut best = tried(spec)?;
+    // A park or a stack of halls that breaks a rule is thrown away and drawn
+    // again from another number, as a designer would; the best one is kept.
+    if !["complex", "water-park", "water-park-wild", "water-hall", "lagoon", "harbour"].contains(&spec.kind.as_str()) {
+        return Some(best);
+    }
+    let broken = |m: &Model| m.checks.iter().map(|c| c.failed).sum::<usize>();
+    // A stack of halls has the most to get right, and is quick to draw unless
+    // it is a tower.
+    for k in 1..if spec.kind == "complex" && spec.floors <= 12 { 10u64 } else if spec.kind == "complex" { 3 } else { 4 } {
+        if broken(&best) == 0 {
+            break;
+        }
+        let next = tried(&Spec {
+            seed: spec.seed.wrapping_add(k * 1_000_003), rules: String::new(), kind: spec.kind.clone(), moves: spec.moves.clone(), style: spec.style.clone(), shape: spec.shape.clone(),
+            build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), set: spec.set.clone(), land: spec.land.clone(), ..*spec
+        });
+        if let Some(m) = next {
+            if broken(&m) < broken(&best) {
+                best = m;
+                best.fact("Drawn again", format!("{k} times, until fewer rules were broken"));
+            }
+        }
+    }
+    Some(best)
+}
+
+fn tried(spec: &Spec) -> Option<Model> {
     let mut mend = Mend { thick: Vec::new(), stout: Vec::new(), props: Vec::new() };
     for round in 0..12 {
         // Large buildings are first drawn without furniture, until every
@@ -740,7 +787,7 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
     let e = entry(&spec.kind)?;
     // Examples become the moves that they stand for.
     let words = examples::expand(&spec.kind, &spec.moves, spec.seed);
-    let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), rules: String::new(), land: spec.land.clone(), ..*spec };
+    let whole = Spec { moves: words, kind: spec.kind.clone(), style: spec.style.clone(), shape: spec.shape.clone(), build: spec.build.clone(), rooms: spec.rooms.clone(), climate: spec.climate.clone(), axis: spec.axis.clone(), parts: spec.parts.clone(), set: spec.set.clone(), land: spec.land.clone(), rules: String::new(), ..*spec };
     let spec = &whole;
     let mut m = Model::new();
     m.thick = mend.thick.clone();
@@ -771,6 +818,13 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
     let marble = Mat::Marble;
     let half = PI / 2.0;
     let height = match id {
+        "water-slide" => {
+            let n = if spec.floors > 0 { within(spec.floors, e.floors) as usize } else { 0 };
+            crate::flume::site(m, wide / 100.0, n, rng)
+        }
+        "water-baths" => slides::baths(m, wide / 100.0, rng),
+        "water-park" | "water-park-wild" => crate::lagoon::garden(m, wide / 100.0, rng),
+        "water-hall" => crate::lagoon::build(m, wide / 100.0, rng),
         "modern-villa" => {
             let beds = if spec.beds <= 0 { 3 + rng.below(3) } else if spec.beds > 7 { 7 } else { spec.beds as usize };
             let t = crate::villa::build(m, &spec.moves, beds, wide / 100.0, rng);
@@ -877,6 +931,8 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
         "city-quarter" => quarter::build(m, &spec.moves, wide, fl, spec.seed, rng),
         "dark-cathedral" => dread::cathedral(m, &spec.moves, wide, fl, rng),
         "dark-citadel" => dread::citadel(m, &spec.moves, wide, fl, rng),
+        "interior-cave" => cave::build(m, &spec.moves, wide, fl as f64, rng),
+        "dream-city" => dream::build(m, &spec.moves, wide, fl, rng),
         "new-castle" => newcast::build(m, &spec.moves, wide, fl, rng),
         "castle-grown" => crate::burg::build(m, &spec.moves, &spec.land, wide, fl, rng),
         "merged" => crate::blend::build(m, &spec.parts, rng),
@@ -895,6 +951,15 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
             t
         }
         "real-city" => crate::real::build(m, &spec.moves, &spec.parts, wide, fl, rng),
+        "lagoon" => crate::lagoon::build(m, wide / 100.0, rng),
+        "harbour" => crate::harbour::build(m, wide / 100.0, rng),
+        "showroom" => crate::showroom::build(m, &spec.moves, wide, rng),
+        "complex" => crate::complex::build(m, wide / 100.0, fl, &crate::dials::Dials::read(crate::dials::of("complex"), &spec.set), rng),
+        "within" => crate::within::build(m, fl as usize, wide / 100.0, &crate::dials::Dials::read(crate::dials::of("within"), &spec.set), rng),
+        "park-book" => {
+            let words = if spec.parts.is_empty() { spec.moves.clone() } else { spec.parts.clone() };
+            crate::lagoon::from_book(m, &words, rng)
+        }
         _ if e.group == "Towers" => {
             business = true;
             let form = match id {
@@ -1157,6 +1222,14 @@ fn structure(m: &mut Model, e: &Entry) {
     // structure to follow.
     if e.group == "Interiors" || e.group == "Space" || e.id == "room-merge" {
         m.fact("Structure", "Not calculated for a single room".to_string());
+        return;
+    }
+    if e.group == "Water" || e.id == "park-book" {
+        // The frames of a water park are sized in its own module, from the
+        // load each flume support and each platform really carries, and the
+        // answer is in the facts. The building lane's calculation is for
+        // walls and floors, which a park has few of.
+        m.fact("Structure", "Flume supports, the tower frame and the roof are sized in the water module, by yield and by Euler buckling; see Supports and Hall".to_string());
         return;
     }
     bones::stand(m, trade, light || old, alone);

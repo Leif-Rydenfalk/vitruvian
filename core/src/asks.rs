@@ -13,6 +13,7 @@ use crate::model::*;
 pub const MEASURES: &[(&str, &str, &str)] = &[
     ("height", "Highest point", "m"),
     ("storeys", "Storeys with a plan", ""),
+    ("slides", "Water slides", ""),
     ("rooms", "Rooms and passages", ""),
     ("area", "Net floor area", "m2"),
     ("footprint", "Net area of the ground floor", "m2"),
@@ -150,6 +151,7 @@ pub fn measure(m: &Model, name: &str) -> Option<f64> {
     let rooms = !m.spaces.is_empty();
     match name {
         "height" => Some(m.top),
+        "slides" => Some(m.elems.iter().filter(|e| e.name == "start light").count() as f64),
         "storeys" => if m.storeys.is_empty() { None } else { Some(m.storeys.len() as f64) },
         "rooms" => if rooms { Some(m.spaces.len() as f64) } else { None },
         "area" => if rooms { Some(area(m)) } else { None },

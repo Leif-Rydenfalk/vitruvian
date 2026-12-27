@@ -4249,7 +4249,7 @@ fn rooms(m: &mut Model, p: &Plan, c: &Coat, hh: f64, full: bool, rng: &mut Rng) 
             *q = m.world(*q);
         }
         m.spaces.push(Space {
-            name: k.name.to_string(), storey: k.storey as i32, level: m.base.z + k.level, corners: c4,
+            name: k.name.to_string(), storey: k.storey as i32, level: m.base.z + k.level, corners: c4, parts: Vec::new(),
             area: quad_area(&k.c), height: k.clear, glazing: 0.0,
             habitable: k.light && k.zone != Zone::Pass, load: 18.58,
             exit: k.way_out
@@ -5496,7 +5496,14 @@ fn fit_out(m: &mut Model, p: &Plan, i: usize, look: Look, hh: f64, under: bool, 
                     }
                 }
                 let mut part = grand::Great {
-                    name: if j == main || k.name == "great hall" { k.name } else { "long gallery" },
+                    name: match k.name {
+                        _ if j == main => k.name,
+                        "great hall" | "library" | "study" => k.name,
+                        // Beside the bed people sit by the fire, and beside the seats they read.
+                        "bedchamber" => "solar",
+                        "solar" | "great chamber" => "study",
+                        _ => "long gallery",
+                    },
                     r: [g.r[0], y0, g.r[2], y1], z: g.z, h: g.h, doors, air, skin: grand::skin(mood(&p.pick)),
                     posts: g.posts.clone(), panes: g.panes.iter().filter(|q| near(q.0.y)).cloned().collect(),
                 };

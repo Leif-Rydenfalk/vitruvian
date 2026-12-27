@@ -70,6 +70,19 @@ pub fn catalogue_json() -> String {
                 o.push(',');
             }
         }
+        let dials = crate::dials::of(e.id);
+        if !dials.is_empty() {
+            o.push_str(",\"dials\":[");
+            for (n, d) in dials.iter().enumerate() {
+                o.push_str(if n > 0 { ",[" } else { "[" });
+                for t in [d.id, d.group, d.label] {
+                    text(&mut o, t);
+                    o.push(',');
+                }
+                o.push_str(&format!("{},{},{}]", d.lo, d.hi, d.step));
+            }
+            o.push(']');
+        }
         o.push('}');
     }
     o.push_str("],\"styles\":[\"invented\",");

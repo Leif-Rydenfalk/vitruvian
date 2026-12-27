@@ -102,7 +102,14 @@ pub fn stated(kind: &str, group: &str, m: &Model) -> (Occ, Stage) {
         "school" => return (Occ::School, Stage::New),
         "hospital" => return (Occ::Care, Stage::New),
         "factory" => return (Occ::Factory, Stage::New),
+        "water-park" | "water-park-wild" | "water-hall" | "park-book" | "harbour" | "lagoon" | "complex" | "showroom" => return (Occ::Assembly, Stage::New),
         _ => {}
+    }
+    if group == "Water" {
+        // A park out of doors with a few sheds in it: a study of form and of
+        // water, not a whole serviced building, so the rules written for one
+        // are not measured against it.
+        return (Occ::Assembly, Stage::Study);
     }
     match group {
         // A tower may hold homes or offices, so its rooms say which.
@@ -226,6 +233,8 @@ fn frame_mix(m: &Model) -> [f64; 3] {
             // carries the building, so they are left out.
             let k = match MATS[r.mat].0 {
                 Mat::Concrete | Mat::Steel | Mat::Titanium | Mat::DarkMetal | Mat::Bronze | Mat::Chrome => 0,
+                // Columns and beams in these colours are painted steel.
+                Mat::ShellWhite | Mat::Aqua | Mat::Lagoon | Mat::Citrus | Mat::Coral | Mat::Violet | Mat::Lime if matches!(e.kind, Kind::Column | Kind::Beam) => 0,
                 Mat::Stone | Mat::Limestone | Mat::Marble | Mat::Brick | Mat::Granite | Mat::Mudbrick | Mat::WetStone | Mat::Earth => 1,
                 Mat::Timber | Mat::DarkTimber | Mat::Oak | Mat::Thatch => 2,
                 _ => 3,
@@ -375,7 +384,10 @@ fn fire(m: &mut Model) {
         if lim.storeys[t] > 0.0 && storeys > 0.0 {
             m.check("fire.storeys", storeys, lim.storeys[t], true);
         }
-        if lim.sqft[t] > 0.0 && most > 0.0 {
+        if m.open_air {
+            // Read on up.codes, Illinois 2021, which takes the IBC unchanged.
+            m.fact("Floor area", "no limit: an open air amusement park is group A-5 (IBC 2021 303.6), whose area table 506.2 leaves unlimited".to_string());
+        } else if lim.sqft[t] > 0.0 && most > 0.0 {
             m.check("fire.area", most, lim.sqft[t] * SQFT, true);
         }
         let hours = if storeys >= 4.0 { 2.0 } else { 1.0 };

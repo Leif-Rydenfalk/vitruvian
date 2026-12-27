@@ -6,7 +6,7 @@ let core
 const GRAIN = new Set(['timber', 'dark timber', 'oak', 'door', 'red paint'])
 
 /** Texture coordinates in real sizes, tangents and a tint for each vertex. */
-function dress(name, { position: p, normal: n }) {
+function dress(name, { position: p, normal: n, lit }) {
   const count = p.length / 3
   const uv = new Float32Array(count * 2), tangent = new Float32Array(count * 4), normal = new Float32Array(count * 3), color = new Float32Array(count * 3)
   const [w, h] = span(name)
@@ -57,7 +57,7 @@ function dress(name, { position: p, normal: n }) {
       color[k * 3 + 2] = 0.86 + 0.09 * s
     }
   }
-  return { position: p, normal, uv, tangent, color }
+  return { position: p, normal, uv, tangent, color, ...(lit && { lit }) }
 }
 
 const calls = {
