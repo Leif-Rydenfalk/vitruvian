@@ -654,15 +654,17 @@ fn grand(m: &mut Model, a: &At, t: &mut Taken, sort: usize, rng: &mut Rng) {
         m.quad(w.ring, p3(-1.45, y0, 0.016), p3(1.45, y0, 0.016), p3(1.45, y1 + 0.6, 0.016), p3(-1.45, y1 + 0.6, 0.016));
         for i in 0..=n { let v = lerp(y0 + 0.06, y1, i as f64 / n as f64); for (k, q, d) in [(w.rib, 0.09, 0.07), (w.glow, 0.1, 0.012)] { let c = prof(q); for j in 0..c.len() - 1 { m.bar(k, p3(c[j].x, v, c[j].y), p3(c[j + 1].x, v, c[j + 1].y), d, if q > 0.095 { 0.012 } else { 0.1 }); } } }
     }
-    // Two leaves close it.
+    // Swing both decorated leaves inward around their outside jambs.
     m.el(Kind::Door, "door of the great room");
     {
         let y = -a.y + 0.1;
         for s in [-1.0, 1.0] {
+            let saved = m.seat(s * (1.42 - y), y + 1.42, 0.0, if s < 0.0 { 1 } else { 3 });
             let (x0, x1) = if s < 0.0 { (-1.42, -0.006) } else { (0.006, 1.42) };
             m.cube(if w.rock || sort == 3 { Mat::DarkTimber } else { w.rib }, x0, y - 0.07, 0.0, x1, y, 3.0);
             for (z0, z1) in [(0.25, 1.0), (1.15, 1.9), (2.05, 2.7)] { pad(m, w.trim, p3(x0 + 0.16, y - 0.01, z0), p3(x1 - 0.16, y + 0.035, z1), 0.02, 0.0); pad(m, if w.rock || sort == 3 { Mat::Walnut } else { w.yard.under }, p3(x0 + 0.21, y - 0.01, z0 + 0.05), p3(x1 - 0.21, y + 0.045, z1 - 0.05), 0.02, 0.0); }
             pipe(m, Mat::Gold, &[p3(s * 0.1, y, 0.85), p3(s * 0.1, y + 0.09, 0.88), p3(s * 0.1, y + 0.09, 1.42), p3(s * 0.1, y, 1.45)], 0.016, 10);
+            m.frame = saved;
         }
     }
     // The great opening.

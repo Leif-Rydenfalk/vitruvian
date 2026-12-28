@@ -388,7 +388,7 @@ fn showroom_entrances_and_fixtures_match_the_plan() {
         }
         assert!((0.04..0.06).contains(&(right - left)), "leaf spans the opening");
     }
-    for rule in ["exit.connected", "water.rooms"] {
+    for rule in ["exit.connected", "water.rooms", "fire.common.path"] {
         assert!(m.checks.iter().any(|c| c.rule == rule && c.tested > 0 && c.failed == 0));
     }
 }
@@ -414,4 +414,32 @@ fn villa_en_suite_access_follows_the_built_door() {
             assert_eq!(check.failed, 0, "{ask} breaks {rule}");
         }
     }
+}
+
+#[test]
+fn showroom_mid_size_exits_and_open_gallery_doors() {
+    use vitruvian::model::OUTSIDE;
+    for name in ["hall of columns", "cave home", "star house", "garden hall", "brass house"] {
+        let m = build(&format!("kind=showroom;seed=1;moves={}", name.replace(' ', "_")));
+        let index = m.spaces.iter().position(|s| s.name == name).expect(name);
+        let exits: Vec<_> = m.doors.iter().filter(|d| d.a == index && d.b == OUTSIDE).collect();
+        assert!(exits.iter().any(|d| d.at.y > 0.0 && d.width == 2.0), "{name}");
+        let front = exits.iter().find(|d| d.at.y < 0.0).expect(name);
+        if name != "hall of columns" {
+            let door = m.elems.iter().find(|e| e.name == "door of the great room").expect(name);
+            assert!(!door.ranges.is_empty());
+            for r in &door.ranges {
+                for v in m.bufs[r.mat].pos.chunks_exact(3).skip(r.start).take(r.count) {
+                    assert!((v[0] as f64 - front.at.x).abs() >= 1.0, "{name} leaf blocks aisle");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn sky_castle_keeps_the_household_after_daylight_and_stair_checks() {
+    let m = build("kind=fusion;seed=3;floors=66;width=53;moves=887278393711916269;parts=palace-hall,castle-grown@sky");
+    let check = m.checks.iter().find(|c| c.rule == "castle.household").expect("castle graft");
+    assert!(check.tested > 0 && check.failed == 0, "household share {}", check.worst);
 }

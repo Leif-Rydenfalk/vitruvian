@@ -3130,6 +3130,7 @@ pub fn build(m: &mut Model, words: &str, ground: &str, wide: f64, floors: usize,
     let ask = Ask { tall, wide: limit(wide, 50.0, min(260.0, most)), keeps: max(2.0, floors as f64) as usize, found };
     let mut lost = [0usize; 8];
     let mut tried = 0;
+    let mut alternatives = Vec::new();
     let mut best: Option<Plan> = None;
     let mut pick = GRAMMAR.design(&lock, &fit, rng);
     for turn in 0..10 {
@@ -3140,7 +3141,9 @@ pub fn build(m: &mut Model, words: &str, ground: &str, wide: f64, floors: usize,
             tried += 1;
             if let Some(p) = plan(&pick, &ask, rng, &mut lost, true) {
                 if best.as_ref().map_or(true, |b| p.score > b.score) {
-                    best = Some(p);
+                    alternatives.extend(best.replace(p));
+                } else {
+                    alternatives.push(p);
                 }
             }
         }
@@ -3168,10 +3171,35 @@ pub fn build(m: &mut Model, words: &str, ground: &str, wide: f64, floors: usize,
             }
         }
     };
-    p.tried = tried;
-    p.lost = lost;
     settle(&mut p);
     open_up(&mut p);
+    // Daylight and stair access can remove required rooms. Keep a complete
+    // winner unchanged, otherwise try the remaining strict plans by score.
+    if household_share(&p) < 1.0 {
+        // The small sites used as grafts can yield only one initial plan.
+        // Search the same brief again without perturbing the caller's RNG.
+        let mut retry = *rng;
+        for _ in 0..2 {
+            let layout = GRAMMAR.design(&lock, &fit, &mut retry);
+            for _ in 0..9 {
+                tried += 1;
+                if let Some(other) = plan(&layout, &ask, &mut retry, &mut lost, true) {
+                    alternatives.push(other);
+                }
+            }
+        }
+        alternatives.sort_by(|a, b| b.score.total_cmp(&a.score));
+        for mut other in alternatives {
+            settle(&mut other);
+            open_up(&mut other);
+            if household_share(&other) == 1.0 {
+                p = other;
+                break;
+            }
+        }
+    }
+    p.tried = tried;
+    p.lost = lost;
     GRAMMAR.describe(m, &p.pick);
     let names: Vec<String> = p.eras.iter().map(|e| era_name(*e).to_string()).collect();
     m.fact("Building periods", format!("{}: {}", p.eras.len(), names.join(", then ")));
@@ -3318,6 +3346,13 @@ fn raise(m: &mut Model, p: &Plan, rng: &mut Rng) -> f64 {
     top
 }
 
+fn household_share(p: &Plan) -> f64 {
+    let modern = p.cells.iter().any(|c| c.name == "living room");
+    let asked = HOUSEHOLD.iter().filter(|h| !(modern && h.0 == "chapel"));
+    let have = asked.clone().filter(|h| served(&p.cells, h.1)).count();
+    have as f64 / asked.count() as f64
+}
+
 /// Measures the finished plan against the rules of the castle.
 fn measure(m: &mut Model, p: &Plan) {
     for s in p.segs.iter() {
@@ -3338,10 +3373,7 @@ fn measure(m: &mut Model, p: &Plan) {
         tall = max(tall, t.top - p.wards[t.ward].level);
     }
     // Every purpose of the household has a room, measured on what was built.
-    let modern = p.cells.iter().any(|c| c.name == "living room");
-    let asked = HOUSEHOLD.iter().filter(|h| !(modern && h.0 == "chapel"));
-    let have = asked.clone().filter(|h| served(&p.cells, h.1)).count();
-    m.check("castle.household", have as f64 / asked.count() as f64, 1.0, false);
+    m.check("castle.household", household_share(p), 1.0, false);
     m.fact("Castle rooms", format!("{} built, {} left out because no stair could reach them", p.cells.iter().filter(|c| c.name != TURRET).count(), p.left));
     m.fact("Tallest tower", format!("{:.0} m above its own ward", tall));
     // The hall: its low end opens off a screens passage, and the buttery, the

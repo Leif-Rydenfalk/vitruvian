@@ -21,6 +21,11 @@ pub fn build(m: &mut Model, names: &str, size: f64, rng: &mut Rng) -> f64 {
         let shape = rng.range(1.1, 1.75);
         let hy = max(root(area / shape) / 2.0, k.side / 2.0);
         let hx = area / hy / 4.0;
+        // The themed halls have their own shell and scenery. Give visitors
+        // a clear perimeter route around that exhibit to the rear exit.
+        let gallery = k.least >= 700.0 && k.least < 1500.0;
+        let aisle = if gallery { 1.6 } else { 0.0 };
+        let (hx, hy) = (hx + aisle, hy + aisle);
         let h = max(k.high, 3.0) + rng.range(0.0, 1.2);
         top = max(top, h);
         x += hx + 0.4;
@@ -58,7 +63,14 @@ pub fn build(m: &mut Model, names: &str, size: f64, rng: &mut Rng) -> f64 {
                 walls.push((p2(a, hy), p2(b, hy)));
             }
         } else {
-            walls.push((p2(hx, hy), p2(-hx, hy)));
+            if hx + 2.0 * hy > crate::services::common_path(Occ::Assembly) {
+                m.link(room, OUTSIDE, 0.0, hy, 2.0);
+                taken.push((p2(0.0, hy), 1.8));
+                walls.push((p2(hx, hy), p2(1.0, hy)));
+                walls.push((p2(-1.0, hy), p2(-hx, hy)));
+            } else {
+                walls.push((p2(hx, hy), p2(-hx, hy)));
+            }
             walls.push((p2(-hx, -hy), p2(-1.0, -hy)));
             walls.push((p2(1.0, -hy), p2(hx, -hy)));
         }
@@ -72,11 +84,11 @@ pub fn build(m: &mut Model, names: &str, size: f64, rng: &mut Rng) -> f64 {
         m.cube(Mat::Ceiling, -hx, -hy, h, hx, hy, h + 0.15);
         let n = |a: usize| [Mat::Citrus, Mat::Coral, Mat::Lagoon, Mat::Lime, Mat::Aqua, Mat::Violet][a % 6];
         let c = rng.below(6);
-        let at = memory::At { x: hx - 0.05, y: hy - 0.05, h, col: [n(c), n(c + 2), n(c + 3)] };
+        let at = memory::At { x: hx - aisle - 0.05, y: hy - aisle - 0.05, h, col: [n(c), n(c + 2), n(c + 3)] };
         (k.draw)(m, &at, &mut taken, rng);
         m.el(Kind::Ornament, "ceiling lamp");
         // A room that brings its own roof brings its own lamps.
-        if k.least >= 700.0 && k.least < 1500.0 { m.place(0.0, 0.0, 0.0, 0.0); x += hx + 0.4; continue; }
+        if gallery { m.place(0.0, 0.0, 0.0, 0.0); x += hx + 0.4; continue; }
         let s = if k.light == memory::Light::Stars { 1.7 } else { 2.6 };
         for i in 0..ceil(2.0 * hx / s) as i64 {
             for j in 0..ceil(2.0 * hy / s) as i64 {

@@ -312,7 +312,7 @@ fn narrow(s: &Space) -> f64 {
 }
 
 /// Common path of egress travel allowed, in metres, with sprinklers.
-fn common_path(o: Occ) -> f64 {
+pub(crate) fn common_path(o: Occ) -> f64 {
     match o {
         Occ::Assembly | Occ::School | Occ::Shop | Occ::Hotel | Occ::Care | Occ::Utility => 75.0 * FT,
         Occ::Business | Occ::Factory | Occ::Store => 100.0 * FT,
