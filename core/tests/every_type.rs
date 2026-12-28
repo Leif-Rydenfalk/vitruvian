@@ -378,3 +378,14 @@ fn showroom_entrances_and_fixtures_match_the_plan() {
         assert!(m.checks.iter().any(|c| c.rule == rule && c.tested > 0 && c.failed == 0));
     }
 }
+
+#[test]
+fn largest_showroom_hall_has_reachable_exits_on_both_sides() {
+    use vitruvian::model::OUTSIDE;
+    let m = build("kind=showroom;seed=3;width=9999;moves=hall_of_columns");
+    let hall = m.spaces.iter().position(|s| s.name == "hall of columns").unwrap();
+    let exits: Vec<_> = m.doors.iter().filter(|d| d.a == hall && d.b == OUTSIDE).collect();
+    assert!(exits.iter().any(|d| d.at.y > 0.0));
+    assert!(exits.iter().any(|d| d.at.y < 0.0));
+    assert!(m.checks.iter().any(|c| c.rule == "exit.travel" && c.tested > 0 && c.failed == 0));
+}

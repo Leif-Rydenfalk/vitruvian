@@ -39,7 +39,30 @@ pub fn build(m: &mut Model, names: &str, size: f64, rng: &mut Rng) -> f64 {
             }
         }
         let t = 0.12;
-        for (a, b) in [(p2(hx, -hy), p2(hx, hy)), (p2(hx, hy), p2(-hx, hy)), (p2(-hx, hy), p2(-hx, -hy)), (p2(-hx, -hy), p2(-1.0, -hy)), (p2(1.0, -hy), p2(hx, -hy))] {
+        let mut walls = vec![(p2(hx, -hy), p2(hx, hy)), (p2(-hx, hy), p2(-hx, -hy))];
+        let mut taken: memory::Taken = vec![(p2(0.0, -hy), 1.8)];
+        if hx + 2.0 * hy > 76.2 {
+            // In a deep hall the central front opening alone is too far.
+            // Use the same positions for wall gaps, route links and clearances.
+            for y in [-hy, hy] {
+                for x in [-hx / 2.0, hx / 2.0] {
+                    m.link(room, OUTSIDE, x, y, 2.0);
+                    taken.push((p2(x, y), 1.8));
+                }
+            }
+            let d = hx / 2.0;
+            for (a, b) in [(-hx, -d - 1.0), (-d + 1.0, -1.0), (1.0, d - 1.0), (d + 1.0, hx)] {
+                walls.push((p2(a, -hy), p2(b, -hy)));
+            }
+            for (a, b) in [(hx, d + 1.0), (d - 1.0, -d + 1.0), (-d - 1.0, -hx)] {
+                walls.push((p2(a, hy), p2(b, hy)));
+            }
+        } else {
+            walls.push((p2(hx, hy), p2(-hx, hy)));
+            walls.push((p2(-hx, -hy), p2(-1.0, -hy)));
+            walls.push((p2(1.0, -hy), p2(hx, -hy)));
+        }
+        for (a, b) in walls {
             m.el(Kind::Wall, "wall");
             let l = along(a, b);
             m.block(k.wall.1, &l, 0.0, l.l, -t, 0.0, 0.0, 1.05);
@@ -50,7 +73,6 @@ pub fn build(m: &mut Model, names: &str, size: f64, rng: &mut Rng) -> f64 {
         let n = |a: usize| [Mat::Citrus, Mat::Coral, Mat::Lagoon, Mat::Lime, Mat::Aqua, Mat::Violet][a % 6];
         let c = rng.below(6);
         let at = memory::At { x: hx - 0.05, y: hy - 0.05, h, col: [n(c), n(c + 2), n(c + 3)] };
-        let mut taken: memory::Taken = vec![(p2(0.0, -hy), 1.8)];
         (k.draw)(m, &at, &mut taken, rng);
         m.el(Kind::Ornament, "ceiling lamp");
         // A room that brings its own roof brings its own lamps.
