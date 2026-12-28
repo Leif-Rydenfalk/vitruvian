@@ -3130,7 +3130,6 @@ pub fn build(m: &mut Model, words: &str, ground: &str, wide: f64, floors: usize,
     let ask = Ask { tall, wide: limit(wide, 50.0, min(260.0, most)), keeps: max(2.0, floors as f64) as usize, found };
     let mut lost = [0usize; 8];
     let mut tried = 0;
-    let mut alternatives = Vec::new();
     let mut best: Option<Plan> = None;
     let mut pick = GRAMMAR.design(&lock, &fit, rng);
     for turn in 0..10 {
@@ -3141,9 +3140,7 @@ pub fn build(m: &mut Model, words: &str, ground: &str, wide: f64, floors: usize,
             tried += 1;
             if let Some(p) = plan(&pick, &ask, rng, &mut lost, true) {
                 if best.as_ref().map_or(true, |b| p.score > b.score) {
-                    alternatives.extend(best.replace(p));
-                } else {
-                    alternatives.push(p);
+                    best = Some(p);
                 }
             }
         }
@@ -3171,35 +3168,13 @@ pub fn build(m: &mut Model, words: &str, ground: &str, wide: f64, floors: usize,
             }
         }
     };
-    settle(&mut p);
-    open_up(&mut p);
-    // Daylight and stair access can remove required rooms. Keep a complete
-    // winner unchanged, otherwise try the remaining strict plans by score.
-    if household_share(&p) < 1.0 {
-        // The small sites used as grafts can yield only one initial plan.
-        // Search the same brief again without perturbing the caller's RNG.
-        let mut retry = *rng;
-        for _ in 0..2 {
-            let layout = GRAMMAR.design(&lock, &fit, &mut retry);
-            for _ in 0..9 {
-                tried += 1;
-                if let Some(other) = plan(&layout, &ask, &mut retry, &mut lost, true) {
-                    alternatives.push(other);
-                }
-            }
-        }
-        alternatives.sort_by(|a, b| b.score.total_cmp(&a.score));
-        for mut other in alternatives {
-            settle(&mut other);
-            open_up(&mut other);
-            if household_share(&other) == 1.0 {
-                p = other;
-                break;
-            }
-        }
-    }
     p.tried = tried;
     p.lost = lost;
+    settle(&mut p);
+    open_up(&mut p);
+    if household_share(&p) < 1.0 {
+        rehouse(&mut p);
+    }
     GRAMMAR.describe(m, &p.pick);
     let names: Vec<String> = p.eras.iter().map(|e| era_name(*e).to_string()).collect();
     m.fact("Building periods", format!("{}: {}", p.eras.len(), names.join(", then ")));
@@ -3344,6 +3319,40 @@ fn raise(m: &mut Model, p: &Plan, rng: &mut Rng) -> f64 {
     b[5] = max(top, 10.0);
     m.focus = Some(b);
     top
+}
+
+/// A wing cut off by a missing stair can take its chapel or solar with
+/// it. Reuse a spare daylit room in the surviving plan, without resizing
+/// the castle, replacing its last bedroom, or sacrificing an entrance.
+fn rehouse(p: &mut Plan) {
+    for &(name, names, minimum) in &HOUSEHOLD {
+        if !matches!(name, "solar" | "chapel") || served(&p.cells, names)
+            || (name == "chapel" && p.cells.iter().any(|c| c.name == "living room")) {
+            continue;
+        }
+        let mut spare: Vec<usize> = (0..p.cells.len()).filter(|&i| {
+            let c = &p.cells[i];
+            !c.shaft && !c.dim && c.light && c.clear >= 2.2 && quad_area(&c.c) >= minimum
+                && matches!(c.name, "study" | "chamber" | "bedchamber")
+                && p.cells.iter().filter(|o| o.name == c.name).count() > 1
+        }).collect();
+        spare.sort_by(|&a, &b| quad_area(&p.cells[b].c).total_cmp(&quad_area(&p.cells[a].c)));
+        for i in spare {
+            let mut candidate = p.clone();
+            let c = &mut candidate.cells[i];
+            c.name = name;
+            c.zone = room_of(name).0;
+            // Keep the existing openings. A changed use must still accept
+            // every hung door and meet the daylight check in the final plan.
+            if !entered(&mut candidate).iter().all(|ok| *ok) || candidate.links.len() != p.links.len() {
+                continue;
+            }
+            if daylight(&candidate)[i] >= quad_area(&candidate.cells[i].c) * 0.0805 {
+                *p = candidate;
+                break;
+            }
+        }
+    }
 }
 
 fn household_share(p: &Plan) -> f64 {

@@ -440,6 +440,7 @@ fn showroom_mid_size_exits_and_open_gallery_doors() {
 #[test]
 fn sky_castle_keeps_the_household_after_daylight_and_stair_checks() {
     let m = build("kind=fusion;seed=3;floors=66;width=53;moves=887278393711916269;parts=palace-hall,castle-grown@sky");
+    assert!(m.facts.iter().any(|(k, v)| k == "Planted" && v.contains("castle-grown@sky")));
     let check = m.checks.iter().find(|c| c.rule == "castle.household").expect("castle graft");
     assert!(check.tested > 0 && check.failed == 0, "household share {}", check.worst);
 }
