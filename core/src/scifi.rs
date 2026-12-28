@@ -948,9 +948,23 @@ pub fn expanse(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
     let y = Yard { shell: [Mat::Concrete, Mat::ShellWhite, Mat::Whitewash][rng.below(3)], under: Mat::DarkMetal, trim: Mat::Steel, mark: [Mat::Coral, Mat::Citrus, Mat::Lagoon][rng.below(3)], glow: Mat::BlueLight };
     let (e0, e1) = (rng.next(), rng.next());
     let bank = |x: f64| 7.0 * (noise(x * 0.045, 0.5, e1) - 0.5) * 2.0 - 0.1 * a.y;
+    // Snapshot perimeter approaches before columns add their own reservations.
+    let mut approaches = vec![p2(0.0, -a.y)];
+    for (p, _) in t.iter() {
+        if abs(abs(p.x) - a.x) < 0.3 || abs(abs(p.y) - a.y) < 0.3 {
+            approaches.push(*p);
+        }
+    }
+    let nearest = |x: f64, d: f64| {
+        let mut distance = f64::MAX;
+        for p in &approaches {
+            distance = min(distance, dist2(*p, p2(x, d)));
+        }
+        distance
+    };
     let land = |x: f64, d: f64| -> f64 {
         let s = abs(d - bank(x));
-        let door = smooth(limit((root(x * x + (d + a.y) * (d + a.y)) - 3.0) / 7.0, 0.0, 1.0));
+        let door = smooth(limit((nearest(x, d) - 3.0) / 7.0, 0.0, 1.0));
         door * (2.1 * noise(x * 0.055, d * 0.055, e0) + 0.5 * noise(x * 0.17, d * 0.17, e0 ^ 1)) * smooth(limit((s - 1.2) / 7.0, 0.0, 1.0)) + 0.02
     };
     m.el(Kind::Terrain, "meadow");
@@ -973,7 +987,7 @@ pub fn expanse(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
     let kinds = [rng.next(), rng.next()];
     for i in 0..=cx { for j in 0..=cy {
         let (x, d) = (-a.x + bx * i as f64, -a.y + by * j as f64);
-        if j == 0 && abs(x) < r + 1.6 { continue; }
+        if nearest(x, d) < r * 1.6 + 1.6 { continue; }
         posts.push(p2(x, d));
         t.push((p2(x, d), r * 1.6));
         m.el(Kind::Column, "column like a tower");
@@ -1018,10 +1032,10 @@ pub fn expanse(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
         let k = (l / 6.0) as usize;
         for i in 0..=k { let u = l * i as f64 / k as f64; m.limb(y.trim, s(u, z0 - 2.4, 0.0), s(u, z0 - 0.75, 2.2), 0.13, 0.1, 10); }
         let k = (l / 3.4) as usize;
-        for i in 0..k { let u = l * (i as f64 + 0.5) / k as f64; let q = s(u, 0.0, 0.0); if n.y > 0.5 && abs(q.x) < 3.0 { continue; } clad(m, &y, &s, u - 1.6, u + 1.6, 0.0, z0 - 0.8, 1.5, &mut Rng::new(kinds[i % 2])); }
+        for i in 0..k { let u = l * (i as f64 + 0.5) / k as f64; let q = s(u, 0.0, 0.0); if nearest(q.x, q.y) < 3.0 { continue; } clad(m, &y, &s, u - 1.6, u + 1.6, 0.0, z0 - 0.8, 1.5, &mut Rng::new(kinds[i % 2])); }
     }
     // Trees, bushes, grass that stands, and flowers.
-    let clear = |x: f64, d: f64, q: f64| posts.iter().all(|p| dist2(*p, p2(x, d)) > r * 1.5 + q) && abs(d - bank(x)) > 2.0 + q && (abs(x) > 2.5 || d > -a.y + 9.0);
+    let clear = |x: f64, d: f64, q: f64| posts.iter().all(|p| dist2(*p, p2(x, d)) > r * 1.5 + q) && abs(d - bank(x)) > 2.0 + q && (abs(x) > 2.5 || d > -a.y + 9.0) && nearest(x, d) > 3.0 + q;
     for _ in 0..(a.x * a.y / 26.0) as usize { let (x, d) = (rng.range(-0.93, 0.93) * a.x, rng.range(-0.93, 0.93) * a.y); if clear(x, d, 1.0) && noise(x * 0.07, d * 0.07, e1 ^ 4) > 0.45 { let (h, k) = (rng.range(3.0, 7.5), rng.below(3) as u8); m.tree(x, d, land(x, d) - 0.05, h, k, rng); } }
     m.el(Kind::Tree, "tall grass");
     for _ in 0..(a.x * a.y * 3.2) as usize { let (x, d) = (rng.range(-0.97, 0.97) * a.x, rng.range(-0.97, 0.97) * a.y); let q = noise(x * 0.11, d * 0.11, e0 ^ 8); if clear(x, d, 0.0) && q > 0.3 { m.tuft(x, d, land(x, d) - 0.02, 0.14 + 0.5 * q * rng.unit(), 6, Mat::Grass, rng); if q > 0.62 && rng.chance(0.4) { let z = land(x, d) + rng.range(0.2, 0.42); m.limb(Mat::PlantLeaf, p3(x, d, z - 0.4), p3(x, d, z), 0.004, 0.003, 3); orb(m, [Mat::ShellWhite, Mat::Citrus, Mat::Blossom, Mat::Violet][(q * 40.0) as usize % 4], p3(x, d, z), p3(0.035, 0.035, 0.018), 6); } } }
