@@ -1029,7 +1029,7 @@ pub fn expanse(m: &mut Model, a: &At, t: &mut Taken, rng: &mut Rng) {
         m.el(Kind::Slab, "gallery");
         plate(m, y.shell, &s, 0.0, l, z0 - 0.75, z0 - 0.35, 0.0, 2.6);
         plate(m, Mat::Lamp, &s, 0.3, l - 0.3, z0 - 0.77, z0 - 0.76, 1.2, 0.05);
-        let k = (l / 6.0) as usize;
+        let k = max(1.0, l / 6.0) as usize;
         for i in 0..=k { let u = l * i as f64 / k as f64; m.limb(y.trim, s(u, z0 - 2.4, 0.0), s(u, z0 - 0.75, 2.2), 0.13, 0.1, 10); }
         let k = (l / 3.4) as usize;
         for i in 0..k { let u = l * (i as f64 + 0.5) / k as f64; let q = s(u, 0.0, 0.0); if nearest(q.x, q.y) < 3.0 { continue; } clad(m, &y, &s, u - 1.6, u + 1.6, 0.0, z0 - 0.8, 1.5, &mut Rng::new(kinds[i % 2])); }

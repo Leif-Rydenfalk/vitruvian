@@ -366,6 +366,7 @@ fn merged_books_build() {
 fn showroom_entrances_and_fixtures_match_the_plan() {
     use vitruvian::{model::{Occ, OUTSIDE}, services::water};
     let m = build("kind=showroom;seed=1");
+    assert!(m.bufs.iter().all(|b| b.pos.iter().all(|v| v.is_finite())));
     let w = water(&m, Occ::Assembly);
     assert!(w.people > 0.0 && w.wc > 0.0 && w.lav > 0.0);
     let count = m.spaces.iter().filter(|s| s.name == "washroom").count();
