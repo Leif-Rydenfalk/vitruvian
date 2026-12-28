@@ -130,7 +130,19 @@ cargo run --release -p vitruvian -- build house beds=4 moves=wave,turf svg=plan.
 cargo run --release -p vitruvian -- build estate seed=3 report=report.html dxf=plans.dxf gbxml=energy.xml
 ```
 
-With a Rattle compiler, `rattle-run --release --build-only --name vitruvian -o vitruvian core` builds the same program.
+Rattle takes one crate root. Run this from the repository root to combine the library's module declarations with the CLI in a temporary file. The game and Cargo CLI use the library directly.
+
+```sh
+(
+  set -eu
+  root=$(mktemp core/src/rattle_XXXXXXXX.rs)
+  trap 'rm -f "$root"' EXIT
+  cat core/src/lib.rs > "$root"
+  printf '\n' >> "$root"
+  sed -e 's|^//!|//|' -e '/^use vitruvian::{.*};$/d' core/src/main.rs >> "$root"
+  rattle-run --release --build-only --name vitruvian -o vitruvian-rattle "$root"
+)
+```
 
 To run the viewer:
 
