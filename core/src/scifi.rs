@@ -334,7 +334,7 @@ fn overhead(m: &mut Model, a: &At, y: &Yard, in_: f64, rng: &mut Rng) {
             while v < v1 - 0.1 {
                 let e = min(v + 1.9, v1);
                 let e = if v1 - e < 0.6 { v1 } else { e };
-                if (i + (v * 0.6) as i64 as usize) % 2 == 0 && u1 - u0 > 0.7 && e - v > 0.7 {
+                if (i & 1) == (((v * 0.6) as i64 & 1) as usize) && u1 - u0 > 0.7 && e - v > 0.7 {
                     // A lamp behind a grid.
                     plate(m, y.shell, &s, u0, u1, v + 0.02, e - 0.02, 0.0, 0.05);
                     let (p0, p1, q0, q1) = (u0 + 0.14, u1 - 0.14, v + 0.16, e - 0.16);
