@@ -39,9 +39,12 @@ jobs:
       - run: cargo build --release -p vitruvian
       - run: cargo build --release -p vitruvian-wasm --target wasm32-unknown-unknown
       - run: |
+          set -eo pipefail
           target/release/vitruvian prints | cut -d' ' -f1-3 > rustc.txt
           node scripts/prints.mjs target/wasm32-unknown-unknown/release/vitruvian_wasm.wasm > wasm.txt
-          diff rustc.txt wasm.txt && echo "rustc and WebAssembly agree on $(wc -l < wasm.txt) types"
+          test -s rustc.txt
+          diff -u rustc.txt wasm.txt
+          echo "rustc and WebAssembly agree on $(wc -l < wasm.txt) types"
           node edge/test.mjs target/wasm32-unknown-unknown/release/vitruvian_wasm.wasm
           target/release/vitruvian rules > rules.md && diff rules.md docs/rules.md
           target/release/vitruvian moves > moves.md && diff moves.md docs/moves.md
@@ -74,8 +77,11 @@ jobs:
         with:
           name: prints
       - run: |
+          set -eo pipefail
           ./vitruvian-rattle prints | cut -d' ' -f1-3 > rattle.txt
-          diff rustc.txt rattle.txt && echo "Rattle and rustc agree on $(wc -l < rattle.txt) types"
+          test -s rustc.txt
+          diff -u rustc.txt rattle.txt
+          echo "Rattle and rustc agree on $(wc -l < rattle.txt) types"
 
   proofs:
     name: Rattle proves the stair module
