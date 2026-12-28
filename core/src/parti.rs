@@ -587,7 +587,7 @@ fn through(z: Zone) -> bool {
 
 /// Hangs the doors. Bedrooms and bathrooms get one, and nobody has to walk
 /// through them. Gives nothing if some room cannot be reached.
-fn doors(cells: &Vec<Cell>, edges: &Vec<Edge>) -> Option<Vec<Gate>> {
+fn doors(cells: &mut [Cell], edges: &Vec<Edge>) -> Option<Vec<Gate>> {
     let mut out: Vec<Gate> = Vec::new();
     let mut reached: Vec<bool> = cells.iter().map(|_| false).collect();
     for i in 0..cells.len() {
@@ -646,12 +646,21 @@ fn doors(cells: &Vec<Cell>, edges: &Vec<Edge>) -> Option<Vec<Gate>> {
                     0.0
                 };
                 // A lost own bath opens from the bedroom that it touches.
-                let s = if s == 0.0 && round > 1 && cells[i].want.name == "en suite" && z == Zone::Private { 2.0 } else { s };
+                let s = if s == 0.0 && round > 1 && cells[i].want.name == "en suite" && z == Zone::Private && cells[o].want.name.contains("bedroom") { 2.0 } else { s };
                 if s > 0.0 && s + min(dist2(e.p, e.q), 2.0) * 0.1 > best.0 {
                     best = (s + min(dist2(e.p, e.q), 2.0) * 0.1, k);
                 }
             }
             if best.1 != ANY {
+                // Record the bedroom served by the selected door, which can
+                // differ from the intended owner after a wing bends.
+                if cells[i].want.name == "en suite" {
+                    let e = &edges[best.1];
+                    let other = if e.a == i { e.b } else { e.a };
+                    if cells[other].want.zone == Zone::Private && cells[other].want.name.contains("bedroom") {
+                        cells[i].owner = other;
+                    }
+                }
                 reached[i] = true;
                 out.push(Gate { edge: best.1, w: if cells[i].want.zone == Zone::Private { 1.0 } else { 0.95 }, open: false });
             }
@@ -939,7 +948,7 @@ fn draw(pick: &Vec<usize>, ask: &Program, high: f64, calm: f64, rng: &mut Rng, l
         }
     }
     let edges = walls(&cells);
-    let gates = match doors(&cells, &edges) {
+    let gates = match doors(&mut cells, &edges) {
         Some(g) => g,
         None => {
             lost[1] += 1;

@@ -403,3 +403,15 @@ fn largest_showroom_hall_has_reachable_exits_on_both_sides() {
     assert!(exits.iter().any(|d| d.at.y < 0.0));
     assert!(m.checks.iter().any(|c| c.rule == "exit.travel" && c.tested > 0 && c.failed == 0));
 }
+
+#[test]
+fn villa_en_suite_access_follows_the_built_door() {
+    for (seed, shape) in [(39, "with-coil"), (41, "with-fan"), (46, "with-arrow"), (69, "deep"), (106, "rust")] {
+        let ask = format!("kind=modern-villa;seed={seed};moves={shape}");
+        let m = build(&ask);
+        for rule in ["home.through", "home.wc"] {
+            let check = m.checks.iter().find(|c| c.rule == rule).expect(rule);
+            assert_eq!(check.failed, 0, "{ask} breaks {rule}");
+        }
+    }
+}
