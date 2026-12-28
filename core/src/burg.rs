@@ -3172,9 +3172,6 @@ pub fn build(m: &mut Model, words: &str, ground: &str, wide: f64, floors: usize,
     p.lost = lost;
     settle(&mut p);
     open_up(&mut p);
-    if household_share(&p) < 1.0 {
-        rehouse(&mut p);
-    }
     GRAMMAR.describe(m, &p.pick);
     let names: Vec<String> = p.eras.iter().map(|e| era_name(*e).to_string()).collect();
     m.fact("Building periods", format!("{}: {}", p.eras.len(), names.join(", then ")));
@@ -3321,47 +3318,6 @@ fn raise(m: &mut Model, p: &Plan, rng: &mut Rng) -> f64 {
     top
 }
 
-/// A wing cut off by a missing stair can take its chapel or solar with
-/// it. Reuse a spare daylit room in the surviving plan, without resizing
-/// the castle, replacing its last bedroom, or sacrificing an entrance.
-fn rehouse(p: &mut Plan) {
-    for &(name, names, minimum) in &HOUSEHOLD {
-        if !matches!(name, "solar" | "chapel") || served(&p.cells, names)
-            || (name == "chapel" && p.cells.iter().any(|c| c.name == "living room")) {
-            continue;
-        }
-        let mut spare: Vec<usize> = (0..p.cells.len()).filter(|&i| {
-            let c = &p.cells[i];
-            !c.shaft && !c.dim && c.light && c.clear >= 2.2 && quad_area(&c.c) >= minimum
-                && matches!(c.name, "study" | "chamber" | "bedchamber")
-                && p.cells.iter().filter(|o| o.name == c.name).count() > 1
-        }).collect();
-        spare.sort_by(|&a, &b| quad_area(&p.cells[b].c).total_cmp(&quad_area(&p.cells[a].c)));
-        for i in spare {
-            let mut candidate = p.clone();
-            let c = &mut candidate.cells[i];
-            c.name = name;
-            c.zone = room_of(name).0;
-            // Keep the existing openings. A changed use must still accept
-            // every hung door and meet the daylight check in the final plan.
-            if !entered(&mut candidate).iter().all(|ok| *ok) || candidate.links.len() != p.links.len() {
-                continue;
-            }
-            if daylight(&candidate)[i] >= quad_area(&candidate.cells[i].c) * 0.0805 {
-                *p = candidate;
-                break;
-            }
-        }
-    }
-}
-
-fn household_share(p: &Plan) -> f64 {
-    let modern = p.cells.iter().any(|c| c.name == "living room");
-    let asked = HOUSEHOLD.iter().filter(|h| !(modern && h.0 == "chapel"));
-    let have = asked.clone().filter(|h| served(&p.cells, h.1)).count();
-    have as f64 / asked.count() as f64
-}
-
 /// Measures the finished plan against the rules of the castle.
 fn measure(m: &mut Model, p: &Plan) {
     for s in p.segs.iter() {
@@ -3382,7 +3338,10 @@ fn measure(m: &mut Model, p: &Plan) {
         tall = max(tall, t.top - p.wards[t.ward].level);
     }
     // Every purpose of the household has a room, measured on what was built.
-    m.check("castle.household", household_share(p), 1.0, false);
+    let modern = p.cells.iter().any(|c| c.name == "living room");
+    let asked = HOUSEHOLD.iter().filter(|h| !(modern && h.0 == "chapel"));
+    let have = asked.clone().filter(|h| served(&p.cells, h.1)).count();
+    m.check("castle.household", have as f64 / asked.count() as f64, 1.0, false);
     m.fact("Castle rooms", format!("{} built, {} left out because no stair could reach them", p.cells.iter().filter(|c| c.name != TURRET).count(), p.left));
     m.fact("Tallest tower", format!("{:.0} m above its own ward", tall));
     // The hall: its low end opens off a screens passage, and the buttery, the

@@ -1412,9 +1412,30 @@ fn read(text: &str, seed: u64) -> Vec<Graft> {
             if out.len() >= 8 {
                 break;
             }
-            let kind = catalogue::parse(&one).kind;
+            let spec = catalogue::parse(&one);
+            let kind = spec.kind;
             // A host carries only so much detail.
-            if let Some(part) = compose::part(&one, 58.0) {
+            if let Some(mut part) = compose::part(&one, 58.0) {
+                // Compact castles can lose a whole wing to the stairs. For a
+                // generated seed only, try another complete castle within the
+                // same platform and triangle limits. Keep explicit designs.
+                if kind == "castle-grown" && !ask.split('/').next().unwrap_or("").contains(':')
+                    && part.model.checks.iter().any(|c| c.rule == "castle.household" && c.failed > 0) {
+                    let limit = match place { 0 => 60.0, 1 => 64.0, _ => 58.0 };
+                    for turn in 1..=4u64 {
+                        let next = spec.seed.wrapping_add(turn * 1_000_003);
+                        let retry = format!("kind={kind};seed={next};moves={}", spec.moves);
+                        if let Some(other) = compose::part(&retry, 58.0) {
+                            let q = size(&other);
+                            if max(q.x, q.y) <= limit && much + other.model.triangles() <= 620_000
+                                && other.model.checks.iter().any(|c| c.rule == "castle.household" && c.tested > 0)
+                                && other.model.checks.iter().all(|c| c.failed == 0) {
+                                part = other;
+                                break;
+                            }
+                        }
+                    }
+                }
                 much += part.model.triangles();
                 if much > 620_000 {
                     much -= part.model.triangles();
