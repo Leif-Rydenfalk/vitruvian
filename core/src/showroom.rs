@@ -110,8 +110,11 @@ let eye = if h > 12.0 { 7.5 } else { min(h - 0.5, 2.15) };
         m.cube(Mat::Partition, a + 0.1, 2.5, 0.0, a + 2.3, 2.6, 3.0);
         m.cube(Mat::Partition, a + 0.1, 0.0, 0.0, a + 0.7, 0.1, 3.0);
         m.cube(Mat::Partition, a + 1.7, 0.0, 0.0, a + 2.3, 0.1, 3.0);
+        m.cube(Mat::Partition, a + 0.7, 0.0, 2.2, a + 1.7, 0.1, 3.0);
+        // Park the leaf against the left jamb. Walkers collide with the
+        // exported mesh, so the recorded one-metre opening must be clear.
         m.el(Kind::Door, "washroom door");
-        m.cube(Mat::Whitewash, a + 0.7, 0.0, 0.0, a + 1.7, 0.05, 2.2);
+        m.cube(Mat::Whitewash, a + 0.65, 0.1, 0.0, a + 0.7, 1.1, 2.2);
         m.bath(a + 0.5, 1.8, 0.0);
         top = max(top, 3.15);
     }

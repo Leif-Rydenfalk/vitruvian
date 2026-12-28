@@ -375,6 +375,19 @@ fn showroom_entrances_and_fixtures_match_the_plan() {
         let d = m.doors.iter().find(|d| d.a == i && d.b == OUTSIDE).unwrap();
         assert_eq!(d.width, if room.name == "washroom" { 1.0 } else { 2.0 });
     }
+    let leaves: Vec<_> = m.elems.iter().filter(|e| e.name == "washroom door").collect();
+    assert_eq!(leaves.len(), count);
+    for leaf in leaves {
+        let mut left = f32::INFINITY;
+        let mut right = f32::NEG_INFINITY;
+        for r in &leaf.ranges {
+            for v in m.bufs[r.mat].pos.chunks_exact(3).skip(r.start).take(r.count) {
+                left = left.min(v[0]);
+                right = right.max(v[0]);
+            }
+        }
+        assert!((0.04..0.06).contains(&(right - left)), "leaf spans the opening");
+    }
     for rule in ["exit.connected", "water.rooms"] {
         assert!(m.checks.iter().any(|c| c.rule == rule && c.tested > 0 && c.failed == 0));
     }
