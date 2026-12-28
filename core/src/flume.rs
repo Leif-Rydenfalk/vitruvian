@@ -3197,6 +3197,18 @@ pub fn exit(m: &mut Model, r: &Ride, lk: &Look, ground: f64, claim: &mut Claim, 
 //  building one ride
 // ====================================================================
 
+// Keep all 64 seed bits until after choosing a colour, including on wasm32.
+fn shell_index(seed: u64, lane: usize, count: usize) -> usize {
+    ((seed % count as u64) as usize + lane % count) % count
+}
+
+#[test]
+fn shell_palette_uses_high_seed_bits() {
+    assert_eq!(shell_index(1u64 << 32, 0, 3), 1);
+    assert_eq!(shell_index(1u64 << 32, 2, 3), 0);
+    assert_eq!(shell_index(u64::MAX, 1, 4), 0);
+}
+
 /// What came of building a ride.
 pub struct Parts {
     pub mouldings: usize,
@@ -3238,7 +3250,7 @@ pub fn build(
     let clear = matches!(r.kind, Family::Lightline | Family::Aquarium | Family::Through) || rng.chance(0.18);
     for i in 0..r.lanes {
         let off = (i as f64 - (r.lanes as f64 - 1.0) * 0.5) * (k.wide() + 0.10);
-        let mat = lk.shell[(i + lk.seed as usize) % lk.shell.len()];
+        let mat = lk.shell[shell_index(lk.seed, i, lk.shell.len())];
         joints.clear();
         for (a, b) in parts.iter() {
             if *b < *a + 3 {
