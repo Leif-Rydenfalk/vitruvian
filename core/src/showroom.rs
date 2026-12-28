@@ -25,7 +25,9 @@ pub fn build(m: &mut Model, names: &str, size: f64, rng: &mut Rng) -> f64 {
         top = max(top, h);
         x += hx + 0.4;
         m.place(x, 0.0, 0.0, 0.0);
-        m.space(k.name, -hx, -hy, hx, hy, h, 3.0, false);
+        let room = m.space(k.name, -hx, -hy, hx, hy, h, 3.0, false);
+        // The two front wall runs leave this two-metre opening to open air.
+        m.link(room, OUTSIDE, 0.0, -hy, 2.0);
         m.el(Kind::Slab, "floor");
         let (fa, fb, sort) = k.floor;
         let g = 0.9;
@@ -69,6 +71,27 @@ let eye = if h > 12.0 { 7.5 } else { min(h - 0.5, 2.15) };
         crate::complex::stand(m, &format!("In the {}", k.name), p3(x - hx * 0.86, -hy + 0.45, eye), p2(x + hx * 0.3, hy * 0.45));
         crate::complex::stand(m, &format!("Back in the {}", k.name), p3(x + hx * 0.88, hy - 0.5, eye), p2(x - hx * 0.3, -hy * 0.4));
         x += hx + 0.4;
+    }
+    // Independent washrooms at the end of the row. Each has a toilet and
+    // basin and its own outside entrance. Service space adds no visitor load.
+    let demand = crate::services::water(m, Occ::Assembly);
+    for i in 0..max(demand.wc, demand.lav) as usize {
+        let a = x + 0.4 + i as f64 * 2.6;
+        let room = m.space("washroom", a, 0.0, a + 2.4, 2.6, 3.0, 0.0, false);
+        m.link(room, OUTSIDE, a + 1.2, 0.0, 1.0);
+        m.el(Kind::Slab, "washroom floor and roof");
+        m.cube(Mat::Ceramic, a, 0.0, -0.2, a + 2.4, 2.6, 0.0);
+        m.cube(Mat::Ceiling, a, 0.0, 3.0, a + 2.4, 2.6, 3.15);
+        m.el(Kind::Wall, "washroom walls");
+        m.cube(Mat::Partition, a, 0.0, 0.0, a + 0.1, 2.6, 3.0);
+        m.cube(Mat::Partition, a + 2.3, 0.0, 0.0, a + 2.4, 2.6, 3.0);
+        m.cube(Mat::Partition, a + 0.1, 2.5, 0.0, a + 2.3, 2.6, 3.0);
+        m.cube(Mat::Partition, a + 0.1, 0.0, 0.0, a + 0.7, 0.1, 3.0);
+        m.cube(Mat::Partition, a + 1.7, 0.0, 0.0, a + 2.3, 0.1, 3.0);
+        m.el(Kind::Door, "washroom door");
+        m.cube(Mat::Whitewash, a + 0.7, 0.0, 0.0, a + 1.7, 0.05, 2.2);
+        m.bath(a + 0.5, 1.8, 0.0);
+        top = max(top, 3.15);
     }
     m.look_at_rooms(top);
     top
