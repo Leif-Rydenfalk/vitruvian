@@ -1,0 +1,76 @@
+namespace vitruvian_core
+
+/// Leif Rydenfalk, 2026-12-29 (LEIF-SAYS.md)
+/// "3d graph of rooms and sturcutes of any size any house shoudl bea ble to be linked to any hosue in 3d and rules."
+/// IDs 0–4 are rooms, 5–9 houses and wings, 10–15 monumental structures.
+@export("vit_struct_size_class")
+@budget(max_heap_allocs: 0, max_buffer_copies: 0)
+pub fn vit_struct_size_class(archetype: i32) -> i32 {
+    if archetype < 0i32 || archetype > 15i32 { return -1i32 }
+    if archetype < 5i32 { return 0i32 }
+    if archetype < 10i32 { 1i32 } else { 2i32 }
+}
+
+/// Eligibility only. All class pairs can connect, including two distinct
+/// buildings of the same type. The graph must still fit a clear route.
+@export("vit_struct_compatible")
+@budget(max_heap_allocs: 0, max_buffer_copies: 0)
+pub fn vit_struct_compatible(a: i32, b: i32, dy: f64) -> i32 {
+    if vit_struct_size_class(a) >= 0i32 && vit_struct_size_class(b) >= 0i32 && std.f64.is_finite(dy) {
+        1i32
+    } else {
+        0i32
+    }
+}
+
+/// Y up, XZ horizontal. Displacement runs from A to B excluding landings.
+/// Returns station connector IDs plus 7 for a downhill play chute, -1 if invalid.
+@export("vit_struct_link_kind")
+@budget(max_heap_allocs: 0, max_buffer_copies: 0)
+pub fn vit_struct_link_kind(dx: f64, dy: f64, dz: f64, a: i32, b: i32) -> i32 {
+    if vit_struct_compatible(a, b, dy) == 0i32 || !std.f64.is_finite(dx) || !std.f64.is_finite(dz) {
+        return -1i32
+    }
+    // Scale before squaring to avoid overflow for very large displacements.
+    let x = std.f64.abs(dx)
+    let z = std.f64.abs(dz)
+    let span = std.f64.max(x, z)
+    if span == 0.0 { return if dy == 0.0 { -1i32 } else { 5i32 } }
+    let ratio = std.f64.min(x, z) / span
+    let run = span * std.f64.sqrt(1.0 + ratio * ratio)
+    if !std.f64.is_finite(run) { return -1i32 }
+    let service = a == 4i32 || b == 4i32
+    if dy == 0.0 {
+        return if run < 4.5 || service || a == 0i32 || b == 0i32 { 0i32 } else { 6i32 }
+    }
+    // PlaygroundAtrium -> SunkenCistern is directional. An uphill route
+    // needs ordinary circulation even between these same structures.
+    if a == 11i32 && b == 15i32 && dy <= -1.0 && -dy >= 0.2 * run && -dy <= 0.8 * run {
+        return 7i32
+    }
+    if run >= 1.8 && ramp_slope_ok(dy, run) == 1i32 { return 1i32 }
+    stair_or_ladder(run, std.f64.abs(dy), service, false)
+}
+
+priv fn valid_span(lo: f64, hi: f64) -> bool {
+    std.f64.is_finite(lo) && std.f64.is_finite(hi) && lo < hi
+}
+
+/// Use pre-expanded clearance envelopes. Face contact is allowed so a
+/// connector can terminate flush with its portal. Reject malformed boxes.
+@export("vit_struct_clearance_ok")
+@budget(max_heap_allocs: 0, max_buffer_copies: 0)
+pub fn vit_struct_clearance_ok(
+    ax0: f64, ay0: f64, az0: f64, ax1: f64, ay1: f64, az1: f64,
+    bx0: f64, by0: f64, bz0: f64, bx1: f64, by1: f64, bz1: f64,
+) -> i32 {
+    if !valid_span(ax0, ax1) || !valid_span(ay0, ay1) || !valid_span(az0, az1)
+        || !valid_span(bx0, bx1) || !valid_span(by0, by1) || !valid_span(bz0, bz1) {
+        return 0i32
+    }
+    if ax1 <= bx0 || bx1 <= ax0 || ay1 <= by0 || by1 <= ay0 || az1 <= bz0 || bz1 <= az0 {
+        1i32
+    } else {
+        0i32
+    }
+}

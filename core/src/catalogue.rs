@@ -168,6 +168,7 @@ entries! {
     "space-station" "Space habitat" "Space" "Designed by the engine" NO, ("Size, m", 160, 2000, 900), "";
     "space-colony" "Domed settlement" "Space" "Moon and Mars" NO, ("Size, m", 160, 900, 380), "";
     "station-graph" "Organic 3D station" "Space" "Rules-based non-square rooms, varied elevations, ramps, stairs and ladders" ("Rooms", 12, 60, 28), NO, "";
+    "any-house-3d" "Linked houses and halls" "Space" "Cross terraces, pool galleries, play decks and service shafts at different elevations" ("Structures", 12, 60, 20), NO, "";
     "interior" "Interior" "Interiors" "Designed by the engine" ("Storeys high", 1, 20, 4), ("Width, m", 8, 80, 30), "";
     "interior-atrium" "Atrium" "Interiors" "Galleries round a void" ("Storeys high", 1, 20, 7), ("Width, m", 8, 80, 40), "";
     "interior-library" "Great library" "Interiors" "Books and light" ("Storeys high", 1, 20, 4), ("Width, m", 8, 80, 34), "";
@@ -1181,6 +1182,10 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
         "space-station" => space::build(m, &spec.moves, wide, false, rng),
         "space-colony" => space::build(m, &spec.moves, wide, true, rng),
         "station-graph" => { graph3d::build_catalogue(m, fl, spec.seed); 0.0 }
+        "any-house-3d" => {
+            graph3d::structures::StructureGraph::mixed(spec.seed, fl).ok()?.build_into(m);
+            m.top
+        }
         "interior" | "interior-atrium" | "interior-library" | "interior-museum" | "interior-concert" | "interior-station" | "interior-chapel" | "interior-garden" | "interior-metro" | "interior-living" => {
             let set = match id {
                 "interior-atrium" => ["atrium", "leaning-floors", "canyon-hall", "eye", "rotunda"][rng.below(5)],

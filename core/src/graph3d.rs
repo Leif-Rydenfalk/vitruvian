@@ -27,6 +27,9 @@
 //!
 //! All math uses `crate::math` for bit-exact parity across rustc, WebAssembly,
 //! and Rattle.
+//!
+//! Leif Rydenfalk, 2026-12-29, in LEIF-SAYS.md
+//! “many branches and connetions not just the parents and children”
 
 use crate::math::*;
 use crate::model::*;
@@ -34,6 +37,7 @@ use crate::model::*;
 /// Detailed station rules and connector geometry use separate enums to
 /// preserve exhaustive matches on `Archetype` and `ConnectorKind`.
 pub mod station;
+pub mod structures;
 
 // ============================================================================
 //  Exact 3D AABB & Composite Footprint Geometry
@@ -1212,7 +1216,9 @@ fn generate_room_portals(
 fn reserve_path(out: &mut Vec<Aabb3>, a: V3, b: V3, width: f64, height: f64) {
     let delta = sub(b, a);
     let run = root(delta.x * delta.x + delta.y * delta.y);
-    let n = max(1.0, ceil(run / 2.0)) as usize;
+    // Long inter-building links union these slices into one reservation.
+    // Do not allocate a vector proportional to an arbitrary world distance.
+    let n = limit(ceil(run / 2.0), 1.0, 64.0) as usize;
     let scale = 0.5 * width / max(run, 1e-6);
     let (dx, dy) = (abs(delta.y) * scale, abs(delta.x) * scale);
     for i in 0..n {
@@ -1274,6 +1280,31 @@ pub fn solve_connection(
         return None;
     }
 
+    solve_span(
+        join_id, portal_a, portal_b, rule, is_cycle_edge, ground_z,
+        room_a.materials, room_b.materials.trim,
+        room_a.archetype == Archetype::ServiceBay || room_b.archetype == Archetype::ServiceBay,
+        room_a.allow_ladder || room_b.allow_ladder,
+    )
+}
+
+// The station search radius belongs to the room solver. A pair of building
+// thresholds uses the same flight, landing and guard geometry at any span.
+fn solve_span(
+    join_id: usize,
+    portal_a: &Portal,
+    portal_b: &Portal,
+    rule: &ConnectorRule,
+    is_cycle_edge: bool,
+    ground_z: f64,
+    palette: MaterialPalette,
+    opposite_trim: Mat,
+    service_link: bool,
+    allow_ladder: bool,
+) -> Option<JoinAssembly> {
+    let a = portal_a.world_pos;
+    let b = portal_b.world_pos;
+    let total_dist = len(sub(b, a));
     let dir_a = portal_a.dir.vec();
     let dir_b = portal_b.dir.vec();
     let join_w = min(portal_a.width, portal_b.width);
@@ -1303,28 +1334,28 @@ pub fn solve_connection(
 
     let casing_a = PortalCasing {
         portal_id: portal_a.id,
-        room_id: room_a.id,
+        room_id: portal_a.room,
         pos: a,
         dir: portal_a.dir,
         width: join_w,
         height: join_h,
         depth: 0.36,
-        mat: room_a.materials.trim,
+        mat: palette.trim,
     };
     let casing_b = PortalCasing {
         portal_id: portal_b.id,
-        room_id: room_b.id,
+        room_id: portal_b.room,
         pos: b,
         dir: portal_b.dir,
         width: join_w,
         height: join_h,
         depth: 0.36,
-        mat: room_b.materials.trim,
+        mat: opposite_trim,
     };
 
-    let deck_mat = room_a.materials.floor;
-    let rail_mat = room_a.materials.rail;
-    let trim_mat = room_a.materials.trim;
+    let deck_mat = palette.floor;
+    let rail_mat = palette.rail;
+    let trim_mat = palette.trim;
 
     let mut rails: Vec<RailRun> = Vec::new();
     let mut supports: Vec<StructuralSupport> = Vec::new();
@@ -1356,7 +1387,6 @@ pub fn solve_connection(
     let mut ladder_detail: Option<LadderDetail> = None;
 
     let max_slope = min(0.125, rule.max_ramp_slope);
-    let service_link = room_a.archetype == Archetype::ServiceBay || room_b.archetype == Archetype::ServiceBay;
     let chord_side = p3(-chord_dir.y, chord_dir.x, 0.0);
 
     let min_steps = max(1.0, ceil(abs_dz / rule.max_stair_riser)) as usize;
@@ -1501,7 +1531,7 @@ pub fn solve_connection(
     } else {
         // Either endpoint can host the shaft. The opposite room only
         // needs a level landing (including legacy SteppedGallery links).
-        if !(room_a.allow_ladder || room_b.allow_ladder) || abs_dz < 1.0 || span_xy < 1.8 {
+        if !allow_ladder || abs_dz < 1.0 || span_xy < 1.8 {
             return None;
         }
         // Caged vertical ladder shaft with rungs, safety hoops & landing hatches!
@@ -1598,8 +1628,8 @@ pub fn solve_connection(
 
     Some(JoinAssembly {
         id: join_id,
-        room_a: room_a.id,
-        room_b: room_b.id,
+        room_a: portal_a.room,
+        room_b: portal_b.room,
         portal_a: portal_a.id,
         portal_b: portal_b.id,
         kind,
@@ -3398,13 +3428,13 @@ fn emit_wall_span_with_viewport(
     }
 }
 
-fn emit_portal_casing(m: &mut Model, c: &PortalCasing) {
+fn emit_portal_casing(m: &mut Model, c: &PortalCasing, recess: f64) {
     m.el(Kind::Door, "bulkhead casing");
     let dir = c.dir.vec();
     let side = c.dir.side();
     let hw = c.width * 0.5;
     let jamb = 0.15;
-    let back = mul(dir, -0.18);
+    let back = mul(dir, -recess);
     let fwd = mul(dir, c.depth);
     let up = p3(0.0, 0.0, c.height + 0.18);
 
@@ -3445,15 +3475,19 @@ fn emit_flight(m: &mut Model, mat: Mat, a: V3, b: V3, st: StairDetail, grated: b
 }
 
 fn emit_join(m: &mut Model, j: &JoinAssembly) {
-    emit_portal_casing(m, &j.casing_a);
-    emit_portal_casing(m, &j.casing_b);
+    emit_span(m, j, 0.18);
+}
+
+fn emit_span(m: &mut Model, j: &JoinAssembly, recess: f64) {
+    emit_portal_casing(m, &j.casing_a, recess);
+    emit_portal_casing(m, &j.casing_b, recess);
 
     m.el(Kind::Bridge, "connector landing");
     emit_deck_segment(m, j.deck_mat, j.casing_a.pos, j.landing_a, j.width, 0.22);
     emit_deck_segment(m, j.deck_mat, j.casing_b.pos, j.landing_b, j.width, 0.22);
     // Fill the outside of an oblique turn without extending a solid
     // landing through the top stair treads or over a ladder opening.
-    if j.stair.is_none() && j.ladder.is_none() {
+    if recess > 0. && j.stair.is_none() && j.ladder.is_none() {
         for (landing, casing) in [(j.landing_a, j.casing_a), (j.landing_b, j.casing_b)] {
             let radius = min(j.width * 0.5, len(sub(landing, casing.pos)));
             m.drum(j.deck_mat, landing.x, landing.y, radius, landing.z - 0.22, landing.z, 10);

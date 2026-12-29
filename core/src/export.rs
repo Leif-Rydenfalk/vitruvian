@@ -252,6 +252,65 @@ pub fn catalogue_json() -> String {
     o
 }
 
+/// Keep full f64 precision for sockets. A rounded sill can make two adjacent
+/// clearance envelopes appear to intersect when reloaded.
+fn structure_metadata(o: &mut String, g: &crate::graph3d::structures::StructureGraph) {
+    use crate::graph3d::structures::LinkKind;
+    use crate::graph3d::Aabb3;
+    use std::fmt::Write;
+    let bounds = |b: Aabb3| [b.x0, b.y0, b.z0, b.x1, b.y1, b.z1];
+    let elevations = g.elevations();
+    o.push_str(",\"structures\":[");
+    for n in g.structures() {
+        if n.id != 0 { o.push(','); }
+        write!(o, "{{\"id\":{},\"archetype\":\"{:?}\",\"archetype_id\":{},\"size_class\":\"{:?}\",\
+            \"bounds\":{:?},\"ground\":{},\"levels\":{:?},\"portals\":{:?}}}",
+            n.id, n.archetype, n.archetype as i32, n.archetype.size_class(), bounds(n.bounds),
+            n.ground, n.levels, n.portals.iter().map(|p| p.id).collect::<Vec<_>>()).unwrap();
+    }
+    o.push_str("],\"portals\":[");
+    for n in g.structures() {
+        for p in &n.portals {
+            if p.id != 0 { o.push(','); }
+            let (v, d) = (p.position, p.normal);
+            write!(o, "{{\"id\":{},\"structure\":{},\"kind\":\"{:?}\",\"level\":{},\
+                \"position\":[{},{},{}],\"elevation\":{},\"normal\":[{},{},{}],\
+                \"clear_width\":{},\"clear_height\":{},\"style_tags\":[\"{}\",\"{:?}\"],\
+                \"used\":{},\"exit\":{}}}",
+                p.id, n.id, p.kind, p.level, v.x, v.y, v.z, v.z, d.x, d.y, d.z,
+                p.width, p.height, p.style, p.kind, p.used, n.is_exit(p)).unwrap();
+        }
+    }
+    o.push_str("],\"links\":[");
+    for l in g.links() {
+        if l.id != 0 { o.push(','); }
+        write!(o, "{{\"id\":{},\"structures\":{:?},\"portals\":{:?},\"kind\":\"{:?}\",\
+            \"kind_id\":{},\"cycle\":{},\"one_way\":{},\"bounds\":{:?},\"clearance\":{},\
+            \"rise\":{},\"slope\":{},\"risers\":{},\"guard_height\":{},\"caged\":{}}}",
+            l.id, l.structures, l.portals, l.kind, l.kind as i32, l.cycle, l.kind == LinkKind::SlideChute,
+            bounds(l.bounds), l.clearance, l.rise, l.slope, l.risers(), l.guard_height(),
+            l.kind == LinkKind::CagedLadder).unwrap();
+    }
+    write!(o, "],\"cycles\":{},\"reachable\":{},\"elevations\":{:?},\"up_axis\":\"Z\",\
+        \"rules_applied\":[\"clearance.aabb\",\"portal.single_use\",\"portal.opposing_normals\"",
+        g.cycles(), g.reachable_from(0), elevations).unwrap();
+    for (kind, rule) in [
+        (LinkKind::GentleRamp, "ramp.max_1_in_8"),
+        (LinkKind::GrandStair, "stair.riser_tread"),
+        (LinkKind::DogLegStair, "stair.turn_landing"),
+        (LinkKind::CagedLadder, "ladder.cage"),
+        (LinkKind::SlideChute, "chute.downhill_with_return"),
+        (LinkKind::GlazedSkybridge, "bridge.glazing"),
+        (LinkKind::BulkheadCorridor, "corridor.bulkhead"),
+    ] {
+        if g.links().iter().any(|l| l.kind == kind) {
+            o.push(',');
+            text(o, rule);
+        }
+    }
+    o.push(']');
+}
+
 /// Everything but the triangles.
 pub fn meta_json(m: &Model) -> String {
     let mut o = String::from("{");
@@ -273,6 +332,9 @@ pub fn meta_json(m: &Model) -> String {
     }
     o.push_str(",\"facts\":");
     o.push_str(&facts_json(m));
+    if let Some(graph) = &m.structure_graph {
+        structure_metadata(&mut o, graph);
+    }
     if !m.station_connectors.is_empty() {
         o.push_str(",\"connectors\":[");
         for (i, c) in m.station_connectors.iter().enumerate() {

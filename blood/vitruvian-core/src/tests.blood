@@ -108,3 +108,46 @@ test "allocation free candidate evaluation" {
     assert vit_abi_version() == 0x00010000i32
     assert std.f64.is_finite(score_candidate(72i32))
 }
+
+test "all structure archetypes connect at arbitrary finite rises" {
+    for a in 0i32..16i32 {
+        let size = vit_struct_size_class(a)
+        assert size == (if a < 5i32 { 0i32 } else if a < 10i32 { 1i32 } else { 2i32 })
+        for b in 0i32..16i32 {
+            assert vit_struct_compatible(a, b, -235.25) == 1i32
+            assert vit_struct_compatible(a, b, 0.0) == 1i32
+            assert vit_struct_link_kind(0.0, 99.0, 0.0, a, b) == 5i32
+        }
+    }
+}
+
+test "structure links use Y for rise and XZ for clear run" {
+    assert vit_struct_link_kind(4.5, 0.0, 0.0, 5i32, 10i32) == 6i32
+    assert vit_struct_link_kind(4.5, 0.0, 0.0, 5i32, 0i32) == 0i32
+    assert vit_struct_link_kind(30.0, -6.25, 40.0, 5i32, 10i32) == 1i32
+    assert vit_struct_link_kind(3.0, 0.626, 4.0, 2i32, 11i32) == 2i32
+    assert vit_struct_link_kind(0.0, 5.0, 6.0, 12i32, 6i32) == 3i32
+    assert vit_struct_link_kind(0.0, -3.0, 6.0, 12i32, 4i32) == 5i32
+}
+
+test "chute needs a suitable route and direction" {
+    assert vit_struct_link_kind(0.0, -2.0, 10.0, 11i32, 15i32) == 7i32
+    assert vit_struct_link_kind(0.0, -8.0, 10.0, 11i32, 15i32) == 7i32
+    assert vit_struct_link_kind(0.0, -8.1, 10.0, 11i32, 15i32) == 5i32
+    assert vit_struct_link_kind(0.0, 2.0, -10.0, 15i32, 11i32) == 2i32
+}
+
+test "bad structure inputs cannot become valid links" {
+    assert vit_struct_size_class(std.i32.MIN) == -1i32
+    assert vit_struct_size_class(16i32) == -1i32
+    assert vit_struct_compatible(0i32, std.i32.MAX, 0.0) == 0i32
+    assert vit_struct_compatible(5i32, 6i32, std.f64.INFINITY) == 0i32
+    assert vit_struct_link_kind(3.0, std.f64.NAN, 4.0, 5i32, 10i32) == -1i32
+    assert vit_struct_link_kind(0.0, 0.0, 0.0, 5i32, 10i32) == -1i32
+}
+
+test "clearance admits contact but rejects intrusion and bad bounds" {
+    assert vit_struct_clearance_ok(-1.0, 0.0, 0.0, 1.0, 2.0, 3.0, 0.0, 2.0, 0.0, 1.0, 4.0, 3.0) == 1i32
+    assert vit_struct_clearance_ok(-1.0, 0.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.999, 0.0, 1.0, 4.0, 3.0) == 0i32
+    assert vit_struct_clearance_ok(1.0, 0.0, 0.0, 1.0, 2.0, 3.0, 2.0, 2.0, 0.0, 3.0, 4.0, 3.0) == 0i32
+}

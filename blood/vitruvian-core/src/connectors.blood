@@ -42,10 +42,15 @@ pub fn pick_connector(dx: f64, dy: f64, dz: f64, kind: i32) -> i32 {
     if rise <= SHORT_RISE && run >= 1.8 && ramp_slope_ok(dz, run) == 1i32 {
         return 1i32
     }
-    if rise > STAIR_LIMIT || (kind == 9i32 && rise >= 3.0) { return 5i32 }
-    let steps = stair_risers(dz).to_f64()
+    stair_or_ladder(run, rise, kind == 9i32, kind == 8i32 || kind == 9i32)
+}
+
+/// Shared flight geometry. Station and structure archetypes have different IDs.
+priv fn stair_or_ladder(run: f64, rise: f64, service: bool, narrow: bool) -> i32 {
+    if rise > STAIR_LIMIT || (service && rise >= 3.0) { return 5i32 }
+    let steps = stair_risers(rise).to_f64()
     if rise <= SHORT_RISE && run >= steps * MIN_TREAD {
-        return if kind == 8i32 || kind == 9i32 { 4i32 } else { 2i32 }
+        return if narrow { 4i32 } else { 2i32 }
     }
     // Transverse flights use run for the two lanes. The graph checks lateral clearance.
     if run >= 2.6 { 3i32 } else { 5i32 }

@@ -517,3 +517,244 @@ fn station_connector_geometry_and_metadata_agree_in_both_directions() {
         }
     }
 }
+
+mod any_house {
+    use super::{catalogue, export, p3, Aabb3, Dir};
+    use vitruvian::graph3d::structures::{
+        Archetype::{self, *},
+        GraphError, LinkKind, LinkRule, PortalKind, StructureGraph,
+    };
+    use vitruvian::math::{dot, mul};
+    use vitruvian::model::Kind;
+
+    fn assert_clear(g: &StructureGraph) {
+        let bounds: Vec<_> = g
+            .structures()
+            .iter()
+            .map(|n| n.bounds)
+            .chain(g.links().iter().map(|l| l.bounds))
+            .collect();
+        for (i, a) in bounds.iter().enumerate() {
+            for b in &bounds[..i] {
+                assert!(!a.intersects(b, 0.), "overlap {a:?} {b:?}");
+            }
+        }
+        let mut occupied = std::collections::BTreeSet::new();
+        for e in g.links() {
+            let [p, q] = e.portals.map(|id| g.portal(id).unwrap());
+            assert!(occupied.insert(p.id) && occupied.insert(q.id));
+            assert!(p.used && q.used);
+            assert_eq!(p.normal, mul(q.normal, -1.));
+            assert_eq!([p.structure, q.structure], e.structures);
+            assert_eq!(q.position.z - p.position.z, e.rise);
+            if e.kind == LinkKind::GentleRamp {
+                assert!(e.slope > 0. && e.slope <= 0.125);
+            }
+            if e.kind != LinkKind::CagedLadder {
+                assert!(e.guard_height() >= 1.067);
+            }
+            if e.risers() != 0 {
+                assert!(e.rise.abs() / e.risers() as f64 <= 0.178);
+            }
+        }
+        for n in g.structures() {
+            for p in &n.portals {
+                assert_eq!(occupied.contains(&p.id), p.used);
+                assert_eq!(dot(p.normal, p.normal), 1.);
+                assert!(p.width >= 1.2 && p.height >= if p.normal.z == 0. { 2.25 } else { 1.8 });
+                let b = n.bounds;
+                let v = p.position;
+                assert!(
+                    v.x == b.x0 || v.x == b.x1 || v.y == b.y0 || v.y == b.y1 || v.z == b.z0 || v.z == b.z1
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn all_ordered_pairs_can_bridge_across_oblique_offsets() {
+        for a in Archetype::ALL {
+            for b in Archetype::ALL {
+                let mut g = StructureGraph::default();
+                g.place(a, p3(-50., 0., 0.)).unwrap();
+                g.place(b, p3(85., 13.25, 2.25)).unwrap();
+                let p = g.structures()[0].socket(Dir::East, 1).unwrap();
+                let q = g.structures()[1].socket(Dir::West, 1).unwrap();
+                g.link_portals(p, q, LinkRule::default())
+                    .unwrap_or_else(|e| panic!("{a:?} to {b:?}: {e:?}"));
+                assert_eq!(g.links()[0].kind, LinkKind::GentleRamp);
+                assert_eq!(g.reachable_from(1), 2);
+                assert_clear(&g);
+            }
+        }
+    }
+
+    #[test]
+    fn branching_cycles_and_levels_survive_seed_and_size_sweeps() {
+        for seed in [0, 1, 7, 31, 1618, u64::MAX] {
+            for count in [12, 16, 24, 60] {
+                let g =
+                    StructureGraph::mixed(seed, count).unwrap_or_else(|e| panic!("{seed}/{count}: {e:?}"));
+                assert_eq!(g.structures().len(), count);
+                assert_clear(&g);
+                // Rebuild undirected connectivity without any downhill chutes.
+                let mut seen = vec![false; count];
+                seen[0] = true;
+                let mut degree = vec![0; count];
+                for e in g.links() {
+                    for i in e.structures {
+                        degree[i] += 1;
+                    }
+                }
+                for _ in 0..count {
+                    for e in g.links().iter().filter(|e| e.kind != LinkKind::SlideChute) {
+                        let [a, b] = e.structures;
+                        if seen[a] || seen[b] {
+                            seen[a] = true;
+                            seen[b] = true;
+                        }
+                    }
+                }
+                assert!(seen.iter().all(|&b| b));
+                assert_eq!(g.reachable_from(count - 1), count);
+                assert!(degree.iter().filter(|&&d| d >= 3).count() >= 3);
+                assert_eq!(g.cycles(), g.links().len() + 1 - count);
+                assert!(g.cycles() >= 4);
+                let mut z: Vec<_> = g.structures().iter().map(|n| n.ground).collect();
+                z.sort_by(f64::total_cmp);
+                z.dedup();
+                assert!(z.len() >= 7 && z.windows(2).any(|p| p[1] - p[0] < 2.));
+                if count >= 16 {
+                    for k in Archetype::ALL {
+                        assert!(g.structures().iter().any(|n| n.archetype == k));
+                    }
+                }
+                for k in [
+                    LinkKind::GlazedSkybridge,
+                    LinkKind::GrandStair,
+                    LinkKind::GentleRamp,
+                    LinkKind::DogLegStair,
+                    LinkKind::BulkheadCorridor,
+                    LinkKind::CagedLadder,
+                    LinkKind::SlideChute,
+                ] {
+                    assert!(g.links().iter().any(|e| e.kind == k), "{seed}/{count} {k:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn rejected_placement_and_crossing_preserve_sockets_and_ids() {
+        let mut g = StructureGraph::default();
+        for (x, y) in [(-20., 0.), (20., 0.), (0., -20.), (0., 20.)] {
+            g.place(Study, p3(x, y, 0.)).unwrap();
+        }
+        let faces = [Dir::East, Dir::West, Dir::North, Dir::South];
+        let [a, b, c, d] = std::array::from_fn(|i| g.structures()[i].socket(faces[i], 1).unwrap());
+        g.link_portals(a, b, LinkRule::default()).unwrap();
+        assert_eq!(
+            g.link_portals(a, b, LinkRule::default()),
+            Err(GraphError::Occupied)
+        );
+        assert_eq!(
+            g.link_portals(c, d, LinkRule::default()),
+            Err(GraphError::Blocked)
+        );
+        assert!(!g.portal(c).unwrap().used && !g.portal(d).unwrap().used);
+        assert_eq!(g.place(Airlock, p3(0., 0., 0.)), Err(GraphError::Blocked));
+        assert_eq!(g.place(Study, p3(20., 0., 0.)), Err(GraphError::Blocked));
+        assert_eq!(g.place(Airlock, p3(0., 0., 20.)), Ok(4));
+        g.connect(2, 3, LinkRule::default()).unwrap();
+        assert_clear(&g);
+    }
+
+    #[test]
+    fn custom_decks_and_vertical_hatch_pair_have_real_clearance() {
+        for offset in [0., 8.] {
+            let mut g = StructureGraph::default();
+            let b = Aabb3::new(-65., -40., -4.2, 65., 40., 18.);
+            assert_eq!(
+                g.place_custom(OfficeWing, b, 0., vec![-4., 0., 2.]),
+                Err(GraphError::Dimensions)
+            );
+            g.place_custom(OfficeWing, b, 0., vec![-4., 0., 3.25, 8.75, 13.])
+                .unwrap();
+            g.place(Airlock, p3(offset, 0., 32.)).unwrap();
+            g.connect(0, 1, LinkRule::default()).unwrap();
+            assert_clear(&g);
+            let e = &g.links()[0];
+            assert_eq!(e.kind, LinkKind::CagedLadder);
+            assert_eq!(g.portal(e.portals[0]).unwrap().kind, PortalKind::RoofHatch);
+            assert_eq!(g.portal(e.portals[1]).unwrap().kind, PortalKind::FloorHatch);
+            let m = g.to_model();
+            assert!(m.elems.iter().any(|el| el.name == "hatch safety cage"));
+        }
+    }
+
+    #[test]
+    fn catalogue_mesh_and_metadata_are_reproducible() {
+        let spec = catalogue::parse("kind=any-house-3d;floors=20;seed=987");
+        let a = catalogue::build(&spec).unwrap();
+        let b = catalogue::build(&spec).unwrap();
+        let g = a.structure_graph.as_ref().unwrap();
+        assert_eq!(g.structures().len(), 20);
+        assert_eq!(export::fingerprint(&a), export::fingerprint(&b));
+        assert_eq!(export::meta_json(&a), export::meta_json(&b));
+        assert!(a
+            .bufs
+            .iter()
+            .zip(&b.bufs)
+            .all(|(p, q)| p.pos == q.pos && p.nrm == q.nrm));
+        assert!(a.checks.iter().all(|c| c.failed == 0));
+        assert_ne!(
+            g.structures()[1].bounds,
+            StructureGraph::mixed(988, 20).unwrap().structures()[1].bounds
+        );
+        let json = export::meta_json(&a);
+        for key in [
+            "structures",
+            "portals",
+            "links",
+            "rules_applied",
+            "cycles",
+            "elevations",
+        ] {
+            assert!(json.contains(&format!("\"{key}\":")));
+        }
+        for k in [
+            Kind::Wall,
+            Kind::Roof,
+            Kind::Window,
+            Kind::Railing,
+            Kind::Door,
+            Kind::Stair,
+            Kind::Bridge,
+            Kind::Slab,
+        ] {
+            assert!(
+                a.elems.iter().any(|e| e.kind == k && !e.ranges.is_empty()),
+                "{k:?}"
+            );
+        }
+        assert!(a.elems.iter().any(|e| e.name == "slide chute"));
+    }
+
+    #[test]
+    fn every_building_mesh_stays_inside_its_reservation() {
+        for k in Archetype::ALL {
+            let mut g = StructureGraph::default();
+            g.place(k, p3(17., -23., 4.5)).unwrap();
+            let b = g.structures()[0].bounds.padded(1e-4);
+            let m = g.to_model();
+            assert!(m.triangles() > 100);
+            for p in m.bufs.iter().flat_map(|b| b.pos.chunks_exact(3)) {
+                let [x, y, z] = [p[0] as f64, p[1] as f64, p[2] as f64];
+                assert!(
+                    (b.x0..=b.x1).contains(&x) && (b.y0..=b.y1).contains(&y) && (b.z0..=b.z1).contains(&z),
+                    "{k:?} {p:?} outside {b:?}"
+                );
+            }
+        }
+    }
+}

@@ -119,3 +119,11 @@ Nobody tidies this file up. New words go at the end.
 > waht are these random ores...
 
 > such a cool start but so fucked
+
+**2026-12-29, Leif Rydenfalk (The Dungeon & Vitruvian 3D Graph)**
+
+> vitruvian is a core concept here. we need to amke it psosbiel to define ruels based rooms and layouts and then merge nad have them join eachotehr and then build out exponentially into huge interconnceted structures with many branches and connetions not just the parents and children so they interconnet and branch with so many rules and structure tyeps. i dont know what vitrivuian currently supports but we have a long way to go to make the preocudral inssanely pwoerful engine we need. it can already genrate entier cities and plausible water parks but we need ore control and systems to grow out from indibvidual points and make joins plausible so ther are branches and in 3d they join using staircases and modular and dynamic and organic and not just simple square rooms adn 2d plan playouts
+
+> i dont mean twiting and rotating. thats not what i meant. i meant it should maek it look plausible and have stairs and ladders and features and ramps and have it still look liek a spacestation and plausbible and huge rooms and what we need is to generate the first of all the ruels for the rooms and tehn teh sytem to conncet rooms togehter using more rules andthe placement of rooms in a natural organic way. thats what i mean nto at all twisting and psprilaing im just tired of the 10 meter between every floor and simpel square rooms layourt it needs to be organic in 3d the actual design and palcement of the rooms for more organic look and ruels and systems to conent them togehter
+
+> cotninue working and testing and make real systmes. 3d graph of rooms and sturcutes of any size any house shoudl bea ble to be linked to any hosue in 3d and rules. liek how i described earlier wiht my words bring them forward again and site me

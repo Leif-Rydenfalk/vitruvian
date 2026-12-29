@@ -120,6 +120,65 @@ claude mcp add --transport http vitruvian https://ce-net.com/vitruvian/mcp
 
 It has four tools: `catalogue`, `design`, `ideas` and `living`. The same tools answer to plain addresses, such as [this estate](https://ce-net.com/vitruvian/api/design?kind=estate&seed=3).
 
+## Link houses and halls in 3D
+
+Select **Linked houses and halls** in the viewer’s **Space** catalogue. The
+**Structures** control sets the count from 12 to 60. The CLI uses the same
+catalogue and calls this control `floors`.
+
+```sh
+cargo run --release -p vitruvian -- build any-house-3d floors=20 seed=987 json=houses.json obj=houses.obj
+```
+
+Leif Rydenfalk put the design problem in [his own words on 2026-12-29](LEIF-SAYS.md).
+
+> we need ore control and systems to grow out from indibvidual points and make joins plausible
+
+> it needs to be organic in 3d the actual design and palcement of the rooms
+
+> 3d graph of rooms and sturcutes of any size any house shoudl bea ble to be linked to any hosue in 3d and rules.
+
+The preset starts with three streets sized to their largest buildings. The
+villa’s upper terrace meets the pool mezzanine at 5 m. From the cafeteria a
+stair leads to the play atrium, where the top deck has a downhill chute to the
+cistern. The chute opens only after a two-way return path exists. Additional
+branches grow from free facades and roofs. At 16 buildings the scene includes
+all [16 archetypes](blood/vitruvian-core/README.md#structure-rules).
+
+For a custom layout, place individual buildings and join a specific pair of
+openings. The library uses metres and positive Z up. Levels start at index
+zero and include the basement.
+
+```rust
+use vitruvian::graph3d::{Dir, structures::{Archetype, LinkRule, StructureGraph}};
+use vitruvian::math::p3;
+
+let mut graph = StructureGraph::default();
+let villa = graph.place(Archetype::ModernVilla, p3(0., 0., -2.)).unwrap();
+let pool = graph.place(Archetype::PoolHall, p3(48., 0., 0.)).unwrap();
+let from = graph.structures()[villa].socket(Dir::East, 3).unwrap();
+let to = graph.structures()[pool].socket(Dir::West, 2).unwrap();
+graph.link_portals(from, to, LinkRule::default()).unwrap();
+let model = graph.to_model();
+```
+
+Use `place_custom` for a world-space bounding box and a list of finished floor
+elevations. Allow at least 4 m in each plan dimension, 200 mm below the first
+floor and 3.2 m between decks and below the roof. Coordinates need enough
+precision in the viewer’s 32-bit mesh to distinguish a ladder rung.
+Use `connect` to search opposing sockets, `branch` to grow from a chosen node,
+or `LinkRule::require` to restrict the transition. A blocked route leaves both
+sockets available. Each route reserves a conservative box around the entire
+assembly, so some tight layouts need another socket or an intermediate building.
+
+The JSON contains `structures`, `portals`, `links`, `rules_applied`, `cycles`,
+`reachable` and sorted `elevations`. Link endpoints refer to stable portal IDs.
+Bounds use `[x0, y0, z0, x1, y1, z1]`. Reachability excludes one-way slides.
+The [Blood rules](blood/vitruvian-core/README.md) accept viewer coordinates
+with Y up. Pass the displacement between landings in that order.
+The geometry is an architectural study. Structural loads and code compliance
+require separate engineering review.
+
 ## Use it without a screen
 
 ```sh
