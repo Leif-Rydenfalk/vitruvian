@@ -17,6 +17,7 @@ use crate::cave;
 use crate::dream;
 use crate::newcast;
 use crate::fuse;
+use crate::graph3d;
 use crate::hall;
 use crate::inspect;
 use crate::dwell;
@@ -166,6 +167,7 @@ entries! {
     "space-elevator" "Space elevator" "Space" "Earth end, at sea" ("Port height, m", 120, 900, 380), ("Port width, m", 160, 900, 420), "";
     "space-station" "Space habitat" "Space" "Designed by the engine" NO, ("Size, m", 160, 2000, 900), "";
     "space-colony" "Domed settlement" "Space" "Moon and Mars" NO, ("Size, m", 160, 900, 380), "";
+    "station-graph" "Organic 3D station" "Space" "Rules-based non-square rooms, varied elevations, ramps, stairs and ladders" ("Rooms", 12, 60, 28), NO, "";
     "interior" "Interior" "Interiors" "Designed by the engine" ("Storeys high", 1, 20, 4), ("Width, m", 8, 80, 30), "";
     "interior-atrium" "Atrium" "Interiors" "Galleries round a void" ("Storeys high", 1, 20, 7), ("Width, m", 8, 80, 40), "";
     "interior-library" "Great library" "Interiors" "Books and light" ("Storeys high", 1, 20, 4), ("Width, m", 8, 80, 34), "";
@@ -1178,6 +1180,7 @@ fn drawn(spec: &Spec, mend: &Mend, draft: bool) -> Option<Model> {
         }
         "space-station" => space::build(m, &spec.moves, wide, false, rng),
         "space-colony" => space::build(m, &spec.moves, wide, true, rng),
+        "station-graph" => { graph3d::build_catalogue(m, fl, spec.seed); 0.0 }
         "interior" | "interior-atrium" | "interior-library" | "interior-museum" | "interior-concert" | "interior-station" | "interior-chapel" | "interior-garden" | "interior-metro" | "interior-living" => {
             let set = match id {
                 "interior-atrium" => ["atrium", "leaning-floors", "canyon-hall", "eye", "rotunda"][rng.below(5)],

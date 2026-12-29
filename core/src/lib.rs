@@ -29,6 +29,7 @@ pub mod frame;
 pub mod fuse;
 pub mod gothic;
 pub mod grand;
+pub mod graph3d;
 pub mod memories;
 pub mod pieces;
 pub mod terraces;
