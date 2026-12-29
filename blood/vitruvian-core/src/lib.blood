@@ -1,0 +1,61 @@
+namespace vitruvian_core
+
+// Station dimensions use metres. Connector spans exclude the two end landings.
+pub const LEVEL: f64 = 0.15
+pub const SHORT_RISE: f64 = 2.6
+pub const STAIR_LIMIT: f64 = 6.8
+pub const MAX_RISER: f64 = 0.178
+pub const MIN_TREAD: f64 = 0.28
+pub const MIN_LANDING: f64 = 1.2
+
+@export("vit_abi_version")
+pub fn vit_abi_version() -> i32 {
+    0x00010000i32
+}
+
+@export("vit_room_height")
+pub fn vit_room_height(kind: i32, seed: i32) -> f64 {
+    room_height(kind, seed)
+}
+
+@export("vit_mezzanine_offset")
+pub fn vit_mezzanine_offset(kind: i32, seed: i32) -> f64 {
+    mezzanine_offset(kind, seed)
+}
+
+@export("vit_pick_connector")
+pub fn vit_pick_connector(dx: f64, dy: f64, dz: f64, kind: i32) -> i32 {
+    pick_connector(dx, dy, dz, kind)
+}
+
+@export("vit_stair_risers")
+pub fn vit_stair_risers(dz: f64) -> i32 {
+    stair_risers(dz)
+}
+
+@export("vit_stair_tread")
+pub fn vit_stair_tread(dz: f64) -> f64 {
+    stair_tread(dz)
+}
+
+@export("vit_stair_landing")
+pub fn vit_stair_landing(width: f64) -> f64 {
+    stair_landing(width)
+}
+
+@export("vit_ramp_slope_ok")
+pub fn vit_ramp_slope_ok(dz: f64, run: f64) -> i32 {
+    ramp_slope_ok(dz, run)
+}
+
+@export("vit_loop_score")
+pub fn vit_loop_score(
+    distance: f64,
+    dz: f64,
+    hops: i32,
+    cross_branch: i32,
+    leaf_count: i32,
+    alignment: f64,
+) -> f64 {
+    loop_score(distance, dz, hops, cross_branch, leaf_count, alignment)
+}

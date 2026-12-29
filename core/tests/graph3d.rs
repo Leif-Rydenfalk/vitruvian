@@ -265,3 +265,255 @@ fn multi_anchor_growth_merges_into_cyclic_plumb_megastructure() {
         }
     }
 }
+
+fn station_graph(seed: u64, rooms: usize) -> Graph3D {
+    let anchor = Anchor3D::new(p3(0., 0., 0.), Dir::North, Archetype::MultiLevelAtrium);
+    grow_from_anchors(
+        &[anchor],
+        &RuleBook::space_station(),
+        &GrowthConfig::station(seed, rooms),
+    )
+}
+
+#[test]
+fn station_presets_have_real_decks_hatches_and_stable_families() {
+    use station::{Archetype as Detail, SocketKind};
+
+    for (id, kind) in Detail::ALL.into_iter().enumerate() {
+        let mut book = RuleBook::space_station();
+        let rule = book.station_rule(kind).unwrap().clone();
+        assert_eq!(kind as usize, id);
+        assert!(rule.height_range.0 >= 3. && rule.height_range.1 <= 18.);
+        assert!(rule.height_range.0 < rule.height_range.1);
+        // Select this exact profile through the original custom rulebook API.
+        book.rooms = vec![rule.clone()];
+        let anchor = Anchor3D::new(p3(3., -2., 1.5), Dir::East, rule.archetype);
+        let config = GrowthConfig {
+            max_rooms: 1,
+            ..GrowthConfig::station(71, 6)
+        };
+        let g = grow_from_anchors(&[anchor], &book, &config);
+        let room = &g.rooms[0];
+        assert_eq!(room.station_kind(), Some(kind));
+        assert!(room.max_height >= rule.height_range.0 && room.max_height <= rule.height_range.1);
+        let sockets = room.sockets(&g.portals);
+        assert!(sockets.iter().any(|s| s.kind == SocketKind::Floor));
+        if !rule.internal_decks.is_empty() {
+            assert!(!room.deck_levels.is_empty());
+            for &z in &room.deck_levels {
+                assert!(sockets
+                    .iter()
+                    .any(|s| s.kind == SocketKind::Mezzanine && s.position.z == z));
+                assert!(sockets
+                    .iter()
+                    .any(|s| s.kind == SocketKind::ShaftHatch && s.position.z == z));
+            }
+            let m = g.to_model();
+            assert_eq!(
+                m.elems.iter().filter(|e| e.name == "shaft hatch landing").count(),
+                1
+            );
+            assert_eq!(
+                m.elems.iter().filter(|e| e.name == "mezzanine ladder").count(),
+                room.deck_levels.len()
+            );
+            for label in ["shaft hatch landing", "mezzanine ladder", "shaft safety cage"] {
+                assert!(
+                    m.elems.iter().any(|e| e.name == label && !e.ranges.is_empty()),
+                    "{kind:?}: {label}"
+                );
+            }
+        }
+        if kind == Detail::FloodedCistern {
+            assert!(room.bounds.z0 < room.base_z);
+            assert!(g.to_model().elems.iter().any(|e| e.name == "dry cistern walkway"));
+        }
+    }
+}
+
+#[test]
+fn default_station_closes_real_loops_without_intersecting_routes() {
+    use std::collections::BTreeSet;
+
+    let spec = catalogue::parse("kind=station-graph");
+    let g = station_graph(spec.seed, 28);
+    let s = g.stats();
+    assert_eq!(s.room_count, 28);
+    assert_eq!(g.count_room_overlaps(0.), 0);
+    assert_eq!(s.join_clip_count, 0);
+    assert!(s.unique_elevations >= 10);
+    assert!(g.rooms.iter().any(|r| (r.base_z % 10.).abs() > 0.5));
+    assert!(g.rooms.iter().any(|r| r.station_kind().is_some()));
+    assert!(g.rooms.iter().any(|r| r.branch_id > 0));
+    assert!(g
+        .joins
+        .iter()
+        .any(|j| j.is_cycle_edge && g.rooms[j.room_a].branch_id != g.rooms[j.room_b].branch_id));
+    let mut edges = BTreeSet::new();
+    for (i, j) in g.joins.iter().enumerate() {
+        assert_eq!(i, j.id);
+        assert_ne!(j.room_a, j.room_b);
+        assert!(edges.insert((j.room_a.min(j.room_b), j.room_a.max(j.room_b))));
+        for (rid, pid) in [(j.room_a, j.portal_a), (j.room_b, j.portal_b)] {
+            let p = &g.portals[pid];
+            assert_eq!(p.room, rid);
+            assert_eq!(p.connected_join, Some(i));
+            assert!(g.rooms[rid].portals.contains(&pid));
+            assert!((p.world_pos.z - g.rooms[rid].base_z - p.deck_offset).abs() < 1e-9);
+        }
+        for env in &j.envelopes {
+            assert!(!g.rooms.iter().any(|r| r.intersects_aabb(env, -1e-6)));
+            assert!(!g.joins[..i]
+                .iter()
+                .flat_map(|other| &other.envelopes)
+                .any(|e| env.intersects(e, 0.)));
+        }
+        if let Some(ramp) = j.ramp {
+            let usable = ramp.run - 1.2 * ramp.rest_landings as f64;
+            assert!(ramp.rise <= usable / 8. + 1e-10);
+        }
+        if let Some(st) = j.stair {
+            assert!((st.step_count as f64 * st.riser - j.elevation_delta.abs()).abs() < 1e-9);
+            assert!(st.riser <= 0.178 + 1e-10 && st.tread >= 0.28 - 1e-10);
+        }
+    }
+    for support in g.supports.iter().filter(|s| s.kind != SupportKind::TransferBeam) {
+        let b = Aabb3::from_segment(support.a, support.b, support.width.max(support.depth), 0.);
+        assert!(!g.rooms.iter().any(|r| r.intersects_aabb(&b, 0.)));
+        assert!(!g
+            .joins
+            .iter()
+            .flat_map(|j| &j.envelopes)
+            .any(|e| b.intersects(e, 0.)));
+    }
+    for room in &g.rooms {
+        assert_eq!(g.reachable_from(room.id), g.rooms.len());
+    }
+    let independent_loops = edges.len() + 1 - g.rooms.len();
+    assert!(independent_loops >= 4);
+    assert_eq!(independent_loops, s.cycle_edge_count);
+    let m = catalogue::build(&spec).unwrap();
+    assert_eq!(m.station_connectors.len(), g.joins.len());
+    let json = export::meta_json(&m);
+    assert_eq!(json.matches("\"openByDefault\":true").count(), g.joins.len());
+    assert_eq!(json.matches("\"railRuns\":").count(), g.joins.len());
+}
+
+#[test]
+fn station_layout_and_connector_metadata_are_repeatable() {
+    let a = station_graph(91, 18);
+    let b = station_graph(91, 18);
+    assert_eq!(a.rooms.len(), b.rooms.len());
+    for (l, r) in a.rooms.iter().zip(&b.rooms) {
+        assert_eq!(l.volumes, r.volumes);
+        assert_eq!(l.deck_levels, r.deck_levels);
+        assert_eq!(l.station_kind(), r.station_kind());
+    }
+    assert_eq!(export::meta_json(&a.to_model()), export::meta_json(&b.to_model()));
+}
+
+#[test]
+fn custom_loop_policy_applies_to_both_closure_passes() {
+    let mut book = RuleBook::space_station();
+    book.connector.loop_closure_chance = 0.;
+    let anchor = Anchor3D::new(p3(0., 0., 0.), Dir::East, Archetype::MultiLevelAtrium);
+    let g = grow_from_anchors(&[anchor], &book, &GrowthConfig::station(13, 16));
+    assert_eq!(g.reachable_from(0), g.rooms.len());
+    assert_eq!(g.joins.len() + 1, g.rooms.len());
+    assert!(g.joins.iter().all(|j| !j.is_cycle_edge));
+}
+
+#[test]
+fn station_connector_geometry_and_metadata_agree_in_both_directions() {
+    use station::ConnectorKind as Detail;
+
+    let template = station_graph(1, 6).rooms.remove(0);
+    let cr = ConnectorRule::space_station();
+    for (span, rise, width, expected, label) in [
+        (5., 0., 2., Detail::BulkheadCorridor, "bulkhead corridor"),
+        (18., 1.5, 2.4, Detail::GentleRamp, "ramp rest landing"),
+        (6., 2., 2.6, Detail::GrandStair, "grand stair"),
+        (8., 4.8, 2., Detail::DogLegStair, "dog-leg half landing"),
+        (6., 2., 1.4, Detail::CatwalkStair, "grated catwalk stair"),
+        (6., 8.2, 1.6, Detail::CagedLadder, "ladder safety cage"),
+        (14., 0., 2., Detail::Skybridge, "skybridge"),
+    ] {
+        for sign in [1., -1.] {
+            let mut rooms = Vec::new();
+            let mut portals = Vec::new();
+            for (id, x, z, dir) in [(0, 0., 0., Dir::East), (1, span, sign * rise, Dir::West)] {
+                let x0 = if id == 0 { x - 8. } else { x };
+                let bounds = Aabb3::new(x0, -4., z, x0 + 8., 4., z + 6.);
+                rooms.push(RoomNode {
+                    id,
+                    bounds,
+                    volumes: vec![bounds],
+                    deck_levels: vec![],
+                    base_z: z,
+                    max_height: 6.,
+                    portals: vec![id],
+                    ..template.clone()
+                });
+                portals.push(Portal {
+                    id,
+                    room: id,
+                    dir,
+                    vol_idx: 0,
+                    world_pos: p3(x, 0., z),
+                    width,
+                    height: 2.5,
+                    deck_offset: 0.,
+                    connected_join: Some(0),
+                });
+            }
+            let join = solve_connection(
+                0,
+                &rooms[0],
+                &portals[0],
+                &rooms[1],
+                &portals[1],
+                &cr,
+                false,
+                -12.,
+            )
+            .unwrap();
+            assert_eq!(join.station_kind(), expected);
+            assert!(join.rails.len() >= 6);
+            assert!(join.rails.iter().all(|rail| rail.height >= 1.067));
+            if let Some(ladder) = join.ladder {
+                assert!(ladder.has_landing_hatches && ladder.cage_hoops > 0);
+                assert!(join.supports.iter().all(|s| s.b.z < ladder.z_low));
+            }
+            let g = Graph3D {
+                rooms,
+                portals,
+                joins: vec![join],
+                supports: vec![],
+                seed: 1,
+                ground_z: -12.,
+            };
+            let m = g.to_model();
+            let meta = &m.station_connectors[0];
+            assert_eq!(meta.kind, expected);
+            assert_eq!(meta.rail_runs, g.joins[0].rails.len());
+            assert_eq!(meta.hoops > 0, expected == Detail::CagedLadder);
+            assert_eq!(
+                meta.landings,
+                if matches!(expected, Detail::DogLegStair | Detail::GentleRamp) {
+                    3
+                } else {
+                    2
+                }
+            );
+            for name in [label, "guardrail", "connector landing", "bulkhead casing"] {
+                assert!(
+                    m.elems.iter().any(|e| e.name == name && !e.ranges.is_empty()),
+                    "{expected:?}: {name}"
+                );
+            }
+            let json = export::meta_json(&m);
+            assert!(json.contains(&format!("\"kind\":\"{expected:?}\"")));
+            assert!(json.contains(&format!("\"cageHoops\":{}", meta.hoops)));
+        }
+    }
+}

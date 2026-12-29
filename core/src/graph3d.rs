@@ -8,8 +8,8 @@
 //!    tilted boxes. Rooms break out of simple square plans using composite
 //!    non-square footprints (L-shape, T-shape, stepped hall, multi-level
 //!    atrium, sunken pool court, observation deck, monumental vaulted chamber,
-//!    service bay, corridor gallery) with organic heights from 3.2 m service
-//!    corridors up to 36 m monumental halls, plus internal split-levels,
+//!    service bay, corridor gallery) with organic heights from 3 m service
+//!    conduits up to 35 m monumental halls, plus internal split-levels,
 //!    mezzanines, and overlooking catwalks.
 //! 2. **Layer 2 — Organic 3D Placement Rules (`PlacementRule`):**
 //!    Breaks completely out of rigid 10 m / 12 m floor grids. Places rooms at
@@ -20,9 +20,9 @@
 //!    Grows multi-branch trees AND actively closes cyclic 3D loops across
 //!    branches and elevations, choosing the architecturally plausible connector:
 //!    - `|dz| <= 0.15 m`: framed bulkhead corridor or glazed skybridge + casings
-//!    - `0.15 < |dz| <= 2.5 m`: gentle walkable ramp OR short stair flight
-//!    - `2.5 < |dz| <= 6.5 m`: switchback/landing staircase + guardrails + casings
-//!    - `|dz| > 6.5 m` (or tight/service shafts): caged vertical ladder shaft
+//!    - `0.15 < |dz| <= 2.6 m`: gentle walkable ramp OR short stair flight
+//!    - `2.6 < |dz| <= 6.8 m`: switchback/landing staircase + guardrails + casings
+//!    - `|dz| > 6.8 m` (or tight/service shafts): caged vertical ladder shaft
 //!      with safety hoops, rungs, and upper/lower landing hatches
 //!
 //! All math uses `crate::math` for bit-exact parity across rustc, WebAssembly,
@@ -30,6 +30,10 @@
 
 use crate::math::*;
 use crate::model::*;
+
+/// Detailed station rules and connector geometry use separate enums to
+/// preserve exhaustive matches on `Archetype` and `ConnectorKind`.
+pub mod station;
 
 // ============================================================================
 //  Exact 3D AABB & Composite Footprint Geometry
@@ -288,8 +292,8 @@ impl PlacementRule {
             // and deep vertical shaft drops (7.0-8.6m). Zero rigid 10m/12m grid!
             elevation_deltas: vec![
                 0.0, 0.0, 0.0, 0.0,
-                1.4, -1.4, 1.8, -1.8, 2.2, -2.2, 2.5, -2.5,
-                3.1, -3.1, 3.8, -3.8, 4.6, -4.6, 5.4, -5.4, 6.2, -6.2,
+                1.5, -1.5, 1.8, -1.8, 2.2, -2.2, 2.5, -2.5,
+                3.1, -3.1, 3.5, -3.5, 4.6, -4.6, 5.4, -5.4, 6.2, -6.2,
                 7.2, -7.2, 8.4, -8.4,
             ],
             horizontal_gap_range: (2.8, 11.5),
@@ -310,7 +314,7 @@ pub struct ConnectorRule {
     pub short_vertical_max: f64,
     /// Maximum |dz| eligible for a switchback/landing staircase before ladder shaft.
     pub stair_vertical_max: f64,
-    /// Maximum ramp slope ratio (rise/run). Default 1:10 = 0.10 (comfortable space-station ramp).
+    /// Maximum ramp slope ratio (rise/run), capped at 1:8 even for custom rules.
     pub max_ramp_slope: f64,
     /// Maximum stair riser height (IBC 2021 1011.5.2 = 0.178 m).
     pub max_stair_riser: f64,
@@ -329,10 +333,10 @@ pub struct ConnectorRule {
 impl ConnectorRule {
     pub fn space_station() -> ConnectorRule {
         ConnectorRule {
-            level_threshold: 0.30,
+            level_threshold: 0.15,
             short_vertical_max: 2.6,
             stair_vertical_max: 6.8,
-            max_ramp_slope: 0.135,
+            max_ramp_slope: 0.125,
             max_stair_riser: 0.178,
             min_stair_tread: 0.28,
             guard_height: 1.08,
@@ -353,7 +357,7 @@ pub struct RuleBook {
 
 impl RuleBook {
     pub fn space_station() -> RuleBook {
-        RuleBook {
+        let mut book = RuleBook {
             placement: PlacementRule::organic_station(),
             connector: ConnectorRule::space_station(),
             rooms: vec![
@@ -363,7 +367,7 @@ impl RuleBook {
                     name: "vaulted bay",
                     width_range: (15.0, 23.0),
                     depth_range: (18.0, 26.0),
-                    height_range: (23.0, 35.0),
+                    height_range: (24.0, 35.0),
                     internal_decks: vec![4.4, 9.8, 16.2],
                     portal_count: (7, 11),
                     portal_width: (2.2, 3.2),
@@ -668,7 +672,13 @@ impl RuleBook {
                     weight: 0.50,
                 },
             ],
+        };
+        // Keep the original presets first for callers that ask by family.
+        for kind in station::Archetype::ALL {
+            let rule = kind.rule(&book);
+            book.rooms.push(rule);
         }
+        book
     }
 
     pub fn get(&self, archetype: Archetype) -> &RoomRule {
@@ -970,11 +980,12 @@ fn rotate_rect_in_xy(x0: f64, y0: f64, x1: f64, y1: f64, facing: Dir) -> (f64, f
 fn build_room_volumes(
     origin: V3,
     facing: Dir,
-    footprint: FootprintKind,
+    rule: &RoomRule,
     w: f64,
     d: f64,
     h: f64,
 ) -> Vec<Aabb3> {
+    let footprint = rule.footprint;
     let mut local_boxes: Vec<(f64, f64, f64, f64, f64, f64)> = Vec::new();
     let (hw, hd) = (w * 0.5, d * 0.5);
 
@@ -998,7 +1009,7 @@ fn build_room_volumes(
             let wing_w = w * 0.48;
             let wing_d = d * 0.46;
             local_boxes.push((-hw, -hd, 0.0, -hw + wing_w, hd, h));
-            local_boxes.push((-hw + wing_w, hd - wing_d, 0.0, hw, hd, max(3.6, h * 0.82)));
+            local_boxes.push((-hw + wing_w, hd - wing_d, 0.0, hw, hd, min(h, max(3.6, h * 0.82))));
         }
         FootprintKind::TShape => {
             // Stem along -Y..0 + wide transverse concourse along +Y.
@@ -1011,9 +1022,9 @@ fn build_room_volumes(
             // Entry lower bay stepping into a wider, taller central gallery, then a high apse.
             let y1 = -hd + d * 0.34;
             let y2 = -hd + d * 0.72;
-            local_boxes.push((-hw * 0.62, -hd, 0.0, hw * 0.62, y1, max(3.6, h * 0.56)));
+            local_boxes.push((-hw * 0.62, -hd, 0.0, hw * 0.62, y1, min(h, max(3.6, h * 0.56))));
             local_boxes.push((-hw, y1, 0.0, hw, y2, h));
-            local_boxes.push((-hw * 0.74, y2, 0.0, hw * 0.74, hd, max(4.2, h * 0.78)));
+            local_boxes.push((-hw * 0.74, y2, 0.0, hw * 0.74, hd, min(h, max(4.2, h * 0.78))));
         }
         FootprintKind::SunkenPoolCourt => {
             // Main court volume + raised flanking viewing gallery on +X side.
@@ -1023,7 +1034,7 @@ fn build_room_volumes(
         }
         FootprintKind::ObservationDeck => {
             // Rear airlock neck stepping out into a wider cantilevered panoramic prow.
-            let neck_y = -hd + d * 0.36;
+            let neck_y = -hd + max(2.1, d * 0.36);
             local_boxes.push((-hw * 0.55, -hd, 0.0, hw * 0.55, neck_y, max(3.4, h * 0.78)));
             local_boxes.push((-hw, neck_y, 0.0, hw, hd, h));
         }
@@ -1040,6 +1051,9 @@ fn build_room_volumes(
             origin.y + ry1,
             origin.z + lz1,
         ));
+    }
+    if rule.station_kind() == Some(station::Archetype::FloodedCistern) {
+        out[0].z0 -= 1.5;
     }
     out
 }
@@ -1085,9 +1099,14 @@ fn generate_room_portals(
 
     // Determine valid internal mezzanine/catwalk heights for this room.
     let main_h = volumes[0].z1 - base_z;
+    let mut last = 0.0;
     for &dz in rule.internal_decks.iter() {
-        if dz >= 2.0 && dz + rule.portal_height + 0.4 <= main_h {
+        if volumes[0].width() >= 6.5 && volumes[0].depth() >= 6.5
+            && dz - last >= rule.portal_height + 0.20
+            && dz + rule.portal_height + 0.4 <= main_h
+        {
             deck_levels.push(base_z + dz);
+            last = dz;
         }
     }
 
@@ -1127,10 +1146,18 @@ fn generate_room_portals(
         }
     }
 
-    // Shuffle candidates deterministically, keeping tier-0 variety first.
+    // Shuffle deterministically within each storey's possible entrances.
     for i in (1..candidates.len()).rev() {
         let j = rng.below(i + 1);
         candidates.swap(i, j);
+    }
+    // Reserve a way onto every usable storey before spending the socket
+    // budget on a second doorway at any one elevation.
+    for (i, &z) in core::iter::once(&base_z).chain(deck_levels.iter()).enumerate() {
+        if i >= candidates.len() { break; }
+        if let Some(k) = candidates.iter().position(|c| c.2.z == z) {
+            candidates.swap(i, k);
+        }
     }
 
     let hi_want = if candidates.len() > 2 { candidates.len() } else { 2 };
@@ -1179,6 +1206,55 @@ fn generate_room_portals(
 //  Layer 3 Solver: Rule-Based 3D Connections (`solve_connection`)
 // ============================================================================
 
+// A width is measured across the walk, never along it. Inflating both
+// ends by half the width would reject wide doors as intrusions into rooms.
+// Short sections keep the clearance test local on oblique crossings.
+fn reserve_path(out: &mut Vec<Aabb3>, a: V3, b: V3, width: f64, height: f64) {
+    let delta = sub(b, a);
+    let run = root(delta.x * delta.x + delta.y * delta.y);
+    let n = max(1.0, ceil(run / 2.0)) as usize;
+    let scale = 0.5 * width / max(run, 1e-6);
+    let (dx, dy) = (abs(delta.y) * scale, abs(delta.x) * scale);
+    for i in 0..n {
+        let p = add(a, mul(delta, i as f64 / n as f64));
+        let q = add(a, mul(delta, (i + 1) as f64 / n as f64));
+        out.push(Aabb3::new(
+            min(p.x, q.x) - dx, min(p.y, q.y) - dy, min(p.z, q.z) - 0.30,
+            max(p.x, q.x) + dx, max(p.y, q.y) + dy, max(p.z, q.z) + height,
+        ));
+    }
+}
+
+fn ramp_route(a: V3, b: V3, rests: usize) -> Vec<V3> {
+    if rests == 0 {
+        return vec![a, b];
+    }
+    let mid = mul(add(a, b), 0.5);
+    let half = mul(unit(p3(b.x - a.x, b.y - a.y, 0.0)), 0.6);
+    vec![a, sub(mid, half), add(mid, half), b]
+}
+
+// In local coordinates x runs between thresholds and y across the gap.
+// Flight ends meet the edges of the three flat platforms exactly.
+fn dog_leg_route(a: V3, b: V3, st: StairDetail) -> [(V3, V3); 5] {
+    let (low, high) = if a.z < b.z { (a, b) } else { (b, a) };
+    let axis = p3(high.x - low.x, high.y - low.y, 0.0);
+    let run = len(axis);
+    let x = unit(axis);
+    let y = p3(-x.y, x.x, 0.0);
+    let point = |u, v, z| add(p3(low.x, low.y, z), add(mul(x, u), mul(y, v)));
+    let half = st.width * 0.5;
+    let mid = (low.z + high.z) * 0.5;
+    let turn = half + (st.step_count / 2) as f64 * st.tread;
+    [
+        (low, point(st.width, 0.0, low.z)),
+        (point(half, half, low.z), point(half, turn, mid)),
+        (point(0.0, turn + half, mid), point(run, turn + half, mid)),
+        (point(run - half, turn, mid), point(run - half, half, high.z)),
+        (point(run - st.width, 0.0, high.z), high),
+    ]
+}
+
 /// Connect any two 3D room portals using the exact plausible architectural
 /// connector prescribed by `ConnectorRule`.
 pub fn solve_connection(
@@ -1194,13 +1270,16 @@ pub fn solve_connection(
     let a = portal_a.world_pos;
     let b = portal_b.world_pos;
     let total_dist = len(sub(b, a));
-    if total_dist < 1.0 || total_dist > 34.0 {
+    if !total_dist.is_finite() || !(1.0..=34.0).contains(&total_dist) {
         return None;
     }
 
     let dir_a = portal_a.dir.vec();
     let dir_b = portal_b.dir.vec();
-    let join_w = max(1.22, min(portal_a.width, portal_b.width));
+    let join_w = min(portal_a.width, portal_b.width);
+    if join_w < 1.22 {
+        return None;
+    }
     let join_h = max(2.25, min(portal_a.height, portal_b.height));
 
     let landing_len = limit(total_dist * 0.18, 0.95, 1.40);
@@ -1218,7 +1297,7 @@ pub fn solve_connection(
     } else {
         dir_a
     };
-    if span_xy > 1.2 && (dot(dir_a, chord_dir) < -0.35 || dot(dir_b, mul(chord_dir, -1.0)) < -0.35) {
+    if span_xy < 0.10 || dot(dir_a, chord_dir) < -0.05 || dot(dir_b, chord_dir) > 0.05 {
         return None;
     }
 
@@ -1269,14 +1348,14 @@ pub fn solve_connection(
             mat: rail_mat,
         });
     }
-    envelopes.push(Aabb3::from_segment(a, landing_a, join_w + 0.16, join_h));
-    envelopes.push(Aabb3::from_segment(b, landing_b, join_w + 0.16, join_h));
+    reserve_path(&mut envelopes, a, landing_a, join_w + 0.32, join_h + 0.2);
+    reserve_path(&mut envelopes, b, landing_b, join_w + 0.32, join_h + 0.2);
 
     let mut stair_detail: Option<StairDetail> = None;
     let mut ramp_detail: Option<RampDetail> = None;
     let mut ladder_detail: Option<LadderDetail> = None;
 
-    let prefer_ramp = room_a.prefer_ramp || room_b.prefer_ramp;
+    let max_slope = min(0.125, rule.max_ramp_slope);
     let service_link = room_a.archetype == Archetype::ServiceBay || room_b.archetype == Archetype::ServiceBay;
     let chord_side = p3(-chord_dir.y, chord_dir.x, 0.0);
 
@@ -1284,7 +1363,7 @@ pub fn solve_connection(
     let straight_run_needed = min_steps as f64 * rule.min_stair_tread;
 
     // Layer 3 Rule Dispatch:
-    let kind = if abs_dz <= rule.level_threshold {
+    let kind = if abs_dz <= rule.level_threshold && abs_dz <= span_xy * max_slope {
         for sgn in [-1.0, 1.0] {
             rails.push(RailRun {
                 start: add(landing_a, mul(chord_side, sgn * hw)),
@@ -1294,7 +1373,7 @@ pub fn solve_connection(
             });
         }
         if span_xy > 0.25 {
-            envelopes.push(Aabb3::from_segment(landing_a, landing_b, join_w + 0.2, join_h));
+            reserve_path(&mut envelopes, landing_a, landing_b, join_w + 0.2, join_h + 0.1);
             supports.push(StructuralSupport {
                 kind: SupportKind::TransferBeam,
                 a: add(landing_a, p3(0.0, 0.0, -0.24)),
@@ -1306,11 +1385,10 @@ pub fn solve_connection(
         }
         ConnectorKind::FramedCorridor
     } else if abs_dz <= rule.short_vertical_max
-        && prefer_ramp
-        && span_xy >= max(1.8, abs_dz / rule.max_ramp_slope)
+        && span_xy >= 1.8 && abs_dz <= span_xy * max_slope
     {
         // Gentle walkable ramp with optional intermediate rest landing.
-        let rest_landings = if abs_dz > 0.76 && span_xy >= abs_dz / rule.max_ramp_slope + 1.3 {
+        let rest_landings = if abs_dz > 0.76 && abs_dz <= (span_xy - 1.2) * max_slope {
             1
         } else {
             0
@@ -1324,15 +1402,18 @@ pub fn solve_connection(
             rest_landings,
             width: join_w,
         });
-        for sgn in [-1.0, 1.0] {
-            rails.push(RailRun {
-                start: add(landing_a, mul(chord_side, sgn * hw)),
-                end: add(landing_b, mul(chord_side, sgn * hw)),
-                height: rule.guard_height,
-                mat: rail_mat,
-            });
+        let route = ramp_route(landing_a, landing_b, rest_landings);
+        for segment in route.windows(2) {
+            for sgn in [-1.0, 1.0] {
+                rails.push(RailRun {
+                    start: add(segment[0], mul(chord_side, sgn * hw)),
+                    end: add(segment[1], mul(chord_side, sgn * hw)),
+                    height: rule.guard_height,
+                    mat: rail_mat,
+                });
+            }
+            reserve_path(&mut envelopes, segment[0], segment[1], join_w + 0.2, join_h);
         }
-        envelopes.push(Aabb3::from_segment(landing_a, landing_b, join_w + 0.2, join_h + 0.2));
         supports.push(StructuralSupport {
             kind: SupportKind::TransferBeam,
             a: add(landing_a, p3(0.0, 0.0, -0.26)),
@@ -1372,58 +1453,57 @@ pub fn solve_connection(
                 mat: trim_mat,
             });
         }
-        envelopes.push(Aabb3::from_segment(landing_a, landing_b, join_w + 0.25, join_h + 0.25));
+        reserve_path(&mut envelopes, landing_a, landing_b, join_w + 0.25, join_h);
         ConnectorKind::ShortStairFlight
     } else if abs_dz <= rule.stair_vertical_max
         && !(service_link && abs_dz >= 3.0)
-        && span_xy >= max(2.6, straight_run_needed * 0.42)
+        && span_xy >= 2.6
     {
-        // Multi-flight switchback / mid-landing staircase!
-        let flights = if abs_dz > 5.0 || span_xy < straight_run_needed * 0.62 {
-            3
-        } else if abs_dz > 3.2 || span_xy < straight_run_needed {
-            2
-        } else {
-            1
-        };
-        let step_count = if flights * 3 > min_steps { flights * 3 } else { min_steps };
+        // Two transverse flights. The half landing runs parallel to the
+        // portal chord, so the return flight meets the opposite doorway.
+        let step_count = min_steps.max(4).next_multiple_of(2);
         let riser = abs_dz / step_count as f64;
-        let per_flight = (step_count + flights - 1) / flights;
-        let tread = if flights == 1 {
-            max(rule.min_stair_tread, span_xy / step_count as f64)
-        } else {
-            max(rule.min_stair_tread, (span_xy - 1.2) / max(1.0, per_flight as f64))
+        let tread = max(rule.min_stair_tread, 0.63 - 2.0 * riser);
+        let st = StairDetail {
+            flights: 2, step_count, riser, tread,
+            pitch_deg: angle(riser, tread) * 180.0 / PI,
+            width: 1.2,
         };
-        let pitch_deg = angle(riser, tread) * 180.0 / PI;
-        let stair_w = if flights >= 2 { max(1.15, join_w * 0.85) } else { join_w };
-        stair_detail = Some(StairDetail {
-            flights,
-            step_count,
-            riser,
-            tread,
-            pitch_deg,
-            width: stair_w,
-        });
-        let env_w = if flights >= 2 { stair_w * 2.15 + 0.25 } else { stair_w + 0.25 };
-        for sgn in [-1.0, 1.0] {
-            rails.push(RailRun {
-                start: add(landing_a, mul(chord_side, sgn * (env_w * 0.45))),
-                end: add(landing_b, mul(chord_side, sgn * (env_w * 0.45))),
-                height: rule.guard_height,
-                mat: rail_mat,
+        stair_detail = Some(st);
+        let path = dog_leg_route(landing_a, landing_b, st);
+        for (i, (from, to)) in path.into_iter().enumerate() {
+            let delta = sub(to, from);
+            let dir = unit(p3(delta.x, delta.y, 0.0));
+            let side = p3(-dir.y, dir.x, 0.0);
+            let half = st.width * 0.5;
+            reserve_path(&mut envelopes, from, to, st.width + 0.15, join_h);
+            for sgn in [-1.0, 1.0] {
+                // Leave both ends of each turning platform open to the flights.
+                if (i == 0 || i == 4) && sgn > 0.0 {
+                    continue;
+                }
+                let offset = mul(side, half * sgn);
+                let inset = if i == 2 && sgn < 0.0 { st.width } else { 0.0 };
+                rails.push(RailRun {
+                    start: add(add(from, offset), mul(dir, inset)),
+                    end: sub(add(to, offset), mul(dir, inset)),
+                    height: rule.guard_height, mat: rail_mat,
+                });
+            }
+            supports.push(StructuralSupport {
+                kind: SupportKind::TransferBeam,
+                a: sub(from, p3(0.0, 0.0, 0.24)),
+                b: sub(to, p3(0.0, 0.0, 0.24)),
+                width: 0.24, depth: 0.30, mat: trim_mat,
             });
         }
-        supports.push(StructuralSupport {
-            kind: SupportKind::TransferBeam,
-            a: add(landing_a, p3(0.0, 0.0, -0.22)),
-            b: add(landing_b, p3(0.0, 0.0, -0.22)),
-            width: 0.24,
-            depth: 0.34,
-            mat: trim_mat,
-        });
-        envelopes.push(Aabb3::from_segment(landing_a, landing_b, env_w, join_h + 0.3));
         ConnectorKind::SwitchbackStaircase
     } else {
+        // Either endpoint can host the shaft. The opposite room only
+        // needs a level landing (including legacy SteppedGallery links).
+        if !(room_a.allow_ladder || room_b.allow_ladder) || abs_dz < 1.0 || span_xy < 1.8 {
+            return None;
+        }
         // Caged vertical ladder shaft with rungs, safety hoops & landing hatches!
         let ascending_from_a = landing_b.z >= landing_a.z;
         let (low_pt, high_pt) = if ascending_from_a {
@@ -1464,47 +1544,43 @@ pub fn solve_connection(
                         mat: rail_mat,
                     });
                 }
-                envelopes.push(Aabb3::from_segment(from_p, to_p, join_w + 0.16, join_h));
+                reserve_path(&mut envelopes, from_p, to_p, join_w + 0.16, join_h);
             }
         }
-        // Perimeter guardrails around the upper hatch landing!
-        let hr = 0.85;
-        let hcorners = [
-            p3(shaft_xy.x - hr, shaft_xy.y - hr, z_high),
-            p3(shaft_xy.x + hr, shaft_xy.y - hr, z_high),
-            p3(shaft_xy.x + hr, shaft_xy.y + hr, z_high),
-            p3(shaft_xy.x - hr, shaft_xy.y + hr, z_high),
+        // Three-sided guard around the top. The fourth side is the exit
+        // towards the high landing, including on oblique approaches.
+        let exit = unit(sub(high_pt, shaft_high));
+        let side = p3(-exit.y, exit.x, 0.0);
+        let corner = |x, y| add(shaft_high, add(mul(exit, x), mul(side, y)));
+        let radius = max(0.85, hw);
+        let perimeter = [
+            corner(0.0, -radius), corner(-0.85, -radius),
+            corner(-0.85, radius), corner(0.0, radius),
         ];
-        for i in 0..4 {
+        for edge in perimeter.windows(2) {
             rails.push(RailRun {
-                start: hcorners[i],
-                end: hcorners[(i + 1) % 4],
-                height: rule.guard_height,
-                mat: rail_mat,
+                start: edge[0], end: edge[1], height: rule.guard_height, mat: rail_mat,
             });
         }
-        // Vertical ladder shaft structural mast grounded to datum.
+        // The mast terminates under the bottom platform, outside the climb.
         supports.push(StructuralSupport {
             kind: SupportKind::Column,
             a: p3(shaft_xy.x, shaft_xy.y, min(ground_z, z_low - 0.5)),
-            b: p3(shaft_xy.x, shaft_xy.y, z_high + join_h),
+            b: p3(shaft_xy.x, shaft_xy.y, z_low - 0.18),
             width: 0.26,
             depth: 0.26,
             mat: trim_mat,
         });
+        let reach = root(radius * radius + 0.85 * 0.85);
         envelopes.push(Aabb3::new(
-            shaft_xy.x - 1.0,
-            shaft_xy.y - 1.0,
-            z_low - 0.2,
-            shaft_xy.x + 1.0,
-            shaft_xy.y + 1.0,
-            z_high + join_h,
+            shaft_xy.x - reach, shaft_xy.y - reach, z_low - 0.2,
+            shaft_xy.x + reach, shaft_xy.y + reach, z_high + join_h,
         ));
         ConnectorKind::CagedLadderShaft
     };
 
     // Mid-span transfer pier for long elevated bridges/ramps/stairs.
-    if span_xy > 8.0 && kind != ConnectorKind::CagedLadderShaft {
+    if span_xy > 8.0 && !matches!(kind, ConnectorKind::CagedLadderShaft | ConnectorKind::SwitchbackStaircase) {
         let mid = mul(add(landing_a, landing_b), 0.5);
         if mid.z > ground_z + 0.5 {
             supports.push(StructuralSupport {
@@ -1518,8 +1594,7 @@ pub fn solve_connection(
         }
     }
 
-    let is_sightline_bridge = (room_a.has_overlook_catwalk || room_b.has_overlook_catwalk)
-        && (portal_a.deck_offset > 1.5 || portal_b.deck_offset > 1.5 || span_xy >= 4.5);
+    let is_sightline_bridge = kind == ConnectorKind::FramedCorridor && span_xy >= 4.5;
 
     Some(JoinAssembly {
         id: join_id,
@@ -1555,7 +1630,7 @@ pub fn solve_connection(
 
 fn pick_neighbor_rule<'a>(
     book: &'a RuleBook,
-    parent: Archetype,
+    parent: &RoomNode,
     depth: usize,
     attempt: usize,
     rooms: &[RoomNode],
@@ -1567,7 +1642,7 @@ fn pick_neighbor_rule<'a>(
         if !r.footprint.is_non_square() {
             rect_count += 1;
         }
-        if r.archetype == Archetype::VaultedChamber {
+        if r.archetype == Archetype::VaultedChamber && r.station_kind().is_none() {
             vaulted_count += 1;
         }
     }
@@ -1581,7 +1656,7 @@ fn pick_neighbor_rule<'a>(
     }
 
     let allow_rect = rooms.len() >= 3 && (rect_count as f64 / max(1.0, rooms.len() as f64)) < 0.16;
-    let parent_rule = book.get(parent);
+    let parent_rule = book.rule_for(parent);
     let mut total = 0.0;
     let mut list: Vec<&RoomRule> = Vec::new();
     for r in book.rooms.iter() {
@@ -1615,28 +1690,15 @@ fn pick_neighbor_rule<'a>(
     list[list.len() - 1]
 }
 
-fn envelopes_clear_rooms(
-    envelopes: &[Aabb3],
-    rooms: &[RoomNode],
-    ignore_a: usize,
-    ignore_b: usize,
-) -> bool {
-    for env in envelopes.iter() {
-        for r in rooms.iter() {
-            if r.id == ignore_a || r.id == ignore_b {
-                // Allow touching at bulkhead threshold, forbid cutting deep through own interior.
-                let shrunk = env.padded(-0.45);
-                for v in r.volumes.iter() {
-                    if shrunk.intersects(&v.padded(-0.55), 0.0) {
-                        return false;
-                    }
-                }
-            } else if r.intersects_aabb(env, 0.15) {
-                return false;
-            }
-        }
-    }
-    true
+fn route_clear(join: &JoinAssembly, rooms: &[RoomNode], joins: &[JoinAssembly]) -> bool {
+    // Reserve circulation volumes, including headroom. Routes may cross in
+    // plan when vertically separated. Never route through another staircase.
+    join.envelopes.iter().all(|env| {
+        rooms.iter().all(|room| {
+            let endpoint = room.id == join.room_a || room.id == join.room_b;
+            !room.intersects_aabb(env, if endpoint { -1e-6 } else { 0.15 })
+        }) && !joins.iter().any(|j| j.envelopes.iter().any(|e| e.intersects(env, 0.0)))
+    })
 }
 
 fn already_connected(joins: &[JoinAssembly], a: usize, b: usize) -> bool {
@@ -1688,6 +1750,46 @@ pub fn grow_from_anchors(
     book: &RuleBook,
     config: &GrowthConfig,
 ) -> Graph3D {
+    let mut graph = grow_candidate(anchors, book, config, 0);
+    // A dense initial branch can wall off the remaining frontier. Try a
+    // bounded number of alternate expansions of the *same* anchor geometry.
+    // Small annexes and sparse user-defined networks keep single-pass cost.
+    if config.max_rooms >= 12 && book.connector.loop_closure_chance >= 0.9 {
+        let mut best = graph.stats();
+        let quality = |s: &GraphStats| {
+            let loops = s.cyclomatic_number.min(s.room_count);
+            let circulation = loops + 4 * (s.room_count - s.dead_end_rooms);
+            (s.reachable_rooms, s.connector_kinds_used, s.unique_elevations + circulation)
+        };
+        for pass in 1..=3 {
+            if best.reachable_rooms == config.max_rooms
+                && best.dead_end_rooms * 12 <= best.room_count
+                && best.cyclomatic_number * 3 >= 2 * best.room_count
+                && best.connector_kinds_used == 5
+                && best.unique_elevations * 2 >= best.room_count
+            {
+                break;
+            }
+            let candidate = grow_candidate(anchors, book, config, pass);
+            let stats = candidate.stats();
+            if quality(&stats) > quality(&best) {
+                graph = candidate;
+                best = stats;
+            }
+        }
+    }
+    if config.require_supports {
+        solve_structural_supports(&mut graph);
+    }
+    graph
+}
+
+fn grow_candidate(
+    anchors: &[Anchor3D],
+    book: &RuleBook,
+    config: &GrowthConfig,
+    pass: u64,
+) -> Graph3D {
     let mut rng = Rng::new(config.seed);
     let mut rooms: Vec<RoomNode> = Vec::new();
     let mut portals: Vec<Portal> = Vec::new();
@@ -1713,7 +1815,7 @@ pub fn grow_from_anchors(
         let w = rng.range(rule.width_range.0, rule.width_range.1);
         let d = rng.range(rule.depth_range.0, rule.depth_range.1);
         let h = rng.range(rule.height_range.0, rule.height_range.1);
-        let vols = build_room_volumes(anchor.origin, anchor.facing, rule.footprint, w, d, h);
+        let vols = build_room_volumes(anchor.origin, anchor.facing, rule, w, d, h);
         let bounds = union_volumes(&vols);
 
         let mut collides = false;
@@ -1770,6 +1872,9 @@ pub fn grow_from_anchors(
         frontier.push(rid);
     }
 
+    if pass != 0 {
+        rng = Rng::new(rng.next().wrapping_add(pass));
+    }
     let mut next_branch_id = anchors.len() + 1;
     let mut f_head = 0usize;
 
@@ -1816,7 +1921,6 @@ pub fn grow_from_anchors(
                 continue;
             }
 
-            let parent_arch = rooms[parent_id].archetype;
             let parent_branch = rooms[parent_id].branch_id;
             let pa_pos = portals[pa_id].world_pos;
             let pa_dir = portals[pa_id].dir;
@@ -1824,7 +1928,7 @@ pub fn grow_from_anchors(
             let pa_side = pa_dir.side();
 
             for attempt in 0..20 {
-                let child_rule = pick_neighbor_rule(book, parent_arch, parent_depth + 1, attempt, &rooms, &mut rng);
+                let child_rule = pick_neighbor_rule(book, &rooms[parent_id], parent_depth + 1, attempt, &rooms, &mut rng);
                 let scale = if attempt > 11 { 0.80 } else if attempt > 6 { 0.90 } else { 1.0 };
                 let cw = rng.range(child_rule.width_range.0, child_rule.width_range.1) * scale;
                 let cd = rng.range(child_rule.depth_range.0, child_rule.depth_range.1) * scale;
@@ -1832,15 +1936,28 @@ pub fn grow_from_anchors(
                 let child_facing = pa_dir.turn_cw(rng.below(4));
 
                 // Layer 2: Pick an organic elevation delta (NEVER locked to 10m floors!).
-                let raw_dz = book.placement.elevation_deltas
+                let mut raw_dz = book.placement.elevation_deltas
                     [rng.below(book.placement.elevation_deltas.len())];
+                // Use signed offsets from the active book. The wet plant
+                // descends and the control deck overlooks its approach.
+                let target = match child_rule.station_kind() {
+                    Some(station::Archetype::FloodedCistern) => -abs(raw_dz),
+                    Some(station::Archetype::ControlDeck) => abs(raw_dz),
+                    _ => raw_dz,
+                };
+                if book.placement.elevation_deltas.contains(&target) {
+                    raw_dz = target;
+                }
                 let desired_portal_z = limit(pa_pos.z + raw_dz, book.placement.min_z, book.placement.max_z);
                 let actual_dz = abs(desired_portal_z - pa_pos.z);
 
                 // Portal-matched elevation alignment: for multi-deck halls, allow entering
                 // directly onto an upper catwalk deck so the floor drops dramatically below!
                 let mut entry_deck = 0.0;
-                if !child_rule.internal_decks.is_empty() && rng.chance(0.45) {
+                if !child_rule.internal_decks.is_empty()
+                    && child_rule.station_kind() != Some(station::Archetype::ControlDeck)
+                    && rng.chance(0.45)
+                {
                     let d_cand = child_rule.internal_decks[rng.below(child_rule.internal_decks.len())];
                     if d_cand + child_rule.portal_height + 0.4 <= ch
                         && desired_portal_z - d_cand >= book.placement.min_z
@@ -1863,7 +1980,7 @@ pub fn grow_from_anchors(
                 } else if actual_dz <= book.connector.stair_vertical_max {
                     max(4.6, actual_dz * 1.05 + 2.4)
                 } else {
-                    rng.range(2.8, 5.2)
+                    rng.range(4.8, 6.2)
                 };
                 let extra_push = if child_rule.archetype == Archetype::VaultedChamber {
                     (attempt as f64) * 0.75
@@ -1892,7 +2009,7 @@ pub fn grow_from_anchors(
                     origin_z,
                 );
 
-                let vols = build_room_volumes(origin, child_facing, child_rule.footprint, cw, cd, ch);
+                let vols = build_room_volumes(origin, child_facing, child_rule, cw, cd, ch);
                 let bounds = union_volumes(&vols);
 
                 // Strict composite 3D AABB collision check against ALL existing rooms AND existing join envelopes.
@@ -2025,7 +2142,9 @@ pub fn grow_from_anchors(
                     None => continue,
                 };
 
-                if !envelopes_clear_rooms(&join.envelopes, &rooms, parent_id, child_id) {
+                if !route_clear(&join, &rooms, &joins)
+                    || join.envelopes.iter().any(|e| child_node.intersects_aabb(e, -1e-6))
+                {
                     continue;
                 }
 
@@ -2061,9 +2180,13 @@ pub fn grow_from_anchors(
     synthesize_cycles(&mut graph, &book.connector, &mut rng);
     synthesize_dynamic_airlock_loops(&mut graph, book, &mut rng);
 
-    // 4. Gravity support pass (columns, transfer beams, cantilever trusses).
-    if config.require_supports {
-        solve_structural_supports(&mut graph);
+    // Both openings fit the common clear width, even where a broad cargo
+    // concourse meets a narrow service catwalk.
+    for j in &graph.joins {
+        for id in [j.portal_a, j.portal_b] {
+            graph.portals[id].width = j.width;
+            graph.portals[id].height = j.height;
+        }
     }
 
     graph
@@ -2081,6 +2204,10 @@ pub fn synthesize_cycles(graph: &mut Graph3D, rule: &ConnectorRule, rng: &mut Rn
 
     let mut candidates: Vec<(usize, usize, f64)> = Vec::new();
     let n = graph.portals.len();
+    // Many pairs of sockets share the same two rooms. Distances are
+    // stable during ranking, but rechecked when each candidate commits.
+    let room_count = graph.rooms.len();
+    let mut distances = vec![None; room_count * room_count];
 
     for i in 0..n {
         if graph.portals[i].connected_join.is_some() {
@@ -2113,7 +2240,9 @@ pub fn synthesize_cycles(graph: &mut Graph3D, rule: &ConnectorRule, rng: &mut Rn
                 continue;
             }
 
-            let gdist = bfs_graph_distance(graph.rooms.len(), &graph.joins, ra, rb).unwrap_or(10);
+            let gdist = *distances[ra * room_count + rb].get_or_insert_with(|| {
+                bfs_graph_distance(room_count, &graph.joins, ra, rb).unwrap_or(room_count + 20)
+            });
             let diff_branch = if graph.rooms[ra].branch_id != graph.rooms[rb].branch_id {
                 4.5
             } else {
@@ -2137,13 +2266,7 @@ pub fn synthesize_cycles(graph: &mut Graph3D, rule: &ConnectorRule, rng: &mut Rn
         }
     }
 
-    for i in 1..candidates.len() {
-        let mut k = i;
-        while k > 0 && candidates[k].2 > candidates[k - 1].2 {
-            candidates.swap(k, k - 1);
-            k -= 1;
-        }
-    }
+    candidates.sort_by(|a, b| b.2.total_cmp(&a.2));
 
     // Track current ladder count so cycle closure doesn't flood the station with ladders.
     let mut ladder_count = 0usize;
@@ -2162,7 +2285,8 @@ pub fn synthesize_cycles(graph: &mut Graph3D, rule: &ConnectorRule, rng: &mut Rn
         if already_connected(&graph.joins, ra, rb) {
             continue;
         }
-        if !rng.chance(rule.loop_closure_chance) {
+        let closes_loop = bfs_graph_distance(graph.rooms.len(), &graph.joins, ra, rb).is_some();
+        if closes_loop && !rng.chance(rule.loop_closure_chance) {
             continue;
         }
         let join_id = graph.joins.len();
@@ -2173,7 +2297,7 @@ pub fn synthesize_cycles(graph: &mut Graph3D, rule: &ConnectorRule, rng: &mut Rn
             &graph.rooms[rb],
             &graph.portals[pj],
             rule,
-            true,
+            closes_loop,
             graph.ground_z,
         );
         let join = match maybe_join {
@@ -2188,7 +2312,7 @@ pub fn synthesize_cycles(graph: &mut Graph3D, rule: &ConnectorRule, rng: &mut Rn
         {
             continue;
         }
-        if !envelopes_clear_rooms(&join.envelopes, &graph.rooms, ra, rb) {
+        if !route_clear(&join, &graph.rooms, &graph.joins) {
             continue;
         }
         if join.kind == ConnectorKind::CagedLadderShaft {
@@ -2211,7 +2335,7 @@ pub fn synthesize_cycles(graph: &mut Graph3D, rule: &ConnectorRule, rng: &mut Rn
 /// with collision-free skybridges, ramps, or switchback staircases.
 pub fn synthesize_dynamic_airlock_loops(graph: &mut Graph3D, book: &RuleBook, rng: &mut Rng) {
     let n_rooms = graph.rooms.len();
-    if n_rooms < 3 {
+    if n_rooms < 2 {
         return;
     }
     let mut deg = vec![0usize; n_rooms];
@@ -2234,7 +2358,7 @@ pub fn synthesize_dynamic_airlock_loops(graph: &mut Graph3D, book: &RuleBook, rn
             }
             let leaf_score = (if deg[ra] <= 1 { 18.0 } else { 0.0 })
                 + (if deg[rb] <= 1 { 18.0 } else { 0.0 });
-            let gdist = bfs_graph_distance(n_rooms, &graph.joins, ra, rb).unwrap_or(10);
+            let gdist = bfs_graph_distance(n_rooms, &graph.joins, ra, rb).unwrap_or(n_rooms + 30);
             let branch_bonus = if graph.rooms[ra].branch_id != graph.rooms[rb].branch_id {
                 5.0
             } else {
@@ -2245,13 +2369,7 @@ pub fn synthesize_dynamic_airlock_loops(graph: &mut Graph3D, book: &RuleBook, rn
         }
     }
 
-    for i in 1..pairs.len() {
-        let mut k = i;
-        while k > 0 && pairs[k].2 > pairs[k - 1].2 {
-            pairs.swap(k, k - 1);
-            k -= 1;
-        }
-    }
+    pairs.sort_by(|a, b| b.2.total_cmp(&a.2));
 
     let mut added = 0usize;
     let max_add = clamp_usize(n_rooms, 16, 40);
@@ -2264,12 +2382,16 @@ pub fn synthesize_dynamic_airlock_loops(graph: &mut Graph3D, book: &RuleBook, rn
         if already_connected(&graph.joins, ra, rb) {
             continue;
         }
-        let rescues_leaf = deg[ra] <= 1 || deg[rb] <= 1;
+        let closes_loop = bfs_graph_distance(n_rooms, &graph.joins, ra, rb).is_some();
+        let rescues_leaf = !closes_loop || deg[ra] <= 1 || deg[rb] <= 1;
+        if closes_loop && !rng.chance(book.connector.loop_closure_chance) {
+            continue;
+        }
         if !rescues_leaf && deg[ra] >= 5 && deg[rb] >= 5 {
             continue;
         }
 
-        // Gather candidate bulkhead positions across all decks & 3 along-wall stations (25%, 50%, 75%)
+        // Gather candidate bulkhead positions across all decks & five along-wall stations
         // PLUS any already-open portals on ra and rb!
         // Tuple: (existing_portal_id, vol_idx, dir, pos, width, height)
         let mut cands_a: Vec<(Option<usize>, usize, Dir, V3, f64, f64)> = Vec::new();
@@ -2277,7 +2399,7 @@ pub fn synthesize_dynamic_airlock_loops(graph: &mut Graph3D, book: &RuleBook, rn
 
         for (is_a, rid) in [(true, ra), (false, rb)] {
             let r = &graph.rooms[rid];
-            let rule = book.get(r.archetype);
+            let rule = book.rule_for(r);
             let dst = if is_a { &mut cands_a } else { &mut cands_b };
             // Include already-open portals first.
             for &pid in r.portals.iter() {
@@ -2286,7 +2408,7 @@ pub fn synthesize_dynamic_airlock_loops(graph: &mut Graph3D, book: &RuleBook, rn
                     dst.push((Some(pid), p.vol_idx, p.dir, p.world_pos, p.width, p.height));
                 }
             }
-            // Also sample 3 stations (0.25, 0.50, 0.75) on every exterior face & deck!
+            // Sample additional airlocks at wall stations with clearance for the casing.
             for (vi, v) in r.volumes.iter().enumerate() {
                 let mut z_list = vec![max(r.base_z, v.z0)];
                 if vi == 0 {
@@ -2307,7 +2429,10 @@ pub fn synthesize_dynamic_airlock_loops(graph: &mut Graph3D, book: &RuleBook, rn
                         }
                         let pw = limit(rule.portal_width.0 + 0.25, 1.35, span - 0.8);
                         let ph = min(rule.portal_height, max(2.25, v.z1 - zt - 0.25));
-                        for &frac in [0.25, 0.50, 0.75].iter() {
+                        for &frac in [0.20, 0.35, 0.50, 0.65, 0.80].iter() {
+                            if min(frac, 1.0 - frac) * span < pw * 0.5 + 0.25 {
+                                continue;
+                            }
                             if frac != 0.50 && span < 5.6 {
                                 continue;
                             }
@@ -2322,7 +2447,8 @@ pub fn synthesize_dynamic_airlock_loops(graph: &mut Graph3D, book: &RuleBook, rn
                             }
                             let mut clash = false;
                             for &pid in r.portals.iter() {
-                                if len(sub(graph.portals[pid].world_pos, pos)) < 2.2 {
+                                let near = &graph.portals[pid];
+                                if len(sub(near.world_pos, pos)) < max(2.2, (pw + near.width) * 0.5 + 0.32) {
                                     clash = true;
                                     break;
                                 }
@@ -2336,9 +2462,8 @@ pub fn synthesize_dynamic_airlock_loops(graph: &mut Graph3D, book: &RuleBook, rn
             }
         }
 
-        // Collect and sort top facing elevation-matched portal pairs for (ra, rb)
-        // so if the #1 chord clips an intermediate room, #2/#3/#4 upper catwalk
-        // or side bulkhead pair still cleanly closes the loop!
+        // Rank alternate catwalks and side bulkheads in case the most direct
+        // route crosses a room or another connector.
         let mut ranked: Vec<(usize, usize, f64)> = Vec::new();
         for (ia, ca) in cands_a.iter().enumerate() {
             for (ib, cb) in cands_b.iter().enumerate() {
@@ -2371,17 +2496,10 @@ pub fn synthesize_dynamic_airlock_loops(graph: &mut Graph3D, book: &RuleBook, rn
                 ranked.push((ia, ib, sc));
             }
         }
-        for i in 1..ranked.len() {
-            let mut k = i;
-            while k > 0 && ranked[k].2 > ranked[k - 1].2 {
-                ranked.swap(k, k - 1);
-                k -= 1;
-            }
-        }
-
-        let try_lim = if ranked.len() < 6 { ranked.len() } else { 6 };
-        for r_idx in 0..try_lim {
-            let (ia, ib, _) = ranked[r_idx];
+        ranked.sort_by(|a, b| b.2.total_cmp(&a.2));
+        // A blocked preferred chord need not strand an entire branch.
+        let try_limit = if rescues_leaf { ranked.len() } else { 40 };
+        for (ia, ib, _) in ranked.into_iter().take(try_limit) {
             let ca = cands_a[ia];
             let cb = cands_b[ib];
             let pid_a = match ca.0 {
@@ -2429,7 +2547,7 @@ pub fn synthesize_dynamic_airlock_loops(graph: &mut Graph3D, book: &RuleBook, rn
                 &graph.rooms[rb],
                 &pb,
                 &book.connector,
-                true,
+                closes_loop,
                 graph.ground_z,
             );
             let join = match maybe_join {
@@ -2439,7 +2557,7 @@ pub fn synthesize_dynamic_airlock_loops(graph: &mut Graph3D, book: &RuleBook, rn
             if !rescues_leaf && join.kind == ConnectorKind::CagedLadderShaft && rng.chance(0.90) {
                 continue;
             }
-            if !envelopes_clear_rooms(&join.envelopes, &graph.rooms, ra, rb) {
+            if !route_clear(&join, &graph.rooms, &graph.joins) {
                 continue;
             }
 
@@ -2472,6 +2590,7 @@ pub fn synthesize_dynamic_airlock_loops(graph: &mut Graph3D, book: &RuleBook, rn
 /// truss struts beneath elevated rooms so the entire megastructure obeys gravity.
 pub fn solve_structural_supports(graph: &mut Graph3D) {
     let gz = graph.ground_z;
+    let start = graph.supports.len();
     for r in graph.rooms.iter() {
         for v in r.volumes.iter() {
             let z_bot = v.z0;
@@ -2530,6 +2649,29 @@ pub fn solve_structural_supports(graph: &mut Graph3D) {
                 }
             }
         }
+    }
+
+    // A ground pier under an elevated room must never descend through a
+    // lower concourse or overpass. Carry that bay on its perimeter beams.
+    let clear = |s: &StructuralSupport, own_join: Option<usize>| {
+        if s.kind == SupportKind::TransferBeam {
+            return true;
+        }
+        let bounds = Aabb3::from_segment(s.a, s.b, max(s.width, s.depth), 0.0);
+        !graph.rooms.iter().any(|r| r.intersects_aabb(&bounds, 0.0))
+            && !graph.joins.iter().any(|j| {
+                Some(j.id) != own_join && j.envelopes.iter().any(|e| e.intersects(&bounds, 0.0))
+            })
+    };
+    let mut additions = graph.supports.split_off(start);
+    additions.retain(|s| clear(s, None));
+    graph.supports.extend(additions);
+    let keep: Vec<Vec<bool>> = graph.joins.iter()
+        .map(|j| j.supports.iter().map(|s| clear(s, Some(j.id))).collect())
+        .collect();
+    for (j, mask) in graph.joins.iter_mut().zip(keep) {
+        let mut flags = mask.into_iter();
+        j.supports.retain(|_| flags.next().unwrap_or(false));
     }
 }
 
@@ -2825,6 +2967,7 @@ impl Graph3D {
         for j in self.joins.iter() {
             m.storey = ((min(j.landing_a.z, j.landing_b.z) - self.ground_z) / 3.6 + 0.5).floor() as i32;
             emit_join(m, j);
+            m.station_connectors.push(j.into());
             let mid = mul(add(j.landing_a, j.landing_b), 0.5);
             m.link(j.room_a, j.room_b, mid.x, mid.y, j.width);
         }
@@ -2845,6 +2988,9 @@ impl Graph3D {
                 m.check("stair.riser", st.riser, 0.178, true);
                 m.check("stair.tread", st.tread, 0.279, false);
                 m.check("stair.width", st.width, 1.118, false);
+            }
+            if let Some(ramp) = j.ramp {
+                m.check("ramp.slope", ramp.slope_ratio, 0.125, true);
             }
             for rail in j.rails.iter() {
                 m.check("guard.height", rail.height, 1.067, false);
@@ -2936,6 +3082,36 @@ fn emit_deck_segment(m: &mut Model, mat: Mat, a: V3, b: V3, width: f64, thicknes
     m.hexa(mat, [add(a_r, t), add(b_r, t), add(b_l, t), add(a_l, t), a_r, b_r, b_l, a_l]);
 }
 
+fn emit_deck_ladder(m: &mut Model, hatch: V3, lower: f64, first: bool) {
+    let at = |x, y, z| p3(hatch.x + x, hatch.y + y, z);
+    if first {
+        m.el(Kind::Bridge, "shaft hatch landing");
+        emit_deck_segment(m, Mat::Steel, at(0.0, 0.0, lower), at(0.95, 0.0, lower), 1.0, 0.15);
+    }
+    m.el(Kind::Stair, "mezzanine ladder");
+    for y in [-0.28, 0.28] {
+        m.bar(Mat::Steel, at(0.65, y, lower), at(0.65, y, hatch.z + 1.0), 0.05, 0.05);
+    }
+    let steps = ceil((hatch.z - lower) / 0.30) as usize;
+    for i in 1..=steps {
+        let z = lerp(lower, hatch.z, i as f64 / steps as f64);
+        m.bar(Mat::Chrome, at(0.65, -0.28, z), at(0.65, 0.28, z), 0.035, 0.035);
+    }
+    m.el(Kind::Railing, "shaft safety cage");
+    for y in [-0.45, 0.45] {
+        m.bar(Mat::Steel, at(0.0, y, hatch.z), at(0.65, y, hatch.z), 0.06, 0.06);
+        m.bar(Mat::Steel, at(0.65, y, lower + 2.0), at(0.65, y, hatch.z + 1.0), 0.04, 0.04);
+    }
+    let mut z = lower + 2.0;
+    while z < hatch.z {
+        for i in 0..8 {
+            let hoop = |a: f64| at(0.38 + 0.45 * cos(a), 0.45 * sin(a), z);
+            m.bar(Mat::Steel, hoop(i as f64 * TAU / 8.0), hoop((i + 1) as f64 * TAU / 8.0), 0.03, 0.03);
+        }
+        z += 0.9;
+    }
+}
+
 fn emit_room(m: &mut Model, r: &RoomNode, all_portals: &[Portal]) {
     let wt = 0.24;
     let slab = 0.26;
@@ -2959,17 +3135,8 @@ fn emit_room(m: &mut Model, r: &RoomNode, all_portals: &[Portal]) {
             m.cube(r.materials.roof, v.x0, v.y0, v.z1, v.x1, v.y1, v.z1 + slab);
         }
 
-        // Four walls around this sub-volume (skip faces shared with a sibling sub-volume).
+        // A shared face may cover only part of the wall or height.
         for &d in [Dir::North, Dir::East, Dir::South, Dir::West].iter() {
-            let face_mid = match d {
-                Dir::North => p3((v.x0 + v.x1) * 0.5, v.y1, (v.z0 + v.z1) * 0.5),
-                Dir::South => p3((v.x0 + v.x1) * 0.5, v.y0, (v.z0 + v.z1) * 0.5),
-                Dir::East => p3(v.x1, (v.y0 + v.y1) * 0.5, (v.z0 + v.z1) * 0.5),
-                Dir::West => p3(v.x0, (v.y0 + v.y1) * 0.5, (v.z0 + v.z1) * 0.5),
-            };
-            if point_blocked_by_sibling_volume(face_mid, d, vi, &r.volumes) {
-                continue;
-            }
             emit_volume_wall(m, r, vi, v, d, wt, all_portals);
         }
     }
@@ -2977,16 +3144,14 @@ fn emit_room(m: &mut Model, r: &RoomNode, all_portals: &[Portal]) {
     // 2. Internal mezzanines, catwalks, structural portal ribs, and archetype features.
     let v0 = r.volumes[0];
     if !r.deck_levels.is_empty() && v0.width() > 6.0 && v0.depth() > 6.0 {
+        let mut lower = r.base_z;
         for &dz in r.deck_levels.iter() {
-            let walk = limit(min(v0.width(), v0.depth()) * 0.22, 1.8, 3.2);
-            let ix0 = v0.x0 + wt;
-            let ix1 = v0.x1 - wt;
-            let iy0 = v0.y0 + wt;
-            let iy1 = v0.y1 - wt;
-            let hx0 = ix0 + walk;
-            let hx1 = ix1 - walk;
-            let hy0 = iy0 + walk;
-            let hy1 = iy1 - walk;
+            let walk = r.walk_width();
+            let (ix0, ix1, iy0, iy1) = (v0.x0, v0.x1, v0.y0, v0.y1);
+            let hx0 = ix0 + wt + walk;
+            let hx1 = ix1 - wt - walk;
+            let hy0 = iy0 + wt + walk;
+            let hy1 = iy1 - wt - walk;
             if hx1 - hx0 > 1.8 && hy1 - hy0 > 1.8 {
                 m.el(Kind::Slab, "overlook catwalk");
                 m.cube(r.materials.floor, ix0, iy0, dz - 0.20, ix1, hy0, dz);
@@ -2999,18 +3164,53 @@ fn emit_room(m: &mut Model, r: &RoomNode, all_portals: &[Portal]) {
                     p3(hx1, hy1, dz),
                     p3(hx0, hy1, dz),
                 ];
-                for i in 0..4 {
+                for i in 0..3 {
                     emit_railing_run(m, &RailRun {
                         start: ring[i],
-                        end: ring[(i + 1) % 4],
+                        end: ring[i + 1],
                         height: 1.08,
                         mat: r.materials.rail,
                     });
                 }
+                // Leave a clear opening onto the ladder at each deck.
+                let hatch = r.hatch_at(dz);
+                for (start, sign) in [(ring[0], -1.0), (ring[3], 1.0)] {
+                    emit_railing_run(m, &RailRun {
+                        start, end: add(hatch, p3(0.0, sign * 0.5, 0.0)),
+                        height: 1.08, mat: r.materials.rail,
+                    });
+                }
+                emit_deck_ladder(m, hatch, lower, lower == r.base_z);
+                lower = dz;
             }
         }
     }
 
+    if r.station_kind() == Some(station::Archetype::AirlockHub) {
+        for p in r.portals.iter().map(|&id| &all_portals[id]) {
+            if p.connected_join.is_none() { continue; }
+            // Retracted panels flank the opening. The clear width remains
+            // continuous across the entire threshold.
+            m.el(Kind::Door, "open airlock");
+            let center = sub(p.world_pos, mul(p.dir.vec(), wt + 0.06));
+            let side = p.dir.side();
+            for sign in [-1.0, 1.0] {
+                let foot = add(center, mul(side, sign * (p.width * 0.5 + 0.14)));
+                m.bar(Mat::Titanium, foot, add(foot, p3(0., 0., p.height)), 0.15, 0.15);
+            }
+            let light = add(center, p3(0., 0., p.height + 0.12));
+            m.bar(r.materials.accent, sub(light, mul(side, 0.35)), add(light, mul(side, 0.35)), 0.07, 0.07);
+        }
+    }
+    if r.station_kind() == Some(station::Archetype::ReactorBay) {
+        let c = v0.center();
+        let radius = min(v0.width(), v0.depth()) * 0.12;
+        m.el(Kind::Column, "reactor containment vessel");
+        m.drum(Mat::DarkMetal, c.x, c.y, radius, v0.z0, v0.z1 - 0.75, 16);
+        for &z in &r.deck_levels {
+            m.drum(r.materials.accent, c.x, c.y, radius + 0.06, z, z + 0.14, 16);
+        }
+    }
     match r.archetype {
         Archetype::VaultedChamber => {
             // Monumental space-station structural ribs & overhead gantry crane rail.
@@ -3018,20 +3218,39 @@ fn emit_room(m: &mut Model, r: &RoomNode, all_portals: &[Portal]) {
             let n = 4usize;
             for i in 1..n {
                 let y = lerp(v0.y0 + 1.5, v0.y1 - 1.5, i as f64 / n as f64);
-                m.cube(r.materials.trim, v0.x0 + wt, y - 0.22, v0.z0, v0.x0 + wt + 0.55, y + 0.22, v0.z1);
-                m.cube(r.materials.trim, v0.x1 - wt - 0.55, y - 0.22, v0.z0, v0.x1 - wt, y + 0.22, v0.z1);
+                for (dir, x) in [(Dir::West, v0.x0 + wt), (Dir::East, v0.x1 - wt - 0.55)] {
+                    let doorway = r.portals.iter().any(|&id| {
+                        let p = &all_portals[id];
+                        p.vol_idx == 0 && p.dir == dir && p.connected_join.is_some()
+                            && abs(p.world_pos.y - y) < p.width * 0.5 + 0.38
+                    });
+                    if !doorway {
+                        m.cube(r.materials.trim, x, y - 0.22, v0.z0, x + 0.55, y + 0.22, v0.z1);
+                    }
+                }
                 m.cube(r.materials.trim, v0.x0 + wt, y - 0.22, v0.z1 - 0.75, v0.x1 - wt, y + 0.22, v0.z1);
             }
         }
-        Archetype::SunkenPoolCourt => {
+        Archetype::SunkenPoolCourt if v0.z0 < r.base_z => {
             m.el(Kind::Slab, "sunken water basin");
-            let px0 = v0.x0 + 1.8;
-            let px1 = v0.x1 - 1.8;
-            let py0 = v0.y0 + 1.8;
-            let py1 = v0.y1 - 1.8;
-            if px1 - px0 > 2.0 && py1 - py0 > 2.0 {
-                m.cube(Mat::PoolTile, px0, py0, v0.z0, px1, py1, r.base_z - 0.25);
-                m.cube(Mat::Pool, px0 + 0.12, py0 + 0.12, r.base_z - 0.24, px1 - 0.12, py1 - 0.12, r.base_z - 0.08);
+            let rim = min(r.walk_width() + wt, min(v0.width(), v0.depth()) * 0.37);
+            let (px0, px1) = (v0.x0 + rim, v0.x1 - rim);
+            let (py0, py1) = (v0.y0 + rim, v0.y1 - rim);
+            let z = r.base_z;
+            m.cube(Mat::Pool, px0, py0, v0.z0, px1, py1, z - 0.12);
+            m.el(Kind::Slab, "dry cistern walkway");
+            m.cube(Mat::WetDeck, v0.x0, v0.y0, v0.z0, px0, v0.y1, z);
+            m.cube(Mat::WetDeck, px1, v0.y0, v0.z0, v0.x1, v0.y1, z);
+            m.cube(Mat::WetDeck, px0, v0.y0, v0.z0, px1, py0, z);
+            m.cube(Mat::WetDeck, px0, py1, v0.z0, px1, v0.y1, z);
+        }
+        Archetype::SunkenPoolCourt => {
+            m.el(Kind::Slab, "hydroponic growing beds");
+            let c = v0.center();
+            for offset in [-1.4, 1.4] {
+                let x = c.x + offset;
+                m.cube(Mat::PoolTile, x - 0.5, c.y - 2.0, r.base_z, x + 0.5, c.y + 2.0, r.base_z + 0.6);
+                m.cube(Mat::PlantLeaf, x - 0.4, c.y - 1.9, r.base_z + 0.6, x + 0.4, c.y + 1.9, r.base_z + 0.9);
             }
         }
         Archetype::ObservationDeck => {
@@ -3093,25 +3312,41 @@ fn emit_volume_wall(
             openings.push((uc - p.width * 0.5, uc + p.width * 0.5, p.world_pos.z, p.world_pos.z + p.height));
         }
     }
-    for i in 1..openings.len() {
-        let mut k = i;
-        while k > 0 && openings[k].0 < openings[k - 1].0 {
-            openings.swap(k, k - 1);
-            k -= 1;
+    for (i, other) in r.volumes.iter().enumerate() {
+        if i == vi { continue; }
+        let gap = match d {
+            Dir::North => other.y0 - v.y1,
+            Dir::South => v.y0 - other.y1,
+            Dir::East => other.x0 - v.x1,
+            Dir::West => v.x0 - other.x1,
+        };
+        if abs(gap) > 1e-6 { continue; }
+        let (lo, hi) = if along_x { (other.x0, other.x1) } else { (other.y0, other.y1) };
+        if hi > u_min && lo < u_max {
+            openings.push((max(lo, u_min), min(hi, u_max), max(v.z0, other.z0), min(v.z1, other.z1)));
         }
     }
-
-    m.el(Kind::Wall, "bulkhead wall");
-    let mut cursor = u_min;
-    for &(ou0, ou1, oz0, oz1) in openings.iter() {
-        let a = max(cursor, u_min);
-        let b = limit(ou0, u_min, u_max);
-        emit_wall_span_with_viewport(m, r, v, d, a, b, v.z0, v.z1, wt);
-        put_wall_box(m, v, d, r.materials.wall, ou0, ou1, v.z0, oz0, wt);
-        put_wall_box(m, v, d, r.materials.wall, ou0, ou1, oz1, v.z1, wt);
-        cursor = max(cursor, ou1);
+    // Partition the wall horizontally. Within each strip subtract the
+    // union of all open Z intervals, including doors above other doors.
+    let mut edges = vec![u_min, u_max];
+    for &(lo, hi, _, _) in &openings {
+        edges.extend([lo, hi]);
     }
-    emit_wall_span_with_viewport(m, r, v, d, cursor, u_max, v.z0, v.z1, wt);
+    edges.sort_by(f64::total_cmp);
+    edges.dedup();
+    openings.sort_by(|a, b| a.2.total_cmp(&b.2));
+    m.el(Kind::Wall, "bulkhead wall");
+    for edge in edges.windows(2) {
+        let (a, b) = (edge[0], edge[1]);
+        let mut z = v.z0;
+        for &(lo, hi, sill, head) in &openings {
+            if lo < b && hi > a {
+                put_wall_box(m, v, d, r.materials.wall, a, b, z, sill, wt);
+                z = max(z, head);
+            }
+        }
+        emit_wall_span_with_viewport(m, r, v, d, a, b, z, v.z1, wt);
+    }
 }
 
 fn put_wall_box(
@@ -3189,6 +3424,26 @@ fn emit_portal_casing(m: &mut Model, c: &PortalCasing) {
     m.hexa(c.mat, [add(l0, zh), add(l1, zh), add(l2, zh), add(l3, zh), add(l0, zt), add(l1, zt), add(l2, zt), add(l3, zt)]);
 }
 
+fn emit_flight(m: &mut Model, mat: Mat, a: V3, b: V3, st: StairDetail, grated: bool) {
+    let count = st.step_count / st.flights;
+    let step = mul(p3(b.x - a.x, b.y - a.y, 0.0), 1.0 / count as f64);
+    for i in 0..count {
+        let z = a.z + (i + 1) as f64 * st.riser;
+        let p = add(p3(a.x, a.y, z), mul(step, i as f64));
+        if grated {
+            // Closely spaced steel strips sit on the two stringers.
+            let strips = ceil(st.tread / 0.07) as usize;
+            let pitch = mul(step, 1.0 / strips as f64);
+            for k in 0..strips {
+                let edge = add(p, mul(pitch, k as f64));
+                emit_deck_segment(m, Mat::Steel, edge, add(edge, mul(pitch, 0.85)), st.width, 0.06);
+            }
+        } else {
+            emit_deck_segment(m, mat, p, add(p, step), st.width, st.riser + 0.05);
+        }
+    }
+}
+
 fn emit_join(m: &mut Model, j: &JoinAssembly) {
     emit_portal_casing(m, &j.casing_a);
     emit_portal_casing(m, &j.casing_b);
@@ -3196,12 +3451,18 @@ fn emit_join(m: &mut Model, j: &JoinAssembly) {
     m.el(Kind::Bridge, "connector landing");
     emit_deck_segment(m, j.deck_mat, j.casing_a.pos, j.landing_a, j.width, 0.22);
     emit_deck_segment(m, j.deck_mat, j.casing_b.pos, j.landing_b, j.width, 0.22);
-    m.drum(j.deck_mat, j.landing_a.x, j.landing_a.y, j.width * 0.54, j.landing_a.z - 0.22, j.landing_a.z, 10);
-    m.drum(j.deck_mat, j.landing_b.x, j.landing_b.y, j.width * 0.54, j.landing_b.z - 0.22, j.landing_b.z, 10);
+    // Fill the outside of an oblique turn without extending a solid
+    // landing through the top stair treads or over a ladder opening.
+    if j.stair.is_none() && j.ladder.is_none() {
+        for (landing, casing) in [(j.landing_a, j.casing_a), (j.landing_b, j.casing_b)] {
+            let radius = min(j.width * 0.5, len(sub(landing, casing.pos)));
+            m.drum(j.deck_mat, landing.x, landing.y, radius, landing.z - 0.22, landing.z, 10);
+        }
+    }
 
     match j.kind {
         ConnectorKind::FramedCorridor => {
-            m.el(Kind::Bridge, "framed corridor");
+            m.el(Kind::Bridge, if j.is_sightline_bridge { "skybridge" } else { "bulkhead corridor" });
             emit_deck_segment(m, j.deck_mat, j.landing_a, j.landing_b, j.width, 0.24);
             // Overhead bulkhead framing ribs along the corridor/skybridge.
             let delta = sub(j.landing_b, j.landing_a);
@@ -3211,6 +3472,13 @@ fn emit_join(m: &mut Model, j: &JoinAssembly) {
                 let dir = unit(delta);
                 let side = p3(-dir.y, dir.x, 0.0);
                 let hw = j.width * 0.5;
+                if j.is_sightline_bridge {
+                    for sign in [-1.0, 1.0] {
+                        let offset = add(mul(side, sign * hw), p3(0., 0., j.height * 0.5));
+                        m.bar(Mat::Glazing, add(j.landing_a, offset), add(j.landing_b, offset),
+                            0.04, j.height);
+                    }
+                }
                 for i in 0..=ribs {
                     let t = i as f64 / ribs as f64;
                     let c = add(j.landing_a, mul(delta, t));
@@ -3223,70 +3491,34 @@ fn emit_join(m: &mut Model, j: &JoinAssembly) {
             }
         }
         ConnectorKind::WalkableRamp => {
-            m.el(Kind::Bridge, "walkable ramp");
-            emit_deck_segment(m, j.deck_mat, j.landing_a, j.landing_b, j.width, 0.24);
+            if let Some(ramp) = j.ramp {
+                let route = ramp_route(j.landing_a, j.landing_b, ramp.rest_landings);
+                for segment in route.windows(2) {
+                    let label = if segment[0].z == segment[1].z { "ramp rest landing" } else { "gentle ramp" };
+                    m.el(Kind::Bridge, label);
+                    emit_deck_segment(m, j.deck_mat, segment[0], segment[1], j.width, 0.24);
+                }
+            }
         }
         ConnectorKind::ShortStairFlight | ConnectorKind::SwitchbackStaircase => {
             if let Some(st) = j.stair {
-                m.el(Kind::Stair, if st.flights == 1 { "short stair" } else { "switchback stair" });
-                let (low, high) = if j.landing_b.z >= j.landing_a.z {
-                    (j.landing_a, j.landing_b)
-                } else {
-                    (j.landing_b, j.landing_a)
-                };
-                let dxy = p3(high.x - low.x, high.y - low.y, 0.0);
-                let run = max(len(dxy), 1e-4);
-                let dir = mul(dxy, 1.0 / run);
-                let side = p3(-dir.y, dir.x, 0.0);
-
                 if st.flights == 1 {
-                    let step_dx = run / st.step_count as f64;
-                    for i in 0..st.step_count {
-                        let z1 = low.z + (i + 1) as f64 * st.riser;
-                        let p0 = p3(low.x + dir.x * (i as f64 * step_dx), low.y + dir.y * (i as f64 * step_dx), z1);
-                        let p1 = p3(low.x + dir.x * ((i + 1) as f64 * step_dx + 0.02), low.y + dir.y * ((i + 1) as f64 * step_dx + 0.02), z1);
-                        emit_deck_segment(m, j.deck_mat, p0, p1, st.width, st.riser + 0.05);
-                    }
+                    let (low, high) = if j.landing_a.z < j.landing_b.z {
+                        (j.landing_a, j.landing_b)
+                    } else {
+                        (j.landing_b, j.landing_a)
+                    };
+                    let grated = j.station_kind() == station::ConnectorKind::CatwalkStair;
+                    m.el(Kind::Stair, if grated { "grated catwalk stair" } else { "grand stair" });
+                    emit_flight(m, j.deck_mat, low, high, st, grated);
                 } else {
-                    // Multi-flight switchback staircase (2 or 3 flights with resting landings)!
-                    let flights = st.flights;
-                    let off = st.width * 0.56;
-                    let flight_run = max(1.2, run - 1.2);
-                    let mut step_done = 0usize;
-                    for f in 0..flights {
-                        let remain_flights = flights - f;
-                        let count_f = (st.step_count - step_done + remain_flights - 1) / remain_flights;
-                        let lane = if f % 2 == 0 { -off } else { off };
-                        let forward_dir = f % 2 == 0;
-                        for i in 0..count_f {
-                            let z1 = low.z + (step_done + i + 1) as f64 * st.riser;
-                            let t0 = i as f64 / max(1.0, count_f as f64);
-                            let t1 = (i + 1) as f64 / max(1.0, count_f as f64);
-                            let (u0, u1) = if forward_dir {
-                                (t0 * flight_run, t1 * flight_run + 0.02)
-                            } else {
-                                ((1.0 - t1) * flight_run, (1.0 - t0) * flight_run + 0.02)
-                            };
-                            let p0 = add(p3(low.x + dir.x * u0, low.y + dir.y * u0, z1), mul(side, lane));
-                            let p1 = add(p3(low.x + dir.x * u1, low.y + dir.y * u1, z1), mul(side, lane));
-                            emit_deck_segment(m, j.deck_mat, p0, p1, st.width, st.riser + 0.05);
-                        }
-                        step_done += count_f;
-                        // Intermediate resting landing between flights.
-                        if f + 1 < flights {
-                            let z_land = low.z + step_done as f64 * st.riser;
-                            let (l0, l1) = if forward_dir {
-                                (
-                                    p3(low.x + dir.x * flight_run, low.y + dir.y * flight_run, z_land),
-                                    p3(low.x + dir.x * run, low.y + dir.y * run, z_land),
-                                )
-                            } else {
-                                (
-                                    p3(low.x - dir.x * 1.1, low.y - dir.y * 1.1, z_land),
-                                    p3(low.x, low.y, z_land),
-                                )
-                            };
-                            emit_deck_segment(m, j.deck_mat, l0, l1, st.width * 2.15, 0.22);
+                    for (i, (a, b)) in dog_leg_route(j.landing_a, j.landing_b, st).into_iter().enumerate() {
+                        if i % 2 == 0 {
+                            m.el(Kind::Bridge, if i == 2 { "dog-leg half landing" } else { "stair landing" });
+                            emit_deck_segment(m, j.deck_mat, a, b, st.width, 0.22);
+                        } else {
+                            m.el(Kind::Stair, "dog-leg stair");
+                            emit_flight(m, j.deck_mat, a, b, st, false);
                         }
                     }
                 }
@@ -3305,40 +3537,41 @@ fn emit_join(m: &mut Model, j: &JoinAssembly) {
                 // Approach catwalks + lower/upper landing hatch platforms.
                 m.el(Kind::Bridge, "ladder landing hatch");
                 emit_deck_segment(m, j.deck_mat, low_pt, shaft_low, j.width, 0.20);
-                emit_deck_segment(m, j.deck_mat, high_pt, shaft_high, j.width, 0.20);
-                m.cube(
-                    j.deck_mat,
-                    lad.shaft_xy.x - 0.85,
-                    lad.shaft_xy.y - 0.85,
-                    lad.z_low - 0.20,
-                    lad.shaft_xy.x + 0.85,
-                    lad.shaft_xy.y + 0.85,
-                    lad.z_low,
-                );
-                // Upper hatch collar frame leaving the climb opening clear!
+                let exit = unit(sub(high_pt, shaft_high));
+                let side = p3(-exit.y, exit.x, 0.0);
+                let radius = max(0.85, j.width * 0.5);
+                emit_deck_segment(m, j.deck_mat, sub(shaft_low, mul(exit, 0.85)),
+                    add(shaft_low, mul(exit, 0.85)), radius * 2.0, 0.20);
+                // Stop the approach at the apron, leaving the full 0.90 m
+                // opening clear. The railing and apron share the exit frame.
+                emit_deck_segment(m, j.deck_mat, high_pt, add(shaft_high, mul(exit, 0.45)), j.width, 0.20);
+                for sign in [-1.0, 1.0] {
+                    let center = add(shaft_high, mul(exit, sign * 0.65));
+                    emit_deck_segment(m, j.trim_mat, sub(center, mul(exit, 0.20)),
+                        add(center, mul(exit, 0.20)), radius * 2.0, 0.20);
+                    let edge = add(shaft_high, mul(side, sign * (radius + 0.45) * 0.5));
+                    emit_deck_segment(m, j.trim_mat, sub(edge, mul(exit, 0.45)),
+                        add(edge, mul(exit, 0.45)), radius - 0.45, 0.20);
+                }
                 let hx = lad.shaft_xy.x;
                 let hy = lad.shaft_xy.y;
-                m.cube(j.trim_mat, hx - 0.88, hy - 0.88, lad.z_high - 0.18, hx + 0.88, hy - 0.42, lad.z_high + 0.06);
-                m.cube(j.trim_mat, hx - 0.88, hy + 0.42, lad.z_high - 0.18, hx + 0.88, hy + 0.88, lad.z_high + 0.06);
-                m.cube(j.trim_mat, hx - 0.88, hy - 0.42, lad.z_high - 0.18, hx - 0.42, hy + 0.42, lad.z_high + 0.06);
-                m.cube(j.trim_mat, hx + 0.42, hy - 0.42, lad.z_high - 0.18, hx + 0.88, hy + 0.42, lad.z_high + 0.06);
-
-                // Twin vertical ladder rails + horizontal rungs.
                 m.el(Kind::Stair, "caged ladder");
-                let r_off = 0.24;
-                m.bar(Mat::Steel, p3(hx - r_off, hy, lad.z_low), p3(hx - r_off, hy, lad.z_high + 1.05), 0.04, 0.04);
-                m.bar(Mat::Steel, p3(hx + r_off, hy, lad.z_low), p3(hx + r_off, hy, lad.z_high + 1.05), 0.04, 0.04);
-                for i in 0..lad.rung_count {
-                    let z = lerp(lad.z_low + 0.25, lad.z_high - 0.15, i as f64 / max(1.0, (lad.rung_count - 1) as f64));
-                    m.bar(Mat::Chrome, p3(hx - r_off, hy, z), p3(hx + r_off, hy, z), 0.025, 0.025);
+                let foot = sub(shaft_low, mul(exit, 0.28));
+                for sign in [-1.0, 1.0] {
+                    let p = add(foot, mul(side, sign * 0.24));
+                    m.bar(Mat::Steel, p, p3(p.x, p.y, lad.z_high + 1.05), 0.04, 0.04);
                 }
-
-                // Protective safety cage hoops + 4 vertical cage flat-bars!
+                for i in 0..lad.rung_count {
+                    let z = lerp(lad.z_low + 0.25, lad.z_high - 0.10, i as f64 / (lad.rung_count - 1) as f64);
+                    let center = p3(foot.x, foot.y, z);
+                    m.bar(Mat::Chrome, sub(center, mul(side, 0.24)), add(center, mul(side, 0.24)), 0.025, 0.025);
+                }
+                // The cage ends below the high apron so climbers can step off.
                 m.el(Kind::Railing, "ladder safety cage");
                 let cr = 0.42;
                 let z_cage0 = min(lad.z_low + 2.1, lad.z_high - 0.4);
                 for h_i in 0..lad.cage_hoops {
-                    let z = lerp(z_cage0, lad.z_high + 0.9, h_i as f64 / max(1.0, (lad.cage_hoops - 1) as f64));
+                    let z = lerp(z_cage0, lad.z_high - 0.12, h_i as f64 / max(1.0, (lad.cage_hoops - 1) as f64));
                     let segs = 8usize;
                     for s in 0..segs {
                         let a0 = s as f64 / segs as f64 * TAU;
@@ -3357,7 +3590,7 @@ fn emit_join(m: &mut Model, j: &JoinAssembly) {
                     m.bar(
                         j.rail_mat,
                         p3(hx + cr * cos(a), hy + cr * sin(a), z_cage0),
-                        p3(hx + cr * cos(a), hy + cr * sin(a), lad.z_high + 0.9),
+                        p3(hx + cr * cos(a), hy + cr * sin(a), lad.z_high - 0.12),
                         0.025,
                         0.025,
                     );

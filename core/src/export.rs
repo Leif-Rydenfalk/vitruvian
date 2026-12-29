@@ -273,6 +273,31 @@ pub fn meta_json(m: &Model) -> String {
     }
     o.push_str(",\"facts\":");
     o.push_str(&facts_json(m));
+    if !m.station_connectors.is_empty() {
+        o.push_str(",\"connectors\":[");
+        for (i, c) in m.station_connectors.iter().enumerate() {
+            if i != 0 { o.push(','); }
+            o.push_str(&format!(
+                "{{\"kind\":\"{:?}\",\"rooms\":[{},{}],\"cycle\":{},\"openByDefault\":true,\
+                 \"railRuns\":{},\"railHeight\":{},\"cageHoops\":{},\"rungs\":{},\
+                 \"risers\":{},\"slope\":{},\"landings\":{},\"ends\":[",
+                c.kind, c.rooms[0], c.rooms[1], c.cycle, c.rail_runs, c.rail_height,
+                c.hoops, c.rungs, c.risers, c.slope, c.landings,
+            ));
+            for (end, p) in c.ends.iter().enumerate() {
+                if end != 0 { o.push(','); }
+                o.push('[');
+                num(&mut o, p.x);
+                o.push(',');
+                num(&mut o, p.y);
+                o.push(',');
+                num(&mut o, p.z);
+                o.push(']');
+            }
+            o.push_str("]}");
+        }
+        o.push(']');
+    }
     o.push_str(",\"checks\":[");
     for (i, c) in m.checks.iter().enumerate() {
         if i > 0 {

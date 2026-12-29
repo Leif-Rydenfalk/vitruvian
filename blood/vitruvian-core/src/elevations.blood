@@ -1,0 +1,20 @@
+namespace vitruvian_core
+
+// Scatter adjacent room seeds without global state. Wrap only the seed mixing.
+@overflow(wrap)
+priv fn sample(seed: i32) -> f64 {
+    let mixed = (seed ^ ((seed >> 16i32) & 0xffffi32)) * 0x45d9f3bi32
+    let value = (mixed ^ ((mixed >> 16i32) & 0xffffi32)) * 0x45d9f3bi32
+    (value & 0x7fffffffi32).to_f64() / 2147483647.0
+}
+
+pub fn room_height(kind: i32, seed: i32) -> f64 {
+    let r = room_rule(kind)
+    r.low + (r.high - r.low) * sample(seed)
+}
+
+/// First overhead deck relative to the main floor, or zero when absent.
+pub fn mezzanine_offset(kind: i32, seed: i32) -> f64 {
+    let deck = room_rule(kind).deck
+    if room_height(kind, seed) >= deck + 3.0 { deck } else { 0.0 }
+}

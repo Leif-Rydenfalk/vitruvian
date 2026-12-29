@@ -1,0 +1,52 @@
+namespace vitruvian_core
+
+/// Minimum number of equal risers. Zero denotes no rise or an invalid input.
+pub fn stair_risers(dz: f64) -> i32 {
+    let count = std.f64.ceil(std.f64.abs(dz) / MAX_RISER)
+    if !std.f64.is_finite(count) || count > 2147483647.0 { return 0i32 }
+    count.to_i32()
+}
+
+/// Preferred tread depth using a 630 mm walking stride, before fitting the run.
+pub fn stair_tread(dz: f64) -> f64 {
+    let steps = stair_risers(dz)
+    if steps == 0i32 { return 0.0 }
+    std.f64.max(MIN_TREAD, 0.63 - 2.0 * std.f64.abs(dz) / steps.to_f64())
+}
+
+/// A turning landing must accommodate the full flight width.
+pub fn stair_landing(width: f64) -> f64 {
+    if !std.f64.is_finite(width) { return MIN_LANDING }
+    std.f64.max(MIN_LANDING, width)
+}
+
+pub fn ramp_slope_ok(dz: f64, run: f64) -> i32 {
+    if std.f64.is_finite(dz) && std.f64.is_finite(run) && run > 0.0 && std.f64.abs(dz) <= run * 0.125 {
+        1i32
+    } else {
+        0i32
+    }
+}
+
+/// 0 bulkhead, 1 ramp, 2 grand stair, 3 dog-leg, 4 catwalk stair, 5 ladder, 6 skybridge.
+pub fn pick_connector(dx: f64, dy: f64, dz: f64, kind: i32) -> i32 {
+    if !std.f64.is_finite(dx) || !std.f64.is_finite(dy) || !std.f64.is_finite(dz) {
+        return 0i32
+    }
+    let run = std.f64.sqrt(dx * dx + dy * dy)
+    if !std.f64.is_finite(run) { return 0i32 }
+    let rise = std.f64.abs(dz)
+    if rise <= LEVEL && rise <= run * 0.125 {
+        return if run >= 4.5 { 6i32 } else { 0i32 }
+    }
+    if rise <= SHORT_RISE && run >= 1.8 && ramp_slope_ok(dz, run) == 1i32 {
+        return 1i32
+    }
+    if rise > STAIR_LIMIT || (kind == 9i32 && rise >= 3.0) { return 5i32 }
+    let steps = stair_risers(dz).to_f64()
+    if rise <= SHORT_RISE && run >= steps * MIN_TREAD {
+        return if kind == 8i32 || kind == 9i32 { 4i32 } else { 2i32 }
+    }
+    // Transverse flights use run for the two lanes. The graph checks lateral clearance.
+    if run >= 2.6 { 3i32 } else { 5i32 }
+}

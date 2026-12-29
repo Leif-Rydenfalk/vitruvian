@@ -1,0 +1,30 @@
+namespace vitruvian_core
+
+/// Rank candidate sockets as in graph3d::synthesize_cycles. Higher scores win.
+/// Distance is the 3D span. Alignment is the sum of the two facing dot products.
+pub fn loop_score(
+    distance: f64,
+    dz: f64,
+    hops: i32,
+    cross_branch: i32,
+    leaf_count: i32,
+    alignment: f64,
+) -> f64 {
+    if !std.f64.is_finite(distance) || distance < 0.0 || !std.f64.is_finite(dz) || !std.f64.is_finite(alignment) {
+        return -1e9
+    }
+    let rise = std.f64.abs(dz)
+    let elevation = if rise <= LEVEL {
+        4.5
+    } else if rise <= SHORT_RISE {
+        4.0
+    } else if rise <= STAIR_LIMIT {
+        3.2
+    } else {
+        -1.5
+    }
+    let branch = if cross_branch != 0i32 { 4.5 } else { 0.0 }
+    let leaves = std.f64.max(0.0, std.f64.min(2.0, leaf_count.to_f64()))
+    let facing = std.f64.max(-2.0, std.f64.min(2.0, alignment))
+    std.f64.max(0.0, hops.to_f64()) * 1.4 + branch + leaves * 8.0 + elevation + facing * 2.5 - distance * 0.09
+}

@@ -1,0 +1,24 @@
+namespace vitruvian_core
+
+@derive(Copy)
+pub struct RoomRule {
+    pub low: f64
+    pub high: f64
+    pub deck: f64
+}
+
+// Stable IDs shared with the viewer, independent of Rust enum discriminants.
+pub fn room_rule(kind: i32) -> RoomRule {
+    match kind {
+        0i32 => RoomRule { low: 8.0, high: 18.0, deck: 3.5 }, // Atrium
+        1i32 => RoomRule { low: 6.0, high: 12.0, deck: 3.0 }, // DockingConcourse
+        2i32 => RoomRule { low: 6.0, high: 9.0, deck: 2.8 }, // MezzanineGallery
+        3i32 => RoomRule { low: 12.0, high: 18.0, deck: 3.5 }, // ReactorBay
+        4i32 => RoomRule { low: 8.0, high: 14.0, deck: 3.2 }, // HydroponicVault
+        5i32 => RoomRule { low: 3.4, high: 6.0, deck: 0.0 }, // AirlockHub
+        6i32 => RoomRule { low: 7.0, high: 13.0, deck: 3.0 }, // FloodedCistern
+        7i32 => RoomRule { low: 6.0, high: 9.0, deck: 3.0 }, // ControlDeck
+        8i32 => RoomRule { low: 3.4, high: 5.0, deck: 0.0 }, // CatwalkBridge
+        _ => RoomRule { low: 3.0, high: 4.0, deck: 0.0 }, // ServiceConduit
+    }
+}

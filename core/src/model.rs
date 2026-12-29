@@ -325,6 +325,8 @@ pub struct Model {
     pub elems: Vec<Elem>,
     pub spaces: Vec<Space>,
     pub doors: Vec<DoorLink>,
+    /// Optional station traversal data, in join order.
+    pub station_connectors: Vec<crate::graph3d::station::ConnectorMeta>,
     pub storeys: Vec<Storey>,
     pub checks: Vec<Check>,
     pub asked: Vec<Asked>,
@@ -397,6 +399,7 @@ impl Model {
             marks.push(0);
         }
         Model {
+            station_connectors: Vec::new(),
             stout: Vec::new(), stouter: Vec::new(), props: Vec::new(), propped: Vec::new(), bare: false, cast: false, firm: Vec::new(), voids: Vec::new(), thick: Vec::new(), thicker: Vec::new(), plain: false, title: String::new(), occ: Occ::None, open_air: false, paced: false, stage: Stage::New, shell_u: [0.0; 4], bufs, lit: Vec::new(), elems: Vec::new(), spaces: Vec::new(), doors: Vec::new(),
             storeys: Vec::new(), checks: Vec::new(), asked: Vec::new(), merged: Vec::new(), top: 0.0, plan: Vec::new(), bones: Vec::new(), veil: false, facts: Vec::new(),
             frame: Frame { x: 0.0, y: 0.0, z: 0.0, c: 1.0, s: 0.0 },

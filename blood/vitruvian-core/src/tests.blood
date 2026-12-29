@@ -1,0 +1,110 @@
+namespace vitruvian_core
+
+test "room heights and decks respect their envelopes" {
+    for kind in 0i32..10i32 {
+        let r = room_rule(kind)
+        assert r.low >= 3.0 && r.high <= 18.0
+        for seed in -32i32..32i32 {
+            let h = vit_room_height(kind, seed)
+            let deck = vit_mezzanine_offset(kind, seed)
+            assert h >= r.low && h <= r.high
+            assert deck == 0.0 || (deck >= 2.5 && deck + 3.0 <= h)
+        }
+    }
+}
+
+test "seed variation is deterministic over the full signed domain" {
+    let h = vit_room_height(0i32, std.i32.MIN)
+    assert h == vit_room_height(0i32, std.i32.MIN)
+    assert h != vit_room_height(0i32, std.i32.MAX)
+    assert vit_room_height(3i32, 1i32) != vit_room_height(3i32, 2i32)
+}
+
+test "industrial services omit mezzanines" {
+    assert vit_mezzanine_offset(0i32, 1i32) == 3.5
+    assert vit_mezzanine_offset(2i32, 1i32) == 2.8
+    assert vit_mezzanine_offset(5i32, 1i32) == 0.0
+    assert vit_mezzanine_offset(9i32, 1i32) == 0.0
+}
+
+test "level bulkheads and skybridges" {
+    assert vit_pick_connector(3.0, 0.0, 0.0, 1i32) == 0i32
+    assert vit_pick_connector(0.0, -4.5, 0.0, 1i32) == 6i32
+    assert vit_pick_connector(3.0, 4.0, -0.15, 2i32) == 6i32
+}
+
+test "cargo ramp slope uses both axes and excludes zero run" {
+    assert vit_ramp_slope_ok(1.0, 8.0) == 1i32
+    assert vit_ramp_slope_ok(-1.0, 7.999) == 0i32
+    assert vit_ramp_slope_ok(0.0, 0.0) == 0i32
+    assert vit_ramp_slope_ok(0.1, -3.0) == 0i32
+    assert vit_pick_connector(9.0, 12.0, -1.875, 1i32) == 1i32
+    assert vit_pick_connector(-9.0, 12.0, 1.876, 1i32) == 2i32
+}
+
+test "room type chooses width of single flight" {
+    assert vit_pick_connector(4.0, 0.0, 2.0, 0i32) == 2i32
+    assert vit_pick_connector(4.0, 0.0, 2.0, 8i32) == 4i32
+    assert vit_pick_connector(4.0, 0.0, -2.0, 9i32) == 4i32
+}
+
+test "switchback needs turning room and gives way to service ladders" {
+    assert vit_pick_connector(0.0, 2.6, 6.8, 3i32) == 3i32
+    assert vit_pick_connector(0.0, 2.59, 6.8, 3i32) == 5i32
+    assert vit_pick_connector(6.0, 0.0, -6.81, 3i32) == 5i32
+    assert vit_pick_connector(6.0, 0.0, -3.0, 9i32) == 5i32
+    assert vit_pick_connector(0.0, 0.0, 1.0, 0i32) == 5i32
+}
+
+test "riser count is minimal for both signs of rise" {
+    assert vit_stair_risers(0.0) == 0i32
+    assert vit_stair_risers(0.178) == 1i32
+    assert vit_stair_risers(-0.179) == 2i32
+    for i in 1i32..69i32 {
+        let rise = i.to_f64() / 10.0
+        let n = vit_stair_risers(-rise).to_f64()
+        assert rise <= n * MAX_RISER + 1e-12
+        assert (n - 1.0) * MAX_RISER < rise
+        assert vit_stair_tread(rise) >= MIN_TREAD
+    }
+}
+
+test "turning platforms are at least flight width" {
+    assert vit_stair_landing(0.9) == 1.2
+    assert vit_stair_landing(2.4) == 2.4
+    assert vit_stair_tread(0.0) == 0.0
+}
+
+test "loop ranking rewards shortcuts across branches and isolated rooms" {
+    let base = vit_loop_score(14.0, 2.0, 3i32, 0i32, 0i32, 1.0)
+    assert vit_loop_score(14.0, 2.0, 6i32, 0i32, 0i32, 1.0) > base
+    assert vit_loop_score(14.0, 2.0, 3i32, 1i32, 0i32, 1.0) > base
+    assert vit_loop_score(14.0, 2.0, 3i32, 0i32, 1i32, 1.0) > base
+    assert vit_loop_score(14.0, 8.0, 3i32, 0i32, 0i32, 1.0) < base
+    assert vit_loop_score(18.0, 2.0, 3i32, 0i32, 0i32, 1.0) < base
+}
+
+test "nonfinite inputs are safe at the ABI" {
+    assert vit_stair_risers(std.f64.INFINITY) == 0i32
+    assert vit_stair_risers(1e300) == 0i32
+    assert vit_stair_tread(std.f64.NAN) == 0.0
+    assert vit_stair_landing(std.f64.NAN) == 1.2
+    assert vit_ramp_slope_ok(std.f64.NAN, 4.0) == 0i32
+    assert vit_ramp_slope_ok(1.0, std.f64.INFINITY) == 0i32
+    assert vit_pick_connector(std.f64.NAN, 1.0, -1.0, 0i32) == 0i32
+    assert vit_loop_score(std.f64.NAN, 0.0, 3i32, 0i32, 0i32, 1.0) < -1000.0
+}
+
+@budget(max_heap_allocs: 0, max_buffer_copies: 0)
+priv fn score_candidate(seed: i32) -> f64 {
+    let h = room_height(0i32, seed)
+    let deck = mezzanine_offset(0i32, seed)
+    let kind = pick_connector(h, 0.0, deck, 0i32)
+    let score = loop_score(h, deck, 5i32, 1i32, 2i32, 1.5)
+    score + kind.to_f64() + stair_tread(deck) + stair_landing(1.2)
+}
+
+test "allocation free candidate evaluation" {
+    assert vit_abi_version() == 0x00010000i32
+    assert std.f64.is_finite(score_candidate(72i32))
+}
